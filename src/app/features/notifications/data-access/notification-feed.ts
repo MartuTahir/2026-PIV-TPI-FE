@@ -37,6 +37,7 @@ export class NotificationFeed {
   private readonly itemsState = signal<UserNotification[]>([]);
   private readonly hasMoreState = signal(false);
   private readonly currentPageState = signal(0);
+  private readonly totalState = signal(0);
   private readonly isLoadingState = signal(false);
   private readonly loadErrorState = signal<string | null>(null);
   private readonly filtersState = signal<NotificationFilters>(EMPTY_NOTIFICATION_FILTERS);
@@ -45,14 +46,20 @@ export class NotificationFeed {
   readonly items = this.itemsState.asReadonly();
   readonly hasMore = this.hasMoreState.asReadonly();
   readonly currentPage = this.currentPageState.asReadonly();
+  /** Items matching the filters on the server, across every page. */
+  readonly total = this.totalState.asReadonly();
   readonly isLoading = this.isLoadingState.asReadonly();
   readonly loadError = this.loadErrorState.asReadonly();
   readonly filters = this.filtersState.asReadonly();
 
   constructor(private readonly options: NotificationFeedOptions) {}
 
-  /** Loads one page with the current filters. Page 0 replaces the list; later pages append. */
-  fetch(page: number, size: number): void {
+  /**
+   * Loads one page with the current filters. In `append` mode (the bell's "load more") page 0
+   * replaces the list and later pages append; in `replace` mode (the history page's pager)
+   * every page replaces the list.
+   */
+  fetch(page: number, size: number, mode: 'append' | 'replace' = 'append'): void {
     const request = ++this.latestRequest;
     this.isLoadingState.set(true);
     this.loadErrorState.set(null);
@@ -68,7 +75,7 @@ export class NotificationFeed {
       .subscribe({
         next: response => {
           if (request === this.latestRequest) {
-            this.applyPage(page, response);
+            this.applyPage(page, response, mode);
           }
         },
         error: () => {
@@ -83,6 +90,12 @@ export class NotificationFeed {
   setFilters(filters: NotificationFilters, size: number): void {
     this.filtersState.set(filters);
     this.fetch(0, size);
+  }
+
+  /** Shows exactly one page for the given filters, as a paged list does. */
+  showPage(filters: NotificationFilters, page: number, size: number): void {
+    this.filtersState.set(filters);
+    this.fetch(page, size, 'replace');
   }
 
   /**
@@ -115,6 +128,7 @@ export class NotificationFeed {
       return false;
     }
     this.itemsState.update(items => [notification, ...items]);
+    this.totalState.update(total => total + 1);
     return true;
   }
 
@@ -131,11 +145,16 @@ export class NotificationFeed {
     this.itemsState.set(items);
   }
 
-  private applyPage(requestedPage: number, response: UserNotificationsPage): void {
+  private applyPage(
+    requestedPage: number,
+    response: UserNotificationsPage,
+    mode: 'append' | 'replace',
+  ): void {
     const items = response.items.filter(item => !this.options.hides(item));
     this.currentPageState.set(response.page);
     this.hasMoreState.set(response.hasNext);
-    if (requestedPage === 0) {
+    this.totalState.set(response.total);
+    if (requestedPage === 0 || mode === 'replace') {
       this.itemsState.set(items);
       return;
     }

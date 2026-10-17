@@ -87,4 +87,15 @@ describe('NotificationFeed', () => {
     expect(previous?.isRead).toBe(false);
     expect(feed.items()[0]?.isRead).toBe(true);
   });
+
+  it('replaces the list with each page when used by a pager, and keeps the total', () => {
+    const pages = [page([item('a')], 0, true), page([item('b')], 1, false)];
+    const feed = feedWith(() => of({ ...(pages.shift() ?? page([])), total: 25 }));
+
+    feed.showPage(EMPTY_NOTIFICATION_FILTERS, 0, 20);
+    feed.showPage(EMPTY_NOTIFICATION_FILTERS, 1, 20);
+
+    expect(feed.items().map(entry => entry.id)).toEqual(['b']);
+    expect(feed.total()).toBe(25);
+  });
 });

@@ -9739,6 +9739,42 @@
       "close": "Close notifications",
       "panelLabel": "Recent notifications",
       "seeAll": "See all"
+    },
+    "page": {
+      "lead": "Notice history of your account.",
+      "results": "{{ count }} notifications",
+      "listHeading": "Notification list",
+      "errorDescription": "Check your connection and try again.",
+      "retry": "Retry",
+      "noun": "notifications",
+      "view": {
+        "label": "History view",
+        "cards": "Cards",
+        "list": "List"
+      }
+    },
+    "card": {
+      "new": "New",
+      "read": "Read",
+      "ariaLabel": "{{ title }}. {{ body }}. Status: {{ status }}",
+      "urgentPrefix": "Urgent data retention alert:",
+      "retentionAlert": "RETENTION ALERT",
+      "finalExpiration": "URGENT - EXPIRATION",
+      "manageRetention": "Manage retention",
+      "viewDetail": "View detail",
+      "desktopTitle": "Administration notice",
+      "desktopBody": "This action needs a desktop screen to run purge or retention processes."
+    }
+  },
+  "common": {
+    "pagination": {
+      "showing": "Showing",
+      "of": "of",
+      "pageSize": "Per page",
+      "nav": "Pagination for",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page"
     }
   }
 }

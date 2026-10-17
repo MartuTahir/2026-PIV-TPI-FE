@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { NotificationCardComponent } from './notification-card.component';
 import { UserNotificationItem } from '../../data-access/notifications.models';
 
@@ -42,6 +43,7 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [NotificationCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(NotificationCardComponent);
@@ -168,6 +170,23 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
 
       const warning = compiled.querySelector<HTMLElement>('.mobile-warning-wrapper');
       expect(warning).toBeFalsy();
+    });
+  });
+
+  describe('Category tag', () => {
+    it('shows the category name when the page knows it', () => {
+      fixture.componentRef.setInput('item', normalItem);
+      fixture.componentRef.setInput('category', 'Desafíos');
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.category-badge')?.textContent).toContain('Desafíos');
+    });
+
+    it('shows no tag while the category is unknown', () => {
+      fixture.componentRef.setInput('item', normalItem);
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.category-badge')).toBeNull();
     });
   });
 });

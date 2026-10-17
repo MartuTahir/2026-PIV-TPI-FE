@@ -2,6 +2,8 @@ import type { UserNotification } from './models/notification.model';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   acceptsLiveNotification,
+  filtersFromQuery,
+  filtersToQuery,
   hasActiveFilters,
   sameFilters,
   toFilterParams,
@@ -68,5 +70,40 @@ describe('notification filters', () => {
         { ...EMPTY_NOTIFICATION_FILTERS, categories: ['MARKET', 'CHAT'] },
       ),
     ).toBe(true);
+  });
+});
+
+describe('filters in the URL', () => {
+  function reader(params: Record<string, string>): (name: string) => string | null {
+    return name => params[name] ?? null;
+  }
+
+  it('round-trips filters and page through the query string', () => {
+    const filters = {
+      categories: ['CHAT', 'MARKET'],
+      unreadOnly: true,
+      from: '2026-10-01',
+      to: '2026-10-15',
+      q: 'parcial',
+    };
+    const query = filtersToQuery(filters, 2);
+
+    const read = filtersFromQuery(name => query[name] ?? null);
+
+    expect(query['page']).toBe('3');
+    expect(read).toEqual({ filters, page: 2 });
+  });
+
+  it('removes every unused parameter from the URL', () => {
+    expect(
+      Object.values(filtersToQuery(EMPTY_NOTIFICATION_FILTERS, 0)).every(value => value === null),
+    ).toBe(true);
+  });
+
+  it('ignores malformed dates and pages', () => {
+    const read = filtersFromQuery(reader({ from: '15/10/2026', page: 'dos' }));
+
+    expect(read.filters.from).toBeNull();
+    expect(read.page).toBe(0);
   });
 });

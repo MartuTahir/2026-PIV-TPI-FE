@@ -9739,6 +9739,42 @@
       "close": "Cerrar notificaciones",
       "panelLabel": "Notificaciones recientes",
       "seeAll": "Ver todas"
+    },
+    "page": {
+      "lead": "Historial de avisos de tu cuenta.",
+      "results": "{{ count }} notificaciones",
+      "listHeading": "Lista de notificaciones",
+      "errorDescription": "Revisá tu conexión e intentá de nuevo.",
+      "retry": "Reintentar",
+      "noun": "notificaciones",
+      "view": {
+        "label": "Vista del historial",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      }
+    },
+    "card": {
+      "new": "Nueva",
+      "read": "Leída",
+      "ariaLabel": "{{ title }}. {{ body }}. Estado: {{ status }}",
+      "urgentPrefix": "Alerta urgente de conservación de datos:",
+      "retentionAlert": "ALERTA CONSERVACIÓN",
+      "finalExpiration": "URGENTE - VENCIMIENTO",
+      "manageRetention": "Gestionar conservación",
+      "viewDetail": "Ver detalle",
+      "desktopTitle": "Aviso de administración",
+      "desktopBody": "Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de purga o conservación."
+    }
+  },
+  "common": {
+    "pagination": {
+      "showing": "Mostrando",
+      "of": "de",
+      "pageSize": "Por página",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página"
     }
   }
 }

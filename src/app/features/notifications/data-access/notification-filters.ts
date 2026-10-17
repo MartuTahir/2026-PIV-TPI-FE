@@ -88,3 +88,59 @@ export function sameFilters(a: NotificationFilters, b: NotificationFilters): boo
     a.categories.every(code => b.categories.includes(code))
   );
 }
+
+/** Query parameter names of the history page; a shared link reopens the same view. */
+export const FILTER_QUERY_PARAMS = {
+  categories: 'categories',
+  unreadOnly: 'unread',
+  from: 'from',
+  to: 'to',
+  q: 'q',
+  page: 'page',
+} as const;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Reads the filters and the zero-based page from the URL; anything malformed is ignored. */
+export function filtersFromQuery(read: (name: string) => string | null): {
+  filters: NotificationFilters;
+  page: number;
+} {
+  const day = (value: string | null): string | null => (value && DAY.test(value) ? value : null);
+  const categories = (read(FILTER_QUERY_PARAMS.categories) ?? '')
+    .split(',')
+    .map(code => code.trim())
+    .filter(code => code.length > 0);
+  const page = Number(read(FILTER_QUERY_PARAMS.page) ?? '1');
+  return {
+    filters: {
+      categories,
+      unreadOnly: read(FILTER_QUERY_PARAMS.unreadOnly) === '1',
+      from: day(read(FILTER_QUERY_PARAMS.from)),
+      to: day(read(FILTER_QUERY_PARAMS.to)),
+      q: read(FILTER_QUERY_PARAMS.q) ?? '',
+    },
+    // The URL shows pages from 1, as people count them; the pager works from 0.
+    page: Number.isInteger(page) && page > 1 ? page - 1 : 0,
+  };
+}
+
+/**
+ * Query parameters for the filters and the zero-based page. Unused ones are `null`, so the
+ * router removes them from the URL instead of leaving empty parameters behind.
+ */
+export function filtersToQuery(
+  filters: NotificationFilters,
+  page: number,
+): Record<string, string | null> {
+  const q = filters.q.trim();
+  return {
+    [FILTER_QUERY_PARAMS.categories]:
+      filters.categories.length > 0 ? filters.categories.join(',') : null,
+    [FILTER_QUERY_PARAMS.unreadOnly]: filters.unreadOnly ? '1' : null,
+    [FILTER_QUERY_PARAMS.from]: filters.from,
+    [FILTER_QUERY_PARAMS.to]: filters.to,
+    [FILTER_QUERY_PARAMS.q]: q.length > 0 ? q : null,
+    [FILTER_QUERY_PARAMS.page]: page > 0 ? String(page + 1) : null,
+  };
+}
