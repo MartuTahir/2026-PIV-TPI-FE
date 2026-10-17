@@ -515,7 +515,7 @@ export class GeneralSectionCardComponent {
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
-      defaultExpanded: !this.section().settings.presentation.collapsedByDefault,
+      defaultExpanded: false,
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {

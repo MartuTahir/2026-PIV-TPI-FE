@@ -263,20 +263,27 @@ describe('GeneralSectionCardComponent', () => {
     ]);
   });
 
+  it('starts collapsed by default when entering a course', () => {
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+    const details = host().querySelector<HTMLDetailsElement>('details.section-disclosure');
+    expect(details?.open).toBe(false);
+  });
+
   it('preserves user collapsed state when section input is updated', () => {
     fixture.detectChanges();
     fixture.componentInstance.setSectionExpanded({
-      currentTarget: { open: false },
+      currentTarget: { open: true },
     } as unknown as Event);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
     // Simulate backend reload with a new object reference after reordering
     fixture.componentRef.setInput('section', { ...SECTION, orderIndex: 3 });
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
   it('prevents summary toggle when mouse was dragged or held down', () => {
