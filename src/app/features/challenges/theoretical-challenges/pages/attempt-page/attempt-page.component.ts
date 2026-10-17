@@ -407,7 +407,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   />
                   @if (engineWaitTimedOut() && waitingForEngine()) {
                     <generic-callout
-                      tone="neutral"
+                      tone="info"
                       [title]="'theoretical.attempt.engineWait.timeoutTitle' | t"
                     >
                       <p>{{ 'theoretical.attempt.engineWait.timeoutText' | t }}</p>
