@@ -89,6 +89,26 @@ export function toCalibrationRuns(value: unknown): CalibrationRun[] {
 }
 
 /**
+ * Flattens the run detail of llm-service, `{ run, dimension_errors }`, into one run that
+ * carries its errors under `errors_by_dimension`, so the page reads it like a list row.
+ * An answer with another shape is returned as it came.
+ *
+ * @param value the raw detail answer.
+ * @returns the run with its per-dimension errors.
+ */
+export function toRunDetail(value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+  const detail = value as Record<string, unknown>;
+  const run = detail['run'];
+  if (run === null || typeof run !== 'object' || Array.isArray(run)) {
+    return value;
+  }
+  return { ...(run as Record<string, unknown>), errors_by_dimension: detail['dimension_errors'] };
+}
+
+/**
  * Reads the id of a run, tolerating the aliases T07 may use.
  *
  * @param run the run.

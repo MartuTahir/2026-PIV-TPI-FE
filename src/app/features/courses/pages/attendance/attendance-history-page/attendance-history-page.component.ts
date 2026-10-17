@@ -13,6 +13,7 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericInput,
@@ -79,6 +80,7 @@ interface SelectedCell {
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
@@ -238,6 +240,8 @@ interface SelectedCell {
                   @for (item of visibleClasses(); track item.id) {
                     <ng-template [genericTableCell]="columnKey(item.id)" let-row>
                       <button
+                        genericButton
+                        variant="quiet"
                         type="button"
                         class="cell-btn"
                         [class.selected]="isSelected(row['id'], item.id)"

@@ -178,6 +178,18 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'settings/ai',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-settings-page/cohort-ai-settings-page.component').then(
+            m => m.CohortAiSettingsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.aiSettings.title',
+          description: 'courses.routes.aiSettings.description',
+        },
+      },
+      {
         path: 'settings',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>

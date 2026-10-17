@@ -4825,6 +4825,345 @@
           "futureDate": "You cannot choose a future date."
         }
       }
+    },
+    "llm": {
+      "common": {
+        "back": "Back",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failedTitle": "The operation could not be completed",
+        "pagination": {
+          "nav": "Pagination",
+          "next": "Next",
+          "of": "of",
+          "page": "Page",
+          "pageSize": "Per page",
+          "previous": "Previous",
+          "showing": "Showing"
+        },
+        "rateLimited": "Too many requests in a row. Wait a moment and try again.",
+        "retry": "Retry",
+        "retryHint": "Check your connection and try again.",
+        "testing": "Testing…",
+        "testOk": "OK · {{ ms }} ms",
+        "unavailable": "The AI service is not available right now. Try again in a few minutes.",
+        "unexpected": "Something went wrong. Try again."
+      },
+      "providers": {
+        "title": "LLM providers",
+        "lede": "Connections to model providers. Each one has its API key; which model each function uses is chosen in LLM models.",
+        "courseTitle": "Course keys",
+        "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
+        "courseBudget": "Usage with these keys also counts against the course's AI budget.",
+        "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
+        "add": "Add provider",
+        "insideService": "inside llm-service",
+        "noun": "providers",
+        "loadError": "The providers could not be loaded",
+        "emptyTitle": "No providers yet",
+        "empty": "Add a provider with its key so the AI functions have models to choose from.",
+        "emptyCourseTitle": "This course uses the platform keys",
+        "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
+        "vault": {
+          "up": "Vault connected",
+          "upBody": "Keys are stored in the vault.",
+          "down": "The vault is not responding",
+          "downBody": "You can see the providers, but you cannot add or rotate keys until it is back.",
+          "downShort": "The vault is not responding",
+          "counts": "Providers: {{ providers }} · Keys: {{ keys }}"
+        },
+        "view": {
+          "label": "Providers view",
+          "cards": "Cards",
+          "list": "List"
+        },
+        "protocols": {
+          "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Asks for the base URL and the key.",
+          "anthropic": "Claude models. Fixed URL: api.anthropic.com",
+          "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
+          "onnx-local": "Runs inside llm-service, no key. Installed by default."
+        },
+        "card": {
+          "actions": "Actions",
+          "active": "Active",
+          "createdAt": "Loaded on {{ date }}",
+          "rotatedAt": "Rotated on {{ date }}",
+          "noKey": "No key needed",
+          "edit": "Edit",
+          "rotate": "Rotate key",
+          "test": "Test connection",
+          "remove": "Remove provider",
+          "usedBy": "Used by",
+          "inCourse": "(in a course)",
+          "unused": "No function. Available models: {{ count }}."
+        },
+        "drawer": {
+          "addTitle": "Add provider",
+          "addOpenAiTitle": "Add an OpenAI-compatible provider",
+          "addNamedTitle": "Add {{ name }}",
+          "editTitle": "Edit {{ name }}",
+          "rotateTitle": "Rotate the key of {{ name }}",
+          "step1": "Step 1 of 2 · protocol",
+          "step2": "Step 2 of 2 · connection",
+          "whichProtocol": "Which protocol does it use?",
+          "notListedTitle": "Is your provider missing?",
+          "notListedBody": "If it speaks the OpenAI protocol, pick “OpenAI compatible”. Any other protocol needs its adapter programmed in llm-service.",
+          "continue": "Continue",
+          "whichPreset": "Which one do you connect to?",
+          "presetHint": "It fills the name and the URL. You can change them.",
+          "customPreset": "Other",
+          "protocol": "Protocol",
+          "protocolFixed": "{{ name }} · cannot be changed",
+          "name": "Name",
+          "nameHint": "This is how it shows in the model lists.",
+          "url": "URL",
+          "baseUrlHint": "It must be HTTPS.",
+          "baseUrlEditHint": "If you change it, the assigned models must exist at the new destination.",
+          "keySection": "Key",
+          "keyHint": "Write-only. After saving, only the mask is shown.",
+          "newKey": "New key",
+          "show": "Show",
+          "hide": "Hide",
+          "required": "Fill in this field.",
+          "httpsOnly": "It must be an HTTPS URL.",
+          "testOk": "Connection OK · {{ ms }} ms",
+          "vaultNoteTitle": "The key is stored in the vault",
+          "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",
+          "keyNotHereTitle": "The key is not edited here",
+          "keyNotHereBody": "Use “Rotate key” to change it.",
+          "currentKey": "Current key",
+          "keeps": "What stays",
+          "keepsFunctions": "The functions that use it: {{ functions }}",
+          "keepsCalibration": "The evaluator calibration",
+          "keepsProvider": "The provider and its id",
+          "rotateNoteTitle": "Replaces the key in the vault",
+          "rotateNoteBody": "It is tested against the provider first: if rejected, the current key stays active. Functions use the new key on their next call (at most 5 minutes, because of the cache).",
+          "adding": "Testing and saving…",
+          "saveEdit": "Save changes",
+          "saving": "Saving…",
+          "saveRotate": "Test and rotate",
+          "rotating": "Testing and rotating…"
+        },
+        "remove": {
+          "title": "Remove {{ name }}",
+          "body": "No function uses it. Its key is deleted from the vault and the provider no longer shows in the model lists.",
+          "inUseTitle": "Still used by: {{ usages }}",
+          "inUseBody": "Pick another model for those functions in LLM models, then remove it again.",
+          "goToModels": "Go to LLM models",
+          "removing": "Removing…"
+        },
+        "errors": {
+          "duplicatedName": "There is already a provider with that name.",
+          "duplicatedUrl": "There is already a provider with that URL.",
+          "rejectedTitle": "The key is not valid (422)",
+          "rejectedBody": "{{ detail }} Nothing was stored in the vault or the database.",
+          "rejectedShort": "Rejected by the provider",
+          "rateLimitedShort": "Too many tests, wait a moment",
+          "unreachableShort": "Not responding",
+          "rotateRejectedTitle": "The provider rejected the new key",
+          "rotateRejectedBody": "The current key stays active. Check the key and try again.",
+          "vaultDownTitle": "The vault is not responding (503)",
+          "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
+          "vaultDownRotate": "The current key stays active. Try again in a few minutes."
+        },
+        "toast": {
+          "added": "{{ name }} added",
+          "addedBody": "Models found: {{ count }}. Assign them in LLM models.",
+          "edited": "Changes saved",
+          "editedBody": "{{ name }} updated.",
+          "rotated": "{{ name }} key rotated",
+          "rotatedBody": "The functions keep the same models.",
+          "removed": "{{ name }} removed",
+          "removedBody": "Its key was deleted from the vault."
+        },
+        "mineTitle": "My keys",
+        "mineLede": "Your API keys. You use them in any course you teach, and only you see and manage them.",
+        "mineNote": "Rotating a key changes it in every course that uses it. Usage with your keys counts against each course's AI budget.",
+        "emptyMineTitle": "You have not added keys yet",
+        "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
+      },
+      "functions": {
+        "title": "Models by function",
+        "lede": "Choose which model each AI function uses. The models come from the providers you added.",
+        "courseTitle": "Course models",
+        "courseLede": "Each function uses the platform settings unless you customize it for this course.",
+        "globalScope": "Applies to every course.",
+        "globalScopeBody": "Changes apply from the next answer, with no restart.",
+        "courseScope": "Applies to this course only.",
+        "courseScopeBody": "You can pick any enabled platform model or a model from the course keys.",
+        "loadError": "The models could not be loaded",
+        "TUTOR": {
+          "name": "Tutor",
+          "description": "Answers the students in the course chat."
+        },
+        "MODERATOR": {
+          "name": "Moderator",
+          "description": "Checks messages before they reach the tutor."
+        },
+        "EVALUATOR": {
+          "name": "Evaluator",
+          "description": "Grades attempts against the rubric. A new model must pass calibration before it becomes active."
+        },
+        "EMBEDDING": {
+          "name": "Embeddings",
+          "description": "Vectorizes the course documents so the tutor can find them (RAG)."
+        },
+        "active": "Active",
+        "unsaved": "Unsaved",
+        "candidatePending": "Candidate pending",
+        "pendingCalibration": "Pending course calibration",
+        "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
+        "overrides": "Courses that customize it: {{ count }}",
+        "principal": "Principal",
+        "backup": "Backup {{ n }}",
+        "model": "Model",
+        "changeTo": "Change to",
+        "pickModel": "Pick a model…",
+        "limitReached": "(provider limit of 3)",
+        "limitBody": "That provider already has 3 registered models. Remove one that is not used or pick another provider.",
+        "test": "Test",
+        "testSlot": "Test {{ slot }}",
+        "removeBackup": "Remove backup {{ n }}",
+        "addBackup": "Add backup",
+        "maxBackups": "(2 at most)",
+        "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
+        "courseFallbackHint": "If the course key fails, the platform key is not used unless you pick it as a backup.",
+        "cannotSave": "Cannot save",
+        "sameProvider": "The principal and the backups must come from different providers.",
+        "reindexTitle": "Reindexing needed",
+        "reindexBody": "Vectors from one model do not work with another. Saving reindexes the RAG documents; meanwhile the tutor answers without them.",
+        "inUse": "In use:",
+        "none": "none",
+        "candidate": "Candidate:",
+        "candidateRole": "candidate",
+        "candidateBody": "The model in use keeps grading until the candidate passes calibration.",
+        "goToCalibration": "Go to Calibration",
+        "dropCandidate": "Drop candidate",
+        "usesGlobal": "Uses the platform settings ·",
+        "customized": "Customized ·",
+        "personalize": "Customize for this course",
+        "reset": "Back to the platform settings",
+        "originPlatform": "Platform",
+        "originCourse": "This course",
+        "platformTest": "Tested by the administration",
+        "notOffered": "The provider no longer offers this model",
+        "notApplied": "Changes do not apply until you save.",
+        "discard": "Discard",
+        "save": "Save",
+        "saveCandidate": "Save as candidate",
+        "saveReindex": "Save and reindex",
+        "saving": "Saving…",
+        "toast": {
+          "saved": "{{ name }} updated",
+          "savedBody": "It is used from the next answer.",
+          "embeddingSaved": "Embeddings model changed",
+          "candidateSaved": "Candidate saved",
+          "candidateBody": "Calibrate it so it starts grading.",
+          "coursePendingBody": "It is pending the course calibration.",
+          "candidateDropped": "Candidate dropped",
+          "reset": "{{ name }} is back to the platform settings"
+        },
+        "assignedByMe": "Assigned by you on {{ date }}",
+        "assignedByOther": "Assigned by another teacher on {{ date }}"
+      },
+      "setup": {
+        "open": "Use a key in this course",
+        "openHint": "Pick one of your keys, the model and the functions in one step.",
+        "title": "Use in this course",
+        "subtitle": "One of your keys, the model and the functions that use it",
+        "noKeysTitle": "You have not added keys yet",
+        "noKeysBody": "Add a key in My keys and come back to this step.",
+        "key": "Key",
+        "keyPlaceholder": "Pick one of your keys",
+        "keyHint": "Only your keys show up. Another teacher's key cannot be used here.",
+        "addKey": "Add a new key",
+        "newKey": "{{ name }} (new, saved when applied)",
+        "model": "Model",
+        "modelPlaceholder": "Pick a model",
+        "modelHint": "The ones you registered and the ones the provider offers with that key.",
+        "noModels": "This key has no models yet. Test the connection in My keys.",
+        "functions": "Functions that use it",
+        "uses": {
+          "TUTOR": "Answers the students' questions.",
+          "MODERATOR": "Reviews messages before they reach the tutor.",
+          "EVALUATOR": "Grades attempts; it stays pending until it is calibrated.",
+          "EMBEDDING": "Indexes the course material to search it."
+        },
+        "evaluatorTitle": "The evaluator needs calibration",
+        "evaluatorBody": "It stays pending until it passes the course calibration. Meanwhile the course keeps its previous evaluator.",
+        "failedTitle": "Nothing was applied",
+        "allOrNothing": "Everything is applied together: if something fails, nothing changes.",
+        "apply": "Use in this course",
+        "applying": "Applying…",
+        "done": "Done: the course uses {{ model }}",
+        "doneBody": "For {{ functions }}.",
+        "doneEvaluator": "For {{ functions }}. The evaluator stays pending calibration.",
+        "errors": {
+          "key": "Pick one of your keys.",
+          "model": "Pick a model of that key.",
+          "functions": "Pick at least one function."
+        }
+      }
+    },
+    "calibration": {
+      "errors": {
+        "unavailable": "Calibration is unavailable right now: the evaluator budget policy is missing or the provider is not responding.",
+        "noConnection": "No connection to the server. Check your network and try again.",
+        "failed": "The request failed ({{ status }}).",
+        "generic": "The request failed.",
+        "noRunId": "The run has no id, so its detail cannot be shown."
+      },
+      "profile": {
+        "title": "Institutional calibration profile",
+        "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
+        "unavailableTitle": "Calibration unavailable",
+        "loadErrorTitle": "The calibration profile could not be loaded",
+        "retry": "Retry",
+        "emptyTitle": "No calibration profile",
+        "emptyDescription": "There is no institutional calibration profile configured yet.",
+        "navLabel": "Calibration",
+        "runsLink": "See calibration runs",
+        "fields": {
+          "goldenSetVersion": "Golden set version",
+          "rubricVersion": "Rubric version",
+          "configuredAt": "Configured at"
+        }
+      },
+      "runs": {
+        "title": "Calibration runs",
+        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
+        "operationFailed": "The operation could not be completed",
+        "successTitle": "Calibration",
+        "started": "Calibration started. It is running with the evaluator candidate.",
+        "start": "Start calibration",
+        "starting": "Starting…",
+        "startHint": "The model marked as evaluator candidate is calibrated with the institutional profile.",
+        "listTitle": "Runs",
+        "loading": "Loading runs…",
+        "loadErrorTitle": "The runs could not be loaded",
+        "retry": "Retry",
+        "emptyTitle": "No runs",
+        "emptyDescription": "No calibration run has been recorded yet.",
+        "emptyTable": "No runs.",
+        "showDetail": "See detail",
+        "detailTitle": "Run detail",
+        "dimensionsTitle": "Errors by dimension",
+        "emptyDimensions": "No errors by dimension.",
+        "noDimensions": "The run has no errors by dimension.",
+        "otherFieldsTitle": "Other fields",
+        "emptyOtherFields": "No other fields.",
+        "noState": "No state",
+        "columns": {
+          "state": "State",
+          "mae": "MAE",
+          "date": "Date",
+          "id": "Id",
+          "dimension": "Dimension",
+          "error": "Error",
+          "field": "Field",
+          "value": "Value"
+        }
+      }
     }
   },
   "onboarding": {
@@ -6144,6 +6483,10 @@
       "groups": {
         "title": "Groups",
         "description": "Create groups and manage their students."
+      },
+      "aiSettings": {
+        "title": "Course AI",
+        "description": "AI keys and models of the course"
       }
     },
     "archiveErrors": {
@@ -6242,7 +6585,8 @@
         "forbidden": "You don't have permission to remove this course.",
         "conflict": "The course can't be removed in its current status.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
-      }
+      },
+      "aiKeysLink": "Course AI keys and models"
     },
     "settingsForm": {
       "identification": "Identification",
@@ -7759,6 +8103,12 @@
       "errorTitle": "Couldn't start 3D harbor",
       "errorInit": "Your browser or device does not support 3D WebGL acceleration.",
       "retry": "Retry"
+    },
+    "aiSettings": {
+      "title": "Course AI",
+      "intro": "API keys of this course and which model each AI function uses in it.",
+      "back": "Back to settings",
+      "loading": "Loading the course…"
     }
   },
   "attemptLaunch": {
@@ -9981,6 +10331,87 @@
     "sealed": "Answer sealed"
   },
   "rubricAuthoring": {
+    "style": {
+      "open": "View criteria",
+      "summary": "{{ active }} of {{ total }} criteria active",
+      "weightless": "Style has no weight in the grade",
+      "avoid": "Avoid",
+      "prefer": "Prefer",
+      "note": "Names that say little (for example tmp or data) are only suggested as an improvement: they do not take points off, whether the naming criterion is active or not.",
+      "readOnlyTitle": "Criteria of the scheme",
+      "readOnly": "These are the criteria the chosen scheme uses and they cannot be changed. To choose which ones apply, switch to \"Custom\" in the evaluation scheme.",
+      "blockedTitle": "Style has no active criteria",
+      "blocked": "Style weighs {{ weight }}% of the grade but no criterion is active, so there would be nothing to evaluate. Turn on at least one criterion or set the Style weight to 0 to be able to save.",
+      "dialog": {
+        "title": "Style criteria",
+        "subtitle": "What the Style dimension measures",
+        "intro": "Style measures how readable the student's code is. Every finding takes points off the dimension. Choose which criteria apply to this challenge; the change affects new submissions and the ones already graded are not recalculated.",
+        "apply": "Apply",
+        "cancel": "Cancel",
+        "close": "Close"
+      },
+      "groups": {
+        "common": {
+          "title": "Usual",
+          "hint": "They apply by default in every rubric."
+        },
+        "optional": {
+          "title": "Optional",
+          "hint": "They only count if you turn them on."
+        }
+      },
+      "criteria": {
+        "NAMING": {
+          "title": "Naming",
+          "description": "Methods and variables use camelCase and classes use PascalCase.",
+          "penalty": "Takes off 10 points per finding.",
+          "bad": "class order_service {\n    int Total_Price(int item_count) {\n        return item_count * 5;\n    }\n}",
+          "good": "class OrderService {\n    int totalPrice(int itemCount) {\n        return itemCount * 5;\n    }\n}"
+        },
+        "LONG_METHOD": {
+          "title": "Short methods",
+          "description": "Every method has at most 30 lines; longer ones are better split.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "void processOrder(Order order) {\n    // validate, price, discount, save,\n    // notify... more than 30 lines\n    // in a single method\n}",
+          "good": "void processOrder(Order order) {\n    validate(order);\n    applyDiscount(order);\n    save(order);\n}"
+        },
+        "DUPLICATE_LITERAL": {
+          "title": "No repeated literals",
+          "description": "A text that repeats in the solution is extracted into a constant.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "log(\"Order not found\");\nthrow new NotFoundException(\"Order not found\");",
+          "good": "private static final String NOT_FOUND = \"Order not found\";\nlog(NOT_FOUND);\nthrow new NotFoundException(NOT_FOUND);"
+        },
+        "UNUSED_CODE": {
+          "title": "No unused code",
+          "description": "No unused imports or local variables are left.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "import java.util.List;\n\nint total(int quantity) {\n    int unused = 3;\n    return quantity * 5;\n}",
+          "good": "int total(int quantity) {\n    return quantity * 5;\n}"
+        },
+        "EMPTY_OR_BROAD_CATCH": {
+          "title": "Precise error handling",
+          "description": "A catch is never empty and never catches Exception or Throwable: the specific error is caught and handled.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "try {\n    save(order);\n} catch (Exception e) {\n}",
+          "good": "try {\n    save(order);\n} catch (IOException e) {\n    log.error(\"Could not save the order\", e);\n}"
+        },
+        "SYSTEM_OUT_OUTSIDE_MAIN": {
+          "title": "No System.out outside main",
+          "description": "System.out and System.err are only used in main; everywhere else a logger is used. One finding is counted per method.",
+          "penalty": "Takes off 5 points per finding.",
+          "bad": "void process(Order order) {\n    System.out.println(\"Processing \" + order.id());\n}",
+          "good": "void process(Order order) {\n    log.info(\"Processing {}\", order.id());\n}"
+        },
+        "LARGE_CLASS": {
+          "title": "Bounded classes",
+          "description": "A class does not exceed 15 methods or 300 lines: when it grows, it is split into smaller classes.",
+          "penalty": "Takes off 8 points per finding.",
+          "bad": "class OrderManager {\n    // more than 15 methods or 300 lines:\n    // validate, price, discount,\n    // save, notify...\n}",
+          "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
+        }
+      }
+    },
     "tabs": {
       "label": "Authoring sections",
       "content": "Content",
