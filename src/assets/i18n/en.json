@@ -13837,6 +13837,56 @@
         "duplicate": "\"{{ name }}\" is repeated.",
         "tooMany": "At most 100 methods per test."
       }
+    },
+    "cards": {
+      "sectionTitle": "2. Tests",
+      "defaultName": "Test {{ n }}",
+      "copySuffix": " (copy)",
+      "add": "Add test",
+      "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
+      "addNeedsProfile": "Choose an execution profile to add tests.",
+      "empty": "There are no tests yet. Add the first one with \"Add test\".",
+      "header": "Test {{ i }} of {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "no score",
+      "errorCount": "{{ n }} errors",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "type not available",
+      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
+      "actions": {
+        "collapse": "Collapse {{ name }}",
+        "expand": "Expand {{ name }}",
+        "moveUp": "Move {{ name }} up",
+        "moveDown": "Move {{ name }} down",
+        "more": "More actions for {{ name }}",
+        "duplicate": "Duplicate",
+        "remove": "Remove"
+      },
+      "fields": {
+        "name": "Name",
+        "id": "ID",
+        "idHint": "Generated from the name; once you edit it, it stops following it.",
+        "points": "Score",
+        "scoring": "Scoring mode"
+      },
+      "scoring": {
+        "proportional": "Proportional to the passing tests",
+        "all_or_nothing": "All or nothing"
+      },
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "idRequired": "Enter an ID.",
+        "idTooLong": "The ID allows up to 64 characters.",
+        "idFormat": "The ID starts with a letter or digit and only allows letters, digits, dot, dash and underscore.",
+        "idTrailingDot": "The ID cannot end with a dot.",
+        "idDuplicate": "Another test already has this ID.",
+        "pointsRequired": "Enter the score.",
+        "pointsNotInteger": "The score must be a whole number.",
+        "pointsMin": "The minimum score is 1.",
+        "scoringRequired": "Choose a scoring mode.",
+        "scoringInvalid": "Choose a valid scoring mode.",
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
+      }
     }
   },
   "studentAttempts": {

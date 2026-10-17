@@ -13856,6 +13856,56 @@
         "duplicate": "\"{{ name }}\" está repetido.",
         "tooMany": "Máximo 100 métodos por prueba."
       }
+    },
+    "cards": {
+      "sectionTitle": "2. Pruebas",
+      "defaultName": "Prueba {{ n }}",
+      "copySuffix": " (copia)",
+      "add": "Agregar prueba",
+      "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "addNeedsProfile": "Elegí un perfil de ejecución para agregar pruebas.",
+      "empty": "Todavía no hay pruebas. Agregá la primera con \"Agregar prueba\".",
+      "header": "Prueba {{ i }} de {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "sin puntaje",
+      "errorCount": "{{ n }} errores",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "tipo no disponible",
+      "moved": "Prueba {{ n }} movida a la posición {{ m }} de {{ total }}",
+      "actions": {
+        "collapse": "Contraer {{ name }}",
+        "expand": "Expandir {{ name }}",
+        "moveUp": "Subir {{ name }}",
+        "moveDown": "Bajar {{ name }}",
+        "more": "Más acciones de {{ name }}",
+        "duplicate": "Duplicar",
+        "remove": "Eliminar"
+      },
+      "fields": {
+        "name": "Nombre",
+        "id": "ID",
+        "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
+        "points": "Puntaje",
+        "scoring": "Modo de puntaje"
+      },
+      "scoring": {
+        "proportional": "Proporcional a los tests que pasan",
+        "all_or_nothing": "Todo o nada"
+      },
+      "errors": {
+        "nameRequired": "Escribí un nombre.",
+        "idRequired": "Escribí un ID.",
+        "idTooLong": "El ID admite hasta 64 caracteres.",
+        "idFormat": "El ID empieza con letra o número y solo admite letras, números, punto, guion y guion bajo.",
+        "idTrailingDot": "El ID no puede terminar en punto.",
+        "idDuplicate": "Ya hay otra prueba con este ID.",
+        "pointsRequired": "Indicá el puntaje.",
+        "pointsNotInteger": "El puntaje tiene que ser un número entero.",
+        "pointsMin": "El puntaje mínimo es 1.",
+        "scoringRequired": "Elegí un modo de puntaje.",
+        "scoringInvalid": "Elegí un modo de puntaje válido.",
+        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
+      }
     }
   },
   "studentAttempts": {

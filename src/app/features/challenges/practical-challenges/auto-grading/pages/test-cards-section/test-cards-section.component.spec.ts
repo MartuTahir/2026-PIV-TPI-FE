@@ -1,0 +1,150 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import { GradingProfilesWire } from '../../data-access/auto-grading.models';
+import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { TEST_TREE_OK_FIXTURE } from '../../data-access/test-tree/testing/test-tree-ok.fixture';
+import { TestCardsSectionComponent } from './test-cards-section.component';
+
+const PROFILES: GradingProfilesWire = {
+  profiles: [
+    {
+      id: 'java21-junit',
+      display_name: 'Java 21 + JUnit 5',
+      image: 'ghcr.io/example/java21-runner@sha256:1234',
+      desktop_toolchain_image: null,
+      card_types: [
+        { id: 'methods', label: 'Métodos específicos', selectors: [] },
+        { id: 'class', label: 'Clase completa', selectors: [] },
+      ],
+      limits: {
+        default_timeout_sec: 120,
+        max_timeout_sec: 120,
+        timeout_options_sec: [30, 60, 120],
+        default_memory_mb: 1024,
+        max_memory_mb: 1024,
+        memory_options_mb: [256, 512, 1024],
+      },
+    },
+  ],
+};
+
+describe('TestCardsSectionComponent', () => {
+  let fixture: ComponentFixture<TestCardsSectionComponent>;
+  let host: HTMLElement;
+  let store: InstanceType<typeof AutoGradingStore>;
+  let http: HttpTestingController;
+  const announce = vi.fn(() => Promise.resolve());
+
+  beforeEach(() => {
+    announce.mockClear();
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeI18n(spanishSubset('autoGrading')),
+        { provide: LiveAnnouncer, useValue: { announce } },
+      ],
+    });
+    store = TestBed.inject(AutoGradingStore);
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TestCardsSectionComponent);
+    host = fixture.nativeElement as HTMLElement;
+  });
+
+  afterEach(() => {
+    store.reset();
+  });
+
+  async function loadProfiles(): Promise<void> {
+    store.loadProfiles();
+    // The profiles resource is lazy: reading its status and running the effects sends the request.
+    store.profilesStatus();
+    TestBed.tick();
+    http.expectOne(request => request.url.endsWith('/grading/profiles')).flush(PROFILES);
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+  }
+
+  const headers = (): string[] =>
+    Array.from(host.querySelectorAll('app-test-card generic-title')).map(
+      title => title.textContent?.trim() ?? '',
+    );
+
+  it('disables "Agregar prueba" with its reason while no profile is selected', () => {
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button')?.disabled).toBe(
+      true,
+    );
+    expect(host.textContent).toContain('Elegí un perfil de ejecución para agregar pruebas.');
+  });
+
+  it('lists the profile card types and adds a card named after the count', async () => {
+    await loadProfiles();
+
+    host.querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    expect(items.map(item => item.textContent?.trim())).toEqual([
+      'Métodos específicos',
+      'Clase completa',
+    ]);
+    items[1].click();
+    fixture.detectChanges();
+
+    expect(store.cards().map(card => card.typeId)).toEqual(['class']);
+    expect(headers()).toEqual(['Prueba 1 de 1: Prueba 1']);
+  });
+
+  it('moves a card and announces its new position', async () => {
+    await loadProfiles();
+    store.addCard('methods', 'Primera');
+    store.addCard('methods', 'Segunda');
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="move-down"]')?.click();
+    fixture.detectChanges();
+
+    expect(headers()).toEqual(['Prueba 1 de 2: Segunda', 'Prueba 2 de 2: Primera']);
+    expect(announce).toHaveBeenCalledWith('Prueba 1 movida a la posición 2 de 2');
+  });
+
+  it('splits the points evenly across the cards', async () => {
+    await loadProfiles();
+    store.addCard('methods', 'Uno');
+    store.addCard('methods', 'Dos');
+    store.addCard('methods', 'Tres');
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="split-evenly"] button')?.click();
+
+    expect(store.cards().map(card => card.points)).toEqual([34, 33, 33]);
+  });
+
+  it('offers the classes of the challenge test tree in the cards', async () => {
+    fixture.componentRef.setInput('challengeId', 'tree-ok');
+    await loadProfiles();
+    store.addCard('class', 'Uno');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    http
+      .expectOne(request => request.url.includes('/challenges/tree-ok/test-tree'))
+      .flush(TEST_TREE_OK_FIXTURE);
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+
+    const options = Array.from(host.querySelectorAll('app-test-card select option')).map(option =>
+      option.textContent?.trim(),
+    );
+    expect(options).toContain('ar.edu.utn.dijkstra.BasicDijkstraTest');
+  });
+});

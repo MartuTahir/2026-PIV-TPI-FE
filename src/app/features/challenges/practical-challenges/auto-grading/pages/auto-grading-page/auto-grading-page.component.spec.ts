@@ -1,11 +1,18 @@
-import { signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
+import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
+
+/** Stands in for the test cards section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-test-cards-section', template: '' })
+class TestCardsSectionStubComponent {
+  readonly challengeId = input<string | null>(null);
+}
 
 const SAMPLE_PROFILE: GradingProfile = {
   id: 'java21-junit',
@@ -91,6 +98,10 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
         }),
       ],
+    });
+    TestBed.overrideComponent(AutoGradingPageComponent, {
+      remove: { imports: [TestCardsSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent] },
     });
 
     fixture = TestBed.createComponent(AutoGradingPageComponent);
@@ -458,5 +469,19 @@ suites:
       expect(host.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
       expect(host.querySelector('app-execution-limits-form')).toBeNull();
     });
+  });
+
+  it('renders the test cards section for the challenge of the route', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('challengeId', 'tree-ok');
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect((section.componentInstance as TestCardsSectionStubComponent).challengeId()).toBe(
+      'tree-ok',
+    );
   });
 });

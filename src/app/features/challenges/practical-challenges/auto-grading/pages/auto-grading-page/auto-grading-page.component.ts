@@ -24,12 +24,13 @@ import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard'
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /**
  * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1).
  *
  * Coordinates loading and error states from `AutoGradingStore` and passes domain data
- * down to the presentational `ExecutionLimitsFormComponent`.
+ * down to the presentational `ExecutionLimitsFormComponent` and the test cards section (HU-8.3).
  */
 @Component({
   selector: 'app-auto-grading-page',
@@ -41,6 +42,7 @@ import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/exe
     GenericSkeleton,
     GenericTitle,
     ExecutionLimitsFormComponent,
+    TestCardsSectionComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
