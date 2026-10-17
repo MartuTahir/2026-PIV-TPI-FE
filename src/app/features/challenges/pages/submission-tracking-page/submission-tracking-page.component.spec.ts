@@ -367,7 +367,7 @@ describe('SubmissionTrackingPageComponent', () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No pudimos cargar la nómina de la cohorte');
+    expect(element.textContent).toContain('No pudimos cargar la nómina del curso');
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });

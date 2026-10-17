@@ -3452,6 +3452,7 @@
       "saveAndResend": "Save and resend",
       "genericSendError": "Could not send message.",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
+      "statusPendingReview": "Under moderation review",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
@@ -3615,6 +3616,15 @@
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
+    },
+    "presence": {
+      "online": "Online",
+      "offline": "Offline",
+      "count": {
+        "none": "No one online",
+        "one": "1 person online",
+        "many": "{{ count }} people online"
+      }
     }
   },
   "theoretical": {
@@ -3629,11 +3639,11 @@
         "current": "Question {{ position }}, the one on screen",
         "answered": "Question {{ position }}, answered",
         "pending": "Question {{ position }}, not answered",
-        "fixed": "Question {{ position }}, answer fixed",
-        "sequentialHint": "You move in order with “Continue”."
+        "fixed": "Question {{ position }}, answer fixed"
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
+        "deadlinePassed": "The time of the attempt is over: what you saved before the deadline counts.",
         "save": "The draft could not be saved.",
         "submit": "The attempt could not be submitted.",
         "notFound": "This attempt does not exist. Open it again from the challenge.",
@@ -3642,7 +3652,6 @@
       },
       "header": {
         "title": "Theoretical challenge",
-        "subtitle": "Answer the questions.",
         "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
@@ -3652,9 +3661,24 @@
         "start": "Start"
       },
       "modeSwitch": {
-        "arcadeLabel": "Play in arcade mode",
-        "label": "Play in classic mode",
+        "label": "Game mode",
+        "classic": "Classic",
+        "arcade": "Arcade",
+        "help": "What changes between Classic and Arcade?",
+        "helpText": "Classic shows the questions on screen, one at a time or in lines. Arcade turns them into a game walkway. Your answers, what is saved and the grade are the same in both: you can switch whenever you want.",
         "hint": "You can go back to the arcade whenever you want."
+      },
+      "side": {
+        "label": "Questions",
+        "fold": "Hide the questions",
+        "unfold": "Show the questions"
+      },
+      "layout": {
+        "label": "How to see the questions",
+        "cards": "Card",
+        "cardsTitle": "See one question at a time",
+        "list": "Lines",
+        "listTitle": "See every question, one under the other"
       },
       "stepper": {
         "progress": "Question {{ current }} of {{ total }}",
@@ -3739,6 +3763,7 @@
         "saved": "Saved {{ time }}"
       },
       "timer": {
+        "toggle": "Show or hide the time left",
         "label": "Time left",
         "noLimit": "No time limit",
         "aria": "Time left: {{ time }}",
@@ -8191,6 +8216,12 @@
     "troubleTitle": "If the terminal shows an error",
     "diagnosticsIntro": "To check that Docker and WSL are ready you can run:",
     "requirementsTitle": "Your computer's requirements",
+    "requirementLabels": {
+      "os": "Operating system",
+      "docker": "Docker Desktop",
+      "wsl": "WSL and WSLg",
+      "resources": "Memory and storage"
+    },
     "requirementOs": "Windows 10 (21H2 or later) or 11.",
     "requirementDocker": "Docker Desktop installed, with the WSL 2 backend, and running.",
     "requirementWsl": "WSL updated with WSLg: \"wsl --version\" must show a WSLg version.",
@@ -8289,7 +8320,7 @@
     "liveTitle": "Open the app",
     "stepTitle": {
       "pull": "Download the app",
-      "run": "Paste this command in the same terminal and press Enter",
+      "run": "Open the attempt in the app",
       "consent": "In the app window, read and accept the consent"
     },
     "stepPullNote": "(only the first time, it can take a few minutes)",
@@ -8314,7 +8345,39 @@
     "helpTitle": "Help",
     "troubleSummary": "“docker is not recognized”, “Cannot connect to the Docker daemon”, “no display”, invalid code…",
     "requirementsSummary": "Windows 10/11 · Docker Desktop with WSL 2 · 8 GB of memory · 15 GB free",
-    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers"
+    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers",
+    "beforeStartTitle": "Before you start",
+    "beforeStartBody": "Use a Windows 10/11 computer with Docker Desktop running and updated WSL 2 with WSLg. You need at least 8 GB of memory and 15 GB of free disk space.",
+    "overview": {
+      "download": "Download the app from your terminal.",
+      "open": "Run the command to open this attempt.",
+      "connect": "Review consent in the app and start solving."
+    },
+    "generateHint": "Generate the command when Docker is ready: the pairing code is only valid for a limited time.",
+    "terminalHint": "Open {{ terminal }} on your computer. Copy and run the commands in the order shown.",
+    "pullHint": "Wait for the download to finish before continuing. If you already have the image, Docker checks whether it is available.",
+    "runHint": "Copy the entire command, paste it in the same terminal and press Enter. Keep Docker running while you work.",
+    "manualPairTitle": "Is the app already open?",
+    "manualPairSummary": "Link this attempt by entering the code in the app, without running the command again.",
+    "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
+    "fullCommand": {
+      "title": "Full command (if the short one does not work)",
+      "hint": "Use it if scripts are blocked, an antivirus stops the short one, or you want to see each step."
+    },
+    "shortCommand": {
+      "shown": "Showing the command for {{ os }}",
+      "title": "Short command",
+      "osLabel": "Operating system",
+      "os": {
+        "windows": "Windows (PowerShell)",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
+      "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
+      "macosUnsupported": "macOS is not supported yet.",
+      "unavailable": "There is no short command available for this system."
+    }
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Invalid opening notice",
@@ -8700,6 +8763,8 @@
     "javaOnly": "For now, Java is the only supported language.",
     "prepare": "Prepare challenge",
     "preparing": "Preparing the challenge...",
+    "preparingRepository": "We're preparing your repository",
+    "preparingHint": "This may take a few seconds. You'll be able to edit the challenge content shortly.",
     "prepareFailedTitle": "The challenge could not be prepared",
     "retry": "Retry",
     "loadFailedTitle": "The challenge could not be loaded",
@@ -9232,6 +9297,40 @@
     "randomize": "Surprise me",
     "reset": "Reset"
   },
+  "mentorEditor": {
+    "title": "Guide character",
+    "intro": "Welcomes your students at the Library of every unit. Choose its name and its look.",
+    "name": "Name",
+    "nameHint": "Up to {{ max }} characters. Empty: Hernán.",
+    "hairLabel": "Hair",
+    "hair": {
+      "short": "Short",
+      "long": "Long",
+      "bald": "Bald"
+    },
+    "hairColor": "Hair color",
+    "beard": "Beard",
+    "beardColor": "Beard color",
+    "color": {
+      "white": "White",
+      "lightGrey": "Light grey",
+      "grey": "Grey",
+      "darkGrey": "Dark grey",
+      "black": "Black",
+      "brown": "Brown",
+      "blond": "Blond",
+      "red": "Red"
+    },
+    "fixed": "The robe and the book never change; each biome also adds its own accessory (a mate, a cutlass and a parrot...).",
+    "save": "Save",
+    "saving": "Saving…",
+    "restore": "Back to the original {{ name }}",
+    "saved": "Guide character saved",
+    "errorSave": "We could not save the guide character. Try again in a few minutes.",
+    "errorForbidden": "Only the professor in charge of the course can change the guide character.",
+    "previewAria": "Preview of {{ name }}",
+    "noPreview": "Your browser cannot show the 3D preview."
+  },
   "npc": {
     "name": {
       "zorg": "Zorg",
@@ -9244,7 +9343,7 @@
       "luna": "Doctor Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Archibald",
+      "archibaldo": "Hernán",
       "panda": "Master Panda"
     },
     "greeting": {
@@ -9700,7 +9799,9 @@
     "nodeOne": "1 node",
     "nodeMany": "{{ n }} nodes",
     "understood": "Got it",
-    "editInCourse": "↗ Edit the nodes in the subject"
+    "editInCourse": "↗ Edit the nodes in the subject",
+    "tabNodes": "Nodes view",
+    "tabGuide": "Guide character"
   },
   "courseBuilder": {
     "unavailable": "Not available",
@@ -10648,7 +10749,6 @@
     "bell": {
       "trigger": "Notification center",
       "triggerWithUnread": "Notification center, {{ count }} unread",
-      "close": "Close notifications",
       "panelLabel": "Recent notifications",
       "seeAll": "See all"
     },
@@ -10765,6 +10865,25 @@
     "errors": {
       "move": "We could not process your move. Please try again.",
       "reset": "We could not restart the level. Please try again."
+    }
+  },
+  "autoGrading": {
+    "title": "Execution and limits",
+    "loading": "Loading profiles...",
+    "errorTitle": "Error loading profiles",
+    "errorDescription": "Could not connect to the service.",
+    "retry": "Retry",
+    "emptyTitle": "No profiles available",
+    "emptyDescription": "No profiles found.",
+    "profile": "Execution profile",
+    "profilePlaceholder": "Select a profile",
+    "image": "Base image",
+    "timeout": "Time limit",
+    "timeoutUnit": "{{ n }} s",
+    "memory": "Memory limit",
+    "memoryUnit": "{{ n }} MB",
+    "validation": {
+      "profileRequired": "A profile must be selected"
     }
   }
 }

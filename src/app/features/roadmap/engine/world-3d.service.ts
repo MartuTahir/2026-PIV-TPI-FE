@@ -39,8 +39,14 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { sanitizeConfigModular } from './avatar-config';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
+import {
+  biomeAccessory,
+  DEFAULT_MENTOR_LOOK,
+  type MentorLook,
+  type MentorProp,
+  mentorAvatarConfig,
+} from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
   ZOMBIE_DEAD_TREE,
@@ -310,7 +316,7 @@ const PIRATE_SINK: Record<string, number> = {
 };
 const PIRATE_SHIP = `${PIRATE}/small_ship.glb`;
 const PIRATE_SHIP_BIG = `${PIRATE}/ship.glb`;
-const PIRATE_CAPTAIN = `${PIRATE}/pirate_captain.glb`;
+
 const PIRATE_TENTACLE = `${PIRATE}/tentacle.glb`;
 const PIRATE_TENTACLE_Y = -0.25; // arms rise from just below the ocean surface
 const PIRATE_PRINT_Y = 0.05; // decals float above the sand tiles, polygon offset as backup
@@ -408,23 +414,36 @@ const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
   astronaut: 0.45,
   mech: 0.41,
 };
-/** The librarian: always the same mage, built like the student's avatar (same KayKit pieces). */
-const LIBRARIAN_LOOK = sanitizeConfigModular({
-  characterClass: 'Mage',
-  headStyle: 'Mage',
-  topStyle: 'Mage',
-  pantsStyle: 'Mage',
-  shoesStyle: 'Mage',
-  hairColor: '#d4d4d8',
-  beardStyle: 'long',
-  beardColor: '#d4d4d8',
-  showCape: false,
-  backItem: 'none',
-  headItem: 'none',
-  pet: 'none',
-  rightHandItem: 'none',
-  leftHandItem: 'none',
-});
+/**
+ * Models of the guide's biome props (T-69.2) and how they sit: in the right hand, or on the guide
+ * at `at` (share of its height: side, up, forward). `share` is the prop's size as a share of the
+ * guide's height and `turn` its rotation in radians.
+ */
+const MENTOR_PROP_MODELS: Record<
+  MentorProp,
+  {
+    file: string;
+    hand: boolean;
+    share: number;
+    at: [number, number, number];
+    turn: [number, number, number];
+  }
+> = {
+  cutlass: {
+    file: `${PIRATE}/cutlass.glb`,
+    hand: true,
+    share: 0.4,
+    at: [0, 0, 0],
+    turn: [0, 0, 0],
+  },
+  parrot: {
+    file: `${PIRATE}/bird.glb`,
+    hand: false,
+    share: 0.2,
+    at: [-0.17, 0.74, 0],
+    turn: [0, 0, 0],
+  },
+};
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
 /** Animations of the student's avatar rig, shared by the librarian. */
@@ -2623,18 +2642,21 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
-      // The marker model is the one that asks for the avatar-built librarian; any other model
-      // (the Japan panda is an adventurer with its own glTF) is loaded like a kit character
-      const [model, clips] =
-        this.biome === 'pirate' && spot.role === 'librarian'
-          ? await this.buildPirateCaptain()
-          : spot.model === ADVENTURER_NPC_MODEL
-            ? await this.buildLibrarian()
-            : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
-      const baseScale = this.npcBaseScale(kind, spot.model);
+      // The librarian is the course's guide in every biome (T-69.2): the same teacher, with the
+      // look its teacher chose (Hernán's by default) and the biome's accessory. The keepers of
+      // the moon are kit characters
+      const isGuide = spot.role === 'librarian';
+      const [model, clips] = isGuide
+        ? await this.buildLibrarian(layout.mentorLook ?? DEFAULT_MENTOR_LOOK)
+        : spot.model === ADVENTURER_NPC_MODEL
+          ? await this.buildLibrarian(DEFAULT_MENTOR_LOOK)
+          : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
+      // The guide is already sized like the student: the kit models' own scale and colors do
+      // not apply to it
+      const baseScale = isGuide ? undefined : this.npcBaseScale(kind, spot.model);
       if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
-      if (tint !== undefined) this.tintNpc(model, tint);
-      if (spot.model === JAPAN_KIT.panda) colorizePanda(model);
+      if (tint !== undefined && !isGuide) this.tintNpc(model, tint);
+      if (spot.model === JAPAN_KIT.panda && !isGuide) colorizePanda(model);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
       const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);
@@ -3268,41 +3290,70 @@ export class World3dService {
   }
 
   /**
-   * The librarian, assembled like the student's avatar (same modular service and rig clips) with a
-   * fixed mage look and an open book in the left hand. Sized like the student, a bit taller.
+   * The course's guide (T-69.2), assembled like the student's avatar (same modular service and rig
+   * clips): the teacher's look in the mage's robe, an open book in the left hand and the biome's
+   * accessory. Sized like the student, a bit taller.
+   * @param look the teacher's look (Hernán's by default)
    */
-  private async buildLibrarian(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+  private async buildLibrarian(look: MentorLook): Promise<[THREE.Group, THREE.AnimationClip[]]> {
     const [build, book, ...clipSets] = await Promise.all([
-      this.avatarModular.buildAvatar(LIBRARIAN_LOOK),
+      this.avatarModular.buildAvatar(mentorAvatarConfig(look, this.biome)),
       this.assets.load(LIBRARIAN_BOOK).catch(() => null),
       ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url).catch(() => [])),
     ]);
     const g = build.group;
+    g.updateMatrixWorld(true);
     const h =
       build.baseHeight > 0
         ? build.baseHeight
         : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
+    const leftHand = this.findPart(g, n => n.includes('handslot') && n.endsWith('l'));
+    if (book && leftHand) leftHand.add(book);
+    await this.attachMentorProps(g, h, biomeAccessory(this.biome).props);
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    let hand: THREE.Object3D | null = null;
-    g.traverse(o => {
-      const n = o.name.toLowerCase();
-      if (!hand && n.includes('handslot') && n.endsWith('l')) hand = o;
-    });
-    if (book && hand) (hand as THREE.Object3D).add(book);
     return [g, clipSets.flat()];
   }
 
+  /** First part of a model whose lower-cased name matches (bones, hand slots...). */
+  private findPart(root: THREE.Object3D, match: (name: string) => boolean): THREE.Object3D | null {
+    let hit: THREE.Object3D | null = null;
+    root.traverse(o => {
+      if (!hit && match(o.name.toLowerCase())) hit = o;
+    });
+    return hit;
+  }
+
   /**
-   * Archibaldo's pirate skin: the kit captain as-is (the file carries no
-   * clips, so it stands and turns without animation). Sized like the student
-   * with the same formula as the mage. Pirate biome only.
+   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand and a
+   * parrot on the right shoulder). The pirate kit has another scale than the avatar's, so each
+   * prop is sized as a share of the guide's height, measured before the guide is scaled.
+   * @param g the guide, still unscaled
+   * @param height the guide's height in its own units
+   * @param props props of the biome
    */
-  private async buildPirateCaptain(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
-    const g = await this.assets.load(PIRATE_CAPTAIN);
-    g.updateMatrixWorld(true);
-    const h = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
-    g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    return [g, await this.assets.loadClips(PIRATE_CAPTAIN).catch(() => [])];
+  private async attachMentorProps(
+    g: THREE.Group,
+    height: number,
+    props: MentorProp[],
+  ): Promise<void> {
+    for (const prop of props) {
+      const spec = MENTOR_PROP_MODELS[prop];
+      const model = await this.assets.load(spec.file).catch(() => null);
+      if (!model) continue;
+      const anchor = spec.hand
+        ? this.findPart(g, n => n.includes('handslot') && n.endsWith('r'))
+        : null;
+      (anchor ?? g).add(model);
+      g.updateMatrixWorld(true);
+      // Fit the prop to its share of the guide's height, whatever the scale of its parent
+      const worldSize = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+      const guideSize = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || height;
+      const longest = Math.max(worldSize.x, worldSize.y, worldSize.z) || 1;
+      model.scale.multiplyScalar((guideSize * spec.share) / longest);
+      if (!anchor)
+        model.position.set(height * spec.at[0], height * spec.at[1], height * spec.at[2]);
+      model.rotation.set(spec.turn[0], spec.turn[1], spec.turn[2]);
+    }
   }
 
   /** Multiplies a color over a character's texture (materials cloned: SkeletonUtils shares them). */

@@ -107,7 +107,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain('Programación 1');
     expect(text(fixture)).toContain(`${active?.sections} unidades`);
     expect(text(fixture)).toContain('Borrador');
-    expect(text(fixture)).toContain('Archivada');
+    expect(text(fixture)).toContain('Archivado');
   });
 
   it('links the course map and the badges for the editable courses (nodes are edited in Courses)', async () => {

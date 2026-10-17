@@ -414,7 +414,7 @@ describe('ChallengeSidePanelComponent', () => {
       await showTrackingEntry();
 
       expect(element.textContent).toContain('Seguimiento de intentos');
-      expect(element.textContent).toContain('Elegí una cohorte');
+      expect(element.textContent).toContain('Elegí un curso');
     });
 
     it('hides the tracking entry on a draft reached through ordinary details', async () => {
@@ -482,7 +482,7 @@ describe('ChallengeSidePanelComponent', () => {
       let retried = 0;
       component.retryTracking.subscribe(() => retried++);
 
-      expect(element.textContent).toContain('No se pudieron cargar tus cohortes');
+      expect(element.textContent).toContain('No se pudieron cargar tus cursos');
       element.querySelector<HTMLButtonElement>('generic-empty-state button')!.click();
       expect(retried).toBe(1);
     });
@@ -490,7 +490,7 @@ describe('ChallengeSidePanelComponent', () => {
     it('shows the empty state when the professor has no cohort', async () => {
       await showTrackingEntry({ options: { courses: [], cohorts: [] } });
 
-      expect(element.textContent).toContain('No tenés cohortes disponibles');
+      expect(element.textContent).toContain('No tenés cursos disponibles');
     });
 
     it('shows the loading state while the cohorts are fetched', async () => {
