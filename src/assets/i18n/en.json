@@ -3650,7 +3650,11 @@
         "expiredText": "The professor did not correct this challenge in time, so the attempt closed without a grade.",
         "viewAnswers": "See my answers",
         "close": "Close",
-        "showDetail": "Show details on this screen"
+        "showDetail": "Show details on this screen",
+        "closedTitle": "The attempt was closed",
+        "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
+        "rejectedTitle": "Late submission rejected",
+        "rejectedText": "You submitted after the deadline and this challenge does not take late submissions, so there is no grade."
       },
       "loading": "Loading your attempt...",
       "loadErrorTitle": "We could not open your attempt",
@@ -9484,6 +9488,22 @@
       "CORRECTION_EXPIRED": {
         "title": "The grading deadline passed",
         "message": "The teacher did not grade this challenge in time, so the attempt was closed without a grade."
+      },
+      "DEADLINE_PASSED_SUBMIT": {
+        "title": "Submitting",
+        "message": "The time ran out. The attempt is submitted on its own with the answers you saved before the deadline; you will see the result in a few seconds."
+      },
+      "DEADLINE_PASSED_CLOSE": {
+        "title": "The time ran out",
+        "message": "This challenge closes without a submission when the time runs out, so your answers will not be graded."
+      },
+      "CLOSED_BY_ENGINE": {
+        "title": "The attempt was closed",
+        "message": "The time ran out and this challenge closes without a submission, so there is no grade."
+      },
+      "LATE_REJECTED": {
+        "title": "Late submission rejected",
+        "message": "You submitted after the deadline and this challenge does not take late submissions, so there is no grade."
       }
     },
     "question": "Question",

@@ -17,6 +17,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
+  EMPTY,
   Observable,
   Subject,
   catchError,
@@ -27,9 +28,12 @@ import {
   of,
   shareReplay,
   switchMap,
+  take,
   takeUntil,
+  takeWhile,
   tap,
   throwError,
+  timer,
 } from 'rxjs';
 
 import {
@@ -61,6 +65,7 @@ import {
   DraftSaved,
   StudentAnswer,
   StudentContent,
+  engineClosesAtTimeUp,
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
@@ -100,11 +105,29 @@ export const SENT_MS = 1600;
  */
 export const ARCADE_SENT_MS = 10_000;
 
+/** HU102: how often the page asks for the result while the engine closes the attempt. */
+export const ENGINE_CLOSE_POLL_MS = 5000;
+
+/**
+ * HU102: how many times it asks before giving up (3 minutes). The engine closes the attempt
+ * about 30 seconds after the deadline; the student can always reload afterwards.
+ */
+export const ENGINE_CLOSE_POLL_LIMIT = 36;
+
 /** Where the delivery stands: nothing going on, asking, on its way, done, or showing the result. */
 export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent' | 'result';
 
 /** Where the draft stands, for the status badge. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
+
+/**
+ * HU102: whether the engine already closed the attempt after the time ran out: it was handed in
+ * (SUBMIT) or closed without a submission (CLOSE).
+ * @param result the attempt's result
+ * @returns true once it is no longer open
+ */
+const isClosedByEngine = (result: AttemptResult): boolean =>
+  result.submitted || result.status === 'CLOSED_BY_ENGINE';
 
 /**
  * Reads the backend error message, if any.
@@ -319,6 +342,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     [result]="attempt"
                     [questions]="view()?.questions ?? []"
                     [detail]="showDetail()"
+                    [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
                   @if (attempt.submitted && !showDetail()) {
                     <div class="detail-actions">
@@ -343,7 +367,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             }
           }
           @if (currentQuestion(); as question) {
-            @if (!submitted() || delivery() !== 'idle') {
+            <!-- HU102: while the engine closes the attempt, its notice replaces the questions. -->
+            @if ((!submitted() && !waitingForEngine()) || delivery() !== 'idle') {
               <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
               <div class="stage">
                 <app-attempt-question-nav
@@ -979,11 +1004,58 @@ export class AttemptPageComponent {
   /**
    * The time is up: what is pending is saved and the attempt is submitted without asking. The
    * confirmation, if it was open, gives way to the delivery.
+   *
+   * HU102: when the engine closes the attempt itself (SUBMIT or CLOSE), the page does not submit
+   * (the backend would reject it): it stops answering and waits for the engine's closure.
    */
   timeUp(): void {
-    if (!this.submitted() && !this.submitting()) {
-      this.submit();
+    if (this.submitted() || this.submitting()) return;
+    if (engineClosesAtTimeUp(this.view()?.onTimeLimit)) {
+      clearTimeout(this.timer);
+      this.delivery.set('idle');
+      this.awaitEngineClosure();
+      return;
     }
+    this.submit();
+  }
+
+  /**
+   * HU102: the time is up and the engine closes the attempt (SUBMIT or CLOSE). The questions give
+   * way to a notice of what happens, until the result says the attempt was closed.
+   */
+  readonly waitingForEngine = computed(
+    () =>
+      engineClosesAtTimeUp(this.view()?.onTimeLimit) &&
+      (this.result()?.status === 'DEADLINE_PASSED' || this.engineClosing()),
+  );
+
+  /** HU102: set at zero, before the result comes back as DEADLINE_PASSED. */
+  private readonly engineClosing = signal(false);
+
+  /**
+   * HU102: asks for the result every few seconds until the engine closes the attempt: with
+   * SUBMIT it arrives graded (or under review) and the result dialog opens; with CLOSE it arrives
+   * as CLOSED_BY_ENGINE. A failed request is skipped, the next one tries again.
+   */
+  private awaitEngineClosure(): void {
+    const attemptId = this.attemptId();
+    this.engineClosing.set(true);
+    timer(0, ENGINE_CLOSE_POLL_MS)
+      .pipe(
+        take(ENGINE_CLOSE_POLL_LIMIT),
+        switchMap(() => this.attempts.result(attemptId).pipe(catchError(() => EMPTY))),
+        takeWhile(result => !isClosedByEngine(result), true),
+        takeUntil(this.attemptChanged),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(result => {
+        this.result.set(result);
+        if (!isClosedByEngine(result)) return;
+        this.engineClosing.set(false);
+        if (result.submitted) {
+          this.delivery.set('result');
+        }
+      });
   }
 
   /**
@@ -1272,6 +1344,10 @@ export class AttemptPageComponent {
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
           this.showDetail.set(result.submitted && !this.arcade());
           this.loading.set(false);
+          // HU102: opened in the seconds between the deadline and the engine's closure.
+          if (engineClosesAtTimeUp(view.onTimeLimit) && result.status === 'DEADLINE_PASSED') {
+            this.awaitEngineClosure();
+          }
         },
         error: (error: unknown) => {
           this.loading.set(false);

@@ -18,6 +18,7 @@ import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
+  ENGINE_CLOSE_POLL_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
   SENT_MS,
@@ -604,6 +605,99 @@ describe('AttemptPageComponent', () => {
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
     expect(page.submitError()).toBeNull();
+  });
+
+  describe('when the engine closes the attempt itself (HU102 pt2)', () => {
+    it('does not submit at zero with SUBMIT: it waits for the engine and then shows the result', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result
+        .mockReturnValueOnce(of({ ...open, status: 'DEADLINE_PASSED' as const }))
+        .mockReturnValue(
+          of({
+            ...open,
+            status: 'GRADED' as const,
+            submitted: true,
+            grade: 100,
+            correction: 'IMMEDIATE',
+          }),
+        );
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(page.waitingForEngine()).toBe(true);
+      expect(page.result()?.status).toBe('DEADLINE_PASSED');
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(page.submitted()).toBe(true);
+      expect(page.delivery()).toBe('result');
+      expect(page.waitingForEngine()).toBe(false);
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * 3);
+      expect(service.result).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not submit at zero with CLOSE: it waits until the engine closes it', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'CLOSE' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result
+        .mockReturnValueOnce(of({ ...open, status: 'DEADLINE_PASSED' as const }))
+        .mockReturnValue(of({ ...open, status: 'CLOSED_BY_ENGINE' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(pageText()).toContain('Se terminó el tiempo');
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+      fixture.detectChanges();
+
+      expect(page.result()?.status).toBe('CLOSED_BY_ENGINE');
+      expect(page.submitted()).toBe(false);
+      expect(page.waitingForEngine()).toBe(false);
+      expect(pageText()).toContain('El intento se cerró');
+    });
+
+    it('keeps waiting when it opens between the deadline and the engine closure', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+      const page = render();
+
+      expect(page.waitingForEngine()).toBe(true);
+      service.result.mockReturnValue(
+        of({
+          ...open,
+          status: 'GRADED' as const,
+          submitted: true,
+          grade: 100,
+          correction: 'IMMEDIATE',
+        }),
+      );
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+
+      expect(page.submitted()).toBe(true);
+      expect(service.submit).not.toHaveBeenCalled();
+    });
+
+    it('still submits at zero with MARK_LATE, as before', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'MARK_LATE' as const }));
+      service.submit.mockReturnValue(
+        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
+      );
+      const page = render();
+
+      page.timeUp();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    });
   });
 
   it('does not submit when the save fails for another reason', () => {

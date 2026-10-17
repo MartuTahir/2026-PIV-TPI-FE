@@ -97,9 +97,30 @@ export interface DraftSaved {
  * - `NO_ANSWERS`: submitted without any answer, so there is nothing to grade.
  * - `CORRECTION_EXPIRED` (HU82): the professor did not grade it in time and the
  *   engine closed the attempt without a grade.
+ * - `CLOSED_BY_ENGINE` (HU102): the time ran out with `onTimeLimit` CLOSE and the engine
+ *   closed the attempt without a submission. There is no grade and no submission.
+ * - `LATE_REJECTED` (HU102): the student submitted late and the engine rejected it.
  */
 export type AttemptResultStatus =
-  'OPEN' | 'DEADLINE_PASSED' | 'UNDER_REVIEW' | 'GRADED' | 'NO_ANSWERS' | 'CORRECTION_EXPIRED';
+  | 'OPEN'
+  | 'DEADLINE_PASSED'
+  | 'UNDER_REVIEW'
+  | 'GRADED'
+  | 'NO_ANSWERS'
+  | 'CORRECTION_EXPIRED'
+  | 'CLOSED_BY_ENGINE'
+  | 'LATE_REJECTED';
+
+/**
+ * HU102: whether the engine itself closes the attempt when the time is up, so the page must not
+ * submit at zero (the backend would reject it): SUBMIT hands in what was saved, CLOSE closes it
+ * without a submission. MARK_LATE, or no action at all, leaves the submission to the student.
+ * @param onTimeLimit what the engine does when the time is up
+ * @returns true for SUBMIT and CLOSE
+ */
+export function engineClosesAtTimeUp(onTimeLimit: StudentContent['onTimeLimit']): boolean {
+  return onTimeLimit === 'SUBMIT' || onTimeLimit === 'CLOSE';
+}
 
 /**
  * What the student got in one graded question (`AttemptResultItem`). It
