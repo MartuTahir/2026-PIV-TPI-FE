@@ -10735,5 +10735,15 @@
       "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
       "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
     }
+  },
+  "challenges": {
+    "help": {
+      "studentAttempts": {
+        "title": "Intentos de alumnos",
+        "step1": "Los intentos de alumnos recopilan las resoluciones y entregas realizadas por los estudiantes de la cohorte para este desafío.",
+        "step2": "Podés revisar el veredicto de aprobación, la calificación final obtenida con sus penalizaciones y si la entrega se efectuó a término o tardía.",
+        "step3": "Filtrá por estado o buscá por nombre, legajo o ID para auditar el desempeño de los alumnos y detectar intentos cerrados por tiempo agotado."
+      }
+    }
   }
 }

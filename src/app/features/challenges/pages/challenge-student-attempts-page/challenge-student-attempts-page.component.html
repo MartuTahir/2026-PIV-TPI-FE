@@ -16,9 +16,12 @@
       @if (isLoadingTitle()) {
         <generic-skeleton variant="title" class="title-skeleton" aria-hidden="true" />
       } @else {
-        <generic-title id="attempts-page-title" [level]="1">
-          {{ challengeTitle() }}
-        </generic-title>
+        <div class="title-row">
+          <generic-title id="attempts-page-title" [level]="1">
+            {{ challengeTitle() }}
+          </generic-title>
+          <app-help-hint [topic]="help.studentAttempts" />
+        </div>
       }
 
       <div class="header-meta">
@@ -217,6 +220,7 @@
     @if (totalAttempts() > pageSize()) {
       <div class="pagination">
         <generic-pagination
+          class="pager"
           [page]="page()"
           [pageSize]="pageSize()"
           [pageSizeOptions]="[]"

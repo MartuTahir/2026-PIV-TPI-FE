@@ -32,9 +32,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import {
   ChallengeCourseAssignment,
   CourseAttempt,
@@ -61,6 +63,7 @@ export type AttemptFilterOption =
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './challenge-student-attempts-page.component.html',
@@ -68,6 +71,8 @@ export type AttemptFilterOption =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeStudentAttemptsPageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly attemptsService = inject(StudentAttemptsService);

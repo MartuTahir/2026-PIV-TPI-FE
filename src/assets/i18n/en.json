@@ -10735,5 +10735,15 @@
       "move": "We could not process your move. Please try again.",
       "reset": "We could not restart the level. Please try again."
     }
+  },
+  "challenges": {
+    "help": {
+      "studentAttempts": {
+        "title": "Student attempts",
+        "step1": "Student attempts compile the resolutions and submissions made by cohort students for this challenge.",
+        "step2": "You can review the passing verdict, the final grade obtained with any penalties, and whether the submission was on time or late.",
+        "step3": "Filter by status or search by name, student number, or ID to audit student performance and identify attempts closed due to timeout."
+      }
+    }
   }
 }

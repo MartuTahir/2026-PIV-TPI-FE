@@ -774,4 +774,14 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     component.onCourseChange('course-2');
     expect(component.page()).toBe(0);
   });
+
+  describe('contextual help', () => {
+    it('places the help hint beside the heading and not inside it', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const trigger = root.querySelector<HTMLButtonElement>('.title-row app-help-hint button');
+      expect(trigger).not.toBeNull();
+      expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Intentos de alumnos');
+      expect(root.querySelector('generic-title app-help-hint')).toBeNull();
+    });
+  });
 });
