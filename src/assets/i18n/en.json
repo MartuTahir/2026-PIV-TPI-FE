@@ -5326,13 +5326,8 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
     },
     "errors": {
-      "session-expired": {
-        "title": "Your session expired",
-        "description": "Sign in again to see your economy."
-      },
-      "forbidden": {
-        "title": "You cannot see this economy",
-        "description": "This section is only for the students of the course."
+      "general": {
+        "title": "We could not load your economy"
       },
       "no-account": {
         "title": "You have no account in this course yet",
@@ -5350,10 +5345,6 @@
         "title": "Another operation is in progress",
         "description": "Your account is busy with another operation. Try again in a few seconds.",
         "wait": "Your account is busy with another operation. Try again in {{ seconds }} seconds."
-      },
-      "unavailable": {
-        "title": "The service is not available",
-        "description": "We could not reach the server. Try again in a few seconds."
       },
       "client-error": {
         "title": "We could not load your economy",

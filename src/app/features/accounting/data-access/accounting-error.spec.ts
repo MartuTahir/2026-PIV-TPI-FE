@@ -5,6 +5,7 @@ import type { AccountingLoadErrorKind } from './accounting-error';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
+  generalErrorMessageKey,
   toAccountingLoadError,
 } from './accounting-error';
 
@@ -235,5 +236,26 @@ describe('equipmentSaveErrorKey', () => {
       'accounting.inventory.saveFailed',
     );
     expect(equipmentSaveErrorKey(httpError(0))).toBe('accounting.inventory.saveFailed');
+  });
+});
+
+describe('generalErrorMessageKey', () => {
+  it('reuses the interceptor message for the failures common to every service', () => {
+    expect(generalErrorMessageKey('session-expired')).toBe('apiErrors.not-authenticated');
+    expect(generalErrorMessageKey('forbidden')).toBe('apiErrors.access-denied');
+    expect(generalErrorMessageKey('unavailable')).toBe('apiErrors.service-unavailable');
+  });
+
+  it('leaves the failures only Accounting knows to its own copy', () => {
+    const own: AccountingLoadErrorKind[] = [
+      'no-account',
+      'provisioning',
+      'inactive',
+      'busy',
+      'client-error',
+      'unknown',
+    ];
+
+    expect(own.map(generalErrorMessageKey)).toEqual(own.map(() => undefined));
   });
 });
