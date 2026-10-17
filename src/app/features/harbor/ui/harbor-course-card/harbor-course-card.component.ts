@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericIcon,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { StudentCourse } from '../../../courses/data-access/student-courses.models';
@@ -9,7 +16,15 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
 @Component({
   selector: 'app-harbor-course-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, TPipe],
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCard,
+    GenericIcon,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card padding="sm" class="course-card-wrapper" [class.is-active-cohort]="active()">
@@ -94,6 +109,16 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
           >
             {{ 'courses.harbor.sidebar.enterRoadmap' | t }}
           </generic-button>
+          <a
+            genericButton
+            iconOnly
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/ranking', course().id]"
+            [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
+          >
+            <generic-icon name="trophy" [size]="16" />
+          </a>
         </div>
       </article>
     </generic-card>

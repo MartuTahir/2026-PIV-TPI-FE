@@ -165,12 +165,14 @@
   margin-top: auto;
 }
 
-.tile-foot .action-roadmap {
+.tile-foot .action-ranking {
   margin-right: auto;
 }
 
 .tile-foot generic-button,
-.row-action generic-button {
+.tile-foot a[genericButton],
+.row-action generic-button,
+.row-action a[genericButton] {
   min-width: 0;
 }
 
@@ -240,6 +242,7 @@ app-course-team-chips {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
   min-width: 0;
 }
