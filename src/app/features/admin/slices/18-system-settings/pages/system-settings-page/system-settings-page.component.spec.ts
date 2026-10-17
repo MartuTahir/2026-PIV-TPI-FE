@@ -1,11 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthService } from '../../../../../../core/auth/auth.service';
 import {
   SystemSetting,
   SystemSettingsService,
@@ -36,8 +34,6 @@ describe('SystemSettingsPageComponent', () => {
       imports: [SystemSettingsPageComponent],
       providers: [
         provideRouter([]),
-        // The help reads the role to decide who sees it; this screen is for administrators.
-        { provide: AuthService, useValue: { currentUser: signal({ role: 'admin' }) } },
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
