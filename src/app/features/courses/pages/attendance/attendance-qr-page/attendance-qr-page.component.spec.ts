@@ -182,12 +182,13 @@ describe('AttendanceQrPageComponent', () => {
     expect(liveCall).toHaveBeenCalledTimes(3);
   });
 
-  it('does not poll a class that is closed', async () => {
+  it('reads a class that is closed once instead of polling it', async () => {
+    liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
     create('CLOSED');
 
     await advance(10_000);
 
-    expect(liveCall).not.toHaveBeenCalled();
+    expect(liveCall).toHaveBeenCalledTimes(1);
   });
 
   it('stops polling once the server reports the class closed', async () => {
@@ -198,7 +199,8 @@ describe('AttendanceQrPageComponent', () => {
 
     await advance(10_000);
 
-    expect(liveCall).toHaveBeenCalledTimes(1);
+    // The poll that learned the class is closed, plus the one read that replaces polling.
+    expect(liveCall).toHaveBeenCalledTimes(2);
     expect(text()).toContain('Cerrada');
   });
 

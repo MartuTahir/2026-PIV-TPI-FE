@@ -75,6 +75,7 @@ const CHECK_COLUMN_PREFIX = 'check-';
       [attr.role]="isKeysMode() ? 'group' : null"
       [attr.aria-label]="isKeysMode() ? ('courses.attendance.manual.tableAria' | t) : null"
       (focusin)="armed.set(true)"
+      (focusout)="onFocusOut($event)"
     >
       <generic-table
         [columns]="columns()"
@@ -422,6 +423,12 @@ export class AttendanceManualTableComponent {
 
   protected onDocumentClick(event: MouseEvent): void {
     if (!this.host.nativeElement.contains(event.target as Node | null)) this.armed.set(false);
+  }
+
+  /** Tabbing away to another control hands the keyboard back to it. */
+  protected onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && !this.host.nativeElement.contains(next)) this.armed.set(false);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

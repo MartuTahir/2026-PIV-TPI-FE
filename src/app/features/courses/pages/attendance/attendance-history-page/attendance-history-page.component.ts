@@ -93,6 +93,7 @@ interface SelectedCell {
   host: {
     '(document:keydown)': 'onKeydown($event)',
     '(document:click)': 'onDocumentClick($event)',
+    '(focusout)': 'onFocusOut($event)',
   },
   template: `
     @if (history.isLoading() && !history.value()) {
@@ -600,6 +601,12 @@ export class AttendanceHistoryPageComponent {
 
   protected onDocumentClick(event: MouseEvent): void {
     if (!this.host.nativeElement.contains(event.target as Node | null)) this.armed.set(false);
+  }
+
+  /** Tabbing away from the page content hands the keyboard back to the next control. */
+  protected onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && !this.host.nativeElement.contains(next)) this.armed.set(false);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

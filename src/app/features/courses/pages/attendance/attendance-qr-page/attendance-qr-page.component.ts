@@ -543,11 +543,21 @@ export class AttendanceQrPageComponent {
 
     // While the class is open the panel asks for the live state every 3 seconds. exhaustMap skips
     // a tick when the previous request is still pending, and switchMap stops everything when the
-    // class closes, the filters change (a new poll starts at once) or the page is destroyed.
+    // class closes (one last read replaces the poll), the filters change (a new poll starts at
+    // once) or the page is destroyed.
     toObservable(pollKey)
       .pipe(
         switchMap(key => {
-          if (!key?.open) return EMPTY;
+          if (!key) return EMPTY;
+          // A closed class has no polling, but its live state is still read once (and again when
+          // the filters change) so the counters and the alert list match the saved marks.
+          if (!key.open) {
+            const requestedAt = this.actionCount;
+            return this.service.live(key.classId, key.level, key.network).pipe(
+              map(live => ({ live, requestedAt })),
+              catchError(() => EMPTY),
+            );
+          }
           return timer(0, ATTENDANCE_LIVE_POLL_SECONDS * 1000).pipe(
             exhaustMap(() => {
               const requestedAt = this.actionCount;
@@ -666,10 +676,16 @@ export class AttendanceQrPageComponent {
     const classId = this.classId();
     if (!classId) return;
     const requestedAt = this.actionCount;
-    this.service.live(classId).subscribe({
-      next: live => this.applyLive(live, requestedAt),
-      error: () => undefined,
-    });
+    this.service
+      .live(
+        classId,
+        (this.levelFilter() || undefined) as AttendanceAlertLevel | undefined,
+        (this.networkFilter() || undefined) as AttendanceNetworkZone | undefined,
+      )
+      .subscribe({
+        next: live => this.applyLive(live, requestedAt),
+        error: () => undefined,
+      });
   }
 
   private showError(error: unknown): void {
