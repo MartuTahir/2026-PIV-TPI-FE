@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   afterNextRender,
   computed,
@@ -12,6 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericBadge,
@@ -115,6 +117,7 @@ export class ParameterCatalogPageComponent {
   private readonly userLookup = inject(UserLookupService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -362,17 +365,20 @@ export class ParameterCatalogPageComponent {
     }
     this.saving.set(true);
     this.saveError.set('');
-    this.mutationService.update(param.key, payload, this.idempotencyKey).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.selectedParamForEdit.set(null);
-        this.parametersResource.reload();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.saveError.set(describeError(error, 'No se pudo guardar el cambio.'));
-      },
-    });
+    this.mutationService
+      .update(param.key, payload, this.idempotencyKey)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.selectedParamForEdit.set(null);
+          this.parametersResource.reload();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(describeError(error, 'No se pudo guardar el cambio.'));
+        },
+      });
   }
 
   /** Opens the history in its drawer, in place of the edit form. */

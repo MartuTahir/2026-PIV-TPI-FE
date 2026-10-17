@@ -618,6 +618,20 @@ describe('ParameterCatalogPageComponent', () => {
     expect(updateCalls[1].idempotencyKey).toBe(updateCalls[0].idempotencyKey);
   });
 
+  it('should stop listening to a save in flight when the page is destroyed', async () => {
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+    const pending = new Subject<ParameterToEdit>();
+    updateResult = pending;
+    modal()?.confirmed.emit({ value: 12, reason: 'Ajuste por calibración' });
+    expect(pending.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
+  });
+
   it('should keep the modal open with the backend message when the save fails', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
