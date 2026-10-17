@@ -41,6 +41,7 @@ import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
+import { registerTestTreeMock } from './test-tree-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -715,6 +716,10 @@ await loadDb();
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+
+// --- Test tree of a challenge (auto-grading cards, HU-8.3-T6) ----------
+
+registerTestTreeMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);
