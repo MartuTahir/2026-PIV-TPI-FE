@@ -1686,7 +1686,7 @@
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "generic": "Something went wrong while creating the badge. Try again in a few seconds."
       },
-      "bar": "BADGE CATALOG",
+      "bar": "Badge catalog",
       "total": "{{ n }} in total",
       "back": "◀ Back to the course",
       "newTitle": "New badge",
