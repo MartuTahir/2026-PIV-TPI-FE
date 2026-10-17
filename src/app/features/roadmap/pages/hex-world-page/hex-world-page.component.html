@@ -99,7 +99,7 @@
         @if (inventory.isLoading()) {
           <generic-spinner size="sm" [label]="'hexWorld.inventoryLoading' | t" />
         } @else if (inventoryError(); as copy) {
-          <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title | t">
+          <generic-callout [tone]="copy.retryable ? 'danger' : 'warning'" [title]="copy.title | t">
             <p>{{ copy.body | t }}</p>
           </generic-callout>
           @if (copy.retryable) {
@@ -131,15 +131,20 @@
         @if (unitContent.isLoading()) {
           <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
         } @else if (unitContent.error()) {
-          <generic-callout tone="red" [title]="'hexWorld.contentsErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
             {{ 'hexWorld.tryAgainSoon' | t }}
           </generic-callout>
-          <generic-button variant="cyan" size="sm" class="hud-btn" (click)="unitContent.reload()">
+          <generic-button
+            variant="primary"
+            size="sm"
+            class="hud-btn"
+            (click)="unitContent.reload()"
+          >
             {{ 'hexWorld.retry' | t }}
           </generic-button>
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
-            <generic-callout tone="gold" [title]="'hexWorld.lockedTitle' | t">
+            <generic-callout tone="warning" [title]="'hexWorld.lockedTitle' | t">
               {{
                 (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
                   | t
@@ -188,7 +193,12 @@
                 | t: { title: title(), visited: visitedIds().length, total: total() }
             }}
           </p>
-          <generic-button variant="cyan" size="sm" class="hud-btn hud-btn-lg" routerLink="/courses">
+          <generic-button
+            variant="primary"
+            size="sm"
+            class="hud-btn hud-btn-lg"
+            routerLink="/courses"
+          >
             {{ 'hexWorld.backClassesCaps' | t }}
           </generic-button>
         } @else {
@@ -236,7 +246,7 @@
             <p class="hud-question">{{ q.text }}</p>
             <div class="hud-options">
               @for (o of q.options; track o) {
-                <generic-button variant="cyan" size="sm" class="hud-answer" (click)="answer(o)">
+                <generic-button variant="primary" size="sm" class="hud-answer" (click)="answer(o)">
                   {{ o }}
                 </generic-button>
               }
@@ -280,7 +290,7 @@
           } @else if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
             <generic-spinner size="sm" [label]="'hexWorld.contentLoading' | t" />
           } @else if (nodeDetail.error()) {
-            <generic-callout tone="red" [title]="'hexWorld.contentErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'hexWorld.contentErrorTitle' | t">
               {{ nodeDetailErrorMessage() }}
             </generic-callout>
           } @else if (currentNodeDetail()) {
@@ -288,7 +298,7 @@
             @if (unlockedNodeDetail(); as d) {
               <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button
-                [variant]="d.readByMe ? 'gold' : 'cyan'"
+                [variant]="d.readByMe ? 'gold' : 'primary'"
                 size="sm"
                 class="hud-btn"
                 (click)="startReading(annex)"
@@ -307,7 +317,12 @@
               {{ 'hexWorld.reread' | t }}
             </generic-button>
           } @else {
-            <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(annex)">
+            <generic-button
+              variant="primary"
+              size="sm"
+              class="hud-btn"
+              (click)="startReading(annex)"
+            >
               {{ 'hexWorld.read' | t }}
             </generic-button>
           }
@@ -332,7 +347,7 @@
         @if (!towerPassed(nearTower()!.moduleId)) {
           @if (!isStudentSession()) {
             <generic-button
-              variant="cyan"
+              variant="primary"
               size="sm"
               class="hud-btn"
               (click)="openChallenge(nearTower()!)"
@@ -342,7 +357,7 @@
             <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
           } @else if (canChallenge(nearTower()!.moduleId)) {
             <generic-button
-              variant="cyan"
+              variant="primary"
               size="sm"
               class="hud-btn"
               (click)="openChallenge(nearTower()!)"
@@ -409,10 +424,10 @@
     }
     @if (error()) {
       <div class="hex-overlay hex-overlay-error">
-        <generic-callout tone="red" [title]="'hexWorld.worldErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'hexWorld.worldErrorTitle' | t">
           {{ error() }}
         </generic-callout>
-        <generic-button variant="cyan" size="sm" (click)="reload()">
+        <generic-button variant="primary" size="sm" (click)="reload()">
           {{ 'hexWorld.retry' | t }}
         </generic-button>
       </div>

@@ -66,9 +66,9 @@ type MaterialMode = 'view' | 'download' | 'external';
   styles: `
     .material {
       display: grid;
-      gap: 0.75rem;
-      margin: 0.75rem 0 0;
-      padding: 0.75rem;
+      gap: var(--space-3);
+      margin: var(--space-3) 0 0;
+      padding: var(--space-3);
       border: 1px solid var(--tpi-border);
       border-radius: 0.5rem;
       font-size: 0.875rem;
@@ -76,7 +76,7 @@ type MaterialMode = 'view' | 'download' | 'external';
     }
     .material-head {
       display: flex;
-      gap: 0.5rem;
+      gap: var(--space-2);
       align-items: center;
       justify-content: space-between;
       min-width: 0;
@@ -90,7 +90,7 @@ type MaterialMode = 'view' | 'download' | 'external';
     }
     .material-actions {
       display: grid;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .viewer {
       display: block;
@@ -102,7 +102,7 @@ type MaterialMode = 'view' | 'download' | 'external';
       height: 75vh;
     }
     .viewer-fallback {
-      margin: 0.75rem 0 0;
+      margin: var(--space-3) 0 0;
     }
     .material-error {
       margin: 0;
@@ -117,7 +117,7 @@ type MaterialMode = 'view' | 'download' | 'external';
             <div class="material-head">
               <p class="material-title" [attr.title]="m.title">{{ m.title }}</p>
               @if (m.type; as type) {
-                <generic-badge tone="cyan" size="sm">{{ typeLabel(type) }}</generic-badge>
+                <generic-badge tone="primary" size="sm">{{ typeLabel(type) }}</generic-badge>
               }
             </div>
             <div class="material-actions">
