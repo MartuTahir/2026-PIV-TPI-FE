@@ -25,10 +25,13 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { CourseChannelStatus } from '../../data-access/chat.models';
+import type { ChannelPresenceCount } from '../../data-access/presence.models';
+import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
 import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
 
 /**
  * Presentational view of a course group channel: header with the channel state,
@@ -52,12 +55,16 @@ import {
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    PresenceOnlineCountComponent,
     TPipe,
   ],
   template: `
     <section class="channel">
       <header class="channel__header">
-        <h2 class="channel__title">{{ channelName() }}</h2>
+        <div class="channel__heading">
+          <h2 class="channel__title">{{ channelName() }}</h2>
+          <app-presence-online-count [count]="onlineCount()" />
+        </div>
         <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
           {{ statusKey() | t }}
         </generic-badge>
@@ -138,6 +145,13 @@ import {
       gap: 0.75rem;
     }
 
+    .channel__heading {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+
     .channel__title {
       margin: 0;
     }
@@ -197,6 +211,12 @@ export class CourseChannelViewComponent {
   protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly channelName = input.required<string>();
   readonly status = input.required<CourseChannelStatus>();
+  /**
+   * How many people are online in the channel (HU3/18 T07). Unavailable by
+   * default, which renders no line: an unavailable count means the backend
+   * could not determine it, not that nobody is there.
+   */
+  readonly onlineCount = input<ChannelPresenceCount>(PRESENCE_COUNT_UNAVAILABLE);
   readonly messages = input.required<readonly CourseChannelMessage[]>();
   readonly readOnly = input(false);
   readonly sending = input(false);

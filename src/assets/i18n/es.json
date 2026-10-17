@@ -3578,6 +3578,15 @@
           "description": "Probá con otro nombre o legajo, o elegí otro curso."
         }
       }
+    },
+    "presence": {
+      "online": "En línea",
+      "offline": "Desconectado",
+      "count": {
+        "none": "Nadie en línea",
+        "one": "1 persona en línea",
+        "many": "{{ count }} personas en línea"
+      }
     }
   },
   "theoretical": {

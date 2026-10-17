@@ -3578,6 +3578,15 @@
           "description": "Try another name or legajo, or pick a different course."
         }
       }
+    },
+    "presence": {
+      "online": "Online",
+      "offline": "Offline",
+      "count": {
+        "none": "No one online",
+        "one": "1 person online",
+        "many": "{{ count }} people online"
+      }
     }
   },
   "theoretical": {

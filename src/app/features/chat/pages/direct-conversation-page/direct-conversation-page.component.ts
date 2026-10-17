@@ -8,6 +8,7 @@ import {
   viewChild,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -18,12 +19,16 @@ import { ChatChannelStateService } from '../../data-access/chat-channel-state.se
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
+import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
 import { DirectConversationViewComponent } from '../../ui/direct-conversation-view/direct-conversation-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
+
+/** Key this container registers its presence watch under. */
+const PRESENCE_OWNER = 'direct-conversation';
 
 /**
  * Direct student-teacher conversation (HU3/4 T07/T08).
@@ -40,6 +45,7 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
   template: `
     <app-direct-conversation-view
       [title]="peerTitle()"
+      [peerPresence]="peerPresence()"
       [messages]="messages()"
       [institutional]="institutional()"
       [readOnly]="readOnly()"
@@ -62,6 +68,7 @@ export class DirectConversationPageComponent {
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
   private readonly people = inject(ChatPeopleDirectory);
+  private readonly presence = inject(PresenceService);
   private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -83,13 +90,29 @@ export class DirectConversationPageComponent {
 
   readonly institutional = computed(() => this.accessResource.value()?.kind === 'STUDENT_TEACHER');
 
-  readonly peerTitle = computed(() => {
-    const room = this.accessResource.value();
+  /**
+   * The other member of the room. Null while the room is unknown or the two
+   * members cannot be told apart, and then no presence is asked for.
+   *
+   * The access resource may be in an error state, where reading `value()`
+   * throws, so the error is checked first.
+   */
+  readonly peerId = computed<string | null>(() => {
+    if (this.accessResource.error()) {
+      return null;
+    }
     const self = this.actorId();
-    const peerId = room?.memberIds.find(id => id !== self);
+    return this.accessResource.value()?.memberIds.find(id => id !== self) ?? null;
+  });
+
+  readonly peerTitle = computed(() => {
+    const peerId = this.peerId();
     const peerName = peerId ? this.people.nameOf(peerId) : undefined;
     return peerName ?? 'Chat';
   });
+
+  /** Presence of the counterpart; `UNKNOWN` renders no indicator. */
+  readonly peerPresence = computed(() => this.presence.statusOf(this.peerId()));
 
   readonly readOnly = computed(
     () => this.accessResource.value()?.canWrite === false || this.forcedReadOnly(),
@@ -134,6 +157,11 @@ export class DirectConversationPageComponent {
       if (id) {
         this.channelState.initializeChannel(id);
       }
+    });
+
+    effect(() => {
+      const peerId = this.peerId();
+      untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerId ? [peerId] : []));
     });
 
     effect(() => {

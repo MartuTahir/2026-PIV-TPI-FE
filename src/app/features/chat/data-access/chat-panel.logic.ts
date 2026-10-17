@@ -27,6 +27,11 @@ export interface PanelRow {
   readonly target: ChatPanelTarget;
   /** Counterpart name, or null when the directory does not know them. */
   readonly title: string | null;
+  /**
+   * Counterpart user id of a direct row, or null for the group row and when the
+   * signed-in person is unknown. The presence lookup (HU3/18 T07) needs it.
+   */
+  readonly peerId: string | null;
   /** Whether the row is the course group room. */
   readonly isGroup: boolean;
   /** Whether the counterpart holds the professor role. */
@@ -125,6 +130,7 @@ export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
       key: `direct:${conversation.id}`,
       target: { kind: 'direct', conversationId: conversation.id },
       title: counterpartId ? args.nameOf(counterpartId) : null,
+      peerId: counterpartId,
       isGroup: false,
       isProfessor: counterpartId ? args.roleOf(counterpartId) === 'PROFESSOR' : false,
       memberCount: null,
@@ -142,6 +148,7 @@ export function groupRows(args: GroupRowsArgs): readonly PanelRow[] {
       key: `course:${args.courseId}`,
       target: { kind: 'course', courseId: args.courseId },
       title: null,
+      peerId: null,
       isGroup: true,
       isProfessor: false,
       memberCount: channel ? channel.members.length : null,
