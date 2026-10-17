@@ -929,6 +929,79 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     });
   });
 
+  describe('repository chip (workspace_status)', () => {
+    const chip = (): HTMLElement | null => query('[data-testid="workspace-chip"]');
+
+    it('shows no chip and keeps the markup when the backend does not report the field', () => {
+      statusResource.answer.set({ session: 'NONE' });
+      render();
+      const without = elementOf(fixture).innerHTML;
+
+      expect(chip()).toBeNull();
+      fixture.destroy();
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: null });
+      render();
+
+      expect(chip()).toBeNull();
+      expect(elementOf(fixture).innerHTML).toBe(without);
+    });
+
+    it.each([
+      ['PROVISIONING', 'Repositorio: preparando'],
+      ['READY', 'Repositorio: listo'],
+      ['FAILED', 'Repositorio: con error'],
+    ] as const)('says %s in words, inside a polite live region', (workspaceStatus, label) => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus });
+      render();
+
+      expect(chip()?.textContent?.trim()).toBe(label);
+      expect(chip()?.getAttribute('aria-live')).toBe('polite');
+      expect(chip()?.getAttribute('data-status')).toBe(workspaceStatus);
+    });
+
+    it('offers a way to start again only when the repository failed', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      render();
+      expect(query('[data-testid="workspace-start-again"]')).toBeNull();
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('No pudimos preparar tu repositorio');
+      expect(textOf(fixture)).toContain('Tu intento no se consumió');
+      expect(query('[data-testid="workspace-start-again"]')).not.toBeNull();
+    });
+
+    it('reads the status every 2 s while provisioning and every 10 s otherwise', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
+      render();
+
+      vi.advanceTimersByTime(2_000);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(4_000);
+      expect(statusResource.reload).toHaveBeenCalledTimes(3);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      fixture.detectChanges();
+      statusResource.reload.mockClear();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS - 1);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the regular cadence when the field is absent', () => {
+      statusResource.answer.set({ session: 'NONE' });
+      render();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS - 1);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('guards', () => {
     it('shows the desktop-only notice on a phone and reads nothing', () => {
       isDesktop.set(false);

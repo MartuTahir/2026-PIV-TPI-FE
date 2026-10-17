@@ -43,6 +43,7 @@ import {
   buildRunCommand,
 } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
+import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/workspace-status';
 import {
   AttemptLaunchBriefComponent,
   LaunchBriefChip,
@@ -50,8 +51,12 @@ import {
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
 import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
+import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
 
-/** How often the desktop session status is read while the page is open (SWF-005). */
+/**
+ * How often the desktop session status is read while the page is open (SWF-005). While the
+ * repository is still being created the page reads it faster (see `sessionPollIntervalMs`).
+ */
 export const SESSION_STATUS_POLL_MS = 10_000;
 
 /** Shells the page offers (Windows only for now). */
@@ -87,6 +92,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
     LaunchFlowComponent,
     LaunchHelpComponent,
     TPipe,
+    WorkspaceChipComponent,
   ],
   template: `
     <section class="launch">
@@ -132,6 +138,21 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
               </generic-callout>
             }
 
+            @if (workspaceStatus() === 'FAILED') {
+              <generic-callout tone="danger" [title]="'workspaceStatus.failedTitle' | t">
+                <p>{{ 'workspaceStatus.failedBody' | t }}</p>
+                <generic-button
+                  action
+                  variant="primary"
+                  size="sm"
+                  (click)="startAgain()"
+                  data-testid="workspace-start-again"
+                >
+                  {{ 'workspaceStatus.failedAction' | t }}
+                </generic-button>
+              </generic-callout>
+            }
+
             <app-launch-flow
               [state]="launchState()"
               [shell]="shell()"
@@ -164,6 +185,9 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
                       {{ statusView().label }}
                     </generic-badge>
                   </div>
+                  @if (workspaceStatus(); as workspace) {
+                    <app-workspace-chip [status]="workspace" />
+                  }
                   <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
                   @if (lastSignalText(); as lastSignal) {
                     <p class="how-signal" data-testid="last-signal">
@@ -200,6 +224,14 @@ export class AttemptLaunchPageComponent {
     const courseId = this.route.snapshot.queryParamMap.get('courseId');
     const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  }
+
+  /**
+   * A failed repository consumed nothing: the way out is to open the challenge again from the web,
+   * so it leads to the unit it came from, or to the courses.
+   */
+  startAgain(): void {
+    void this.router.navigate(this.roadmapLink ?? ['/courses']);
   }
 
   /** Returns to the unit (roadmap world) the challenge was opened from. */
@@ -356,6 +388,13 @@ export class AttemptLaunchPageComponent {
     return chips;
   });
 
+  /** State of the repository when the backend reports one; null (no chip) otherwise. */
+  readonly workspaceStatus = computed(() => knownWorkspaceStatus(this.status()));
+  /** Time between status reads: faster while the repository is being created. */
+  private readonly pollMs = computed(() =>
+    sessionPollIntervalMs(this.status(), SESSION_STATUS_POLL_MS),
+  );
+
   readonly statusView = computed(() => {
     this.i18n.lang();
     return describeSessionStatus(this.i18n, this.status() ?? { session: 'NONE' });
@@ -442,7 +481,7 @@ export class AttemptLaunchPageComponent {
       const timer = setInterval(() => {
         this.nowMs.set(Date.now());
         this.statusResource.reload();
-      }, SESSION_STATUS_POLL_MS);
+      }, this.pollMs());
       onCleanup(() => clearInterval(timer));
     });
     // A live code expires by the clock of the page, whatever the kit countdown does.
