@@ -146,4 +146,30 @@ describe('mapGradingProfiles', () => {
 
     expect(domain[0].desktopToolchainImage).toBe('toolchain-image:v1');
   });
+
+  it('guards missing limits and options without throwing', () => {
+    const wireWithMissingLimits = {
+      profiles: [
+        {
+          id: 'unguarded-profile',
+          display_name: 'Unguarded Profile',
+          image: 'img',
+          desktop_toolchain_image: null,
+          card_types: [],
+          limits: undefined,
+        },
+      ],
+    } as unknown as GradingProfilesWire;
+
+    expect(() => mapGradingProfiles(wireWithMissingLimits)).not.toThrow();
+    const mapped = mapGradingProfiles(wireWithMissingLimits);
+    expect(mapped[0].limits).toEqual({
+      defaultTimeoutSec: 0,
+      maxTimeoutSec: 0,
+      timeoutOptionsSec: [],
+      defaultMemoryMb: 0,
+      maxMemoryMb: 0,
+      memoryOptionsMb: [],
+    });
+  });
 });

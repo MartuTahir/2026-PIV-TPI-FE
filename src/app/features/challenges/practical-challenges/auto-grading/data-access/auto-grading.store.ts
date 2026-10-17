@@ -113,80 +113,84 @@ export const AutoGradingStore = signalStore(
           })
           .subscribe({
             next: wire => {
-              const profiles = mapGradingProfiles(wire);
-              if (profiles.length === 0) {
-                patchState(store, {
-                  profiles: [],
-                  profilesStatus: 'loaded',
-                  selectedProfileId: null,
-                  timeoutSec: null,
-                  memoryMb: null,
-                });
-                return;
-              }
+              try {
+                const profiles = mapGradingProfiles(wire);
+                if (profiles.length === 0) {
+                  patchState(store, {
+                    profiles: [],
+                    profilesStatus: 'loaded',
+                    selectedProfileId: null,
+                    timeoutSec: null,
+                    memoryMb: null,
+                  });
+                  return;
+                }
 
-              const currentId = store.selectedProfileId();
-              const existingSelectedProfile = currentId
-                ? profiles.find(profile => profile.id === currentId)
-                : null;
+                const currentId = store.selectedProfileId();
+                const existingSelectedProfile = currentId
+                  ? profiles.find(profile => profile.id === currentId)
+                  : null;
 
-              if (existingSelectedProfile) {
-                const validTimeouts = validOptions(
-                  existingSelectedProfile.limits.timeoutOptionsSec,
-                  existingSelectedProfile.limits.maxTimeoutSec,
-                );
-                const validMemories = validOptions(
-                  existingSelectedProfile.limits.memoryOptionsMb,
-                  existingSelectedProfile.limits.maxMemoryMb,
-                );
+                if (existingSelectedProfile) {
+                  const validTimeouts = validOptions(
+                    existingSelectedProfile.limits.timeoutOptionsSec,
+                    existingSelectedProfile.limits.maxTimeoutSec,
+                  );
+                  const validMemories = validOptions(
+                    existingSelectedProfile.limits.memoryOptionsMb,
+                    existingSelectedProfile.limits.maxMemoryMb,
+                  );
 
-                const currentTimeout = store.timeoutSec();
-                const currentMemory = store.memoryMb();
+                  const currentTimeout = store.timeoutSec();
+                  const currentMemory = store.memoryMb();
 
-                const nextTimeout =
-                  currentTimeout !== null && validTimeouts.includes(currentTimeout)
-                    ? currentTimeout
-                    : validTimeouts.includes(existingSelectedProfile.limits.defaultTimeoutSec)
-                      ? existingSelectedProfile.limits.defaultTimeoutSec
-                      : (validTimeouts[0] ?? null);
+                  const nextTimeout =
+                    currentTimeout !== null && validTimeouts.includes(currentTimeout)
+                      ? currentTimeout
+                      : validTimeouts.includes(existingSelectedProfile.limits.defaultTimeoutSec)
+                        ? existingSelectedProfile.limits.defaultTimeoutSec
+                        : (validTimeouts[0] ?? null);
 
-                const nextMemory =
-                  currentMemory !== null && validMemories.includes(currentMemory)
-                    ? currentMemory
-                    : validMemories.includes(existingSelectedProfile.limits.defaultMemoryMb)
-                      ? existingSelectedProfile.limits.defaultMemoryMb
-                      : (validMemories[0] ?? null);
+                  const nextMemory =
+                    currentMemory !== null && validMemories.includes(currentMemory)
+                      ? currentMemory
+                      : validMemories.includes(existingSelectedProfile.limits.defaultMemoryMb)
+                        ? existingSelectedProfile.limits.defaultMemoryMb
+                        : (validMemories[0] ?? null);
 
-                patchState(store, {
-                  profiles,
-                  profilesStatus: 'loaded',
-                  timeoutSec: nextTimeout,
-                  memoryMb: nextMemory,
-                });
-              } else {
-                const firstProfile = profiles[0];
-                const validTimeouts = validOptions(
-                  firstProfile.limits.timeoutOptionsSec,
-                  firstProfile.limits.maxTimeoutSec,
-                );
-                const validMemories = validOptions(
-                  firstProfile.limits.memoryOptionsMb,
-                  firstProfile.limits.maxMemoryMb,
-                );
-                const timeoutSec = validTimeouts.includes(firstProfile.limits.defaultTimeoutSec)
-                  ? firstProfile.limits.defaultTimeoutSec
-                  : (validTimeouts[0] ?? null);
-                const memoryMb = validMemories.includes(firstProfile.limits.defaultMemoryMb)
-                  ? firstProfile.limits.defaultMemoryMb
-                  : (validMemories[0] ?? null);
+                  patchState(store, {
+                    profiles,
+                    profilesStatus: 'loaded',
+                    timeoutSec: nextTimeout,
+                    memoryMb: nextMemory,
+                  });
+                } else {
+                  const firstProfile = profiles[0];
+                  const validTimeouts = validOptions(
+                    firstProfile.limits.timeoutOptionsSec,
+                    firstProfile.limits.maxTimeoutSec,
+                  );
+                  const validMemories = validOptions(
+                    firstProfile.limits.memoryOptionsMb,
+                    firstProfile.limits.maxMemoryMb,
+                  );
+                  const timeoutSec = validTimeouts.includes(firstProfile.limits.defaultTimeoutSec)
+                    ? firstProfile.limits.defaultTimeoutSec
+                    : (validTimeouts[0] ?? null);
+                  const memoryMb = validMemories.includes(firstProfile.limits.defaultMemoryMb)
+                    ? firstProfile.limits.defaultMemoryMb
+                    : (validMemories[0] ?? null);
 
-                patchState(store, {
-                  profiles,
-                  profilesStatus: 'loaded',
-                  selectedProfileId: firstProfile.id,
-                  timeoutSec,
-                  memoryMb,
-                });
+                  patchState(store, {
+                    profiles,
+                    profilesStatus: 'loaded',
+                    selectedProfileId: firstProfile.id,
+                    timeoutSec,
+                    memoryMb,
+                  });
+                }
+              } catch {
+                patchState(store, { profilesStatus: 'error' });
               }
             },
             error: () => {

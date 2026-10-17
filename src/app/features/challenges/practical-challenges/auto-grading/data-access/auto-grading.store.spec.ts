@@ -429,4 +429,18 @@ describe('AutoGradingStore (without TestBed)', () => {
       expect(validOptions([], 100)).toEqual([]);
     });
   });
+
+  describe('mapping error handling (point 5)', () => {
+    it('sets profilesStatus to error if mapping throws in next callback', () => {
+      const corruptWire = {
+        get profiles() {
+          throw new Error('Mapping corrupted');
+        },
+      } as unknown as GradingProfilesWire;
+      fakeHttp.setResponse(of(corruptWire));
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('error');
+    });
+  });
 });
