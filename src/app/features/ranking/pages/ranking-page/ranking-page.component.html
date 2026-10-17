@@ -72,21 +72,25 @@
         </table>
       </div>
     </div>
-  } @else if (failure(); as kind) {
-    <!-- T-45.7: each cause says what happened; only the ones that may pass offer a retry. -->
-    <generic-empty-state
-      [title]="'ranking.page.error.' + kind + '.title' | t"
-      [description]="'ranking.page.error.' + kind + '.body' | t"
-    >
-      @if (kind === 'unavailable' || kind === 'unknown') {
+  } @else if (failure(); as f) {
+    <!-- T-45.7: each cause says what happened; the ones that may pass offer a retry, the rest
+         the course picker. -->
+    <generic-empty-state [title]="f.title | t" [description]="f.body | t">
+      @if (f.retry) {
         <generic-button action variant="secondary" size="sm" (click)="retry()">
           {{ 'ranking.page.retry' | t }}
         </generic-button>
+      } @else {
+        <a action genericButton variant="secondary" size="sm" routerLink="/ranking">
+          {{ 'ranking.page.pickCourse' | t }}
+        </a>
       }
     </generic-empty-state>
   } @else {
     @if (dataNotice(); as notice) {
-      <generic-callout class="data-notice" [tone]="notice.tone">{{ notice.text }}</generic-callout>
+      <generic-callout class="data-notice" [tone]="notice.tone">
+        {{ notice.key | t: notice.params }}
+      </generic-callout>
     }
     @if (me(); as m) {
       <generic-callout

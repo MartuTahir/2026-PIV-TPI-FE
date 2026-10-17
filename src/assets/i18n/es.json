@@ -4971,16 +4971,22 @@
           "title": "El ranking no está disponible ahora",
           "body": "Uno de los servicios no responde. Probá de nuevo en unos minutos."
         },
-        "unknown": {
+        "network": {
           "title": "No pudimos traer el ranking",
           "body": "Revisá tu conexión y probá de nuevo."
+        },
+        "unknown": {
+          "title": "No pudimos traer el ranking",
+          "body": "Algo salió mal. Probá de nuevo en unos minutos."
         }
       },
       "retry": "Reintentar",
+      "pickCourse": "Elegir otro curso",
       "dataStatus": {
         "degraded": "Faltan algunos datos (vidas, nivel o nombres). El orden por XP está al día.",
-        "staleToday": "No pudimos actualizar el ranking. Se muestran los datos de las {{ time }}.",
-        "stale": "No pudimos actualizar el ranking. Se muestran los datos del {{ date }} a las {{ time }}."
+        "staleToday": "No pudimos actualizar el ranking. Datos guardados: {{ time }}.",
+        "stale": "No pudimos actualizar el ranking. Datos guardados: {{ date }} {{ time }}.",
+        "staleNoTime": "No pudimos actualizar el ranking. Se muestran datos guardados."
       },
       "meTitle": {
         "promo": "Estás entre los candidatos a promoción",
@@ -8519,7 +8525,6 @@
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
     "backToWorlds": "◀ Mundos",
-
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",
