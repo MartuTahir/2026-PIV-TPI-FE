@@ -1,8 +1,11 @@
 <div class="bell">
   <button
     #bellButton
+    genericButton
+    variant="ghost"
+    [iconOnly]="true"
     type="button"
-    class="bell-trigger tpi-icon-btn"
+    class="bell-trigger"
     aria-haspopup="true"
     [attr.aria-expanded]="isPanelOpen()"
     [attr.aria-label]="triggerLabel()"
@@ -17,12 +20,7 @@
   </button>
 
   @if (service.isPanelOpen()) {
-    <button
-      type="button"
-      class="bell-backdrop"
-      [attr.aria-label]="'notifications.bell.close' | t"
-      (click)="service.closePanel()"
-    ></button>
+    <div class="bell-backdrop" aria-hidden="true" (click)="service.closePanel()"></div>
     <section
       class="bell-panel"
       role="dialog"
@@ -81,6 +79,8 @@
           @for (item of service.notifications(); track item.id) {
             <li>
               <button
+                genericButton
+                variant="quiet"
                 type="button"
                 class="bell-item"
                 [class.bell-item-unread]="!item.isRead"

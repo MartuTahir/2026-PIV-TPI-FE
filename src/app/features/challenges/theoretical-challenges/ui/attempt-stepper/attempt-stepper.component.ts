@@ -83,12 +83,16 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         width: 100%;
       }
 
-      /* One question, centered in the middle of the screen whatever the navigation is. */
+      /*
+       * One question, across the whole column whatever the navigation is (wider since HU101). It fills
+       * the height of the panel so the buttons stay at its bottom whatever the question's length.
+       */
       .stepper {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: 1.25rem;
-        width: min(100%, 44rem);
-        margin-inline: auto;
+        width: 100%;
+        height: 100%;
       }
 
       .progress {
@@ -100,11 +104,20 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         outline: none;
       }
 
+      /*
+       * "Continuar" / "Entregar" never move: at the bottom of the panel, and stuck to the bottom of
+       * the window when a long question goes past it.
+       */
       .actions {
+        position: sticky;
+        bottom: 0;
         display: flex;
         flex-wrap: wrap;
         justify-content: flex-end;
         gap: 0.75rem;
+        margin-block-start: auto;
+        padding-block: 0.75rem;
+        background: var(--tpi-surface);
       }
     `,
   ],

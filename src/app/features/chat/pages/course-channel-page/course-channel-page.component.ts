@@ -8,6 +8,7 @@ import {
   viewChild,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -23,12 +24,16 @@ import { ChatService } from '../../data-access/chat.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { CourseChannelStatus } from '../../data-access/chat.models';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
+import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
 import { CourseChannelViewComponent } from '../../ui/course-channel-view/course-channel-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
+
+/** Key this container registers its presence watch under. */
+const PRESENCE_OWNER = 'course-channel';
 
 /**
  * Container of a course group channel (HU3/1).
@@ -57,6 +62,7 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
       <app-course-channel-view
         [channelName]="channelName()"
         [status]="status()"
+        [onlineCount]="onlineCount()"
         [messages]="messages()"
         [readOnly]="readOnly()"
         [sending]="sending()"
@@ -84,6 +90,7 @@ export class CourseChannelPageComponent {
   private readonly mute = inject(ChatMuteService);
   private readonly toast = inject(ToastService);
   private readonly people = inject(ChatPeopleDirectory);
+  private readonly presence = inject(PresenceService);
   private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -131,6 +138,17 @@ export class CourseChannelPageComponent {
   /** The course name is not part of the channel contract yet, so it stays generic. */
   readonly channelName = computed(() => this.i18n.t('chat.courseChannel.title'));
 
+  /**
+   * Channel whose online count is read. Null while the channel resource is in
+   * an error state, where reading its value would throw.
+   */
+  readonly presenceChannelId = computed<string | null>(() =>
+    this.courseChannelResource.error() ? null : (this.channelId() ?? null),
+  );
+
+  /** People online in this channel; unavailable renders no line (HU3/18 T07). */
+  readonly onlineCount = computed(() => this.presence.countOf(this.presenceChannelId()));
+
   readonly sending = computed(() => this.channelState.pendingCount() > 0);
 
   readonly messages = computed<CourseChannelMessage[]>(() =>
@@ -163,6 +181,11 @@ export class CourseChannelPageComponent {
       if (id && viewerId && page) {
         this.channelState.seedDelivered(page.messages, viewerId);
       }
+    });
+
+    effect(() => {
+      const channelId = this.presenceChannelId();
+      untracked(() => this.presence.watchChannel(PRESENCE_OWNER, channelId));
     });
 
     this.stomp
