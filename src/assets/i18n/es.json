@@ -3615,6 +3615,15 @@
       "stateMuted": "Chat silenciado",
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
+    },
+    "presence": {
+      "online": "En línea",
+      "offline": "Desconectado",
+      "count": {
+        "none": "Nadie en línea",
+        "one": "1 persona en línea",
+        "many": "{{ count }} personas en línea"
+      }
     }
   },
   "theoretical": {
