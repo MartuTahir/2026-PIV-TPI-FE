@@ -14,6 +14,7 @@ import {
 
 import {
   GenericBadge,
+  GenericButtonStyle,
   GenericCheckbox,
   GenericTable,
   GenericTableCell,
@@ -56,6 +57,7 @@ const CHECK_COLUMN_PREFIX = 'check-';
   standalone: true,
   imports: [
     GenericBadge,
+    GenericButtonStyle,
     GenericCheckbox,
     GenericTable,
     GenericTableCell,
@@ -99,6 +101,8 @@ const CHECK_COLUMN_PREFIX = 'check-';
         </ng-template>
         <ng-template genericTableCell="status" let-row>
           <button
+            genericButton
+            variant="quiet"
             type="button"
             class="status-btn"
             [class.selected]="isSelected(row['id'])"
