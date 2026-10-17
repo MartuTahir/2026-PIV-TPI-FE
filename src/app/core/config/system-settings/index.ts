@@ -1,11 +1,13 @@
 export {
   DEFAULT_SYSTEM_SETTINGS,
+  SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
   toSystemSettings,
 } from './system-settings.models';
 export type {
   ReportLimits,
   SystemLanguage,
+  SystemNumberLocale,
   SystemSetting,
   SystemSettingKey,
   SystemSettingValueMap,

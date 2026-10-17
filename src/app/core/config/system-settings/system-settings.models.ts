@@ -21,6 +21,16 @@ export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_
 /** Languages the platform ships dictionaries for (SYS-01). */
 export type SystemLanguage = 'es' | 'en';
 
+/**
+ * Locales the front can format numbers and dates with (SYS-04). Angular pipes and
+ * `formatNumber` / `formatDate` read the locale data registered with `registerLocaleData`,
+ * not `Intl`: `core/i18n/provide-i18n.ts` registers `es-AR` and `en` ships with Angular.
+ * Any other locale throws NG0701 when drawn, so adding one means registering its data first.
+ */
+export const SUPPORTED_NUMBER_LOCALES = ['es-AR', 'en-US'] as const;
+
+export type SystemNumberLocale = (typeof SUPPORTED_NUMBER_LOCALES)[number];
+
 /** Date range limits of the reports, in days (SYS-05). */
 export interface ReportLimits {
   minDays: number;
@@ -48,10 +58,15 @@ export interface TypedSystemSetting<K extends SystemSettingKey> extends SystemSe
 export interface SystemSettings {
   language: SystemLanguage;
   timeZone: string;
-  /** Date and time pattern, in Angular `DatePipe` syntax. */
+  /**
+   * Date and time pattern, e.g. "dd/MM/yyyy HH:mm". The backend validates it with Java's
+   * `DateTimeFormatter` and the front formats it with Angular `DatePipe`; both read the letters
+   * the backend allows (`d`, `M`, `y`, `H`, `m`) the same way. Others such as `a`, `E` or `u`
+   * mean different things in each, so they must not be allowed on one side only.
+   */
   dateTimeFormat: string;
-  /** Locale used to format numbers, e.g. "es-AR". */
-  numberLocale: string;
+  /** Locale used to format numbers, one of `SUPPORTED_NUMBER_LOCALES`. */
+  numberLocale: SystemNumberLocale;
   reportLimits: ReportLimits;
 }
 
@@ -60,7 +75,7 @@ export interface SystemSettingValueMap {
   'SYS-01': SystemLanguage;
   'SYS-02': string;
   'SYS-03': string;
-  'SYS-04': string;
+  'SYS-04': SystemNumberLocale;
   'SYS-05': ReportLimits;
 }
 
@@ -90,15 +105,12 @@ const isTimeZone = (value: unknown): value is string => {
   }
 };
 
-/** A locale tag `Intl` supports; a malformed one makes the number formatters throw. */
-const isNumberLocale = (value: unknown): value is string => {
-  if (!isNonBlankString(value)) return false;
-  try {
-    return Intl.NumberFormat.supportedLocalesOf([value]).length > 0;
-  } catch {
-    return false;
-  }
-};
+/**
+ * A locale the front has data for. A tag `Intl` accepts (e.g. "pt-BR") is not enough:
+ * without registered data the Angular formatters throw NG0701.
+ */
+const isNumberLocale = (value: unknown): value is SystemNumberLocale =>
+  (SUPPORTED_NUMBER_LOCALES as readonly unknown[]).includes(value);
 
 const isLanguage = (value: unknown): value is SystemLanguage => value === 'es' || value === 'en';
 

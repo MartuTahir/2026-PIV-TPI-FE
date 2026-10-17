@@ -1,4 +1,12 @@
-import { DEFAULT_SYSTEM_SETTINGS, SystemSetting, toSystemSettings } from './system-settings.models';
+import { formatDate, formatNumber, registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SUPPORTED_NUMBER_LOCALES,
+  SystemSetting,
+  toSystemSettings,
+} from './system-settings.models';
 
 describe('toSystemSettings', () => {
   const entry = (key: string, value: unknown): SystemSetting => ({ key, value, version: 1 });
@@ -50,11 +58,31 @@ describe('toSystemSettings', () => {
     expect(toSystemSettings([entry('SYS-02', 'Europe/Madrid')]).timeZone).toBe('Europe/Madrid');
   });
 
-  it('rejects a locale tag Intl cannot use, so the number formatters never throw', () => {
-    expect(toSystemSettings([entry('SYS-04', 'es_AR!')]).numberLocale).toBe(
-      DEFAULT_SYSTEM_SETTINGS.numberLocale,
-    );
-    expect(toSystemSettings([entry('SYS-04', 'pt-BR')]).numberLocale).toBe('pt-BR');
+  // Valid for Intl and accepted by the backend, but the front has no locale data for them.
+  for (const locale of ['es-ES', 'es-MX', 'pt-BR', 'es_AR!', 'en']) {
+    it(`falls back to the default number locale for ${locale}`, () => {
+      expect(toSystemSettings([entry('SYS-04', locale)]).numberLocale).toBe(
+        DEFAULT_SYSTEM_SETTINGS.numberLocale,
+      );
+    });
+  }
+
+  it('keeps every supported number locale', () => {
+    for (const locale of SUPPORTED_NUMBER_LOCALES) {
+      expect(toSystemSettings([entry('SYS-04', locale)]).numberLocale).toBe(locale);
+    }
+  });
+
+  describe('with the locale data the app registers', () => {
+    // Same registration as core/i18n/provide-i18n.ts; `en` ships with Angular.
+    beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+    for (const locale of SUPPORTED_NUMBER_LOCALES) {
+      it(`formats numbers and dates with ${locale} without NG0701`, () => {
+        expect(() => formatNumber(1234567.89, locale)).not.toThrow();
+        expect(() => formatDate('2026-10-17T18:00:00Z', 'dd/MM/yyyy HH:mm', locale)).not.toThrow();
+      });
+    }
   });
 
   const invalidReportLimits: [string, unknown][] = [
