@@ -16,7 +16,7 @@ and the `title-row` next to the headings of `economy-stats`, `wallet-movements`,
 
 Companion skills: [`docs/design`](../../design/SKILL.md), [`accessibility`](../accessibility/SKILL.md),
 [`overlays-and-disclosure`](../overlays-and-disclosure/SKILL.md), [`ui-review`](../ui-review/SKILL.md).
-A short guide for the people using it: [`GUIA-GRUPOS.md`](./GUIA-GRUPOS.md).
+A short guide for the people using it: [`TEAM-GUIDE.md`](./TEAM-GUIDE.md).
 
 ## The rule that matters most: the last word is the person's
 
@@ -30,7 +30,7 @@ The skill **researches and suggests; it never decides what a definition says.**
    > pero el texto final es tuyo: es lo que va a leer el alumno.
 4. Only what the person approved is inserted. If a concept has no approved text, it gets no help.
 5. A definition written by the person that is not in any document is accepted. Its source is
-   `definido por <name>, <yyyy-mm-dd>`. What the skill must never do is invent it.
+   `defined by <name>, <yyyy-mm-dd>`. What the skill must never do is invent it.
 
 ## Content rules
 
@@ -49,8 +49,7 @@ The skill **researches and suggests; it never decides what a definition says.**
 - **Only concepts the feature owns.** If the data comes from another service (XP in Accounting
   comes from Roadmap), there is no help from this feature; ask its owner.
 - **The same text for every role.** `audience` exists on `HelpTopic` but use it only when a concept
-  really is for some roles. The mascot is automatic: it shows for students when
-  `HELP_MASCOT_SOURCE` provides a pet. Nothing to do and never import it.
+  really is for some roles.
 - **No new components.** Everything comes from `@2026-p4-fe/ui` and the existing component. If
   something is missing, open a kit issue (`npm run ui-kit:issue`), as in `docs/design/SKILL.md`.
 - Code, comments, JSDoc and file names in English. Texts through i18n in **both** `es` and `en`.
@@ -110,7 +109,7 @@ questions. Show it with the warning of "The rule that matters most". Then **stop
 
 For each concept the person writes or edits the final text (or drops the concept). Then draft the
 English version for them to review: they approve both languages. Record each approved definition
-with its sources and `definido por <name>, <date>`.
+with its sources and `defined by <name>, <date>`.
 
 ### 6. Create the topics and the texts
 
