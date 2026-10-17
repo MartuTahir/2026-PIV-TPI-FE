@@ -1,0 +1,588 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSpinner,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
+import { createParameterValueDraft } from '../../../02-parameter-mutation/data-access/parameter-value-draft';
+import { ParameterValueEditorComponent } from '../../../02-parameter-mutation/ui/parameter-value-editor/parameter-value-editor.component';
+import {
+  JsonValueResult,
+  parseJsonValue,
+  stringifyValue,
+} from '../../data-access/course-parameter-json';
+import { COURSE_PARAMETERS_API } from '../../data-access/course-parameters.api';
+import {
+  CourseParameterView,
+  ParameterValidationError,
+} from '../../data-access/course-parameters.models';
+import { CourseParametersService } from '../../data-access/course-parameters.service';
+
+/** The visual controls draw numbers, texts and flat objects; any other value is edited as JSON. */
+function supportsVisualEditor(value: unknown): boolean {
+  return (
+    typeof value === 'number' ||
+    typeof value === 'string' ||
+    (typeof value === 'object' && value !== null && !Array.isArray(value))
+  );
+}
+
+/**
+ * Editor of the parameters one course can override. It shows each parameter with the value the
+ * course applies (the system default or its own override) and lets the user change it with the
+ * visual controls of the global form or as JSON.
+ *
+ * It is not tied to a backend: the data of the course comes from the `COURSE_PARAMETERS_API` port
+ * the embedding module provides. Backoffice only validates the value before it is saved. Without
+ * a writable implementation it shows the inherited values read-only.
+ *
+ * ```html
+ * <app-course-parameters-editor [courseId]="activeCohortId()" />
+ * ```
+ */
+@Component({
+  selector: 'app-course-parameters-editor',
+  standalone: true,
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericSegmented,
+    GenericSpinner,
+    GenericTextarea,
+    ParameterValueComponent,
+    ParameterValueEditorComponent,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section class="editor" aria-labelledby="course-parameters-title">
+      <header class="header">
+        <h2 id="course-parameters-title" class="title">
+          {{ 'admin.courseParameters.title' | t }}
+        </h2>
+        <p class="lead">{{ 'admin.courseParameters.lead' | t }}</p>
+      </header>
+
+      <!-- Announces the result of a save or a restore to screen readers. -->
+      <p class="visually-hidden" role="status" aria-live="polite">{{ status() }}</p>
+
+      @if (!canEdit()) {
+        <generic-callout tone="info" [title]="'admin.courseParameters.readOnlyTitle' | t">
+          <p>{{ 'admin.courseParameters.readOnlyBody' | t }}</p>
+        </generic-callout>
+      }
+
+      @if (requestError(); as message) {
+        <generic-callout tone="danger" [title]="'admin.courseParameters.saveErrorTitle' | t">
+          <p>{{ message }}</p>
+        </generic-callout>
+      }
+
+      @if (loading()) {
+        <div class="state">
+          <generic-spinner size="lg" [label]="'admin.courseParameters.loading' | t" />
+        </div>
+      } @else if (loadFailed()) {
+        <generic-callout tone="danger" [title]="'admin.courseParameters.errorTitle' | t">
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'admin.courseParameters.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (parameters().length === 0) {
+        <generic-callout tone="info" [title]="'admin.courseParameters.emptyTitle' | t">
+          <p>{{ 'admin.courseParameters.emptyBody' | t }}</p>
+        </generic-callout>
+      } @else {
+        <ul class="list" [attr.aria-label]="'admin.courseParameters.listLabel' | t">
+          @for (parameter of parameters(); track parameter.key) {
+            <li class="item">
+              <div class="item-head">
+                <div class="item-name">
+                  <h3 class="item-title">{{ parameter.name }}</h3>
+                  <span class="item-key">{{ parameter.key }}</span>
+                </div>
+                <generic-badge size="sm" [tone]="badgeTone(parameter)">
+                  {{ modeLabel(parameter) }}
+                </generic-badge>
+              </div>
+              @if (parameter.description) {
+                <p class="item-description">{{ parameter.description }}</p>
+              }
+
+              <div class="value-block">
+                <span class="section-label">{{ 'admin.courseParameters.currentValue' | t }}</span>
+                <div class="value-card">
+                  <app-parameter-value [value]="parameter.value" [parameterKey]="parameter.key" />
+                </div>
+              </div>
+
+              @if (parameter.mode === 'OVERRIDDEN') {
+                <div class="value-block">
+                  <span class="section-label">
+                    {{
+                      'admin.courseParameters.systemValue' | t: { version: parameter.globalVersion }
+                    }}
+                  </span>
+                  <div class="value-card">
+                    <app-parameter-value
+                      [value]="parameter.globalValue"
+                      [parameterKey]="parameter.key"
+                    />
+                  </div>
+                </div>
+              }
+
+              @if (editingKey() === parameter.key) {
+                <form class="form" (submit)="save($event)" novalidate>
+                  <generic-segmented
+                    [label]="'admin.courseParameters.editorMode.label' | t"
+                    size="sm"
+                    [options]="modeOptions()"
+                    [(value)]="editorMode"
+                    (valueChange)="changeMode($event)"
+                  />
+
+                  @if (editorMode() === 'json') {
+                    <generic-textarea
+                      [label]="'admin.courseParameters.json.label' | t"
+                      [hint]="'admin.courseParameters.json.hint' | t"
+                      [error]="jsonError()"
+                      [rows]="8"
+                      [disabled]="busy()"
+                      [(value)]="jsonText"
+                    />
+                  } @else {
+                    <app-parameter-value-editor [draft]="draft" [locked]="busy()" />
+                  }
+
+                  @if (validationErrors().length > 0) {
+                    <generic-callout
+                      tone="danger"
+                      [title]="'admin.courseParameters.validation.title' | t"
+                    >
+                      <ul class="errors">
+                        @for (error of validationErrors(); track $index) {
+                          <li>{{ error.message }}</li>
+                        }
+                      </ul>
+                    </generic-callout>
+                  }
+
+                  <div class="actions">
+                    <generic-button
+                      type="button"
+                      variant="ghost"
+                      [disabled]="busy()"
+                      (click)="cancel()"
+                    >
+                      {{ 'admin.courseParameters.cancel' | t }}
+                    </generic-button>
+                    <generic-button type="submit" variant="primary" [disabled]="busy()">
+                      {{
+                        (busy() ? 'admin.courseParameters.saving' : 'admin.courseParameters.save')
+                          | t
+                      }}
+                    </generic-button>
+                  </div>
+                </form>
+              } @else if (canEdit()) {
+                <div class="actions">
+                  @if (parameter.mode === 'OVERRIDDEN') {
+                    <generic-button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="busy()"
+                      [ariaLabel]="
+                        'admin.courseParameters.restoreLabel' | t: { name: parameter.name }
+                      "
+                      (click)="restore(parameter)"
+                    >
+                      {{ 'admin.courseParameters.restore' | t }}
+                    </generic-button>
+                  }
+                  <generic-button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="busy()"
+                    [ariaLabel]="'admin.courseParameters.editLabel' | t: { name: parameter.name }"
+                    (click)="startEdit(parameter)"
+                  >
+                    {{ 'admin.courseParameters.edit' | t }}
+                  </generic-button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  `,
+  styles: `
+    :host {
+      display: block;
+      font-family: var(--font-arcade), sans-serif;
+    }
+
+    .editor {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .title,
+    .item-title,
+    .lead,
+    .item-description {
+      margin: 0;
+    }
+
+    .lead,
+    .item-description,
+    .item-key {
+      color: var(--tpi-text-secondary);
+    }
+
+    .state {
+      display: flex;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 1rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control, 4px);
+    }
+
+    .item-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .item-name {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.25rem 0.6rem;
+    }
+
+    .value-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .section-label {
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .value-card {
+      padding: 0.65rem 0.85rem;
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control, 4px);
+    }
+
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .errors {
+      margin: 0;
+      padding-left: 1.1rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.75rem;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  `,
+})
+export class CourseParametersEditorComponent {
+  /** Course (cohort) whose parameters are shown; the port gets it as is. */
+  readonly courseId = input.required<string>();
+  /** Shows the values without edit controls, whatever the port can do. */
+  readonly readOnly = input(false);
+
+  private readonly api = inject(COURSE_PARAMETERS_API);
+  private readonly backoffice = inject(CourseParametersService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly loaded = rxResource({
+    params: () => ({ courseId: this.courseId() }),
+    stream: ({ params }) => this.api.getCourseParameters(params.courseId),
+  });
+
+  /** Parameters of the course; a save or a restore replaces the one that changed. */
+  protected readonly parameters = linkedSignal<CourseParameterView[]>(() =>
+    this.loaded.hasValue() ? this.loaded.value() : [],
+  );
+  protected readonly loading = computed(() => this.loaded.isLoading() && !this.loaded.hasValue());
+  protected readonly loadFailed = computed(() => this.loaded.error() !== undefined);
+  protected readonly canEdit = computed(() => !this.readOnly() && this.api.writable !== false);
+
+  /** Key of the parameter being edited; only one at a time. */
+  protected readonly editingKey = signal<string | null>(null);
+  /** `visual` or `json`. */
+  protected readonly editorMode = signal('visual');
+  protected readonly jsonText = signal('');
+  /** True after the first save attempt, so problems only show then. */
+  protected readonly showErrors = signal(false);
+  /** True while the value is being validated or saved. */
+  protected readonly busy = signal(false);
+  protected readonly validationErrors = signal<readonly ParameterValidationError[]>([]);
+  protected readonly requestError = signal('');
+  protected readonly status = signal('');
+
+  private readonly editing = computed(
+    () => this.parameters().find(parameter => parameter.key === this.editingKey()) ?? null,
+  );
+
+  /** Editing state of the value, shared with the form of the global parameters. */
+  protected readonly draft = createParameterValueDraft(
+    computed(() => ({ key: this.editing()?.key ?? '', value: this.editing()?.value })),
+    this.showErrors,
+  );
+
+  protected readonly modeOptions = computed<GenericSegmentedOption[]>(() => [
+    {
+      value: 'visual',
+      label: this.i18n.t('admin.courseParameters.editorMode.visual'),
+      disabled: !supportsVisualEditor(this.editing()?.value),
+    },
+    { value: 'json', label: this.i18n.t('admin.courseParameters.editorMode.json') },
+  ]);
+
+  protected readonly jsonError = computed(() => {
+    const current = this.editing();
+    if (!this.showErrors() || this.editorMode() !== 'json' || !current) return '';
+    return this.jsonProblem(parseJsonValue(this.jsonText(), current.value));
+  });
+
+  protected badgeTone(parameter: CourseParameterView): 'neutral' | 'primary' | 'gold' {
+    if (parameter.mode === 'DEFAULT') return 'neutral';
+    return this.isOutdated(parameter) ? 'gold' : 'primary';
+  }
+
+  protected modeLabel(parameter: CourseParameterView): string {
+    if (parameter.mode === 'DEFAULT') return this.i18n.t('admin.courseParameters.mode.default');
+    return this.isOutdated(parameter)
+      ? this.i18n.t('admin.courseParameters.mode.outdated', {
+          version: parameter.basedOnGlobalVersion ?? 0,
+        })
+      : this.i18n.t('admin.courseParameters.mode.overridden');
+  }
+
+  protected reload(): void {
+    this.loaded.reload();
+  }
+
+  protected startEdit(parameter: CourseParameterView): void {
+    if (this.busy()) return;
+    this.editingKey.set(parameter.key);
+    this.editorMode.set(supportsVisualEditor(parameter.value) ? 'visual' : 'json');
+    this.jsonText.set(stringifyValue(parameter.value));
+    this.resetFeedback();
+  }
+
+  protected cancel(): void {
+    if (this.busy()) return;
+    this.editingKey.set(null);
+    this.resetFeedback();
+  }
+
+  /** Carries the value from one mode to the other; a JSON that cannot be read stays in JSON. */
+  protected changeMode(mode: string): void {
+    const current = this.editing();
+    if (!current || this.busy()) return;
+    if (mode === 'json') {
+      this.jsonText.set(stringifyValue(this.draft.finalValue()));
+      this.editorMode.set('json');
+      return;
+    }
+    const parsed = parseJsonValue(this.jsonText(), current.value);
+    if (!parsed.ok) {
+      this.showErrors.set(true);
+      this.editorMode.set('json');
+      return;
+    }
+    this.draft.extras.set([]);
+    this.draft.setValue(parsed.value);
+    this.editorMode.set('visual');
+  }
+
+  protected save(event: Event): void {
+    event.preventDefault();
+    const parameter = this.editing();
+    if (!parameter || this.busy()) return;
+    this.showErrors.set(true);
+    this.validationErrors.set([]);
+    this.requestError.set('');
+
+    const value = this.valueToSave(parameter);
+    if (value === undefined) return;
+
+    this.busy.set(true);
+    this.backoffice
+      .validate(parameter.key, value)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          if (result.valid) {
+            this.persist(parameter, value);
+            return;
+          }
+          this.validationErrors.set(
+            result.errors.length > 0
+              ? result.errors
+              : [
+                  {
+                    field: 'value',
+                    message: this.i18n.t('admin.courseParameters.validation.unknown'),
+                  },
+                ],
+          );
+          this.busy.set(false);
+        },
+        error: () => {
+          this.requestError.set(this.i18n.t('admin.courseParameters.validation.unavailable'));
+          this.busy.set(false);
+        },
+      });
+  }
+
+  protected restore(parameter: CourseParameterView): void {
+    if (this.busy()) return;
+    this.resetFeedback();
+    this.busy.set(true);
+    this.api
+      .restoreDefault(this.courseId(), parameter.key)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: view => {
+          this.replace(view);
+          this.status.set(this.i18n.t('admin.courseParameters.restored', { name: view.name }));
+          this.busy.set(false);
+        },
+        error: () => {
+          this.requestError.set(this.i18n.t('admin.courseParameters.restoreError'));
+          this.busy.set(false);
+        },
+      });
+  }
+
+  private persist(parameter: CourseParameterView, value: unknown): void {
+    this.api
+      .updateCourseParameter(this.courseId(), parameter.key, value)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: view => {
+          this.replace(view);
+          this.editingKey.set(null);
+          this.status.set(this.i18n.t('admin.courseParameters.saved', { name: view.name }));
+          this.busy.set(false);
+        },
+        error: () => {
+          this.requestError.set(this.i18n.t('admin.courseParameters.saveError'));
+          this.busy.set(false);
+        },
+      });
+  }
+
+  /** The value to validate, or `undefined` when the form still has problems to fix first. */
+  private valueToSave(parameter: CourseParameterView): unknown {
+    if (this.editorMode() === 'json') {
+      const parsed = parseJsonValue(this.jsonText(), parameter.value);
+      return parsed.ok ? parsed.value : undefined;
+    }
+    const hasProblems =
+      this.draft.valueError() !== '' ||
+      this.draft.extrasError() !== '' ||
+      !this.draft.hasValidLevelCount();
+    return hasProblems ? undefined : this.draft.finalValue();
+  }
+
+  private replace(view: CourseParameterView): void {
+    this.parameters.update(list =>
+      list.map(parameter => (parameter.key === view.key ? view : parameter)),
+    );
+  }
+
+  private resetFeedback(): void {
+    this.showErrors.set(false);
+    this.validationErrors.set([]);
+    this.requestError.set('');
+    this.status.set('');
+  }
+
+  private isOutdated(parameter: CourseParameterView): boolean {
+    return (
+      parameter.mode === 'OVERRIDDEN' &&
+      parameter.basedOnGlobalVersion !== undefined &&
+      parameter.basedOnGlobalVersion < parameter.globalVersion
+    );
+  }
+
+  private jsonProblem(result: JsonValueResult): string {
+    if (result.ok) return '';
+    return result.reason === 'syntax'
+      ? this.i18n.t('admin.courseParameters.json.syntax', { detail: result.detail })
+      : this.i18n.t('admin.courseParameters.json.type');
+  }
+}

@@ -85,10 +85,11 @@ export class CourseParametersService {
    */
   validate(key: string, value: unknown): Observable<ParameterValidation> {
     return this.httpService
-      .post<
-        WireValidation,
-        { value: unknown }
-      >(`${PARAMETERS_ENDPOINT}/${encodeURIComponent(key)}/validate`, { value }, { context: skipCaseConversion() })
+      .post<WireValidation, { value: unknown }>(
+        `${PARAMETERS_ENDPOINT}/${encodeURIComponent(key)}/validate`,
+        { value },
+        { context: skipCaseConversion() },
+      )
       .pipe(
         map(raw => ({
           valid: raw.valid === true,

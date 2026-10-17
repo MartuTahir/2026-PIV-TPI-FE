@@ -4825,6 +4825,53 @@
           "futureDate": "No podés elegir una fecha futura."
         }
       }
+    },
+    "courseParameters": {
+      "title": "Parámetros del curso",
+      "lead": "Valores que aplica el curso. Los que no se personalizan heredan el valor del sistema.",
+      "listLabel": "Parámetros del curso",
+      "loading": "Cargando parámetros del curso...",
+      "errorTitle": "No se pudieron cargar los parámetros",
+      "retry": "Reintentar",
+      "emptyTitle": "Sin parámetros",
+      "emptyBody": "No hay parámetros que un curso pueda personalizar.",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyBody": "Por ahora el curso usa los valores del sistema. Cuando Cursos habilite la personalización, vas a poder modificarlos desde acá.",
+      "currentValue": "Valor vigente",
+      "systemValue": "Valor del sistema (v{{ version }})",
+      "mode": {
+        "default": "Heredado del Sistema",
+        "overridden": "Personalizado",
+        "outdated": "Basado en la v{{ version }}"
+      },
+      "edit": "Modificar",
+      "editLabel": "Modificar {{ name }}",
+      "restore": "Restaurar valor del sistema",
+      "restoreLabel": "Restaurar el valor del sistema de {{ name }}",
+      "editorMode": {
+        "label": "Modo de edición",
+        "visual": "Visual",
+        "json": "JSON"
+      },
+      "json": {
+        "label": "Valor en JSON",
+        "hint": "Se guarda tal cual está escrito; la estructura debe coincidir con la del valor vigente.",
+        "syntax": "El JSON no es válido: {{ detail }}",
+        "type": "El tipo del valor no coincide con el del valor vigente."
+      },
+      "validation": {
+        "title": "El valor no es válido",
+        "unknown": "El sistema rechazó el valor.",
+        "unavailable": "No se pudo validar el valor. Probá de nuevo en unos minutos."
+      },
+      "save": "Guardar cambio",
+      "saving": "Guardando...",
+      "cancel": "Cancelar",
+      "saveErrorTitle": "No se pudo guardar el cambio",
+      "saveError": "El valor no se guardó. Probá de nuevo.",
+      "restoreError": "No se pudo restaurar el valor del sistema. Probá de nuevo.",
+      "saved": "Se guardó el valor de {{ name }}.",
+      "restored": "{{ name }} volvió al valor del sistema."
     }
   },
   "onboarding": {

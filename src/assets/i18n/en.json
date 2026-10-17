@@ -4825,6 +4825,53 @@
           "futureDate": "You cannot choose a future date."
         }
       }
+    },
+    "courseParameters": {
+      "title": "Course parameters",
+      "lead": "Values the course applies. Those that are not customized inherit the system value.",
+      "listLabel": "Course parameters",
+      "loading": "Loading course parameters...",
+      "errorTitle": "Course parameters could not be loaded",
+      "retry": "Retry",
+      "emptyTitle": "No parameters",
+      "emptyBody": "There are no parameters a course can customize.",
+      "readOnlyTitle": "Read only",
+      "readOnlyBody": "For now the course uses the system values. Once Courses enables customization, you will be able to change them from here.",
+      "currentValue": "Current value",
+      "systemValue": "System value (v{{ version }})",
+      "mode": {
+        "default": "Inherited from the System",
+        "overridden": "Customized",
+        "outdated": "Based on v{{ version }}"
+      },
+      "edit": "Edit",
+      "editLabel": "Edit {{ name }}",
+      "restore": "Restore system value",
+      "restoreLabel": "Restore the system value of {{ name }}",
+      "editorMode": {
+        "label": "Editing mode",
+        "visual": "Visual",
+        "json": "JSON"
+      },
+      "json": {
+        "label": "Value as JSON",
+        "hint": "It is saved exactly as written; its structure must match the current value.",
+        "syntax": "The JSON is not valid: {{ detail }}",
+        "type": "The type of the value does not match the current value."
+      },
+      "validation": {
+        "title": "The value is not valid",
+        "unknown": "The system rejected the value.",
+        "unavailable": "The value could not be validated. Try again in a few minutes."
+      },
+      "save": "Save change",
+      "saving": "Saving...",
+      "cancel": "Cancel",
+      "saveErrorTitle": "The change could not be saved",
+      "saveError": "The value was not saved. Try again.",
+      "restoreError": "The system value could not be restored. Try again.",
+      "saved": "The value of {{ name }} was saved.",
+      "restored": "{{ name }} went back to the system value."
     }
   },
   "onboarding": {
