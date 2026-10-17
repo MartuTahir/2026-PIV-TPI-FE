@@ -7971,7 +7971,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
       "CODE_COMPLETION": "Code completion",
       "BUG_HUNTING": "Bug hunting",
-      "VIRTUAL_PEER_CODE_REVIEW": "Peer code review"
+      "VIRTUAL_PEER_CODE_REVIEW": "Peer code review",
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
     "action": {
       "ensure": "prepare the challenge",
@@ -8429,8 +8430,10 @@
       "shoesColor": "Shoe color",
       "backpackColor": "Backpack color",
       "guitarColor": "Guitar color",
-      "chickenVariant": "Chicken color"
+      "chickenVariant": "Chicken color",
+      "robotVariant": "Robot variant"
     },
+    "webglError": "3D hardware acceleration is unavailable on this device.",
     "previewAria": "3D preview",
     "previewTitle": "Preview of your character",
     "saveNote": "It saves by itself when you change something. Your character appears like this on the islands and challenges.",
@@ -9550,7 +9553,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
       "CODE_COMPLETION": "Code block completion",
       "BUG_HUNTING": "Find the bug",
-      "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation"
+      "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation",
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
     "difficulty": {
       "BASIC": "Basic",
@@ -9792,5 +9796,83 @@
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
+  },
+  "sokoban": {
+    "routeTitle": "Warehouse — Code Blocks",
+    "title": "Warehouse — Code Blocks",
+    "loading": "Loading the warehouse…",
+    "notConfigured": {
+      "title": "This challenge is not ready yet",
+      "description": "The professor has not set up the level yet. Please try again later."
+    },
+    "loadError": {
+      "title": "The game could not be loaded",
+      "description": "Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "board": {
+      "label": "Warehouse board",
+      "description": "Board of {{ cols }} columns by {{ rows }} rows. You play with the keyboard arrows. You are at row {{ playerRow }}, column {{ playerCol }}, facing {{ direction }}. The crate is at row {{ boxRow }}, column {{ boxCol }}. The goal is at row {{ goalRow }}, column {{ goalCol }}. Code blocks solved: {{ resolved }} of {{ total }}.",
+      "playerAt": "You are at row {{ row }}, column {{ col }}."
+    },
+    "directions": {
+      "up": "up",
+      "down": "down",
+      "left": "left",
+      "right": "right"
+    },
+    "panel": {
+      "reset": "Restart",
+      "progress": "Progress",
+      "blocksTitle": "Code blocks",
+      "progressValue": "{{ resolved }} of {{ total }} solved",
+      "pending": "Pending",
+      "solved": "Solved",
+      "score": "Score",
+      "scoreNote": "For information only: it does not count towards the grade."
+    },
+    "gate": {
+      "subtitle": "Solve the code to be able to step on this block.",
+      "close": "Close",
+      "editorLabel": "Code editor of the {{ topic }} block",
+      "editorHint": "Ctrl+Enter sends the code. Tab inserts a tab character; with Ctrl+M, Tab moves focus out of the editor.",
+      "missingTitle": "You are still missing:",
+      "failureTitle": "It could not be sent",
+      "failure": "We could not check your code. Please try again.",
+      "tooLong": "The code is too long. Shorten it and send it again.",
+      "cancel": "Cancel",
+      "submit": "Send",
+      "submitting": "Sending…"
+    },
+    "resetConfirm": {
+      "title": "Restart the level?",
+      "body": "You and the crate go back to the start and the solved blocks lock again. This cannot be undone.",
+      "confirm": "Yes, restart",
+      "cancel": "Keep playing",
+      "close": "Close"
+    },
+    "victory": {
+      "title": "Level complete!",
+      "message": "You pushed the crate onto the goal.",
+      "blocks": "Blocks",
+      "score": "Score",
+      "again": "Play again"
+    },
+    "log": {
+      "started": "Game started. Push the crate onto the goal.",
+      "resumed": "You resumed your game: {{ resolved }} of {{ total }} blocks solved.",
+      "wall": "There is a wall.",
+      "boxStuck": "You cannot push the crate that way.",
+      "blocked": "{{ topic }} block: solve the code to get through.",
+      "gateOk": "{{ topic }} block solved.",
+      "gateFail": "The code for the {{ topic }} block is incomplete: you stay where you were.",
+      "win": "Crate on the goal! Level complete.",
+      "reset": "You restarted the level.",
+      "mismatch": "The server placed you somewhere else, so we synchronized your game."
+    },
+    "errors": {
+      "move": "We could not process your move. Please try again.",
+      "reset": "We could not restart the level. Please try again."
+    }
   }
 }
