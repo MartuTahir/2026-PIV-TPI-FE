@@ -1,0 +1,212 @@
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subscription, catchError, forkJoin, map, of, timer } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http/http-generic.service';
+import {
+  PRESENCE_REFRESH_MS,
+  channelPresenceCount,
+  distinctUserIds,
+  mergePresence,
+  presenceBatches,
+  presenceMap,
+  statusFor,
+} from './presence.logic';
+import type {
+  ChannelPresenceCount,
+  ChannelPresenceCountResponse,
+  PresenceStatus,
+  UserPresence,
+} from './presence.models';
+import { PRESENCE_COUNT_UNAVAILABLE } from './presence.models';
+
+/** Base path of the chat endpoints, the same one `ChatService` uses. */
+const CHAT_API = '/notifications/chat';
+
+/**
+ * Online presence of the chat (HU3/18 T07).
+ *
+ * Several views want presence at once — the panel list, an open direct
+ * conversation, a group channel header — so each registers under its own owner
+ * key and the service polls the union of what they ask for on a single timer.
+ * People are read in batches of at most `PRESENCE_BATCH_LIMIT` per call, never
+ * one call per row: the endpoint is a batch endpoint precisely for that.
+ *
+ * Every failure resolves to "unknown" rather than to "offline": a request that
+ * did not come back tells us nothing about whether the person is there.
+ */
+@Injectable({ providedIn: 'root' })
+export class PresenceService {
+  private readonly http = inject(HttpGenericService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** User ids each owner is interested in. */
+  private readonly watchedUsers = signal<ReadonlyMap<string, readonly string[]>>(new Map());
+  /** Channel each owner is interested in. */
+  private readonly watchedChannels = signal<ReadonlyMap<string, string>>(new Map());
+
+  private readonly presenceState = signal<ReadonlyMap<string, PresenceStatus>>(new Map());
+  private readonly countsState = signal<ReadonlyMap<string, ChannelPresenceCount>>(new Map());
+
+  private poll: Subscription | null = null;
+
+  /** Presence of every person currently known, keyed by user id. */
+  readonly presence = this.presenceState.asReadonly();
+
+  /** Online count of every watched channel, keyed by channel id. */
+  readonly counts = this.countsState.asReadonly();
+
+  /** The union of every owner's people, de-duplicated. */
+  private readonly trackedUsers = computed(() =>
+    distinctUserIds([...this.watchedUsers().values()].flat()),
+  );
+
+  /** Every distinct channel some owner is watching. */
+  private readonly trackedChannels = computed(() => [...new Set(this.watchedChannels().values())]);
+
+  /**
+   * Declares the people one view needs presence for, replacing that view's
+   * previous list. Call it with an empty array when the view goes away.
+   */
+  watchUsers(owner: string, userIds: readonly string[]): void {
+    const next = distinctUserIds(userIds);
+    const current = this.watchedUsers().get(owner) ?? [];
+    if (sameIds(current, next)) {
+      return;
+    }
+    this.watchedUsers.update(watched => {
+      const map = new Map(watched);
+      if (next.length === 0) {
+        map.delete(owner);
+      } else {
+        map.set(owner, next);
+      }
+      return map;
+    });
+    this.syncPolling();
+  }
+
+  /** Declares the channel one view needs an online count for; `null` clears it. */
+  watchChannel(owner: string, channelId: string | null): void {
+    const trimmed = channelId?.trim() ?? '';
+    const current = this.watchedChannels().get(owner) ?? null;
+    if ((trimmed || null) === current) {
+      return;
+    }
+    this.watchedChannels.update(watched => {
+      const map = new Map(watched);
+      if (!trimmed) {
+        map.delete(owner);
+      } else {
+        map.set(owner, trimmed);
+      }
+      return map;
+    });
+    this.syncPolling();
+  }
+
+  /** Presence of one person; `UNKNOWN` while nothing is known about them. */
+  statusOf(userId: string | null | undefined): PresenceStatus {
+    return statusFor(this.presenceState(), userId);
+  }
+
+  /** Online count of one channel; unavailable while nothing is known about it. */
+  countOf(channelId: string | null | undefined): ChannelPresenceCount {
+    if (!channelId) {
+      return PRESENCE_COUNT_UNAVAILABLE;
+    }
+    return this.countsState().get(channelId) ?? PRESENCE_COUNT_UNAVAILABLE;
+  }
+
+  /** Reads every watched person and channel once, outside the timer. */
+  refresh(): void {
+    this.loadUsers(this.trackedUsers());
+    for (const channelId of this.trackedChannels()) {
+      this.loadChannelCount(channelId);
+    }
+  }
+
+  /**
+   * Presence of a list of people, split into batches the endpoint accepts.
+   * A batch that fails contributes no entry, so its people stay unknown.
+   */
+  presenceOf(userIds: readonly string[]): Observable<ReadonlyMap<string, PresenceStatus>> {
+    const batches = presenceBatches(userIds);
+    if (batches.length === 0) {
+      return of(new Map<string, PresenceStatus>());
+    }
+    return forkJoin(batches.map(batch => this.batch$(batch))).pipe(
+      map(results => results.reduce<ReadonlyMap<string, PresenceStatus>>(mergePresence, new Map())),
+    );
+  }
+
+  /** Online count of a group channel; unavailable when the call fails. */
+  channelCountOf(channelId: string): Observable<ChannelPresenceCount> {
+    return this.http
+      .get<ChannelPresenceCountResponse>(
+        `${CHAT_API}/channels/${encodeURIComponent(channelId)}/presence/count`,
+      )
+      .pipe(
+        map(response => channelPresenceCount(response)),
+        catchError(() => of(PRESENCE_COUNT_UNAVAILABLE)),
+      );
+  }
+
+  /** One batch of at most `PRESENCE_BATCH_LIMIT` people. */
+  private batch$(userIds: readonly string[]): Observable<ReadonlyMap<string, PresenceStatus>> {
+    return this.http
+      .get<readonly UserPresence[]>(`${CHAT_API}/presence`, {
+        params: { userIds: userIds.join(',') },
+      })
+      .pipe(
+        map(entries => presenceMap(entries)),
+        catchError(() => of<ReadonlyMap<string, PresenceStatus>>(new Map())),
+      );
+  }
+
+  /**
+   * Starts the shared timer while something is watched and stops it once
+   * nothing is, so a closed panel does not keep polling in the background.
+   */
+  private syncPolling(): void {
+    const watching = this.trackedUsers().length > 0 || this.trackedChannels().length > 0;
+    if (!watching) {
+      this.poll?.unsubscribe();
+      this.poll = null;
+      return;
+    }
+    // Read what is watched now, so a view that just opened does not wait a
+    // whole window before it can show anything.
+    this.refresh();
+    if (this.poll) {
+      return;
+    }
+    this.poll = timer(PRESENCE_REFRESH_MS, PRESENCE_REFRESH_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.refresh());
+  }
+
+  /** Loads the given people and merges them into the known presence. */
+  private loadUsers(userIds: readonly string[]): void {
+    if (userIds.length === 0) {
+      return;
+    }
+    this.presenceOf(userIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(loaded => this.presenceState.update(current => mergePresence(current, loaded)));
+  }
+
+  /** Loads the online count of one channel. */
+  private loadChannelCount(channelId: string): void {
+    this.channelCountOf(channelId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(count =>
+        this.countsState.update(current => new Map(current).set(channelId, count)),
+      );
+  }
+}
+
+/** Whether two id lists hold the same ids in the same order. */
+function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
