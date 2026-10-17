@@ -5377,6 +5377,9 @@
     },
     "page": {
       "title": "Ranking",
+      "course": {
+        "label": "Course"
+      },
       "group": {
         "label": "Group",
         "all": "Whole course"
@@ -6165,6 +6168,7 @@
       "viewCourse": "View course",
       "roadmap": "Adventure Mode",
       "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
+      "rankingAria": "View the {{ name }} ranking",
       "readOnly": "Read only",
       "periodAria": "Course period",
       "period": "Period",

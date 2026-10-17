@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
@@ -45,7 +46,7 @@ describe('CohortCardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [CohortCardComponent],
     }).compileComponents();
 
@@ -63,6 +64,27 @@ describe('CohortCardComponent', () => {
     );
     expect(compiled.querySelector('.dates-text')?.textContent).toContain('01/03/2026');
     expect(compiled.querySelector('.dates-text')?.textContent).toContain('15/07/2026');
+  });
+
+  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
+    fixture.componentRef.setInput('cohort', mockCohortActive);
+    fixture.detectChanges();
+
+    // Card view (default)
+    const gridLink = compiled.querySelector<HTMLAnchorElement>('a[href="/ranking/c1-1111-2222"]');
+    expect(gridLink).not.toBeNull();
+    expect(gridLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Programación Web Frontend',
+    );
+    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+
+    // List view
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    const rowLink = compiled.querySelector<HTMLAnchorElement>('a[href="/ranking/c1-1111-2222"]');
+    expect(rowLink).not.toBeNull();
+    expect(rowLink?.getAttribute('aria-label')).toBe('Ver el ranking de Programación Web Frontend');
+    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
   });
 
   describe('Accessibility & Semantic Status Representation (CA1 & CA2)', () => {
