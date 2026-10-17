@@ -62,8 +62,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * Returns true because there is no save contract (PUT grading-config) closed with G05 yet;
-   * once saving is introduced, unsaved changes tracking will be wired here.
+   * TODO(follow-up): Wire unsaved changes tracking once saving is implemented.
+   * The form will read/write `tests/grading.yml` through G05's `template/files` and `template/sync`.
    */
   canLeave(_targetUrl?: string): boolean {
     return true;
