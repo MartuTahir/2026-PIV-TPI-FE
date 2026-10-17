@@ -132,8 +132,37 @@ describe('HelpHintComponent', () => {
     await open();
 
     expect(panel()!.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Paso 1 de 3');
-    expect(panel()!.querySelector('.step')?.getAttribute('aria-live')).toBe('polite');
+    expect(panel()!.querySelector('.live')?.getAttribute('aria-live')).toBe('polite');
+    expect(panel()!.querySelector('.live')?.getAttribute('aria-atomic')).toBe('true');
     expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Siguiente']);
+  });
+
+  it('announces the number of the step together with its text, number first', async () => {
+    create();
+    await open();
+    const live = (): string =>
+      (panel()!.querySelector('.live')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    expect(live()).toBe('Paso 1 de 3 Primer paso.');
+
+    await clickButton('Siguiente');
+
+    expect(live()).toBe('Paso 2 de 3 Segundo paso.');
+  });
+
+  it('keeps the height of the longest step with an invisible copy of every step', async () => {
+    create();
+    await open();
+
+    const copies = Array.from(panel()!.querySelectorAll('.sizer .step-size'));
+
+    expect(copies.map(copy => copy.textContent?.trim())).toEqual([
+      'Primer paso.',
+      'Segundo paso.',
+      'Tercer paso.',
+    ]);
+    expect(panel()!.querySelector('.sizer')?.getAttribute('aria-hidden')).toBe('true');
+    // The copies are not the text of the step: that one is only in the live region.
+    expect(stepText()).toBe('Primer paso.');
   });
 
   it('goes forward and back with the buttons', async () => {

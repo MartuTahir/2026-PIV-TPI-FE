@@ -26,12 +26,23 @@
         </generic-button>
       </div>
 
-      <p class="step" aria-live="polite">{{ stepKey() | t }}</p>
+      <div class="step-box">
+        <!-- Invisible copy of every step, stacked: the box keeps the height of the longest one, so the pop does not jump between steps. -->
+        <div class="sizer" aria-hidden="true">
+          @for (key of stepKeys(); track key) {
+            <p class="step-size">{{ key | t }}</p>
+          }
+        </div>
+        <!-- One live region with the number first, so a screen reader says "Paso 2 de 3" and then the text. -->
+        <div class="live" aria-live="polite" aria-atomic="true">
+          <span class="tpi-sr-only">
+            {{ 'core.helpHint.step' | t: { current: index() + 1, total: total() } }}
+          </span>
+          <p class="step">{{ stepKey() | t }}</p>
+        </div>
+      </div>
 
       <div class="foot">
-        <span class="tpi-sr-only">
-          {{ 'core.helpHint.step' | t: { current: index() + 1, total: total() } }}
-        </span>
         <ol class="dots" aria-hidden="true">
           @for (key of stepKeys(); track key; let i = $index) {
             <li class="dot" [class.on]="i === index()"></li>
