@@ -80,6 +80,40 @@ function parseProfiles(wire: GradingProfilesWire | undefined): GradingProfile[] 
   return mapGradingProfiles(wire);
 }
 
+/**
+ * Resolves the next timeout and memory limits for a given profile.
+ * Keeps the current value when still valid, otherwise falls back to the profile's
+ * default if valid, or the first valid option.
+ *
+ * @param profile grading profile with limits configuration
+ * @param currentTimeout current timeout in seconds (or null)
+ * @param currentMemory current memory in megabytes (or null)
+ * @returns object containing the resolved timeoutSec and memoryMb
+ */
+export function resolveProfileLimits(
+  profile: GradingProfile,
+  currentTimeout: number | null,
+  currentMemory: number | null,
+): { timeoutSec: number | null; memoryMb: number | null } {
+  const validTimeouts = validOptions(
+    profile.limits.timeoutOptionsSec,
+    profile.limits.maxTimeoutSec,
+  );
+  const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
+
+  const timeoutSec =
+    currentTimeout !== null && validTimeouts.includes(currentTimeout)
+      ? currentTimeout
+      : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
+
+  const memoryMb =
+    currentMemory !== null && validMemories.includes(currentMemory)
+      ? currentMemory
+      : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
+
+  return { timeoutSec, memoryMb };
+}
+
 function resolveSelectionOnLoad(
   profiles: GradingProfile[],
   previous: AutoGradingSelectionState,
@@ -94,47 +128,22 @@ function resolveSelectionOnLoad(
     : null;
 
   if (existingSelectedProfile) {
-    const validTimeouts = validOptions(
-      existingSelectedProfile.limits.timeoutOptionsSec,
-      existingSelectedProfile.limits.maxTimeoutSec,
+    const { timeoutSec, memoryMb } = resolveProfileLimits(
+      existingSelectedProfile,
+      previous.timeoutSec,
+      previous.memoryMb,
     );
-    const validMemories = validOptions(
-      existingSelectedProfile.limits.memoryOptionsMb,
-      existingSelectedProfile.limits.maxMemoryMb,
-    );
-
-    const currentTimeout = previous.timeoutSec;
-    const currentMemory = previous.memoryMb;
-
-    const nextTimeout =
-      currentTimeout !== null && validTimeouts.includes(currentTimeout)
-        ? currentTimeout
-        : defaultOrFirst(validTimeouts, existingSelectedProfile.limits.defaultTimeoutSec);
-
-    const nextMemory =
-      currentMemory !== null && validMemories.includes(currentMemory)
-        ? currentMemory
-        : defaultOrFirst(validMemories, existingSelectedProfile.limits.defaultMemoryMb);
 
     return {
       profiles,
       selectedProfileId: existingSelectedProfile.id,
-      timeoutSec: nextTimeout,
-      memoryMb: nextMemory,
+      timeoutSec,
+      memoryMb,
     };
   }
 
   const firstProfile = profiles[0];
-  const validTimeouts = validOptions(
-    firstProfile.limits.timeoutOptionsSec,
-    firstProfile.limits.maxTimeoutSec,
-  );
-  const validMemories = validOptions(
-    firstProfile.limits.memoryOptionsMb,
-    firstProfile.limits.maxMemoryMb,
-  );
-  const timeoutSec = defaultOrFirst(validTimeouts, firstProfile.limits.defaultTimeoutSec);
-  const memoryMb = defaultOrFirst(validMemories, firstProfile.limits.defaultMemoryMb);
+  const { timeoutSec, memoryMb } = resolveProfileLimits(firstProfile, null, null);
 
   return {
     profiles,
@@ -262,45 +271,20 @@ export const AutoGradingStore = signalStore(
         return;
       }
 
-      const validTimeoutOptions = validOptions(
-        targetProfile.limits.timeoutOptionsSec,
-        targetProfile.limits.maxTimeoutSec,
-      );
-      const validMemoryOptions = validOptions(
-        targetProfile.limits.memoryOptionsMb,
-        targetProfile.limits.maxMemoryMb,
+      const { timeoutSec, memoryMb } = resolveProfileLimits(
+        targetProfile,
+        current.timeoutSec,
+        current.memoryMb,
       );
 
-      const currentTimeout = current.timeoutSec;
-      const currentMemory = current.memoryMb;
-
-      const timeoutIsValid =
-        currentTimeout !== null && validTimeoutOptions.includes(currentTimeout);
-      const memoryIsValid = currentMemory !== null && validMemoryOptions.includes(currentMemory);
-
-      if (timeoutIsValid && memoryIsValid) {
-        patchState(store, {
-          _selection: {
-            ...current,
-            selectedProfileId: id,
-          },
-        });
-      } else {
-        const timeoutSec = defaultOrFirst(
-          validTimeoutOptions,
-          targetProfile.limits.defaultTimeoutSec,
-        );
-        const memoryMb = defaultOrFirst(validMemoryOptions, targetProfile.limits.defaultMemoryMb);
-
-        patchState(store, {
-          _selection: {
-            ...current,
-            selectedProfileId: id,
-            timeoutSec,
-            memoryMb,
-          },
-        });
-      }
+      patchState(store, {
+        _selection: {
+          ...current,
+          selectedProfileId: id,
+          timeoutSec,
+          memoryMb,
+        },
+      });
     },
 
     setTimeoutSec(n: number): void {
