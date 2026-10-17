@@ -89,6 +89,7 @@ describe('GeneralSectionCardComponent', () => {
 
   it('edits the roadmap nodes of the section for whoever can write the course', () => {
     fixture.componentRef.setInput('canWrite', true);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(host().querySelector('app-roadmap-section-nodes')).not.toBeNull();
@@ -183,6 +184,7 @@ describe('GeneralSectionCardComponent', () => {
   it('lists a subsection under its parent with its own menu and no third nesting level', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('.subsection-card')).toContain('Material teórico');
@@ -222,6 +224,7 @@ describe('GeneralSectionCardComponent', () => {
       [SECTION.id]: ['Bloqueada hasta el 01/11/2026.'],
       [SUBSECTION.id]: ['Bloqueada para quienes no pertenezcan al grupo 2W2.'],
     });
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     const blocks = host().querySelectorAll('.section-restrictions');
@@ -245,6 +248,7 @@ describe('GeneralSectionCardComponent', () => {
   it('emits the picked entry together with the section it belongs to', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(event => emitted.push(event));

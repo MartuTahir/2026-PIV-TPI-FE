@@ -138,6 +138,7 @@ export interface SectionCardAction {
         <details
           class="section-disclosure"
           [open]="sectionExpanded()"
+          [attr.open]="sectionExpanded() ? '' : null"
           (toggle)="setSectionExpanded($event)"
         >
           <summary
@@ -191,78 +192,80 @@ export interface SectionCardAction {
             <span class="section-chevron" aria-hidden="true">⌄</span>
           </summary>
 
-          <div
-            class="section-expanded"
-            (pointerdown)="$event.stopPropagation()"
-            (mousedown)="$event.stopPropagation()"
-          >
-            <div class="section-body">
-              @if (section().settings.content.html) {
-                @if (section().settings.content.format === 'HTML') {
-                  <div
-                    class="section-content rich-content"
-                    [innerHTML]="section().settings.content.html"
-                  ></div>
-                } @else {
-                  <p class="section-content plain-text">
-                    {{ section().settings.content.html }}
-                  </p>
+          @if (sectionExpanded()) {
+            <div
+              class="section-expanded"
+              (pointerdown)="$event.stopPropagation()"
+              (mousedown)="$event.stopPropagation()"
+            >
+              <div class="section-body">
+                @if (section().settings.content.html) {
+                  @if (section().settings.content.format === 'HTML') {
+                    <div
+                      class="section-content rich-content"
+                      [innerHTML]="section().settings.content.html"
+                    ></div>
+                  } @else {
+                    <p class="section-content plain-text">
+                      {{ section().settings.content.html }}
+                    </p>
+                  }
                 }
-              }
-              @if (!studentView() || sectionExpanded()) {
-                <app-section-resources-container
-                  #rootResources
-                  [courseCohortId]="section().courseCohortId"
-                  [courseSectionId]="section().id"
-                  [editNodes]="canWrite()"
-                  [sectionTitle]="section().title"
-                  [showCompletion]="canToggleCompletion(section())"
-                  [completionLabel]="completionLabel(section())"
-                  [completionDescription]="completionDescription(section())"
-                  [completionChecked]="section().isCompleted ?? false"
-                  [completionDisabled]="isCompletionPending(section())"
-                  (completionRequested)="completionRequested.emit(section())"
-                />
-                @if (canWrite()) {
-                  <div class="content-actions">
-                    <generic-dropdown
-                      [label]="'courses.contentActions.add' | t"
-                      [items]="contentActionItems(true)"
-                      (itemSelect)="onContentAction(section(), $event, rootResources)"
-                    />
-                  </div>
-                }
-              }
-              @if (subsections().length > 0) {
-                <section
-                  class="subsections"
-                  [attr.aria-label]="
-                    'courses.sectionCard.subsectionsAria' | t: { title: section().title }
-                  "
-                >
-                  <h4>{{ 'courses.sectionCard.subsections' | t }}</h4>
-                  <div class="subsection-list">
-                    @for (subsection of subsections(); track subsection.id) {
-                      <app-general-subsection-card
-                        [subsection]="subsection"
-                        [depth]="2"
-                        [subsectionsByParent]="subsectionsByParent()"
-                        [canWrite]="canWrite()"
-                        [studentView]="studentView()"
-                        [completingSectionId]="completingSectionId()"
-                        [blockedBy]="blockedByMap()"
-                        [completionEligibleSectionIds]="completionEligibleSectionIds()"
-                        [restrictions]="restrictions()"
-                        [mutatingId]="mutatingId()"
-                        (action)="action.emit($event)"
-                        (completionRequested)="completionRequested.emit($event)"
+                @if (!studentView() || sectionExpanded()) {
+                  <app-section-resources-container
+                    #rootResources
+                    [courseCohortId]="section().courseCohortId"
+                    [courseSectionId]="section().id"
+                    [editNodes]="canWrite()"
+                    [sectionTitle]="section().title"
+                    [showCompletion]="canToggleCompletion(section())"
+                    [completionLabel]="completionLabel(section())"
+                    [completionDescription]="completionDescription(section())"
+                    [completionChecked]="section().isCompleted ?? false"
+                    [completionDisabled]="isCompletionPending(section())"
+                    (completionRequested)="completionRequested.emit(section())"
+                  />
+                  @if (canWrite()) {
+                    <div class="content-actions">
+                      <generic-dropdown
+                        [label]="'courses.contentActions.add' | t"
+                        [items]="contentActionItems(true)"
+                        (itemSelect)="onContentAction(section(), $event, rootResources)"
                       />
-                    }
-                  </div>
-                </section>
-              }
+                    </div>
+                  }
+                }
+                @if (subsections().length > 0) {
+                  <section
+                    class="subsections"
+                    [attr.aria-label]="
+                      'courses.sectionCard.subsectionsAria' | t: { title: section().title }
+                    "
+                  >
+                    <h4>{{ 'courses.sectionCard.subsections' | t }}</h4>
+                    <div class="subsection-list">
+                      @for (subsection of subsections(); track subsection.id) {
+                        <app-general-subsection-card
+                          [subsection]="subsection"
+                          [depth]="2"
+                          [subsectionsByParent]="subsectionsByParent()"
+                          [canWrite]="canWrite()"
+                          [studentView]="studentView()"
+                          [completingSectionId]="completingSectionId()"
+                          [blockedBy]="blockedByMap()"
+                          [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                          [restrictions]="restrictions()"
+                          [mutatingId]="mutatingId()"
+                          (action)="action.emit($event)"
+                          (completionRequested)="completionRequested.emit($event)"
+                        />
+                      }
+                    </div>
+                  </section>
+                }
+              </div>
             </div>
-          </div>
+          }
         </details>
       }
       @if (canWrite()) {

@@ -389,7 +389,7 @@ export class CohortSectionDetailPageComponent {
   readonly isCreateSubsectionOpen = signal(false);
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
-  readonly collapsedSubsections = signal<ReadonlySet<string>>(new Set());
+  readonly expandedSubsections = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     effect(() => {
@@ -401,17 +401,17 @@ export class CohortSectionDetailPageComponent {
   }
 
   isSubsectionOpen(subsectionId: string): boolean {
-    return !this.collapsedSubsections().has(subsectionId);
+    return this.expandedSubsections().has(subsectionId);
   }
 
   setSubsectionOpen(subsectionId: string, open: boolean): void {
-    const collapsed = new Set(this.collapsedSubsections());
+    const expanded = new Set(this.expandedSubsections());
     if (open) {
-      collapsed.delete(subsectionId);
+      expanded.add(subsectionId);
     } else {
-      collapsed.add(subsectionId);
+      expanded.delete(subsectionId);
     }
-    this.collapsedSubsections.set(collapsed);
+    this.expandedSubsections.set(expanded);
   }
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {

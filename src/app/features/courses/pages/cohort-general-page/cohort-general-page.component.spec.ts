@@ -356,7 +356,10 @@ describe('CohortGeneralPageComponent', () => {
     const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
       '.section-disclosure',
     );
-    if (disclosure) disclosure.open = true;
+    if (disclosure) {
+      disclosure.open = true;
+      disclosure.dispatchEvent(new Event('toggle'));
+    }
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Apunte de Unidad 1.pdf');
@@ -425,6 +428,15 @@ describe('CohortGeneralPageComponent', () => {
     fixture.destroy();
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
+
+    const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
+      '.section-disclosure',
+    );
+    if (disclosure) {
+      disclosure.open = true;
+      disclosure.dispatchEvent(new Event('toggle'));
+      fixture.detectChanges();
+    }
 
     expect(restrictionsService.getRestrictions).toHaveBeenCalledWith(subsection.id);
     const subsectionCard = (fixture.nativeElement as HTMLElement).querySelector('.subsection-card');
@@ -542,6 +554,12 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const disclosure = host.querySelector<HTMLDetailsElement>('.section-disclosure');
+    if (disclosure) {
+      disclosure.open = true;
+      disclosure.dispatchEvent(new Event('toggle'));
+      fixture.detectChanges();
+    }
     expect(fixture.componentInstance.sections()).toEqual([sectionsService.section]);
     expect(fixture.componentInstance.subsectionsFor(sectionsService.section.id)).toEqual([
       subsection,
