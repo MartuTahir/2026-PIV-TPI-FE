@@ -197,6 +197,28 @@ describe('AttemptPageComponent', () => {
       expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
     });
 
+    it('does not start the timer over when the view changes (HU102)', () => {
+      const serverTime = new Date(Date.now());
+      service.view.mockReturnValue(
+        of({
+          ...view,
+          serverTime: serverTime.toISOString(),
+          closesAt: new Date(serverTime.getTime() + 10 * 60_000).toISOString(),
+        }),
+      );
+      const page = render(false);
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(3 * 60_000);
+
+      page.switchMode('ARCADE');
+      fixture.detectChanges();
+
+      const timer = (fixture.nativeElement as HTMLElement).querySelector('app-attempt-timer');
+      expect(page.arcade()).toBe(true);
+      expect(timer?.textContent).toContain('7:00');
+    });
+
     it('starts on the classic view when the browser keeps nothing (HU97)', () => {
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new DOMException('blocked', 'SecurityError');

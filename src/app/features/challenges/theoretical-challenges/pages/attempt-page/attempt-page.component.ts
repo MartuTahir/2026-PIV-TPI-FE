@@ -225,6 +225,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               <app-attempt-timer
                 [closesAt]="view()?.closesAt ?? null"
                 [serverTime]="view()?.serverTime ?? null"
+                [receivedAt]="viewReceivedAt()"
                 [stopped]="submitting()"
                 (expired)="timeUp()"
               />
@@ -654,6 +655,13 @@ export class AttemptPageComponent {
 
   /** The questions and the saved draft. */
   readonly view = signal<StudentContent | null>(null);
+
+  /**
+   * HU102: the computer's clock when the view arrived, so the timer pairs it with the view's
+   * `serverTime`. The timer is created again when the mode changes (it moves into the scene) and
+   * without this it would take the server's time as current and start the count over.
+   */
+  readonly viewReceivedAt = signal<number | null>(null);
 
   /** Whether and how the attempt was submitted. */
   readonly result = signal<AttemptResult | null>(null);
@@ -1375,6 +1383,7 @@ export class AttemptPageComponent {
           this.committed.set(new Set(Object.keys(saved).map(Number)));
           this.savedAt.set(view.draft?.savedAt ?? null);
           this.saveState.set(view.draft ? 'saved' : 'idle');
+          this.viewReceivedAt.set(Date.now());
           this.view.set(view);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
@@ -1429,6 +1438,7 @@ export class AttemptPageComponent {
     this.answers.set({});
     this.committed.set(new Set());
     const content = data.devContent(attemptId);
+    this.viewReceivedAt.set(Date.now());
     this.view.set(content);
     // The test attempts of the arcade open with the arcade card selected, to save a click.
     if (content.presentationMode === 'ARCADE') this.pendingMode.set('ARCADE');
