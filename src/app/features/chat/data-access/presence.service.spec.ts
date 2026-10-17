@@ -218,6 +218,54 @@ describe('PresenceService', () => {
       requests[0].flush([]);
     });
 
+    it('ignores a reorder of the same people, so a new message fires no round', () => {
+      service.watchUsers('panel', ['u-1', 'u-2']);
+      presenceRequests(controller).forEach(request => request.flush([]));
+
+      // The panel sorts its rows by unread count, so an incoming message hands
+      // the same people back in a different order.
+      service.watchUsers('panel', ['u-2', 'u-1']);
+
+      expect(presenceRequests(controller)).toHaveLength(0);
+    });
+
+    it('does not let an older round overwrite a newer one', () => {
+      service.watchUsers('panel', ['u-1']);
+      const first = presenceRequests(controller);
+      expect(first).toHaveLength(1);
+
+      // A second round starts while the first is still in flight.
+      service.watchUsers('conversation', ['u-2']);
+      const second = presenceRequests(controller);
+      expect(second).toHaveLength(1);
+
+      // The newer round answers first, then the older one lands.
+      second[0].flush([{ user_id: 'u-2', status: 'ONLINE' }]);
+      first[0].flush([{ user_id: 'u-1', status: 'ONLINE' }]);
+
+      // The stale answer is dropped, so the person the newer round resolved is
+      // not stranded without an indicator.
+      expect(service.statusOf('u-2')).toBe('ONLINE');
+    });
+
+    it('does not hand out a new state when the round confirms what is on screen', () => {
+      vi.useFakeTimers();
+      service.watchUsers('panel', ['u-1']);
+      presenceRequests(controller).forEach(request =>
+        request.flush([{ user_id: 'u-1', status: 'ONLINE' }]),
+      );
+      const before = service.presence();
+
+      vi.advanceTimersByTime(PRESENCE_REFRESH_MS);
+      presenceRequests(controller).forEach(request =>
+        request.flush([{ user_id: 'u-1', status: 'ONLINE' }]),
+      );
+
+      // Signals compare by reference: an equal-but-new map would re-render the
+      // list every window for nothing.
+      expect(service.presence()).toBe(before);
+    });
+
     it('ignores a repeated watch of the same people, so no extra call is made', () => {
       service.watchUsers('panel', ['u-1']);
       presenceRequests(controller).forEach(request => request.flush([]));

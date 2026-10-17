@@ -11,6 +11,9 @@ import {
   presenceBatches,
   presenceMap,
   presenceRound,
+  sameCounts,
+  samePresence,
+  sameUserIdSet,
   statusFor,
 } from './presence.logic';
 import type {
@@ -51,6 +54,17 @@ export class PresenceService {
 
   private poll: Subscription | null = null;
 
+  /**
+   * Generation of the latest people round, and of the latest round per channel.
+   * Rounds overlap — a watch change reads immediately while the timer's round is
+   * still in flight — and they can answer out of order, a round of two batches
+   * taking longer than a later round of one. The answer of a round that is no
+   * longer the latest is dropped, so an older round cannot overwrite a newer
+   * one and strand people who are still being watched.
+   */
+  private usersRound = 0;
+  private readonly channelRounds = new Map<string, number>();
+
   /** Presence of every person currently known, keyed by user id. */
   readonly presence = this.presenceState.asReadonly();
 
@@ -72,7 +86,11 @@ export class PresenceService {
   watchUsers(owner: string, userIds: readonly string[]): void {
     const next = distinctUserIds(userIds);
     const current = this.watchedUsers().get(owner) ?? [];
-    if (sameIds(current, next)) {
+    // Compared as a set: the panel sorts its rows by unread count, so every
+    // incoming message reorders the same people. Treating that as a change
+    // would fire a full round per message, which is what the batch endpoint
+    // and the refresh window exist to avoid.
+    if (sameUserIdSet(current, next)) {
       return;
     }
     this.watchedUsers.update(watched => {
@@ -194,13 +212,35 @@ export class PresenceService {
    * becomes unknown, rather than keeping the status of an earlier round.
    */
   private loadUsers(userIds: readonly string[]): void {
+    const round = ++this.usersRound;
     if (userIds.length === 0) {
-      this.presenceState.set(new Map());
+      this.setPresence(new Map());
       return;
     }
     this.presenceOf(userIds)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(loaded => this.presenceState.set(presenceRound(userIds, loaded)));
+      .subscribe(loaded => {
+        if (round !== this.usersRound) {
+          return;
+        }
+        this.setPresence(presenceRound(userIds, loaded));
+      });
+  }
+
+  /** Publishes a presence state, unless it says exactly what is on screen. */
+  private setPresence(next: ReadonlyMap<string, PresenceStatus>): void {
+    if (samePresence(this.presenceState(), next)) {
+      return;
+    }
+    this.presenceState.set(next);
+  }
+
+  /** Publishes a count state, unless it says exactly what is on screen. */
+  private setCounts(next: ReadonlyMap<string, ChannelPresenceCount>): void {
+    if (sameCounts(this.countsState(), next)) {
+      return;
+    }
+    this.countsState.set(next);
   }
 
   /**
@@ -209,38 +249,40 @@ export class PresenceService {
    */
   private forgetUnwatched(): void {
     const users = new Set(this.trackedUsers());
-    this.presenceState.update(current => {
-      const next = new Map<string, PresenceStatus>();
-      for (const [userId, status] of current) {
-        if (users.has(userId)) {
-          next.set(userId, status);
-        }
+    const keptUsers = new Map<string, PresenceStatus>();
+    for (const [userId, status] of this.presenceState()) {
+      if (users.has(userId)) {
+        keptUsers.set(userId, status);
       }
-      return next;
-    });
+    }
+    this.setPresence(keptUsers);
+
     const channels = new Set(this.trackedChannels());
-    this.countsState.update(current => {
-      const next = new Map<string, ChannelPresenceCount>();
-      for (const [channelId, count] of current) {
-        if (channels.has(channelId)) {
-          next.set(channelId, count);
-        }
+    const keptCounts = new Map<string, ChannelPresenceCount>();
+    for (const [channelId, count] of this.countsState()) {
+      if (channels.has(channelId)) {
+        keptCounts.set(channelId, count);
       }
-      return next;
-    });
+    }
+    this.setCounts(keptCounts);
+    for (const channelId of this.channelRounds.keys()) {
+      if (!channels.has(channelId)) {
+        this.channelRounds.delete(channelId);
+      }
+    }
   }
 
-  /** Loads the online count of one channel. */
+  /** Loads the online count of one channel, ignoring a round it has outlived. */
   private loadChannelCount(channelId: string): void {
+    const round = (this.channelRounds.get(channelId) ?? 0) + 1;
+    this.channelRounds.set(channelId, round);
     this.channelCountOf(channelId)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(count =>
-        this.countsState.update(current => new Map(current).set(channelId, count)),
-      );
+      .subscribe(count => {
+        if (round !== this.channelRounds.get(channelId)) {
+          return;
+        }
+        this.setCounts(new Map(this.countsState()).set(channelId, count));
+      });
   }
-}
-
-/** Whether two id lists hold the same ids in the same order. */
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, index) => id === b[index]);
 }

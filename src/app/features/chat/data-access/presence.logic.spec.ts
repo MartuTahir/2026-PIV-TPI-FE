@@ -11,9 +11,12 @@ import {
   presenceMap,
   presenceRound,
   presenceStatusOf,
+  sameCounts,
+  samePresence,
+  sameUserIdSet,
   statusFor,
 } from './presence.logic';
-import type { PresenceStatus, UserPresence } from './presence.models';
+import type { ChannelPresenceCount, PresenceStatus, UserPresence } from './presence.models';
 
 describe('presence.logic', () => {
   describe('distinctUserIds', () => {
@@ -127,6 +130,74 @@ describe('presence.logic', () => {
       const current = new Map<string, PresenceStatus>([['a', 'ONLINE']]);
       mergePresence(current, new Map([['b', 'OFFLINE']]));
       expect(current.size).toBe(1);
+    });
+  });
+
+  describe('sameUserIdSet', () => {
+    it('treats the same people in a different order as the same set', () => {
+      // The panel sorts rows by unread count, so the same people arrive
+      // reordered on every incoming message; that must not count as a change.
+      expect(sameUserIdSet(['a', 'b'], ['b', 'a'])).toBe(true);
+    });
+
+    it('sees a different set', () => {
+      expect(sameUserIdSet(['a', 'b'], ['a', 'c'])).toBe(false);
+    });
+
+    it('sees a different length', () => {
+      expect(sameUserIdSet(['a'], ['a', 'b'])).toBe(false);
+    });
+
+    it('treats two empty lists as the same', () => {
+      expect(sameUserIdSet([], [])).toBe(true);
+    });
+  });
+
+  describe('samePresence', () => {
+    it('is true for equal content in different map instances', () => {
+      const a = new Map<string, PresenceStatus>([['u', 'ONLINE']]);
+      const b = new Map<string, PresenceStatus>([['u', 'ONLINE']]);
+      expect(samePresence(a, b)).toBe(true);
+    });
+
+    it('is false when a status changed', () => {
+      const a = new Map<string, PresenceStatus>([['u', 'ONLINE']]);
+      const b = new Map<string, PresenceStatus>([['u', 'OFFLINE']]);
+      expect(samePresence(a, b)).toBe(false);
+    });
+
+    it('is false when someone was added or removed', () => {
+      const a = new Map<string, PresenceStatus>([['u', 'ONLINE']]);
+      expect(samePresence(a, new Map())).toBe(false);
+      expect(samePresence(new Map(), a)).toBe(false);
+    });
+
+    it('is true for two empty states', () => {
+      expect(samePresence(new Map(), new Map())).toBe(true);
+    });
+  });
+
+  describe('sameCounts', () => {
+    it('is true for equal content', () => {
+      const a = new Map<string, ChannelPresenceCount>([['c', { available: true, online: 2 }]]);
+      const b = new Map<string, ChannelPresenceCount>([['c', { available: true, online: 2 }]]);
+      expect(sameCounts(a, b)).toBe(true);
+    });
+
+    it('is false when the number changed', () => {
+      const a = new Map<string, ChannelPresenceCount>([['c', { available: true, online: 2 }]]);
+      const b = new Map<string, ChannelPresenceCount>([['c', { available: true, online: 3 }]]);
+      expect(sameCounts(a, b)).toBe(false);
+    });
+
+    it('tells an available zero from an unavailable count', () => {
+      const zero = new Map<string, ChannelPresenceCount>([['c', { available: true, online: 0 }]]);
+      const unavailable = new Map<string, ChannelPresenceCount>([['c', { available: false }]]);
+      expect(sameCounts(zero, unavailable)).toBe(false);
+    });
+
+    it('is true for two empty states', () => {
+      expect(sameCounts(new Map(), new Map())).toBe(true);
     });
   });
 

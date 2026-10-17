@@ -109,6 +109,13 @@ export class DirectConversationPageComponent {
       return null;
     }
     const self = this.actorId();
+    if (!self) {
+      // Without a signed-in id the two members cannot be told apart, and
+      // `find(id => id !== null)` would answer the first one — the viewer
+      // themself half the time — so their presence would be shown as the
+      // peer's. The panel's `counterpartOf` guards the same way.
+      return null;
+    }
     return this.accessResource.value()?.memberIds.find(id => id !== self) ?? null;
   });
 

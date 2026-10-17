@@ -24,6 +24,56 @@ export const PRESENCE_BATCH_LIMIT = 50;
  */
 export const PRESENCE_REFRESH_MS = 20_000;
 
+/** Whether two id lists hold the same ids, whatever order they are in. */
+export function sameUserIdSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  const set = new Set(a);
+  return b.every(id => set.has(id));
+}
+
+/**
+ * Whether two presence states say the same thing. A watch change or a round
+ * that confirms what was already on screen must not hand out a new map: signals
+ * compare by reference, so a fresh map of equal content would wake every
+ * consumer and re-render the list for nothing.
+ */
+export function samePresence(
+  a: ReadonlyMap<string, PresenceStatus>,
+  b: ReadonlyMap<string, PresenceStatus>,
+): boolean {
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [userId, status] of a) {
+    if (b.get(userId) !== status) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Whether two channel-count states say the same thing. */
+export function sameCounts(
+  a: ReadonlyMap<string, ChannelPresenceCount>,
+  b: ReadonlyMap<string, ChannelPresenceCount>,
+): boolean {
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const [channelId, count] of a) {
+    const other = b.get(channelId);
+    if (other?.available !== count.available) {
+      return false;
+    }
+    if (count.available && other.available && other.online !== count.online) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Distinct ids, blank ones dropped, in the order they were first seen. */
 export function distinctUserIds(userIds: readonly string[]): readonly string[] {
   const seen = new Set<string>();
