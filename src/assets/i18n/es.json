@@ -8502,7 +8502,6 @@
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
     "backToWorlds": "◀ Mundos",
-
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",
@@ -8680,7 +8679,13 @@
     "draftBody": "En borrador, aún no disponible",
     "material": "Material",
     "unavailable": "Material no disponible por ahora",
-    "failed": "No pudimos abrir el material, intentá de nuevo"
+    "failed": "No pudimos abrir el material, intentá de nuevo",
+    "view": "Ver material",
+    "openInNewTab": "Abrir en pestaña nueva",
+    "closeViewer": "Cerrar material",
+    "videoUnsupported": "Tu navegador no puede reproducir este video. Abrilo en una pestaña nueva.",
+    "download": "Descargar material",
+    "downloadNamed": "Descargar material: {{ title }}"
   },
   "unitNodeList": {
     "listNamed": "Nodos de {{ name }}",

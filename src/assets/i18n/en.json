@@ -8502,7 +8502,6 @@
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
     "backToWorlds": "◀ Worlds",
-
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
     "settings": "⚙️ Settings",
     "settingsCamera": "🎥 Camera: {{ mode }}",
@@ -8680,7 +8679,13 @@
     "draftBody": "In draft, not available yet",
     "material": "Material",
     "unavailable": "Material not available for now",
-    "failed": "We could not open the material, try again"
+    "failed": "We could not open the material, try again",
+    "view": "View material",
+    "openInNewTab": "Open in a new tab",
+    "closeViewer": "Close material",
+    "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
+    "download": "Download material",
+    "downloadNamed": "Download material: {{ title }}"
   },
   "unitNodeList": {
     "listNamed": "Nodes of {{ name }}",
