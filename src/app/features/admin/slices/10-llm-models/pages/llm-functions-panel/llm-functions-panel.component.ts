@@ -225,7 +225,8 @@ export class LlmFunctionsPanelComponent {
   constructor() {
     effect(() => {
       const scope = this.keys();
-      for (const card of this.cards.value()) {
+      // A disabled key cannot be tested (404): it only offers what it already registered.
+      for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
         untracked(() => this.discover(scope, card.id));
       }
     });
@@ -630,7 +631,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.asked.add(key);
     this.providers
-      .testExisting(scope, credentialId)
+      .testExisting(scope, credentialId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result =>

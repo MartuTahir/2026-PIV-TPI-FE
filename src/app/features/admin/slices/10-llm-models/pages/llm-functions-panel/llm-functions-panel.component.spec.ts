@@ -536,6 +536,13 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('MODERATOR')?.currentLabel).toBe('');
   });
 
+  it('theBackgroundDiscoverySkipsDisabledKeys_andDoesNotToastItsFailures', () => {
+    render(GLOBAL_SCOPE, [GROQ_CARD, { ...ANTHROPIC_CARD, state: 'DISABLED' }]);
+
+    expect(providers['testExisting']).toHaveBeenCalledTimes(1);
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+  });
+
   it('theModelsOfEachProviderAreAskedAgainOnlyWhenTheKeysChange', () => {
     render();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);

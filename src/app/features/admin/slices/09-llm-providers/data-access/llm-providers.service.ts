@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import {
@@ -151,12 +152,18 @@ export class LlmProvidersService {
    *
    * @param scope platform or course
    * @param id provider
+   * @param options `quiet`: a failure is not toasted (a background discovery, not a click)
    * @returns latency and models
    */
-  testExisting(scope: LlmScope, id: string): Observable<ConnectionTest> {
+  testExisting(
+    scope: LlmScope,
+    id: string,
+    options: { readonly quiet?: boolean } = {},
+  ): Observable<ConnectionTest> {
     return this.http.post<ConnectionTest>(
       `${LlmProvidersService.basePath(scope)}/provider-credentials/${encodeURIComponent(id)}/connection-test`,
       {},
+      options.quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : undefined,
     );
   }
 
