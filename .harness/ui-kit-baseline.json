@@ -76,12 +76,6 @@
     "button": 1,
     "textarea": 1
   },
-  "src/app/features/challenges/practical-challenges/evidence/ui/evidence-flags-panel/evidence-flags-panel.component.ts": {
-    "button": 1
-  },
-  "src/app/features/challenges/practical-challenges/evidence/ui/evidence-summary-header/evidence-summary-header.component.ts": {
-    "button": 1
-  },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline.component.ts": {
     "button": 4
   },
@@ -124,12 +118,6 @@
   "src/app/features/challenges/theoretical-challenges/ui/presentation-mode-picker/presentation-mode-picker.component.ts": {
     "input": 1
   },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-navigator/quiz-navigator.component.html": {
-    "button": 2
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-score-summary/quiz-score-summary.component.html": {
-    "select": 1
-  },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.html": {
     "input": 1
   },
@@ -166,12 +154,14 @@
   "src/app/features/chat/ui/appeal-resolution-modal/appeal-resolution-modal.component.ts": {
     "textarea": 1
   },
+  "src/app/features/courses/pages/attendance/attendance-history-page/attendance-history-page.component.ts": {
+    "button": 1
+  },
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.html": {
     "table": 1
   },
-  "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.html": {
-    "input": 1,
-    "button": 17
+  "src/app/features/courses/ui/attendance/attendance-manual-table/attendance-manual-table.component.ts": {
+    "button": 1
   },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.html": {
     "button": 1,
@@ -179,7 +169,7 @@
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.html": {
     "table": 1,
-    "button": 6
+    "button": 3
   },
   "src/app/features/courses/ui/course-cohort-form-modal/course-cohort-form-modal.component.ts": {
     "button": 15,
