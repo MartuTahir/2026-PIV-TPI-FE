@@ -41,28 +41,7 @@ const SCENE_BACKGROUND = 0x0f172a;
       }
     </div>
   `,
-  styles: `
-    .preview {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 3 / 4;
-      overflow: hidden;
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-    }
-    .preview-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-    .preview-note {
-      position: absolute;
-      inset: auto var(--space-3) var(--space-3);
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './mentor-preview.component.css',
 })
 export class MentorPreviewComponent {
   /** Look to show. */
