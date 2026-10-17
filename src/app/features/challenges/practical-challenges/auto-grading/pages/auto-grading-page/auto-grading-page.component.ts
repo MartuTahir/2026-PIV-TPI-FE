@@ -7,7 +7,7 @@ import {
   input,
 } from '@angular/core';
 
-import { GenericButton, GenericEmptyState, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
@@ -26,7 +26,7 @@ import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/exe
   imports: [
     GenericButton,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     ExecutionLimitsFormComponent,
     TPipe,

@@ -3,8 +3,29 @@
 
   @switch (store.profilesStatus()) {
     @case ('loading') {
-      <div class="auto-grading-page-state" role="status" aria-live="polite">
-        <generic-spinner size="lg" [label]="'autoGrading.loading' | t" />
+      <div class="auto-grading-page-loading" role="status" aria-live="polite">
+        <p class="auto-grading-page-loading-text">{{ 'autoGrading.loading' | t }}</p>
+        <div class="auto-grading-skeleton" aria-hidden="true">
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-control" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="2" class="auto-grading-skeleton-code" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-segmented" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-segmented" />
+          </div>
+        </div>
       </div>
     }
     @case ('error') {

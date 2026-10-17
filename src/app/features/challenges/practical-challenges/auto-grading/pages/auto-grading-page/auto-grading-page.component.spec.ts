@@ -106,17 +106,28 @@ describe('AutoGradingPageComponent', () => {
     expect(loadProfilesMock).toHaveBeenCalledTimes(1);
   });
 
-  it('renders GenericSpinner when status is loading', () => {
+  it('renders GenericSkeleton shaped as the form and an accessible announcement when status is loading', () => {
     statusSignal.set('loading');
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const spinner = host.querySelector('generic-spinner');
-    expect(spinner).not.toBeNull();
-    const stateContainer = host.querySelector('.auto-grading-page-state');
-    expect(stateContainer?.getAttribute('role')).toBe('status');
-    expect(stateContainer?.getAttribute('aria-live')).toBe('polite');
+    expect(host.querySelector('generic-spinner')).toBeNull();
+
+    const loadingRegion = host.querySelector('.auto-grading-page-loading');
+    expect(loadingRegion).not.toBeNull();
+    expect(loadingRegion?.getAttribute('role')).toBe('status');
+    expect(loadingRegion?.getAttribute('aria-live')).toBe('polite');
+    expect(loadingRegion?.textContent).toContain('Cargando perfiles...');
+
+    const skeletonContainer = host.querySelector('.auto-grading-skeleton');
+    expect(skeletonContainer).not.toBeNull();
+    expect(skeletonContainer?.getAttribute('aria-hidden')).toBe('true');
+
+    const skeletons = host.querySelectorAll('generic-skeleton');
+    expect(skeletons.length).toBe(8);
+
     expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
     expect(host.querySelector('generic-empty-state')).toBeNull();
   });
 
@@ -162,6 +173,7 @@ describe('AutoGradingPageComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(host.querySelector('generic-skeleton')).toBeNull();
     expect(host.querySelector('generic-empty-state')).toBeNull();
 
     const formEl = host.querySelector('app-execution-limits-form');

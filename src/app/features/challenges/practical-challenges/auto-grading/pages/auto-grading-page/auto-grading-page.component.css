@@ -5,9 +5,50 @@
   width: 100%;
 }
 
-.auto-grading-page-state {
+.auto-grading-page-loading {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-6) 0;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.auto-grading-page-loading-text {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.auto-grading-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 40rem;
+}
+
+.auto-grading-skeleton-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.auto-grading-skeleton-label {
+  display: block;
+  width: 8rem;
+}
+
+.auto-grading-skeleton-control {
+  display: block;
+  width: 100%;
+}
+
+.auto-grading-skeleton-code {
+  display: block;
+  width: 100%;
+}
+
+.auto-grading-skeleton-segmented {
+  display: block;
+  width: 16rem;
+  max-width: 100%;
 }
