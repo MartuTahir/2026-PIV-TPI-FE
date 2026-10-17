@@ -30,9 +30,6 @@
   "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.html": {
     "table": 6
   },
-  "src/app/features/admin/slices/02-parameter-mutation/ui/parameter-value-editor/parameter-value-editor.component.ts": {
-    "input": 5
-  },
   "src/app/features/admin/slices/06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component.ts": {
     "button": 1
   },

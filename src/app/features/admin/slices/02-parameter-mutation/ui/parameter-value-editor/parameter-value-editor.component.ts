@@ -66,6 +66,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               @if (draft().prefixLabel()) {
                 <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
               }
+              <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
               <input
                 [id]="idPrefix() + 'field-' + field.key"
                 type="number"
@@ -97,6 +98,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               <span class="extra-name-fixed">{{ row.label }}</span>
             } @else {
               <div class="input-with-unit">
+                <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
                 <input
                   type="text"
                   class="field-input"
@@ -113,6 +115,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               @if (draft().prefixLabel()) {
                 <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
               }
+              <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
               <input
                 type="number"
                 class="field-input"
@@ -160,6 +163,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
           @if (draft().prefixLabel()) {
             <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
           }
+          <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
           <input
             type="number"
             class="field-input"
@@ -178,6 +182,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
       </div>
     } @else if (draft().isStringScalar()) {
       <div class="field-group">
+        <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
         <input
           type="text"
           class="field-input text-field"
