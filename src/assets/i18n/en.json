@@ -2761,8 +2761,7 @@
       "pageSummary": "Page {{ page }} of {{ total }}",
       "tryLater": "Try again in a few seconds.",
       "trackingInterrupted": "We could not confirm the outcome. Your purchase is still recorded: do not repeat it.",
-      "checkStatus": "Check status",
-      "validationErrors": "Validation errors"
+      "checkStatus": "Check status"
     },
     "cancelOrder": {
       "button": "Cancel purchase",
@@ -2776,9 +2775,6 @@
       "processingLabel": "Processing",
       "processingTitle": "Purchase processing",
       "processingDetail": "Your purchase is processing…",
-      "confirmedLabel": "Confirmed",
-      "confirmedTitle": "Purchase confirmed!",
-      "confirmedDetail": "The item is now in your inventory.",
       "rejectedLabel": "Rejected",
       "rejectedTitle": "The purchase was rejected",
       "genericFailure": "We could not complete the purchase. You were not charged.",
@@ -3054,7 +3050,10 @@
         "OUT_OF_STOCK": "This offer is out of stock.",
         "COURSE_CLOSED": "The course has ended: purchases are no longer possible in this course.",
         "OFFER_EXPIRED": "This offer has expired.",
-        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now."
+        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
+        "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
+        "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
+        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",

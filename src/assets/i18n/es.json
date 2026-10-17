@@ -2761,8 +2761,7 @@
       "pageSummary": "Página {{ page }} de {{ total }}",
       "tryLater": "Volvé a intentarlo en unos segundos.",
       "trackingInterrupted": "No pudimos confirmar el resultado. Tu compra sigue registrada: no la repitas.",
-      "checkStatus": "Consultar estado",
-      "validationErrors": "Errores de validación"
+      "checkStatus": "Consultar estado"
     },
     "cancelOrder": {
       "button": "Cancelar compra",
@@ -2776,9 +2775,6 @@
       "processingLabel": "En proceso",
       "processingTitle": "Compra en proceso",
       "processingDetail": "Tu compra está en proceso…",
-      "confirmedLabel": "Confirmada",
-      "confirmedTitle": "¡Compra confirmada!",
-      "confirmedDetail": "El ítem ya está en tu inventario.",
       "rejectedLabel": "Rechazada",
       "rejectedTitle": "La compra fue rechazada",
       "genericFailure": "No pudimos completar la compra. No se te cobró nada.",
@@ -3054,7 +3050,10 @@
         "OUT_OF_STOCK": "Se agotó el stock de esta oferta.",
         "COURSE_CLOSED": "La cursada terminó: ya no se pueden hacer compras en este curso.",
         "OFFER_EXPIRED": "Esta oferta ya venció.",
-        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora."
+        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora.",
+        "LIFE_CAP_REACHED": "Ya alcanzaste el máximo de vidas de este curso. No se te cobró nada.",
+        "LIFE_CAP_REACHED_MAX": "Ya alcanzaste el máximo de vidas de este curso (máximo {{ maxLives }}). No se te cobró nada.",
+        "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
