@@ -9730,6 +9730,19 @@
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
+    "controlsAria": "Controles del diorama",
+    "atmosphereAria": "Iluminación del archipiélago",
+    "day": "Día",
+    "sunset": "Ocaso",
+    "night": "Noche",
+    "resetZoom": "100%",
+    "resetZoomTitle": "Restablecer zoom de cámara",
+    "banner": {
+      "island": "ISLA {{ index }}: {{ title }}",
+      "locked": "🔒 BLOQUEADA",
+      "completed": "★ ★ ★ SUPERADA",
+      "inProgress": "⚔️ EN TRAVESÍA"
+    },
     "biome": {
       "desert": "Desierto",
       "snow": "Nieve",

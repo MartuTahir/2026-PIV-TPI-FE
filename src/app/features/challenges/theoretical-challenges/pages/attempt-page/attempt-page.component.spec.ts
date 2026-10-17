@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -204,6 +204,36 @@ describe('AttemptPageComponent', () => {
 
       expect(page.needsModeChoice()).toBe(true);
       expect(page.pendingMode()).toBe('CLASSIC');
+    });
+
+    describe('the way out of the modal (HU97)', () => {
+      const leaveButton = (): HTMLElement | undefined =>
+        Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+            'app-mode-choice-dialog generic-button',
+          ),
+        ).find(button => button.textContent?.includes('theoretical.attempt.header.backToRoadmap'));
+
+      it('goes back to the unit the attempt came from, without choosing', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
+          },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        leaveButton()?.click();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
+        expect(page.needsModeChoice()).toBe(true);
+      });
+
+      it('has none when the attempt does not know its unit', () => {
+        render(false);
+
+        expect(leaveButton()).toBeUndefined();
+      });
     });
 
     it('does not ask once the attempt was submitted', () => {

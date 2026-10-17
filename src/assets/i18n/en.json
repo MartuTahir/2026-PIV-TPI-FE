@@ -9730,6 +9730,19 @@
     "updated": "🗺️ Archipelago updated",
     "enterDock": "⛵ SAIL TO THIS ISLAND →",
     "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "controlsAria": "Diorama controls",
+    "atmosphereAria": "Archipelago lighting",
+    "day": "Day",
+    "sunset": "Sunset",
+    "night": "Night",
+    "resetZoom": "100%",
+    "resetZoomTitle": "Reset camera zoom",
+    "banner": {
+      "island": "ISLAND {{ index }}: {{ title }}",
+      "locked": "🔒 LOCKED",
+      "completed": "★ ★ ★ COMPLETED",
+      "inProgress": "⚔️ IN PROGRESS"
+    },
     "biome": {
       "desert": "Desert",
       "snow": "Snow",

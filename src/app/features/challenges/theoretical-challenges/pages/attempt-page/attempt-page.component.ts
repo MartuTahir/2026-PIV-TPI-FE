@@ -345,7 +345,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (exit)="submit()"
               (detail)="openResult()"
             >
-              <!-- HU74: the controls of the page are over the scene itself, not in a bar above it. -->
+              <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
               <div sceneCorner class="scene-controls">
                 @if (roadmapLink) {
                   <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
@@ -510,7 +510,9 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         [open]="needsModeChoice()"
         [(value)]="pendingMode"
         [world]="worlds.world()"
+        [canLeave]="!!roadmapLink"
         (chosen)="chooseMode($event)"
+        (left)="backToRoadmap()"
       />
 
       <!-- Delivery: confirm, on its way, done, and the result. The arcade uses the same ones. -->
