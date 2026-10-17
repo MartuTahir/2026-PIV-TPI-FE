@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { GenericButton, GenericCallout, GenericDrawer, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HistoryVersionView } from '../../data-access/parameter-history.model';
@@ -20,6 +21,7 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
     GenericCallout,
     GenericDrawer,
     GenericSpinner,
+    OverlayFocusDirective,
     ParameterHistoryListComponent,
     TPipe,
   ],
