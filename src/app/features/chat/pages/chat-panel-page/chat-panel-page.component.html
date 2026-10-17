@@ -1,0 +1,58 @@
+<app-chat-panel [view]="state.view()" (back)="goBack()">
+  @if (hasCourses()) {
+    <div chatPanelTools class="panel-tools-row">
+      <app-chat-panel-course-picker
+        [courses]="data.courses()"
+        [selectedId]="state.courseId()"
+        [otherUnread]="otherUnread()"
+        (courseSelect)="selectCourse($event)"
+      />
+
+      <generic-search-field
+        class="panel-search"
+        [value]="state.query()"
+        [label]="'chat.panel.search.label' | t"
+        [placeholder]="'chat.panel.search.placeholder' | t"
+        [clearLabel]="'chat.panel.search.clear' | t"
+        (valueChange)="state.setQuery($event)"
+      />
+    </div>
+  }
+
+  @if (state.view() === 'list') {
+    @if (showsNoCourses()) {
+      <generic-empty-state
+        [title]="'chat.panel.empty.noCourses.title' | t"
+        [description]="'chat.panel.empty.noCourses.description' | t"
+      />
+    } @else if (isSearching()) {
+      <app-chat-panel-search-results
+        [results]="searchResults()"
+        [loading]="searchLoading()"
+        [busy]="opening()"
+        (personSelect)="openResult($event)"
+      />
+    } @else {
+      <app-chat-panel-list
+        [tab]="state.tab()"
+        [individualRows]="individualRows()"
+        [groupRows]="groupRows()"
+        [individualUnread]="individualUnread()"
+        [groupUnread]="groupUnread()"
+        [status]="listStatus()"
+        [presence]="presenceByUser()"
+        (tabChange)="state.selectTab($event)"
+        (rowSelect)="state.openTarget($event.target)"
+        (retry)="reload()"
+      />
+    }
+  } @else {
+    <div class="panel-conversation">
+      @if (directConversationId(); as conversationId) {
+        <app-direct-conversation-page [conversationId]="conversationId" />
+      } @else if (courseRoomId(); as courseId) {
+        <app-course-channel-page [courseId]="courseId" />
+      }
+    </div>
+  }
+</app-chat-panel>

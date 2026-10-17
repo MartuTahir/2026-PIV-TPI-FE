@@ -11,12 +11,6 @@
   "src/app/core/ui/side-panel/side-panel.component.ts": {
     "button": 1
   },
-  "src/app/features/accounting/ui/economy-stats/economy-stats.component.ts": {
-    "button": 2
-  },
-  "src/app/features/accounting/ui/wallet-inventory-panel/wallet-inventory-panel.component.ts": {
-    "button": 1
-  },
   "src/app/features/admin/pages/global-config-page/global-config-page.component.html": {
     "table": 2
   },
@@ -82,12 +76,6 @@
     "button": 1,
     "textarea": 1
   },
-  "src/app/features/challenges/practical-challenges/evidence/ui/evidence-flags-panel/evidence-flags-panel.component.ts": {
-    "button": 1
-  },
-  "src/app/features/challenges/practical-challenges/evidence/ui/evidence-summary-header/evidence-summary-header.component.ts": {
-    "button": 1
-  },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline.component.ts": {
     "button": 4
   },
@@ -130,12 +118,6 @@
   "src/app/features/challenges/theoretical-challenges/ui/presentation-mode-picker/presentation-mode-picker.component.ts": {
     "input": 1
   },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-navigator/quiz-navigator.component.html": {
-    "button": 2
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-score-summary/quiz-score-summary.component.html": {
-    "select": 1
-  },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.html": {
     "input": 1
   },
@@ -175,17 +157,13 @@
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.html": {
     "table": 1
   },
-  "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.html": {
-    "input": 1,
-    "button": 17
-  },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.html": {
     "button": 1,
     "input": 3
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.html": {
     "table": 1,
-    "button": 6
+    "button": 3
   },
   "src/app/features/courses/ui/course-cohort-form-modal/course-cohort-form-modal.component.ts": {
     "button": 15,
@@ -200,7 +178,7 @@
   "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
     "input": 1
   },
-  "src/app/features/notifications/ui/notification-bell/notification-bell.component.ts": {
+  "src/app/features/notifications/ui/notification-bell/notification-bell.component.html": {
     "button": 3
   },
   "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {

@@ -172,13 +172,23 @@ describe('ParameterEditModalComponent', () => {
     expect(confirmed).toEqual([]);
   });
 
-  it('shows the minimum-length error when the reason is too short', () => {
+  it('allows submitting with an empty reason and emits empty string', () => {
+    typeInto(scalarField(), '4');
+
+    submitForm();
+
+    expect(renderedErrors()).toEqual([]);
+    expect(confirmed).toEqual([{ value: 4, reason: '' }]);
+  });
+
+  it('allows submitting with a short reason without minLength error', () => {
+    typeInto(scalarField(), '4');
     typeInto(reasonField(), 'short');
 
     submitForm();
 
-    expect(renderedErrors()).toContain('El motivo debe tener al menos 10 caracteres.');
-    expect(confirmed).toEqual([]);
+    expect(renderedErrors()).toEqual([]);
+    expect(confirmed).toEqual([{ value: 4, reason: 'short' }]);
   });
 
   it('shows the range error when the value breaks the rule of its key (PAR-18)', () => {
@@ -215,25 +225,25 @@ describe('ParameterEditModalComponent', () => {
     expect(confirmed).toEqual([]);
   });
 
-  it('keeps Guardar cambio disabled until the reason has the minimum length', () => {
+  it('keeps Guardar cambio disabled on open until a value or reason is edited', () => {
     expect(buttonWithText('Guardar cambio').disabled).toBe(true);
 
-    typeInto(reasonField(), 'x'.repeat(9));
-    expect(buttonWithText('Guardar cambio').disabled).toBe(true);
-
-    typeInto(reasonField(), 'x'.repeat(10));
+    typeInto(scalarField(), '4');
     expect(buttonWithText('Guardar cambio').disabled).toBe(false);
   });
 
-  it('does not count surrounding spaces toward the minimum reason length', () => {
-    typeInto(reasonField(), `  ${'x'.repeat(9)}  `);
+  it('disables Guardar cambio and shows error when reason exceeds 500 characters', () => {
+    typeInto(scalarField(), '4');
+    expect(buttonWithText('Guardar cambio').disabled).toBe(false);
 
+    typeInto(reasonField(), 'a'.repeat(501));
     expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+    expect(renderedErrors()).toContain('El motivo no puede superar los 500 caracteres.');
   });
 
-  it('marks the reason as required', () => {
-    expect(host.querySelector('.tpi-req')?.textContent?.trim()).toBe('Motivo del cambio');
-    expect(reasonField().required).toBe(true);
+  it('marks the reason as optional without required attribute', () => {
+    expect(host.querySelector('.tpi-req')).toBeNull();
+    expect(reasonField().required).toBe(false);
   });
 
   it('emits cancelled when the admin clicks the Cancelar button', () => {
@@ -243,7 +253,7 @@ describe('ParameterEditModalComponent', () => {
   });
 
   it('starts over when the same modal instance receives another parameter', () => {
-    typeInto(reasonField(), 'short');
+    typeInto(scalarField(), '');
     submitForm();
     expect(renderedErrors()).not.toEqual([]);
 
@@ -458,12 +468,12 @@ describe('ParameterEditModalComponent', () => {
 
       it('does not ask while the form still has errors', () => {
         addUltraWith('50');
-        typeInto(reasonField(), 'short');
+        typeInto(newOptionName(), '');
 
         submitForm();
 
         expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-        expect(renderedErrors()).toContain('El motivo debe tener al menos 10 caracteres.');
+        expect(renderedErrors()).toContain('Poné un nombre a cada opción nueva.');
       });
 
       it('compares PAR-02 with its own lowest difficulty', () => {
@@ -759,23 +769,23 @@ describe('ParameterEditModalComponent', () => {
         return host.querySelector('[role="alertdialog"]')?.textContent ?? '';
       }
 
-      it('reminds the admin of the reason while a removal is pending, before closing', () => {
+      it('enables saving immediately after removing an option without needing a reason', () => {
         openParameter(withTest);
-        expect(host.textContent).not.toContain('Cambio sin guardar');
+        expect(buttonWithText('Guardar cambio').disabled).toBe(true);
 
         removeTest();
 
-        expect(host.textContent).toContain('Cambio sin guardar');
-        expect(host.textContent).toContain('Indicá el motivo');
+        expect(buttonWithText('Guardar cambio').disabled).toBe(false);
       });
 
-      it('stops reminding once the reason is long enough', () => {
+      it('submits successfully after removing an option with no reason', () => {
         openParameter(withTest);
         removeTest();
 
-        typeInto(reasonField(), validReason);
+        submitForm();
 
-        expect(host.textContent).not.toContain('Cambio sin guardar');
+        expect(confirmed.length).toBe(1);
+        expect(confirmed[0].reason).toBe('');
       });
 
       it('asks before closing with Cancelar after removing an option', () => {
@@ -787,7 +797,7 @@ describe('ParameterEditModalComponent', () => {
 
         expect(cancelledCount).toBe(0);
         expect(dialogText()).toContain('Guardar cambio');
-        expect(dialogText()).toContain('motivo');
+        expect(dialogText()).not.toContain('indicá el motivo');
       });
 
       it('asks before closing with the X button and with Escape', () => {

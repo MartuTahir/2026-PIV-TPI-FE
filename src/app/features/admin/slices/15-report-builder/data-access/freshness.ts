@@ -1,4 +1,5 @@
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
+import { teamName } from '../../../data-access/team-names';
 
 /**
  * Human-friendly presentation of a report's data freshness (filas 31+34).
@@ -128,7 +129,7 @@ export function sourcesNeedingAttention(sources: readonly SourceFreshness[]): So
 
 /**
  * Sentence naming each late source with how long it has been silent:
- * "Fuentes atrasadas: T03 (hace 2 h), T05 (sin eventos)."
+ * "Fuentes atrasadas: Desafíos (hace 2 h), Prácticos (sin eventos)."
  *
  * @param sources stale or never-published sources
  * @returns the joined sentence, or an empty string when none were given
@@ -138,7 +139,7 @@ export function delayedSourcesSentence(sources: readonly SourceFreshness[]): str
     return '';
   }
   const named = sources.map(
-    source => `${source.sourceTeam} (${humanDuration(source.minutesSinceLastEvent)})`,
+    source => `${teamName(source.sourceTeam)} (${humanDuration(source.minutesSinceLastEvent)})`,
   );
   return `Fuentes atrasadas: ${named.join(', ')}.`;
 }

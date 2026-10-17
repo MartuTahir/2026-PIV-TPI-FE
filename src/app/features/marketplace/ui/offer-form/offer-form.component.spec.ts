@@ -305,25 +305,21 @@ describe('OfferFormComponent', () => {
     });
   });
 
-  describe('item validity for LIFE offers (US-3684 T03)', () => {
+  describe('post-purchase duration removal (Task #9330)', () => {
     beforeEach(() => {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
       fixture.detectChanges();
     });
 
-    it('does not send the validity typed under another template once LIFE is picked', () => {
+    it('does not carry an item validity key in the publish request', () => {
       component.onTemplateChange('tpl-shield-base');
-      component.itemValidityDays.set('30');
-      component.onTemplateChange('tpl-life-potion');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
 
-      expect(component.buildPublishRequest().itemValidityDays).toBeUndefined();
-    });
+      const request = component.buildPublishRequest();
 
-    it('still sends the validity for other item types', () => {
-      component.onTemplateChange('tpl-shield-base');
-      component.itemValidityDays.set('30');
-
-      expect(component.buildPublishRequest().itemValidityDays).toBe(30);
+      expect('itemValidityDays' in request).toBe(false);
+      expect('item_validity_days' in request).toBe(false);
     });
   });
 
@@ -766,15 +762,22 @@ describe('OfferFormComponent', () => {
       expect((control('Precio en monedas') as HTMLInputElement).value).toBe('400');
     });
 
-    it('does not offer a validity for a LIFE template', () => {
+    it('emits a LIFE template publish payload without an item validity key', () => {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p as unknown as Record<string, unknown>));
       pickType('tpl-life-potion');
       click('Siguiente');
       type('Nombre de la oferta', 'Vida');
       type('Descripción', 'Una vida');
       click('Siguiente');
 
-      expect(text()).not.toContain('Vigencia después de la compra');
       expect(text()).toContain('Unidades a la venta');
+      type('Unidades a la venta', '10');
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(payloads.length).toBe(1);
+      expect('itemValidityDays' in (payloads[0] ?? {})).toBe(false);
     });
 
     it('titles the mechanics step after the type and shows the mock labels', () => {
@@ -883,6 +886,7 @@ describe('OfferFormComponent', () => {
       click('Siguiente');
       click('Publicar oferta');
 
+      expect('itemValidityDays' in (payloads[0] as object)).toBe(false);
       expect(payloads).toEqual([
         {
           templateId: 'tpl-shield-base',
@@ -891,7 +895,6 @@ describe('OfferFormComponent', () => {
           customDescription: 'Protege',
           coinPrice: 350,
           totalStock: 10,
-          itemValidityDays: undefined,
           publicationTtlMinutes: undefined,
           configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
         },
@@ -1265,7 +1268,6 @@ describe('OfferFormComponent', () => {
 
     it('flags only the stock fact of the preview as invalid and keeps the other facts', () => {
       seedCreate();
-      component.itemValidityDays.set('30');
       component.onStockChange('5');
       const validFacts = component.previewView()?.facts ?? [];
       component.onStockChange('501');

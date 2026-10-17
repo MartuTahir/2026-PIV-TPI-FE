@@ -1,0 +1,66 @@
+<generic-popover
+  [triggerLabel]="'core.helpHint.trigger' | t: { topic: (topic().titleKey | t) }"
+  [panelLabel]="topic().titleKey | t"
+  [placement]="placement()"
+  [closeOnOutsideClick]="false"
+  [closeOnFocusOut]="false"
+  [width]="360"
+  [(open)]="open"
+  (closed)="onClosed()"
+>
+  <span popoverTrigger class="glyph">
+    <generic-status-icon tone="info" [size]="16" />
+  </span>
+
+  <!-- The content is only created while the help is open: with many hints on a page, nothing is built for the closed ones. -->
+  @if (open()) {
+    <div #root class="hint">
+      <div class="head">
+        <generic-title class="title" [level]="2">{{ topic().titleKey | t }}</generic-title>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [iconOnly]="true"
+          [ariaLabel]="'core.helpHint.close' | t"
+          (click)="requestClose()"
+        >
+          <generic-icon name="close" [size]="16" />
+        </generic-button>
+      </div>
+
+      <div class="step-box">
+        <!-- Invisible copy of every step, stacked: the box keeps the height of the longest one, so the pop does not jump between steps. -->
+        <div class="sizer" aria-hidden="true">
+          @for (key of stepKeys(); track key) {
+            <p class="step-size">{{ key | t }}</p>
+          }
+        </div>
+        <!-- One live region with the number first, so a screen reader says "Paso 2 de 3" and then the text. -->
+        <div class="live" aria-live="polite" aria-atomic="true">
+          <span class="tpi-sr-only">
+            {{ 'core.helpHint.step' | t: { current: index() + 1, total: total() } }}
+          </span>
+          <p class="step">{{ stepKey() | t }}</p>
+        </div>
+      </div>
+
+      <div class="foot">
+        <ol class="dots" aria-hidden="true">
+          @for (key of stepKeys(); track key; let i = $index) {
+            <li class="dot" [class.on]="i === index()"></li>
+          }
+        </ol>
+        <div class="nav">
+          @if (!isFirst()) {
+            <generic-button variant="ghost" size="sm" (click)="previous()">
+              {{ 'core.helpHint.previous' | t }}
+            </generic-button>
+          }
+          <generic-button variant="primary" size="sm" (click)="next()">
+            {{ (isLast() ? 'core.helpHint.done' : 'core.helpHint.next') | t }}
+          </generic-button>
+        </div>
+      </div>
+    </div>
+  }
+</generic-popover>

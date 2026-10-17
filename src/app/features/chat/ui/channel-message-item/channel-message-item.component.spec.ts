@@ -10,6 +10,7 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
@@ -38,6 +39,37 @@ describe('ChannelMessageItemComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('keeps the regular size unless the host asks for the compact layout', () => {
+    const element = render({
+      id: '1',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+    });
+
+    expect(element.classList.contains('message-compact')).toBe(false);
+  });
+
+  it('uses the compact size inside the chat panel', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ChannelMessageItemComponent],
+      providers: [provideSpanishI18n(), { provide: CHAT_COMPACT_LAYOUT, useValue: true }],
+    }).compileComponents();
+    const compact = TestBed.createComponent(ChannelMessageItemComponent);
+    compact.componentRef.setInput('message', {
+      id: '1',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+    });
+    compact.detectChanges();
+
+    expect((compact.nativeElement as HTMLElement).classList.contains('message-compact')).toBe(true);
+  });
 
   it('labels a professor message with visible text and an accessible name', () => {
     const element = render({

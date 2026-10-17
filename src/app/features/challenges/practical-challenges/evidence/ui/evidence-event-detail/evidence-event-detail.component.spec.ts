@@ -75,13 +75,21 @@ describe('EvidenceEventDetailComponent', () => {
     component = fixture.componentInstance;
   });
 
+  afterEach(() => {
+    try {
+      fixture.destroy();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('names the fact in the detail panel: type, timestamp and confidence', () => {
     render('ready', { path: 'Main.java' });
 
     // The accessible name identifies the concrete fact, not only its type.
     const panel = (fixture.nativeElement as HTMLElement).querySelector('[role="region"]');
     const accessibleName = panel?.getAttribute('aria-label') ?? '';
-    expect(accessibleName).toContain('FILE_CHANGED');
+    expect(accessibleName).toContain('Cambio de archivo capturado');
     expect(accessibleName).toContain(
       formatDate('2026-01-01T00:00:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR'),
     );
@@ -110,10 +118,11 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).toContain('@@ -1 +1 @@');
   });
 
-  it('renders a chosen operation verbatim when the code is unknown', () => {
+  it('uses a human fallback when the operation code is unknown', () => {
     render('ready', { path: 'x', op: 'SQUASH' });
 
-    expect(text()).toContain('SQUASH');
+    expect(text()).toContain('Información no clasificada');
+    expect(text()).not.toContain('SQUASH');
   });
 
   it('renders a FILE_SNAPSHOT with its hash and bounded content', () => {
@@ -287,7 +296,7 @@ describe('EvidenceEventDetailComponent', () => {
 
     expect(text()).toContain('alive');
     expect(text()).toContain('{"a":1}');
-    expect(text()).toContain('note');
+    expect(text()).toContain('Información no clasificada');
   });
 
   it('states the erasure and shows the permitted audit when it is provided', () => {
@@ -303,7 +312,7 @@ describe('EvidenceEventDetailComponent', () => {
     expect(text()).not.toContain('sha256:abc');
   });
 
-  it('shows an unknown erasure reason verbatim', () => {
+  it('uses a human fallback for an unknown erasure reason', () => {
     render(
       'erased',
       { erased: true, erasureEventId: 'erase-1' },
@@ -313,7 +322,8 @@ describe('EvidenceEventDetailComponent', () => {
       },
     );
 
-    expect(text()).toContain('FUTURE_REASON');
+    expect(text()).toContain('Información no clasificada');
+    expect(text()).not.toContain('FUTURE_REASON');
   });
 
   it('stands alone when the audit could not be read', () => {

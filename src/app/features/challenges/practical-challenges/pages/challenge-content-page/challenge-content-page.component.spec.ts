@@ -1,8 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -23,6 +29,10 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 describe('ChallengeContentPageComponent', () => {
   const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
+  const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
+  const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
+  const RETURN_URL = '/courses/12/sections/34?tab=challenges';
+  const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
   const resourceStub = {
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
@@ -93,10 +103,26 @@ describe('ChallengeContentPageComponent', () => {
     setChallenge();
   };
 
+  const useContext = (): void => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      }),
+    );
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    params.next(convertToParamMap({}));
     teachingStub.enabled.set(false);
     teachingStub.error.set(undefined);
+    teachingStub.options.set({
+      courses: [{ value: 'course-1', label: 'Programming' }],
+      cohorts: [{ value: 'cohort-1', courseId: 'course-1', label: 'Programming — 2026' }],
+    });
     storage = new MemoryDraftStorage();
     serviceStub.challenge = { ...resourceStub };
     serviceStub.templateFiles = { ...resourceStub };
@@ -117,6 +143,13 @@ describe('ChallengeContentPageComponent', () => {
         { provide: TeachingOptionsService, useValue: teachingStub },
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: params.getValue() },
+            queryParamMap: params.asObservable(),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(ChallengeContentPageComponent);
@@ -135,6 +168,62 @@ describe('ChallengeContentPageComponent', () => {
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
+  it('uses the shared loading component while preparing and clears it on success', () => {
+    const preparation = new Subject<typeof readyChallenge>();
+    serviceStub.ensureFromMotor.mockReturnValue(preparation);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    setChallenge();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const status = host.querySelector('generic-page-loading [role="status"]');
+    expect(status?.textContent).toContain('Estamos preparando tu repositorio');
+    expect(status?.textContent).toContain('Esto puede tardar unos segundos.');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+    expect(host.querySelector('generic-page-loading generic-spinner')).not.toBeNull();
+    expect(host.querySelectorAll('h1, [role="heading"][aria-level="1"]').length).toBe(1);
+    expect(navigate).not.toHaveBeenCalled();
+
+    preparation.next(readyChallenge);
+    preparation.complete();
+    fixture.detectChanges();
+    expect(host.querySelector('generic-page-loading [role="status"]')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('generic-page-loading generic-spinner')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
+  it('uses general loading copy while only the challenge files are loading', () => {
+    serviceStub.templateFiles.isLoading = (): boolean => true;
+    setChallenge();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const status = (fixture.nativeElement as HTMLElement).querySelector('generic-page-loading');
+    expect(status?.textContent).toContain('Preparando el desafío...');
+    expect(status?.textContent).not.toContain('Estamos preparando tu repositorio');
+  });
+
+  it('keeps the live region mounted and shows recovery after preparation fails', () => {
+    const preparation = new Subject<typeof readyChallenge>();
+    serviceStub.ensureFromMotor.mockReturnValue(preparation);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const status = host.querySelector('generic-page-loading [role="status"]');
+    expect(status?.textContent?.trim()).toBe('');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+    expect(status?.textContent).toContain('Estamos preparando tu repositorio');
+    preparation.error(new Error('offline'));
+    fixture.detectChanges();
+    expect(host.querySelector('generic-page-loading [role="status"]')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.textContent).toContain('No se pudo preparar el desafío');
+    expect(host.textContent).toContain('Reintentar');
   });
 
   it('prefills the only teaching assignment but does not prepare it before confirmation', () => {
@@ -825,5 +914,106 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(nativeText()).toContain('No se pudo cargar el desafío');
+  });
+
+  it('keeps the authoring context when it remembers the course in the URL', () => {
+    useContext();
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.courseForm.controls.cohort.setValue('cohort-1');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    fixture.componentInstance.chooseCourse();
+
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        courseId: 'course-1',
+        cohortId: 'cohort-1',
+      },
+      replaceUrl: true,
+    });
+  });
+
+  it('opens the editor with the authoring context and the selected destination', () => {
+    useContext();
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.courseForm.controls.cohort.setValue('cohort-1');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      },
+    });
+  });
+
+  it('sends the back link to the safe return URL with a course label, or to the catalog standalone', () => {
+    useContext();
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      '.content__back',
+    );
+
+    expect(back?.getAttribute('href')).toBe(RETURN_URL);
+    expect(fixture.componentInstance.backLabelKey()).toBe('challengeForm.backToCourse');
+
+    params.next(convertToParamMap({}));
+    fixture.detectChanges();
+
+    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
+  });
+
+  it('returns to the authoring return URL only after the content save succeeds', () => {
+    useContext();
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.saveAndReturnToCatalog();
+
+    expect(serviceStub.syncTemplate).toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('does not return on a failed save', () => {
+    useContext();
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
+    );
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.saveAndReturnToCatalog();
+
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.contentError()).toBeTruthy();
+  });
+
+  it('keeps the challenge catalog as the return destination when standalone', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.saveAndReturnToCatalog();
+
+    expect(navigateByUrl).not.toHaveBeenCalledWith(RETURN_URL);
+    expect(navigate).toHaveBeenCalledWith(['/challenges']);
   });
 });
