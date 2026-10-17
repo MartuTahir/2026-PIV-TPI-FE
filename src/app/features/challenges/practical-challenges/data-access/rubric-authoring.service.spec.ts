@@ -48,6 +48,7 @@ describe('RubricAuthoringService', () => {
     language: 'java',
     correctnessThreshold: 60,
     weights: { correctness: 60, performance: 20, complexity: 10, style: 10 },
+    styleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
   };
   const request: EvaluationRubricRequest = {
     mode: 'custom',
@@ -125,6 +126,59 @@ describe('RubricAuthoringService', () => {
       // No opt-out of the case converter: the interceptor maps this body to the snake wire.
       expect(lastPut?.body).toEqual(request);
       expect(lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('omits style_checks for a preset: the backend rejects them there', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+      const preset: EvaluationRubricRequest = {
+        mode: 'preset',
+        presetName: 'advanced',
+        presetVersion: 1,
+      };
+
+      await firstValueFrom(service.save(preset));
+
+      expect(lastPut?.body).toEqual(preset);
+      expect(Object.keys(lastPut?.body as object)).not.toContain('styleChecks');
+    });
+
+    it('sends the chosen style criteria, optional ones included, for a custom rubric', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+      const custom: EvaluationRubricRequest = {
+        ...request,
+        styleChecks: ['NAMING', 'UNUSED_CODE', 'LARGE_CLASS'],
+      };
+
+      await firstValueFrom(service.save(custom));
+
+      expect((lastPut?.body as EvaluationRubricRequest).styleChecks).toEqual([
+        'NAMING',
+        'UNUSED_CODE',
+        'LARGE_CLASS',
+      ]);
+    });
+
+    it('sends an empty list when the Style weight is 0', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+
+      await firstValueFrom(service.save({ ...request, styleChecks: [] }));
+
+      expect((lastPut?.body as EvaluationRubricRequest).styleChecks).toEqual([]);
+    });
+
+    it('surfaces a 400 with the reason the backend gives', async () => {
+      const service = TestBed.inject(RubricAuthoringService);
+      service.select('challenge-1');
+      putResult$ = throwError(() => problem(400));
+
+      const failure = await firstValueFrom(service.save(request)).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(RubricWriteError);
+      expect((failure as RubricWriteError).status).toBe(400);
+      expect((failure as RubricWriteError).detail).toBe('The rubric changed');
     });
 
     it('fails without a selected challenge', async () => {

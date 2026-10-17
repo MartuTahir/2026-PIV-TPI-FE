@@ -9592,6 +9592,87 @@
     "sealed": "Respuesta sellada"
   },
   "rubricAuthoring": {
+    "style": {
+      "open": "Ver criterios",
+      "summary": "{{ active }} de {{ total }} criterios activos",
+      "weightless": "Estilo no pesa en la nota",
+      "avoid": "Evitar",
+      "prefer": "Preferir",
+      "note": "Los nombres poco descriptivos (por ejemplo, tmp o data) solo se sugieren como mejora: no restan puntos, estén o no activos los criterios de nombres.",
+      "readOnlyTitle": "Criterios del esquema",
+      "readOnly": "Estos son los criterios que usa el esquema elegido y no se pueden cambiar. Para elegir cuáles aplicar, pasá a \"Personalizada\" en el perfil de evaluación.",
+      "blockedTitle": "Estilo no tiene criterios activos",
+      "blocked": "Estilo pesa {{ weight }}% de la nota pero no hay ningún criterio activo, así que no habría nada que evaluar. Activá al menos un criterio o poné el peso de Estilo en 0 para poder guardar.",
+      "dialog": {
+        "title": "Criterios de estilo",
+        "subtitle": "Qué mide la dimensión Estilo",
+        "intro": "Estilo mide la legibilidad del código del estudiante. Cada hallazgo resta puntos de la dimensión. Elegí qué criterios se aplican en este desafío; el cambio vale para las entregas nuevas y las ya corregidas no se recalculan.",
+        "apply": "Aplicar",
+        "cancel": "Cancelar",
+        "close": "Cerrar"
+      },
+      "groups": {
+        "common": {
+          "title": "Habituales",
+          "hint": "Se aplican por defecto en toda rúbrica."
+        },
+        "optional": {
+          "title": "Opcionales",
+          "hint": "Solo cuentan si los activás."
+        }
+      },
+      "criteria": {
+        "NAMING": {
+          "title": "Nombres",
+          "description": "Los métodos y las variables van en camelCase y las clases en PascalCase.",
+          "penalty": "Resta 10 puntos por hallazgo.",
+          "bad": "class order_service {\n    int Total_Price(int item_count) {\n        return item_count * 5;\n    }\n}",
+          "good": "class OrderService {\n    int totalPrice(int itemCount) {\n        return itemCount * 5;\n    }\n}"
+        },
+        "LONG_METHOD": {
+          "title": "Métodos cortos",
+          "description": "Cada método tiene hasta 30 líneas; los más largos conviene partirlos.",
+          "penalty": "Resta 8 puntos por hallazgo.",
+          "bad": "void processOrder(Order order) {\n    // validar, calcular, descontar, guardar,\n    // notificar... más de 30 líneas\n    // en un solo método\n}",
+          "good": "void processOrder(Order order) {\n    validate(order);\n    applyDiscount(order);\n    save(order);\n}"
+        },
+        "DUPLICATE_LITERAL": {
+          "title": "Sin literales repetidos",
+          "description": "Un texto que se repite en la solución se extrae a una constante.",
+          "penalty": "Resta 5 puntos por hallazgo.",
+          "bad": "log(\"Order not found\");\nthrow new NotFoundException(\"Order not found\");",
+          "good": "private static final String NOT_FOUND = \"Order not found\";\nlog(NOT_FOUND);\nthrow new NotFoundException(NOT_FOUND);"
+        },
+        "UNUSED_CODE": {
+          "title": "Sin código sin usar",
+          "description": "No quedan imports ni variables locales sin usar.",
+          "penalty": "Resta 5 puntos por hallazgo.",
+          "bad": "import java.util.List;\n\nint total(int quantity) {\n    int unused = 3;\n    return quantity * 5;\n}",
+          "good": "int total(int quantity) {\n    return quantity * 5;\n}"
+        },
+        "EMPTY_OR_BROAD_CATCH": {
+          "title": "Capturas de errores precisas",
+          "description": "Un catch no queda vacío ni captura Exception o Throwable: se captura el error concreto y se lo atiende.",
+          "penalty": "Resta 8 puntos por hallazgo.",
+          "bad": "try {\n    save(order);\n} catch (Exception e) {\n}",
+          "good": "try {\n    save(order);\n} catch (IOException e) {\n    log.error(\"Could not save the order\", e);\n}"
+        },
+        "SYSTEM_OUT_OUTSIDE_MAIN": {
+          "title": "Sin System.out fuera de main",
+          "description": "System.out y System.err solo se usan en main; en el resto se usa un logger. Cuenta un hallazgo por método.",
+          "penalty": "Resta 5 puntos por hallazgo.",
+          "bad": "void process(Order order) {\n    System.out.println(\"Processing \" + order.id());\n}",
+          "good": "void process(Order order) {\n    log.info(\"Processing {}\", order.id());\n}"
+        },
+        "LARGE_CLASS": {
+          "title": "Clases acotadas",
+          "description": "Una clase no supera los 15 métodos ni las 300 líneas: si crece, se reparte en clases más chicas.",
+          "penalty": "Resta 8 puntos por hallazgo.",
+          "bad": "class OrderManager {\n    // más de 15 métodos o 300 líneas:\n    // validar, calcular, descontar,\n    // guardar, notificar...\n}",
+          "good": "class OrderValidator { }\nclass OrderPricing { }\nclass OrderRepository { }"
+        }
+      }
+    },
     "tabs": {
       "label": "Secciones de la autoría",
       "content": "Contenido",
