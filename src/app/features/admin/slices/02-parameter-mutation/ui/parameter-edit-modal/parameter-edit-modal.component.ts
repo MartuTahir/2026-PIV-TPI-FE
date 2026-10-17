@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import {
   humanizeEntryKey,
@@ -111,6 +112,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
+    TPipe,
   ],
   template: `
     <!-- The page renders this component only while a parameter is open, so the drawer stays open. -->
@@ -118,9 +120,9 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       [open]="true"
       side="right"
       size="lg"
-      title="Modificar parámetro"
+      [title]="'admin.backoffice.parameters.edit.title' | t"
       [subtitle]="parameter().key"
-      closeLabel="Cerrar panel de edición"
+      [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
       (closed)="onDismiss()"
     >
       <form class="form" (submit)="submit($event)" novalidate>

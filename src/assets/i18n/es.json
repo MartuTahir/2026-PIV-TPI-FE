@@ -4605,7 +4605,22 @@
         "userRole": "Cambiar rol"
       },
       "parameters": {
-        "export": "Exportar"
+        "export": "Exportar",
+        "edit": {
+          "title": "Modificar parámetro",
+          "close": "Cerrar panel de edición"
+        },
+        "history": {
+          "title": "Historial de {{ key }}",
+          "close": "Cerrar historial",
+          "versionsOne": "1 versión",
+          "versionsOther": "{{ count }} versiones",
+          "loading": "Cargando historial de versiones...",
+          "errorTitle": "Error",
+          "retry": "Reintentar",
+          "emptyTitle": "Sin historial",
+          "emptyBody": "No se registran cambios históricos adicionales para {{ key }}."
+        }
       },
       "home": {
         "title": "Resumen",
@@ -8502,7 +8517,6 @@
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
     "backToWorlds": "◀ Mundos",
-
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",

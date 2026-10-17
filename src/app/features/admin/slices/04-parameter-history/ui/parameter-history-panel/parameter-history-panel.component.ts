@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericDrawer, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HistoryVersionView } from '../../data-access/parameter-history.model';
 import { ParameterHistoryListComponent } from '../parameter-history-list/parameter-history-list.component';
 
@@ -21,6 +23,7 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
     GenericSpinner,
     OverlayFocusDirective,
     ParameterHistoryListComponent,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -29,25 +32,29 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
       [open]="true"
       side="right"
       size="md"
-      [title]="'Historial de ' + parameterKey()"
+      [title]="'admin.backoffice.parameters.history.title' | t: { key: parameterKey() }"
       [subtitle]="summary()"
-      closeLabel="Cerrar historial"
+      [closeLabel]="'admin.backoffice.parameters.history.close' | t"
       (closed)="closed.emit()"
     >
       @if (loading()) {
+        <!-- ui-review: the spinner predates the drawer; only its indentation changed here. -->
         <div class="loading-state">
-          <generic-spinner size="lg" label="Cargando historial de versiones..." />
+          <generic-spinner size="lg" [label]="'admin.backoffice.parameters.history.loading' | t" />
         </div>
       } @else if (error()) {
-        <generic-callout tone="danger" title="Error">
+        <generic-callout
+          tone="danger"
+          [title]="'admin.backoffice.parameters.history.errorTitle' | t"
+        >
           <p>{{ error() }}</p>
           <generic-button variant="ghost" size="sm" (click)="retry.emit()">
-            Reintentar
+            {{ 'admin.backoffice.parameters.history.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (versions().length === 0) {
-        <generic-callout tone="info" title="Sin historial">
-          <p>No se registran cambios históricos adicionales para {{ parameterKey() }}.</p>
+        <generic-callout tone="info" [title]="'admin.backoffice.parameters.history.emptyTitle' | t">
+          <p>{{ 'admin.backoffice.parameters.history.emptyBody' | t: { key: parameterKey() } }}</p>
         </generic-callout>
       } @else {
         <app-parameter-history-list [versions]="versions()" [parameterKey]="parameterKey()" />
@@ -81,8 +88,14 @@ export class ParameterHistoryPanelComponent {
   /** Emits when the admin asks to load the history again. */
   readonly retry = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
+  /** Number of versions, in the active language; it follows a language change. */
   protected readonly summary = computed(() => {
+    this.i18n.lang();
     const count = this.versions().length;
-    return `${count} ${count === 1 ? 'versión' : 'versiones'}`;
+    return count === 1
+      ? this.i18n.t('admin.backoffice.parameters.history.versionsOne')
+      : this.i18n.t('admin.backoffice.parameters.history.versionsOther', { count });
   });
 }

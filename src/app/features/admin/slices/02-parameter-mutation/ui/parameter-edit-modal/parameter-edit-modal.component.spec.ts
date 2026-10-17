@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ParameterToEdit,
   UpdateParameterPayload,
@@ -28,6 +29,7 @@ describe('ParameterEditModalComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ParameterEditModalComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(ParameterEditModalComponent);
     fixture.componentRef.setInput('parameter', sampleParameter);
