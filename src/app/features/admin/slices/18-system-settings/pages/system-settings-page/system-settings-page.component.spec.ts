@@ -49,6 +49,7 @@ describe('SystemSettingsPageComponent', () => {
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
   const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
+  const confirmation = (): HTMLElement | null => element.querySelector('.inline-confirm');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -142,25 +143,27 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('asks before a language or time zone change reaches every user', async () => {
+  it('asks inline, without a modal, before a language or time zone change reaches every user', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[0], 'en');
 
     await submit();
 
     expect(update).not.toHaveBeenCalled();
-    expect(dialog()?.textContent).toContain('¿Aplicar el cambio a toda la plataforma?');
-    expect(dialog()?.textContent).toContain('Antes: Español');
-    expect(dialog()?.textContent).toContain('Después: English');
+    expect(dialog()).toBeNull();
+    expect(confirmation()?.textContent).toContain('¿Aplicar el cambio a toda la plataforma?');
+    expect(confirmation()?.textContent).toContain('Antes: Español');
+    expect(confirmation()?.textContent).toContain('Después: English');
+    expect(document.activeElement).toBe(confirmation());
 
     button('Aplicar a toda la plataforma').click();
     await settle();
 
     expect(update.mock.calls).toEqual([['SYS-01', 'en']]);
-    expect(dialog()).toBeNull();
+    expect(confirmation()).toBeNull();
   });
 
-  it('keeps editing when the confirmation is cancelled', async () => {
+  it('keeps editing when the confirmation is cancelled, with Esc as well', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[1], 'UTC');
     await submit();
@@ -169,8 +172,24 @@ describe('SystemSettingsPageComponent', () => {
     await settle();
 
     expect(update).not.toHaveBeenCalled();
-    expect(dialog()).toBeNull();
+    expect(confirmation()).toBeNull();
     expect(selects()[1].value).toBe('UTC');
+    expect(document.activeElement).toBe(button('Guardar cambios'));
+
+    await submit();
+    confirmation()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+
+    expect(confirmation()).toBeNull();
+  });
+
+  it('drops the confirmation when the language or time zone change is undone', async () => {
+    choose(selects()[0], 'en');
+    await submit();
+
+    choose(selects()[0], 'es');
+
+    expect(confirmation()).toBeNull();
   });
 
   it('waits for the admin to leave a limit before pointing at its problem', () => {

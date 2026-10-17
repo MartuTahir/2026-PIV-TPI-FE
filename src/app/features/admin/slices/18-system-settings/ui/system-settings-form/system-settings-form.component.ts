@@ -96,6 +96,14 @@ export class SystemSettingsFormComponent {
     );
   }
 
+  /** Moves focus back to the save button, e.g. when the admin steps back from a confirmation. */
+  focusSave(): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('button[type="submit"]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   /** Moves focus to the status line, so the result of a save is read where the admin is. */
   focusStatus(): void {
     afterNextRender(() => this.status()?.nativeElement.focus(), { injector: this.injector });

@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -16,6 +19,7 @@ import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
+  GenericCallout,
   GenericEmptyState,
   GenericModal,
   GenericSelectOption,
@@ -108,6 +112,7 @@ export function saveErrorKey(error: unknown): string {
   standalone: true,
   imports: [
     GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericModal,
     GenericSkeleton,
@@ -126,7 +131,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly form = viewChild(SystemSettingsFormComponent);
+  private readonly confirmation = viewChild<ElementRef<HTMLElement>>('confirmation');
 
   /** One placeholder per group of the form while the settings load. */
   protected readonly skeletonGroups = ['region', 'formats', 'reports'] as const;
@@ -155,8 +162,16 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected readonly saving = signal(false);
 
-  /** Opens the confirmation of a change that reaches every user (language, time zone). */
-  protected readonly confirmingSave = signal(false);
+  /**
+   * Asks, inline below the actions, before a change that reaches every user (language, time
+   * zone). Inline and not a modal: the decision can be undone, so it must not block the page.
+   */
+  private readonly confirmingSave = signal(false);
+
+  /** The confirmation shows while there is still a language or time zone change to confirm. */
+  protected readonly showConfirmation = computed(
+    () => this.confirmingSave() && this.sensitiveChanges().length > 0,
+  );
 
   /** A navigation held back by unsaved changes, waiting for the admin's answer. */
   protected readonly pendingLeave = signal<string | null>(null);
@@ -325,6 +340,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
     if (this.sensitiveChanges().length > 0) {
       this.confirmingSave.set(true);
+      // Focus moves to the question, so a keyboard or screen reader user meets it right away.
+      afterNextRender(() => this.confirmation()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
       return;
     }
     this.applyChanges();
@@ -335,8 +354,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.applyChanges();
   }
 
+  /** Hides the question and puts focus back on the save button, where the admin was. */
   protected cancelSave(): void {
     this.confirmingSave.set(false);
+    this.form()?.focusSave();
   }
 
   /**
