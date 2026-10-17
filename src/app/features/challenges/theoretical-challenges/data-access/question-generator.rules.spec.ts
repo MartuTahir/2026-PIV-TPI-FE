@@ -12,11 +12,13 @@ import {
   GenerationFormValue,
   POLL_FAST_MS,
   POLL_SLOW_MS,
+  adjustmentReasonOf,
   describeGeneratorError as describeGeneratorErrorRule,
   failureMessage as failureMessageRule,
   formatWait as formatWaitRule,
   isRetryableFailure,
   nextPollDelay,
+  toAdjustedForm,
   toGenerationPayload,
   toRetryPayload,
   validateGenerationForm as validateGenerationFormRule,
@@ -30,7 +32,7 @@ const validateGenerationForm: typeof validateGenerationFormRule = (...args) =>
 const describeGeneratorError: typeof describeGeneratorErrorRule = (...args) =>
   describeGeneratorErrorRule(args[0], (key, params) => i18n.t(key, params));
 const failureMessage: typeof failureMessageRule = (...args) =>
-  failureMessageRule(args[0], (key, params) => i18n.t(key, params));
+  failureMessageRule(args[0], (key, params) => i18n.t(key, params), args[2]);
 const formatWait: typeof formatWaitRule = (...args) =>
   formatWaitRule(args[0], (key, params) => i18n.t(key, params));
 
@@ -253,6 +255,148 @@ describe('toRetryPayload (HU92 CA4, from the parameters the service returns)', (
 
     expect(payload?.typePercent).not.toBe(parameters.typePercent);
     expect(payload?.documents).not.toBe(parameters.documents);
+  });
+});
+
+describe('failureMessage pointing to the adjustment (HU92 CA4)', () => {
+  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'])(
+    'tells the professor to use "Ajustar el pedido" for %s when the page offers it',
+    code => {
+      expect(failureMessage(code, undefined, true)).toContain('Ajustar el pedido');
+    },
+  );
+
+  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'])(
+    'does not mention a button that is not there for %s',
+    code => {
+      expect(failureMessage(code)).not.toContain('Ajustar el pedido');
+    },
+  );
+
+  it('does not mention the adjustment for a failure that is retried as it is', () => {
+    expect(failureMessage('GENERATION_FAILED', undefined, true)).not.toContain('Ajustar');
+  });
+});
+
+describe('adjustmentReasonOf (HU92 CA4)', () => {
+  it('adjusts INSUFFICIENT_MATERIAL because the material was short', () => {
+    expect(adjustmentReasonOf('INSUFFICIENT_MATERIAL')).toBe('insufficient');
+  });
+
+  it('adjusts INVALID_REQUEST because something of the request is no longer valid', () => {
+    expect(adjustmentReasonOf('INVALID_REQUEST')).toBe('invalid');
+  });
+
+  it.each(['GENERATION_FAILED', 'ATTEMPTS_EXHAUSTED', 'SOMETHING_NEW', undefined])(
+    'does not adjust %s, which is retried as it is',
+    code => {
+      expect(adjustmentReasonOf(code)).toBeUndefined();
+    },
+  );
+});
+
+describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', () => {
+  const parameters: GenerationRequestParameters = {
+    typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+    difficultyPercent: { easy: 20, medium: 50, hard: 30 },
+    documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
+    focusTopic: 'normalización',
+    instructions: 'Preguntas cortas.',
+  };
+  const failed = (overrides: Partial<GenerationRequest> = {}): GenerationRequest => ({
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    failureCode: 'INSUFFICIENT_MATERIAL',
+    totalQuestions: 7,
+    createdAt: '2026-10-10T10:00:00Z',
+    parameters,
+    ...overrides,
+  });
+
+  it('copies every parameter into the form and turns a missing page into null', () => {
+    const adjusted = toAdjustedForm(failed(), material);
+
+    expect(adjusted?.value).toEqual({
+      totalQuestions: 7,
+      typePercent: parameters.typePercent,
+      difficultyPercent: parameters.difficultyPercent,
+      documents: [
+        { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas.',
+    });
+    expect(adjusted?.removals).toEqual({ documents: 0, pageRanges: [] });
+  });
+
+  it('has nothing to preload when the service did not return the parameters', () => {
+    expect(toAdjustedForm(failed({ parameters: undefined }), material)).toBeUndefined();
+  });
+
+  it('leaves the optional fields empty when the request did not ask for them', () => {
+    const adjusted = toAdjustedForm(
+      failed({ parameters: { ...parameters, focusTopic: undefined, instructions: undefined } }),
+      material,
+    );
+
+    expect(adjusted?.value.focusTopic).toBe('');
+    expect(adjusted?.value.instructions).toBe('');
+  });
+
+  it('drops the documents that are no longer in the material and counts them', () => {
+    const adjusted = toAdjustedForm(
+      failed({
+        parameters: {
+          ...parameters,
+          documents: [{ documentId: 'gone-1' }, { documentId: 'doc-2' }, { documentId: 'gone-2' }],
+        },
+      }),
+      material,
+    );
+
+    expect(adjusted?.value.documents).toEqual([
+      { documentId: 'doc-2', pageFrom: null, pageTo: null },
+    ]);
+    expect(adjusted?.removals).toEqual({ documents: 2, pageRanges: [] });
+  });
+
+  it.each([
+    ['ends', { documentId: 'doc-2', pageFrom: 1, pageTo: 9 }],
+    ['starts', { documentId: 'doc-2', pageFrom: 5 }],
+  ])(
+    'keeps the document but drops its page range when the range %s beyond the pages it has now',
+    (_when, reference) => {
+      const adjusted = toAdjustedForm(
+        failed({ parameters: { ...parameters, documents: [reference] } }),
+        material,
+      );
+
+      expect(adjusted?.value.documents).toEqual([
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ]);
+      expect(adjusted?.removals).toEqual({ documents: 0, pageRanges: ['Guia.pdf'] });
+    },
+  );
+
+  it('keeps a range that still fits, up to the last page', () => {
+    const adjusted = toAdjustedForm(
+      failed({
+        parameters: { ...parameters, documents: [{ documentId: 'doc-2', pageFrom: 1, pageTo: 4 }] },
+      }),
+      material,
+    );
+
+    expect(adjusted?.value.documents).toEqual([{ documentId: 'doc-2', pageFrom: 1, pageTo: 4 }]);
+  });
+
+  it('does not share objects with the request it was built from', () => {
+    const adjusted = toAdjustedForm(failed(), material);
+
+    expect(adjusted?.value.typePercent).not.toBe(parameters.typePercent);
+    expect(adjusted?.value.difficultyPercent).not.toBe(parameters.difficultyPercent);
+    expect(adjusted?.value.documents).not.toBe(parameters.documents);
   });
 });
 

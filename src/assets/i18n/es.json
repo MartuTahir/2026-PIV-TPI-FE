@@ -3909,6 +3909,7 @@
         "instructions": "Las indicaciones admiten hasta {{ max }} caracteres."
       },
       "failure": {
+        "adjust": "Usá \"Ajustar el pedido\" para corregirlo.",
         "insufficient": "El material elegido no alcanzó para todas las preguntas, o ya se usó en preguntas aprobadas. Probá con más documentos o más páginas.",
         "invalid": "El generador no pudo usar este pedido. Revisá el reparto y el material, y armá uno nuevo.",
         "exhausted": "El generador lo intentó varias veces y no pudo terminar. Probá de nuevo más tarde.",
@@ -3948,6 +3949,15 @@
       "cohortsError": "No pudimos cargar tus cursos",
       "connectionHint": "Revisá tu conexión y probá de nuevo.",
       "retry": "Reintentar",
+      "adjustRequest": "Ajustar el pedido",
+      "adjust": {
+        "title": "Pedido cargado en el formulario",
+        "insufficient": "El material no alcanzó: sumá documentos o páginas, o pedí menos preguntas.",
+        "invalid": "Algo del pedido ya no es válido: revisá el material y las indicaciones.",
+        "removedDocumentOne": "Quitamos 1 documento que ya no está disponible.",
+        "removedDocuments": "Quitamos {{ count }} documentos que ya no están disponibles.",
+        "removedPages": "Quitamos el rango de páginas de \"{{ name }}\" porque el documento cambió."
+      },
       "retryRequest": "Volver a pedir con los mismos datos",
       "cohortsEmpty": "No tenés cursos para generar preguntas",
       "cohortsHint": "El generador está disponible en los cursos donde sos profesor a cargo, no de solo lectura.",

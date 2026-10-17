@@ -8,7 +8,10 @@ import { FakeI18nPort, provideSpanishI18n } from '../../../../../core/i18n/i18n-
 
 import { GenericCheckbox, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
-import { DEFAULT_GENERATION_FORM } from '../../data-access/question-generator.rules';
+import {
+  DEFAULT_GENERATION_FORM,
+  GenerationFormValue,
+} from '../../data-access/question-generator.rules';
 import {
   GenerationRequestFormComponent,
   parseNumberField,
@@ -76,6 +79,68 @@ describe('GenerationRequestFormComponent (HU85)', () => {
 
     expect(text()).toContain('Suma: 80 %');
     expect(Number.isNaN(fixture.componentInstance.value().typePercent.essay)).toBe(true);
+  });
+
+  describe('when the page loads a value into it (HU92 CA4, "Ajustar el pedido")', () => {
+    const loaded: GenerationFormValue = {
+      totalQuestions: 5,
+      typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+      difficultyPercent: { easy: 20, medium: 50, hard: 30 },
+      documents: [
+        { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas, sin código.',
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('value', loaded);
+      fixture.detectChanges();
+    });
+
+    const valueOf = (label: string): string => inputLabelled(label).value();
+
+    it('shows every field with the loaded value', () => {
+      expect(valueOf('Preguntas a generar')).toBe('5');
+      expect(valueOf('Opción múltiple')).toBe('40');
+      expect(valueOf('Verdadero o falso')).toBe('30');
+      expect(valueOf('Una palabra')).toBe('10');
+      expect(valueOf('Desarrollo')).toBe('20');
+      expect(valueOf('Fácil')).toBe('20');
+      expect(valueOf('Media')).toBe('50');
+      expect(valueOf('Difícil')).toBe('30');
+      expect(valueOf('Tema de foco')).toBe('normalización');
+      const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+      expect(textarea.value()).toBe('Preguntas cortas, sin código.');
+      expect(text()).toContain('Suma: 100 %');
+    });
+
+    it('checks the loaded documents and shows their page ranges', () => {
+      const checkboxes = fixture.debugElement
+        .queryAll(By.directive(GenericCheckbox))
+        .map(element => element.componentInstance as GenericCheckbox);
+
+      expect(checkboxes.map(checkbox => checkbox.checked())).toEqual([true, true]);
+      expect(valueOf('Desde la página (Apuntes.pdf)')).toBe('2');
+      expect(valueOf('Hasta la página (Apuntes.pdf)')).toBe('3');
+      expect(valueOf('Desde la página (Guia.pdf)')).toBe('');
+      expect(valueOf('Hasta la página (Guia.pdf)')).toBe('');
+    });
+
+    it('keeps editing and showing the errors of the page on the loaded value', () => {
+      inputLabelled('Hasta la página (Apuntes.pdf)').value.set('7');
+      fixture.componentRef.setInput('errors', { totalQuestions: 'Pedí entre 1 y 30 preguntas.' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.value().documents[0]).toEqual({
+        documentId: 'doc-1',
+        pageFrom: 2,
+        pageTo: 7,
+      });
+      expect(inputLabelled('Preguntas a generar').error()).toBe('Pedí entre 1 y 30 preguntas.');
+    });
   });
 
   it('shows the error of each field it receives', () => {

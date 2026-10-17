@@ -3909,6 +3909,7 @@
         "instructions": "Instructions accept up to {{ max }} characters."
       },
       "failure": {
+        "adjust": "Use \"Adjust the request\" to fix it.",
         "insufficient": "The selected material was insufficient or already used for approved questions. Try more documents or pages.",
         "invalid": "The generator could not use this request. Check the split and material and create a new request.",
         "exhausted": "The generator could not finish after several attempts. Try again later.",
@@ -3948,6 +3949,15 @@
       "cohortsError": "We could not load your courses",
       "connectionHint": "Check your connection and try again.",
       "retry": "Retry",
+      "adjustRequest": "Adjust the request",
+      "adjust": {
+        "title": "Request loaded in the form",
+        "insufficient": "The material was not enough: add documents or pages, or ask for fewer questions.",
+        "invalid": "Something in the request is no longer valid: check the material and the instructions.",
+        "removedDocumentOne": "We removed 1 document that is no longer available.",
+        "removedDocuments": "We removed {{ count }} documents that are no longer available.",
+        "removedPages": "We removed the page range of \"{{ name }}\" because the document changed."
+      },
       "retryRequest": "Request again with the same settings",
       "cohortsEmpty": "You have no courses available for question generation",
       "cohortsHint": "The generator is available in courses where you are a full professor, with editing access.",

@@ -167,8 +167,11 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await settle();
   };
 
-  /** Opens the generator as the professor of one cohort with one document. */
-  const openGenerator = async (): Promise<void> => {
+  /** Opens the generator as the professor of one cohort, with its material and past requests. */
+  const openGenerator = async (
+    documents: unknown[] = [{ id: 'doc-1', name: 'Apuntes.pdf', page_count: 12 }],
+    pastRequests: unknown[] = [],
+  ): Promise<void> => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(GENERATOR_PAGE);
     await settle();
@@ -184,9 +187,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     });
     await settle();
     answerGet(`${API}/llm/v1/courses/${COHORT}/generation-material/documents`, {
-      items: [{ id: 'doc-1', name: 'Apuntes.pdf', page_count: 12 }],
+      items: documents,
     });
-    answerRequestList();
+    answerRequestList(pastRequests);
     await settle();
   };
 
@@ -267,6 +270,79 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       expect(text()).toContain(`¿Cuál es la pregunta número ${position}?`);
     }
     expect(text()).toContain('5 pendientes · 0 aprobadas · 0 descartadas');
+  });
+
+  it('Scenario 4 - a request without enough material is adjusted with one more document and sent as a new request that becomes ready', async () => {
+    const failed = {
+      ...wireRequest('FAILED'),
+      failure_code: 'INSUFFICIENT_MATERIAL',
+      parameters: {
+        type_percent: { multiple_choice: 100, true_false: 0, single_word: 0, essay: 0 },
+        difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+        documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }],
+        instructions: 'Preguntas cortas.',
+      },
+    };
+    const NEW_REQUEST = 'req-2';
+    await openGenerator(
+      [
+        { id: 'doc-1', name: 'Apuntes.pdf', page_count: 12 },
+        { id: 'doc-2', name: 'Guia.pdf', page_count: 4 },
+      ],
+      [failed],
+    );
+
+    // The professor opens the failed request: the page says what happened and offers to adjust it.
+    buttonByText('Ver estado').click();
+    await settle();
+    answerGet(REQUEST_URL, failed);
+    await settle();
+    answerRequestList([failed]);
+    expect(text()).toContain('Usá "Ajustar el pedido" para corregirlo.');
+    expect(() => buttonByText('Volver a pedir')).toThrow();
+
+    // Adjusting loads the request into the form and sends nothing.
+    buttonByText('Ajustar el pedido').click();
+    await settle();
+    expect(pending(GENERATION_REQUESTS, 'POST')).toHaveLength(0);
+    expect(inputOf('Preguntas a generar').value).toBe('5');
+    expect(text()).toContain('El material no alcanzó: sumá documentos o páginas');
+    expect(document.activeElement?.id).toBe('request-heading');
+
+    // The professor adds the second document and sends: E1 again, as a new request.
+    page().querySelectorAll<HTMLInputElement>('generic-checkbox input')[1]?.click();
+    await settle();
+    buttonByText('Generar preguntas').click();
+    await settle();
+    const [create] = http.match(
+      request => request.method === 'POST' && request.url === GENERATION_REQUESTS,
+    );
+    expect(create.request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(create.request.body).toEqual({
+      kind: 'THEORY',
+      total_questions: 5,
+      type_percent: { multiple_choice: 100, true_false: 0, single_word: 0, essay: 0 },
+      difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+      documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }, { document_id: 'doc-2' }],
+      instructions: 'Preguntas cortas.',
+    });
+    create.flush(
+      { ...wireRequest('PENDING'), id: NEW_REQUEST },
+      { status: 202, statusText: 'Accepted' },
+    );
+    await settle();
+
+    // The new request is followed until it is ready; the failed one stays in the history.
+    answerRequestList([{ ...wireRequest('PENDING'), id: NEW_REQUEST }, failed]);
+    answerGet(`${GENERATION_REQUESTS}/${NEW_REQUEST}`, {
+      ...wireRequest('READY'),
+      id: NEW_REQUEST,
+    });
+    await settle();
+    answerRequestList([{ ...wireRequest('READY'), id: NEW_REQUEST }, failed]);
+    expect(text()).toContain('Las preguntas están listas para revisar.');
+    expect(text()).toContain('Falló');
+    expect(text()).not.toContain('El material no alcanzó: sumá');
   });
 
   it('Scenario 2 - approving 3 and discarding 2 sends exactly 3 items to the bank', async () => {

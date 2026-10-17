@@ -226,16 +226,24 @@ export const toGenerationPayload = (value: GenerationFormValue): GenerationReque
 export const nextPollDelay = (elapsedMs: number): number =>
   elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
 
-/** Message for the professor when a request ends in `FAILED`, by `failure_code`. */
+/**
+ * Message for the professor when a request ends in `FAILED`, by `failure_code`.
+ * @param failureCode why the request failed, when the service said it
+ * @param canAdjust whether the page offers "Ajustar el pedido" for this request, so
+ *   the message can point to it (never to a button that is not there)
+ */
 export const failureMessage = (
   failureCode: string | undefined,
   t: TheoryTranslate = key => key,
+  canAdjust = false,
 ): string => {
+  const pointToAdjust = (message: string): string =>
+    canAdjust ? `${message} ${t('theoretical.generator.failure.adjust')}` : message;
   switch (failureCode) {
     case 'INSUFFICIENT_MATERIAL':
-      return t('theoretical.generator.failure.insufficient');
+      return pointToAdjust(t('theoretical.generator.failure.insufficient'));
     case 'INVALID_REQUEST':
-      return t('theoretical.generator.failure.invalid');
+      return pointToAdjust(t('theoretical.generator.failure.invalid'));
     case 'ATTEMPTS_EXHAUSTED':
       return t('theoretical.generator.failure.exhausted');
     default:
@@ -292,6 +300,85 @@ export const toRetryPayload = (
     payload.instructions = parameters.instructions;
   }
   return payload;
+};
+
+/** Why the professor adjusts a request: the hint shown next to the form depends on it. */
+export type AdjustmentReason = 'insufficient' | 'invalid';
+
+/**
+ * Why a failed request is adjusted instead of retried.
+ * @param failureCode why the request failed, when the service said it
+ * @returns the reason, or undefined when the failure is retried as it is
+ */
+export const adjustmentReasonOf = (
+  failureCode: string | undefined,
+): AdjustmentReason | undefined => {
+  if (isRetryableFailure(failureCode)) {
+    return undefined;
+  }
+  return failureCode === 'INSUFFICIENT_MATERIAL' ? 'insufficient' : 'invalid';
+};
+
+/** What the adjustment had to leave out of the request to fit the current material. */
+export interface AdjustmentRemovals {
+  /** Documents that are no longer in the course material. */
+  documents: number;
+  /** Names of the documents that stay but lost their page range, because it no longer fits. */
+  pageRanges: string[];
+}
+
+/** A failed request turned into a form the professor can correct. */
+export interface AdjustedRequest {
+  value: GenerationFormValue;
+  removals: AdjustmentRemovals;
+}
+
+/**
+ * Builds the form that "Ajustar el pedido" preloads from a failed request
+ * (HU92 CA4). What the course material no longer has cannot be sent again: a
+ * missing document is dropped, and a page range beyond the pages the document
+ * has now is dropped while the document stays. Nothing is sent from here: the
+ * professor corrects the form and submits it as a new request.
+ * @param request a request as E1, E2 or E3 return it
+ * @param material the documents the generator can read now for the cohort
+ * @returns the form and what was left out, or undefined when the service did not return the parameters
+ */
+export const toAdjustedForm = (
+  request: GenerationRequest,
+  material: GenerationMaterialDocument[],
+): AdjustedRequest | undefined => {
+  const { parameters } = request;
+  if (!parameters) {
+    return undefined;
+  }
+  const removals: AdjustmentRemovals = { documents: 0, pageRanges: [] };
+  const documents: GenerationFormDocument[] = [];
+  for (const { documentId, pageFrom, pageTo } of parameters.documents) {
+    const known = material.find(document => document.id === documentId);
+    if (!known) {
+      removals.documents++;
+      continue;
+    }
+    const fits = (page: number | undefined): boolean =>
+      page === undefined || page <= known.pageCount;
+    if (fits(pageFrom) && fits(pageTo)) {
+      documents.push({ documentId, pageFrom: pageFrom ?? null, pageTo: pageTo ?? null });
+    } else {
+      removals.pageRanges.push(known.name);
+      documents.push({ documentId, pageFrom: null, pageTo: null });
+    }
+  }
+  return {
+    value: {
+      totalQuestions: request.totalQuestions,
+      typePercent: { ...parameters.typePercent },
+      difficultyPercent: { ...parameters.difficultyPercent },
+      documents,
+      focusTopic: parameters.focusTopic ?? '',
+      instructions: parameters.instructions ?? '',
+    },
+    removals,
+  };
 };
 
 /**

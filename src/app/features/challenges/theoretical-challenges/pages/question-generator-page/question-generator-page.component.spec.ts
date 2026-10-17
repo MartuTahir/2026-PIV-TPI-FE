@@ -791,4 +791,351 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       },
     );
   });
+
+  describe('adjusting a failed request (HU92 CA4)', () => {
+    const ADJUST_LABEL = 'Ajustar el pedido';
+    const RETRY_LABEL = 'Volver a pedir con los mismos datos';
+    const INSUFFICIENT_HINT =
+      'El material no alcanzó: sumá documentos o páginas, o pedí menos preguntas.';
+    const INVALID_HINT = 'Algo del pedido ya no es válido: revisá el material y las indicaciones.';
+
+    /** doc-gone is not in the material of the cohort any more; doc-1 is. */
+    const PARAMS: GenerationRequestParameters = {
+      typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+      difficultyPercent: { easy: 20, medium: 50, hard: 30 },
+      documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-gone' }],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas, sin código.',
+    };
+
+    const failedRequest = (overrides: Partial<GenerationRequest> = {}): GenerationRequest =>
+      request({
+        status: 'FAILED',
+        failureCode: 'INSUFFICIENT_MATERIAL',
+        totalQuestions: 5,
+        parameters: PARAMS,
+        ...overrides,
+      });
+
+    const buttonByLabel = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+      label: string,
+    ): HTMLButtonElement | undefined =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.includes(label));
+
+    const openFailed = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+      failed: GenerationRequest = failedRequest(),
+    ): void => {
+      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+        .componentInstance as GenerationRequestListComponent;
+      list.followed.emit(failed);
+      followed.value.set(failed);
+      fixture.detectChanges();
+    };
+
+    /** Clicks "Ajustar el pedido" and lets the focus move, which happens after the render. */
+    const adjust = async (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+    ): Promise<void> => {
+      buttonByLabel(fixture, ADJUST_LABEL)?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    const heading = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#request-heading')!;
+
+    beforeEach(() => {
+      requests.value.set({ items: [failedRequest()] });
+    });
+
+    it('offers "Ajustar el pedido" and not the plain retry when the material was not enough', () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      expect(buttonByLabel(fixture, ADJUST_LABEL)).toBeDefined();
+      expect(buttonByLabel(fixture, RETRY_LABEL)).toBeUndefined();
+    });
+
+    it('offers "Ajustar el pedido" and not the plain retry when the request is no longer valid', () => {
+      const fixture = render();
+      openFailed(fixture, failedRequest({ failureCode: 'INVALID_REQUEST' }));
+
+      expect(buttonByLabel(fixture, ADJUST_LABEL)).toBeDefined();
+      expect(buttonByLabel(fixture, RETRY_LABEL)).toBeUndefined();
+    });
+
+    it('points the failure message to the button it offers', () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      const region = (fixture.nativeElement as HTMLElement).querySelector('#followed-status');
+      expect(region?.textContent).toContain('Usá "Ajustar el pedido" para corregirlo.');
+    });
+
+    it('does not offer to adjust a request that came without parameters, nor mention the button', () => {
+      const fixture = render();
+      openFailed(fixture, failedRequest({ parameters: undefined }));
+
+      expect(buttonByLabel(fixture, ADJUST_LABEL)).toBeUndefined();
+      expect(text(fixture)).not.toContain('Ajustar el pedido');
+    });
+
+    it('keeps the plain retry, and no adjustment, for a failure the same request may pass', () => {
+      const fixture = render();
+      openFailed(fixture, failedRequest({ failureCode: 'GENERATION_FAILED' }));
+
+      expect(buttonByLabel(fixture, RETRY_LABEL)).toBeDefined();
+      expect(buttonByLabel(fixture, ADJUST_LABEL)).toBeUndefined();
+    });
+
+    it('does not offer to adjust when the form is not on the page (no material to choose from)', () => {
+      material.value.set({ items: [] });
+      const fixture = render();
+      openFailed(fixture);
+
+      expect(buttonByLabel(fixture, ADJUST_LABEL)).toBeUndefined();
+    });
+
+    it('preloads the form with the parameters of the failed request, without the document that is gone', async () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      await adjust(fixture);
+
+      expect(form(fixture).value()).toEqual({
+        totalQuestions: 5,
+        typePercent: PARAMS.typePercent,
+        difficultyPercent: PARAMS.difficultyPercent,
+        documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
+        focusTopic: 'normalización',
+        instructions: 'Preguntas cortas, sin código.',
+      });
+      expect(createRequest).not.toHaveBeenCalled();
+    });
+
+    it('says how many documents it removed', async () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      await adjust(fixture);
+
+      expect(text(fixture)).toContain('Quitamos 1 documento que ya no está disponible.');
+    });
+
+    it('says which document lost its page range, by its title', async () => {
+      const fixture = render();
+      openFailed(
+        fixture,
+        failedRequest({
+          parameters: { ...PARAMS, documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 99 }] },
+        }),
+      );
+
+      await adjust(fixture);
+
+      expect(form(fixture).value().documents).toEqual([
+        { documentId: 'doc-1', pageFrom: null, pageTo: null },
+      ]);
+      expect(text(fixture)).toContain(
+        'Quitamos el rango de páginas de "Apuntes.pdf" porque el documento cambió.',
+      );
+      expect(text(fixture)).not.toContain('Quitamos 0');
+    });
+
+    it('does not announce removals when nothing had to be removed', async () => {
+      const fixture = render();
+      openFailed(
+        fixture,
+        failedRequest({ parameters: { ...PARAMS, documents: [{ documentId: 'doc-1' }] } }),
+      );
+
+      await adjust(fixture);
+
+      expect(text(fixture)).not.toContain('Quitamos');
+    });
+
+    it('moves the focus to the heading of the form', async () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      await adjust(fixture);
+
+      expect(document.activeElement).toBe(heading(fixture));
+      expect(heading(fixture).getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('describes the heading with the hint for the material that was not enough', async () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      await adjust(fixture);
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector(
+        `#${heading(fixture).getAttribute('aria-describedby')}`,
+      );
+      expect(notice?.textContent).toContain(INSUFFICIENT_HINT);
+      expect(notice?.textContent).not.toContain(INVALID_HINT);
+    });
+
+    it('describes the heading with the hint for a request that is no longer valid', async () => {
+      const fixture = render();
+      openFailed(fixture, failedRequest({ failureCode: 'INVALID_REQUEST' }));
+
+      await adjust(fixture);
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector(
+        `#${heading(fixture).getAttribute('aria-describedby')}`,
+      );
+      expect(notice?.textContent).toContain(INVALID_HINT);
+    });
+
+    it('announces the notice once: through the focus, not as a second live region', async () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      await adjust(fixture);
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector('#adjust-notice');
+      expect(notice?.querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    });
+
+    it('sends the adjusted form as a NEW request with a NEW key, and the old one stays failed', async () => {
+      createRequest
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      fillAndSubmit(fixture, validForm());
+      openFailed(fixture);
+
+      await adjust(fixture);
+      form(fixture).value.update(current => ({ ...current, totalQuestions: 3 }));
+      form(fixture).submitted.emit();
+      fixture.detectChanges();
+
+      expect(createRequest).toHaveBeenCalledTimes(2);
+      const [cohortId, payload, key] = createRequest.mock.calls[1] as [string, unknown, string];
+      expect(cohortId).toBe('c-1');
+      expect(payload).toEqual({
+        kind: 'THEORY',
+        totalQuestions: 3,
+        typePercent: PARAMS.typePercent,
+        difficultyPercent: PARAMS.difficultyPercent,
+        documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
+        focusTopic: 'normalización',
+        instructions: 'Preguntas cortas, sin código.',
+      });
+      expect(key).toMatch(/^[0-9a-f-]{36}$/);
+      expect(key).not.toBe(createRequest.mock.calls[0][2]);
+      requests.value.set({ items: [request({ id: 'req-2' }), failedRequest()] });
+      fixture.detectChanges();
+      const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+        .componentInstance as GenerationRequestListComponent;
+      expect(list.requests().map(item => [item.id, item.status])).toEqual([
+        ['req-2', 'PENDING'],
+        ['req-1', 'FAILED'],
+      ]);
+    });
+
+    it('still validates the adjusted form before sending it', async () => {
+      const fixture = render();
+      openFailed(fixture);
+
+      await adjust(fixture);
+      form(fixture).value.update(current => ({ ...current, documents: [] }));
+      form(fixture).submitted.emit();
+      fixture.detectChanges();
+
+      expect(createRequest).not.toHaveBeenCalled();
+      expect(text(fixture)).toContain('Elegí al menos un documento del material del curso.');
+    });
+
+    it('removes the notice once the adjusted request is sent', async () => {
+      createRequest.mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      openFailed(fixture);
+
+      await adjust(fixture);
+      form(fixture).submitted.emit();
+      fixture.detectChanges();
+
+      expect(text(fixture)).not.toContain(INSUFFICIENT_HINT);
+      expect(heading(fixture).hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    describe('when the service rejects the plain retry with 400', () => {
+      const rejected = (): HttpErrorResponse =>
+        new HttpErrorResponse({
+          status: 400,
+          error: {
+            error: 'validation_error',
+            violations: ['documents: el documento fue retirado'],
+          },
+        });
+
+      const openRejected = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): void => {
+        createRequest.mockReturnValueOnce(throwError(rejected));
+        openFailed(fixture, failedRequest({ failureCode: 'GENERATION_FAILED' }));
+        buttonByLabel(fixture, RETRY_LABEL)?.click();
+        fixture.detectChanges();
+      };
+
+      it('offers "Ajustar el pedido" inside the explanation', () => {
+        const fixture = render();
+        openRejected(fixture);
+
+        const alert = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]'),
+        ).find(candidate => candidate.textContent?.includes('tal cual'));
+        expect(alert).toBeDefined();
+        expect(alert?.textContent).toContain(ADJUST_LABEL);
+        expect(alert?.textContent).not.toContain('documento fue retirado');
+      });
+
+      it('preloads the form with the hint for a request that is no longer valid', async () => {
+        const fixture = render();
+        openRejected(fixture);
+
+        await adjust(fixture);
+
+        expect(form(fixture).value().documents).toEqual([
+          { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
+        ]);
+        const notice = (fixture.nativeElement as HTMLElement).querySelector('#adjust-notice');
+        expect(notice?.textContent).toContain(INVALID_HINT);
+        expect(document.activeElement).toBe(heading(fixture));
+      });
+
+      it('does not offer it before the service rejected anything', () => {
+        const fixture = render();
+        openFailed(fixture, failedRequest({ failureCode: 'GENERATION_FAILED' }));
+
+        expect(buttonByLabel(fixture, ADJUST_LABEL)).toBeUndefined();
+      });
+    });
+
+    it('never writes the instructions to the console or to browser storage', async () => {
+      const secret = 'INSTRUCCION-SECRETA';
+      const consoleSpies = (['debug', 'error', 'info', 'log', 'warn'] as const).map(method =>
+        vi.spyOn(console, method).mockImplementation(() => undefined),
+      );
+      createRequest.mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      openFailed(fixture, failedRequest({ parameters: { ...PARAMS, instructions: secret } }));
+
+      await adjust(fixture);
+      form(fixture).submitted.emit();
+      fixture.detectChanges();
+
+      expect(form(fixture).value().instructions).toBe(secret);
+      expect(createRequest.mock.calls[0][1]).toMatchObject({ instructions: secret });
+      expect(JSON.stringify(consoleSpies.map(spy => spy.mock.calls))).not.toContain(secret);
+      expect(JSON.stringify({ ...localStorage })).not.toContain(secret);
+      expect(JSON.stringify({ ...sessionStorage })).not.toContain(secret);
+      vi.restoreAllMocks();
+    });
+  });
 });
