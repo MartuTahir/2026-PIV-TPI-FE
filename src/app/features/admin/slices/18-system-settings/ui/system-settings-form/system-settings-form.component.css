@@ -22,19 +22,13 @@
   min-width: 0;
 }
 
-.group-title {
-  /* A legend ignores the fieldset padding: float puts it back in the grid flow. */
-  float: left;
-  width: 100%;
-  padding: 0;
-}
-
-/* The group hint explains the group; it sits below the title and never outweighs a label. */
-.group-hint {
-  margin: 0;
-  max-width: 65ch;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
+/* A heading and its help, side by side: the button is beside the heading, never inside it. */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .fields {

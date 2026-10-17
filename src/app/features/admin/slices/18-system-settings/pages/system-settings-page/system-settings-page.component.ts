@@ -28,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   SystemSettings,
   SystemSettingsService,
@@ -57,6 +58,7 @@ import {
   zoneOffset,
 } from '../../data-access/system-settings-form';
 import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
+import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   ReportLimitChange,
   SettingFieldChange,
@@ -117,6 +119,7 @@ export function saveErrorKey(error: unknown): string {
     GenericModal,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     OverlayFocusDirective,
     SystemSettingsFormComponent,
     TPipe,
@@ -137,6 +140,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** One placeholder per group of the form while the settings load. */
   protected readonly skeletonGroups = ['region', 'formats', 'reports'] as const;
+
+  /** Help of the screen, beside its heading; the groups' helps live in the form. */
+  protected readonly help = SYSTEM_SETTINGS_HELP_TOPICS;
 
   protected readonly isLoaded = this.settingsService.isLoaded;
   protected readonly hasLoadError = this.settingsService.hasLoadError;

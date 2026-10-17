@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import {
   MAX_PERIOD_DAYS,
@@ -27,6 +28,7 @@ import {
   SystemSettingsDraft,
   SystemSettingsErrors,
 } from '../../data-access/system-settings-form';
+import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
 /** A change to one of the select-backed settings. */
 export interface SettingFieldChange {
@@ -47,7 +49,15 @@ export interface ReportLimitChange {
 @Component({
   selector: 'app-system-settings-form',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericInput, GenericSelect, GenericTitle, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericSelect,
+    GenericTitle,
+    HelpHintComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './system-settings-form.component.html',
   styleUrl: './system-settings-form.component.css',
@@ -78,6 +88,8 @@ export class SystemSettingsFormComponent {
   readonly discard = output<void>();
 
   protected readonly maxDays = MAX_PERIOD_DAYS;
+  /** Help of the concepts of this screen (language, time zone, report period). */
+  protected readonly help = SYSTEM_SETTINGS_HELP_TOPICS;
 
   protected onSubmit(event: Event): void {
     event.preventDefault();

@@ -1,9 +1,13 @@
 <form class="settings-form" novalidate (submit)="onSubmit($event)">
-  <fieldset class="group">
-    <legend class="group-title">
-      <generic-title [level]="3">{{ 'admin.settings.groups.region' | t }}</generic-title>
-    </legend>
-    <p class="group-hint">{{ 'admin.settings.groups.regionHint' | t }}</p>
+  <!-- Each group is named by its heading and not by a legend: a help button inside the legend
+       would join the group's name ("… Ayuda: Idioma y región"). The button sits beside it. -->
+  <fieldset class="group" aria-labelledby="h-settings-region">
+    <div class="title-row">
+      <generic-title id="h-settings-region" [level]="3">
+        {{ 'admin.settings.groups.region' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.region" />
+    </div>
 
     <div class="fields">
       <generic-select
@@ -28,11 +32,13 @@
     </div>
   </fieldset>
 
-  <fieldset class="group">
-    <legend class="group-title">
-      <generic-title [level]="3">{{ 'admin.settings.groups.formats' | t }}</generic-title>
-    </legend>
-    <p class="group-hint">{{ 'admin.settings.groups.formatsHint' | t }}</p>
+  <fieldset class="group" aria-labelledby="h-settings-formats">
+    <div class="title-row">
+      <generic-title id="h-settings-formats" [level]="3">
+        {{ 'admin.settings.groups.formats' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.formats" />
+    </div>
 
     <div class="fields">
       <generic-select
@@ -57,13 +63,13 @@
     </div>
   </fieldset>
 
-  <fieldset class="group">
-    <legend class="group-title">
-      <generic-title [level]="3">{{ 'admin.settings.groups.reports' | t }}</generic-title>
-    </legend>
-    <p class="group-hint">
-      {{ 'admin.settings.groups.reportsHint' | t: { max: maxDays } }}
-    </p>
+  <fieldset class="group" aria-labelledby="h-settings-reports">
+    <div class="title-row">
+      <generic-title id="h-settings-reports" [level]="3">
+        {{ 'admin.settings.groups.reports' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.reportPeriod" />
+    </div>
 
     <!-- An error takes the place of its field's hint, so a field never grows when it shows one. -->
     <div class="fields fields-days">

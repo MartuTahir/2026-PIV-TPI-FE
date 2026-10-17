@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../../../core/auth/auth.service';
 import {
   SystemSetting,
   SystemSettingsService,
@@ -34,6 +36,8 @@ describe('SystemSettingsPageComponent', () => {
       imports: [SystemSettingsPageComponent],
       providers: [
         provideRouter([]),
+        // The help reads the role to decide who sees it; this screen is for administrators.
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'admin' }) } },
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
@@ -278,6 +282,44 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(selects()[2].value).toBe('yyyy-MM-dd HH:mm');
+  });
+
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        element.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('explains the screen and each group of settings, one help per heading', () => {
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
+        'Ayuda: Configuración del sistema',
+        'Ayuda: Idioma y región',
+        'Ayuda: Formatos',
+        'Ayuda: Período de los reportes',
+      ]);
+    });
+
+    it('keeps each help beside its heading, out of headings, labels and group names', () => {
+      for (const button of triggers()) {
+        expect(button.closest('h1, h2, h3, legend, label')).toBeNull();
+      }
+      const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
+      expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
+        'h-settings-region',
+        'h-settings-formats',
+        'h-settings-reports',
+      ]);
+      for (const group of groups) {
+        const heading = element.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+        expect(group.querySelector('legend')).toBeNull();
+        expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+      }
+    });
+
+    it('drops the descriptions under the headings: the helps carry them now', () => {
+      expect(element.querySelector('.page-subtitle, .group-hint')).toBeNull();
+      expect(element.textContent).not.toContain('Los cambios se aplican apenas los guardás');
+    });
   });
 
   it('maps each failed save to the message the admin can act on', () => {
