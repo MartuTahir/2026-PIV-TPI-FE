@@ -9,7 +9,12 @@ import { HttpGenericService, RequestOptions } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GradingProfilesWire } from './auto-grading.models';
-import { AutoGradingStore, SANDBOX_API_PATH, gradingProfilesEndpoint } from './auto-grading.store';
+import {
+  AutoGradingStore,
+  SANDBOX_API_PATH,
+  gradingProfilesEndpoint,
+  validOptions,
+} from './auto-grading.store';
 
 class FakeHttpGenericService {
   lastEndpoint?: string;
@@ -98,7 +103,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.timeoutOptions()).toEqual([]);
     expect(store.memoryOptions()).toEqual([]);
     expect(store.imageOfSelectedProfile()).toBeNull();
-    expect(store.limitsAreValid()).toBe(false);
   });
 
   it('1. happy load: loads profiles and picks the first profile with its defaults', () => {
@@ -121,7 +125,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     );
     expect(store.timeoutOptions()).toEqual([30, 60, 120]);
     expect(store.memoryOptions()).toEqual([256, 512, 1024]);
-    expect(store.limitsAreValid()).toBe(true);
   });
 
   it('2. empty list: leaves profilesStatus as loaded and selectedProfileId null', () => {
@@ -138,7 +141,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.timeoutOptions()).toEqual([]);
     expect(store.memoryOptions()).toEqual([]);
     expect(store.imageOfSelectedProfile()).toBeNull();
-    expect(store.limitsAreValid()).toBe(false);
   });
 
   it('3. HTTP error: sets profilesStatus to error and preserves previously loaded state', () => {
@@ -168,7 +170,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfileId()).toBe('python3-pytest');
     expect(store.timeoutSec()).toBe(30); // python3-pytest default
     expect(store.memoryMb()).toBe(256); // python3-pytest default
-    expect(store.limitsAreValid()).toBe(true);
   });
 
   it('5. selectProfile with limits valid for both profiles: keeps them', () => {
@@ -189,7 +190,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfileId()).toBe('python3-pytest');
     expect(store.timeoutSec()).toBe(60); // kept!
     expect(store.memoryMb()).toBe(512); // kept!
-    expect(store.limitsAreValid()).toBe(true);
   });
 
   it('6. setTimeoutSec and setMemoryMb ignore values that are not options', () => {
@@ -264,7 +264,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfile()).toBeNull();
     expect(store.timeoutOptions()).toEqual([]);
     expect(store.memoryOptions()).toEqual([]);
-    expect(store.limitsAreValid()).toBe(false);
   });
 
   it('10. selectProfile with unknown id is ignored', () => {
@@ -420,6 +419,14 @@ describe('AutoGradingStore (without TestBed)', () => {
       expect(store.selectedProfileId()).toBe('second-runner');
       expect(store.timeoutSec()).toBe(30);
       expect(store.memoryMb()).toBe(256);
+    });
+  });
+
+  describe('validOptions helper (point 4)', () => {
+    it('filters out options that exceed max value', () => {
+      expect(validOptions([10, 30, 60, 120], 60)).toEqual([10, 30, 60]);
+      expect(validOptions([256, 512, 1024], 512)).toEqual([256, 512]);
+      expect(validOptions([], 100)).toEqual([]);
     });
   });
 });

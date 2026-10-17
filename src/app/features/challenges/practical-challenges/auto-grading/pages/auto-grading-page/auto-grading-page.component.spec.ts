@@ -35,7 +35,6 @@ describe('AutoGradingPageComponent', () => {
   const memoryMbSignal = signal<number | null>(null);
   const timeoutOptionsSignal = signal<number[]>([]);
   const memoryOptionsSignal = signal<number[]>([]);
-  const limitsAreValidSignal = signal<boolean>(true);
 
   const loadProfilesMock = vi.fn();
   const selectProfileMock = vi.fn();
@@ -52,7 +51,6 @@ describe('AutoGradingPageComponent', () => {
     memoryMb: memoryMbSignal,
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
-    limitsAreValid: limitsAreValidSignal,
     loadProfiles: loadProfilesMock,
     selectProfile: selectProfileMock,
     setTimeoutSec: setTimeoutSecMock,
@@ -70,7 +68,6 @@ describe('AutoGradingPageComponent', () => {
     memoryMbSignal.set(null);
     timeoutOptionsSignal.set([]);
     memoryOptionsSignal.set([]);
-    limitsAreValidSignal.set(true);
 
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],

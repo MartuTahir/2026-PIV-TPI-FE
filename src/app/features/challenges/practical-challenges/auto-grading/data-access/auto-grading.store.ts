@@ -49,6 +49,17 @@ export const initialAutoGradingState: AutoGradingState = {
 };
 
 /**
+ * Filters numeric options up to a maximum upper bound.
+ *
+ * @param options list of option values
+ * @param max maximum allowable value
+ * @returns filtered options that do not exceed max
+ */
+export function validOptions(options: readonly number[], max: number): number[] {
+  return options.filter(option => option <= max);
+}
+
+/**
  * NgRx SignalStore governing the state of the auto-grading profile-and-limits form.
  */
 export const AutoGradingStore = signalStore(
@@ -64,9 +75,7 @@ export const AutoGradingStore = signalStore(
       if (!profile) {
         return [];
       }
-      return profile.limits.timeoutOptionsSec.filter(
-        option => option <= profile.limits.maxTimeoutSec,
-      );
+      return validOptions(profile.limits.timeoutOptionsSec, profile.limits.maxTimeoutSec);
     });
 
     const memoryOptions = computed(() => {
@@ -74,26 +83,16 @@ export const AutoGradingStore = signalStore(
       if (!profile) {
         return [];
       }
-      return profile.limits.memoryOptionsMb.filter(option => option <= profile.limits.maxMemoryMb);
+      return validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
     });
 
     const imageOfSelectedProfile = computed(() => selectedProfile()?.image ?? null);
-
-    const limitsAreValid = computed(() => {
-      const timeout = store.timeoutSec();
-      const memory = store.memoryMb();
-      if (timeout === null || memory === null) {
-        return false;
-      }
-      return timeoutOptions().includes(timeout) && memoryOptions().includes(memory);
-    });
 
     return {
       selectedProfile,
       timeoutOptions,
       memoryOptions,
       imageOfSelectedProfile,
-      limitsAreValid,
     };
   }),
   withMethods((store, httpService = inject(HttpGenericService)) => {
@@ -132,11 +131,13 @@ export const AutoGradingStore = signalStore(
                 : null;
 
               if (existingSelectedProfile) {
-                const validTimeouts = existingSelectedProfile.limits.timeoutOptionsSec.filter(
-                  option => option <= existingSelectedProfile.limits.maxTimeoutSec,
+                const validTimeouts = validOptions(
+                  existingSelectedProfile.limits.timeoutOptionsSec,
+                  existingSelectedProfile.limits.maxTimeoutSec,
                 );
-                const validMemories = existingSelectedProfile.limits.memoryOptionsMb.filter(
-                  option => option <= existingSelectedProfile.limits.maxMemoryMb,
+                const validMemories = validOptions(
+                  existingSelectedProfile.limits.memoryOptionsMb,
+                  existingSelectedProfile.limits.maxMemoryMb,
                 );
 
                 const currentTimeout = store.timeoutSec();
@@ -164,11 +165,13 @@ export const AutoGradingStore = signalStore(
                 });
               } else {
                 const firstProfile = profiles[0];
-                const validTimeouts = firstProfile.limits.timeoutOptionsSec.filter(
-                  option => option <= firstProfile.limits.maxTimeoutSec,
+                const validTimeouts = validOptions(
+                  firstProfile.limits.timeoutOptionsSec,
+                  firstProfile.limits.maxTimeoutSec,
                 );
-                const validMemories = firstProfile.limits.memoryOptionsMb.filter(
-                  option => option <= firstProfile.limits.maxMemoryMb,
+                const validMemories = validOptions(
+                  firstProfile.limits.memoryOptionsMb,
+                  firstProfile.limits.maxMemoryMb,
                 );
                 const timeoutSec = validTimeouts.includes(firstProfile.limits.defaultTimeoutSec)
                   ? firstProfile.limits.defaultTimeoutSec
@@ -198,11 +201,13 @@ export const AutoGradingStore = signalStore(
           return;
         }
 
-        const validTimeoutOptions = targetProfile.limits.timeoutOptionsSec.filter(
-          option => option <= targetProfile.limits.maxTimeoutSec,
+        const validTimeoutOptions = validOptions(
+          targetProfile.limits.timeoutOptionsSec,
+          targetProfile.limits.maxTimeoutSec,
         );
-        const validMemoryOptions = targetProfile.limits.memoryOptionsMb.filter(
-          option => option <= targetProfile.limits.maxMemoryMb,
+        const validMemoryOptions = validOptions(
+          targetProfile.limits.memoryOptionsMb,
+          targetProfile.limits.maxMemoryMb,
         );
 
         const currentTimeout = store.timeoutSec();
