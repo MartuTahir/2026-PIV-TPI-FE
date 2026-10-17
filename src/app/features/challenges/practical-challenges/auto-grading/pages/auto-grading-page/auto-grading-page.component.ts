@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  effect,
+  inject,
+  input,
+} from '@angular/core';
 
 import { GenericButton, GenericEmptyState, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
 
@@ -28,11 +35,30 @@ import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/exe
   templateUrl: './auto-grading-page.component.html',
   styleUrl: './auto-grading-page.component.css',
 })
-export class AutoGradingPageComponent implements OnInit, LeaveConfirmable {
+export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
 
-  ngOnInit(): void {
-    this.store.loadProfiles();
+  readonly challengeId = input<string | null>(null);
+
+  constructor() {
+    let previousId: string | null | undefined = undefined;
+
+    effect(() => {
+      const currentId = this.challengeId();
+      if (previousId === undefined) {
+        previousId = currentId;
+        this.store.reset();
+        this.store.loadProfiles();
+      } else if (currentId !== previousId) {
+        previousId = currentId;
+        this.store.reset();
+        this.store.loadProfiles();
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.store.reset();
   }
 
   /**

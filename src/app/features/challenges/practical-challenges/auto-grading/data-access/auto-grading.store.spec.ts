@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { Injector } from '@angular/core';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -276,5 +276,39 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfileId()).toBe('java21-junit');
     expect(store.timeoutSec()).toBe(120);
     expect(store.memoryMb()).toBe(1024);
+  });
+
+  describe('challenge A then challenge B (point 1)', () => {
+    it('B opens with the first profile and its defaults, not the profile and limits chosen on A', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      // Challenge A: the user picks the second profile and a custom limit.
+      store.selectProfile('python3-pytest');
+      store.setTimeoutSec(60);
+      store.setMemoryMb(512);
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+
+      // Challenge B: the page resets the store and loads again.
+      store.reset();
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('drops a response from challenge A that arrives after reset()', () => {
+      const pending = new Subject<unknown>();
+      fakeHttp.setResponse(pending.asObservable());
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loading');
+
+      store.reset();
+      pending.next(SAMPLE_WIRE_PAYLOAD);
+
+      expect(store.profilesStatus()).toBe('idle');
+      expect(store.profiles()).toEqual([]);
+      expect(store.selectedProfileId()).toBeNull();
+    });
   });
 });

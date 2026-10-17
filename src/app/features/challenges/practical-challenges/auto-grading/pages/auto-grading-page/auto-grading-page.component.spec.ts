@@ -41,6 +41,7 @@ describe('AutoGradingPageComponent', () => {
   const selectProfileMock = vi.fn();
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
+  const resetMock = vi.fn();
 
   const storeMock = {
     profiles: profilesSignal,
@@ -56,6 +57,7 @@ describe('AutoGradingPageComponent', () => {
     selectProfile: selectProfileMock,
     setTimeoutSec: setTimeoutSecMock,
     setMemoryMb: setMemoryMbMock,
+    reset: resetMock,
   };
 
   beforeEach(() => {
@@ -167,5 +169,57 @@ describe('AutoGradingPageComponent', () => {
 
     const formEl = host.querySelector('app-execution-limits-form');
     expect(formEl).not.toBeNull();
+  });
+
+  describe('challenge scope (point 1)', () => {
+    it('resets the store before loading when the page is created', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+
+      expect(resetMock).toHaveBeenCalledTimes(1);
+      expect(loadProfilesMock).toHaveBeenCalledTimes(1);
+      expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
+        loadProfilesMock.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('resets and reloads when the challenge id changes (A then B)', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+      resetMock.mockClear();
+      loadProfilesMock.mockClear();
+
+      fixture.componentRef.setInput('challengeId', 'challenge-b');
+      fixture.detectChanges();
+
+      expect(resetMock).toHaveBeenCalledTimes(1);
+      expect(loadProfilesMock).toHaveBeenCalledTimes(1);
+      expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
+        loadProfilesMock.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('does not reload when the same challenge id is set again', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+      resetMock.mockClear();
+      loadProfilesMock.mockClear();
+
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+
+      expect(resetMock).not.toHaveBeenCalled();
+      expect(loadProfilesMock).not.toHaveBeenCalled();
+    });
+
+    it('resets the store when the page is destroyed', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+      resetMock.mockClear();
+
+      fixture.destroy();
+
+      expect(resetMock).toHaveBeenCalledTimes(1);
+    });
   });
 });
