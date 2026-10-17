@@ -38,6 +38,12 @@ export interface SystemSetting {
   version: number;
 }
 
+/** One setting with its value typed by its key, as `PUT /system-settings/{key}` answers it. */
+export interface TypedSystemSetting<K extends SystemSettingKey> extends SystemSetting {
+  key: K;
+  value: SystemSettingValueMap[K];
+}
+
 /** The settings already typed, one field per key. */
 export interface SystemSettings {
   language: SystemLanguage;
@@ -73,6 +79,27 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
 const isNonBlankString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
 
+/** An IANA time zone `Intl` accepts; any other one makes the date formatters throw. */
+const isTimeZone = (value: unknown): value is string => {
+  if (!isNonBlankString(value)) return false;
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** A locale tag `Intl` supports; a malformed one makes the number formatters throw. */
+const isNumberLocale = (value: unknown): value is string => {
+  if (!isNonBlankString(value)) return false;
+  try {
+    return Intl.NumberFormat.supportedLocalesOf([value]).length > 0;
+  } catch {
+    return false;
+  }
+};
+
 const isLanguage = (value: unknown): value is SystemLanguage => value === 'es' || value === 'en';
 
 const isPositiveInteger = (value: unknown): value is number =>
@@ -95,7 +122,11 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
  * so one bad value never hides the others.
  */
 export function toSystemSettings(entries: readonly SystemSetting[] | undefined): SystemSettings {
-  const byKey = new Map((entries ?? []).map(entry => [entry.key, entry.value]));
+  // A body that is not a list (e.g. wrapped in an object) counts as nothing arrived.
+  const list: readonly SystemSetting[] = Array.isArray(entries)
+    ? (entries as readonly SystemSetting[])
+    : [];
+  const byKey = new Map(list.map(entry => [entry.key, entry.value]));
   const pick = <T>(
     key: SystemSettingKey,
     isValid: (value: unknown) => value is T,
@@ -107,11 +138,7 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
 
   return {
     language: pick(SYSTEM_SETTING_KEYS.language, isLanguage, DEFAULT_SYSTEM_SETTINGS.language),
-    timeZone: pick(
-      SYSTEM_SETTING_KEYS.timeZone,
-      isNonBlankString,
-      DEFAULT_SYSTEM_SETTINGS.timeZone,
-    ),
+    timeZone: pick(SYSTEM_SETTING_KEYS.timeZone, isTimeZone, DEFAULT_SYSTEM_SETTINGS.timeZone),
     dateTimeFormat: pick(
       SYSTEM_SETTING_KEYS.dateTimeFormat,
       isNonBlankString,
@@ -119,7 +146,7 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
     ),
     numberLocale: pick(
       SYSTEM_SETTING_KEYS.numberLocale,
-      isNonBlankString,
+      isNumberLocale,
       DEFAULT_SYSTEM_SETTINGS.numberLocale,
     ),
     reportLimits: pick(
