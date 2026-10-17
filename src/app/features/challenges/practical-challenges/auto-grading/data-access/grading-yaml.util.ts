@@ -30,18 +30,48 @@ function toInteger(value: number): number {
   return Math.round(value);
 }
 
-export function readGradingExecution(text: string | null): GradingExecutionConfig {
-  if (text === null || text.trim() === '') {
-    return { profile: null, timeoutSec: null, memoryMb: null };
-  }
+export function defaultDocument(change: PatchGradingExecutionChange): {
+  schemaVersion: number;
+  profile: string;
+  limits: {
+    timeoutSec: number;
+    memoryMb: number;
+  };
+} {
+  return {
+    schemaVersion: 1,
+    profile: change.profile,
+    limits: {
+      timeoutSec: toInteger(change.timeoutSec),
+      memoryMb: toInteger(change.memoryMb),
+    },
+  };
+}
 
+export function parseOrThrow(text: string): Document {
   const doc = parseDocument(text);
   if (doc.errors.length > 0) {
     throw new GradingYamlParseError(
       doc.errors.map(error => error.message).join('; ') || 'Invalid YAML document',
     );
   }
+  if (doc.contents !== null && !isMap(doc.contents)) {
+    throw new GradingYamlParseError('Expected root YAML mapping');
+  }
+  return doc;
+}
 
+function toYamlString(doc: Document): string {
+  const output = doc.toString();
+  return output.endsWith('\n') ? output : `${output}\n`;
+}
+
+export function readGradingExecution(text: string | null): GradingExecutionConfig {
+  if (text === null || text.trim() === '') {
+    return { profile: null, timeoutSec: null, memoryMb: null };
+  }
+
+  const doc = parseOrThrow(text);
   if (doc.contents === null) {
     return { profile: null, timeoutSec: null, memoryMb: null };
   }
@@ -73,36 +103,15 @@ export function patchGradingExecution(
   const memoryMb = toInteger(change.memoryMb);
 
   if (text === null || text.trim() === '') {
-    const doc = new Document({
-      schemaVersion: 1,
-      profile: change.profile,
-      limits: {
-        timeoutSec,
-        memoryMb,
-      },
-    });
-    const output = doc.toString();
-    return output.endsWith('\n') ? output : `${output}\n`;
+    const doc = new Document(defaultDocument(change));
+    return toYamlString(doc);
   }
 
-  const doc: Document = parseDocument(text);
-  if (doc.errors.length > 0) {
-    throw new GradingYamlParseError(
-      doc.errors.map(error => error.message).join('; ') || 'Invalid YAML document',
-    );
-  }
+  const doc: Document = parseOrThrow(text);
 
   if (doc.contents === null) {
-    doc.contents = doc.createNode({
-      schemaVersion: 1,
-      profile: change.profile,
-      limits: {
-        timeoutSec,
-        memoryMb,
-      },
-    });
-    const output = doc.toString();
-    return output.endsWith('\n') ? output : `${output}\n`;
+    doc.contents = doc.createNode(defaultDocument(change));
+    return toYamlString(doc);
   }
 
   if (!isMap(doc.contents)) {
@@ -149,6 +158,5 @@ export function patchGradingExecution(
     }
   }
 
-  const output = doc.toString();
-  return output.endsWith('\n') ? output : `${output}\n`;
+  return toYamlString(doc);
 }
