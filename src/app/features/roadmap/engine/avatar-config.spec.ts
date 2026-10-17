@@ -36,6 +36,12 @@ describe('sanitizeConfigModular', () => {
     expect(c.headItem).toBe('star_orbit');
     expect(c.starOrbitColor).toBe('blue');
   });
+
+  it('sanitizes obsolete pets to none', () => {
+    for (const obsolete of ['frog', 'dragonfly', 'salamander', 'dog', 'bull']) {
+      expect(sanitizeConfigModular({ pet: obsolete }).pet).toBe('none');
+    }
+  });
 });
 
 describe('readConfigModular', () => {

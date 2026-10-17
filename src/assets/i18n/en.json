@@ -7193,43 +7193,43 @@
           "pet": "Pet / Companion"
         },
         "torso": {
-          "hooded": "Hooded torso",
-          "knight": "Top A (Knight)",
-          "barbarian": "Top B (Barbarian)",
-          "mage": "Top C (Mage)",
-          "ranger": "Top D (Ranger)",
-          "rogue": "Top E (Rogue)",
-          "skeletonWarrior": "Top F (Skeleton Warrior)",
-          "skeletonMage": "Top G (Skeleton Mage)",
-          "skeletonRogue": "Top H (Skeleton Rogue)",
-          "skeletonMinion": "Top I (Skeleton Minion)",
-          "mannequin": "Top J (Mannequin)"
+          "hooded": "Hooded",
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "pants": {
-          "hooded": "Hooded pants",
-          "knight": "Pants A (Knight)",
-          "barbarian": "Pants B (Barbarian)",
-          "mage": "Pants C (Mage)",
-          "ranger": "Pants D (Ranger)",
-          "rogue": "Pants E (Rogue)",
-          "skeletonWarrior": "Pants F (Skeleton Warrior)",
-          "skeletonMage": "Pants G (Skeleton Mage)",
-          "skeletonRogue": "Pants H (Skeleton Rogue)",
-          "skeletonMinion": "Pants I (Skeleton Minion)",
-          "mannequin": "Pants J (Mannequin)"
+          "hooded": "Hooded",
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "shoes": {
           "sneakers": "Urban sneakers",
-          "knight": "Shoes A (Knight)",
-          "barbarian": "Shoes B (Barbarian)",
-          "mage": "Shoes C (Mage)",
-          "ranger": "Shoes D (Ranger)",
-          "rogue": "Shoes E (Rogue)",
-          "skeletonWarrior": "Shoes F (Skeleton Warrior)",
-          "skeletonMage": "Shoes G (Skeleton Mage)",
-          "skeletonRogue": "Shoes H (Skeleton Rogue)",
-          "skeletonMinion": "Shoes I (Skeleton Minion)",
-          "mannequin": "Shoes J (Mannequin)"
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "hair": {
           "default": "Original / Default",
@@ -7351,28 +7351,28 @@
           "variantB": "Blue (variant B)"
         },
         "archetype": {
-          "knight": "Archetype A (Knight)",
-          "barbarian": "Archetype B (Barbarian)",
-          "mage": "Archetype C (Mage)",
-          "ranger": "Archetype D (Ranger)",
-          "rogue": "Archetype E (Rogue)",
-          "skeletonWarrior": "Archetype F (Skeleton Warrior)",
-          "skeletonMage": "Archetype G (Skeleton Mage)",
-          "skeletonRogue": "Archetype H (Skeleton Rogue)",
-          "skeletonMinion": "Archetype I (Skeleton Minion)",
-          "mannequin": "Archetype J (Mannequin)"
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         },
         "head": {
-          "knight": "Head A (Knight)",
-          "barbarian": "Head B (Barbarian)",
-          "mage": "Head C (Mage)",
-          "ranger": "Head D (Ranger)",
-          "rogue": "Head E (Rogue)",
-          "skeletonWarrior": "Head F (Skeleton Warrior)",
-          "skeletonMage": "Head G (Skeleton Mage)",
-          "skeletonRogue": "Head H (Skeleton Rogue)",
-          "skeletonMinion": "Head I (Skeleton Minion)",
-          "mannequin": "Head J (Mannequin)"
+          "knight": "Knight",
+          "barbarian": "Barbarian",
+          "mage": "Mage",
+          "ranger": "Ranger",
+          "rogue": "Rogue",
+          "skeletonWarrior": "Skeleton Warrior",
+          "skeletonMage": "Skeleton Mage",
+          "skeletonRogue": "Skeleton Rogue",
+          "skeletonMinion": "Skeleton Minion",
+          "mannequin": "Mannequin"
         }
       },
       "backToCourse": "Back to course",
@@ -8257,14 +8257,14 @@
       "Skeleton_Minion": "Skeleton Minion",
       "Mannequin": "Mannequin"
     },
-    "archetype": "Archetype {{ letter }} ({{ class }})",
-    "head": "Head {{ letter }} ({{ class }})",
-    "torso": "Upper Body {{ letter }} ({{ class }})",
-    "pants": "Pants {{ letter }} ({{ class }})",
-    "shoes": "Shoes {{ letter }} ({{ class }})",
+    "archetype": "{{ class }}",
+    "head": "{{ class }}",
+    "torso": "{{ class }}",
+    "pants": "{{ class }}",
+    "shoes": "{{ class }}",
     "opt": {
       "PANTS_OPTIONS": {
-        "Rogue_Hooded": "Hooded Pants"
+        "Rogue_Hooded": "Hooded"
       },
       "HAIR_OPTIONS": {
         "default": "👤 Original / Default",
@@ -8320,15 +8320,26 @@
       },
       "PET_OPTIONS": {
         "none": "🚫 None",
-        "drone": "🛸 Drone",
+        "ovni": "🛸 UFO",
+        "drone": "🤖 Drone",
         "owl": "🦉 Owl",
         "bat": "🦇 Bat",
         "ghost": "👻 Ghost",
+        "demon": "😈 Imp",
+        "alpaking": "🦙 Flying alien",
+        "dragon": "🐉 Dragon",
         "chicken": "🐔 Chicken",
-        "dog": "🐶 Puppy",
-        "dragonfly": "🪰 Dragonfly",
-        "frog": "🐸 Frog",
-        "salamander": "🦎 Salamander"
+        "fox": "🦊 Fox",
+        "robot": "🤖 Robot",
+        "alien": "👽 Alien",
+        "cactoro": "🌵 Cactoro",
+        "demon_walk": "👹 Walking demon",
+        "ninja": "🥷 Ninja",
+        "penguin": "🐧 Penguin",
+        "robot_v2": "🦾 Robot V2",
+        "snowman": "⛄ Snowman",
+        "yeti": "❄️ Yeti",
+        "zombie": "🧟 Zombie"
       },
       "HAND_BASE": {
         "none": "🚫 None",
@@ -8359,7 +8370,7 @@
         "puzzlecube_complete_gltf": "🧩 Rubik Cube"
       },
       "WITH_HOOD": {
-        "Rogue_Hooded": "Hooded Torso"
+        "Rogue_Hooded": "Hooded"
       }
     },
     "color": {
