@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { readConfigModular, MODULAR_CONFIG_KEY, sanitizeConfigModular } from './avatar-config';
 
