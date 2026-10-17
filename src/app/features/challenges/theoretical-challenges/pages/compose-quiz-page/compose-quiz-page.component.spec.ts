@@ -4,12 +4,11 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
-import { EMPTY, of, Subject, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
-import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -65,7 +64,6 @@ const savedDetail: TheoryItem = {
 class QuizListStubComponent {}
 
 describe('ComposeQuizPageComponent', () => {
-  let arcadeEnabled = false;
   let fixture: ComponentFixture<ComposeQuizPageComponent>;
   let page: ComposeQuizPageComponent;
   let element: HTMLElement;
@@ -94,7 +92,6 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideSpanishI18n(),
-        { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: ContentCatalogService, useValue: { compose, reload } },
         { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
       ],
@@ -209,13 +206,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).toHaveBeenCalled();
     });
 
-    it('hides the presentation and the arcade help while the arcade is off', async () => {
+    it('always composes in the classic view: the student picks the view (HU97)', async () => {
       await start();
       page.addItem(firstQuestion);
-      page.onPresentationChange('ARCADE');
       page.save();
 
-      expect(element.querySelector('app-arcade-help')).toBeNull();
+      expect(element.querySelector('app-presentation-mode-picker')).toBeNull();
       expect(compose).toHaveBeenCalledWith(
         challengeId,
         [{ itemVersionId: 10, order: 1, points: 100 }],
@@ -1002,41 +998,13 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.selected()).toEqual([]);
       expect(page.navigation()).toBe('FREE');
-      expect(page.presentationMode()).toBe('CLASSIC');
       expect(page.openDetails().size).toBe(0);
       expect(page.bankOpen()).toBe(false);
     });
   });
 
-  describe('arcade mode and navigation (HU74)', () => {
-    beforeAll(() => (arcadeEnabled = true));
-    afterAll(() => (arcadeEnabled = false));
-    const openAnswer: TheoryItemSummary = {
-      ...firstQuestion,
-      itemId: 3,
-      itemVersionId: 30,
-      statement: 'Explicá por qué TCP es confiable',
-      type: 'OPEN_ANSWER',
-    };
-
-    it('composes in the arcade mode the professor picked (HU74 CA1)', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.onPresentationChange('ARCADE');
-
-      page.save();
-
-      expect(compose).toHaveBeenCalledWith(
-        challengeId,
-        [{ itemVersionId: 10, order: 1, points: 100 }],
-
-        'ARCADE',
-        'FREE',
-        'WALKWAY',
-      );
-    });
-
-    it('composes forward only when the professor picks it, in the classic mode too', async () => {
+  describe('navigation (HU74)', () => {
+    it('composes forward only when the professor picks it', async () => {
       await start();
       page.addItem(firstQuestion);
 
@@ -1051,77 +1019,6 @@ describe('ComposeQuizPageComponent', () => {
         'FORWARD_ONLY',
         'WALKWAY',
       );
-    });
-
-    it('shows the world notice only in the arcade mode, without a level selector', async () => {
-      await start();
-      expect(element.textContent).not.toContain('El escenario lo pone el mundo del roadmap');
-
-      page.onPresentationChange('ARCADE');
-      fixture.detectChanges();
-
-      expect(element.textContent).toContain('El escenario lo pone el mundo del roadmap');
-      expect(element.textContent).not.toContain('Forma del nivel');
-      expect(element.querySelectorAll('.settings generic-select').length).toBe(1);
-      expect(element.querySelector('.page-footer .navigation-field')).not.toBeNull();
-    });
-
-    it('marks the arcade option with the pixel alien and always sends the walkway', async () => {
-      await start();
-
-      expect(page.presentationOptions().map(option => option.label)).toEqual([
-        'Clásico',
-        '👾 Arcade',
-      ]);
-      expect(page.levelKind()).toBe('WALKWAY');
-    });
-
-    it('warns in the arcade mode that an open answer is corrected by hand (HU13, HU74)', async () => {
-      await start();
-      page.addItem(openAnswer);
-      fixture.detectChanges();
-      expect(element.textContent).not.toContain('Tiene respuestas abiertas');
-
-      page.onPresentationChange('ARCADE');
-      fixture.detectChanges();
-
-      expect(element.textContent).toContain('Tiene respuestas abiertas');
-    });
-
-    it('shows the mechanic of each chosen question only in the arcade mode', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      fixture.detectChanges();
-      expect(page.questionRows()[0].mechanic).toBeNull();
-
-      page.onPresentationChange('ARCADE');
-      fixture.detectChanges();
-
-      expect(getItem).toHaveBeenCalledWith(1);
-      expect(page.questionRows()[0].mechanic).not.toBeNull();
-      expect(element.textContent).toContain('Puertas');
-    });
-
-    it('names a multiple choice with several correct answers as dialog', async () => {
-      await start();
-      getItem.mockReturnValue(
-        of({ ...firstDetail, payload: { options: ['a', 'b'], multipleAnswers: true } }),
-      );
-      page.onPresentationChange('ARCADE');
-      page.addItem(firstQuestion);
-      fixture.detectChanges();
-
-      expect(page.questionRows()[0].mechanic).toBe('DIALOG');
-    });
-
-    it('leaves the mechanic out while the payload of a bank question has not arrived', async () => {
-      await start();
-      getItem.mockReturnValue(EMPTY);
-      page.onPresentationChange('ARCADE');
-      page.addItem(firstQuestion);
-      fixture.detectChanges();
-
-      expect(page.questionRows()[0].mechanic).toBeNull();
     });
   });
 });

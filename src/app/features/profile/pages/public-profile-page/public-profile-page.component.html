@@ -15,12 +15,22 @@
       />
 
       <generic-card padding="none">
+        <div
+          class="profile-banner"
+          [class.fallback]="!p.bannerUrl || bannerError()"
+          aria-hidden="true"
+        >
+          @if (p.bannerUrl && !bannerError()) {
+            <img [src]="p.bannerUrl" alt="" (error)="bannerError.set(true)" />
+          }
+        </div>
+
         <section class="identity" aria-labelledby="profile-name">
           <div class="photo-col">
             <generic-avatar
               [name]="fullName()"
               [src]="avatarError() ? undefined : (p.avatarUrl ?? undefined)"
-              size="xl"
+              size="2xl"
             />
           </div>
 

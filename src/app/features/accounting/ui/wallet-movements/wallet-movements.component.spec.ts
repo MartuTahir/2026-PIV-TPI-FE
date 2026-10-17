@@ -70,6 +70,17 @@ describe('WalletMovementsComponent', () => {
     host = fixture.nativeElement as HTMLElement;
   });
 
+  it('explains the movements from a help button beside the title, not inside it', () => {
+    show([coin('a', 20, 'Quiz')]);
+
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Movimientos');
+    expect(host.querySelector('.title-row #wallet-movements-title')).not.toBeNull();
+    expect(host.querySelector('.title-row app-help-hint')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('shows the period totals of coins and lives', () => {
     show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
 

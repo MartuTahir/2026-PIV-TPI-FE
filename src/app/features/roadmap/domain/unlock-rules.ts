@@ -244,6 +244,28 @@ export function unitLockOf(
   };
 }
 
+/**
+ * Reasons that stop the student from attempting a node but not from entering its unit: without lives
+ * they can still read and look around, and the mandatory material is read inside the unit. A unit
+ * whose nodes are only locked by these is open, or it could never be unlocked from within.
+ */
+const IN_UNIT_REASONS: ReadonlySet<NodeBlockReason> = new Set(['no_lives', 'content_not_read']);
+
+/** Whether a node locked for this reason can still be reached (only attempting it is blocked). */
+export function blocksOnlyTheAttempt(reason: NodeBlockReason | undefined): boolean {
+  return reason !== undefined && IN_UNIT_REASONS.has(reason);
+}
+
+/**
+ * Dictionary key of the message of a locked unit, by the reason `sectionLockState` gives. A pending
+ * prerequisite from another unit keeps the generic text; any other reason says itself.
+ */
+export function unitLockReasonKey(reason: NodeBlockReason): string {
+  return reason === 'prerequisite_pending' || reason === 'unknown'
+    ? 'worldsPage.unitLocked.generic'
+    : `roadmapLabels.blockReason.${reason}`;
+}
+
 /** Whether the student can enter a unit and, when they cannot, the reason that explains it. */
 export interface SectionLockState {
   readonly locked: boolean;
@@ -279,6 +301,10 @@ export function sectionLockState(
     if (rows.some(row => (row?.status ?? 'locked') !== 'locked')) {
       return { locked: false, reason: 'unknown' };
     }
+    // Every node is locked, but some only for lives or reading: the student can still go in.
+    if (rows.some(row => row?.blockReason && IN_UNIT_REASONS.has(row.blockReason))) {
+      return { locked: false, reason: 'unknown' };
+    }
     const reason = rows.find(row => row?.status === 'locked' && row.blockReason)?.blockReason;
     return { locked: true, reason: reason ?? 'prerequisite_pending' };
   }
@@ -296,7 +322,7 @@ export function sectionLockState(
       continue;
     }
     const gate = nodeGateReason(roadmap, section, activity, progress, completed);
-    if (gate === null) return { locked: false, reason: 'unknown' };
+    if (gate === null || IN_UNIT_REASONS.has(gate)) return { locked: false, reason: 'unknown' };
     reasons.push(gate);
   }
   return { locked: true, reason: reasons[0] ?? 'prerequisite_pending' };

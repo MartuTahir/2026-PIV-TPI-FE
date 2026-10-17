@@ -63,7 +63,7 @@ export const CHALLENGES_ROUTES: Routes = [
   {
     path: ':challengeId/view',
     canMatch: [permissionGuard('authorChallenges')],
-    title: () => inject(I18nPort).t('challengeForm.editTitle'),
+    title: () => inject(I18nPort).t('challengeForm.viewTitle'),
     data: { readOnly: true },
     loadComponent: () =>
       import('./pages/challenge-create-page/challenge-create-page.component').then(
