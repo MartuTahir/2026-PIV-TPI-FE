@@ -7969,7 +7969,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
       "CODE_COMPLETION": "Code completion",
       "BUG_HUNTING": "Bug hunting",
-      "VIRTUAL_PEER_CODE_REVIEW": "Peer code review"
+      "VIRTUAL_PEER_CODE_REVIEW": "Peer code review",
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
     "action": {
       "ensure": "prepare the challenge",
@@ -9538,7 +9539,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
       "CODE_COMPLETION": "Code block completion",
       "BUG_HUNTING": "Find the bug",
-      "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation"
+      "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation",
+      "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
     "difficulty": {
       "BASIC": "Basic",

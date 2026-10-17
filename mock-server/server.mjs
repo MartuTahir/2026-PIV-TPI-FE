@@ -38,7 +38,6 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
-import { registerSokobanMock } from './sokoban-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -701,7 +700,6 @@ await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 registerAiConsumptionMock(app, { requireSession });
-registerSokobanMock(app);
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

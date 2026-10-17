@@ -98,6 +98,7 @@ const PRACTICAL_TYPES: readonly ChallengeType[] = [
   ChallengeType.CodeCompletion,
   ChallengeType.BugHunting,
   ChallengeType.VirtualPeerCodeReview,
+  ChallengeType.SokobanCodeGates,
 ];
 
 /**

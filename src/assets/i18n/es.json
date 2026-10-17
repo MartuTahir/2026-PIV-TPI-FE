@@ -7969,7 +7969,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
       "CODE_COMPLETION": "Completar código",
       "BUG_HUNTING": "Búsqueda de bugs",
-      "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares"
+      "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
     },
     "action": {
       "ensure": "preparar el desafío",
@@ -9538,7 +9539,8 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
       "CODE_COMPLETION": "Completado de bloques de código",
       "BUG_HUNTING": "Encontrá el bug",
-      "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review"
+      "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review",
+      "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
     },
     "difficulty": {
       "BASIC": "Básica",
