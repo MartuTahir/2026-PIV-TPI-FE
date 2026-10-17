@@ -16,5 +16,4 @@ import { AuthPrefs } from '../auth-prefs/auth-prefs';
 export class AuthShell {
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
-  readonly maxWidth = input(440);
 }

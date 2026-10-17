@@ -1,8 +1,6 @@
 /* Same stage and card as the login (auth-stage), without the mascot. */
 .stage {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
@@ -19,7 +17,7 @@
 }
 
 .card {
-  width: 100%;
+  width: min(440px, 100%);
   margin-top: clamp(0px, 3vh, 28px);
   padding: var(--space-5);
   background: var(--bg-surface);

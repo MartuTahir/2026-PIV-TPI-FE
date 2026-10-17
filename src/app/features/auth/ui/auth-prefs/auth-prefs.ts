@@ -38,14 +38,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       (valueChange)="setAppearance($event)"
     />
   `,
-  styles: `
-    :host {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 0.5rem;
-    }
-  `,
+  styleUrl: './auth-prefs.css',
 })
 export class AuthPrefs {
   private readonly themeService = inject(ThemeService);
