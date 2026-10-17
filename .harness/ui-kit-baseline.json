@@ -154,14 +154,8 @@
   "src/app/features/chat/ui/appeal-resolution-modal/appeal-resolution-modal.component.ts": {
     "textarea": 1
   },
-  "src/app/features/courses/pages/attendance/attendance-history-page/attendance-history-page.component.ts": {
-    "button": 1
-  },
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.html": {
     "table": 1
-  },
-  "src/app/features/courses/ui/attendance/attendance-manual-table/attendance-manual-table.component.ts": {
-    "button": 1
   },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.html": {
     "button": 1,
@@ -184,7 +178,7 @@
   "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
     "input": 1
   },
-  "src/app/features/notifications/ui/notification-bell/notification-bell.component.ts": {
+  "src/app/features/notifications/ui/notification-bell/notification-bell.component.html": {
     "button": 3
   },
   "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {

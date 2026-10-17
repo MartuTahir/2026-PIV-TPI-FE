@@ -44,7 +44,7 @@ import {
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { todayIsoDate } from '../../../../utils/date-range.util';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
@@ -194,9 +194,15 @@ export class ReportConfigFormComponent {
   ]);
   readonly groupBy = linkedSignal<ReportDimension[]>(() => [...(this.preset()?.groupBy ?? [])]);
   readonly riskLevels = linkedSignal<RiskLevel[]>(() => [...(this.preset()?.riskLevels ?? [])]);
-  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. */
-  readonly from = linkedSignal(() => this.preset()?.from ?? '');
-  readonly to = linkedSignal(() => this.preset()?.to ?? '');
+  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. Default to the last 7 days. */
+  readonly from = linkedSignal(() => {
+    const value = this.preset()?.from;
+    return value && value.trim() !== '' ? value : weekAgoIsoDate();
+  });
+  readonly to = linkedSignal(() => {
+    const value = this.preset()?.to;
+    return value && value.trim() !== '' ? value : todayIsoDate();
+  });
 
   /** Local today (`yyyy-MM-dd`): caps the pickers; refreshed when a date field takes focus. */
   readonly today = signal(todayIsoDate());
@@ -327,7 +333,9 @@ export class ReportConfigFormComponent {
   }));
 
   /** Every rule of the report definition the current choices break. */
-  readonly configErrors = computed<ReportConfigError[]>(() => validateReportConfig(this.config()));
+  readonly configErrors = computed<ReportConfigError[]>(() =>
+    validateReportConfig(this.config(), this.today()),
+  );
 
   /** Every rule the current definition breaks, as messages for the user. */
   readonly errors = computed<string[]>(() => {
@@ -387,7 +395,7 @@ export class ReportConfigFormComponent {
     if (value === '') {
       return '';
     }
-    if (value > todayIsoDate()) {
+    if (value > this.today()) {
       return FUTURE_DATE_MESSAGE;
     }
     if (other === '') {

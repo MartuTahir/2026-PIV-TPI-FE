@@ -1,5 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
+import {
+  mockOverlayLayout,
+  settle,
+} from '../../../../../core/a11y/testing/overlay-focus-test-helpers';
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 import { PresentationMode } from '../../data-access/content-catalog.models';
 
@@ -10,10 +15,19 @@ describe('ModeChoiceDialogComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  // jsdom has no layout: without this CDK finds nothing visible to focus.
+  beforeEach(() => mockOverlayLayout());
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    host().remove();
+  });
+
   const render = (open = true): ModeChoiceDialogComponent => {
     TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
     fixture = TestBed.createComponent(ModeChoiceDialogComponent);
     fixture.componentRef.setInput('open', open);
+    document.body.appendChild(host());
     fixture.detectChanges();
     return fixture.componentInstance;
   };
@@ -46,6 +60,43 @@ describe('ModeChoiceDialogComponent', () => {
     host().querySelector<HTMLElement>('.backdrop')?.click();
     fixture.detectChanges();
 
+    expect(host().querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it('moves the keyboard focus to the chosen card when it opens', async () => {
+    render();
+    await settle(fixture);
+
+    expect(document.activeElement).toBe(radio('CLASSIC'));
+  });
+
+  it('follows the choice: with the arcade selected the focus starts there', async () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    fixture = TestBed.createComponent(ModeChoiceDialogComponent);
+    fixture.componentRef.setInput('value', 'ARCADE');
+    fixture.componentRef.setInput('open', true);
+    document.body.appendChild(host());
+    await settle(fixture);
+
+    expect(document.activeElement).toBe(radio('ARCADE'));
+  });
+
+  it('offers a way out to the roadmap only when the attempt knows where from', () => {
+    const dialog = render();
+    const leave = (): HTMLElement | undefined =>
+      Array.from(host().querySelectorAll<HTMLElement>('generic-button')).find(button =>
+        button.textContent?.includes('theoretical.attempt.header.backToRoadmap'),
+      );
+    let left = 0;
+    dialog.left.subscribe(() => left++);
+
+    expect(leave()).toBeUndefined();
+
+    fixture.componentRef.setInput('canLeave', true);
+    fixture.detectChanges();
+    leave()?.click();
+
+    expect(left).toBe(1);
     expect(host().querySelector('[role="dialog"]')).not.toBeNull();
   });
 

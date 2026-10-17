@@ -51,16 +51,6 @@
   "src/app/features/admin/slices/07-admin-dashboard-shell/ui/attention-queue/attention-queue.component.css": {
     "font-size": 4
   },
-  "src/app/features/admin/slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/admin/slices/09-llm-providers/ui/llm-discovered-models/llm-discovered-models.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/admin/slices/09-llm-providers/ui/llm-provider-credentials-table/llm-provider-credentials-table.component.css": {
-    "font-size": 3,
-    "font-family": 1
-  },
   "src/app/features/admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component.css": {
     "color": 2,
     "font-size": 2

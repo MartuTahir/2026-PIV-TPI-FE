@@ -44,14 +44,20 @@ const trackingStub = {
   reset: vi.fn(() => trackingStub.event.set(null)),
 };
 /** Builds the ApiError that authInterceptor throws for a problem+json response. */
-function apiError(slug: string, status: number, detail = 'detail'): ApiError {
-  const problem: ProblemDetails = {
+function apiError(
+  slug: string,
+  status: number,
+  detail = 'detail',
+  extra?: { code?: string; params?: Record<string, unknown> },
+): ApiError {
+  const problem: ProblemDetails & { code?: string; params?: Record<string, unknown> } = {
     type: `https://tpi.utn.frc/errors/${slug}`,
     title: 'Error',
     status,
     detail,
     instance: '/api/market/courses/COURSE_PROG4_2026/catalog',
     requestId: 'request-1',
+    ...extra,
   };
   return new ApiError(problem, problemTypeSlug(problem));
 }
@@ -1153,6 +1159,16 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(confirmButton()).toBeNull();
   });
 
+  it('does not render the inline order tracking visual when order is confirmed, keeping only the modal', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    finishOrder('CONFIRMED');
+
+    expect(dialog()).not.toBeNull();
+    expect(dialog()?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
+    expect(host.querySelector('.order-status-visual')).toBeNull();
+  });
+
   it('shows a rejected order inside the same dialog with the worried mascot', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
@@ -1197,7 +1213,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(orders.createOrder).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the dialog open and exposes problem details and validated field errors', () => {
+  it('keeps the dialog open and shows the translated error callout without raw problem details', () => {
     const error = apiError(
       'catalog-offer-out-of-stock',
       409,
@@ -1209,9 +1225,13 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     failWith(error);
     clickCardPurchase('Escudo Rúnico');
     confirm();
-    expect(dialog()?.textContent).toContain('Stock changed; choose another offer.');
-    expect(dialog()?.textContent).toContain('offerId: Offer unavailable');
-    expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(dialog()).not.toBeNull();
+    expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
+      i18n.t(PURCHASE_ERROR_KEYS.OUT_OF_STOCK),
+    );
+    expect(dialog()?.querySelector('.purchase-problem')).toBeNull();
+    expect(dialog()?.textContent).not.toContain('Stock changed; choose another offer.');
+    expect(dialog()?.textContent).not.toContain('offerId: Offer unavailable');
   });
 
   it('ignores the old request when navigating A to B to A during another purchase', () => {
@@ -1314,7 +1334,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       i18n.t(PURCHASE_ERROR_KEYS.OUT_OF_STOCK),
     );
-    expect(dialog()?.textContent).toContain("id '7'");
+    expect(dialog()?.textContent).not.toContain("id '7'");
 
     confirm();
 
@@ -1322,7 +1342,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(orders.createOrder.mock.calls[1]?.[0].idempotencyKey).toBe(KEY_2);
   });
 
-  it('explains an unpublished offer (409) alongside the RFC problem detail', () => {
+  it('explains an unpublished offer (409) without leaking RFC problem detail', () => {
     failWith(
       apiError(
         'catalog-offer-inactive',
@@ -1336,7 +1356,54 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       i18n.t(PURCHASE_ERROR_KEYS.OFFER_INACTIVE),
     );
-    expect(dialog()?.textContent).toContain("id '7'");
+    expect(dialog()?.querySelector('.purchase-problem')).toBeNull();
+    expect(dialog()?.textContent).not.toContain("id '7'");
+  });
+
+  it('shows a specific translated message in the single callout when life cap is reached', () => {
+    failWith(
+      apiError(
+        'life-cap-reached',
+        422,
+        'Ya alcanzaste el máximo de vidas permitido en este curso.',
+        {
+          code: 'MARKET_LIFE_CAP_REACHED',
+          params: { maxLives: 5, requestedLives: 1, purchasableLives: 0 },
+        },
+      ),
+    );
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    const callouts = dialog()?.querySelectorAll('generic-callout') ?? [];
+    expect(callouts.length).toBe(1);
+    expect(callouts[0]?.textContent).toContain(
+      i18n.t(PURCHASE_ERROR_KEYS.LIFE_CAP_REACHED_MAX, { maxLives: 5 }),
+    );
+    expect(dialog()?.querySelector('.purchase-problem')).toBeNull();
+    expect(dialog()?.textContent).not.toContain(
+      'Ya alcanzaste el máximo de vidas permitido en este curso.',
+    );
+  });
+
+  it('shows a specific translated message in the callout when life cap is reached without maxLives param', () => {
+    failWith(
+      apiError(
+        'life-cap-reached',
+        422,
+        'Ya alcanzaste el máximo de vidas permitido en este curso.',
+        {
+          code: 'MARKET_LIFE_CAP_REACHED',
+        },
+      ),
+    );
+    clickCardPurchase('Vida Extra');
+    confirm();
+
+    const callouts = dialog()?.querySelectorAll('generic-callout') ?? [];
+    expect(callouts.length).toBe(1);
+    expect(callouts[0]?.textContent).toContain(i18n.t(PURCHASE_ERROR_KEYS.LIFE_CAP_REACHED));
+    expect(dialog()?.querySelector('.purchase-problem')).toBeNull();
   });
 
   it('shows the generic message, logs it and uses a new key after an unexpected error', () => {

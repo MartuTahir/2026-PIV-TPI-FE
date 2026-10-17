@@ -14,6 +14,7 @@ import {
   ReportRunResponse,
   RiskLevel,
 } from '../../../../data-access/reports.models';
+import { shortCourseId } from '../../../../data-access/course-lookup.service';
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
 import {
   DIMENSION_LABELS,
@@ -44,6 +45,9 @@ export class ReportResultsComponent {
   /** True while another page is loading. */
   readonly loading = input(false);
 
+  /** Resolved course names by id, when the caller has them. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
+
   /** Emitted with the zero-based page the user asks for. */
   readonly pageRequested = output<number>();
 
@@ -62,10 +66,11 @@ export class ReportResultsComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     const { groupBy, metrics, rows } = this.response();
+    const courseNames = this.courseNames();
     return rows.map(row => {
       const cells: GenericTableRow = {};
       for (const dimension of groupBy) {
-        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension]);
+        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension], courseNames);
       }
       for (const metric of metrics) {
         cells[metric] = row.values[metric] ?? MISSING_VALUE;
@@ -112,14 +117,26 @@ export class ReportResultsComponent {
 
 /**
  * Text of a dimension cell: a risk level shows the same words as the teacher
- * panel ("Riesgo alto"), any other dimension its raw value (week, challenge, course).
+ * panel ("Riesgo alto"), a course shows its resolved name (or short id until
+ * resolved), and any other dimension its raw value (week, challenge).
  */
-function dimensionCell(dimension: ReportDimension, value: string | undefined): string {
-  if (value === undefined) {
+function dimensionCell(
+  dimension: ReportDimension,
+  value: string | null | undefined,
+  courseNames: ReadonlyMap<string, string>,
+): string {
+  if (value == null || value.trim() === '') {
     return MISSING_VALUE;
   }
-  if (dimension === 'RISK_LEVEL' && value in RISK_LEVEL_LABELS) {
-    return RISK_LEVEL_LABELS[value as RiskLevel];
+  const trimmed = value.trim();
+  if (dimension === 'RISK_LEVEL' && trimmed in RISK_LEVEL_LABELS) {
+    return RISK_LEVEL_LABELS[trimmed as RiskLevel];
   }
-  return value;
+  if (dimension === 'COURSE') {
+    if (trimmed.toUpperCase() === 'ALL') {
+      return 'Todos los cursos';
+    }
+    return courseNames.get(trimmed) ?? shortCourseId(trimmed);
+  }
+  return trimmed;
 }

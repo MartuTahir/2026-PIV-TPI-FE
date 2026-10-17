@@ -1,0 +1,326 @@
+import { computed, inject, linkedSignal, signal } from '@angular/core';
+
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withLinkedState,
+  withMethods,
+  withProps,
+} from '@ngrx/signals';
+
+import { HttpGenericService } from '../../../../../core/http';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+
+import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
+
+/**
+ * Base API path for Sandbox services.
+ * `HttpGenericService` prepends `environment.apiUrl` (`/api`).
+ */
+export const SANDBOX_API_PATH = '/sandbox';
+
+/**
+ * Endpoint for fetching auto-grading execution profiles.
+ * @returns the grading profiles endpoint path
+ */
+export const gradingProfilesEndpoint = (): string => `${SANDBOX_API_PATH}/grading/profiles`;
+
+/**
+ * Status of the grading profiles query.
+ */
+export type AutoGradingProfilesStatus = 'idle' | 'loading' | 'loaded' | 'error';
+
+/**
+ * Filters numeric options up to a maximum upper bound.
+ *
+ * @param options list of option values
+ * @param max maximum allowable value
+ * @returns filtered options that do not exceed max
+ */
+export function validOptions(options: readonly number[], max: number): number[] {
+  return options.filter(option => option <= max);
+}
+
+/**
+ * Picks the default value when it is a valid option, otherwise the first valid option.
+ *
+ * @param options valid options of the selected profile
+ * @param defaultValue default declared by the profile
+ * @returns the value to select, or null when there are no options
+ */
+function defaultOrFirst(options: readonly number[], defaultValue: number): number | null {
+  return options.includes(defaultValue) ? defaultValue : (options[0] ?? null);
+}
+
+type ProfilesResourceOutcome =
+  | { readonly status: 'idle' }
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'loaded'; readonly profiles: GradingProfile[] };
+
+interface AutoGradingSelectionState {
+  readonly profiles: GradingProfile[];
+  readonly selectedProfileId: string | null;
+  readonly timeoutSec: number | null;
+  readonly memoryMb: number | null;
+}
+
+const initialSelectionState: AutoGradingSelectionState = {
+  profiles: [],
+  selectedProfileId: null,
+  timeoutSec: null,
+  memoryMb: null,
+};
+
+function parseProfiles(wire: GradingProfilesWire | undefined): GradingProfile[] {
+  if (!wire) {
+    throw new Error('Missing execution limits in grading profile');
+  }
+  return mapGradingProfiles(wire);
+}
+
+/**
+ * Resolves the next timeout and memory limits for a given profile.
+ * Keeps the current value when still valid, otherwise falls back to the profile's
+ * default if valid, or the first valid option.
+ *
+ * @param profile grading profile with limits configuration
+ * @param currentTimeout current timeout in seconds (or null)
+ * @param currentMemory current memory in megabytes (or null)
+ * @returns object containing the resolved timeoutSec and memoryMb
+ */
+export function resolveProfileLimits(
+  profile: GradingProfile,
+  currentTimeout: number | null,
+  currentMemory: number | null,
+): { timeoutSec: number | null; memoryMb: number | null } {
+  const validTimeouts = validOptions(
+    profile.limits.timeoutOptionsSec,
+    profile.limits.maxTimeoutSec,
+  );
+  const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
+
+  const timeoutSec =
+    currentTimeout !== null && validTimeouts.includes(currentTimeout)
+      ? currentTimeout
+      : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
+
+  const memoryMb =
+    currentMemory !== null && validMemories.includes(currentMemory)
+      ? currentMemory
+      : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
+
+  return { timeoutSec, memoryMb };
+}
+
+function resolveSelectionOnLoad(
+  profiles: GradingProfile[],
+  previous: AutoGradingSelectionState,
+): AutoGradingSelectionState {
+  if (profiles.length === 0) {
+    return initialSelectionState;
+  }
+
+  const currentId = previous.selectedProfileId;
+  const existingSelectedProfile = currentId
+    ? profiles.find(profile => profile.id === currentId)
+    : null;
+
+  if (existingSelectedProfile) {
+    const { timeoutSec, memoryMb } = resolveProfileLimits(
+      existingSelectedProfile,
+      previous.timeoutSec,
+      previous.memoryMb,
+    );
+
+    return {
+      profiles,
+      selectedProfileId: existingSelectedProfile.id,
+      timeoutSec,
+      memoryMb,
+    };
+  }
+
+  const firstProfile = profiles[0];
+  const { timeoutSec, memoryMb } = resolveProfileLimits(firstProfile, null, null);
+
+  return {
+    profiles,
+    selectedProfileId: firstProfile.id,
+    timeoutSec,
+    memoryMb,
+  };
+}
+
+/**
+ * NgRx SignalStore governing the state of the auto-grading profile-and-limits form.
+ */
+export const AutoGradingStore = signalStore(
+  { providedIn: 'root' },
+  withProps((_store, httpService = inject(HttpGenericService)) => {
+    const _enabled = signal(false);
+    const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
+      _enabled()
+        ? {
+            url: gradingProfilesEndpoint(),
+            context: skipCaseConversion(),
+          }
+        : undefined,
+    );
+    const _resourceOutcome = computed<ProfilesResourceOutcome>(() => {
+      if (_profilesResource.isLoading()) {
+        return { status: 'loading' };
+      }
+      if (_profilesResource.error()) {
+        return { status: 'error' };
+      }
+      if (!_enabled() || !_profilesResource.hasValue()) {
+        return { status: 'idle' };
+      }
+      try {
+        return {
+          status: 'loaded',
+          profiles: parseProfiles(_profilesResource.value()),
+        };
+      } catch {
+        return { status: 'error' };
+      }
+    });
+
+    return {
+      _enabled,
+      _profilesResource,
+      _resourceOutcome,
+    };
+  }),
+  withLinkedState(({ _resourceOutcome }) => ({
+    _selection: linkedSignal<ProfilesResourceOutcome, AutoGradingSelectionState>({
+      source: _resourceOutcome,
+      computation: (outcome, previous): AutoGradingSelectionState => {
+        const prev = previous?.value ?? initialSelectionState;
+        switch (outcome.status) {
+          case 'idle':
+            return initialSelectionState;
+          case 'loading':
+          case 'error':
+            return prev;
+          case 'loaded':
+            return resolveSelectionOnLoad(outcome.profiles, prev);
+        }
+      },
+    }),
+  })),
+  withComputed(store => {
+    const profiles = computed((): GradingProfile[] => store._selection().profiles);
+    const profilesStatus = computed<AutoGradingProfilesStatus>(
+      () => store._resourceOutcome().status,
+    );
+    const selectedProfileId = computed((): string | null => store._selection().selectedProfileId);
+    const timeoutSec = computed((): number | null => store._selection().timeoutSec);
+    const memoryMb = computed((): number | null => store._selection().memoryMb);
+
+    const selectedProfile = computed(
+      (): GradingProfile | null =>
+        profiles().find(profile => profile.id === selectedProfileId()) ?? null,
+    );
+
+    const timeoutOptions = computed((): number[] => {
+      const profile = selectedProfile();
+      if (!profile) {
+        return [];
+      }
+      return validOptions(profile.limits.timeoutOptionsSec, profile.limits.maxTimeoutSec);
+    });
+
+    const memoryOptions = computed((): number[] => {
+      const profile = selectedProfile();
+      if (!profile) {
+        return [];
+      }
+      return validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
+    });
+
+    const imageOfSelectedProfile = computed((): string | null => selectedProfile()?.image ?? null);
+
+    return {
+      profiles,
+      profilesStatus,
+      selectedProfileId,
+      timeoutSec,
+      memoryMb,
+      selectedProfile,
+      timeoutOptions,
+      memoryOptions,
+      imageOfSelectedProfile,
+    };
+  }),
+  withMethods(store => ({
+    loadProfiles(): void {
+      if (!store._enabled()) {
+        store._enabled.set(true);
+      } else {
+        store._profilesResource.reload();
+      }
+    },
+
+    selectProfile(id: string): void {
+      const current = store._selection();
+      const targetProfile = current.profiles.find(profile => profile.id === id);
+      if (!targetProfile) {
+        return;
+      }
+
+      const { timeoutSec, memoryMb } = resolveProfileLimits(
+        targetProfile,
+        current.timeoutSec,
+        current.memoryMb,
+      );
+
+      patchState(store, {
+        _selection: {
+          ...current,
+          selectedProfileId: id,
+          timeoutSec,
+          memoryMb,
+        },
+      });
+    },
+
+    setTimeoutSec(n: number): void {
+      if (store.timeoutOptions().includes(n)) {
+        const current = store._selection();
+        patchState(store, {
+          _selection: {
+            ...current,
+            timeoutSec: n,
+          },
+        });
+      }
+    },
+
+    setMemoryMb(n: number): void {
+      if (store.memoryOptions().includes(n)) {
+        const current = store._selection();
+        patchState(store, {
+          _selection: {
+            ...current,
+            memoryMb: n,
+          },
+        });
+      }
+    },
+
+    reset(): void {
+      store._enabled.set(false);
+      patchState(store, {
+        _selection: initialSelectionState,
+      });
+    },
+  })),
+);
+
+/**
+ * Type representing the store instance.
+ */
+export type AutoGradingStore = InstanceType<typeof AutoGradingStore>;

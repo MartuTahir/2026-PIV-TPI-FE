@@ -1,0 +1,6 @@
+# Atribución de autoría para herramientas locales de git (git log, git shortlog, git blame).
+# Algunos commits se hicieron con un email malformado (sin "@"). GitHub NO usa .mailmap
+# para vincular commits a cuentas ni para el gráfico de contribuciones, por lo que este
+# archivo solo corrige la visualización en consola. Para commits futuros, usar
+# user.email = 404903@tecnicatura.frc.utn.edu.ar.
+Lautaro Diego <404903@tecnicatura.frc.utn.edu.ar> <404903.tecnicatura.frc.utn.edu.ar>
