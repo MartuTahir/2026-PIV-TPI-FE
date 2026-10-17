@@ -37,6 +37,9 @@ export interface NpcDialogueFrame {
 /** Milliseconds per revealed character of the typewriter effect. */
 const TYPE_MS = 22;
 
+/** Option that continues the talk ("Seguir"); Enter picks it. */
+const NEXT_OPTION = 'next';
+
 /** Gives each dialogue its own title id. */
 let nextDialogueId = 0;
 
@@ -48,11 +51,15 @@ let nextDialogueId = 0;
  * the world without a backdrop, so the student keeps seeing their avatar talking to the character:
  * GenericModal is always centred and blurs the scene. The focus moves in, is trapped while it is
  * open and goes back on close; Escape belongs to the page.
+ *
+ * Enter moves the talk on without the mouse (T-69.1): it finishes the typing, then picks "next".
+ * When the line ends in a choice, Tab reaches the options first and Enter picks the focused one.
  */
 @Component({
   selector: 'app-npc-dialogue',
   imports: [A11yModule, GenericButton, GenericButtonStyle, GenericCard, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.enter)': 'onEnter($event)', '(keydown.tab)': 'onTab($event)' },
   template: `
     <section
       #box
@@ -100,7 +107,7 @@ let nextDialogueId = 0;
           @if (typed()) {
             <div class="npc-dialogue-options">
               @for (option of frame().options; track option.id) {
-                <generic-button variant="secondary" size="sm" (click)="choose.emit(option.id)">
+                <generic-button variant="secondary" size="sm" (click)="pick(option.id)">
                   {{ option.label }}
                 </generic-button>
               }
@@ -260,5 +267,62 @@ export class NpcDialogueComponent {
 
   protected skipTyping(): void {
     this.revealed.set(this.frame().text.length);
+  }
+
+  /**
+   * Enter continues the talk: the first press shows the whole line, the next one picks "next",
+   * or the only option when there is just one (like "Chau"): there is nothing to decide. With two
+   * or more options and no "next" it does nothing, so a stray Enter never picks "go to the quiz".
+   * On a link or a button Enter belongs to that control (an option or the close button), except
+   * on the text itself, which is a button only to skip the typing. Held keys do not repeat, so
+   * one press never skips a line the student has not read.
+   */
+  protected onEnter(event: Event): void {
+    const e = event as KeyboardEvent;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    const onText = target?.classList.contains('npc-dialogue-body') ?? false;
+    const onControl = target?.tagName === 'A' || target?.tagName === 'BUTTON';
+    if (e.repeat || (onControl && !onText)) return;
+    if (!this.typed()) {
+      e.preventDefault();
+      this.skipTyping();
+      return;
+    }
+    const options = this.frame().options;
+    const id = options.some(option => option.id === NEXT_OPTION)
+      ? NEXT_OPTION
+      : options.length === 1
+        ? options[0].id
+        : null;
+    if (id) {
+      e.preventDefault();
+      this.pick(id);
+    }
+  }
+
+  /**
+   * With the options on screen, Tab from the box or the text goes straight to the first option
+   * instead of the close button; from there Tab, Shift+Tab and Enter work as usual (T-69.1).
+   * Nothing is focused on its own, so a stray Enter never picks "go to the quiz".
+   */
+  protected onTab(event: Event): void {
+    const e = event as KeyboardEvent;
+    if (e.shiftKey || !this.typed()) return;
+    const box = this.box().nativeElement;
+    const from = e.target instanceof HTMLElement ? e.target : null;
+    if (from !== box && !from?.classList.contains('npc-dialogue-body')) return;
+    const first = box.querySelector<HTMLElement>('.npc-dialogue-options button');
+    if (!first) return;
+    e.preventDefault();
+    first.focus();
+  }
+
+  /**
+   * Picks an option. The picked button disappears with the next line, so the focus goes back to
+   * the box first: otherwise it would fall out of the dialogue and Tab and Enter would stop working.
+   */
+  protected pick(id: string): void {
+    this.box().nativeElement.focus();
+    this.choose.emit(id);
   }
 }
