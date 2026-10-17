@@ -10,6 +10,7 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
 import { DirectConversationViewComponent } from './direct-conversation-view.component';
 
@@ -39,6 +40,50 @@ describe('DirectConversationViewComponent', () => {
     fixture?.destroy();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
+  });
+
+  it('keeps the full-page layout unless the host asks for the compact one', () => {
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).classList.contains('conversation-compact')).toBe(
+      false,
+    );
+  });
+
+  it('adopts the compact layout when the host provides it, so it fits the chat panel', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [DirectConversationViewComponent],
+      providers: [provideSpanishI18n(), { provide: CHAT_COMPACT_LAYOUT, useValue: true }],
+    }).compileComponents();
+    const compact = TestBed.createComponent(DirectConversationViewComponent);
+    compact.componentRef.setInput('messages', [teacherMessage]);
+    compact.detectChanges();
+
+    expect((compact.nativeElement as HTMLElement).classList.contains('conversation-compact')).toBe(
+      true,
+    );
+  });
+
+  it('scrolls the feed to the newest message whenever the messages change', async () => {
+    fixture.detectChanges();
+    const feed = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="log"]')!;
+    const writes: number[] = [];
+    Object.defineProperty(feed, 'scrollHeight', { value: 480, configurable: true });
+    Object.defineProperty(feed, 'scrollTop', {
+      get: () => 0,
+      set: (value: number) => writes.push(value),
+      configurable: true,
+    });
+
+    fixture.componentRef.setInput('messages', [
+      teacherMessage,
+      { ...teacherMessage, id: '2', text: 'Otro mensaje' },
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(writes).toContain(480);
   });
 
   it('shows the peer name and the institutional badge on each teacher message', () => {

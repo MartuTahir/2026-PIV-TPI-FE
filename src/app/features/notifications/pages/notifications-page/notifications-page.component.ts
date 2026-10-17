@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationCardComponent } from '../../ui/notification-card/notification-card.component';
@@ -114,6 +115,7 @@ const HISTORY_PAGE_SIZE = 20;
 export class NotificationsPageComponent {
   readonly service = inject(NotificationsService);
   private readonly router = inject(Router);
+  private readonly chatPanel = inject(ChatPanelStateService);
 
   constructor() {
     this.service.fetchNotifications(0, HISTORY_PAGE_SIZE);
@@ -135,7 +137,8 @@ export class NotificationsPageComponent {
     if (!item.isRead) {
       this.service.markAsRead(item.id);
     }
-    if (item.targetUrl) {
+    // A chat notification opens the floating chat panel on its conversation, not the full page.
+    if (item.targetUrl && !this.chatPanel.openFromUrl(item.targetUrl)) {
       void this.router.navigateByUrl(item.targetUrl);
     }
   }
