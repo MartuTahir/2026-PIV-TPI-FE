@@ -50,6 +50,10 @@ function supportsWebgl(): boolean {
 @Component({
   selector: 'app-worlds-page',
   standalone: true,
+  host: {
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     RouterLink,
     IslandHoverCardComponent,
@@ -131,7 +135,7 @@ function supportsWebgl(): boolean {
       </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="cyan" size="sm" routerLink="/courses">
+        <generic-button action variant="primary" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
         </generic-button>
       </generic-empty-state>
@@ -151,13 +155,18 @@ function supportsWebgl(): boolean {
   styles: `
     :host {
       display: block;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
     }
 
     .worlds {
       position: relative;
       display: flex;
       flex-direction: column;
-      height: calc(100vh - var(--roadmap-navbar-h));
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: var(--tpi-bg);
       color: var(--tpi-text);
@@ -171,7 +180,7 @@ function supportsWebgl(): boolean {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: var(--space-3);
       padding: 0.625rem 1rem;
       background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
       backdrop-filter: blur(12px);
@@ -181,11 +190,11 @@ function supportsWebgl(): boolean {
     .worlds-heading {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
 
     .worlds-back {
-      padding: 0.25rem 0.5rem;
+      padding: var(--space-1) var(--space-2);
       border-radius: 0.25rem;
       font-family: var(--font-ui);
       font-size: 0.875rem;
@@ -214,8 +223,11 @@ function supportsWebgl(): boolean {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 0.75rem;
-      min-height: calc(100vh - var(--roadmap-navbar-h));
+      gap: var(--space-3);
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      flex: 1;
       font-family: var(--font-ui);
       color: var(--text-secondary);
     }
@@ -266,8 +278,8 @@ function supportsWebgl(): boolean {
       z-index: 50;
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem 1rem;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-4);
       border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
       border-radius: 0.75rem;
       background: var(--accent-primary-fill);
@@ -300,7 +312,7 @@ function supportsWebgl(): boolean {
     }
     @media (min-width: 640px) {
       .worlds-header {
-        padding-inline: 1.5rem;
+        padding-inline: var(--space-5);
       }
       .worlds-title {
         font-size: 1.25rem;

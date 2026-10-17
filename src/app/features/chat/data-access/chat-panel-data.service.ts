@@ -11,6 +11,7 @@ import type {
 } from '../../courses/data-access/cohort-groups.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
 import {
@@ -20,7 +21,12 @@ import {
   searchPeople as matchPanelPeople,
   unreadByChannel,
 } from './chat-panel.logic';
-import type { ChatPanelTab, PanelDirectoryPerson, PanelSearchResult } from './chat-panel.models';
+import type {
+  ChatPanelTab,
+  ChatPanelTarget,
+  PanelDirectoryPerson,
+  PanelSearchResult,
+} from './chat-panel.models';
 import type {
   ChatUnreadBreakdown,
   Conversation,
@@ -67,6 +73,7 @@ export class ChatPanelDataService {
   private readonly http = inject(HttpGenericService);
   private readonly coursesService = inject(CoursesService);
   private readonly directory = inject(ChatPeopleDirectory);
+  private readonly mute = inject(ChatMuteService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly destroyRef = inject(DestroyRef);
@@ -113,6 +120,8 @@ export class ChatPanelDataService {
   readonly groupChannels = this.groupChannelsState.asReadonly();
   /** Unread count per channel id. */
   readonly unread = this.unreadState.asReadonly();
+  /** Mute flag per channel id, with the changes made from the panel already applied. */
+  readonly muted = this.mute.muted;
   /** Valid roster of every loaded course, keyed by course id; the search scope of the panel. */
   readonly rosters = this.courseRostersState.asReadonly();
   /** Offers the directory resolved per course, keyed by course id. */
@@ -140,6 +149,28 @@ export class ChatPanelDataService {
     this.loadUnread();
   }
 
+  /**
+   * Marks the channel behind a target as read and then refreshes the unread counts, so the
+   * badges follow what the person just opened. A group room whose channel never loaded is
+   * skipped, and a failure to mark is silent: the refresh shows what the backend knows.
+   */
+  markTargetRead(target: ChatPanelTarget): void {
+    const channelId =
+      target.kind === 'direct'
+        ? target.conversationId
+        : this.groupChannelsState().get(target.courseId)?.id;
+    if (!channelId) {
+      return;
+    }
+    this.chat
+      .markRead(channelId)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.loadUnread());
+  }
+
   /** Resets the panel state and loads again. */
   reload(): void {
     this.statusState.set('idle');
@@ -160,6 +191,7 @@ export class ChatPanelDataService {
         courseId,
         channel: this.groupChannelsState().get(courseId) ?? null,
         unread: this.unreadState(),
+        muted: this.mute.muted(),
       };
       return groupRows(args);
     }
@@ -168,6 +200,7 @@ export class ChatPanelDataService {
       selfId: this.selfId(),
       conversations: this.conversations(),
       unread: this.unreadState(),
+      muted: this.mute.muted(),
       nameOf: userId => this.directory.nameOf(userId),
       roleOf: userId => this.directory.roleOf(userId),
     };

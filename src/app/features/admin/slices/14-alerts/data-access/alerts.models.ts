@@ -26,6 +26,7 @@ export interface AlertThreshold {
   minValue: number | null;
   maxValue: number | null;
   enabled: boolean;
+  durationMinutes?: number | null;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -39,6 +40,7 @@ export interface AlertThresholdRequest {
   minValue?: number | null;
   maxValue?: number | null;
   enabled?: boolean;
+  durationMinutes?: number | null;
 }
 
 /**
@@ -54,6 +56,10 @@ export interface Alert {
   triggeredAt: string;
   resolvedAt: string | null;
   details: string | null;
+  durationMinutes?: number | null;
+  notifiedAt?: string | null;
+  notifiedBy?: string | null;
+  dispatchedNoticesCount?: number | null;
 }
 
 /** Backend endpoints for alert thresholds and active alerts. */

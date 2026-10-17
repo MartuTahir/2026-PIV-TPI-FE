@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -9,7 +9,12 @@ import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calcu
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { sceneArt, SceneArt } from './arcade-scenes';
-import { ArcadeWalkwayComponent, TALK_RANGE, WalkwayNavigation } from './arcade-walkway.component';
+import {
+  ArcadeWalkwayComponent,
+  MACHINE_CLOSE_MS,
+  TALK_RANGE,
+  WalkwayNavigation,
+} from './arcade-walkway.component';
 import { stationOf } from './walkway-stations';
 
 /** The meadow without the extras, as the walkway's own tests play on. */
@@ -49,6 +54,8 @@ const questions: StudentQuestion[] = [
 beforeEach(() => {
   TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe('walkway machines (typewriter and calculator)', () => {
   describe('stationOf', () => {
@@ -183,6 +190,7 @@ describe('walkway machines (typewriter and calculator)', () => {
     });
 
     it('answers a NUMERIC question with its value, in the dialog shape', () => {
+      vi.useFakeTimers();
       render();
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
@@ -194,11 +202,16 @@ describe('walkway machines (typewriter and calculator)', () => {
       fixture.detectChanges();
 
       expect(answered).toHaveBeenCalledWith({ itemVersionId: 31, response: { value: 12.5 } });
+      // The pad stays a second, with the "sent" mark over it, and then closes by itself.
+      expect(padOf(CalculatorPadComponent)).not.toBeNull();
+      vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+      fixture.detectChanges();
       expect(padOf(CalculatorPadComponent)).toBeNull();
       expect(walkway.busy()).toBe(false);
     });
 
     it('replaces "Seguir caminando" with "Entregar", which sends the pad and closes it (4.6)', () => {
+      vi.useFakeTimers();
       const host = render();
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
@@ -221,6 +234,8 @@ describe('walkway machines (typewriter and calculator)', () => {
       fixture.detectChanges();
 
       expect(answered).toHaveBeenCalledWith({ itemVersionId: 32, response: { answer: 'O(n)' } });
+      vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+      fixture.detectChanges();
       expect(padOf(TypewriterPadComponent)).toBeNull();
     });
 
@@ -260,6 +275,7 @@ describe('walkway machines (typewriter and calculator)', () => {
     });
 
     it('answers an OPEN_ANSWER question with the text sealed on the lectern, in the dialog shape', () => {
+      vi.useFakeTimers();
       render();
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
@@ -276,8 +292,28 @@ describe('walkway machines (typewriter and calculator)', () => {
         itemVersionId: 33,
         response: { answer: 'Es una clase que no se puede instanciar.' },
       });
+      vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+      fixture.detectChanges();
       expect(padOf(ParchmentPadComponent)).toBeNull();
       expect(walkway.busy()).toBe(false);
+    });
+
+    it('ignores a second send while the machine is about to close, and Escape closes it at once', () => {
+      vi.useFakeTimers();
+      render();
+      const answered = vi.fn();
+      walkway.answer.subscribe(answered);
+      standAtMachine(0);
+      walkway.interact();
+      fixture.detectChanges();
+
+      walkway.confirmCalculator(1);
+      walkway.confirmCalculator(2);
+
+      expect(answered).toHaveBeenCalledTimes(1);
+      walkway.closeMachine();
+      fixture.detectChanges();
+      expect(padOf(CalculatorPadComponent)).toBeNull();
     });
 
     it('writes the saved answer of an OPEN_ANSWER question on the lectern when it reopens', () => {

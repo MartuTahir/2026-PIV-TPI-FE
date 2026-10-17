@@ -9,19 +9,20 @@ const FIRST_FIELDS: readonly (readonly string[])[] = [
   ['rubricVersionId', 'rubric_version_id'],
 ];
 
-/** Spanish names of the fields the Backoffice knows; any other keeps its own name. */
-const FIELD_LABELS: Readonly<Record<string, string>> = {
-  goldenSetVersionId: 'Versión del golden set',
-  golden_set_version_id: 'Versión del golden set',
-  rubricVersionId: 'Versión de la rúbrica',
-  rubric_version_id: 'Versión de la rúbrica',
+/** i18n keys of the fields llm-service sends; any other field keeps its own name. */
+const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
+  goldenSetVersionId: 'admin.calibration.profile.fields.goldenSetVersion',
+  golden_set_version_id: 'admin.calibration.profile.fields.goldenSetVersion',
+  rubricVersionId: 'admin.calibration.profile.fields.rubricVersion',
+  rubric_version_id: 'admin.calibration.profile.fields.rubricVersion',
+  configuredAt: 'admin.calibration.profile.fields.configuredAt',
+  configured_at: 'admin.calibration.profile.fields.configuredAt',
 };
 
 /**
- * Turns the institutional calibration profile into the lines to show. T07 owns the
- * profile and declares its schema as a free object, so no field is required: every
- * field it sends is shown (see `flattenFreeObject`) and the golden set and the rubric
- * come first.
+ * Turns the institutional calibration profile into the lines to show. Every field
+ * llm-service sends is shown (see `flattenFreeObject`), with the golden set and the
+ * rubric first.
  *
  * @param profile the answer of the facade, untouched.
  * @returns the lines, empty when the answer is not an object or has no fields.
@@ -31,13 +32,13 @@ export function toProfileEntries(profile: unknown): ProfileEntry[] {
 }
 
 /**
- * Spanish name of a profile field.
+ * i18n key of the name of a profile field.
  *
  * @param key the field as T07 sends it.
- * @returns the name to show, or the key itself when the field is not known.
+ * @returns the i18n key, or null when the field is not known (it shows its own name).
  */
-export function profileLabelOf(key: string): string {
-  return FIELD_LABELS[key] ?? key;
+export function profileLabelKeyOf(key: string): string | null {
+  return FIELD_LABEL_KEYS[key] ?? null;
 }
 
 /**

@@ -15,7 +15,6 @@ const baseRow: QuizQuestionRow = {
   pointsError: '',
   locked: false,
   pendingBankWrite: false,
-  mechanic: null,
 };
 
 @Component({
@@ -84,15 +83,6 @@ describe('QuizQuestionRowComponent', () => {
     fixture.detectChanges();
 
     expect(element.textContent).toContain('Se guarda en el banco');
-  });
-
-  it('shows the arcade mechanic only when there is one', () => {
-    expect(element.textContent).not.toContain('Puertas');
-
-    host.row.set({ ...baseRow, mechanic: 'DOORS' });
-    fixture.detectChanges();
-
-    expect(element.textContent).toContain('Puertas');
   });
 
   it('emits what the professor types in the points', () => {

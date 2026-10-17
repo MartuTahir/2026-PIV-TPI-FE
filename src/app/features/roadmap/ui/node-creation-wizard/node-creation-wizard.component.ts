@@ -189,7 +189,7 @@ const NAME_MAX = 80;
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
           @if (sections().length === 0) {
-            <generic-callout tone="gold" [title]="'nodeWizard.noSectionsTitle' | t">
+            <generic-callout tone="warning" [title]="'nodeWizard.noSectionsTitle' | t">
               {{ 'nodeWizard.noSectionsBody' | t }}
             </generic-callout>
           } @else {
@@ -290,7 +290,7 @@ const NAME_MAX = 80;
             [options]="typeOptions()"
             [(value)]="nodeTypeValue"
           />
-          <generic-callout tone="neutral" [title]="TYPE_LABEL[nodeType()] | t">
+          <generic-callout tone="info" [title]="TYPE_LABEL[nodeType()] | t">
             {{ TYPE_DESCRIPTION[nodeType()] | t }}
           </generic-callout>
           <div class="actions">
@@ -298,7 +298,7 @@ const NAME_MAX = 80;
               {{ 'nodeWizard.backSection' | t }}
             </generic-button>
             <span class="spacer"></span>
-            <generic-button variant="cyan" (click)="goToStep('detail')">
+            <generic-button variant="primary" (click)="goToStep('detail')">
               {{ 'nodeWizard.nextDetail' | t }}
             </generic-button>
           </div>
@@ -405,7 +405,7 @@ const NAME_MAX = 80;
               [options]="difficultyOptions()"
               [(value)]="difficultyValue"
             />
-            <generic-callout tone="cyan" [title]="'nodeWizard.rewardTitle' | t">
+            <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
           }
@@ -481,7 +481,7 @@ const NAME_MAX = 80;
             [(value)]="position"
           />
           @if (!canCreate()) {
-            <generic-callout tone="red" [title]="'nodeWizard.missingTitle' | t">
+            <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
               {{ 'nodeWizard.missingBody' | t }}
             </generic-callout>
           }
@@ -508,8 +508,8 @@ const NAME_MAX = 80;
     }
     .pane {
       display: grid;
-      gap: 0.75rem;
-      margin-top: 1rem;
+      gap: var(--space-3);
+      margin-top: var(--space-4);
     }
     .pane h3 {
       margin: 0;
@@ -518,22 +518,22 @@ const NAME_MAX = 80;
     .actions {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+      gap: var(--space-2);
+      margin-top: var(--space-1);
     }
     .spacer {
       flex: 1;
     }
     .rules-field {
       display: grid;
-      gap: 0.5rem;
+      gap: var(--space-2);
       margin: 0;
-      padding: 0.75rem;
+      padding: var(--space-3);
       border: 1px solid var(--tpi-border);
       border-radius: var(--tpi-radius-md);
     }
     .rules-field legend {
-      padding: 0 0.25rem;
+      padding: 0 var(--space-1);
       font-size: var(--fs-small);
       font-weight: 600;
     }
@@ -549,7 +549,7 @@ const NAME_MAX = 80;
     }
     .review div {
       display: flex;
-      gap: 0.5rem;
+      gap: var(--space-2);
       font-size: var(--fs-small);
     }
     .review dt {

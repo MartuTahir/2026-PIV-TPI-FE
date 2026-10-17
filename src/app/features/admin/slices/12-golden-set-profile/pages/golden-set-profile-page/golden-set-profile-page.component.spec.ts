@@ -5,6 +5,8 @@ import { provideRouter } from '@angular/router';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 import { GoldenSetProfilePageComponent } from './golden-set-profile-page.component';
 
@@ -55,6 +57,7 @@ function setup(state: ResourceState = { value: PROFILE }): SetupResult {
     imports: [GoldenSetProfilePageComponent],
     providers: [
       provideRouter([]),
+      provideSpanishI18n(),
       {
         provide: CalibrationProfileService,
         useValue: {
@@ -101,7 +104,7 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(terms).toEqual([
       'Versión del golden set',
       'Versión de la rúbrica',
-      'configuredAt',
+      'Configurado el',
       'extra.kept',
     ]);
     expect(details).toEqual([
@@ -126,7 +129,19 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(host(fixture).querySelector('section')?.getAttribute('aria-busy')).toBe('false');
   });
 
-  it('says there is no profile yet when T07 has none (204 arrives as null)', () => {
+  it('says there is no profile yet when llm-service answers 409 for it, without a failure', () => {
+    const { fixture } = setup({
+      error: new HttpErrorResponse({
+        status: 409,
+        error: { detail: 'No hay perfil institucional configurado' },
+      }),
+    });
+
+    expect(host(fixture).textContent).toContain('Sin perfil de calibración');
+    expect(host(fixture).querySelector('generic-callout')).toBeNull();
+  });
+
+  it('says there is no profile yet when the answer is empty', () => {
     const { fixture } = setup({ value: null });
 
     expect(host(fixture).textContent).toContain('Sin perfil de calibración');
@@ -140,20 +155,21 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(host(fixture).textContent).toContain('Sin perfil de calibración');
   });
 
-  describe('when T07 is not active or does not answer (503)', () => {
+  describe('when the calibration cannot run now (503)', () => {
     const notConfigured = new HttpErrorResponse({
       status: 503,
-      error: { message: 'The LLM service (T07) client is not configured' },
+      error: { detail: 'No hay política de presupuesto para EVALUATOR' },
     });
 
-    it('is an expected state: an amber notice with the detail of the Backoffice, not a red failure', () => {
+    it('is an expected state: an amber notice with the detail of llm-service, not a red failure', () => {
       const { fixture } = setup({ error: notConfigured });
 
       expect(calloutOf(fixture).tone()).toBe('warning');
+      expect(host(fixture).textContent).toContain('Calibración no disponible');
       expect(host(fixture).textContent).toContain(
-        'La integración con T07 no está activa o T07 no responde.',
+        'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
       );
-      expect(host(fixture).textContent).toContain('The LLM service (T07) client is not configured');
+      expect(host(fixture).textContent).toContain('No hay política de presupuesto para EVALUATOR');
       expect(host(fixture).textContent).not.toContain('Reintentá en unos minutos');
       expect(host(fixture).querySelector('dl')).toBeNull();
     });
@@ -169,26 +185,25 @@ describe('GoldenSetProfilePageComponent', () => {
     });
   });
 
-  it('says a 502 is T07 refusing the Backoffice or answering something unexpected, in red', () => {
+  it('shows the detail of the problem of any other failure, in red', () => {
     const { fixture } = setup({
       error: new HttpErrorResponse({
-        status: 502,
-        error: { message: 'T07 answered an unreadable profile' },
+        status: 403,
+        error: { detail: 'Solo ADMIN puede ver la calibración institucional' },
       }),
     });
 
     expect(calloutOf(fixture).tone()).toBe('danger');
+    expect(host(fixture).textContent).toContain('No se pudo cargar el perfil de calibración');
     expect(host(fixture).textContent).toContain(
-      'T07 rechazó al Backoffice o respondió algo inesperado.',
+      'Solo ADMIN puede ver la calibración institucional',
     );
-    expect(host(fixture).textContent).not.toContain('credenciales');
-    expect(host(fixture).textContent).toContain('T07 answered an unreadable profile');
   });
 
-  it('tells the ADMIN there is no connection to the Backoffice when the request got no answer', () => {
+  it('tells the ADMIN there is no connection when the request got no answer', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 0 }) });
 
-    expect(host(fixture).textContent).toContain('No hay conexión con el Backoffice.');
+    expect(host(fixture).textContent).toContain('No hay conexión con el servidor.');
     expect(host(fixture).textContent).not.toContain('(0)');
   });
 
