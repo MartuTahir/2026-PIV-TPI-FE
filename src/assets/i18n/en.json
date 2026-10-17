@@ -4759,7 +4759,6 @@
     },
     "settings": {
       "title": "System settings",
-      "subtitle": "Language, time zone, formats and report limits for the whole platform. Changes apply as soon as you save them.",
       "load": {
         "loading": "Loading the settings…",
         "errorTitle": "The settings could not be loaded",
@@ -4768,16 +4767,13 @@
       },
       "groups": {
         "region": "Language and region",
-        "regionHint": "The language and time the whole platform sees.",
         "formats": "Formats",
-        "formatsHint": "How dates and numbers are written in reports, audit and dashboards.",
-        "reports": "Report period",
-        "reportsHint": "Number of days a report can cover. All of them go from 1 to {{ max }} days."
+        "reports": "Report period"
       },
       "fields": {
         "language": {
           "label": "Default language",
-          "hint": "The one people see when they have not chosen another in their profile."
+          "hint": "The one people see when they have not chosen another in their browser."
         },
         "timeZone": {
           "label": "Official time zone",
@@ -4874,6 +4870,28 @@
         "description": "The changes you did not save will be lost.",
         "stay": "Keep editing",
         "confirm": "Leave without saving"
+      },
+      "help": {
+        "overview": {
+          "title": "System settings",
+          "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
+          "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
+        },
+        "region": {
+          "title": "Language and region",
+          "step1": "The default language is the language the platform opens in; each person can change it and their choice is saved in their browser.",
+          "step2": "The official time zone is the zone in which the platform shows dates and times."
+        },
+        "formats": {
+          "title": "Formats",
+          "step1": "Formats set how dates, times and numbers are written on the platform.",
+          "step2": "Each option shows an example of how it will look."
+        },
+        "reportPeriod": {
+          "title": "Report period",
+          "step1": "A report's period is the number of days its data covers.",
+          "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days."
+        }
       }
     }
   },
