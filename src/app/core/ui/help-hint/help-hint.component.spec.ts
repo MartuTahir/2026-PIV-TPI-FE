@@ -28,14 +28,12 @@ const COINS: HelpTopic = {
   id: 'coins',
   titleKey: 'test.coins.title',
   stepKeys: ['test.coins.s1', 'test.coins.s2', 'test.coins.s3'],
-  sources: ['tpi-accounting@0000000:docs/accounting-modelo.md'],
 };
 
 const XP: HelpTopic = {
   id: 'xp',
   titleKey: 'test.xp.title',
   stepKeys: ['test.xp.s1'],
-  sources: ['defined by the owner of the topic, 2026-10-15'],
 };
 
 describe('HelpHintComponent', () => {
@@ -393,20 +391,19 @@ describe('HelpHintComponent', () => {
     expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Entendido']);
   });
 
-  it('only allows one to three steps and requires a source (compile-time rules)', () => {
-    const topicWith = (stepKeys: HelpStepKeys, sources: HelpSources): HelpTopic => ({
+  it('only allows one to three steps and at least one source (compile-time rules)', () => {
+    const topicWith = (stepKeys: HelpStepKeys): HelpTopic => ({
       id: 'a',
       titleKey: 'k',
       stepKeys,
-      sources,
     });
 
     // @ts-expect-error four steps are no longer a brief help
-    const tooLong = topicWith(['1', '2', '3', '4'], ['s']);
-    // @ts-expect-error a help without a source must not compile
-    const noSource = topicWith(['1'], []);
-    const valid = topicWith(['1', '2', '3'], ['s']);
+    const tooLong = topicWith(['1', '2', '3', '4']);
+    const valid = topicWith(['1', '2', '3']);
+    // @ts-expect-error a list of sources without any source must not compile
+    const noSource: HelpSources = [];
 
-    expect([tooLong.id, noSource.id, valid.id]).toEqual(['a', 'a', 'a']);
+    expect([tooLong.id, valid.id, noSource.length]).toEqual(['a', 'a', 0]);
   });
 });

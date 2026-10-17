@@ -7,12 +7,13 @@ export type HelpStepKeys =
 
 /**
  * Where the text comes from, e.g. `tpi-accounting@1a2b3c4:docs/accounting-modelo.md` or
- * `defined by <person>, <date>`. At least one is required: a help without a source
- * does not compile, so nobody publishes a definition that nobody can back up.
+ * `defined by <person>, <date>`. At least one is required. Each feature keeps them in its own
+ * `help-sources.ts`, typed with one entry per topic: a help without a source does not compile, and
+ * the file is read only by the spec, so the evidence does not travel in the bundle.
  */
 export type HelpSources = readonly [string, ...string[]];
 
-/** One help: the concept it explains, its steps and the evidence behind the text. */
+/** One help: the concept it explains and its steps. */
 export interface HelpTopic {
   /** Stable identifier of the topic inside its feature, e.g. `coins`. */
   readonly id: string;
@@ -20,6 +21,4 @@ export interface HelpTopic {
   readonly titleKey: string;
   /** Translation keys of the steps (1 to 3). */
   readonly stepKeys: HelpStepKeys;
-  /** Evidence behind the text (required, see {@link HelpSources}). */
-  readonly sources: HelpSources;
 }
