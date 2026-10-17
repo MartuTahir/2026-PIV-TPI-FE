@@ -26,6 +26,7 @@ describe('RubricAuthoringTabComponent', () => {
     language: 'java',
     correctnessThreshold: 60,
     weights: { correctness: 70, performance: 10, complexity: 10, style: 10 },
+    styleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
   };
   const request = { mode: 'preset' as const, presetName: 'introductory', presetVersion: 1 };
 
@@ -155,7 +156,7 @@ describe('RubricAuthoringTabComponent', () => {
   });
 
   it('shows an error toast and keeps the form editable on any other failure', () => {
-    api.save.mockReturnValue(throwError(() => new RubricWriteError(400, 'invalid')));
+    api.save.mockReturnValue(throwError(() => new RubricWriteError(500, 'down')));
     render();
 
     fixture.componentInstance.save(request);
@@ -163,6 +164,32 @@ describe('RubricAuthoringTabComponent', () => {
     expect(api.rubric.reload).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+      undefined,
+    );
+    expect(fixture.componentInstance.saving()).toBe(false);
+  });
+
+  it('shows the reason of a 400 exactly as the backend gives it', () => {
+    const detail =
+      "Unknown style check 'NAME_NOT_DESCRIPTIVE'; allowed: NAMING, LONG_METHOD, DUPLICATE_LITERAL";
+    api.save.mockReturnValue(
+      throwError(
+        () =>
+          new RubricWriteError(400, 'invalid', {
+            type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
+            title: 'invalid-evaluation-rubric',
+            detail,
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    render();
+
+    fixture.componentInstance.save(request);
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+      detail,
     );
     expect(fixture.componentInstance.saving()).toBe(false);
   });

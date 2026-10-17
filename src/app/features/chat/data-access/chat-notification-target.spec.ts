@@ -18,6 +18,7 @@ function conversation(id: string, courseId: string | null): Conversation {
       pendingModerationKept: false,
     },
     memberIds: [],
+    muted: false,
   };
 }
 

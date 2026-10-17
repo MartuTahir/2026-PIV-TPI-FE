@@ -60,6 +60,20 @@ describe('SetCourseBudgetDrawerComponent', () => {
     expect(text()).toContain('Motivo');
   });
 
+  it('shows the resolved course name when courseNames has it', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput(
+      'courseNames',
+      new Map([['34f19b88-1065-4f46-813c-74cf47113115', 'Programación IV']]),
+    );
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
+      'Programación IV',
+    );
+  });
+
   it('emits the payload with the amount as an exact string when both fields are valid', () => {
     // GIVEN / WHEN
     setAmount('50.0000');

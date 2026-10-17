@@ -11,6 +11,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { PresenceStatus } from '../../data-access/presence.models';
 import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
 import { DirectConversationViewComponent } from './direct-conversation-view.component';
 
@@ -111,8 +112,39 @@ describe('DirectConversationViewComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLInputElement>('.conversation__composer input')?.disabled).toBe(
+      true,
+    );
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  });
+
+  it('shows the mute control with the state of the conversation', () => {
+    fixture.componentRef.setInput('muted', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const toggle = element.querySelector<HTMLInputElement>(
+      'app-chat-mute-toggle input[role="switch"]',
+    );
+
+    expect(toggle?.checked).toBe(true);
+    expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
+      'Chat silenciado',
+    );
+  });
+
+  it('asks the container for the state the person chose', () => {
+    fixture.componentRef.setInput('muted', false);
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.mutedChange.subscribe(emitted);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLInputElement>('app-chat-mute-toggle input[role="switch"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(emitted).toHaveBeenCalledWith(true);
   });
 
   it('emits the trimmed draft on submit', () => {
@@ -125,5 +157,54 @@ describe('DirectConversationViewComponent', () => {
 
     expect(emitted).toHaveBeenCalledWith('hola');
     expect(fixture.componentInstance.draft()).toBe('');
+  });
+
+  // ── Presence of the counterpart (HU3/18 T07) ───────────────────────────────
+
+  describe('peer presence', () => {
+    function withPresence(status: PresenceStatus): HTMLElement {
+      fixture.componentRef.setInput('peerPresence', status);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function dot(element: HTMLElement): Element | null {
+      return element.querySelector('.conversation__header app-presence-dot .presence');
+    }
+
+    it('shows the dot in the header when the peer is online', () => {
+      const element = withPresence('ONLINE');
+
+      expect(dot(element)?.classList.contains('presence-online')).toBe(true);
+    });
+
+    it('states "En línea" visibly next to the name, not only a colour', () => {
+      const element = withPresence('ONLINE');
+
+      const label = element.querySelector('.conversation__header .presence-label');
+      expect(label?.textContent?.trim()).toBe('En línea');
+      expect(label?.classList.contains('presence-label-hidden')).toBe(false);
+    });
+
+    it('shows the offline state when the peer is offline', () => {
+      const element = withPresence('OFFLINE');
+
+      expect(dot(element)?.classList.contains('presence-offline')).toBe(true);
+      expect(element.textContent).toContain('Desconectado');
+    });
+
+    it('shows NO indicator when the presence is UNKNOWN', () => {
+      const element = withPresence('UNKNOWN');
+
+      expect(dot(element)).toBeNull();
+      expect(element.textContent).not.toContain('Desconectado');
+      expect(element.textContent).not.toContain('En línea');
+    });
+
+    it('shows no indicator by default, before any presence is known', () => {
+      fixture.detectChanges();
+
+      expect(dot(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
   });
 });
