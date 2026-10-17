@@ -9,6 +9,8 @@ import {
   untracked,
 } from '@angular/core';
 
+import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../../core/i18n';
 
 /** From here on (5 minutes) the timer turns amber. */
@@ -46,31 +48,30 @@ export const formatRemaining = (ms: number): string => {
  */
 @Component({
   selector: 'app-attempt-timer',
-  imports: [TPipe],
+  imports: [TPipe, GenericBadge, GenericIcon],
   host: { '[attr.data-tone]': 'tone()' },
   template: `
-    @if (closesAt()) {
-      <div
-        class="timer"
-        role="timer"
-        [attr.aria-label]="'theoretical.attempt.timer.aria' | t: { time: label() }"
-      >
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="13" r="8" />
-          <path d="M12 9v4l2.5 2.5M10 2h4M12 2v3" />
-        </svg>
-        <span class="caption" aria-hidden="true">{{ 'theoretical.attempt.timer.label' | t }}</span>
-        <span class="time" aria-hidden="true">{{ label() }}</span>
-      </div>
-    } @else {
-      <div class="timer">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="13" r="8" />
-          <path d="M12 9v4M10 2h4M12 2v3" />
-        </svg>
-        <span class="caption">{{ 'theoretical.attempt.timer.noLimit' | t }}</span>
-      </div>
-    }
+    <!-- The kit's outline badge: a bordered rectangle with no fill, like the other statuses. -->
+    <generic-badge [tone]="badgeTone()" appearance="outline">
+      @if (closesAt()) {
+        <span
+          class="timer"
+          role="timer"
+          [attr.aria-label]="'theoretical.attempt.timer.aria' | t: { time: label() }"
+        >
+          <generic-icon class="icon" name="clock" [size]="18" />
+          <span class="caption" aria-hidden="true">
+            {{ 'theoretical.attempt.timer.label' | t }}
+          </span>
+          <span class="time" aria-hidden="true">{{ label() }}</span>
+        </span>
+      } @else {
+        <span class="timer">
+          <generic-icon class="icon" name="clock" [size]="18" />
+          <span class="caption">{{ 'theoretical.attempt.timer.noLimit' | t }}</span>
+        </span>
+      }
+    </generic-badge>
     @if (pastDeadline()) {
       <p class="past-deadline" role="status">{{ 'theoretical.attempt.timer.pastDeadline' | t }}</p>
     }
@@ -111,30 +112,18 @@ export const formatRemaining = (ms: number): string => {
         --timer-accent: var(--tpi-danger);
       }
 
-      /* A pill like the save badge next to it, with the accent on the border and the clock. */
+      /* Inside the kit's outline badge: the clock, the caption and the time on one line. */
       .timer {
         display: inline-flex;
         gap: 0.5rem;
         align-items: center;
-        padding: 0.3rem 0.8rem 0.3rem 0.6rem;
-        border: 1px solid color-mix(in srgb, var(--timer-accent) 55%, var(--tpi-border));
-        border-radius: 999px;
-        background: color-mix(in srgb, var(--timer-accent) 12%, var(--tpi-surface));
         color: var(--tpi-text);
         line-height: 1.2;
-        transition:
-          border-color 0.3s ease,
-          background-color 0.3s ease;
       }
 
       .icon {
         flex: none;
-        width: 1.1rem;
-        height: 1.1rem;
-        fill: none;
-        stroke: var(--timer-accent);
-        stroke-width: 2;
-        stroke-linecap: round;
+        color: var(--timer-accent);
       }
 
       .caption {
@@ -156,13 +145,13 @@ export const formatRemaining = (ms: number): string => {
       }
 
       /* The last minute beats softly, to be noticed without a reader having to look for it. */
-      :host([data-tone='danger']) .timer {
+      :host([data-tone='danger']) .time {
         animation: timer-beat 1s ease-in-out infinite;
       }
 
       @keyframes timer-beat {
         50% {
-          background: color-mix(in srgb, var(--timer-accent) 24%, var(--tpi-surface));
+          opacity: 0.45;
         }
       }
 
@@ -182,11 +171,7 @@ export const formatRemaining = (ms: number): string => {
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .timer {
-          transition: none;
-        }
-
-        :host([data-tone='danger']) .timer {
+        :host([data-tone='danger']) .time {
           animation: none;
         }
       }
@@ -236,6 +221,14 @@ export class AttemptTimerComponent {
     if (remaining === null) return 'none';
     if (remaining <= TIMER_DANGER_MS) return 'danger';
     return remaining <= TIMER_WARNING_MS ? 'warning' : 'calm';
+  });
+
+  /** The kit tone of the badge for what is left. */
+  readonly badgeTone = computed(() => {
+    const tone = this.tone();
+    if (tone === 'danger') return 'danger';
+    if (tone === 'warning') return 'gold';
+    return tone === 'none' ? 'neutral' : 'primary';
   });
 
   /** What screen readers hear: only once each threshold is crossed. */

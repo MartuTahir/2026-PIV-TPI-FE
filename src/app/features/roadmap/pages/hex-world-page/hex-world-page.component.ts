@@ -78,6 +78,7 @@ import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
 } from '../../ui/npc-dialogue/npc-dialogue.component';
+import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
   afterReadingLine,
   annexIdOf,
@@ -123,12 +124,17 @@ const HINT_MS = 8000;
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
+  host: {
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     RouterLink,
     TPipe,
     MarketAccessComponent,
     ShopInteriorComponent,
     NpcDialogueComponent,
+    HexNpcPromptComponent,
     GenericButton,
     GenericDropdown,
     GenericPopover,

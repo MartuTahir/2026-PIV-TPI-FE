@@ -10,6 +10,7 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
 import { CourseChannelViewComponent } from './course-channel-view.component';
 
@@ -41,6 +42,49 @@ describe('CourseChannelViewComponent', () => {
     fixture?.destroy();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
+  });
+
+  it('keeps the full-page layout unless the host asks for the compact one', () => {
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).classList.contains('conversation-compact')).toBe(
+      false,
+    );
+  });
+
+  it('adopts the compact layout when the host provides it, so it fits the chat panel', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [CourseChannelViewComponent],
+      providers: [provideSpanishI18n(), { provide: CHAT_COMPACT_LAYOUT, useValue: true }],
+    }).compileComponents();
+    const compact = TestBed.createComponent(CourseChannelViewComponent);
+    compact.componentRef.setInput('channelName', 'Canal del curso');
+    compact.componentRef.setInput('status', 'ACTIVE');
+    compact.componentRef.setInput('messages', [message]);
+    compact.detectChanges();
+
+    expect((compact.nativeElement as HTMLElement).classList.contains('conversation-compact')).toBe(
+      true,
+    );
+  });
+
+  it('scrolls the feed to the newest message whenever the messages change', async () => {
+    fixture.detectChanges();
+    const feed = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="log"]')!;
+    const writes: number[] = [];
+    Object.defineProperty(feed, 'scrollHeight', { value: 480, configurable: true });
+    Object.defineProperty(feed, 'scrollTop', {
+      get: () => 0,
+      set: (value: number) => writes.push(value),
+      configurable: true,
+    });
+
+    fixture.componentRef.setInput('messages', [message, { ...message, id: '2', text: 'Otro' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(writes).toContain(480);
   });
 
   it('exposes the feed as a polite live log region', () => {

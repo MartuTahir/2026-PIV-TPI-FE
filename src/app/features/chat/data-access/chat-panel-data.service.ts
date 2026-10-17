@@ -20,7 +20,12 @@ import {
   searchPeople as matchPanelPeople,
   unreadByChannel,
 } from './chat-panel.logic';
-import type { ChatPanelTab, PanelDirectoryPerson, PanelSearchResult } from './chat-panel.models';
+import type {
+  ChatPanelTab,
+  ChatPanelTarget,
+  PanelDirectoryPerson,
+  PanelSearchResult,
+} from './chat-panel.models';
 import type {
   ChatUnreadBreakdown,
   Conversation,
@@ -138,6 +143,28 @@ export class ChatPanelDataService {
   /** Refreshes only the unread counts, leaving the loaded lists untouched. */
   refreshUnread(): void {
     this.loadUnread();
+  }
+
+  /**
+   * Marks the channel behind a target as read and then refreshes the unread counts, so the
+   * badges follow what the person just opened. A group room whose channel never loaded is
+   * skipped, and a failure to mark is silent: the refresh shows what the backend knows.
+   */
+  markTargetRead(target: ChatPanelTarget): void {
+    const channelId =
+      target.kind === 'direct'
+        ? target.conversationId
+        : this.groupChannelsState().get(target.courseId)?.id;
+    if (!channelId) {
+      return;
+    }
+    this.chat
+      .markRead(channelId)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.loadUnread());
   }
 
   /** Resets the panel state and loads again. */

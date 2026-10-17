@@ -2,8 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -20,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { CourseChannelStatus } from '../../data-access/chat.models';
 import {
   ChannelMessageItemComponent,
@@ -69,7 +73,7 @@ import {
           </generic-button>
         </generic-callout>
       } @else {
-        <div class="channel__feed" role="log" aria-live="polite" aria-relevant="additions">
+        <div #feed class="channel__feed" role="log" aria-live="polite" aria-relevant="additions">
           @if (messages().length === 0) {
             <generic-empty-state
               [title]="'chat.courseChannel.emptyTitle' | t"
@@ -157,10 +161,40 @@ import {
       gap: 0.75rem;
       align-items: end;
     }
+
+    /* Inside the chat panel: fill the panel instead of asking for the viewport height. */
+    :host(.conversation-compact) {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: var(--space-2) var(--space-3) var(--space-3);
+    }
+
+    :host(.conversation-compact) .channel {
+      flex: 1 1 0;
+      min-height: 0;
+      gap: var(--space-2);
+    }
+
+    :host(.conversation-compact) .channel__title {
+      font-family: var(--font-ui);
+      font-size: var(--fs-title-3);
+    }
+
+    :host(.conversation-compact) .channel__feed {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: var(--space-1);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
   `,
+  host: { '[class.conversation-compact]': 'compact' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseChannelViewComponent {
+  /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
+  protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly channelName = input.required<string>();
   readonly status = input.required<CourseChannelStatus>();
   readonly messages = input.required<readonly CourseChannelMessage[]>();
@@ -177,9 +211,27 @@ export class CourseChannelViewComponent {
   readonly draft = signal('');
 
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
+  private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
+  private readonly injector = inject(Injector);
   private hasAutoFocused = false;
 
   constructor() {
+    // A chat opens on its newest message and follows new ones: the feed scrolls on its own
+    // inside the panel, so after every change of the messages it is moved to its end.
+    effect(() => {
+      this.messages();
+      const feed = this.feed();
+      if (feed === undefined) {
+        return;
+      }
+      afterNextRender(
+        () => {
+          feed.nativeElement.scrollTop = feed.nativeElement.scrollHeight;
+        },
+        { injector: this.injector },
+      );
+    });
+
     // Move focus to the composer once, when the channel is ready to be written to.
     effect(() => {
       const host = this.composer();
