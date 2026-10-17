@@ -43,7 +43,8 @@ import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
-const PORT = 8001;
+// MOCK_SERVER_PORT lets a second preview run beside the default one (8001 when unset).
+const PORT = Number(process.env.MOCK_SERVER_PORT) || 8001;
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;
