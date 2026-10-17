@@ -13824,6 +13824,19 @@
     "validation": {
       "profileRequired": "Debe seleccionar un perfil"
     },
+    "totals": {
+      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · Puntaje: {{ p }} de 100 ({{ status }})",
+      "complete": "completo",
+      "missing": "faltan {{ n }}",
+      "over": "se pasa por {{ n }}",
+      "overlaps": "Solapamientos: {{ value }}",
+      "overlapsNotValidated": "sin validar",
+      "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
+      "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
+      "splitEvenly": "Repartir puntos en partes iguales",
+      "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
+      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)"
+    },
     "testTree": {
       "classLabel": "Clase de prueba",
       "classPlaceholder": "Elegí una clase",

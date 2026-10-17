@@ -13805,6 +13805,19 @@
     "validation": {
       "profileRequired": "A profile must be selected"
     },
+    "totals": {
+      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · Score: {{ p }} of 100 ({{ status }})",
+      "complete": "complete",
+      "missing": "{{ n }} missing",
+      "over": "{{ n }} over",
+      "overlaps": "Overlaps: {{ value }}",
+      "overlapsNotValidated": "not validated",
+      "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
+      "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
+      "splitEvenly": "Split points evenly",
+      "splitNoCards": "Add at least one test to split the points.",
+      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)"
+    },
     "testTree": {
       "classLabel": "Test class",
       "classPlaceholder": "Choose a class",
