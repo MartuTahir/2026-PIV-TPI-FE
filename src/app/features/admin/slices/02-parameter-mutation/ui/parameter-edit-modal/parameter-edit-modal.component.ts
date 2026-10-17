@@ -1049,6 +1049,7 @@ export class ParameterEditModalComponent {
    * with unsaved changes takes the explicit "Salir sin guardar" button.
    */
   protected onDismiss(): void {
+    // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
     this.drawer().open.set(true);
     if (this.dialog()) {
       this.dismissDialog();
