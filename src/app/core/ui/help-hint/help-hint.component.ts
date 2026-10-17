@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -54,11 +55,18 @@ export class HelpHintComponent {
   /** What to explain. */
   readonly topic = input.required<HelpTopic>();
 
-  /** Side of the button where the pop opens (it flips by itself when there is no room). */
+  /**
+   * Side of the button where the pop opens (it flips by itself when there is no room). A screen
+   * that places the button at the right edge can ask for `left`.
+   */
   readonly placement = input<PopoverPlacement>('right');
 
   protected readonly open = signal(false);
-  protected readonly index = signal(0);
+  /** Current step. It goes back to the first one when the topic changes. */
+  protected readonly index = linkedSignal<HelpTopic, number>({
+    source: this.topic,
+    computation: () => 0,
+  });
   /** The pop is fading out: it closes when that finishes. */
   private closing = false;
   /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */

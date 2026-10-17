@@ -1,7 +1,10 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
+
+import { GenericPopover } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../auth/auth.service';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
@@ -324,6 +327,32 @@ describe('HelpHintComponent', () => {
       document.body.removeEventListener('keydown', reached);
       expect(reached).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('goes back to the first step when the topic changes with the help open', async () => {
+    create();
+    await open();
+    await press('Enter');
+    await press('Enter');
+    expect(stepText()).toBe('Tercer paso.');
+
+    fixture.componentRef.setInput('topic', XP);
+    await settle();
+
+    expect(stepText()).toBe('Un solo paso.');
+    expect(panel()!.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Paso 1 de 1');
+  });
+
+  it('opens towards the side it is asked for', () => {
+    create();
+    const popover = (): GenericPopover =>
+      fixture.debugElement.query(By.directive(GenericPopover)).componentInstance as GenericPopover;
+    expect(popover().placement()).toBe('right');
+
+    fixture.componentRef.setInput('placement', 'left');
+    fixture.detectChanges();
+
+    expect(popover().placement()).toBe('left');
   });
 
   it('closes with the close button', async () => {
