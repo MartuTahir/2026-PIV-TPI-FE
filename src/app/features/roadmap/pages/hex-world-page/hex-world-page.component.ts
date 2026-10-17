@@ -985,6 +985,40 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
+   * Next target for the character's navigation ring (arrow).
+   * Follows progression order: points in red to any unread blocking annex of the
+   * earliest incomplete tower; once all annexes are read, points in green to the
+   * challenge tower itself.
+   */
+  readonly nextObjective = computed((): { nodeId: string; status: 'blocked' | 'ready' } | null => {
+    if (this.allComplete()) return null;
+    const layout = this.layout;
+    if (!layout) return null;
+
+    const towerIds = this.towerIds();
+    const visited = new Set(this.visitedIds());
+
+    for (const towerId of towerIds) {
+      if (this.towerPassed(towerId)) {
+        continue;
+      }
+      const attachments = (layout.attachments ?? []).filter(a => a.moduleId === towerId);
+      const unread = attachments.find(a => !visited.has(a.attachmentId));
+      if (unread) {
+        return { nodeId: unread.attachmentId, status: 'blocked' };
+      }
+      return { nodeId: towerId, status: 'ready' };
+    }
+
+    const unreadAny = (layout.attachments ?? []).find(a => !visited.has(a.attachmentId));
+    if (unreadAny) {
+      return { nodeId: unreadAny.attachmentId, status: 'blocked' };
+    }
+
+    return null;
+  });
+
+  /**
    * Stretches the fog reveals, from the teacher's prerequisite graph (HU-13) and the student's real
    * progress, instead of the old "previous tower complete" array rule. `frontier` is the first
    * stretch still under the fog, which is where the world anchors the wall.

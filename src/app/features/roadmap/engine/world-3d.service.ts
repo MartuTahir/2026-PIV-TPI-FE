@@ -666,6 +666,15 @@ export class World3dService {
   private lastNearMarketId: string | null = null;
   private lastAtCastle = false;
 
+  // Navigation ring around character's legs/feet pointing to the next section/tower/annex
+  private guideIndicator: {
+    group: THREE.Group;
+    ringMesh: THREE.Mesh;
+    arrowMesh: THREE.Mesh;
+    material: THREE.MeshBasicMaterial;
+  } | null = null;
+  private guideTarget: { nodeId: string; status: 'blocked' | 'ready' } | null = null;
+
   ax(q: number, r: number, ox = 0, oz = 0): [number, number] {
     return [this.sx * (q + r / 2 + ox), this.sz * (r + oz)];
   }
@@ -2783,6 +2792,7 @@ export class World3dService {
       }
     }
     this.charController.char?.position.set(sx0, 0, sz0);
+    this.initGuideIndicator();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
 
@@ -3058,6 +3068,71 @@ export class World3dService {
     this.npcArrow.until = this.clock.elapsedTime + NPC_HIGHLIGHT_SECONDS;
     this.npcArrow.mesh.visible = true;
     return true;
+  }
+
+  /**
+   * Updates the navigation ring target pointing to the next annex or challenge tower.
+   * If `status` is 'blocked', the indicator shines red. If 'ready', it shines bright green.
+   */
+  setGuideNode(nodeId: string | null, status: 'blocked' | 'ready' = 'ready'): void {
+    if (!nodeId) {
+      this.guideTarget = null;
+      if (this.guideIndicator) {
+        this.guideIndicator.group.visible = false;
+      }
+      return;
+    }
+    this.guideTarget = { nodeId, status };
+    if (!this.guideIndicator && this.scene) {
+      this.initGuideIndicator();
+    }
+    if (this.guideIndicator) {
+      const color = status === 'blocked' ? 0xef4444 : 0x22c55e;
+      this.guideIndicator.material.color.setHex(color);
+    }
+  }
+
+  /** Builds the 3D floor ring and directional chevron arrow around the character's feet/legs. */
+  private initGuideIndicator(): void {
+    if (this.guideIndicator || !this.scene) return;
+
+    const group = new THREE.Group();
+    group.name = 'character-guide-indicator';
+    group.visible = false;
+
+    // Flat ring on XZ plane at floor/ankle level (around the character's legs)
+    const ringGeo = new THREE.RingGeometry(0.42, 0.52, 32);
+    ringGeo.rotateX(-Math.PI / 2);
+
+    // Flat stylized chevron arrow pointing forward (+Z) in XZ plane
+    const arrowGeo = new THREE.BufferGeometry();
+    const vertices = new Float32Array([
+      // Left wing triangle
+      -0.18, 0, 0.46, 0, 0, 0.56, 0, 0, 0.82,
+      // Right wing triangle
+      0, 0, 0.56, 0.18, 0, 0.46, 0, 0, 0.82,
+    ]);
+    arrowGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    arrowGeo.computeVertexNormals();
+
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
+    const ringMesh = new THREE.Mesh(ringGeo, material);
+    ringMesh.renderOrder = 25;
+    group.add(ringMesh);
+
+    const arrowMesh = new THREE.Mesh(arrowGeo, material);
+    arrowMesh.renderOrder = 25;
+    group.add(arrowMesh);
+
+    this.scene.add(group);
+    this.guideIndicator = { group, ringMesh, arrowMesh, material };
   }
 
   startReading(): void {
@@ -3572,6 +3647,46 @@ export class World3dService {
         const bob = this.reducedMotion ? 0 : Math.sin(t * 4) * 0.12;
         mesh.position.set(p.x, top + 0.45 + bob, p.z);
         mesh.rotation.y = this.reducedMotion ? 0 : t * 2;
+      }
+
+      // Character navigation compass / guide indicator
+      if (this.guideIndicator) {
+        if (!this.guideTarget || !char) {
+          this.guideIndicator.group.visible = false;
+        } else {
+          const spot = this.nodeSpot(this.guideTarget.nodeId);
+          if (!spot) {
+            this.guideIndicator.group.visible = false;
+          } else {
+            this.guideIndicator.group.visible = true;
+            const py = (char.position.y || 0) + 0.04;
+            this.guideIndicator.group.position.set(char.position.x, py, char.position.z);
+
+            const dx = spot.x - char.position.x;
+            const dz = spot.z - char.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist > 0.05) {
+              this.guideIndicator.group.rotation.y = Math.atan2(dx, dz);
+            }
+
+            const targetColor = this.guideTarget.status === 'blocked' ? 0xef4444 : 0x22c55e;
+            if (this.guideIndicator.material.color.getHex() !== targetColor) {
+              this.guideIndicator.material.color.setHex(targetColor);
+            }
+
+            // Proximity pulse when near target (< 2.5 units)
+            const isNear = dist < 2.5;
+            if (isNear) {
+              const pulse = 1.0 + 0.12 * Math.sin(t * 6);
+              this.guideIndicator.group.scale.set(pulse, 1, pulse);
+              this.guideIndicator.material.opacity = 0.5 + 0.35 * Math.abs(Math.sin(t * 6));
+            } else {
+              this.guideIndicator.group.scale.set(1, 1, 1);
+              this.guideIndicator.material.opacity = 0.8;
+            }
+          }
+        }
       }
 
       // Final castle
@@ -5743,5 +5858,14 @@ export class World3dService {
     // The avatar clones share geometry/materials with the module caches, which the traverse above
     // just disposed: drop them so the next build reloads instead of reusing disposed resources.
     this.avatarModular.resetCaches();
+
+    if (this.guideIndicator) {
+      this.scene.remove(this.guideIndicator.group);
+      this.guideIndicator.ringMesh.geometry.dispose();
+      this.guideIndicator.arrowMesh.geometry.dispose();
+      this.guideIndicator.material.dispose();
+      this.guideIndicator = null;
+    }
+    this.guideTarget = null;
   }
 }
