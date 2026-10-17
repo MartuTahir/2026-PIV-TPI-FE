@@ -93,4 +93,9 @@ export class ManualNoticeModalComponent {
       this.reasonError.set('');
     }
   }
+
+  /** Closes the modal. */
+  onCancel(): void {
+    this.closed.emit();
+  }
 }

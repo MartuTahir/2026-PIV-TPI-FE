@@ -2637,7 +2637,7 @@ describe('TeacherPanelPageComponent', () => {
       ...overrides,
     });
 
-    it('opens remind modal when student-detail emits remind', () => {
+    it('openRemindModal_whenTriggeredByDetail_opensModalAndSetsStudent', () => {
       // GIVEN
       const comp = fixture.componentInstance;
       const testStudent = testRow();
@@ -2650,7 +2650,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindStudent()).toEqual(testStudent);
     });
 
-    it('closes remind modal when closeRemindModal is called and not sending', () => {
+    it('closeRemindModal_whenNotSending_closesModal', () => {
       // GIVEN
       const comp = fixture.componentInstance;
       comp.remindModalOpen.set(true);
@@ -2662,7 +2662,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindModalOpen()).toBe(false);
     });
 
-    it('does not close remind modal when sending is true', () => {
+    it('closeRemindModal_whenSending_keepsModalOpen', () => {
       // GIVEN
       const comp = fixture.componentInstance;
       comp.remindModalOpen.set(true);
@@ -2675,7 +2675,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindModalOpen()).toBe(true);
     });
 
-    it('sends notice, shows success toast and closes modal on confirm', async () => {
+    it('confirmRemindNotice_whenSuccessful_dispatchesNoticeAndClosesModal', async () => {
       // GIVEN
       const toastService = TestBed.inject(ToastService);
       const toastSpy = vi.spyOn(toastService, 'success');
@@ -2712,7 +2712,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
     });
 
-    it('reuses idempotency key on retry after failure and reports error toast', async () => {
+    it('confirmRemindNotice_whenFailed_reusesIdempotencyKeyAndShowsError', async () => {
       // GIVEN
       const toastService = TestBed.inject(ToastService);
       const toastErrorSpy = vi.spyOn(toastService, 'error');
@@ -2751,7 +2751,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindIdempotencyKey()).toBe('');
     });
 
-    it('does not close student detail drawer when remind modal is open', () => {
+    it('closeDetail_whenRemindModalIsOpen_doesNotCloseDrawer', () => {
       // GIVEN
       const comp = fixture.componentInstance;
       const testStudent = testRow();

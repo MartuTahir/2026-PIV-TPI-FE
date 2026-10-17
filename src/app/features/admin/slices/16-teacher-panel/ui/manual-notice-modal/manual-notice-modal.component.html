@@ -4,7 +4,7 @@
   [title]="'admin.teacherPanel.notice.title' | t"
   [subtitle]="studentName()"
   [closeLabel]="'admin.teacherPanel.notice.close' | t"
-  (closed)="closed.emit()"
+  (closed)="onCancel()"
 >
   <form
     class="notice-form"
@@ -31,7 +31,7 @@
       size="sm"
       type="button"
       [disabled]="sending()"
-      (click)="closed.emit()"
+      (click)="onCancel()"
     >
       {{ 'admin.teacherPanel.notice.cancel' | t }}
     </generic-button>

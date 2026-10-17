@@ -390,22 +390,24 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(activity).toEqual(['Legajo: 100001', 'Última actividad: Sin actividad']);
   });
 
-  it('should emit remind when the reminder button is clicked', () => {
+  it('remind_whenButtonClicked_emitsStudent', () => {
+    // GIVEN
     let remindedStudent: StudentRowView | null = null;
     fixture.componentInstance.remind.subscribe(row => (remindedStudent = row));
-
     const currentStudent = student();
     show(currentStudent);
-
     const button = Array.from(dialog()?.querySelectorAll('button') ?? []).find(
       btn =>
         btn.textContent?.includes('Enviar recordatorio') ||
         btn.textContent?.includes('admin.teacherPanel.notice.open'),
     );
     expect(button).toBeTruthy();
+
+    // WHEN
     button?.click();
     fixture.detectChanges();
 
+    // THEN
     expect(remindedStudent).toEqual(currentStudent);
   });
 });

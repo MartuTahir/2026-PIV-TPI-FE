@@ -41,19 +41,26 @@ describe('ManualNoticeModalComponent', () => {
     fixture.detectChanges();
   });
 
-  it('creates component with default values', () => {
-    // GIVEN / WHEN / THEN
-    expect(component).toBeTruthy();
-    expect(component.open()).toBe(false);
-    expect(component.sending()).toBe(false);
-    expect(component.studentName()).toBe('');
-    expect(component.reason()).toBe('');
-    expect(component.reasonError()).toBe('');
-    expect(component.attempted()).toBe(false);
-    expect(component.maxLength).toBe(NOTICE_REASON_MAX_LENGTH);
+  it('init_defaultState_initializesWithExpectedDefaults', () => {
+    // GIVEN
+    const comp = component;
+
+    // WHEN
+    const isOpen = comp.open();
+    const isSending = comp.sending();
+
+    // THEN
+    expect(comp).toBeTruthy();
+    expect(isOpen).toBe(false);
+    expect(isSending).toBe(false);
+    expect(comp.studentName()).toBe('');
+    expect(comp.reason()).toBe('');
+    expect(comp.reasonError()).toBe('');
+    expect(comp.attempted()).toBe(false);
+    expect(comp.maxLength).toBe(NOTICE_REASON_MAX_LENGTH);
   });
 
-  it('clears reason, attempted, and error when open input transitions to true', () => {
+  it('open_whenTransitionsToTrue_clearsReasonAndErrors', () => {
     // GIVEN
     component.reason.set('Some leftover text');
     component.attempted.set(true);
@@ -70,7 +77,7 @@ describe('ManualNoticeModalComponent', () => {
     expect(component.reasonError()).toBe('');
   });
 
-  it('sets reasonRequired error and does not emit confirmed when reason is blank', () => {
+  it('submit_whenReasonIsBlank_setsReasonRequiredErrorAndDoesNotEmit', () => {
     // GIVEN
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
@@ -86,7 +93,7 @@ describe('ManualNoticeModalComponent', () => {
     expect(confirmedReason).toBeNull();
   });
 
-  it('sets reasonTooLong error and does not emit confirmed when reason exceeds max length', () => {
+  it('submit_whenReasonExceedsMaxLength_setsReasonTooLongErrorAndDoesNotEmit', () => {
     // GIVEN
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
@@ -103,7 +110,7 @@ describe('ManualNoticeModalComponent', () => {
     expect(confirmedReason).toBeNull();
   });
 
-  it('emits trimmed reason and clears error when submit is valid', () => {
+  it('submit_whenReasonIsValid_emitsTrimmedReasonAndClearsError', () => {
     // GIVEN
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
@@ -119,7 +126,7 @@ describe('ManualNoticeModalComponent', () => {
     expect(confirmedReason).toBe('Por favor revisar la entrega del desafío 3');
   });
 
-  it('clears reason error as user types valid characters if already attempted', () => {
+  it('onReasonChange_whenTypingValidTextAfterAttempt_clearsError', () => {
     // GIVEN
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
@@ -135,7 +142,7 @@ describe('ManualNoticeModalComponent', () => {
     expect(component.reasonError()).toBe('');
   });
 
-  it('does not clear error if typed value is still only whitespace', () => {
+  it('onReasonChange_whenTypingWhitespaceAfterAttempt_retainsError', () => {
     // GIVEN
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
@@ -150,7 +157,7 @@ describe('ManualNoticeModalComponent', () => {
     expect(component.reasonError()).toBe('El motivo es obligatorio.');
   });
 
-  it('disables textarea and marks aria-busy when sending is true', () => {
+  it('sending_whenTrue_disablesTextareaAndMarksAriaBusy', () => {
     // GIVEN
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('sending', true);
@@ -164,13 +171,13 @@ describe('ManualNoticeModalComponent', () => {
     expect(textarea?.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('emits closed output when cancel or modal close is requested', () => {
+  it('onCancel_whenTriggered_emitsClosedOutput', () => {
     // GIVEN
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
 
     // WHEN
-    component.closed.emit();
+    component.onCancel();
 
     // THEN
     expect(closedCalled).toBe(true);
