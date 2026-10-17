@@ -10663,7 +10663,6 @@
     "bell": {
       "trigger": "Centro de notificaciones",
       "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
-      "close": "Cerrar notificaciones",
       "panelLabel": "Notificaciones recientes",
       "seeAll": "Ver todas"
     },
