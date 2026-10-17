@@ -59,11 +59,6 @@ export interface CatalogOfferPublishRequest {
   /** Positive integer. Omitted means unlimited stock. */
   totalStock?: number;
   /**
-   * Days the credited item stays valid after accreditation. Omit for no
-   * expiry. Rejected by the backend for `itemType: 'LIFE'` (US-785).
-   */
-  itemValidityDays?: number;
-  /**
    * Minutes the offer stays published; tpi-market stores `now + ttl` as
    * `publicationExpiresAt`. Omit for a publication that never expires (US-2402).
    */
@@ -111,7 +106,6 @@ export interface CourseCatalogManageOffer {
   active: boolean;
   /** Publication deadline (`LocalDateTime`, no offset). Undefined means it never expires. */
   publicationExpiresAt?: string;
-  itemValidityDays?: number;
   configuration: CatalogOfferConfiguration;
   /** Backend-computed, human-readable summary of the mechanical effect. */
   effectSummary?: string;

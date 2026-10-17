@@ -110,7 +110,7 @@ const OUTCOME_TONE: Record<PurchaseOutcomeKind, GenericStatusTone> = {
                   }
                 </dd>
               </div>
-              @if (current.view.validity; as expiry) {
+              @if (current.view.publicationExpiry; as expiry) {
                 <div>
                   <dt>{{ 'marketplace.shop.validityTerm' | t }}</dt>
                   <dd>{{ expiry }}</dd>

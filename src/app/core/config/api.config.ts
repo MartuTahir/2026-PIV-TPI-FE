@@ -69,7 +69,11 @@ export const API = {
   accessHistory: `${API_BASE}/api/users/me/access-history`,
   avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
   avatar: `${API_BASE}/api/users/me/avatar`,
+  bannerUploadUrl: `${API_BASE}/api/users/me/banner/upload-url`,
+  banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
+  publicProfileBanner: (id: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,

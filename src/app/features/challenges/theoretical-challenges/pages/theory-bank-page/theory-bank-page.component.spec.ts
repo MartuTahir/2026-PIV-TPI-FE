@@ -120,8 +120,8 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions()[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    // "Todos los tipos" plus the 13 question types (10 of them, and the 3 calculated ones, HU38).
-    expect(page.typeOptions().length).toBe(14);
+    // "Todos los tipos" plus the 15 question types of the bank.
+    expect(page.typeOptions().length).toBe(16);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
   });
 
@@ -348,7 +348,7 @@ describe('TheoryBankPageComponent', () => {
 
       const host = fixture.nativeElement as HTMLElement;
       expect(host.querySelector('generic-spinner')).not.toBeNull();
-      expect(host.querySelector('app-theory-bank-table')).toBeNull();
+      expect(host.querySelector('generic-table')).toBeNull();
     });
 
     it('keeps table rendered without flashing spinner when re-fetching with existing data', () => {
@@ -357,12 +357,12 @@ describe('TheoryBankPageComponent', () => {
       render();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(host.querySelector('generic-table')).not.toBeNull();
 
       loading.set(true);
       fixture.detectChanges();
 
-      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(host.querySelector('generic-table')).not.toBeNull();
       expect(host.querySelector('generic-spinner')).toBeNull();
     });
 
@@ -372,14 +372,14 @@ describe('TheoryBankPageComponent', () => {
       render();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(host.querySelector('generic-table')).not.toBeNull();
 
       // Simulate Angular's httpResource resetting its value to undefined on request param change:
       value.set(undefined);
       loading.set(true);
       fixture.detectChanges();
 
-      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(host.querySelector('generic-table')).not.toBeNull();
       expect(host.querySelector('generic-spinner')).toBeNull();
     });
 
@@ -389,8 +389,20 @@ describe('TheoryBankPageComponent', () => {
       render();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(host.querySelector('generic-table')).not.toBeNull();
       expect(pageText()).toContain('No pudimos actualizar las preguntas');
     });
+  });
+
+  it('renders usage and last-edited date inside nowrap spans via genericTableCell templates', () => {
+    value.set(bankPage([{ ...question(10), usedInContents: 11 }]));
+    render();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const nowrapSpans = Array.from(host.querySelectorAll('.nowrap-cell')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(nowrapSpans).toContain('Usada en 11 cuestionarios');
+    expect(nowrapSpans.length).toBe(2);
   });
 });

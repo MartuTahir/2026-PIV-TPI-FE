@@ -158,12 +158,16 @@ export interface BackendEquipSelectionRequest {
 }
 
 /** Why one selected instance could not be equipped (`ItemRejectionReason`). */
-export type BackendItemRejectionReason = 'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT';
+export type BackendItemRejectionReason =
+  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED';
 
 /** One selected instance that could not be equipped (`RejectedItemView`). */
 export interface BackendRejectedItem {
   itemInstanceId: string;
+  /** Legacy name of the reason; the front translates `code`. */
   reason: BackendItemRejectionReason;
+  /** Stable code of the reason (`AccountingResultCode`), e.g. `ACCOUNTING_ITEM_NOT_AVAILABLE`. */
+  code?: string;
 }
 
 /** Result of confirming a selection (`EquipSelectionResponse`). */

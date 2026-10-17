@@ -134,7 +134,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
   it('composes a content in snake_case and reads ComposedContentResponse as camelCase', () => {
     let composed: ComposedContent | undefined;
     TestBed.inject(ContentCatalogService)
-      .compose('9f1c', [{ itemVersionId: 7, order: 1, points: 100 }], 10)
+      .compose('9f1c', [{ itemVersionId: 7, order: 1, points: 100 }])
       .subscribe(content => (composed = content));
 
     const req = controller.expectOne(
@@ -143,7 +143,6 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(req.request.body).toEqual({
       challenge_id: '9f1c',
       items: [{ item_version_id: 7, order: 1, points: 100 }],
-      grade_scale: 10,
       presentation_mode: 'CLASSIC',
       navigation: 'FREE',
       level_kind: 'WALKWAY',
@@ -511,7 +510,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
   it('reads the 422 of a wizard quiz composed in the arcade mode by its field and key (HU74)', () => {
     let error: unknown;
     TestBed.inject(ContentCatalogService)
-      .compose('9f1c', [{ itemVersionId: 7, order: 1, points: 100 }], 100, 'ARCADE')
+      .compose('9f1c', [{ itemVersionId: 7, order: 1, points: 100 }], 'ARCADE')
       .subscribe({ error: (e: unknown) => (error = e) });
 
     controller.expectOne('/api/theoretical-challenge/contents').flush(

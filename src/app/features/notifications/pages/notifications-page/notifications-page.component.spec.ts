@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { UserNotificationItem } from '../../data-access/notifications.models';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationsPageComponent } from './notifications-page.component';
@@ -95,6 +96,28 @@ describe('NotificationsPageComponent Navigation Ownership', () => {
 
       expect(mockService.markAsRead).not.toHaveBeenCalled();
       expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/courses/details/1');
+    });
+
+    it('opens the chat panel instead of navigating for a chat notification', () => {
+      const chatUrl = '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      TestBed.inject(ChatPanelStateService).setAvailable(true);
+
+      page.onNotificationSelected({ ...testUnreadItem, targetUrl: chatUrl });
+
+      expect(TestBed.inject(ChatPanelStateService).pendingTarget()).toEqual({
+        kind: 'direct',
+        conversationId: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+      });
+      expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('navigates to the full chat when the signed-in role has no chat panel', () => {
+      const chatUrl = '/chat/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+
+      page.onNotificationSelected({ ...testUnreadItem, targetUrl: chatUrl });
+
+      expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
+      expect(mockRouter.navigateByUrl).toHaveBeenCalledWith(chatUrl);
     });
 
     it('marks unread notification as read but does not navigate if targetUrl is null', () => {
