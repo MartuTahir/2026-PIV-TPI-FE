@@ -62,6 +62,7 @@ import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   ReportLimitChange,
   SettingFieldChange,
+  SettingsPreview,
   SystemSettingsFormComponent,
 } from '../../ui/system-settings-form/system-settings-form.component';
 
@@ -239,6 +240,22 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       }).format(savedAt);
     }
     return this.i18n.t('admin.settings.actions.savedAt', { time });
+  });
+
+  /** How the drafted settings look, beside the form; the period only while the limits are valid. */
+  protected readonly preview = computed<SettingsPreview>(() => {
+    const draft = this.draft();
+    const { minDays, defaultDays, maxDays } = draft.reportLimits;
+    return {
+      language: this.optionLabel('language', draft.language),
+      timeZone: this.optionLabel('timeZone', draft.timeZone),
+      date: formatDatePreview(draft.dateTimeFormat, draft.timeZone, previewLocale(draft.language)),
+      number: formatNumberPreview(draft.numberLocale),
+      period:
+        Object.keys(this.limitErrors()).length === 0
+          ? { days: defaultDays.trim(), min: minDays.trim(), max: maxDays.trim() }
+          : null,
+    };
   });
 
   protected readonly languageOptions = computed<GenericSelectOption[]>(() =>

@@ -15,6 +15,7 @@
       [timeZoneOptions]="timeZoneOptions()"
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
+      [preview]="preview()"
       [dirty]="dirty()"
       [saving]="saving()"
       [pendingSummary]="pendingSummary()"
@@ -24,7 +25,47 @@
       (limitBlur)="onLimitBlur($event)"
       (save)="save()"
       (discard)="discard()"
-    />
+    >
+      <!-- Inline, not a modal: the change can be undone, so asking must not block the page. It shows
+           in the preview, under the save button; focus moves here when it opens, and Esc steps back. -->
+      @if (showConfirmation()) {
+        <div
+          confirmation
+          #confirmation
+          class="inline-confirm"
+          role="group"
+          tabindex="-1"
+          [attr.aria-label]="'admin.settings.confirm.title' | t"
+          aria-describedby="confirm-description confirm-changes"
+          (keydown.escape)="cancelSave()"
+        >
+          <generic-callout tone="warning" [title]="'admin.settings.confirm.title' | t">
+            <p id="confirm-description" class="confirm-description">
+              {{ 'admin.settings.confirm.description' | t }}
+            </p>
+            <dl id="confirm-changes" class="confirm-changes">
+              @for (change of sensitiveChanges(); track change.label) {
+                <div class="confirm-change">
+                  <dt>{{ change.label }}</dt>
+                  <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
+                  <dd class="confirm-to">
+                    {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
+                  </dd>
+                </div>
+              }
+            </dl>
+            <div class="confirm-actions">
+              <generic-button variant="primary" [disabled]="saving()" (click)="confirmSave()">
+                {{ 'admin.settings.confirm.apply' | t }}
+              </generic-button>
+              <generic-button variant="secondary" (click)="cancelSave()">
+                {{ 'admin.settings.confirm.cancel' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        </div>
+      }
+    </app-system-settings-form>
   } @else if (hasLoadError()) {
     <generic-empty-state
       [title]="'admin.settings.load.errorTitle' | t"
@@ -43,45 +84,6 @@
           <generic-skeleton variant="text" [lines]="3" />
         </div>
       }
-    </div>
-  }
-
-  <!-- Inline, not a modal: the change can be undone, so asking must not block the page. Focus
-       moves here when it opens, and Esc steps back to the save button. -->
-  @if (showConfirmation()) {
-    <div
-      #confirmation
-      class="inline-confirm"
-      role="group"
-      tabindex="-1"
-      [attr.aria-label]="'admin.settings.confirm.title' | t"
-      aria-describedby="confirm-description confirm-changes"
-      (keydown.escape)="cancelSave()"
-    >
-      <generic-callout tone="warning" [title]="'admin.settings.confirm.title' | t">
-        <p id="confirm-description" class="confirm-description">
-          {{ 'admin.settings.confirm.description' | t }}
-        </p>
-        <dl id="confirm-changes" class="confirm-changes">
-          @for (change of sensitiveChanges(); track change.label) {
-            <div class="confirm-change">
-              <dt>{{ change.label }}</dt>
-              <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
-              <dd class="confirm-to">
-                {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
-              </dd>
-            </div>
-          }
-        </dl>
-        <div class="confirm-actions">
-          <generic-button variant="primary" [disabled]="saving()" (click)="confirmSave()">
-            {{ 'admin.settings.confirm.apply' | t }}
-          </generic-button>
-          <generic-button variant="secondary" (click)="cancelSave()">
-            {{ 'admin.settings.confirm.cancel' | t }}
-          </generic-button>
-        </div>
-      </generic-callout>
     </div>
   }
 
