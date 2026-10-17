@@ -568,14 +568,12 @@ export class CourseListPageComponent {
     }
     if (this.sort() === 'recent') {
       const timestamps = getCourseAccessTimestamps();
-      if (Object.keys(timestamps).length > 0) {
+      const hasAnyTimestamp = list.some(c => (timestamps[c.id] ?? 0) > 0);
+      if (hasAnyTimestamp) {
         return [...list].sort((a, b) => {
           const timeA = timestamps[a.id] ?? 0;
           const timeB = timestamps[b.id] ?? 0;
-          if (timeA !== timeB) {
-            return timeB - timeA;
-          }
-          return cohortDisplayName(a).localeCompare(cohortDisplayName(b));
+          return timeB - timeA;
         });
       }
     }

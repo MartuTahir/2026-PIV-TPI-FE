@@ -223,15 +223,15 @@ export function filterStudentCourses(
   if (sort === 'name') {
     return [...visible].sort((left, right) => left.name.localeCompare(right.name));
   }
-  if (sort === 'recent' && accessTimestamps && Object.keys(accessTimestamps).length > 0) {
-    return [...visible].sort((left, right) => {
-      const timeA = accessTimestamps[left.id] ?? 0;
-      const timeB = accessTimestamps[right.id] ?? 0;
-      if (timeA !== timeB) {
+  if (sort === 'recent' && accessTimestamps) {
+    const hasAnyTimestamp = visible.some(c => (accessTimestamps[c.id] ?? 0) > 0);
+    if (hasAnyTimestamp) {
+      return [...visible].sort((left, right) => {
+        const timeA = accessTimestamps[left.id] ?? 0;
+        const timeB = accessTimestamps[right.id] ?? 0;
         return timeB - timeA;
-      }
-      return left.name.localeCompare(right.name);
-    });
+      });
+    }
   }
   return [...visible];
 }
