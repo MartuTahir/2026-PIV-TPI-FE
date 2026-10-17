@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyStatsComponent } from './economy-stats.component';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('EconomyStatsComponent', () => {
@@ -32,7 +34,10 @@ describe('EconomyStatsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'student' }) } },
+      ],
       imports: [EconomyStatsComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyStatsComponent);
@@ -46,6 +51,39 @@ describe('EconomyStatsComponent', () => {
     expect(text()).toContain('4.540');
     expect(text()).toContain('340 / 700');
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
+  });
+
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
+
+    it('explains lives and coins, each next to its own name, and leaves XP without help', () => {
+      const labels = triggers().map(button => button.getAttribute('aria-label'));
+
+      expect(labels).toEqual(['Ayuda: Vidas', 'Ayuda: Monedas']);
+      expect(host.querySelector('.xp app-help-hint')).toBeNull();
+      expect(host.querySelector('.lives .res-name app-help-hint')).not.toBeNull();
+      expect(host.querySelector('.coins .res-name app-help-hint')).not.toBeNull();
+    });
+
+    it('opens the definition of coins from its button', async () => {
+      triggers()[1].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const panel = document.querySelector('[role="dialog"]');
+      expect(panel?.textContent).toContain('Las monedas son lo que ganás en la plataforma');
+    });
+
+    it('does not take over the filter buttons of lives and coins', () => {
+      const emitted = vi.fn();
+      fixture.componentInstance.filter.subscribe(emitted);
+
+      triggers()[0].click();
+
+      expect(emitted).not.toHaveBeenCalled();
+    });
   });
 
   it('says the last level is the maximum instead of pointing to a next one', () => {

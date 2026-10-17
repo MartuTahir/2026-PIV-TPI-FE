@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -10,6 +11,7 @@ import type {
 import { toWalletMovements } from '../../data-access/accounting-movements';
 import type { CustomRangeProblem } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { translateEs } from '../../data-access/accounting.fixtures';
 
@@ -63,11 +65,25 @@ describe('WalletMovementsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'student' }) } },
+      ],
       imports: [WalletMovementsComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(WalletMovementsComponent);
     host = fixture.nativeElement as HTMLElement;
+  });
+
+  it('explains the movements from a help button beside the title, not inside it', () => {
+    show([coin('a', 20, 'Quiz')]);
+
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Movimientos');
+    expect(host.querySelector('.title-row #wallet-movements-title')).not.toBeNull();
+    expect(host.querySelector('.title-row app-help-hint')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('shows the period totals of coins and lives', () => {
