@@ -227,14 +227,11 @@
             {{ 'hexWorld.materialFailed' | t }}
           </p>
         }
-        <generic-button
-          variant="primary"
-          size="sm"
-          class="hud-btn hud-btn-lg"
-          (click)="finishReading()"
-        >
-          {{ 'hexWorld.finish' | t }}
-        </generic-button>
+        <div class="hud-reading-footer">
+          <generic-button variant="success" size="sm" class="hud-btn" (click)="finishReading()">
+            {{ 'hexWorld.finish' | t }}
+          </generic-button>
+        </div>
       </aside>
     } @else if (challenge()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
@@ -299,11 +296,7 @@
           } @else if (currentNodeDetail()) {
             <app-node-detail [detail]="currentNodeDetail()!" />
             @if (unlockedNodeDetail(); as d) {
-              <app-material-access
-                [material]="d.material"
-                [failed]="materialOpenFailed()"
-                (renewalRequested)="renewMaterial()"
-              />
+              <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button
                 [variant]="d.readByMe ? 'gold' : 'primary'"
                 size="sm"

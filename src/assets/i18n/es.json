@@ -8430,8 +8430,10 @@
       "shoesColor": "Color de calzado",
       "backpackColor": "Color de mochila",
       "guitarColor": "Color de guitarra",
-      "chickenVariant": "Color de gallina"
+      "chickenVariant": "Color de gallina",
+      "robotVariant": "Variante de robot"
     },
+    "webglError": "La aceleración 3D no está disponible en este dispositivo.",
     "previewAria": "Vista previa 3D",
     "previewTitle": "Vista previa de tu personaje",
     "saveNote": "Se guarda solo al cambiar. Tu personaje aparece así en las islas y desafíos.",
@@ -8693,7 +8695,13 @@
     "draftBody": "En borrador, aún no disponible",
     "material": "Material",
     "unavailable": "Material no disponible por ahora",
-    "failed": "No pudimos abrir el material, intentá de nuevo"
+    "failed": "No pudimos abrir el material, intentá de nuevo",
+    "view": "Ver material",
+    "openInNewTab": "Abrir en pestaña nueva",
+    "closeViewer": "Cerrar material",
+    "videoUnsupported": "Tu navegador no puede reproducir este video. Abrilo en una pestaña nueva.",
+    "download": "Descargar material",
+    "downloadNamed": "Descargar material: {{ title }}"
   },
   "unitNodeList": {
     "listNamed": "Nodos de {{ name }}",

@@ -8430,8 +8430,10 @@
       "shoesColor": "Shoe color",
       "backpackColor": "Backpack color",
       "guitarColor": "Guitar color",
-      "chickenVariant": "Chicken color"
+      "chickenVariant": "Chicken color",
+      "robotVariant": "Robot variant"
     },
+    "webglError": "3D hardware acceleration is unavailable on this device.",
     "previewAria": "3D preview",
     "previewTitle": "Preview of your character",
     "saveNote": "It saves by itself when you change something. Your character appears like this on the islands and challenges.",
@@ -8693,7 +8695,13 @@
     "draftBody": "In draft, not available yet",
     "material": "Material",
     "unavailable": "Material not available for now",
-    "failed": "We could not open the material, try again"
+    "failed": "We could not open the material, try again",
+    "view": "View material",
+    "openInNewTab": "Open in a new tab",
+    "closeViewer": "Close material",
+    "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
+    "download": "Download material",
+    "downloadNamed": "Download material: {{ title }}"
   },
   "unitNodeList": {
     "listNamed": "Nodes of {{ name }}",
