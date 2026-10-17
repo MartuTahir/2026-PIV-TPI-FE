@@ -5377,6 +5377,10 @@
     },
     "page": {
       "title": "Ranking",
+      "group": {
+        "label": "Group",
+        "all": "Whole course"
+      },
       "loading": "Loading the ranking...",
       "error": {
         "forbidden": {

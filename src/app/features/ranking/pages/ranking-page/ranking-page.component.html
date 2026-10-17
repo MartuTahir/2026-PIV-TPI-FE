@@ -1,6 +1,15 @@
 <section class="ranking-page">
   <header class="page-head">
     <h1>{{ 'ranking.page.title' | t }}</h1>
+    @if (courseId() && groupOptions().length) {
+      <generic-select
+        class="group-select"
+        [label]="'ranking.page.group.label' | t"
+        [options]="selectOptions()"
+        [value]="selectedGroup()"
+        (valueChange)="onGroupChange($event)"
+      />
+    }
   </header>
 
   @if (!courseId()) {

@@ -8,6 +8,18 @@
   gap: 1.25rem;
 }
 
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.group-select {
+  min-width: 12rem;
+}
+
 /* The tone already says the zone; the status icon of the callout only added a stray "?". */
 .me-callout ::ng-deep generic-status-icon {
   display: none;

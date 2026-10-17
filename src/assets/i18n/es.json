@@ -5377,6 +5377,10 @@
     },
     "page": {
       "title": "Ranking",
+      "group": {
+        "label": "Comisión",
+        "all": "Todo el curso"
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {

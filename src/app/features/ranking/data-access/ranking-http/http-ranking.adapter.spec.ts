@@ -84,7 +84,13 @@ describe('HttpRankingAdapter', () => {
     http.expectOne(STUDENTS_URL).flush({ content: [] });
     http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
-    expect(await pending).toEqual({ role: 'TEACHER', rows: [], cutoffs: null, totalEnrolled: 0 });
+    expect(await pending).toMatchObject({
+      role: 'TEACHER',
+      rows: [],
+      cutoffs: null,
+      totalEnrolled: 0,
+      availableGroups: [],
+    });
   });
 
   it('reads the current lives of a student from their progress', async () => {
