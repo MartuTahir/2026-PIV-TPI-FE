@@ -121,31 +121,6 @@
   user-select: text;
 }
 
-.field-select {
-  min-height: 2.25rem;
-  box-sizing: border-box;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control, 4px);
-  color: var(--text-primary);
-  font-family: var(--font-arcade), sans-serif;
-  font-size: var(--fs-ui);
-  padding: 0.5rem 0.75rem;
-  cursor: pointer;
-  transition: border-color 0.15s ease;
-}
-
-.field-select:focus-visible {
-  border-color: var(--border-highlight);
-  outline: 3px solid var(--focus-glow);
-  outline-offset: 2px;
-}
-
-.field-select option {
-  background: var(--bg-surface);
-  color: var(--text-primary);
-}
-
 .field-error-msg {
   font-size: var(--fs-small);
   color: var(--accent-danger);

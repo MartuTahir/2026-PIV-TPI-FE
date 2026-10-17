@@ -59,7 +59,7 @@ describe('ParameterValueEditorComponent', () => {
 
   it('offers the PAR-15 frequencies in a select and keeps the chosen one', async () => {
     await render({ key: 'PAR-15', value: 'mensual' });
-    const select = host.querySelector<HTMLSelectElement>('#par15-select');
+    const select = host.querySelector<HTMLSelectElement>('generic-select select');
     if (!select) throw new Error('PAR-15 select not rendered');
 
     select.value = 'anual';

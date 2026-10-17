@@ -1,11 +1,16 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 
-import { GenericButtonStyle, GenericIconButton } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericIconButton,
+  GenericSelect,
+  GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { ParameterValueDraft } from '../../data-access/parameter-value-draft';
 import { MIN_LEVEL_CURVE_COUNT } from '../../data-access/parameter-value.validator';
 
-const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
+const PAR_15_OPTIONS: GenericSelectOption[] = [
   { value: 'mensual', label: 'Mensual' },
   { value: 'trimestral', label: 'Trimestral' },
   { value: 'semestral', label: 'Semestral' },
@@ -24,27 +29,16 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 @Component({
   selector: 'app-parameter-value-editor',
   standalone: true,
-  imports: [GenericButtonStyle, GenericIconButton],
+  imports: [GenericButtonStyle, GenericIconButton, GenericSelect],
   template: `
     @if (draft().isPar15()) {
-      <div class="field-group">
-        <label class="field-label" [htmlFor]="idPrefix() + 'par15-select'">
-          Frecuencia de actualización
-        </label>
-        <select
-          [id]="idPrefix() + 'par15-select'"
-          class="field-select"
-          [disabled]="locked()"
-          [value]="draft().stringScalarValue()"
-          [attr.aria-invalid]="draft().valueError() ? true : null"
-          [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
-          (change)="onSelectChange($event)"
-        >
-          @for (opt of par15Options; track opt.value) {
-            <option [value]="opt.value">{{ opt.label }}</option>
-          }
-        </select>
-      </div>
+      <generic-select
+        label="Frecuencia de actualización"
+        [options]="par15Options"
+        [disabled]="locked()"
+        [value]="draft().stringScalarValue()"
+        (valueChange)="draft().setValue($event)"
+      />
     } @else if (draft().isObjectRecord()) {
       <div class="object-fields-grid">
         @for (field of draft().objectFields(); track field.key) {
@@ -257,10 +251,6 @@ export class ParameterValueEditorComponent {
 
   onNumericChange(event: Event): void {
     this.draft().setValue(readNumber(event));
-  }
-
-  onSelectChange(event: Event): void {
-    this.draft().setValue((event.target as HTMLSelectElement).value);
   }
 
   onStringChange(event: Event): void {
