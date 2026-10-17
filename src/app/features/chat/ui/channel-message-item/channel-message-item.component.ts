@@ -51,6 +51,7 @@ export interface CourseChannelMessage {
       [class.message--professor]="isTeacher()"
       [class.message--blocked]="isBlocked()"
       [class.message--highlighted]="message().highlighted"
+      [class.message--pending]="isPending()"
       [style.--course-accent]="message().courseAccent || '#f59e0b'"
     >
       <div class="message__meta">
@@ -93,6 +94,15 @@ export interface CourseChannelMessage {
         </p>
         @if (message().status === 'SENDING') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>
+        } @else if (isPending()) {
+          <span
+            class="message__status"
+            role="status"
+            [attr.title]="'chat.channel.pendingReviewTooltip' | t"
+          >
+            <span aria-hidden="true">🕒</span>
+            {{ 'chat.channel.statusPendingReview' | t }}
+          </span>
         }
       }
     </article>
@@ -171,6 +181,14 @@ export interface CourseChannelMessage {
       font-weight: 600;
     }
 
+    .message--pending .message__text {
+      opacity: 0.75;
+    }
+
+    .message--pending .message__status {
+      opacity: 1;
+    }
+
     .message__status {
       font-size: 0.75rem;
       opacity: 0.8;
@@ -239,6 +257,8 @@ export class ChannelMessageItemComponent {
   readonly isBlocked = computed(
     () => this.message().status === 'BLOCKED' && this.message().from === 'me',
   );
+
+  readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
 
   readonly canAppeal = computed(
     () => this.isBlocked() && SERVER_MESSAGE_ID.test(this.message().id),

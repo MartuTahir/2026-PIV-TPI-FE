@@ -96,16 +96,16 @@ describe('CohortFacade', () => {
 
       expect(facade.selectedTab()).toBe('DRAFT');
       expect(facade.page()).toBe(0);
-      expect(es.t(facade.emptyStateDescription())).toBe('No tenés cohortes en estado borrador.');
+      expect(es.t(facade.emptyStateDescription())).toBe('No tenés cursos en estado borrador.');
     });
 
     it('returns appropriate descriptions for ARCHIVED and ALL', () => {
       facade.setTab('ARCHIVED');
-      expect(es.t(facade.emptyStateDescription())).toBe('No tenés cohortes archivadas.');
+      expect(es.t(facade.emptyStateDescription())).toBe('No tenés cursos archivados.');
 
       facade.setTab('ALL');
       expect(es.t(facade.emptyStateDescription())).toBe(
-        'No tenés ninguna cohorte asociada a tu cuenta docente.',
+        'No tenés ningún curso asociado a tu cuenta docente.',
       );
     });
 
