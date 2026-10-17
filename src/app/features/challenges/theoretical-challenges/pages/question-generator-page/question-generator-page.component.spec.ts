@@ -312,6 +312,40 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(text(fixture)).toContain('Las preguntas están listas para revisar.');
   });
 
+  it('after one minute it checks every 10 s', () => {
+    vi.useFakeTimers();
+    const fixture = render();
+    fillAndSubmit(fixture);
+    followed.value.set(request({ status: 'GENERATING' }));
+    fixture.detectChanges();
+
+    /** The resource answers: it loads and settles again, which schedules the next check. */
+    const answer = (): void => {
+      followed.isLoading.set(true);
+      fixture.detectChanges();
+      followed.isLoading.set(false);
+      fixture.detectChanges();
+    };
+
+    // During the first minute: every 3 s.
+    for (let second = 3; second <= 60; second += 3) {
+      vi.advanceTimersByTime(3_000);
+      answer();
+    }
+    expect(followed.reload).toHaveBeenCalledTimes(20);
+
+    // From then on: nothing before 10 s, one check at 10 s.
+    vi.advanceTimersByTime(9_999);
+    expect(followed.reload).toHaveBeenCalledTimes(20);
+    vi.advanceTimersByTime(1);
+    expect(followed.reload).toHaveBeenCalledTimes(21);
+    answer();
+    vi.advanceTimersByTime(9_999);
+    expect(followed.reload).toHaveBeenCalledTimes(21);
+    vi.advanceTimersByTime(1);
+    expect(followed.reload).toHaveBeenCalledTimes(22);
+  });
+
   it('shows a retry when the cohorts cannot be loaded', () => {
     cohorts.value.set(undefined);
     cohorts.error.set(new Error('down'));

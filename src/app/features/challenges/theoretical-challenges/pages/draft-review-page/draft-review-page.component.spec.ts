@@ -3,7 +3,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -327,6 +327,46 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
+  });
+
+  it('approving the set freezes the draft and opens the import', () => {
+    const reviewed = [
+      question({ reviewStatus: 'APPROVED' }),
+      question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' }),
+    ];
+    generator['approveDraft'].mockReturnValue(of(draftOf(reviewed, { status: 'APPROVED' })));
+    const fixture = render(draftOf(reviewed));
+    expect(text(fixture)).not.toContain('Importar al banco');
+
+    click(fixture, 'Aprobar el conjunto');
+
+    expect(generator['approveDraft']).toHaveBeenCalledTimes(1);
+    expect(generator['approveDraft']).toHaveBeenCalledWith('cohort-1', 'req-1', {});
+    expect(text(fixture)).toContain('Importar al banco');
+    expect(text(fixture)).not.toContain('Aprobar el conjunto');
+    expect(text(fixture)).toContain('Abrir una versión nueva');
+    expect(cards(fixture).every(card => !card.editable())).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('p[aria-live="polite"]')?.textContent,
+    ).toContain('El conjunto quedó aprobado');
+  });
+
+  it('does not import twice on a double click while importing', () => {
+    importItem.mockReturnValue(new Subject());
+    const fixture = render(
+      draftOf(
+        [
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+        ],
+        { status: 'APPROVED' },
+      ),
+    );
+
+    click(fixture, 'Importar al banco');
+    click(fixture, 'Importando');
+
+    expect(importItem).toHaveBeenCalledTimes(1);
   });
 
   it('explains a draft that is not ready yet', () => {
