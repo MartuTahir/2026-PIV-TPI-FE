@@ -123,6 +123,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       [title]="'admin.backoffice.parameters.edit.title' | t"
       [subtitle]="parameter().key"
       [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
+      [dismissable]="!submitting()"
       (closed)="onDismiss()"
     >
       <form class="form" (submit)="submit($event)" novalidate>

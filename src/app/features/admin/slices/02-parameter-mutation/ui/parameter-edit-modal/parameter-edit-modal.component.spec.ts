@@ -887,6 +887,30 @@ describe('ParameterEditModalComponent', () => {
         expect(cancelledCount).toBe(2);
       });
 
+      it('hides the X and ignores the backdrop while the change is being saved', () => {
+        openParameter(withTest);
+        removeTest();
+        fixture.componentRef.setInput('submitting', true);
+        fixture.detectChanges();
+
+        host.querySelector<HTMLElement>('generic-drawer .backdrop')?.click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('button[aria-label="Cerrar edición"]')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('keeps the X while the discard question is open', () => {
+        openParameter(withTest);
+        removeTest();
+        closeWithX();
+
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(host.querySelector('button[aria-label="Cerrar edición"]')).not.toBeNull();
+      });
+
       it('does not close or ask while the change is being saved', () => {
         openParameter(withTest);
         removeTest();
