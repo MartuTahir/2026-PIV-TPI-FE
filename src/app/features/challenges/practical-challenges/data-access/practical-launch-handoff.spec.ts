@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { type Mock, describe, expect, it, vi } from 'vitest';
 
 import { PracticalLaunchHandoff } from './practical-launch-handoff';
 
 describe('PracticalLaunchHandoff', () => {
-  const handlers = (): { retry: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> } => ({
+  const handlers = (): { retry: Mock<() => void>; cancel: Mock<() => void> } => ({
     retry: vi.fn(),
     cancel: vi.fn(),
   });
