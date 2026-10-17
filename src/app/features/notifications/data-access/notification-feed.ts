@@ -21,6 +21,7 @@ export interface NotificationFeedOptions {
   readonly load: NotificationPageLoader;
   /** Items the feed must never show (blocked chat alerts). */
   readonly hides: (notification: UserNotification) => boolean;
+  /** Translation key shown when a page fails to load. */
   readonly loadErrorMessage: string;
 }
 

@@ -7,8 +7,10 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
+  NotificationCategoriesResponse,
   UnreadCountResponse,
   UserNotification,
   UserNotificationsPage,
@@ -33,13 +35,19 @@ class HttpStub {
   count = 3;
   items: UserNotification[] = [];
   hasNext = false;
+  categories: NotificationCategoriesResponse = { categories: [] };
   readonly gets: string[] = [];
+  readonly params: RequestOptions['params'][] = [];
 
-  get<T>(endpoint: string, _options?: RequestOptions): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.gets.push(endpoint);
     if (endpoint.endsWith('/unread-count')) {
       return of({ count: this.count } as T & UnreadCountResponse);
     }
+    if (endpoint.endsWith('/categories')) {
+      return of(this.categories as T);
+    }
+    this.params.push(options?.params);
     const body: UserNotificationsPage = {
       items: this.items,
       page: 0,
@@ -114,7 +122,8 @@ describe('NotificationBellComponent', () => {
             },
           },
         },
-        { provide: ToastService, useValue: { info: () => '' } },
+        { provide: ToastService, useValue: { info: (): string => '' } },
+        provideSpanishI18n(),
       ],
     }).compileComponents();
   });
@@ -151,7 +160,7 @@ describe('NotificationBellComponent', () => {
     await create();
     clickTrigger();
 
-    expect(host().querySelector('.bell__panel')?.getAttribute('aria-live')).toBe('polite');
+    expect(host().querySelector('.bell-panel')?.getAttribute('aria-live')).toBe('polite');
   });
 
   it('lists a notification and asks for the next page', async () => {
@@ -185,7 +194,7 @@ describe('NotificationBellComponent', () => {
   it('closes the panel on Escape and returns focus to the bell', async () => {
     await create();
     clickTrigger();
-    const trigger = host().querySelector('.bell__trigger');
+    const trigger = host().querySelector('.bell-trigger');
     if (!(trigger instanceof HTMLButtonElement)) {
       throw new Error('Bell trigger was not rendered');
     }
@@ -195,7 +204,7 @@ describe('NotificationBellComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.service.isPanelOpen()).toBe(false);
-    expect(host().querySelector('.bell__panel')).toBeNull();
+    expect(host().querySelector('.bell-panel')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -204,7 +213,7 @@ describe('NotificationBellComponent', () => {
     await create();
     clickTrigger();
 
-    const item = host().querySelector('.bell__item');
+    const item = host().querySelector('.bell-item');
     if (!(item instanceof HTMLButtonElement)) {
       throw new Error('Notification item was not rendered');
     }
@@ -222,7 +231,7 @@ describe('NotificationBellComponent', () => {
     await create();
     clickTrigger();
 
-    const item = host().querySelector('.bell__item');
+    const item = host().querySelector('.bell-item');
     if (!(item instanceof HTMLButtonElement)) {
       throw new Error('Notification item was not rendered');
     }
@@ -235,12 +244,94 @@ describe('NotificationBellComponent', () => {
     expect(service.isPanelOpen()).toBe(false);
   });
 
+  it('marks unread items with a dot and a screen-reader label, and read ones without', async () => {
+    http.items = [notification('n1'), { ...notification('n2'), isRead: true }];
+    await create();
+    clickTrigger();
+
+    const items = [...host().querySelectorAll('.bell-item')];
+    expect(items[0]?.classList.contains('bell-item-unread')).toBe(true);
+    expect(items[0]?.querySelector('.bell-dot')).not.toBeNull();
+    expect(items[0]?.textContent).toContain('No leída');
+    expect(items[1]?.querySelector('.bell-dot')).toBeNull();
+    expect(host().textContent).not.toContain('Leída');
+  });
+
+  it('loads the categories when the panel opens and names each item by its category', async () => {
+    http.categories = {
+      categories: [{ code: 'CHAT', defaultLabel: 'Chat', sortOrder: 30, total: 1, unread: 1 }],
+    };
+    http.items = [{ ...notification('n1'), category: 'CHAT' }];
+    await create();
+    clickTrigger();
+
+    expect(http.gets).toContain('/api/notifications/categories');
+    expect(host().querySelector('.bell-item-category')?.textContent).toContain('Mensajes');
+  });
+
+  it('reloads the panel with the filters picked in it', async () => {
+    await create();
+    clickTrigger();
+
+    fixture.componentInstance.applyFilters({
+      categories: ['CHAT'],
+      unreadOnly: true,
+      from: null,
+      to: null,
+      q: '',
+    });
+    fixture.detectChanges();
+
+    expect(http.params.at(-1)).toEqual({
+      page: 0,
+      size: 20,
+      categories: ['CHAT'],
+      unreadOnly: true,
+    });
+  });
+
+  it('says nothing matches the filters and offers to clear them', async () => {
+    await create();
+    clickTrigger();
+    fixture.componentInstance.applyFilters({
+      categories: [],
+      unreadOnly: true,
+      from: null,
+      to: null,
+      q: '',
+    });
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Ninguna notificación coincide');
+    const clear = [...host().querySelectorAll('generic-button')].find(element =>
+      element.textContent?.includes('Limpiar filtros'),
+    );
+    (clear as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(http.params.at(-1)).toEqual({ page: 0, size: 20 });
+  });
+
+  it('opens the full history from the panel', async () => {
+    await create();
+    clickTrigger();
+
+    const seeAll = [...host().querySelectorAll('generic-button')].find(element =>
+      element.textContent?.includes('Ver todas'),
+    );
+    (seeAll as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(navigated).toEqual(['/notifications']);
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
 
   function clickTrigger(): void {
-    const trigger = host().querySelector('.bell__trigger');
+    const trigger = host().querySelector('.bell-trigger');
     if (!(trigger instanceof HTMLButtonElement)) {
       throw new Error('Bell trigger was not rendered');
     }

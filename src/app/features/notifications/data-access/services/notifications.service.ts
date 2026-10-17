@@ -40,7 +40,8 @@ export const NOTIFICATION_EVENT_SOURCE_FACTORY = new InjectionToken<Notification
 const NOTIFICATIONS_API = '/api/notifications';
 const NOTIFICATIONS_STREAM = '/api/notifications/stream';
 const NOTIFICATIONS_CHANNEL = 'notifications_channel';
-const LOAD_ERROR_MESSAGE = 'No se pudieron cargar las notificaciones.';
+/** Translation key of the history load error; components render it with the `t` pipe. */
+const LOAD_ERROR_KEY = 'notifications.errors.load';
 const OTHER_CATEGORY = 'OTHER';
 
 const STREAM_EVENT_TYPES: readonly NotificationStreamEventType[] = [
@@ -138,7 +139,7 @@ export class NotificationsService {
           this.requestOptions({ page, size, ...toFilterParams(filters) }),
         ),
       hides: (notification): boolean => this.isBlockedChatNotification(notification),
-      loadErrorMessage: LOAD_ERROR_MESSAGE,
+      loadErrorMessage: LOAD_ERROR_KEY,
     });
     this.feeds.add(feed);
     return feed;
@@ -158,7 +159,7 @@ export class NotificationsService {
       .subscribe({
         next: response => {
           this.categoriesState.set(
-            [...response.categories].sort((a, b) => a.sortOrder - b.sortOrder),
+            [...(response.categories ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
           );
           this.categoriesLoadedState.set(true);
         },

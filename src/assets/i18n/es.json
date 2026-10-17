@@ -9693,5 +9693,52 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "notifications": {
+    "categories": {
+      "CHALLENGES": "Desafíos",
+      "COURSES": "Cursos",
+      "CHAT": "Mensajes",
+      "MARKET": "Mercado",
+      "ACCOUNT": "Cuenta",
+      "SYSTEM": "Sistema y gestión",
+      "OTHER": "Otros"
+    },
+    "filters": {
+      "label": "Filtros de notificaciones",
+      "category": "Categoría",
+      "allCategories": "Todas las categorías",
+      "categoriesLegend": "Categorías",
+      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "unreadOnly": "Solo no leídas",
+      "search": "Buscar notificaciones",
+      "searchPlaceholder": "Buscar por texto o fecha (ej. 15/10)",
+      "clearSearch": "Borrar búsqueda",
+      "from": "Desde",
+      "to": "Hasta",
+      "clear": "Limpiar filtros",
+      "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\"."
+    },
+    "title": "Notificaciones",
+    "markAllRead": "Marcar todas como leídas",
+    "loading": "Cargando notificaciones",
+    "loadMore": "Cargar más",
+    "unread": "No leída",
+    "empty": {
+      "title": "Sin notificaciones",
+      "description": "Cuando haya avisos nuevos, van a aparecer acá.",
+      "filteredTitle": "Ninguna notificación coincide",
+      "filteredDescription": "Probá con otros filtros o borralos para ver todo."
+    },
+    "errors": {
+      "load": "No se pudieron cargar las notificaciones."
+    },
+    "bell": {
+      "trigger": "Centro de notificaciones",
+      "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
+      "close": "Cerrar notificaciones",
+      "panelLabel": "Notificaciones recientes",
+      "seeAll": "Ver todas"
+    }
   }
 }
