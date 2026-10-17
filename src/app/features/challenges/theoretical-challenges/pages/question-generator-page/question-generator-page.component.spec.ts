@@ -371,6 +371,51 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     ]);
   });
 
+  describe('the live region of the followed status', () => {
+    const liveRegion = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+    ): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#followed-status');
+
+    it('is in the page before any request is followed, so the first status is announced', () => {
+      const fixture = render();
+
+      const region = liveRegion(fixture);
+      expect(region).not.toBeNull();
+      expect(region?.getAttribute('aria-live')).toBe('polite');
+      expect(region?.textContent?.trim()).toBe('');
+    });
+
+    it('changes its text with the status, always in the same element', () => {
+      const fixture = render();
+      const region = liveRegion(fixture);
+
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'PENDING' }));
+      fixture.detectChanges();
+      expect(liveRegion(fixture)).toBe(region);
+      expect(region?.textContent).toContain('Tu pedido está en cola');
+
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+      expect(liveRegion(fixture)).toBe(region);
+      expect(region?.textContent).toContain('El generador está escribiendo las preguntas');
+      expect(region?.textContent).not.toContain('Tu pedido está en cola');
+    });
+
+    it('announces the status once: the visible message is not a second live region', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'PENDING' }));
+      fixture.detectChanges();
+
+      const visible = (fixture.nativeElement as HTMLElement).querySelector(
+        '[aria-labelledby="followed-heading"] [aria-live]',
+      );
+      expect(visible).toBeNull();
+    });
+  });
+
   describe('when checking the followed request fails', () => {
     const CHECK_AGAIN = 'Volver a consultar';
     const unavailable = (): HttpErrorResponse => new HttpErrorResponse({ status: 503 });
@@ -533,9 +578,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         ['req-2', 'PENDING'],
         ['req-1', 'FAILED'],
       ]);
-      const liveRegion = (fixture.nativeElement as HTMLElement).querySelector(
-        '[aria-labelledby="followed-heading"] p[aria-live="polite"]',
-      );
+      const liveRegion = (fixture.nativeElement as HTMLElement).querySelector('#followed-status');
       expect(liveRegion?.textContent).toContain('Tu pedido está en cola');
     });
 

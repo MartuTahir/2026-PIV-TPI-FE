@@ -113,6 +113,9 @@ export const followedStatusMessage = (
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
 
+      <!-- Always in the DOM: a live region created together with its text may not be announced. -->
+      <p id="followed-status" class="visually-hidden" aria-live="polite">{{ followedMessage() }}</p>
+
       @if (cohorts.isLoading()) {
         <div aria-busy="true">
           <generic-skeleton variant="text" [lines]="2" />
@@ -201,7 +204,7 @@ export const followedStatusMessage = (
             </h2>
             @if (followedRequest(); as request) {
               <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status] | t">
-                <p aria-live="polite">{{ followedMessage() }}</p>
+                <p>{{ followedMessage() }}</p>
                 @if (request.status === 'READY') {
                   <generic-button action variant="primary" (click)="review(request)">
                     {{ 'theoretical.generator.review' | t }}
