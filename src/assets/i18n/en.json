@@ -7159,6 +7159,7 @@
         "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
         "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
         "TICKET_ALREADY_USED": "This scan was already used by another student. Scan the QR on the projector with your own phone.",
+        "ATTENDANCE_ALREADY_SET": "The professor already set your attendance. Ask them to change it if it is a mistake.",
         "CLASS_CLOSED": "The class is closed.",
         "NOT_IN_ROSTER": "Your account is not enabled in this course.",
         "NOT_A_QR_CLASS": "This class does not use a QR code.",
@@ -7330,10 +7331,8 @@
         "qr": {
           "title": "QR code",
           "help": "How many seconds pass before the code shown in the classroom changes.",
-          "seconds": "Seconds until it changes (3 to 30)",
-          "range": "Enter a whole number between {{ min }} and {{ max }}.",
-          "warningTitle": "A code that lasts this long is easy to share",
-          "warningBody": "With 10 seconds or more, a student can pass the code to someone who is not in the classroom. A short time is recommended."
+          "seconds": "Seconds until it changes (3 to 5)",
+          "range": "Enter a whole number between {{ min }} and {{ max }}."
         }
       },
       "qr": {

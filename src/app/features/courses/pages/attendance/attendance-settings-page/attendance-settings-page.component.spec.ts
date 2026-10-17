@@ -44,9 +44,6 @@ function settings(overrides: Partial<AttendanceSettings> = {}): AttendanceSettin
   return {
     entryMode: 'KEYS',
     nextStudentKey: 'ArrowDown',
-    alertHighVisible: true,
-    alertMediumVisible: true,
-    alertLowVisible: true,
     absenceThresholdType: 'COUNT',
     absenceThresholdCount: 3,
     absenceThresholdPercent: 25,
@@ -236,11 +233,11 @@ describe('AttendanceSettingsPageComponent', () => {
       try {
         await create();
 
-        type('8');
+        type('5');
         expect(store.saveSettings).not.toHaveBeenCalled();
         vi.advanceTimersByTime(700);
 
-        expect(store.saveSettings.mock.calls[0][0].qrStepSeconds).toBe(8);
+        expect(store.saveSettings.mock.calls[0][0].qrStepSeconds).toBe(5);
       } finally {
         vi.useRealTimers();
       }
@@ -256,20 +253,12 @@ describe('AttendanceSettingsPageComponent', () => {
         fixture.detectChanges();
 
         expect(store.saveSettings).not.toHaveBeenCalled();
-        expect(dom().textContent).toContain('Ingresá un número entero entre 3 y 30.');
+        expect(dom().textContent).toContain('Ingresá un número entero entre 3 y 5.');
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it('warns that a long time makes the code easy to share', async () => {
-      await create();
-      expect(dom().textContent).not.toContain('es fácil de compartir');
-
-      type('15');
-
-      expect(dom().textContent).toContain('Un código que dura tanto es fácil de compartir');
-    });
   });
 
   it('restores the default values and keeps how the list is marked', async () => {
@@ -278,7 +267,7 @@ describe('AttendanceSettingsPageComponent', () => {
         entryMode: 'CHECKS',
         nextStudentKey: 'Enter',
         absenceThresholdCount: 9,
-        qrStepSeconds: 12,
+        qrStepSeconds: 5,
         alertRules: rulesWith({ SHARED_DEVICE: { visible: false } }),
       }),
     );
@@ -292,9 +281,6 @@ describe('AttendanceSettingsPageComponent', () => {
     expect(store.saveSettings.mock.calls[0][0]).toEqual({
       entryMode: 'CHECKS',
       nextStudentKey: 'Enter',
-      alertHighVisible: true,
-      alertMediumVisible: true,
-      alertLowVisible: true,
       absenceThresholdType: 'COUNT',
       absenceThresholdCount: 3,
       absenceThresholdPercent: 25,

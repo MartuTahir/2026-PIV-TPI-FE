@@ -42,7 +42,6 @@ import {
   MAX_ATTENDANCE_STATUSES,
   MAX_QR_STEP_SECONDS,
   MIN_QR_STEP_SECONDS,
-  SHAREABLE_QR_STEP_SECONDS,
   UpdateAttendanceSettingsRequest,
 } from '../../../data-access/attendance/attendance.models';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
@@ -66,9 +65,6 @@ const MAX_PERCENT = 100;
 const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
   entryMode: 'KEYS',
   nextStudentKey: DEFAULT_NEXT_STUDENT_KEY,
-  alertHighVisible: true,
-  alertMediumVisible: true,
-  alertLowVisible: true,
   absenceThresholdType: 'COUNT',
   absenceThresholdCount: 3,
   absenceThresholdPercent: 25,
@@ -149,15 +145,6 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
             (valueChange)="onQrStep($event)"
           />
         </div>
-        @if (isShareableStep()) {
-          <generic-callout
-            class="qr-warning"
-            tone="warning"
-            [title]="'courses.attendance.settings.qr.warningTitle' | t"
-          >
-            <p>{{ 'courses.attendance.settings.qr.warningBody' | t }}</p>
-          </generic-callout>
-        }
       </generic-card>
 
       <generic-card padding="md">
@@ -343,11 +330,6 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       color: var(--text-secondary);
     }
 
-    .qr-warning {
-      display: block;
-      margin-top: 1rem;
-    }
-
     .modal-actions {
       display: flex;
       flex-wrap: wrap;
@@ -409,11 +391,6 @@ export class AttendanceSettingsPageComponent {
   protected readonly canAddStatus = computed(
     () => this.store.statuses().length < MAX_ATTENDANCE_STATUSES,
   );
-
-  protected readonly isShareableStep = computed(() => {
-    const seconds = Number(this.qrText());
-    return Number.isFinite(seconds) && seconds >= SHAREABLE_QR_STEP_SECONDS;
-  });
 
   protected readonly thresholdTypeOptions = computed<GenericSelectOption[]>(() => [
     { value: 'COUNT', label: this.i18n.t('courses.attendance.settings.threshold.typeCount') },

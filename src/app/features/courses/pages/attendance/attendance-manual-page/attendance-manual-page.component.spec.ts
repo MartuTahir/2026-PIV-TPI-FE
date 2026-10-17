@@ -46,9 +46,6 @@ const statuses: AttendanceStatus[] = [
 const settings: AttendanceSettings = {
   entryMode: 'KEYS',
   nextStudentKey: 'ArrowDown',
-  alertHighVisible: true,
-  alertMediumVisible: true,
-  alertLowVisible: true,
   absenceThresholdType: 'COUNT',
   absenceThresholdCount: 3,
   absenceThresholdPercent: 25,

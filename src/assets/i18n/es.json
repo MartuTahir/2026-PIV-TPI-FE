@@ -7159,6 +7159,7 @@
         "TOKEN_EXPIRED": "El código venció. Volvé a escanear el QR del proyector.",
         "TICKET_INVALID": "El escaneo venció. Volvé a escanear el QR del proyector.",
         "TICKET_ALREADY_USED": "Este escaneo ya lo usó otro estudiante. Escaneá el QR del proyector con tu propio celular.",
+        "ATTENDANCE_ALREADY_SET": "El profesor ya registró tu asistencia. Pedile que la cambie si hay un error.",
         "CLASS_CLOSED": "La clase está cerrada.",
         "NOT_IN_ROSTER": "Tu cuenta no está habilitada en este curso.",
         "NOT_A_QR_CLASS": "Esta clase no usa código QR.",
@@ -7330,10 +7331,8 @@
         "qr": {
           "title": "Código QR",
           "help": "Cada cuántos segundos cambia el código que se proyecta en el aula.",
-          "seconds": "Segundos hasta que cambie (de 3 a 30)",
-          "range": "Ingresá un número entero entre {{ min }} y {{ max }}.",
-          "warningTitle": "Un código que dura tanto es fácil de compartir",
-          "warningBody": "Con 10 segundos o más, un alumno puede pasarle el código a otro que no está en el aula. Se recomienda un tiempo corto."
+          "seconds": "Segundos hasta que cambie (de 3 a 5)",
+          "range": "Ingresá un número entero entre {{ min }} y {{ max }}."
         }
       },
       "qr": {

@@ -30,10 +30,7 @@ export const MAX_ATTENDANCE_LABEL_LENGTH = 30;
 
 /** Fewest and most seconds a QR code can live before it rotates. */
 export const MIN_QR_STEP_SECONDS = 3;
-export const MAX_QR_STEP_SECONDS = 30;
-
-/** From this many seconds on, a QR code lives long enough to be shared easily. */
-export const SHAREABLE_QR_STEP_SECONDS = 10;
+export const MAX_QR_STEP_SECONDS = 5;
 
 /** A cohort holds at most this many statuses, the two system ones included. */
 export const MAX_ATTENDANCE_STATUSES = 6;
@@ -154,9 +151,6 @@ export const DEFAULT_QR_STEP_SECONDS = 4;
 export interface AttendanceSettings {
   entryMode: AttendanceEntryMode;
   nextStudentKey: string;
-  alertHighVisible: boolean;
-  alertMediumVisible: boolean;
-  alertLowVisible: boolean;
   absenceThresholdType: AbsenceThresholdType;
   absenceThresholdCount: number;
   absenceThresholdPercent: number;

@@ -66,9 +66,6 @@ describe('AttendanceService', () => {
     service.updateSettings('cohort-1', {
       entryMode: 'KEYS',
       nextStudentKey: 'ArrowDown',
-      alertHighVisible: true,
-      alertMediumVisible: true,
-      alertLowVisible: true,
       absenceThresholdType: 'COUNT',
       absenceThresholdCount: 3,
       absenceThresholdPercent: 25,
