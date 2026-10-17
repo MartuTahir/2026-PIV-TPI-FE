@@ -105,6 +105,17 @@ describe('createParameterValueDraft', () => {
       );
     });
 
+    it('lets an added level be dropped even while the curve is at or under the minimum', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(8) });
+      draft.addOption();
+      expect(draft.isDeleteLevelsDisabled()).toBe(true);
+
+      draft.removeOption(draft.extras()[0].id);
+
+      expect(draft.extras()).toEqual([]);
+      expect(draft.totalLevelsCount()).toBe(8);
+    });
+
     it('does not remove a level below ten', () => {
       const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(10) });
 
@@ -173,6 +184,48 @@ describe('createParameterValueDraft', () => {
       draft.setExtraName(row.id, 'Ultra');
       expect(draft.extrasError()).toBe('Completá el valor de cada opción nueva.');
     });
+  });
+
+  it('reports an unfinished added option once, in extrasError and not in valueError', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 }, true);
+    draft.addOption();
+
+    expect(draft.extrasError()).toBe('Poné un nombre a cada opción nueva.');
+    expect(draft.valueError()).toBe('');
+  });
+
+  it('rejects two added options with the same name', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 }, true);
+    draft.addOption();
+    draft.addOption();
+    const [first, second] = draft.extras();
+    draft.setExtraName(first.id, 'Ultra');
+    draft.setExtraValue(first.id, 900);
+    draft.setExtraName(second.id, 'ultra');
+    draft.setExtraValue(second.id, 950);
+
+    expect(draft.extrasError()).toBe('Ya existe una opción llamada "ultra".');
+  });
+
+  it('treats a text value as a string scalar and never lets its fields be deleted', () => {
+    const { draft } = draftOf({ key: 'PAR-99', value: 'abc' });
+
+    expect(draft.isStringScalar()).toBe(true);
+    expect(draft.stringScalarValue()).toBe('abc');
+    expect(draft.isDeleteDisabled()).toBe(false);
+    draft.setValue('xyz');
+    expect(draft.stringScalarValue()).toBe('xyz');
+  });
+
+  it('removes an added option by its id', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 });
+    draft.addOption();
+    draft.addOption();
+    const [first, second] = draft.extras();
+
+    draft.removeOption(first.id);
+
+    expect(draft.extras().map(extra => extra.id)).toEqual([second.id]);
   });
 
   it('labels an option by its added name, its dictionary label or its readable key', () => {

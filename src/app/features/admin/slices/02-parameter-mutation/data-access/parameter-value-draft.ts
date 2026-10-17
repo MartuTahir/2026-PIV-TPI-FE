@@ -92,7 +92,7 @@ export interface ParameterValueDraft {
   /** Label of an option, whether it was just added or was already saved. */
   labelOf(key: string): string;
   canDeleteField(key: string): boolean;
-  isDeleteDisabled(key?: string): boolean;
+  isDeleteDisabled(): boolean;
   removeExistingField(key: string): void;
   addOption(): void;
   removeOption(id: number): void;
@@ -199,18 +199,6 @@ export function createParameterValueDraft(
     }));
   });
 
-  const valueError = computed(() => {
-    if (!showErrors()) return '';
-    const draft = draftValue();
-    if (draft === undefined || draft === null || draft === '') {
-      return 'El valor es obligatorio.';
-    }
-    if (isRecord(draft) && Object.values(draft).some(entry => !isFiniteNumber(entry))) {
-      return 'Completá todos los campos con un número.';
-    }
-    return validateParameterValue(source().key, finalValue());
-  });
-
   const extrasError = computed(() => {
     if (!showErrors()) return '';
     const draft = draftValue();
@@ -228,9 +216,23 @@ export function createParameterValueDraft(
         return `Ya existe una opción llamada "${row.label}".`;
       }
       taken.add(row.key);
+      taken.add(row.label.toLowerCase());
       if (!isFiniteNumber(row.value)) return 'Completá el valor de cada opción nueva.';
     }
     return '';
+  });
+
+  const valueError = computed(() => {
+    if (!showErrors()) return '';
+    const draft = draftValue();
+    if (draft === undefined || draft === null || draft === '') {
+      return 'El valor es obligatorio.';
+    }
+    if (isRecord(draft) && Object.values(draft).some(entry => !isFiniteNumber(entry))) {
+      return 'Completá todos los campos con un número.';
+    }
+    // An unfinished added option is reported by `extrasError`; validating it here would repeat it.
+    return extrasError() ? '' : validateParameterValue(source().key, finalValue());
   });
 
   function canDeleteField(key: string): boolean {
@@ -244,7 +246,7 @@ export function createParameterValueDraft(
     return !base?.some(b => b.toLowerCase() === key.toLowerCase());
   }
 
-  function isDeleteDisabled(_key?: string): boolean {
+  function isDeleteDisabled(): boolean {
     return isLevelCurve() ? isDeleteLevelsDisabled() : false;
   }
 
@@ -319,9 +321,7 @@ export function createParameterValueDraft(
       extras.update(list => [...list, { id: nextExtraId++, name: '', value: undefined }]);
     },
     removeOption(id: number): void {
-      if (isLevelCurve() && isDeleteLevelsDisabled()) {
-        return;
-      }
+      // An added option was never saved, so it can always be dropped, even at the minimum of levels.
       extras.update(list => list.filter(extra => extra.id !== id));
     },
     setExtraName(id: number, name: string): void {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 
 import { GenericButtonStyle, GenericIconButton } from '@2026-p4-fe/ui';
 
@@ -17,6 +17,9 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
  * Friendly controls for a new parameter value (select, number and grid inputs), with Spanish
  * labels and units. It only draws: the state and its rules live in the `ParameterValueDraft`
  * its container creates, so the admin edit form and the course parameters editor share them.
+ *
+ * It is not a pure presentational component: the `draft` it receives is mutated through its
+ * signals as the user types, and that is how the container reads the result.
  */
 @Component({
   selector: 'app-parameter-value-editor',
@@ -25,12 +28,16 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
   template: `
     @if (draft().isPar15()) {
       <div class="field-group">
-        <label class="field-label" for="par15-select">Frecuencia de actualización</label>
+        <label class="field-label" [htmlFor]="idPrefix() + 'par15-select'">
+          Frecuencia de actualización
+        </label>
         <select
-          id="par15-select"
+          [id]="idPrefix() + 'par15-select'"
           class="field-select"
           [disabled]="locked()"
           [value]="draft().stringScalarValue()"
+          [attr.aria-invalid]="draft().valueError() ? true : null"
+          [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
           (change)="onSelectChange($event)"
         >
           @for (opt of par15Options; track opt.value) {
@@ -43,7 +50,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
         @for (field of draft().objectFields(); track field.key) {
           <div class="field-group">
             <div class="field-label-row">
-              <label class="field-label" [htmlFor]="'field-' + field.key">
+              <label class="field-label" [htmlFor]="idPrefix() + 'field-' + field.key">
                 {{ field.label }}
               </label>
               @if (draft().canDeleteField(field.key)) {
@@ -52,7 +59,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   size="sm"
                   type="button"
                   [attr.aria-label]="'Quitar ' + field.label"
-                  [disabled]="locked() || draft().isDeleteDisabled(field.key)"
+                  [disabled]="locked() || draft().isDeleteDisabled()"
                   (click)="draft().removeExistingField(field.key)"
                 >
                   <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -66,11 +73,13 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                 <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
               }
               <input
-                [id]="'field-' + field.key"
+                [id]="idPrefix() + 'field-' + field.key"
                 type="number"
                 class="field-input"
                 [value]="field.value ?? ''"
                 [disabled]="locked()"
+                [attr.aria-invalid]="draft().valueError() ? true : null"
+                [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
                 (input)="onObjectPropertyChange(field.key, $event)"
               />
               @if (draft().unitLabel()) {
@@ -127,7 +136,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
               size="sm"
               type="button"
               [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
-              [disabled]="locked() || (draft().isLevelCurve() && draft().isDeleteLevelsDisabled())"
+              [disabled]="locked()"
               (click)="draft().removeOption(row.id)"
             >
               <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -163,6 +172,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             aria-label="Nuevo valor numérico"
             [value]="draft().numericScalarValue()"
             [disabled]="locked()"
+            [attr.aria-invalid]="draft().valueError() ? true : null"
+            [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
             (input)="onNumericChange($event)"
             placeholder="Ingrese el nuevo valor numérico"
           />
@@ -179,172 +190,25 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           aria-label="Nuevo valor de texto"
           [value]="draft().stringScalarValue()"
           [disabled]="locked()"
+          [attr.aria-invalid]="draft().valueError() ? true : null"
+          [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
           (input)="onStringChange($event)"
         />
       </div>
     }
 
     @if (draft().valueError()) {
-      <div class="field-error-msg">{{ draft().valueError() }}</div>
+      <div class="field-error-msg" [id]="idPrefix() + 'value-error'">
+        {{ draft().valueError() }}
+      </div>
     }
     @if (draft().extrasError()) {
-      <div class="field-error-msg">{{ draft().extrasError() }}</div>
+      <div class="field-error-msg" [id]="idPrefix() + 'extras-error'">
+        {{ draft().extrasError() }}
+      </div>
     }
   `,
-  styles: `
-    /* The container lays its sections out in a column; the editor keeps that rhythm inside. */
-    :host {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .field-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .field-label {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      font-family: var(--font-arcade), sans-serif;
-    }
-
-    .field-label-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      min-height: 1.75rem;
-    }
-
-    .level-curve-hint {
-      font-size: 0.8rem;
-      color: var(--tpi-text-secondary);
-      font-family: var(--font-arcade), sans-serif;
-      margin-top: 0.25rem;
-    }
-
-    .object-fields-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 0.75rem;
-    }
-
-    .input-with-unit {
-      display: flex;
-      align-items: center;
-      min-height: 2.25rem;
-      background: var(--bg-surface-alt);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 4px);
-      overflow: hidden;
-      transition: border-color 0.15s ease;
-    }
-
-    .input-with-unit:focus-within {
-      border-color: var(--border-highlight);
-      outline: 3px solid var(--focus-glow);
-      outline-offset: 2px;
-    }
-
-    .extra-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-      gap: 0.5rem;
-      align-items: center;
-      margin-top: 0.25rem;
-    }
-
-    .extra-name-fixed {
-      display: flex;
-      align-items: center;
-      min-height: 2.25rem;
-      padding: 0 0.25rem;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .add-option {
-      justify-self: start;
-      margin-top: 0.25rem;
-    }
-
-    [genericIconButton]:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .field-input {
-      flex: 1;
-      background: transparent;
-      border: none;
-      outline: none;
-      padding: 0.5rem 0.65rem;
-      color: var(--text-primary);
-      font-family: var(--font-arcade), sans-serif;
-      font-size: 0.9rem;
-      min-width: 0;
-    }
-
-    .field-input.text-field {
-      min-height: 2.25rem;
-      box-sizing: border-box;
-      background: var(--bg-surface-alt);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 4px);
-      transition: border-color 0.15s ease;
-    }
-
-    .field-input.text-field:focus-visible {
-      border-color: var(--border-highlight);
-      outline: 3px solid var(--focus-glow);
-      outline-offset: 2px;
-    }
-
-    .unit-badge,
-    .prefix-badge {
-      padding: 0 0.6rem;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--accent-secondary);
-      font-family: var(--font-arcade), monospace;
-      user-select: text;
-    }
-
-    .field-select {
-      min-height: 2.25rem;
-      box-sizing: border-box;
-      background: var(--bg-surface-alt);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 4px);
-      color: var(--text-primary);
-      font-family: var(--font-arcade), sans-serif;
-      font-size: 0.9rem;
-      padding: 0.5rem 0.75rem;
-      cursor: pointer;
-      transition: border-color 0.15s ease;
-    }
-
-    .field-select:focus {
-      border-color: var(--border-highlight);
-    }
-
-    .field-select option {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-    }
-
-    .field-error-msg {
-      font-size: 0.8rem;
-      color: var(--accent-danger);
-      font-family: var(--font-arcade), sans-serif;
-      margin-top: 0.25rem;
-    }
-  `,
+  styleUrl: './parameter-value-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterValueEditorComponent {
@@ -352,9 +216,36 @@ export class ParameterValueEditorComponent {
   readonly draft = input.required<ParameterValueDraft>();
   /** True while saving or while the container asks a question: the controls are disabled. */
   readonly locked = input(false);
+  /**
+   * Prefix of the `id`s of the controls and messages. Empty by default; set it when two editors
+   * can be on screen at once so their ids do not collide.
+   */
+  readonly idPrefix = input('');
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly par15Options = PAR_15_OPTIONS;
   readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
+
+  /**
+   * The number field of an option, whether it was just added or was already saved, so a container
+   * can give it the focus without knowing this component's markup. Returns whether it found one.
+   */
+  focusField(key: string | undefined): boolean {
+    if (!key) return false;
+    const root = this.host.nativeElement;
+    const added = this.draft()
+      .extraRows()
+      .findIndex(row => row.key === key);
+    const field =
+      added >= 0
+        ? root.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[added]
+        : Array.from(root.querySelectorAll<HTMLInputElement>('.object-fields-grid input')).find(
+            input => input.id === `${this.idPrefix()}field-${key}`,
+          );
+    field?.focus();
+    return field !== undefined;
+  }
 
   onExtraName(id: number, event: Event): void {
     this.draft().setExtraName(id, (event.target as HTMLInputElement).value);

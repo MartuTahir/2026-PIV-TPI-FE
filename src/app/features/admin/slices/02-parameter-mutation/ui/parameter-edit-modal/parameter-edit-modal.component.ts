@@ -263,6 +263,7 @@ export class ParameterEditModalComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly drawer = viewChild.required(GenericDrawer);
+  private readonly valueEditor = viewChild(ParameterValueEditorComponent);
   private readonly injector = inject(Injector);
 
   // The form state is linked to the parameter: when the container reuses this
@@ -427,29 +428,12 @@ export class ParameterEditModalComponent {
     this.dialog.set(null);
     const flaggedKey = pending?.kind === 'low-xp' ? pending.items[0]?.key : undefined;
     afterNextRender(
-      () =>
-        (
-          this.valueFieldOf(flaggedKey) ??
-          this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')
-        )?.focus(),
+      () => {
+        if (!this.valueEditor()?.focusField(flaggedKey)) {
+          this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+        }
+      },
       { injector: this.injector },
-    );
-  }
-
-  /** The number field of an option, whether it was just added or was already saved. */
-  private valueFieldOf(key: string | undefined): HTMLInputElement | null {
-    if (!key) return null;
-    const root = this.host.nativeElement;
-    const added = this.valueDraft.extraRows().findIndex(row => row.key === key);
-    if (added >= 0) {
-      return (
-        root.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[added] ?? null
-      );
-    }
-    return (
-      Array.from(root.querySelectorAll<HTMLInputElement>('.object-fields-grid input')).find(
-        input => input.id === `field-${key}`,
-      ) ?? null
     );
   }
 
