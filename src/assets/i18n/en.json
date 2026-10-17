@@ -10693,7 +10693,6 @@
     "bell": {
       "trigger": "Notification center",
       "triggerWithUnread": "Notification center, {{ count }} unread",
-      "close": "Close notifications",
       "panelLabel": "Recent notifications",
       "seeAll": "See all"
     },
