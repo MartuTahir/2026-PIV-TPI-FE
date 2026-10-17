@@ -12,10 +12,7 @@ import {
 import { SystemSettingsService } from './system-settings.service';
 
 /** Stand-in for `SystemSettingsService` in specs: no HTTP, settings set by hand. */
-export interface SystemSettingsStub extends Pick<
-  SystemSettingsService,
-  'reload' | 'update'
-> {
+export interface SystemSettingsStub extends Pick<SystemSettingsService, 'reload' | 'update'> {
   /** Writable so a spec can change the settings and check that its subject reacts. */
   settings: WritableSignal<SystemSettings>;
   /** Writable so a spec can set the versions a settings screen shows. */

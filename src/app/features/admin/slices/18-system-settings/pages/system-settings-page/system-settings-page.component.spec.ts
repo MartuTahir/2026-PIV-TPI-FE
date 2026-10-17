@@ -5,8 +5,10 @@ import { Observable, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  SystemSetting,
+  SystemSettingKey,
+  SystemSettingValueMap,
   SystemSettingsService,
+  TypedSystemSetting,
 } from '../../../../../../core/config/system-settings';
 import {
   SystemSettingsStub,
@@ -161,6 +163,8 @@ describe('SystemSettingsPageComponent', () => {
 
     expect(update.mock.calls).toEqual([['SYS-01', 'en']]);
     expect(confirmation()).toBeNull();
+    // The confirmation left with the focused button: focus lands on the status line, not <body>.
+    expect(document.activeElement).toBe(element.querySelector('.actions-note'));
   });
 
   it('keeps editing when the confirmation is cancelled, with Esc as well', async () => {
@@ -226,7 +230,10 @@ describe('SystemSettingsPageComponent', () => {
 
   it('keeps a rejected value next to its error while applying the others', async () => {
     const applied = settings.update.bind(settings);
-    settings.update = (key, value): Observable<SystemSetting> =>
+    settings.update = <K extends SystemSettingKey>(
+      key: K,
+      value: SystemSettingValueMap[K],
+    ): Observable<TypedSystemSetting<K>> =>
       key === 'SYS-02'
         ? throwError(() => new HttpErrorResponse({ status: 400 }))
         : applied(key, value);
@@ -242,6 +249,22 @@ describe('SystemSettingsPageComponent', () => {
     expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
     expect(element.textContent).toContain('El servidor no aceptó este valor.');
     expect(toast.warning).toHaveBeenCalled();
+  });
+
+  it('moves focus to the message of a period the server rejected, and says nothing was saved', async () => {
+    settings.update = (): Observable<never> =>
+      throwError(() => new HttpErrorResponse({ status: 400 }));
+    type(inputs()[2], '200');
+
+    await submit();
+
+    const callout = element.querySelector<HTMLElement>('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('El servidor no aceptó este valor.');
+    expect(document.activeElement).toBe(callout);
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se guardaron los cambios',
+      'La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo.',
+    );
   });
 
   it('discards the changes back to the saved settings', () => {

@@ -366,8 +366,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.applyChanges();
   }
 
+  /**
+   * The confirmation leaves the page with the button that had focus, so focus moves to the
+   * status line, which stays on screen and says what is pending while the save runs.
+   */
   protected confirmSave(): void {
     this.confirmingSave.set(false);
+    this.form()?.focusStatus();
     this.applyChanges();
   }
 
@@ -465,7 +470,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     } else {
       this.toast.error(
         this.i18n.t('admin.settings.messages.failed'),
-        this.i18n.t('admin.settings.messages.partialDetail'),
+        this.i18n.t('admin.settings.messages.failedDetail'),
       );
     }
     this.form()?.focusFirstInvalid();

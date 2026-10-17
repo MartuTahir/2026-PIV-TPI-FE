@@ -142,4 +142,14 @@ describe('system settings form', () => {
       isDirty({ ...draft, reportLimits: limits('7', '', '180') }, DEFAULT_SYSTEM_SETTINGS),
     ).toBe(true);
   });
+
+  it('reads a limit typed as "07" or " 30 " as the saved number, as the save does', () => {
+    const draft = {
+      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
+      reportLimits: limits('07', ' 30 ', '180'),
+    };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
+  });
 });

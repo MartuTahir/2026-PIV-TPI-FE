@@ -4845,7 +4845,8 @@
         "savedDetail": "Los cambios ya se aplican en toda la plataforma.",
         "partial": "Algunos cambios no se guardaron",
         "failed": "No se guardaron los cambios",
-        "partialDetail": "Revisá los campos marcados e intentá de nuevo."
+        "partialDetail": "Revisá los campos marcados e intentá de nuevo.",
+        "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",

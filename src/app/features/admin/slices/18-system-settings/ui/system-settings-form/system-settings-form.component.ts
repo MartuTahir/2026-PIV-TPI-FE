@@ -77,6 +77,9 @@ export class SystemSettingsFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly status = viewChild<ElementRef<HTMLElement>>('status');
+  private readonly limitsError = viewChild<string, ElementRef<HTMLElement>>('limitsError', {
+    read: ElementRef,
+  });
 
   readonly draft = input.required<SystemSettingsDraft>();
   readonly errors = input<SystemSettingsErrors>({});
@@ -109,11 +112,15 @@ export class SystemSettingsFormComponent {
     }
   }
 
-  /** Moves focus to the first control marked invalid, once the errors are on screen. */
+  /**
+   * Moves focus to the first control marked invalid, once the errors are on screen. A period the
+   * backend rejected marks no single field, so focus then goes to its message.
+   */
   focusFirstInvalid(): void {
     afterNextRender(
       () => {
-        this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        const invalid = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
+        (invalid ?? this.limitsError()?.nativeElement)?.focus();
       },
       { injector: this.injector },
     );
