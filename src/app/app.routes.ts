@@ -5,6 +5,8 @@ import { permissionGuard } from './core/guards/permission.guard';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 import { onboardingGuard } from './features/onboarding/onboarding.guard';
 
+import { pendingSurveyGuard } from './features/surveys/guards/pending-survey.guard';
+
 /**
  * Root application routes.
  *
@@ -74,6 +76,7 @@ export const routes: Routes = [
       {
         path: '',
         canActivate: [gatesGuard],
+        canActivateChild: [pendingSurveyGuard],
         children: [
           {
             path: 'profile',

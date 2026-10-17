@@ -10745,5 +10745,81 @@
       "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
       "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
     }
+  },
+  "surveys": {
+    "header": {
+      "institution": "Universidad Tecnológica Nacional",
+      "faculty": "Facultad Regional Córdoba",
+      "defaultTitle": "Evaluación Docente / Encuesta de Opinión",
+      "subject": "Materia",
+      "anonymityTitle": "Encuesta Obligatoria y Anónima",
+      "anonymityText": "Para continuar utilizando la plataforma debes completar esta evaluación sobre el cursado finalizado. Tus respuestas son 100% anónimas y confidenciales, y se procesan de forma agregada para la mejora continua."
+    },
+    "scale": {
+      "utn": {
+        "excelente": "Excelente (E)",
+        "muyBueno": "Muy Bueno (MB)",
+        "bueno": "Bueno (B)",
+        "regular": "Regular (R)",
+        "malo": "Malo (M)",
+        "noContesta": "No Corresponde / No Contesta (N/C)"
+      },
+      "frequency": {
+        "siempre": "Siempre",
+        "muchasVeces": "Muchas veces",
+        "aVeces": "A veces",
+        "casiNunca": "Casi nunca",
+        "nunca": "Nunca",
+        "noDeseaContestar": "No deseo contestar"
+      },
+      "importance": {
+        "muyImportante": "Muy Importante",
+        "importante": "Importante",
+        "pocoImportante": "Poco Importante",
+        "sinImportancia": "Sin Importancia",
+        "noDeseaContestar": "No deseo contestar"
+      }
+    },
+    "matrix": {
+      "label": "Matriz de evaluación",
+      "promptHeader": "Aspecto a Evaluar",
+      "required": "Pregunta obligatoria"
+    },
+    "frequency": {
+      "label": "Matriz de frecuencias",
+      "promptHeader": "Hábito de Estudio / Uso de Material"
+    },
+    "nps": {
+      "notLikely": "1 - Nada probable / Muy insatisfecho",
+      "veryLikely": "10 - Sumamente probable / Muy satisfecho"
+    },
+    "professor": {
+      "anonymous": "Docente",
+      "criteriaAnswered": "criterios evaluados"
+    },
+    "respond": {
+      "loading": "Cargando evaluación académica...",
+      "errorTitle": "Error al cargar la encuesta",
+      "retry": "Reintentar",
+      "noProfessorsTitle": "Sin docentes asignados",
+      "noProfessorsText": "Esta cohorte no tiene docentes registrados para evaluar en esta sección.",
+      "textPlaceholder": "Escribe tu respuesta aquí...",
+      "allCompleted": "Todas las preguntas obligatorias respondidas",
+      "missingRequired": "Faltan {{ count }} preguntas obligatorias",
+      "prevStep": "Anterior",
+      "nextStep": "Siguiente",
+      "submit": "Enviar Evaluación",
+      "submitting": "Enviando respuestas..."
+    },
+    "list": {
+      "title": "Evaluaciones Académicas Pendientes",
+      "subtitle": "Completa las encuestas obligatorias de tus cursados finalizados para continuar utilizando la plataforma.",
+      "loading": "Buscando encuestas pendientes...",
+      "errorTitle": "Error al consultar encuestas",
+      "retry": "Reintentar",
+      "emptyTitle": "¡Estás al día!",
+      "emptyDescription": "No tienes encuestas de evaluación pendientes. Puedes continuar navegando normalmente.",
+      "startSurvey": "Completar Evaluación"
+    }
   }
 }

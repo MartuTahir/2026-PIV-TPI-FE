@@ -10745,5 +10745,81 @@
       "move": "We could not process your move. Please try again.",
       "reset": "We could not restart the level. Please try again."
     }
+  },
+  "surveys": {
+    "header": {
+      "institution": "National Technological University",
+      "faculty": "Córdoba Regional Faculty",
+      "defaultTitle": "Teaching Evaluation / Opinion Survey",
+      "subject": "Subject",
+      "anonymityTitle": "Mandatory and Anonymous Survey",
+      "anonymityText": "To continue using the platform you must complete this evaluation of the completed course. Your responses are 100% anonymous and confidential, and are processed in aggregate for continuous improvement."
+    },
+    "scale": {
+      "utn": {
+        "excelente": "Excellent (E)",
+        "muyBueno": "Very Good (MB)",
+        "bueno": "Good (B)",
+        "regular": "Fair (R)",
+        "malo": "Poor (M)",
+        "noContesta": "Not Applicable / No Answer (N/A)"
+      },
+      "frequency": {
+        "siempre": "Always",
+        "muchasVeces": "Often",
+        "aVeces": "Sometimes",
+        "casiNunca": "Rarely",
+        "nunca": "Never",
+        "noDeseaContestar": "Prefer not to say"
+      },
+      "importance": {
+        "muyImportante": "Very Important",
+        "importante": "Important",
+        "pocoImportante": "Of Little Importance",
+        "sinImportancia": "Unimportant",
+        "noDeseaContestar": "Prefer not to say"
+      }
+    },
+    "matrix": {
+      "label": "Evaluation matrix",
+      "promptHeader": "Evaluation Criterion",
+      "required": "Required question"
+    },
+    "frequency": {
+      "label": "Frequency matrix",
+      "promptHeader": "Study Habit / Material Usage"
+    },
+    "nps": {
+      "notLikely": "1 - Not at all likely / Very dissatisfied",
+      "veryLikely": "10 - Extremely likely / Very satisfied"
+    },
+    "professor": {
+      "anonymous": "Professor",
+      "criteriaAnswered": "criteria evaluated"
+    },
+    "respond": {
+      "loading": "Loading academic evaluation...",
+      "errorTitle": "Error loading survey",
+      "retry": "Retry",
+      "noProfessorsTitle": "No assigned professors",
+      "noProfessorsText": "This cohort has no registered professors to evaluate in this section.",
+      "textPlaceholder": "Write your answer here...",
+      "allCompleted": "All required questions answered",
+      "missingRequired": "{{ count }} required questions remaining",
+      "prevStep": "Previous",
+      "nextStep": "Next",
+      "submit": "Submit Evaluation",
+      "submitting": "Submitting answers..."
+    },
+    "list": {
+      "title": "Pending Academic Evaluations",
+      "subtitle": "Complete the mandatory surveys for your completed courses to continue using the platform.",
+      "loading": "Searching for pending surveys...",
+      "errorTitle": "Error retrieving surveys",
+      "retry": "Retry",
+      "emptyTitle": "You are up to date!",
+      "emptyDescription": "You have no pending evaluation surveys. You can continue browsing normally.",
+      "startSurvey": "Complete Evaluation"
+    }
   }
 }

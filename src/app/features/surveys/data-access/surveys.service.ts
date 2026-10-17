@@ -1,30 +1,74 @@
-import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, catchError, of, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
 
 /**
- * Example data-access service for the Surveys feature.
- *
- * This is intentionally a minimal scaffolding example. Replace the
- * placeholder endpoint and add real typed models once the actual API
- * contract for this feature is defined.
+ * Data access service for Academic Evaluation and NPS Surveys.
+ * Manages survey form loading, response submission, and pending survey blocking state.
  */
 @Injectable({ providedIn: 'root' })
 export class SurveysService {
   private readonly httpService = inject(HttpGenericService);
 
-  /**
-   * Example reactive query using httpResource. Replace '/v1/surveys'
-   * with the real endpoint when it exists.
-   */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/surveys');
+  /** Active list of pending surveys for the current student. */
+  readonly pendingSurveys = signal<PendingSurvey[]>([]);
+
+  /** Whether the student currently has at least one pending survey blocking progression. */
+  readonly hasPendingSurveys = computed(() => this.pendingSurveys().length > 0);
 
   /**
-   * Example imperative mutation. Replace with the real endpoint/payload
-   * type once the API contract is defined.
+   * Retrieves the list of pending surveys for the authenticated student.
    */
-  exampleCreate(payload: unknown): Observable<unknown> {
-    return this.httpService.post('/v1/surveys', payload);
+  getPendingSurveys(): Observable<PendingSurvey[]> {
+    return this.httpService.get<PendingSurvey[]>('/course/students/me/pending-surveys');
+  }
+
+  /**
+   * Refreshes the cached pending surveys signal from the backend.
+   */
+  refreshPendingSurveys(): Observable<PendingSurvey[]> {
+    return this.getPendingSurveys().pipe(
+      tap(surveys => this.pendingSurveys.set(surveys ?? [])),
+      catchError(() => {
+        this.pendingSurveys.set([]);
+        return of([]);
+      }),
+    );
+  }
+
+  /**
+   * Retrieves the complete evaluation form for a specific archived cohort.
+   *
+   * @param cohortId identifier of the archived course cohort
+   */
+  getSurveyForm(cohortId: string): Observable<EvaluationFormResponse> {
+    return this.httpService.get<EvaluationFormResponse>(
+      `/course/course-cohorts/${cohortId}/survey`,
+    );
+  }
+
+  /**
+   * Submits anonymous survey responses for a cohort.
+   *
+   * @param cohortId identifier of the course cohort
+   * @param payload collection of question answers
+   */
+  submitResponses(cohortId: string, payload: SubmitSurveyRequest): Observable<void> {
+    return this.httpService
+      .post<void>(`/course/course-cohorts/${cohortId}/survey/responses`, payload)
+      .pipe(
+        tap(() => {
+          this.pendingSurveys.update(current => current.filter(s => s.cohortId !== cohortId));
+        }),
+      );
+  }
+
+  /**
+   * Clears the pending surveys state.
+   */
+  clearPendingSurveys(): void {
+    this.pendingSurveys.set([]);
   }
 }
