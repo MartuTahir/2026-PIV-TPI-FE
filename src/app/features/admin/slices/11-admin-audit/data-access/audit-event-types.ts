@@ -37,6 +37,8 @@ export function eventTone(type: string): BadgeTone {
 
 /** Grouped event categories for structured multi-selection. */
 export interface EventCategoryGroup {
+  /** Identifier of the group / entity. */
+  groupKey: string;
   /** i18n key of the group title. */
   nameKey: string;
   events: { value: string; labelKey: string }[];
@@ -65,6 +67,7 @@ const EVENT_GROUPS: { group: string; types: string[] }[] = [
 
 export const GROUPED_EVENT_CATEGORIES: EventCategoryGroup[] = EVENT_GROUPS.map(
   ({ group, types }) => ({
+    groupKey: group,
     nameKey: `${AUDIT_KEYS}.eventGroups.${group}`,
     events: types.map(value => ({ value, labelKey: EVENT_TYPES[value].labelKey })),
   }),
