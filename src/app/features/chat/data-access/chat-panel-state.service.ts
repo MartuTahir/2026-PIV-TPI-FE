@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 
+import { chatTargetFromUrl } from './chat-notification-target';
 import { ChatPanelTab, ChatPanelTarget, ChatPanelView } from './chat-panel.models';
 
 /**
@@ -16,7 +17,13 @@ export class ChatPanelStateService {
   private readonly tabState = signal<ChatPanelTab>('individual');
   private readonly targetState = signal<ChatPanelTarget | null>(null);
   private readonly queryState = signal('');
+  private readonly pendingTargetState = signal<ChatPanelTarget | null>(null);
+  private readonly availableState = signal(false);
 
+  /** Whether the signed-in role has the panel; the topbar that hosts it keeps this in sync. */
+  readonly available = this.availableState.asReadonly();
+  /** Conversation a notification asked for, waiting for the panel data to place it. */
+  readonly pendingTarget = this.pendingTargetState.asReadonly();
   readonly isOpen = this.isOpenState.asReadonly();
   readonly courseId = this.courseIdState.asReadonly();
   readonly tab = this.tabState.asReadonly();
@@ -32,6 +39,30 @@ export class ChatPanelStateService {
 
   close(): void {
     this.isOpenState.set(false);
+  }
+
+  /** Called by the topbar when the signed-in role gains or loses the panel. */
+  setAvailable(available: boolean): void {
+    this.availableState.set(available);
+  }
+
+  /**
+   * Opens the panel on the conversation a notification url points at.
+   * Returns false, touching nothing, when the url is not a direct conversation or a course room,
+   * or when the panel is not available, so the caller keeps navigating to the full chat.
+   */
+  openFromUrl(url: string | null): boolean {
+    const target = this.availableState() ? chatTargetFromUrl(url) : null;
+    if (target === null) {
+      return false;
+    }
+    this.pendingTargetState.set(target);
+    this.isOpenState.set(true);
+    return true;
+  }
+
+  clearPending(): void {
+    this.pendingTargetState.set(null);
   }
 
   toggle(): void {
@@ -73,5 +104,6 @@ export class ChatPanelStateService {
     this.tabState.set('individual');
     this.targetState.set(null);
     this.queryState.set('');
+    this.pendingTargetState.set(null);
   }
 }

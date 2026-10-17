@@ -102,14 +102,6 @@ describe('ChatService', () => {
     expect(request.context).toBeUndefined();
   });
 
-  it('queries presence for the open channel', () => {
-    service.presence(() => 'room-1');
-    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
-
-    expect(request.url).toBe('/notifications/chat/channels/room-1/presence');
-    expect(request.context).toBeUndefined();
-  });
-
   it('queries access for the open conversation', () => {
     service.access(() => 'room-1');
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
@@ -144,6 +136,16 @@ describe('ChatService', () => {
 
     expect(httpStub.getEndpoint).toBe('/notifications/chat/unread');
     expect(result).toEqual({ total: 3, channels: [{ channelId: 'channel-1', count: 3 }] });
+  });
+
+  it('marks a channel as read with POST /chat/channels/{channelId}/read and an empty body', () => {
+    let completed = false;
+
+    service.markRead('channel-7').subscribe({ complete: () => (completed = true) });
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/channels/channel-7/read');
+    expect(httpStub.postBody).toEqual({});
+    expect(completed).toBe(true);
   });
 
   it('queries GET /chat/courses/{courseId}/channel for the group room', () => {

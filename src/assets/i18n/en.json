@@ -3379,37 +3379,14 @@
   },
   "chat": {
     "channel": {
-      "backToRooms": "Back to rooms",
-      "historyNotice": "The latest history page and the messages from this session are shown.",
-      "loadingRoom": "Loading room",
-      "errorTitle": "Error",
-      "loadError": "Could not load the room.",
-      "retry": "Retry",
-      "missingChannelTitle": "No room specified",
-      "missingChannelDescription": "Go back to the list and select a room.",
-      "placeholder": "Type a message…",
       "send": "Send",
-      "editingTitle": "Editing undelivered message",
-      "cancelEdit": "Cancel edit",
       "saveAndResend": "Save and resend",
-      "unauthenticated": "Sign in to send messages.",
       "genericSendError": "Could not send message.",
-      "blockedBannerTitle": "Delivery notice",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
-      "statusSending": "Sending…",
-      "statusPendingReview": "Under moderation review",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
-      "statusBlocked": "Undelivered",
       "statusFailed": "Delivery error",
-      "actionRetry": "Retry",
-      "actionEdit": "Edit",
-      "actionAppeal": "Request an appeal",
-      "actionDiscard": "Discard",
-      "actionRetryAria": "Retry sending undelivered message",
-      "actionEditAria": "Edit undelivered message",
-      "actionAppealAria": "Request teacher review for the undelivered message",
-      "actionDiscardAria": "Discard undelivered message"
+      "actionAppeal": "Request an appeal"
     },
     "appeal": {
       "title": "Request review",
@@ -3423,7 +3400,6 @@
       "submit": "Send review",
       "submitting": "Sending...",
       "pendingLabel": "Under teacher review",
-      "pendingAria": "Review request sent, under teacher review",
       "successToast": "Your appeal request was sent to the teacher in charge",
       "errorTitle": "Could not request review",
       "errorTooShort": "Write at least 10 characters.",
@@ -3503,12 +3479,11 @@
       "reasonPlaceholder": "E.g.: verify an incident with your submission",
       "reasonHint": "Up to 100 characters. Required to open the support chat.",
       "openSupport": "Open support",
-      "openError": "Could not open the support conversation.",
-      "bannerLabel": "Official Support / Administration message",
-      "bannerMessage": "This message comes from the platform administration."
+      "openError": "Could not open the support conversation."
     },
     "panel": {
       "title": "Chat",
+      "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
       "course": {
         "label": "Course",
@@ -4962,9 +4937,36 @@
     "page": {
       "title": "Ranking",
       "loading": "Loading the ranking...",
-      "errorTitle": "We couldn't load the ranking",
-      "errorBody": "Try again in a few minutes.",
+      "error": {
+        "forbidden": {
+          "title": "You don't have access to this ranking",
+          "body": "Only the course's teachers and enrolled students can see it."
+        },
+        "notFound": {
+          "title": "We couldn't find this course",
+          "body": "Check the link or pick the course from the menu."
+        },
+        "unavailable": {
+          "title": "The ranking isn't available right now",
+          "body": "One of the services isn't responding. Try again in a few minutes."
+        },
+        "network": {
+          "title": "We couldn't load the ranking",
+          "body": "Check your connection and try again."
+        },
+        "unknown": {
+          "title": "We couldn't load the ranking",
+          "body": "Something went wrong. Try again in a few minutes."
+        }
+      },
       "retry": "Retry",
+      "pickCourse": "Pick another course",
+      "dataStatus": {
+        "degraded": "Some data is missing (lives, level or names). The XP order is up to date.",
+        "staleToday": "We couldn't update the ranking. Saved data: {{ time }}.",
+        "stale": "We couldn't update the ranking. Saved data: {{ date }} {{ time }}.",
+        "staleNoTime": "We couldn't update the ranking. Showing saved data."
+      },
       "meTitle": {
         "promo": "You are among the promotion candidates",
         "regular": "Your position in the cohort",
@@ -8503,7 +8505,6 @@
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
     "backToWorlds": "◀ Worlds",
-
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
     "settings": "⚙️ Settings",
     "settingsCamera": "🎥 Camera: {{ mode }}",

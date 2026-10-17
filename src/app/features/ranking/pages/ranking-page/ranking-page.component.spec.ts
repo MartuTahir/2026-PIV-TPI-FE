@@ -4,12 +4,17 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort, type I18nParams } from '../../../../core/i18n';
+import {
+  FakeI18nPort,
+  provideSpanishI18n,
+  spanishSubset,
+} from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
-import { RankingDataPort } from '../../data-access/ranking-data.port';
+import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
   RankingRow,
@@ -56,6 +61,45 @@ function create(view: StaffRankingView | null): HTMLElement {
       {
         provide: RankingDataPort,
         useValue: { getRanking: (): Observable<StaffRankingView | null> => of(view) },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(RankingPageComponent);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
+function staffOf(n: number): StaffRankingView {
+  return {
+    role: 'TEACHER',
+    rows: Array.from({ length: n }, (_, i) => row(i + 1)),
+    cutoffs: null,
+    totalEnrolled: n,
+  };
+}
+
+/** Real Spanish texts tagged with the active language, to see a text translated again. */
+class TaggedI18n extends FakeI18nPort {
+  constructor() {
+    super(spanishSubset('ranking'));
+  }
+
+  override t(key: string, params?: I18nParams): string {
+    return `[${this.lang()}] ${super.t(key, params)}`;
+  }
+}
+
+/** The page after the ranking request failed with `error`. */
+function fail(error: unknown): HTMLElement {
+  TestBed.configureTestingModule({
+    imports: [RankingPageComponent],
+    providers: [
+      provideRouter([]),
+      provideSpanishI18n(),
+      IN_COURSE,
+      {
+        provide: RankingDataPort,
+        useValue: { getRanking: (): Observable<never> => throwError(() => error) },
       },
     ],
   });
@@ -348,10 +392,109 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.zone)')).toHaveLength(3);
   });
 
-  it('shows the error state when the fetch fails', () => {
-    const el = create(null);
+  it.each([
+    ['forbidden', 'No tenés acceso a este ranking', 'Solo pueden verlo', false],
+    ['notFound', 'No encontramos este curso', 'Revisá el enlace', false],
+    [
+      'unavailable',
+      'El ranking no está disponible ahora',
+      'Uno de los servicios no responde',
+      true,
+    ],
+    ['network', 'No pudimos traer el ranking', 'Revisá tu conexión', true],
+    ['unknown', 'No pudimos traer el ranking', 'Algo salió mal', true],
+  ] as const)('explains a %s failure and offers a way out (T-45.7)', (kind, title, body, retry) => {
+    const state = fail(new RankingLoadError(kind)).querySelector('generic-empty-state');
 
-    expect(el.textContent).toContain('No pudimos traer el ranking');
+    expect(state?.textContent).toContain(title);
+    expect(state?.textContent).toContain(body);
+    expect(state?.querySelector('generic-button') !== null).toBe(retry);
+    // Without a retry, the way out is the course picker.
+    expect(state?.querySelector('a[href="/ranking"]') !== null).toBe(!retry);
+  });
+
+  it('shows an error that is not a ranking failure as unknown', () => {
+    expect(fail(new Error('boom')).textContent).toContain('Algo salió mal');
+  });
+
+  describe('data notice (T-45.7)', () => {
+    // Fixed "now" in local time, so "today" does not depend on when the suite runs.
+    const NOW = new Date(2026, 9, 16, 12, 0);
+
+    function notice(el: HTMLElement): string {
+      return el.querySelector('generic-callout.data-notice')?.textContent ?? '';
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('shows none for a fresh ranking', () => {
+      const el = create({ ...staffOf(1), dataStatus: 'FRESH', generatedAt: NOW.toISOString() });
+
+      expect(el.querySelector('generic-callout.data-notice')).toBeNull();
+    });
+
+    it('warns that some data is missing when the ranking is degraded', () => {
+      expect(notice(create({ ...staffOf(1), dataStatus: 'DEGRADED' }))).toContain(
+        'Faltan algunos datos',
+      );
+    });
+
+    it('translates the degraded notice again when the language changes', async () => {
+      const i18n = new TaggedI18n();
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: I18nPort, useValue: i18n },
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: {
+              getRanking: (): Observable<StaffRankingView> =>
+                of({ ...staffOf(1), dataStatus: 'DEGRADED' }),
+            },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(notice(el)).toContain('[es] Faltan algunos datos');
+
+      await i18n.setLang('en');
+      fixture.detectChanges();
+
+      expect(notice(el)).toContain('[en]');
+    });
+
+    it('tells the time of a stale ranking saved today', () => {
+      const generatedAt = new Date(2026, 9, 16, 1, 15).toISOString();
+
+      expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+        'Datos guardados: 01:15.',
+      );
+    });
+
+    it('tells the date and time of a stale ranking saved another day', () => {
+      const generatedAt = new Date(2026, 9, 14, 20, 5).toISOString();
+
+      expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+        'Datos guardados: 14/10/2026 20:05.',
+      );
+    });
+
+    it.each([undefined, 'not-a-date'])(
+      'still warns about a stale ranking whose time is %s',
+      generatedAt => {
+        expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+          'Se muestran datos guardados',
+        );
+      },
+    );
   });
 
   it('groups rows by zone so each header shows once', () => {
