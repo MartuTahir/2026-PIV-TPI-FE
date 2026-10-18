@@ -81,6 +81,7 @@ describe('GeneralSectionCardComponent', () => {
 
   it('shows the visibility of the section and its subsections by default', () => {
     fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, isVisible: false }]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('.section-heading generic-badge')).toContain('Visible');
@@ -90,6 +91,7 @@ describe('GeneralSectionCardComponent', () => {
   it('hides the visibility of the section and its subsections in the student view', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
     fixture.componentRef.setInput('studentView', true);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(host().querySelector('.section-heading generic-badge')).toBeNull();

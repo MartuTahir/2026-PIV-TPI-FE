@@ -56,7 +56,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
                   {{ 'courses.sectionCard.locked' | t }}
                 </span>
               </generic-badge>
-            } @else {
+            } @else if (!studentView()) {
               <generic-badge [tone]="visibilityConfig(subsection()).tone" size="sm">
                 {{ visibilityConfig(subsection()).label | t }}
               </generic-badge>
