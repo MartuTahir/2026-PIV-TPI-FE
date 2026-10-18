@@ -1,6 +1,7 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Location } from '@angular/common';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -14,12 +15,13 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HttpGenericService } from '../../../../core/http';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { OpenAttemptCommand } from './challenge-attempt.models';
-import { ChallengeAttemptService } from './challenge-attempt.service';
+import { ChallengeAttemptService, GATE_PRECHECK_TIMEOUT_MS } from './challenge-attempt.service';
 
 describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let service: ChallengeAttemptService;
   let httpTesting: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
+  let locationBack: ReturnType<typeof vi.fn>;
   let toastInfo: ReturnType<typeof vi.fn>;
   let toastError: ReturnType<typeof vi.fn>;
   let clearLocalSession: ReturnType<typeof vi.fn>;
@@ -36,6 +38,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
   beforeEach(() => {
     navigate = vi.fn().mockResolvedValue(true);
+    locationBack = vi.fn();
     toastInfo = vi.fn();
     toastError = vi.fn();
     clearLocalSession = vi.fn();
@@ -53,6 +56,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         },
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
         { provide: Router, useValue: { navigate } },
+        { provide: Location, useValue: { back: locationBack } },
       ],
     });
 
@@ -124,7 +128,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     });
 
     httpTesting.expectNone('/api/engine-challenge/challenges/chal-9/intentos');
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalledWith(
+      ['/challenges/practical/attempts', expect.anything()],
+      expect.anything(),
+    );
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
     expect(service.opening()).toBe(false);
   });
@@ -147,7 +154,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(toastInfo).toHaveBeenCalledWith(
       expect.stringContaining('Te falta leer el material obligatorio'),
     );
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalledWith(
+      ['/challenges/practical/attempts', expect.anything()],
+      expect.anything(),
+    );
   });
 
   it('HU-48 CA2: asks with the student session, without the student id in the path', () => {
@@ -469,7 +479,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
   });
 
-  it('shows any other Motor error once, with its own message', () => {
+  it('shows any other Motor error once, in our own words and not the server text', () => {
     service.open(theoretical);
     skipTheGate();
     const errorsBeforeMotor = toastError.mock.calls.length;
@@ -482,6 +492,9 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
     expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'No te quedan intentos disponibles para este desafío.',
+    );
     expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
   });
   describe('instant launch screen (practical nodes)', () => {
@@ -497,12 +510,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       handoff = TestBed.inject(PracticalLaunchHandoff);
     });
 
-    it('moves to the preparing screen as soon as the gate says yes, before the Motor answers', () => {
+    it('moves to the preparing screen on the click, before the gate or the Motor answer', () => {
       service.open(command);
-      expect(navigate).not.toHaveBeenCalled();
 
-      httpTesting.expectOne(gateUrl).flush(eligible);
-
+      // Nothing has been answered yet: the screen is the answer to the click.
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/challenges/practical/launch', 'chal-1'], {
         queryParams: { courseId: 'c-1', sectionId: 's-1' },
@@ -512,8 +523,81 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         phase: 'preparing',
         failure: null,
       });
+      httpTesting.expectNone(intentos);
+
+      httpTesting.expectOne(gateUrl).flush(eligible);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
       expect(service.opening()).toBe(true);
       httpTesting.expectOne(intentos);
+    });
+
+    it('does not wait for a gate that never answers: it times out and asks the Motor anyway', () => {
+      vi.useFakeTimers();
+      try {
+        service.open(command);
+        expect(navigate).toHaveBeenCalledTimes(1);
+        const gate = httpTesting.expectOne(gateUrl);
+
+        vi.advanceTimersByTime(GATE_PRECHECK_TIMEOUT_MS - 1);
+        httpTesting.expectNone(intentos);
+        vi.advanceTimersByTime(1);
+
+        expect(gate.cancelled).toBe(true);
+        httpTesting.expectOne(intentos).flush({
+          attempt_id: 'att-slow',
+          challenge_id: 'chal-1',
+          status: 'IN_PROGRESS',
+        });
+        expect(navigate).toHaveBeenLastCalledWith(
+          ['/challenges/practical/attempts', 'att-slow'],
+          expect.objectContaining({ replaceUrl: true }),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('leaves the preparing screen with the reason when the gate refuses', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush({
+        ...eligible,
+        data: { ...eligible.data, eligible: false, reason: 'no_lives' },
+      });
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
+      expect(handoff.progress()).toBeNull();
+      expect(navigate).toHaveBeenLastCalledWith(['/roadmap/play', 'c-1', 's-1'], {
+        replaceUrl: true,
+      });
+      httpTesting.expectNone(intentos);
+      expect(service.opening()).toBe(false);
+    });
+
+    it('goes back in history when the gate refuses and the node names no unit', () => {
+      service.open({ ...command, sectionId: undefined });
+      httpTesting.expectOne(gateUrl).flush({
+        ...eligible,
+        data: { ...eligible.data, eligible: false, reason: 'no_lives' },
+      });
+
+      expect(locationBack).toHaveBeenCalledTimes(1);
+      expect(handoff.progress()).toBeNull();
+    });
+
+    it('follows the challenge the gate names when it differs from the node one', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush({
+        ...eligible,
+        data: { ...eligible.data, challenge_id: 'chal-2' },
+      });
+
+      expect(handoff.progress()?.challengeId).toBe('chal-2');
+      expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/launch', 'chal-2'], {
+        queryParams: { courseId: 'c-1', sectionId: 's-1' },
+        replaceUrl: true,
+      });
+      httpTesting.expectOne('/api/engine-challenge/challenges/chal-2/intentos');
     });
 
     it('replaces the preparing entry with the attempt and hands over one automatic code request', () => {
@@ -587,28 +671,105 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()?.failure).toContain('vidas');
     });
 
-    it('drops the request in flight when the preparing screen is left', () => {
+    it('keeps the request alive when the preparing screen is left and announces the attempt', () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
       const request = httpTesting.expectOne(intentos);
 
-      handoff.cancel();
+      handoff.leave();
 
-      expect(request.cancelled).toBe(true);
-      expect(service.opening()).toBe(false);
+      expect(request.cancelled).toBe(false);
+      expect(service.opening()).toBe(true);
       expect(handoff.progress()).toBeNull();
+
+      request.flush({ attempt_id: 'att-late', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      // It is never opened behind the student's back: a notice offers it.
+      expect(navigate).not.toHaveBeenCalledWith(
+        ['/challenges/practical/attempts', 'att-late'],
+        expect.anything(),
+      );
+      expect(handoff.lateAttempt()).toEqual({
+        attemptId: 'att-late',
+        queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+      });
+      expect(service.opening()).toBe(false);
+      expect(handoff.consumeCodeRequest('att-late')).toBe(false);
     });
 
-    it('does not use the preparing screen for a blocked node or a theoretical one', () => {
+    it('leaving before the gate answers still creates the attempt and announces it', () => {
       service.open(command);
-      httpTesting.expectOne(gateUrl).flush({
-        ...eligible,
-        data: { ...eligible.data, eligible: false, reason: 'no_lives' },
-      });
-      expect(handoff.progress()).toBeNull();
-      expect(navigate).not.toHaveBeenCalled();
+      handoff.leave();
+      httpTesting.expectOne(gateUrl).flush(eligible);
 
+      httpTesting
+        .expectOne(intentos)
+        .flush({ attempt_id: 'att-early-exit', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      expect(handoff.lateAttempt()?.attemptId).toBe('att-early-exit');
+    });
+
+    it('shows the refusal of a request that outlived the screen as a toast', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+      handoff.leave();
+
+      request.flush(
+        { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(toastError).toHaveBeenCalledWith(
+        'No te quedan intentos disponibles para este desafío.',
+      );
+      expect(handoff.lateAttempt()).toBeNull();
+    });
+
+    it('tells apart an exhausted attempt count (409) from an unavailable service (503)', () => {
+      vi.useFakeTimers();
+      try {
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        httpTesting
+          .expectOne(intentos)
+          .flush(
+            { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
+            { status: 409, statusText: 'Conflict' },
+          );
+        const exhausted = handoff.progress()?.failure;
+        expect(exhausted).toBe('No te quedan intentos disponibles para este desafío.');
+
+        handoff.retry();
+        const unavailableBody = {
+          type: '/errors/service-unavailable',
+          title: 'Service unavailable',
+          status: 503,
+          detail: 'upstream said something raw',
+        };
+        // The interceptor retries a 503 once before giving up.
+        httpTesting
+          .expectOne(intentos)
+          .flush(unavailableBody, { status: 503, statusText: 'Service Unavailable' });
+        vi.advanceTimersByTime(1000);
+        httpTesting
+          .expectOne(intentos)
+          .flush(unavailableBody, { status: 503, statusText: 'Service Unavailable' });
+
+        const unavailable = handoff.progress()?.failure;
+        expect(unavailable).toContain('no responde');
+        expect(unavailable).not.toContain('upstream said something raw');
+        expect(unavailable).not.toBe(exhausted);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows a theoretical node without the preparing screen', () => {
       service.open(theoretical);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(handoff.progress()).toBeNull();
+
       httpTesting.expectOne(gateUrl).flush(eligible);
       expect(handoff.progress()).toBeNull();
       httpTesting

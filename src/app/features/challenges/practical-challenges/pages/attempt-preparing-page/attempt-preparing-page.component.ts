@@ -2,9 +2,15 @@ import {
   DestroyRef,
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
   input,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -26,7 +32,7 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
  * Creating the attempt takes several seconds, so the student lands here right after the click and
  * sees what does not need an attempt: the challenge, what to prepare and what comes next. When the
  * attempt exists the starter replaces this screen with the real attempt page; if it is refused,
- * the reason and a retry or a way back are shown here. Leaving the page drops the request.
+ * the reason and a retry or a way back are shown here. Leaving the page does not drop the request: the starter keeps it and announces the attempt if it arrives later.
  *
  * The state lives in {@link PracticalLaunchHandoff}; a page opened directly (a reload, a copied
  * link) has no request behind it and says so.
@@ -77,6 +83,7 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
           <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
             <p data-testid="preparing-failure">{{ current.failure }}</p>
             <generic-button
+              #retryButton
               action
               variant="primary"
               size="sm"
@@ -92,6 +99,15 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
       } @else {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
+          <generic-button
+            action
+            variant="primary"
+            size="sm"
+            (click)="toCourses()"
+            data-testid="preparing-courses"
+          >
+            {{ 'attemptPreparing.toCourses' | t }}
+          </generic-button>
         </generic-callout>
       }
     </section>
@@ -106,6 +122,11 @@ export class AttemptPreparingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly viewport = inject(ViewportService);
   protected readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly retryButton = viewChild<GenericButton, ElementRef<HTMLElement>>('retryButton', {
+    read: ElementRef,
+  });
+  private previousPhase: 'preparing' | 'failed' | null = null;
 
   /** Challenge being opened, bound from the `launch/:desafioId` route parameter. */
   readonly desafioId = input<string>();
@@ -151,13 +172,35 @@ export class AttemptPreparingPageComponent {
   }
 
   constructor() {
-    // Leaving the page, by any route, drops the request still in flight.
-    inject(DestroyRef).onDestroy(() => this.handoff.cancel());
+    // The failure replaces the preparing state under the student's hands: the callout announces
+    // it (it is a live region) and focus moves to the retry, but only on that transition, so a
+    // page opened already failed or a refresh of the state never steals the focus.
+    effect(() => {
+      const phase = this.progress()?.phase ?? null;
+      untracked(() => {
+        const swapped = this.previousPhase === 'preparing' && phase === 'failed';
+        this.previousPhase = phase;
+        if (swapped) {
+          afterNextRender(
+            () =>
+              this.retryButton()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus(),
+            { injector: this.injector },
+          );
+        }
+      });
+    });
+    // Leaving the page, by any route, tells the starter; the request keeps going.
+    inject(DestroyRef).onDestroy(() => this.handoff.leave());
   }
 
   /** Sends the request again after a refusal. */
   retry(): void {
     this.handoff.retry();
+  }
+
+  /** A reload or a copied link has no request behind it: the way out is the courses list. */
+  toCourses(): void {
+    void this.router.navigate(['/courses']);
   }
 
   /** Returns to the unit the challenge was opened from. */

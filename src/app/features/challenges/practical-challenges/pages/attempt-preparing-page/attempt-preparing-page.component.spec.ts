@@ -87,7 +87,7 @@ describe('AttemptPreparingPageComponent', () => {
     elementOf(fixture).querySelector(selector);
 
   it('shows the preparing state with a status region and what does not need an attempt', () => {
-    handoff.begin('chal-1', { retry: vi.fn(), cancel: vi.fn() });
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
 
     expect(query('h1')?.textContent).toContain('Suma de números pares');
@@ -101,7 +101,7 @@ describe('AttemptPreparingPageComponent', () => {
 
   it('shows the refusal with a retry that asks the starter to try again', () => {
     const retry = vi.fn();
-    handoff.begin('chal-1', { retry, cancel: vi.fn() });
+    handoff.begin('chal-1', { retry, leave: vi.fn() });
     handoff.fail('Ya usaste todos tus intentos');
     render();
 
@@ -113,7 +113,7 @@ describe('AttemptPreparingPageComponent', () => {
   });
 
   it('offers the way back to the unit', () => {
-    handoff.begin('chal-1', { retry: vi.fn(), cancel: vi.fn() });
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
 
     query('[data-testid="preparing-back"]')?.click();
@@ -121,14 +121,14 @@ describe('AttemptPreparingPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
   });
 
-  it('drops the request in flight when the page is left', () => {
-    const cancel = vi.fn();
-    handoff.begin('chal-1', { retry: vi.fn(), cancel });
+  it('tells the starter the page was left, without dropping anything', () => {
+    const leave = vi.fn();
+    handoff.begin('chal-1', { retry: vi.fn(), leave });
     render();
 
     fixture.destroy();
 
-    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(leave).toHaveBeenCalledTimes(1);
     expect(handoff.progress()).toBeNull();
   });
 
@@ -141,7 +141,7 @@ describe('AttemptPreparingPageComponent', () => {
   });
 
   it('ignores a request that belongs to another challenge', () => {
-    handoff.begin('other', { retry: vi.fn(), cancel: vi.fn() });
+    handoff.begin('other', { retry: vi.fn(), leave: vi.fn() });
     render('chal-1');
 
     expect(query('[data-testid="preparing-status"]')).toBeNull();
@@ -149,9 +149,67 @@ describe('AttemptPreparingPageComponent', () => {
 
   it('shows the desktop-only notice on a phone', () => {
     isDesktop.set(false);
-    handoff.begin('chal-1', { retry: vi.fn(), cancel: vi.fn() });
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
 
     expect(textOf(fixture)).toContain('Requiere una computadora');
+  });
+
+  it('offers a way out to the courses when opened directly, with no request behind it', () => {
+    render();
+
+    query('[data-testid="preparing-courses"]')?.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/courses']);
+  });
+
+  describe('retry flow and semantics', () => {
+    it('goes failed -> retry -> preparing again, and fails again with the new reason', () => {
+      const retry = vi.fn(() => handoff.resume());
+      handoff.begin('chal-1', { retry, leave: vi.fn() });
+      render();
+      expect(query('[data-testid="preparing-status"]')).not.toBeNull();
+
+      handoff.fail('No te quedan intentos disponibles para este desafío.');
+      fixture.detectChanges();
+      expect(query('[data-testid="preparing-status"]')).toBeNull();
+      expect(query('[data-testid="preparing-failure"]')?.textContent).toContain('No te quedan');
+
+      query('[data-testid="preparing-retry"]')?.click();
+      fixture.detectChanges();
+
+      expect(retry).toHaveBeenCalledTimes(1);
+      expect(query('[data-testid="preparing-failure"]')).toBeNull();
+      expect(query('[data-testid="preparing-retry"]')).toBeNull();
+      expect(query('[data-testid="preparing-status"]')).not.toBeNull();
+
+      handoff.fail('El servicio de desafíos no responde en este momento.');
+      fixture.detectChanges();
+
+      expect(query('[data-testid="preparing-failure"]')?.textContent).toContain('no responde');
+    });
+
+    it('announces the failure as an alert and moves focus to the retry only on that swap', () => {
+      handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+      render();
+      expect(query('[data-testid="preparing-status"]')?.getAttribute('role')).toBe('status');
+      expect(elementOf(fixture).contains(document.activeElement)).toBe(false);
+
+      handoff.fail('No pudimos abrir el intento.');
+      fixture.detectChanges();
+
+      const callout = query('generic-callout [role="alert"]');
+      expect(callout).not.toBeNull();
+      expect(document.activeElement).toBe(query('[data-testid="preparing-retry"] button'));
+    });
+
+    it('does not take the focus when the page opens already failed', () => {
+      handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+      handoff.fail('No pudimos abrir el intento.');
+      render();
+      fixture.detectChanges();
+
+      expect(elementOf(fixture).contains(document.activeElement)).toBe(false);
+    });
   });
 });

@@ -13,8 +13,19 @@ export interface PracticalLaunchProgress {
 export interface PracticalLaunchHandlers {
   /** Sends the request again after a failure. */
   readonly retry: () => void;
-  /** Drops the request still in flight. */
-  readonly cancel: () => void;
+  /**
+   * The screen was left. The request is NOT dropped (the attempt may already exist in the Motor,
+   * with its life consumed): whoever started it keeps it alive and announces the attempt when it
+   * arrives, see {@link PracticalLaunchHandoff.announceLate}.
+   */
+  readonly leave: () => void;
+}
+
+/** An attempt that was created after the student had already left the preparing screen. */
+export interface LateAttempt {
+  readonly attemptId: string;
+  /** Query parameters the attempt page needs (challenge, student, way back). */
+  readonly queryParams: Readonly<Record<string, string>>;
 }
 
 /**
@@ -33,6 +44,10 @@ export class PracticalLaunchHandoff {
   /** The attempt being created, or null when nothing is in flight. */
   readonly progress = this.state.asReadonly();
 
+  private readonly lateState = signal<LateAttempt | null>(null);
+  /** An attempt created after the student left the preparing screen, until opened or dismissed. */
+  readonly lateAttempt = this.lateState.asReadonly();
+
   private handlers: PracticalLaunchHandlers | null = null;
   private codeRequestFor: string | null = null;
 
@@ -44,6 +59,14 @@ export class PracticalLaunchHandoff {
   begin(challengeId: string, handlers: PracticalLaunchHandlers): void {
     this.handlers = handlers;
     this.state.set({ challengeId, phase: 'preparing', failure: null });
+  }
+
+  /**
+   * The gate named another challenge than the node's own: the screen follows it.
+   * @param challengeId challenge the attempt is really being created for
+   */
+  rebind(challengeId: string): void {
+    this.state.update(current => (current ? { ...current, challengeId } : current));
   }
 
   /** Goes back to preparing after the student retried. */
@@ -78,12 +101,43 @@ export class PracticalLaunchHandoff {
     }
   }
 
-  /** The preparing screen was left: whatever is still in flight is dropped. */
-  cancel(): void {
+  /**
+   * The preparing screen was left. Nothing is dropped: the starter keeps its request and, if the
+   * attempt arrives later, announces it so the student can open it.
+   */
+  leave(): void {
     const handlers = this.handlers;
     this.handlers = null;
     this.state.set(null);
-    handlers?.cancel();
+    handlers?.leave();
+  }
+
+  /**
+   * The attempt was created after the student left: keeps it so a persistent notice can offer it.
+   * @param attempt the attempt that exists now
+   */
+  announceLate(attempt: LateAttempt): void {
+    this.lateState.set(attempt);
+  }
+
+  /** The student closed the notice without opening the attempt. */
+  dismissLate(): void {
+    this.lateState.set(null);
+  }
+
+  /**
+   * The student chose to open the late attempt: the attempt page then asks for the pairing code
+   * by itself, once, as it does after the normal flow.
+   * @returns the attempt to open, or null when there is none
+   */
+  takeLate(): LateAttempt | null {
+    const attempt = this.lateState();
+    if (attempt === null) {
+      return null;
+    }
+    this.lateState.set(null);
+    this.codeRequestFor = attempt.attemptId;
+    return attempt;
   }
 
   /**

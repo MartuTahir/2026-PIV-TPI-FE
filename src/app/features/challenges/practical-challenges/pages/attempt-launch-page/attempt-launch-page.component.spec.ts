@@ -621,6 +621,33 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(active()).toBe(document.body);
     });
 
+    it('moves focus to "Empezar un intento nuevo" when the repository fails while watching', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
+      render();
+      expect(active()).toBe(document.body);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      fixture.detectChanges();
+
+      expect(query('[data-testid="workspace-start-again"]')).not.toBeNull();
+      expect(active()).toBe(query('[data-testid="workspace-start-again"] button'));
+      // The callout is its own live region, so the change is announced without a wrapper.
+      expect(
+        query('[data-testid="workspace-start-again"]')?.closest('[role="alert"]'),
+      ).not.toBeNull();
+    });
+
+    it('does not move focus when the page opens already failed, nor when the repository is ready', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      render();
+      expect(active()).toBe(document.body);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      fixture.detectChanges();
+
+      expect(active()).toBe(document.body);
+    });
+
     it('moves focus to the heading of the card when the commands appear', () => {
       render();
       click('request-command');
@@ -1199,7 +1226,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   describe('automatic code request after the preparing screen', () => {
     it('requests the code once, without a click, when the attempt was just created', () => {
       const handoff = TestBed.inject(PracticalLaunchHandoff);
-      handoff.begin('challenge-1', { retry: vi.fn(), cancel: vi.fn() });
+      handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
       handoff.finish(ATTEMPT);
 
       render();

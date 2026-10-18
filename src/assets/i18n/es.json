@@ -11537,7 +11537,18 @@
     "commandLoading": "Esperando el comando",
     "failedTitle": "No pudimos abrir el intento",
     "retry": "Reintentar",
-    "opening": "Abriendo el desafío…"
+    "opening": "Abriendo el desafío…",
+    "toCourses": "Ir a mis cursos",
+    "openedLateTitle": "Tu intento se abrió",
+    "openedLateBody": "Se creó mientras salías de la pantalla anterior. Abrilo cuando quieras para seguir con el desafío.",
+    "openedLateAction": "Abrir el intento",
+    "openedLateDismiss": "Cerrar aviso",
+    "failures": {
+      "exhausted": "No te quedan intentos disponibles para este desafío.",
+      "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
+      "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
+      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos."
+    }
   },
   "workspaceStatus": {
     "chip": {

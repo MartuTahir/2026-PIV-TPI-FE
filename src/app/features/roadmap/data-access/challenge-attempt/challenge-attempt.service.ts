@@ -1,7 +1,8 @@
+import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { EMPTY, Observable, Subscription, catchError, finalize, map, of, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, map, of, switchMap, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
@@ -40,6 +41,13 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'unknown',
 ]);
 
+/**
+ * Longest wait for the gate pre-check. It is a courtesy (the Motor re-evaluates the gate when the
+ * attempt is created), so a slow answer must not hold the attempt back: past this the attempt is
+ * requested anyway, typed from the node's lives policy.
+ */
+export const GATE_PRECHECK_TIMEOUT_MS = 3000;
+
 /** Gate decision as it arrives after the wire/snake_case conversion; `reason` may be unknown. */
 interface GateDecision {
   eligible: boolean;
@@ -54,6 +62,14 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
   return GATE_REASONS.has(raw) ? (raw as GateReason) : 'unknown';
 }
 
+/** Which of our messages describes a Motor refusal that is not a gate reason. */
+function failureKey(error: ApiError): 'exhausted' | 'cooldown' | 'unavailable' | 'generic' {
+  if (error.slug === 'attempts-exhausted') return 'exhausted';
+  if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (error.slug === 'service-unavailable' || error.problem.status === 503) return 'unavailable';
+  return 'generic';
+}
+
 /**
  * Single way in which the roadmap opens a Motor challenge. It unifies what used to be the
  * `HexWorldPageComponent.startChallengeAttempt` flow so every entry point (HU-48 T7) shares it:
@@ -65,10 +81,13 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  *    lives policy: by the gate when it answers, by the command's `livesPolicy` when it cannot be
  *    consulted) and moves to the attempt route in the same tab.
  *
- * The Motor takes several seconds to answer, so a practical node moves to the launch screen right
- * after the gate says yes (`launch/:desafioId`, in its `preparing` state) and the attempt route
- * replaces it when the attempt id arrives. A refusal is shown there, with a retry; leaving that
- * screen drops the request.
+ * The Motor takes several seconds to answer, so a practical node moves to the launch screen on the
+ * click itself (`launch/:desafioId`, in its `preparing` state), in parallel with the gate
+ * pre-check, and the attempt route replaces it when the attempt id arrives. A node the gate
+ * refuses leaves that screen with the reason; a Motor refusal is shown there, with a retry.
+ * Leaving the screen never drops the request: the attempt may already exist in the Motor (and
+ * have consumed a life), so when it arrives late the student is told and can open it
+ * ({@link PracticalLaunchHandoff.lateAttempt}).
  *
  * The student comes from the existing session (`AuthService`), never from a parameter; the gate
  * reads it from the token.
@@ -81,12 +100,15 @@ export class ChallengeAttemptService {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly handoff = inject(PracticalLaunchHandoff);
+  private readonly location = inject(Location);
 
   private readonly _opening = signal(false);
   /** True while the gate + attempt round-trip is in flight, so a double click opens one attempt. */
   readonly opening = this._opening.asReadonly();
-  /** The round-trip in flight; dropped when the preparing screen is left. */
-  private pending: Subscription | undefined;
+  /** True once the student left the preparing screen: the attempt is then announced, not opened. */
+  private detached = false;
+  /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
+  private request: { challengeId: string; payload: StartAttemptRequest } | undefined;
 
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
@@ -97,11 +119,19 @@ export class ChallengeAttemptService {
       return;
     }
     this._opening.set(true);
+    this.detached = false;
+    this.request = undefined;
+    const practical = command.nodeType !== 'theoretical-challenge';
+    if (practical) {
+      // The screen is the answer to the click: it does not wait for the gate.
+      this.showPreparing(command, studentId);
+    }
     this.run(
       this.evaluateGate(command.courseId, command.nodeId).pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason);
+            if (practical) this.leavePreparing(command);
             return EMPTY;
           }
           const challengeId = eligibility?.challengeId ?? command.challengeId;
@@ -110,9 +140,8 @@ export class ChallengeAttemptService {
             nodeId: command.nodeId,
             attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
           };
-          if (command.nodeType !== 'theoretical-challenge') {
-            this.showPreparing(command, studentId, challengeId, payload);
-          }
+          if (practical) this.followChallenge(command, challengeId);
+          this.request = { challengeId, payload };
           return this.startAttempt(challengeId, payload);
         }),
       ),
@@ -121,48 +150,78 @@ export class ChallengeAttemptService {
     );
   }
 
-  /** Subscribes to a round-trip, keeping it so leaving the preparing screen can drop it. */
+  /** Subscribes to a round-trip; it always runs to its end, wherever the student is by then. */
   private run(
     source: Observable<StartAttemptResponse>,
     command: OpenAttemptCommand,
     studentId: string,
   ): void {
-    this.pending = source.pipe(finalize(() => this._opening.set(false))).subscribe({
+    source.pipe(finalize(() => this._opening.set(false))).subscribe({
       next: attempt => {
-        if (command.nodeType !== 'theoretical-challenge') {
+        if (command.nodeType === 'theoretical-challenge') {
+          void this.navigate(command, attempt, studentId);
+        } else if (this.detached) {
+          // The student left while the Motor was creating it: never open it behind their back.
+          this.handoff.announceLate({
+            attemptId: attempt.attemptId,
+            queryParams: {
+              desafioId: attempt.challengeId,
+              alumnoId: studentId,
+              ...this.backParams(command),
+            },
+          });
+        } else {
           this.handoff.finish(attempt.attemptId);
+          void this.navigate(command, attempt, studentId);
         }
-        void this.navigate(command, attempt, studentId);
       },
       error: (error: unknown) => this.onOpenFailure(command, error),
     });
   }
 
   /**
-   * Moves to the launch screen while the Motor creates the attempt. Retrying sends only the Motor
+   * Moves to the launch screen while the gate and the Motor work. Retrying sends only the Motor
    * request again: the gate already said yes.
    */
-  private showPreparing(
-    command: OpenAttemptCommand,
-    studentId: string,
-    challengeId: string,
-    payload: StartAttemptRequest,
-  ): void {
-    this.handoff.begin(challengeId, {
+  private showPreparing(command: OpenAttemptCommand, studentId: string): void {
+    this.handoff.begin(command.challengeId, {
       retry: () => {
-        if (this._opening()) return;
+        const request = this.request;
+        if (this._opening() || !request) return;
         this._opening.set(true);
         this.handoff.resume();
-        this.run(this.startAttempt(challengeId, payload), command, studentId);
+        this.run(this.startAttempt(request.challengeId, request.payload), command, studentId);
       },
-      cancel: () => {
-        this.pending?.unsubscribe();
-        this.pending = undefined;
+      leave: () => {
+        this.detached = true;
       },
     });
-    void this.router.navigate(['/challenges/practical/launch', challengeId], {
+    void this.router.navigate(['/challenges/practical/launch', command.challengeId], {
       queryParams: this.backParams(command),
     });
+  }
+
+  /** The gate named another challenge than the node's own: the screen follows it. */
+  private followChallenge(command: OpenAttemptCommand, challengeId: string): void {
+    if (this.detached || challengeId === command.challengeId) return;
+    this.handoff.rebind(challengeId);
+    void this.router.navigate(['/challenges/practical/launch', challengeId], {
+      queryParams: this.backParams(command),
+      replaceUrl: true,
+    });
+  }
+
+  /** The gate refused: the preparing screen has nothing to wait for, so the student goes back. */
+  private leavePreparing(command: OpenAttemptCommand): void {
+    if (this.detached) return;
+    this.handoff.leave();
+    if (command.sectionId) {
+      void this.router.navigate(['/roadmap/play', command.courseId, command.sectionId], {
+        replaceUrl: true,
+      });
+    } else {
+      this.location.back();
+    }
   }
 
   /** A refusal is shown on the preparing screen when it is open, and as a toast otherwise. */
@@ -211,7 +270,7 @@ export class ChallengeAttemptService {
       return;
     }
     if (error instanceof ApiError) {
-      this.toast.error(error.message);
+      this.toast.error(this.describeApiError(error));
       return;
     }
     this.toast.info(this.i18n.t('attemptGate.openFailed'));
@@ -226,9 +285,17 @@ export class ChallengeAttemptService {
       });
     }
     if (error instanceof ApiError) {
-      return error.message;
+      return this.describeApiError(error);
     }
     return this.i18n.t('attemptGate.openFailed');
+  }
+
+  /**
+   * Maps the Motor refusal to a message of ours by its type and status, never by passing the
+   * server text through: the attempts are used up, a cooldown is running, or the service is down.
+   */
+  private describeApiError(error: ApiError): string {
+    return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
   }
 
   /**
@@ -245,6 +312,7 @@ export class ChallengeAttemptService {
         context: new HttpContext().set(SILENT_AUTH_CHECK, true).set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
+        timeout({ first: GATE_PRECHECK_TIMEOUT_MS }),
         map(response => ({
           eligible: response.data.eligible,
           reason: toGateReason(response.data.reason),

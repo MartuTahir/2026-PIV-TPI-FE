@@ -3,6 +3,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -10,6 +13,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -139,6 +143,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               <generic-callout tone="danger" [title]="'workspaceStatus.failedTitle' | t">
                 <p>{{ 'workspaceStatus.failedBody' | t }}</p>
                 <generic-button
+                  #startAgainButton
                   action
                   variant="primary"
                   size="sm"
@@ -235,6 +240,12 @@ export class AttemptLaunchPageComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly startAgainButton = viewChild<GenericButton, ElementRef<HTMLElement>>(
+    'startAgainButton',
+    { read: ElementRef },
+  );
+  private workspaceWatched = false;
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
@@ -549,6 +560,26 @@ export class AttemptLaunchPageComponent {
       untracked(() => {
         if (this.handoff.consumeCodeRequest(attemptId)) {
           this.requestCode();
+        }
+      });
+    });
+    // The failure replaces the launch flow under the student's hands. The callout announces it
+    // (it is a live region) and focus moves to its main action, but only on that transition: a
+    // page opened already failed, or a recovery to READY, never moves the focus.
+    effect(() => {
+      const status = this.workspaceStatus();
+      untracked(() => {
+        // Only a state the student was watching (preparing or ready) can turn into the failure.
+        const swapped = status === 'FAILED' && this.workspaceWatched;
+        this.workspaceWatched = status !== null && status !== 'FAILED';
+        if (swapped) {
+          afterNextRender(
+            () =>
+              this.startAgainButton()
+                ?.nativeElement.querySelector<HTMLButtonElement>('button')
+                ?.focus(),
+            { injector: this.injector },
+          );
         }
       });
     });
