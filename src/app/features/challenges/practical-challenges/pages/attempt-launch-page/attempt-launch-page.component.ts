@@ -135,7 +135,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               </generic-callout>
             }
 
-            @if (workspaceStatus() === 'FAILED') {
+            @if (workspaceFailed()) {
               <generic-callout tone="danger" [title]="'workspaceStatus.failedTitle' | t">
                 <p>{{ 'workspaceStatus.failedBody' | t }}</p>
                 <generic-button
@@ -147,21 +147,42 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
                 >
                   {{ 'workspaceStatus.failedAction' | t }}
                 </generic-button>
+                <generic-button
+                  action
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="checkingWorkspace()"
+                  (click)="recheckWorkspace()"
+                  data-testid="workspace-recheck"
+                >
+                  {{
+                    (checkingWorkspace()
+                      ? 'workspaceStatus.failedChecking'
+                      : 'workspaceStatus.failedRecheck'
+                    ) | t
+                  }}
+                </generic-button>
               </generic-callout>
             }
 
-            <app-launch-flow
-              [state]="launchState()"
-              [shell]="shell()"
-              [shells]="shells()"
-              [pullCommand]="pullCommand()"
-              [runCommand]="runCommand()"
-              [code]="visibleCode()"
-              [canRequest]="canRequest()"
-              (requestCode)="requestCode()"
-              (shellChange)="shell.set($event)"
-              (codeExpired)="timerExpired.set(true)"
-            />
+            <!--
+              A failed repository is final for this attempt (C3): there is nothing to launch, so
+              the flow gives way to the callout above instead of inviting a code that cannot work.
+            -->
+            @if (!workspaceFailed()) {
+              <app-launch-flow
+                [state]="launchState()"
+                [shell]="shell()"
+                [shells]="shells()"
+                [pullCommand]="pullCommand()"
+                [runCommand]="runCommand()"
+                [code]="visibleCode()"
+                [canRequest]="canRequest()"
+                (requestCode)="requestCode()"
+                (shellChange)="shell.set($event)"
+                (codeExpired)="timerExpired.set(true)"
+              />
+            }
 
             <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" />
           </div>
@@ -229,11 +250,21 @@ export class AttemptLaunchPageComponent {
   }
 
   /**
-   * A failed repository consumed nothing: the way out is to open the challenge again from the web,
-   * so it leads to the unit it came from, or to the courses.
+   * A failed repository consumed nothing, so the way to retry is a new attempt opened from the
+   * challenge itself: this leads to the unit it was opened from, or to the courses when unknown.
    */
   startAgain(): void {
     void this.router.navigate(this.roadmapLink ?? ['/courses']);
+  }
+
+  /**
+   * Reads the session status again by the student's request. The contract has no attempt-level
+   * retry for students (C3: retry is professor-only, at the challenge), so a failed repository is
+   * final: this only confirms what the backend says and lets the page catch a state change it no
+   * longer polls for. The way to really retry is `startAgain()`.
+   */
+  recheckWorkspace(): void {
+    this.statusResource.reload();
   }
 
   /** Returns to the unit (roadmap world) the challenge was opened from. */
@@ -368,9 +399,29 @@ export class AttemptLaunchPageComponent {
 
   /** State of the repository when the backend reports one; null (no chip) otherwise. */
   readonly workspaceStatus = computed(() => knownWorkspaceStatus(this.status()));
+  /**
+   * The repository failed for good: this attempt has no workspace, so the page offers no launch and
+   * stops reading the status on its own (the student can still re-read it by hand).
+   */
+  readonly workspaceFailed = computed(() => this.workspaceStatus() === 'FAILED');
+  /** True while the page is reading the status again because the student asked for it. */
+  readonly checkingWorkspace = computed(() => this.statusResource.isLoading());
   /** Time between status reads: faster while the repository is being created. */
   private readonly pollMs = computed(() =>
     sessionPollIntervalMs(this.status(), SESSION_STATUS_POLL_MS),
+  );
+  /**
+   * Whether the page reads the session status again on its own (SWF-005). Both ends are final for
+   * this attempt: a closed session never reopens and a failed repository is never rebuilt, so the
+   * page stops asking instead of reading forever.
+   */
+  private readonly pollActive = computed(
+    () =>
+      this.validAttempt() &&
+      this.attemptId() !== undefined &&
+      this.isDesktop() &&
+      !this.statusView().closed &&
+      !this.workspaceFailed(),
   );
 
   readonly statusView = computed(() => {
@@ -409,8 +460,10 @@ export class AttemptLaunchPageComponent {
   });
   /** A code is on screen and still valid, so the clock must keep ticking. */
   private readonly codeLive = computed(() => this.visibleCode() !== null && !this.codeExpired());
-  /** The current code, hidden once the attempt is closed: a closed attempt offers no launch. */
-  readonly visibleCode = computed(() => (this.statusView().closed ? null : this.code()));
+  /** The current code, hidden once the attempt is closed or its repository failed. */
+  readonly visibleCode = computed(() =>
+    this.statusView().closed || this.workspaceFailed() ? null : this.code(),
+  );
   /** The moment of the student, which decides what the flow shows. */
   readonly launchState = computed(() =>
     deriveLaunchState({
@@ -447,6 +500,7 @@ export class AttemptLaunchPageComponent {
   readonly canRequest = computed(
     () =>
       !this.requesting() &&
+      !this.workspaceFailed() &&
       !this.statusView().closed &&
       this.failure()?.canRequestCode !== false &&
       Date.now() >= this.waitUntilMs(),
@@ -455,9 +509,10 @@ export class AttemptLaunchPageComponent {
   constructor() {
     // Reads the desktop session status again every few seconds while the page is open, so the
     // student sees the app connect without reloading (SWF-005). The resource reads it the first
-    // time, and each reload cancels a read still in flight.
+    // time, and each reload cancels a read still in flight. A closed attempt and a failed
+    // repository stop the clock: nothing the backend says afterwards can change the page.
     effect(onCleanup => {
-      if (!this.validAttempt() || this.attemptId() === undefined || !this.isDesktop()) {
+      if (!this.pollActive()) {
         return;
       }
       const timer = setInterval(() => {

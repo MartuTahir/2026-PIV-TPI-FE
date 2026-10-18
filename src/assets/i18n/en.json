@@ -11363,8 +11363,10 @@
       "FAILED": "Repository: error"
     },
     "failedTitle": "We couldn't prepare your repository",
-    "failedBody": "Your attempt was not used up. Go back to the web and start again.",
-    "failedAction": "Start again"
+    "failedBody": "Your attempt was not used up. You can start again from the challenge and nothing is lost.",
+    "failedAction": "Start a new attempt",
+    "failedRecheck": "Check again",
+    "failedChecking": "Checking…"
   },
   "attemptGate": {
     "sessionRequired": "Sign in to start the challenge.",
