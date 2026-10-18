@@ -29,6 +29,7 @@ import {
 import {
   CorrectionDraftLeftError,
   GoldenSetCorrectionService,
+  PublishUnconfirmedError,
 } from '../../data-access/golden-set-correction';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
@@ -417,8 +418,78 @@ describe('CalibrationRunPageComponent', () => {
 
     page.canLeave('/courses');
     page.leave();
-    expect(navigateByUrl).toHaveBeenCalledWith('/courses');
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses', { replaceUrl: false });
     await Promise.resolve();
+  });
+
+  it('goes back without adding a history entry when Back started the navigation', async () => {
+    render(FINISHED);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.canLeave('/courses', true);
+    page.leave();
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses', { replaceUrl: true });
+    await Promise.resolve();
+  });
+
+  it('says it cannot tell whether the version got published, and reads the versions again', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(
+        () =>
+          new PublishUnconfirmedError(new HttpErrorResponse({ status: 504 }), {
+            ...LATEST,
+            id: 'gs2',
+            version: 2,
+            state: 'DRAFT',
+          }),
+      ),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishUnconfirmed');
+    expect(versionsResource.reload).toHaveBeenCalled();
+  });
+
+  it('reads the versions again after a conflict, and lets the corrections be discarded', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+    expect(versionsResource.reload).toHaveBeenCalled();
+
+    page.discardPending();
+    expect(page.pending()).toHaveLength(0);
+    expect(page.publishProblem()).toBeNull();
+    expect(page.canLeave('/courses')).toBe(true);
   });
 
   it('asks the browser before closing the tab with corrections not yet published', () => {

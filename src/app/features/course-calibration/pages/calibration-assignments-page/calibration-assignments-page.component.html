@@ -1,0 +1,109 @@
+<section class="page" aria-labelledby="calibration-assignments-title">
+  <header class="header">
+    <generic-back-link [href]="backHref()" [label]="'courses.calibration.history.back' | t" />
+    <div class="title-row">
+      <h2 id="calibration-assignments-title">
+        {{ 'courses.calibration.assignments.title' | t }}
+      </h2>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="assignments.isLoading() || pending.isLoading()"
+        (click)="reload()"
+      >
+        {{ 'courses.calibration.history.refresh' | t }}
+      </generic-button>
+    </div>
+    <p class="intro">{{ 'courses.calibration.assignments.intro' | t }}</p>
+  </header>
+
+  <div class="stats">
+    <generic-stat
+      [label]="'courses.calibration.assignments.stats.challenges' | t"
+      [value]="assignmentItems().length"
+    />
+    <generic-stat
+      [label]="'courses.calibration.assignments.stats.locked' | t"
+      [value]="lockedCount()"
+    />
+    <generic-stat
+      [label]="'courses.calibration.pending.stats.waiting' | t"
+      [value]="pendingItems().length"
+      [hint]="pendingItems().length > 0 ? waitText(longestWaitMs()) : ''"
+    />
+  </div>
+
+  <section class="block" aria-labelledby="assignments-list-title">
+    <h3 id="assignments-list-title">{{ 'courses.calibration.assignments.heading' | t }}</h3>
+    @if (assignments.isLoading() && !assignments.value()) {
+      <generic-skeleton variant="text" [lines]="3" />
+    } @else if (assignments.error() && !assignments.value()) {
+      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+        <p>{{ 'courses.calibration.assignments.loadError' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="assignments.reload()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (assignmentRows().length === 0) {
+      <generic-empty-state
+        [title]="'courses.calibration.assignments.emptyTitle' | t"
+        [description]="'courses.calibration.assignments.emptyBody' | t"
+      />
+    } @else {
+      <generic-table
+        [columns]="assignmentColumns()"
+        [rows]="assignmentRows()"
+        rowKey="id"
+        [searchable]="false"
+        [caption]="'courses.calibration.assignments.caption' | t"
+      >
+        <ng-template genericTableCell="run" let-row>
+          <a class="detail-link" [routerLink]="runLink(row)">{{ row['run'] }}</a>
+        </ng-template>
+        <ng-template genericTableCell="locked" let-row>
+          @if (row['locked']) {
+            <generic-badge size="sm" tone="success">
+              {{ 'courses.calibration.assignments.lockedAt' | t: { date: row['locked'] } }}
+            </generic-badge>
+          } @else {
+            <generic-badge size="sm" tone="neutral">
+              {{ 'courses.calibration.assignments.notLocked' | t }}
+            </generic-badge>
+          }
+        </ng-template>
+      </generic-table>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="pending-list-title">
+    <h3 id="pending-list-title">{{ 'courses.calibration.pending.heading' | t }}</h3>
+    <p class="hint">{{ 'courses.calibration.pending.intro' | t }}</p>
+    @if (pending.isLoading() && !pending.value()) {
+      <generic-skeleton variant="text" [lines]="3" />
+    } @else if (pending.error() && !pending.value()) {
+      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+        <p>{{ 'courses.calibration.pending.loadError' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="pending.reload()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (pendingRows().length === 0) {
+      <generic-empty-state
+        [title]="'courses.calibration.pending.emptyTitle' | t"
+        [description]="'courses.calibration.pending.emptyBody' | t"
+      />
+    } @else {
+      <generic-table
+        [columns]="pendingColumns()"
+        [rows]="pendingRows()"
+        rowKey="id"
+        [searchable]="false"
+        [caption]="'courses.calibration.pending.caption' | t"
+      >
+        <ng-template genericTableCell="wait" let-row>
+          <generic-badge size="sm" tone="gold">{{ row['wait'] }}</generic-badge>
+        </ng-template>
+      </generic-table>
+    }
+  </section>
+</section>

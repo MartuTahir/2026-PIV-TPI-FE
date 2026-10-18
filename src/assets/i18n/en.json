@@ -5862,6 +5862,86 @@
         "close": "Close reminder",
         "cancel": "Cancel"
       }
+    },
+    "calibrationGovernance": {
+      "link": "Audit, drafts and verification",
+      "title": "Calibration governance",
+      "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",
+      "tabs": {
+        "audit": "Audit",
+        "drafts": "Drafts",
+        "policy": "Verification"
+      },
+      "reason": "Reason for the query",
+      "reasonHint": "It is recorded with the access. Between {{ min }} and {{ max }} characters.",
+      "search": "Search",
+      "audit": {
+        "intro": "Calibration events of every course: who did what and when, without the conversations' content.",
+        "action": "Action (optional)",
+        "actionHint": "For example golden_set.import_committed.",
+        "caption": "Calibration audit events",
+        "noun": "events",
+        "emptyTitle": "No events",
+        "emptyBody": "There are no audit events with that filter.",
+        "columns": {
+          "occurred": "Date",
+          "action": "Action",
+          "course": "Course",
+          "run": "Run",
+          "actor": "Role",
+          "reasonCode": "Reason",
+          "requestId": "Request"
+        }
+      },
+      "drafts": {
+        "intro": "Calibration drafts of every course, with their minimal data only.",
+        "caption": "Calibration drafts",
+        "noun": "drafts",
+        "emptyTitle": "No drafts",
+        "emptyBody": "No course has calibration drafts.",
+        "columns": {
+          "draft": "Draft",
+          "course": "Course",
+          "target": "Scope",
+          "state": "State",
+          "revision": "Revision",
+          "updated": "Updated"
+        }
+      },
+      "policy": {
+        "intro": "Periodic verification checks again the active calibration of a course every so often.",
+        "course": "Course (cohort id)",
+        "courseHint": "The cohort id, as it shows in the course address.",
+        "courseInvalid": "Enter a valid cohort id.",
+        "load": "View policy",
+        "state": "State",
+        "on": "On",
+        "off": "Off",
+        "nextDue": "Next verification",
+        "lastRun": "Last verification",
+        "updated": "Updated",
+        "enabled": "Verify periodically",
+        "interval": "Every how many seconds",
+        "intervalHint": "Between {{ min }} and {{ max }} seconds (86400 is a day).",
+        "reason": "Reason for the change",
+        "reasonHint": "Required to turn it off.",
+        "save": "Save policy",
+        "saving": "Saving…",
+        "saved": "The verification policy was saved.",
+        "errors": {
+          "interval": "The interval must be a whole number within the range.",
+          "reasonRequired": "Turning verification off needs a reason.",
+          "reasonTooLong": "The reason takes up to 500 characters."
+        }
+      },
+      "errors": {
+        "badRequest": "The query is not valid: check the reason and the filters.",
+        "saveRejected": "The change was rejected: check the interval and the reason, and that the course still exists.",
+        "forbidden": "You have no permission to see this.",
+        "notFound": "Not found: the course has no verification policy yet. You can create one by saving it.",
+        "conflict": "Another change was saved first: reload and try again.",
+        "unavailable": "The service did not answer. Try again in a few minutes."
+      }
     }
   },
   "onboarding": {
@@ -7252,6 +7332,10 @@
       "calibrationRun": {
         "title": "Run detail",
         "description": "State, results per case and score corrections of a run"
+      },
+      "calibrationAssignments": {
+        "title": "Calibration assignments",
+        "description": "Which calibration grades each challenge and which attempts wait for one"
       }
     },
     "archiveErrors": {
@@ -9438,6 +9522,8 @@
         "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again.",
         "publishConflict": "This Golden Set already has a draft or a newer version than the one the run used. Check it in the Golden Set tab before correcting again.",
         "publishDraftLeft": "Publishing failed and a draft (version {{ version }}) was left that could not be removed. Remove it from the Golden Set tab and try again.",
+        "publishUnconfirmed": "Could not confirm whether version {{ version }} was published. Check the Golden Set tab before trying again.",
+        "discardPending": "Discard the {{ count }} corrections",
         "newerVersion": "This Golden Set already has version {{ version }}, newer than the one this run used. Corrections are made on the latest version: calibrate with it or edit it from the Golden Set tab.",
         "newerDraft": "This Golden Set already has a draft (version {{ version }}). Publish or remove it from the Golden Set tab before correcting scores from a run.",
         "leave": {
@@ -9472,6 +9558,89 @@
         "reasonHint": "It is kept with the new version. At least {{ min }} characters.",
         "cancel": "Cancel",
         "add": "Add correction"
+      },
+      "assignments": {
+        "link": "Assignments and pending",
+        "title": "Assignments and pending evaluations",
+        "intro": "Which calibration run grades each challenge of the course, and which attempts wait for a calibration to be graded. They change when a calibration is activated.",
+        "heading": "Calibration of each challenge",
+        "caption": "Calibration run that grades each challenge",
+        "loadError": "The assignments could not be loaded.",
+        "emptyTitle": "No assignments",
+        "emptyBody": "When you activate a calibration, the challenges are assigned to it.",
+        "lockedAt": "Fixed since {{ date }}",
+        "notLocked": "Not fixed yet",
+        "stats": {
+          "challenges": "Assigned challenges",
+          "locked": "With a fixed calibration"
+        },
+        "columns": {
+          "challenge": "Challenge",
+          "run": "Run",
+          "locked": "State"
+        }
+      },
+      "pending": {
+        "heading": "Pending evaluations",
+        "intro": "Submitted attempts that wait for an active calibration so the AI grades them.",
+        "caption": "Attempts waiting for a calibration",
+        "loadError": "The pending evaluations could not be loaded.",
+        "emptyTitle": "No pending evaluations",
+        "emptyBody": "No attempt is waiting for a calibration.",
+        "stats": {
+          "waiting": "Attempts waiting"
+        },
+        "columns": {
+          "attempt": "Attempt",
+          "state": "State",
+          "reason": "Reason",
+          "queued": "Waiting since",
+          "wait": "Wait"
+        },
+        "wait": {
+          "lessThanMinute": "less than a minute",
+          "minutes": "{{ n }} min",
+          "hours": "{{ n }} h",
+          "days": "{{ n }} days"
+        }
+      },
+      "import": {
+        "open": "Import cases",
+        "title": "Import cases into the Golden Set",
+        "subtitle": "Up to {{ room }} more cases fit in this draft.",
+        "format": "Format",
+        "pickFile": "Choose file",
+        "template": "Use CSV template",
+        "csvHelp": "Columns: author, statement, transcript and the five dimensions (AUTONOMY, CLARITY, PROGRESSION, COMPLIANCE, EFFICIENCY) with whole scores from 0 to 100. The transcript holds one message per line, starting with STUDENT: or TUTOR:.",
+        "jsonHelp": "A list of cases with author, challengeContext.statement, transcript (role STUDENT or TUTOR and content) and reference_scores with the five dimensions.",
+        "text": "Content to import",
+        "check": "Check rows",
+        "noRows": "No rows to import were found.",
+        "withIssues": "{{ count }} row(s) have problems: fix them and check again.",
+        "tooMany": "There are {{ count }} cases and {{ room }} fit in this draft.",
+        "allOk": "The {{ count }} rows are ready to import.",
+        "caption": "Rows to import",
+        "rowOk": "Ready",
+        "issues": {
+          "transcript": "The conversation needs STUDENT or TUTOR messages with text",
+          "context-or-author": "The statement or the author is missing",
+          "referenceScores": "Each dimension needs a whole score from 0 to 100",
+          "invalid-row": "The row could not be read"
+        },
+        "columns": {
+          "number": "Row",
+          "author": "Author",
+          "statement": "Statement",
+          "messages": "Messages",
+          "result": "Result"
+        },
+        "readError": "The file could not be read.",
+        "rejected": "The service rejected the batch when validating it. No case was added.",
+        "failed": "The batch could not be imported. No case was added: you can try again.",
+        "import": "Import",
+        "importing": "Importing…",
+        "cancel": "Cancel",
+        "done": "{{ count }} case(s) were imported into the Golden Set."
       }
     },
     "groupEdit": {
@@ -9796,7 +9965,7 @@
     "evaluation": {
       "grade": "Grade: {{ grade }}",
       "unavailableTitle": "We could not get the result",
-      "unavailableBody": "The evaluation is not available yet. Try again in a few minutes.",
+      "unavailableBody": "We could not get the result right now. You can check again later.",
       "resultTitle": "Submission result",
       "noCompile": "Your submission has compilation errors.",
       "error": "We could not complete the evaluation. It is pending review.",
@@ -11160,6 +11329,11 @@
     "updated": "🗺️ Archipelago updated",
     "enterDock": "⛵ SAIL TO THIS ISLAND →",
     "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "controlsAria": "Diorama controls",
+    "atmosphereAria": "Archipelago lighting",
+    "day": "Day",
+    "sunset": "Sunset",
+    "night": "Night",
     "biome": {
       "desert": "Desert",
       "snow": "Snow",
@@ -11177,19 +11351,6 @@
       "all": "To enter, complete the units: {{ names }}",
       "any": "To enter, complete any of these units: {{ names }}",
       "generic": "This unit is still locked: first complete what its nodes require in other units."
-    },
-    "controlsAria": "Diorama controls",
-    "atmosphereAria": "Archipelago lighting",
-    "day": "Day",
-    "sunset": "Sunset",
-    "night": "Night",
-    "resetZoom": "100%",
-    "resetZoomTitle": "Reset camera zoom",
-    "banner": {
-      "island": "ISLAND {{ index }}: {{ title }}",
-      "locked": "🔒 LOCKED",
-      "completed": "★ ★ ★ COMPLETED",
-      "inProgress": "⚔️ IN PROGRESS"
     }
   },
   "roadmapStore": {

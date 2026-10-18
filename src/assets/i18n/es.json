@@ -5862,6 +5862,86 @@
         "close": "Cerrar el recordatorio",
         "cancel": "Cancelar"
       }
+    },
+    "calibrationGovernance": {
+      "link": "Auditoría, borradores y verificación",
+      "title": "Gobierno de la calibración",
+      "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",
+      "tabs": {
+        "audit": "Auditoría",
+        "drafts": "Borradores",
+        "policy": "Verificación"
+      },
+      "reason": "Motivo de la consulta",
+      "reasonHint": "Queda registrado con el acceso. Entre {{ min }} y {{ max }} caracteres.",
+      "search": "Consultar",
+      "audit": {
+        "intro": "Eventos de la calibración de todos los cursos: quién hizo qué y cuándo, sin contenido de las conversaciones.",
+        "action": "Acción (opcional)",
+        "actionHint": "Por ejemplo golden_set.import_committed.",
+        "caption": "Eventos de auditoría de la calibración",
+        "noun": "eventos",
+        "emptyTitle": "Sin eventos",
+        "emptyBody": "No hay eventos de auditoría con ese filtro.",
+        "columns": {
+          "occurred": "Fecha",
+          "action": "Acción",
+          "course": "Curso",
+          "run": "Corrida",
+          "actor": "Rol",
+          "reasonCode": "Motivo",
+          "requestId": "Solicitud"
+        }
+      },
+      "drafts": {
+        "intro": "Borradores de calibración de todos los cursos, solo con sus datos mínimos.",
+        "caption": "Borradores de calibración",
+        "noun": "borradores",
+        "emptyTitle": "Sin borradores",
+        "emptyBody": "Ningún curso tiene borradores de calibración.",
+        "columns": {
+          "draft": "Borrador",
+          "course": "Curso",
+          "target": "Alcance",
+          "state": "Estado",
+          "revision": "Revisión",
+          "updated": "Actualizado"
+        }
+      },
+      "policy": {
+        "intro": "La verificación periódica vuelve a comprobar la calibración activa de un curso cada cierto tiempo.",
+        "course": "Curso (id de la cohorte)",
+        "courseHint": "El id de la cohorte, como figura en la dirección del curso.",
+        "courseInvalid": "Ingresá un id de cohorte válido.",
+        "load": "Ver política",
+        "state": "Estado",
+        "on": "Activa",
+        "off": "Apagada",
+        "nextDue": "Próxima verificación",
+        "lastRun": "Última verificación",
+        "updated": "Actualizada",
+        "enabled": "Verificar periódicamente",
+        "interval": "Cada cuántos segundos",
+        "intervalHint": "Entre {{ min }} y {{ max }} segundos (86400 es un día).",
+        "reason": "Motivo del cambio",
+        "reasonHint": "Obligatorio para apagarla.",
+        "save": "Guardar política",
+        "saving": "Guardando…",
+        "saved": "Se guardó la política de verificación.",
+        "errors": {
+          "interval": "El intervalo tiene que ser un número entero dentro del rango.",
+          "reasonRequired": "Para apagar la verificación hace falta un motivo.",
+          "reasonTooLong": "El motivo admite hasta 500 caracteres."
+        }
+      },
+      "errors": {
+        "badRequest": "La consulta no es válida: revisá el motivo y los filtros.",
+        "saveRejected": "Se rechazó el cambio: revisá el intervalo y el motivo, y que el curso siga existiendo.",
+        "forbidden": "No tenés permiso para ver esto.",
+        "notFound": "No se encontró: el curso todavía no tiene una política de verificación. Podés crear una guardándola.",
+        "conflict": "Otro cambio se guardó antes: volvé a cargar y probá de nuevo.",
+        "unavailable": "El servicio no respondió. Probá de nuevo en unos minutos."
+      }
     }
   },
   "onboarding": {
@@ -7252,6 +7332,10 @@
       "calibrationRun": {
         "title": "Detalle de la corrida",
         "description": "Estado, resultados por caso y corrección de puntajes de una corrida"
+      },
+      "calibrationAssignments": {
+        "title": "Asignaciones de calibración",
+        "description": "Qué calibración corrige cada desafío y qué intentos esperan una"
       }
     },
     "archiveErrors": {
@@ -9438,6 +9522,8 @@
         "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo.",
         "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo.",
         "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
+        "publishUnconfirmed": "No se pudo confirmar si la versión {{ version }} se publicó. Revisá la pestaña Golden Set antes de volver a intentar.",
+        "discardPending": "Descartar las {{ count }} correcciones",
         "newerVersion": "Este Golden Set ya tiene la versión {{ version }}, más nueva que la que usó esta corrida. Las correcciones se hacen sobre la última versión: calibrá con ella o editala desde la pestaña Golden Set.",
         "newerDraft": "Este Golden Set ya tiene un borrador (versión {{ version }}). Publicalo o eliminalo desde la pestaña Golden Set antes de corregir puntajes desde una corrida.",
         "leave": {
@@ -9472,6 +9558,89 @@
         "reasonHint": "Queda guardado con la versión nueva. Mínimo {{ min }} caracteres.",
         "cancel": "Cancelar",
         "add": "Agregar corrección"
+      },
+      "assignments": {
+        "link": "Asignaciones y pendientes",
+        "title": "Asignaciones y evaluaciones pendientes",
+        "intro": "Qué corrida de calibración corrige cada desafío del curso y qué intentos esperan una calibración para corregirse. Cambian cuando se activa una calibración.",
+        "heading": "Calibración de cada desafío",
+        "caption": "Corrida de calibración que corrige cada desafío",
+        "loadError": "No se pudieron cargar las asignaciones.",
+        "emptyTitle": "Sin asignaciones",
+        "emptyBody": "Cuando actives una calibración, los desafíos quedan asignados a ella.",
+        "lockedAt": "Fija desde {{ date }}",
+        "notLocked": "Todavía no fija",
+        "stats": {
+          "challenges": "Desafíos asignados",
+          "locked": "Con calibración fija"
+        },
+        "columns": {
+          "challenge": "Desafío",
+          "run": "Corrida",
+          "locked": "Estado"
+        }
+      },
+      "pending": {
+        "heading": "Evaluaciones pendientes",
+        "intro": "Intentos entregados que esperan una calibración activa para que la IA los corrija.",
+        "caption": "Intentos que esperan una calibración",
+        "loadError": "No se pudieron cargar las evaluaciones pendientes.",
+        "emptyTitle": "No hay evaluaciones pendientes",
+        "emptyBody": "Ningún intento está esperando una calibración.",
+        "stats": {
+          "waiting": "Intentos en espera"
+        },
+        "columns": {
+          "attempt": "Intento",
+          "state": "Estado",
+          "reason": "Motivo",
+          "queued": "En espera desde",
+          "wait": "Espera"
+        },
+        "wait": {
+          "lessThanMinute": "menos de un minuto",
+          "minutes": "{{ n }} min",
+          "hours": "{{ n }} h",
+          "days": "{{ n }} días"
+        }
+      },
+      "import": {
+        "open": "Importar casos",
+        "title": "Importar casos al Golden Set",
+        "subtitle": "Entran hasta {{ room }} casos más en este borrador.",
+        "format": "Formato",
+        "pickFile": "Elegir archivo",
+        "template": "Usar plantilla CSV",
+        "csvHelp": "Columnas: author, statement, transcript y las cinco dimensiones (AUTONOMY, CLARITY, PROGRESSION, COMPLIANCE, EFFICIENCY) con puntajes enteros de 0 a 100. En transcript va un mensaje por línea, empezando con STUDENT: o TUTOR:.",
+        "jsonHelp": "Una lista de casos con author, challengeContext.statement, transcript (role STUDENT o TUTOR y content) y reference_scores con las cinco dimensiones.",
+        "text": "Contenido a importar",
+        "check": "Revisar filas",
+        "noRows": "No se encontraron filas para importar.",
+        "withIssues": "{{ count }} fila(s) tienen problemas: corregilas y volvé a revisar.",
+        "tooMany": "Son {{ count }} casos y entran {{ room }} en este borrador.",
+        "allOk": "Las {{ count }} filas están listas para importar.",
+        "caption": "Filas a importar",
+        "rowOk": "Lista",
+        "issues": {
+          "transcript": "La conversación necesita mensajes de STUDENT o TUTOR con texto",
+          "context-or-author": "Faltan el enunciado o el autor",
+          "referenceScores": "Cada dimensión necesita un puntaje entero de 0 a 100",
+          "invalid-row": "No se pudo leer la fila"
+        },
+        "columns": {
+          "number": "Fila",
+          "author": "Autor",
+          "statement": "Enunciado",
+          "messages": "Mensajes",
+          "result": "Resultado"
+        },
+        "readError": "No se pudo leer el archivo.",
+        "rejected": "El servicio rechazó el lote al validarlo. No se agregó ningún caso.",
+        "failed": "No se pudo importar el lote. No se agregó ningún caso: podés intentarlo de nuevo.",
+        "import": "Importar",
+        "importing": "Importando…",
+        "cancel": "Cancelar",
+        "done": "Se importaron {{ count }} caso(s) al Golden Set."
       }
     },
     "groupEdit": {
@@ -9796,7 +9965,7 @@
     "evaluation": {
       "grade": "Nota: {{ grade }}",
       "unavailableTitle": "No pudimos obtener el resultado",
-      "unavailableBody": "La evaluación todavía no está disponible. Volvé a intentarlo en unos minutos.",
+      "unavailableBody": "No pudimos obtener el resultado ahora. Podés consultar más tarde.",
       "resultTitle": "Resultado de la entrega",
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",
@@ -11160,6 +11329,11 @@
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
+    "controlsAria": "Controles del diorama",
+    "atmosphereAria": "Iluminación del archipiélago",
+    "day": "Día",
+    "sunset": "Ocaso",
+    "night": "Noche",
     "biome": {
       "desert": "Desierto",
       "snow": "Nieve",
@@ -11177,19 +11351,6 @@
       "all": "Para entrar completá las unidades: {{ names }}",
       "any": "Para entrar completá alguna de estas unidades: {{ names }}",
       "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades."
-    },
-    "controlsAria": "Controles del diorama",
-    "atmosphereAria": "Iluminación del archipiélago",
-    "day": "Día",
-    "sunset": "Ocaso",
-    "night": "Noche",
-    "resetZoom": "100%",
-    "resetZoomTitle": "Restablecer zoom de cámara",
-    "banner": {
-      "island": "ISLA {{ index }}: {{ title }}",
-      "locked": "🔒 BLOQUEADA",
-      "completed": "★ ★ ★ SUPERADA",
-      "inProgress": "⚔️ EN TRAVESÍA"
     }
   },
   "roadmapStore": {
