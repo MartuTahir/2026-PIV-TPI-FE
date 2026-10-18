@@ -92,8 +92,11 @@ export class ChallengeCalibrationPanelComponent {
 
   readonly courseId = input.required<string>();
   readonly challengeId = input.required<string>();
-  /** Writes are hidden without write permission; the backend answers 403 anyway. */
-  readonly canWrite = input(true);
+  /**
+   * Writes are hidden without write permission (the backend answers 403 anyway). It defaults to
+   * read-only, so a host that forgets to pass it never shows writes to a read-only teacher.
+   */
+  readonly canWrite = input(false);
 
   readonly maxMae = MAX_FINAL_MAE;
   readonly maxError = MAX_INDIVIDUAL_ERROR;

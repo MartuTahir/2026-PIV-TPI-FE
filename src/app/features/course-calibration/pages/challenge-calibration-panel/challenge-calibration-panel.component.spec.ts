@@ -464,4 +464,17 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(host.querySelector('.own')).toBeNull();
     expect(text(host)).toContain('courses.calibration.challenge.readOnly');
   });
+
+  it('isReadOnlyWhenTheHostDoesNotPassThePermission', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    const bare = TestBed.createComponent(ChallengeCalibrationPanelComponent);
+    bare.componentRef.setInput('courseId', COURSE);
+    bare.componentRef.setInput('challengeId', CHALLENGE);
+    bare.detectChanges();
+    const host = bare.nativeElement as HTMLElement;
+
+    expect(bare.componentInstance.canWrite()).toBe(false);
+    expect(host.querySelector('.own')).toBeNull();
+    expect(text(host)).toContain('courses.calibration.challenge.readOnly');
+  });
 });
