@@ -465,17 +465,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         const from = sortOrderOf(dragged, draggedIndex);
         const targetOrder = sortOrderOf(target, targetIndex);
-        let to = before
+        const to = before
           ? from > targetOrder
             ? targetOrder
             : targetOrder - 1
           : from > targetOrder
             ? targetOrder + 1
             : targetOrder;
-        if (to === from) {
-          to = before ? targetOrder - 1 : targetOrder + 1;
-        }
-        if (to < 1) to = 1;
+        if (to === from || to < 1) return of(undefined);
         return this.http
           .patch<ApiResponse<BackendNodeResponse>>(
             `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
