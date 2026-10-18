@@ -36,8 +36,35 @@
   gap: var(--space-5);
 }
 
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .row.end {
   justify-content: flex-end;
+}
+
+/*
+ * The shared profile-panel.css gives every direct `generic-button` child of `.row` its own
+ * `margin-left: auto` - meant for the common "one label, one action" row, where it pins that
+ * single button right even if the label wraps. With more than one button (read/dismiss/accept),
+ * each gets that same auto margin, and flexbox splits the row's free space evenly between all
+ * of them instead of collapsing it before the group - spreading the buttons apart instead of
+ * clustering them at the end. `.row.end`'s own `justify-content: flex-end` already pins a
+ * single button just as well, so clearing the margin here is safe for that case too.
+ */
+.row.end > generic-button {
+  margin-left: 0;
+}
+
+.upcoming-text {
+  margin-top: var(--space-2);
+  max-height: 40vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
 }
 
 /* Appearance: modes in a quiet box, as in the mock. */
