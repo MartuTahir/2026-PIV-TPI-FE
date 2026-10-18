@@ -7344,6 +7344,7 @@
       "menu": {
         "view": "View",
         "settings": "⚙ Settings",
+        "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
         "delete": "Remove"
@@ -10789,8 +10790,6 @@
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
-    "unitRules": "Unit rules",
-    "unitRulesAria": "Rules of the unit {{ name }}",
     "dragHint": "Drag a node to change its order in the unit.",
     "removeConfirmTitle": "Delete this node?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",

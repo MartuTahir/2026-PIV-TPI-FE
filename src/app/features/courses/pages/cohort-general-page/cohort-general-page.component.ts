@@ -455,7 +455,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     .section-list {
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.6rem;
     }
     .section-item {
       border-radius: 9px;

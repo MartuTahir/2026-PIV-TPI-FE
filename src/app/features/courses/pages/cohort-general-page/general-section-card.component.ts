@@ -2,11 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
@@ -314,7 +317,7 @@ export interface SectionCardAction {
             [label]="'courses.sectionCard.sectionActions' | t: { title: section().title }"
             align="right"
             [items]="sectionActionItems(section())"
-            (itemSelect)="action.emit({ section: section(), item: $event })"
+            (itemSelect)="onSectionAction(section(), $event)"
           />
         </div>
       }
@@ -362,7 +365,7 @@ export interface SectionCardAction {
     }
     .section-card.compact .section-summary,
     .section-card.compact .section-expanded {
-      padding-block: 0.8rem;
+      padding-block: 0.55rem;
     }
     .section-disclosure {
       min-width: 0;
@@ -395,7 +398,7 @@ export interface SectionCardAction {
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
-      padding: 0.85rem 3.75rem 0.85rem 0.9rem;
+      padding: 0.7rem 3.75rem 0.7rem 0.9rem;
       cursor: pointer;
       list-style: none;
       user-select: none;
@@ -583,6 +586,25 @@ export class GeneralSectionCardComponent {
   /** Manual toggle overrides by section id: preserved when reordering or refreshing. */
   private readonly userOverrides = signal<Record<string, boolean>>({});
 
+  /** Roadmap editor of the section; missing while the section stays collapsed. */
+  private readonly resources = viewChild(SectionResourcesContainerComponent);
+  /** Set while the section must open before its unit rules can be shown. */
+  private readonly pendingUnitRules = signal(false);
+
+  constructor() {
+    // The roadmap editor only exists once the section is expanded, so the rules are opened as
+    // soon as the editor shows up on screen.
+    effect(() => {
+      if (!this.pendingUnitRules()) return;
+      const resources = this.resources();
+      if (!resources) return;
+      untracked(() => {
+        this.pendingUnitRules.set(false);
+        resources.openUnitRules();
+      });
+    });
+  }
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
@@ -713,12 +735,27 @@ export class GeneralSectionCardComponent {
     this.action.emit({ section, item });
   }
 
+  /**
+   * An entry of the section menu. The unit rules live in the roadmap editor of the section, which
+   * only exists while it is expanded, so the section opens first and the rules follow it; every
+   * other entry is the page's business.
+   */
+  onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.userOverrides.update(map => ({ ...map, [section.id]: true }));
+      this.pendingUnitRules.set(true);
+      return;
+    }
+    this.action.emit({ section, item });
+  }
+
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     this.i18n.lang();
     const disabled = this.mutatingId() === section.id;
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
+      { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
       {
         id: 'visibility',
         label: this.i18n.t(

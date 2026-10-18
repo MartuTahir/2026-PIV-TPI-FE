@@ -7344,6 +7344,7 @@
       "menu": {
         "view": "Ver",
         "settings": "⚙ Configuración",
+        "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
         "delete": "Dar de baja"
@@ -10789,8 +10790,6 @@
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
-    "unitRules": "Reglas de la unidad",
-    "unitRulesAria": "Reglas de la unidad {{ name }}",
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad.",
     "removeConfirmTitle": "¿Eliminar este nodo?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",

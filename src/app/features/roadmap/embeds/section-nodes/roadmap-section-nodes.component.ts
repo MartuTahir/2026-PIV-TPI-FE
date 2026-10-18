@@ -147,18 +147,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
             [value]="un.biome ?? defaultBiome"
             (valueChange)="changeBiome($event)"
           />
-          <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. -->
-          <div class="unit-rule">
-            <span class="unit-rule-text">{{ unitRuleText() }}</span>
-            <generic-button
-              variant="primary"
-              size="sm"
-              [ariaLabel]="'roadmapNodes.unitRulesAria' | t: { name: un.name }"
-              (click)="openUnitRules()"
-            >
-              {{ 'roadmapNodes.unitRules' | t }}
-            </generic-button>
-          </div>
+          <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. The
+               dialog is opened from the section menu, which also works with the unit collapsed. -->
+          <p class="unit-rule-text">{{ unitRuleText() }}</p>
         </div>
       }
 
@@ -399,13 +390,8 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: block;
       flex: 0 1 16rem;
     }
-    .unit-rule {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
     .unit-rule-text {
+      margin: 0;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
     }
@@ -1125,7 +1111,9 @@ export class RoadmapSectionNodesComponent {
     return this.i18n.t(rule.key, rule.params);
   });
 
+  /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
   openUnitRules(): void {
+    if (!this.unit()) return;
     this.unitRulesOpen.set(true);
   }
 
