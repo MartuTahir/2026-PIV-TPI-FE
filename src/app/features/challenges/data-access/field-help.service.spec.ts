@@ -10,7 +10,7 @@ import {
 } from './authoring-parameters.testing';
 import { FieldHelpService, HelpField } from './field-help.service';
 
-const BASIC_FIELDS: HelpField[] = ['retries', 'approvalThreshold', 'difficulty', 'mandatory'];
+const BASIC_FIELDS: HelpField[] = ['retries', 'approvalThreshold', 'difficulty'];
 
 const ADVANCED_FIELDS: HelpField[] = [
   'timeLimitMinutes',
