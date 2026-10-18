@@ -1,0 +1,79 @@
+/*
+ * ViewEncapsulation.None: every rule starts with the host selector, so the styles reach the HTML
+ * that arrives through [innerHTML] and nothing outside this component. Typography goes on
+ * .markdown-html only, so the kit's code block keeps its own.
+ */
+app-community-markdown {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+app-community-markdown > * {
+  min-width: 0;
+}
+
+app-community-markdown .markdown-html {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+app-community-markdown .markdown-html :is(p, ul, ol, blockquote, pre, hr) {
+  margin: 0 0 var(--space-3);
+}
+
+app-community-markdown .markdown-html > :last-child {
+  margin-bottom: 0;
+}
+
+app-community-markdown .markdown-html :is(ul, ol) {
+  padding-inline-start: var(--space-5);
+}
+
+app-community-markdown .markdown-html :is(h2, h3, h4, h5, h6) {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+app-community-markdown .markdown-html h2 {
+  font-size: var(--fs-h3);
+}
+
+app-community-markdown .markdown-html h3 {
+  font-size: var(--fs-lead);
+}
+
+app-community-markdown .markdown-html a {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+app-community-markdown .markdown-html code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* A code block inside a list or a quote: the top-level ones are generic-code-block. */
+app-community-markdown .markdown-html pre {
+  padding: var(--space-3);
+  overflow-x: auto;
+  background: var(--bg-surface-alt);
+  border-radius: var(--radius-control);
+}
+
+app-community-markdown .markdown-html blockquote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-width) solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+app-community-markdown .markdown-html hr {
+  border: 0;
+  border-top: var(--border-width) solid var(--border-subtle);
+}
