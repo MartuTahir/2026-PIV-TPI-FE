@@ -10977,6 +10977,11 @@
     "updated": "🗺️ Archipelago updated",
     "enterDock": "⛵ SAIL TO THIS ISLAND →",
     "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "controlsAria": "Diorama controls",
+    "atmosphereAria": "Archipelago lighting",
+    "day": "Day",
+    "sunset": "Sunset",
+    "night": "Night",
     "biome": {
       "desert": "Desert",
       "snow": "Snow",
@@ -10994,19 +10999,6 @@
       "all": "To enter, complete the units: {{ names }}",
       "any": "To enter, complete any of these units: {{ names }}",
       "generic": "This unit is still locked: first complete what its nodes require in other units."
-    },
-    "controlsAria": "Diorama controls",
-    "atmosphereAria": "Archipelago lighting",
-    "day": "Day",
-    "sunset": "Sunset",
-    "night": "Night",
-    "resetZoom": "100%",
-    "resetZoomTitle": "Reset camera zoom",
-    "banner": {
-      "island": "ISLAND {{ index }}: {{ title }}",
-      "locked": "🔒 LOCKED",
-      "completed": "★ ★ ★ COMPLETED",
-      "inProgress": "⚔️ IN PROGRESS"
     }
   },
   "roadmapStore": {
