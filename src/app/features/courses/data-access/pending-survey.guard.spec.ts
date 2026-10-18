@@ -13,7 +13,7 @@ try {
 }
 
 import { TokenStoreService } from '../../../core/services/token-store.service';
-import { SurveysService } from '../data-access/surveys.service';
+import { SurveysService } from './surveys.service';
 import { pendingSurveyGuard } from './pending-survey.guard';
 
 describe('pendingSurveyGuard', () => {
@@ -73,7 +73,7 @@ describe('pendingSurveyGuard', () => {
     mockTokenStore.roles.mockReturnValue(['STUDENT']);
 
     const result = TestBed.runInInjectionContext(() =>
-      pendingSurveyGuard(dummyRoute, createState('/surveys/cohort-101')),
+      pendingSurveyGuard(dummyRoute, createState('/courses/cohort-101/survey')),
     );
 
     expect(result).toBe(true);
@@ -97,12 +97,12 @@ describe('pendingSurveyGuard', () => {
       );
 
       const result = TestBed.runInInjectionContext(() =>
-        pendingSurveyGuard(dummyRoute, createState('/courses')),
+        pendingSurveyGuard(dummyRoute, createState('/dashboard')),
       ) as Observable<boolean | UrlTree>;
 
       result.subscribe(val => {
         expect(val instanceof UrlTree).toBe(true);
-        expect((val as UrlTree).toString()).toBe('/surveys/cohort-101');
+        expect((val as UrlTree).toString()).toBe('/courses/cohort-101/survey');
         done();
       });
     }));

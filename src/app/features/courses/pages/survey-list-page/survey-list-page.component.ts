@@ -70,7 +70,10 @@ import { SurveysService } from '../../data-access/surveys.service';
                 </div>
 
                 <div class="card-actions">
-                  <generic-button variant="primary" [routerLink]="['/surveys', survey.cohortId]">
+                  <generic-button
+                    variant="primary"
+                    [routerLink]="['/courses', survey.cohortId, 'survey']"
+                  >
                     {{ 'surveys.list.startSurvey' | t }}
                   </generic-button>
                 </div>
@@ -184,7 +187,7 @@ export class SurveyListPageComponent implements OnInit {
         this.loading.set(false);
         // If single pending survey, automatically forward the student to it
         if (surveys.length === 1) {
-          void this.router.navigate(['/surveys', surveys[0].cohortId]);
+          void this.router.navigate(['/courses', surveys[0].cohortId, 'survey']);
         }
       },
       error: () => {

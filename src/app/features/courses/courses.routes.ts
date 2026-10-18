@@ -39,6 +39,27 @@ export const COURSES_ROUTES: Routes = [
     },
   },
   {
+    path: 'surveys',
+    loadComponent: () =>
+      import('./pages/survey-list-page/survey-list-page.component').then(
+        m => m.SurveyListPageComponent,
+      ),
+    data: {
+      title: 'surveys.list.title',
+    },
+  },
+  {
+    path: ':cohortId/survey',
+    canActivate: [cohortMembershipGuard],
+    loadComponent: () =>
+      import('./pages/survey-respond-page/survey-respond-page.component').then(
+        m => m.SurveyRespondPageComponent,
+      ),
+    data: {
+      title: 'surveys.respond.title',
+    },
+  },
+  {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
     canActivate: [cohortMembershipGuard],
@@ -195,6 +216,13 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(
             m => m.CohortSettingsPageComponent,
+          ),
+      },
+      {
+        path: 'survey',
+        loadComponent: () =>
+          import('./pages/survey-respond-page/survey-respond-page.component').then(
+            m => m.SurveyRespondPageComponent,
           ),
       },
     ],

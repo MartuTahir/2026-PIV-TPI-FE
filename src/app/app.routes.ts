@@ -5,8 +5,6 @@ import { permissionGuard } from './core/guards/permission.guard';
 import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
 import { onboardingGuard } from './features/onboarding/onboarding.guard';
 
-import { pendingSurveyGuard } from './features/surveys/guards/pending-survey.guard';
-
 /**
  * Root application routes.
  *
@@ -76,7 +74,6 @@ export const routes: Routes = [
       {
         path: '',
         canActivate: [gatesGuard],
-        canActivateChild: [pendingSurveyGuard],
         children: [
           {
             path: 'profile',
@@ -154,13 +151,6 @@ export const routes: Routes = [
               import('./features/notifications/notifications.routes').then(
                 m => m.NOTIFICATIONS_ROUTES,
               ),
-          },
-
-          // ── G04: Surveys (CSAT) ──────────────────────────────────────
-          {
-            path: 'surveys',
-            loadChildren: () =>
-              import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
           },
 
           // ── G11: AI governance (HU 2/6) ─────────────────────────────

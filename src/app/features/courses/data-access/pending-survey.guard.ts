@@ -3,13 +3,13 @@ import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
 import { TokenStoreService } from '../../../core/services/token-store.service';
-import { SurveysService } from '../data-access/surveys.service';
+import { SurveysService } from './surveys.service';
 
 /**
  * Route guard that prevents students from advancing in the platform if they have
  * pending academic evaluation surveys for archived cohorts.
  *
- * Redirects the student directly to `/surveys/:cohortId` until all mandatory
+ * Redirects the student directly to `/courses/:cohortId/survey` until all mandatory
  * questions are submitted. Non-student roles bypass this guard.
  */
 export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, state) => {
@@ -24,7 +24,7 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
   }
 
   // Allow navigation to the survey response pages themselves
-  if (state.url.startsWith('/surveys')) {
+  if (state.url.includes('/survey')) {
     return true;
   }
 
@@ -34,7 +34,7 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
         return true;
       }
       // Proactively route student to the first pending survey
-      return router.createUrlTree(['/surveys', pending[0].cohortId]);
+      return router.createUrlTree(['/courses', pending[0].cohortId, 'survey']);
     }),
     catchError(() => of(true)),
   );
