@@ -52,6 +52,22 @@
   border: 0;
 }
 
+/* A pane with a control beside its title (the item icon): title and subtitle leave it room. */
+.offer-pane.has-aside {
+  position: relative;
+}
+
+/* Leaves room for the 4rem icon tile plus a gap. */
+.beside-aside {
+  padding-right: calc(var(--space-7) + var(--space-5));
+}
+
+.pane-aside {
+  position: absolute;
+  top: var(--space-5);
+  right: var(--space-5);
+}
+
 /* Floated so the legend sits inside the pane instead of on the fieldset border. */
 .pane-title {
   float: left;
@@ -185,6 +201,10 @@
 
   .offer-actions {
     flex-wrap: wrap;
+  }
+
+  .pane-aside {
+    right: var(--space-4);
   }
 
   .footer-err {

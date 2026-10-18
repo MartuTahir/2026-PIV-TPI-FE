@@ -3004,7 +3004,7 @@
       "availableUntil": "Available until {{ date }}",
       "showMore": "Show more",
       "showLess": "Show less",
-      "previewTitle": "How students see it",
+      "previewTitle": "Local item preview",
       "previewSub": "It updates as you fill in the form.",
       "previewEmpty": "Choose an item type to see the card.",
       "rowPrice": "Price",
@@ -3200,6 +3200,36 @@
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
         "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
+      },
+      "icon": {
+        "label": "Icon",
+        "changeAria": "Change icon (current: {{ name }})",
+        "modalTitle": "Choose the icon",
+        "modalSub": "Local icon preview; it is not saved or shown in the shop yet.",
+        "variants": {
+          "classic": "Classic",
+          "ruby": "Ruby",
+          "rose": "Rose",
+          "amber": "Amber",
+          "gold": "Gold",
+          "emerald": "Emerald",
+          "turquoise": "Turquoise",
+          "sapphire": "Sapphire",
+          "amethyst": "Amethyst",
+          "frost": "Frost",
+          "obsidian": "Obsidian",
+          "neon": "Neon",
+          "silver": "Silver",
+          "oak": "Oak",
+          "iron": "Iron",
+          "pirate": "Pirate",
+          "ebony": "Ebony and silver",
+          "crystal": "Crystal",
+          "arcane": "Arcane",
+          "dragon": "Dragon",
+          "lava": "Lava",
+          "royal": "Royal"
+        }
       }
     },
     "errors": {

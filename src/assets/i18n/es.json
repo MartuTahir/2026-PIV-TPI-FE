@@ -3004,7 +3004,7 @@
       "availableUntil": "Disponible hasta {{ date }}",
       "showMore": "Mostrar más",
       "showLess": "Mostrar menos",
-      "previewTitle": "Así la ve el alumno",
+      "previewTitle": "Vista previa local del ítem",
       "previewSub": "Se actualiza mientras completás el formulario.",
       "previewEmpty": "Elegí un tipo de ítem para ver la tarjeta.",
       "rowPrice": "Precio",
@@ -3200,6 +3200,36 @@
         "reviewTitle": "Revisá la duración",
         "unavailableTitle": "La cohorte está por finalizar",
         "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación."
+      },
+      "icon": {
+        "label": "Ícono",
+        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "modalTitle": "Elegí el ícono",
+        "modalSub": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "variants": {
+          "classic": "Clásico",
+          "ruby": "Rubí",
+          "rose": "Rosa",
+          "amber": "Ámbar",
+          "gold": "Oro",
+          "emerald": "Esmeralda",
+          "turquoise": "Turquesa",
+          "sapphire": "Zafiro",
+          "amethyst": "Amatista",
+          "frost": "Escarcha",
+          "obsidian": "Obsidiana",
+          "neon": "Neón",
+          "silver": "Plata",
+          "oak": "Roble",
+          "iron": "Hierro",
+          "pirate": "Pirata",
+          "ebony": "Ébano y plata",
+          "crystal": "Cristal",
+          "arcane": "Arcano",
+          "dragon": "Dragón",
+          "lava": "Lava",
+          "royal": "Real"
+        }
       }
     },
     "errors": {

@@ -66,6 +66,8 @@ import {
   spriteTier,
   toCatalogOfferView,
 } from '../catalog-offer/catalog-offer-view';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
+import { defaultIconVariant } from '../item-icon-picker/item-icon-variants';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
 import {
   TemplateCard,
@@ -196,6 +198,7 @@ function cardOf(
     GenericCard,
     GenericStepper,
     GenericCallout,
+    ItemIconPickerComponent,
     OfferPreviewComponent,
     TemplatePickerComponent,
   ],
@@ -223,9 +226,18 @@ function cardOf(
           }
 
           @case ('general') {
-            <fieldset class="offer-pane">
-              <legend class="pane-title">{{ 'marketplace.offerForm.generalTitle' | t }}</legend>
-              <p class="pane-sub">{{ 'marketplace.offerForm.generalSub' | t }}</p>
+            <fieldset class="offer-pane has-aside">
+              <legend class="pane-title beside-aside">
+                {{ 'marketplace.offerForm.generalTitle' | t }}
+              </legend>
+              <app-item-icon-picker
+                class="pane-aside"
+                [kind]="itemKind()"
+                [tier]="previewView()?.tier ?? 1"
+                [selected]="iconVariant()"
+                (variantSelect)="iconVariant.set($event)"
+              />
+              <p class="pane-sub beside-aside">{{ 'marketplace.offerForm.generalSub' | t }}</p>
               <!-- Always rendered so the notice is announced when it fills in. -->
               <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
@@ -607,6 +619,7 @@ function cardOf(
       <app-offer-preview
         [offer]="previewView()"
         [paused]="!active()"
+        [iconVariant]="iconVariant()"
         [description]="customDescription().trim()"
       >
         @if (isEdit() && initialValue(); as offer) {
@@ -785,6 +798,10 @@ export class OfferFormComponent {
 
   readonly templateId = signal('');
   readonly itemType = signal<ItemType>('SHIELD');
+  /** Kit sprite of the item type, whose colour variants the icon picker offers. */
+  readonly itemKind = computed(() => TYPE_KINDS[this.itemType()]);
+  /** Picked icon variant; back to the kit colours whenever the item type changes. */
+  readonly iconVariant = linkedSignal(() => defaultIconVariant(this.itemKind()));
   readonly customName = signal('');
   /** Native cap on the name field, so typing and paste stop at the backend maximum. */
   protected readonly maxNameLength = MAX_NAME_LENGTH;
