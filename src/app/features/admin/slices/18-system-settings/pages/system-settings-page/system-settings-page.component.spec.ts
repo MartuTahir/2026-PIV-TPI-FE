@@ -303,6 +303,60 @@ describe('SystemSettingsPageComponent', () => {
     expect(selects()[2].value).toBe('yyyy-MM-dd HH:mm');
   });
 
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        element.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('explains the screen and each group of settings, one help per heading', () => {
+      // GIVEN / WHEN
+      const labels = triggers().map(button => button.getAttribute('aria-label'));
+
+      // THEN
+      expect(labels).toEqual([
+        'Ayuda: Configuración del sistema',
+        'Ayuda: Idioma y región',
+        'Ayuda: Formatos',
+        'Ayuda: Período de los reportes',
+      ]);
+    });
+
+    it('keeps each help beside its heading, out of headings, labels and group names', () => {
+      // GIVEN
+      const buttons = triggers();
+      const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
+
+      // WHEN / THEN
+      for (const button of buttons) {
+        expect(button.closest('h1, h2, h3, legend, label')).toBeNull();
+      }
+
+      expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
+        'h-settings-region',
+        'h-settings-formats',
+        'h-settings-reports',
+      ]);
+
+      for (const group of groups) {
+        const heading = element.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+        expect(group.getAttribute('role')).toBe('group');
+        expect(group.querySelector('legend')).toBeNull();
+        expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+      }
+    });
+
+    it('drops the descriptions under the headings: the helps carry them now', () => {
+      // GIVEN / WHEN
+      const hints = element.querySelector('.page-subtitle, .group-hint');
+      const text = element.textContent;
+
+      // THEN
+      expect(hints).toBeNull();
+      expect(text).not.toContain('Los cambios se aplican apenas los guardás');
+    });
+  });
+
   describe('preview', () => {
     const preview = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');

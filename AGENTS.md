@@ -88,6 +88,7 @@ The repository ships a local skill at [`docs/design/SKILL.md`](./docs/design/SKI
 1. **Impeccable** drives the design process (`/impeccable shape`, `audit`, `polish`, ...), using `PRODUCT.md` as product context.
 2. **Generic components come only from `@2026-p4-fe/ui`.** If the component (or a variant/input of it) does not exist, open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) using the template in the skill instead of building a local copy.
 3. **Accessibility is a release criterion**: every screen must be usable with only a keyboard, with a screen reader, without perceiving color, and at 200% zoom. The detailed rules and Definition of Done live in [`docs/skills/accessibility/SKILL.md`](./docs/skills/accessibility/SKILL.md) and must be satisfied before a UI PR is marked ready for review.
+4. **Contextual help is defined by the person.** To add the (i) help button next to a concept, follow [`docs/skills/help-hint/SKILL.md`](./docs/skills/help-hint/SKILL.md): the skill suggests texts with their sources and the person writes and approves every definition.
 
 ---
 
