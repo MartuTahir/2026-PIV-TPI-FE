@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   output,
+  viewChild,
 } from '@angular/core';
 import { disabled, form, FormField, maxLength } from '@angular/forms/signals';
 
@@ -16,9 +17,13 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericIconButton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import {
   humanizeEntryKey,
@@ -58,14 +63,10 @@ interface ReasonFormModel {
   reason: string;
 }
 
-/**
- * The question the panel is asking the admin; `null` when it is not asking anything.
- * `then` is what the admin wanted to do when the discard question came up (open another
- * parameter); without it, discarding just closes the panel.
- */
+/** The question the panel is asking the admin; `null` when it is not asking anything. */
 type PendingDialog =
   | { readonly kind: 'low-xp'; readonly items: readonly LowXpDifficulty[] }
-  | { readonly kind: 'discard'; readonly then?: () => void };
+  | { readonly kind: 'discard' };
 
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
@@ -101,35 +102,26 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDrawer,
     GenericIconButton,
     GenericTextarea,
+    OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
+    TPipe,
   ],
-  host: {
-    '(document:keydown.escape)': 'onEscape($event)',
-  },
   template: `
-    <div class="edit-panel" role="region" aria-label="Modificar parámetro">
-      <header class="panel-header">
-        <div class="title-group">
-          <h3 class="panel-title">Modificar parámetro</h3>
-          <span class="panel-subtitle">{{ parameter().key }}</span>
-        </div>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          aria-label="Cerrar panel de edición"
-          [disabled]="isLocked()"
-          (click)="requestClose()"
-        >
-          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </header>
-
+    <!-- The page renders this component only while a parameter is open, so the drawer stays open. -->
+    <generic-drawer
+      [open]="true"
+      side="right"
+      size="lg"
+      [title]="'admin.backoffice.parameters.edit.title' | t"
+      [subtitle]="parameter().key"
+      [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
+      [dismissable]="!submitting()"
+      (closed)="onDismiss()"
+    >
       <form class="form" (submit)="submit($event)" novalidate>
         <!-- While a question is open, the fields are inert: the admin answers it first. -->
         <div class="form-body" [attr.inert]="dialog() ? '' : null">
@@ -383,53 +375,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           </generic-button>
         </div>
       </form>
-    </div>
+    </generic-drawer>
   `,
   styles: `
-    :host {
-      display: block;
-      height: 100%;
-    }
-
-    /* Header and actions stay in place; only the form body scrolls when the panel is short. */
-    .edit-panel {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      overflow: hidden;
-      /* Same frame as the table next to it, so both edges line up. */
-      background: var(--bg-surface);
-      border: var(--border-width, 1px) solid var(--border-subtle);
-      border-radius: var(--radius-card, 8px);
-      font-family: var(--font-arcade), sans-serif;
-    }
-
-    .panel-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex: none;
-      padding: 1rem 1.25rem 0.625rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-
-    .panel-title {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: var(--tpi-text);
-      line-height: 1.25;
-    }
-
-    .panel-subtitle {
-      display: inline-block;
-      margin-top: 0.25rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary);
-    }
-
+    /* The actions stay in place; only the form body scrolls when the drawer is short. */
     .form {
       display: flex;
       flex: 1;
@@ -448,7 +397,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       flex: 1;
       gap: 0.9rem;
       min-height: 0;
-      padding: 0.9rem 1.25rem;
+      /* The drawer body already pads the sides; this only keeps the focus rings from being cut. */
+      padding: 0.25rem;
       overflow-y: auto;
       align-content: start;
     }
@@ -633,7 +583,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       justify-content: flex-end;
       flex: none;
       gap: 0.75rem;
-      padding: 0.75rem 1.25rem;
+      padding-top: 0.75rem;
       border-top: 1px solid var(--tpi-border);
     }
 
@@ -659,6 +609,7 @@ export class ParameterEditModalComponent {
   readonly cancelled = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly drawer = viewChild.required(GenericDrawer);
   private readonly injector = inject(Injector);
 
   // The form state is linked to the parameter: when the container reuses this
@@ -1020,34 +971,9 @@ export class ParameterEditModalComponent {
     this.emitConfirmed();
   }
 
-  /**
-   * Lets the parent leave this parameter (open another one, or the history) without losing
-   * work silently: with changes that were not saved it asks first, and `next` only runs if
-   * the admin agrees to discard them.
-   *
-   * @param next What the admin wanted to do.
-   */
-  requestLeave(next: () => void): void {
-    // A change is being sent: nothing can be left until it ends.
-    if (this.submitting()) return;
-    // Another question is already open (the discard one, or the low-XP one), or there are
-    // changes that were not saved. Either way leaving would lose them, so the click becomes
-    // what the admin wants once they agree to discard; it is never ignored without a word.
-    if (this.dialog() !== null || this.hasUnsavedWork()) {
-      this.dialog.set({ kind: 'discard', then: next });
-      return;
-    }
-    next();
-  }
-
-  /** The admin gave up the changes: it runs what they wanted to do, or closes the panel. */
+  /** The admin gave up the changes: the panel closes. */
   discardChanges(): void {
-    const pending = this.dialog();
     this.dialog.set(null);
-    if (pending?.kind === 'discard' && pending.then) {
-      pending.then();
-      return;
-    }
     this.cancelled.emit();
   }
 
@@ -1087,13 +1013,16 @@ export class ParameterEditModalComponent {
   }
 
   /**
-   * Esc answers the open question as "go back", and only closes the panel when none is open.
-   * An Esc that something else already used (a row menu, an overlay) is not for this panel.
+   * The drawer closes itself on Esc, on its X and on the backdrop. It is opened again at once,
+   * before it is drawn, so the panel decides as with the Cancel button: Esc answers the open
+   * question as "go back", and the panel only closes when no question is open and nothing would
+   * be lost. With the discard question open, X, backdrop and Esc all mean "keep editing"
+   * (the "Seguir editando" button); leaving with unsaved changes takes the explicit
+   * "Salir sin guardar" button.
    */
-  protected onEscape(event: Event): void {
-    if (event.defaultPrevented) {
-      return;
-    }
+  protected onDismiss(): void {
+    // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
+    this.drawer().open.set(true);
     if (this.dialog()) {
       this.dismissDialog();
       return;

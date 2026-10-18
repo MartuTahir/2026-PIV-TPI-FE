@@ -4683,7 +4683,29 @@
         "userRole": "Cambiar rol"
       },
       "parameters": {
-        "export": "Exportar"
+        "export": "Exportar",
+        "edit": {
+          "title": "Modificar parámetro",
+          "close": "Cerrar edición"
+        },
+        "history": {
+          "title": "Historial de {{ key }}",
+          "close": "Cerrar historial",
+          "versionsOne": "1 versión",
+          "versionsOther": "{{ count }} versiones",
+          "loading": "Cargando historial de versiones...",
+          "errorTitle": "Error",
+          "retry": "Reintentar",
+          "emptyTitle": "Sin historial",
+          "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
+          "loadError": "No se pudo cargar el historial del parámetro."
+        },
+        "catalog": {
+          "loading": "Cargando catálogo de parámetros...",
+          "errorTitle": "Error al cargar parámetros",
+          "caption": "Catálogo de parámetros globales",
+          "retry": "Reintentar"
+        }
       },
       "home": {
         "title": "Resumen",

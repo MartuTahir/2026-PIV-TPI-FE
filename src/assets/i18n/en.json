@@ -4683,7 +4683,29 @@
         "userRole": "Change role"
       },
       "parameters": {
-        "export": "Export"
+        "export": "Export",
+        "edit": {
+          "title": "Edit parameter",
+          "close": "Close editing"
+        },
+        "history": {
+          "title": "History of {{ key }}",
+          "close": "Close history",
+          "versionsOne": "1 version",
+          "versionsOther": "{{ count }} versions",
+          "loading": "Loading version history...",
+          "errorTitle": "Error",
+          "retry": "Retry",
+          "emptyTitle": "No history",
+          "emptyBody": "No additional changes are recorded for {{ key }}.",
+          "loadError": "The parameter history could not be loaded."
+        },
+        "catalog": {
+          "loading": "Loading parameters catalog...",
+          "errorTitle": "Error loading parameters",
+          "caption": "Global parameters catalog",
+          "retry": "Retry"
+        }
       },
       "home": {
         "title": "Overview",
