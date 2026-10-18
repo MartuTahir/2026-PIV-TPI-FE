@@ -20,7 +20,6 @@ import {
   DEV_SNOW_ATTEMPT_ID,
   DEV_SPACE_ATTEMPT_ID,
   DEV_TYPES_ATTEMPT_ID,
-  DEV_WILD_WEST_ATTEMPT_ID,
   DEV_ZOMBIE_ATTEMPT_ID,
   isDevAttempt,
   DEV_ATTEMPT_LINKS,
@@ -65,20 +64,19 @@ describe('dev attempts', () => {
     expect(devContent(DEV_ATTEMPT_ID).presentationMode).toBe('CLASSIC');
     expect(devWorld(DEV_ATTEMPT_ID)).toBeNull();
     expect(devWorld(DEV_ARCADE_ATTEMPT_ID)).toBe('MEADOW');
-    expect(devWorld(DEV_CASTLE_ATTEMPT_ID)).toBe('MEDIEVAL');
+    expect(devWorld(DEV_CASTLE_ATTEMPT_ID)).toBe('MEADOW');
     expect(devWorld(DEV_CYBERPUNK_ATTEMPT_ID)).toBe('CYBERPUNK');
-    expect(devWorld(DEV_CLIFFS_ATTEMPT_ID)).toBe('PLATFORM');
+    expect(devWorld(DEV_CLIFFS_ATTEMPT_ID)).toBe('MEADOW');
     expect(devWorld(DEV_CEMETERY_ATTEMPT_ID)).toBe('CEMETERY');
     expect(devWorld(DEV_SNOW_ATTEMPT_ID)).toBe('SNOW');
     expect(devWorld(DEV_LAVA_ATTEMPT_ID)).toBe('LAVA');
     expect(devWorld(DEV_SPACE_ATTEMPT_ID)).toBe('SPACE');
-    expect(devWorld(DEV_WILD_WEST_ATTEMPT_ID)).toBe('WILD_WEST');
     expect(devWorld(DEV_PIRATE_ISLAND_ATTEMPT_ID)).toBe('PIRATE_ISLAND');
     expect(devWorld(DEV_JAPAN_ATTEMPT_ID)).toBe('JAPAN');
-    expect(devWorld(DEV_ZOMBIE_ATTEMPT_ID)).toBe('ZOMBIE_APOCALYPSE');
-    expect(devWorld(DEV_PYRAMIDS_ATTEMPT_ID)).toBe('PYRAMIDS');
-    expect(devWorld(DEV_DOORS_ATTEMPT_ID)).toBe('MEDIEVAL');
-    expect(devWorld(DEV_BRIDGE_ATTEMPT_ID)).toBe('PLATFORM');
+    expect(devWorld(DEV_ZOMBIE_ATTEMPT_ID)).toBe('ZOMBIE');
+    expect(devWorld(DEV_PYRAMIDS_ATTEMPT_ID)).toBe('DESERT');
+    expect(devWorld(DEV_DOORS_ATTEMPT_ID)).toBe('MEADOW');
+    expect(devWorld(DEV_BRIDGE_ATTEMPT_ID)).toBe('MEADOW');
     expect(devWorld(DEV_ORDER_ATTEMPT_ID)).toBe('CYBERPUNK');
     expect(devWorld(DEV_MATCH_ATTEMPT_ID)).toBe('JAPAN');
     expect(JSON.stringify(devContent(DEV_CASTLE_ATTEMPT_ID))).not.toContain('key');
@@ -95,7 +93,6 @@ describe('dev attempts', () => {
       DEV_SNOW_ATTEMPT_ID,
       DEV_LAVA_ATTEMPT_ID,
       DEV_SPACE_ATTEMPT_ID,
-      DEV_WILD_WEST_ATTEMPT_ID,
       DEV_PIRATE_ISLAND_ATTEMPT_ID,
       DEV_JAPAN_ATTEMPT_ID,
       DEV_ZOMBIE_ATTEMPT_ID,

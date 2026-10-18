@@ -1668,6 +1668,7 @@ export class AttemptPageComponent {
           this.savedAt.set(view.draft?.savedAt ?? null);
           this.saveState.set(view.draft ? 'saved' : 'idle');
           this.view.set(view);
+          this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
           this.showDetail.set(result.submitted && !this.arcade());
@@ -1711,6 +1712,21 @@ export class AttemptPageComponent {
           this.loadError.set(this.i18n.t('theoretical.attempt.errors.notFound'));
         },
       });
+  }
+
+  /**
+   * Asks roadmap for the world of the challenge and then for the student's pet in its course
+   * (HU74). Both are decoration: when roadmap does not answer, the meadow and the drone stay.
+   */
+  private loadWorldAndPet(challengeId: string | null | undefined): void {
+    this.worlds
+      .resolve(challengeId)
+      .pipe(
+        switchMap(courseId => this.pets.load(courseId)),
+        takeUntil(this.attemptChanged),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
   }
 
   private showDevAttempt(data: DevAttemptsData, attemptId: string): void {
