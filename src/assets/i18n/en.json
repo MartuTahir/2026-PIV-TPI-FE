@@ -10902,7 +10902,7 @@
     "last-admin": "There has to be at least one administrator.",
     "invalid-transition": "That change is not allowed in the current state.",
     "too-many-attempts": "Too many attempts. Wait a moment and try again.",
-    "duplicate-roster-entry": "That email is already on the cohort roster.",
+    "duplicate-roster-entry": "That email is already on the course roster.",
     "duplicate-legajo": "An account with that student ID already exists. Check the number you entered.",
     "invalid-invitation": "The invitation is not valid or has expired. Ask for a new link.",
     "invitation-locked": "You ran out of attempts. Ask for a new invitation to try again.",
