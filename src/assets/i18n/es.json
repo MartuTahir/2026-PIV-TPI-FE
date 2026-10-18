@@ -1382,6 +1382,7 @@
     "searchPlaceholder": "Buscar por nombre o legajo...",
     "unknownStudent": "Alumno desconocido ({{ id }})",
     "legajo": "Legajo",
+    "versionAria": "Versión {{ version }}",
     "namesUnavailableTitle": "Nombres no disponibles",
     "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que ves legajos o identificadores en lugar de los nombres. Los intentos se muestran igual.",
     "late": "Entrega tardía",

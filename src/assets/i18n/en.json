@@ -1382,6 +1382,7 @@
     "searchPlaceholder": "Search by name or student ID...",
     "unknownStudent": "Unknown student ({{ id }})",
     "legajo": "Student ID",
+    "versionAria": "Version {{ version }}",
     "namesUnavailableTitle": "Names unavailable",
     "namesUnavailableMessage": "We couldn't load the course roster, so student numbers or identifiers are shown instead of names. Attempts are still listed.",
     "late": "Late submission",

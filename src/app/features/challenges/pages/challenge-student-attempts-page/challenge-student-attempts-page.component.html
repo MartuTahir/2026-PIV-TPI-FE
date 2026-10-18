@@ -20,6 +20,17 @@
           <generic-title id="attempts-page-title" [level]="1">
             {{ challengeTitle() }}
           </generic-title>
+          @if (challengeVersion(); as version) {
+            <generic-badge
+              tone="neutral"
+              appearance="outline"
+              size="sm"
+              class="version-badge"
+              [attr.aria-label]="'studentAttempts.versionAria' | t: { version }"
+            >
+              v{{ version }}
+            </generic-badge>
+          }
           <app-help-hint [topic]="help.studentAttempts" />
         </div>
       }

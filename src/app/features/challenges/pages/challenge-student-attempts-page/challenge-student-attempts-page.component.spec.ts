@@ -783,5 +783,14 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Intentos de alumnos');
       expect(root.querySelector('generic-title app-help-hint')).toBeNull();
     });
+
+    it('renders the challenge version badge in the title row', () => {
+      expect(component.challengeVersion()).toBe(1);
+      const root = fixture.nativeElement as HTMLElement;
+      const badge = root.querySelector('.title-row generic-badge.version-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('v1');
+      expect(badge?.getAttribute('aria-label')).toBe('Versión 1');
+    });
   });
 });

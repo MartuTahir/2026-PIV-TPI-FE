@@ -191,6 +191,11 @@ export class ChallengeStudentAttemptsPageComponent {
     return versions?.[0]?.title ?? this.challengeId();
   });
 
+  readonly challengeVersion = computed<number | null>(() => {
+    const versions = this.versionsResource.value();
+    return versions?.[0]?.versionNumber ?? null;
+  });
+
   readonly courseOptions = computed<GenericSelectOption[]>(() => {
     return this.assignedCourses().map(c => ({
       value: c.courseId,
