@@ -2267,6 +2267,7 @@
       "spectrum": "Colour spectrum",
       "hue": "Spectrum hue",
       "hex": "Colour hex code",
+      "hexInvalid": "The code must have 6 hexadecimal characters (0-9, A-F).",
       "eyedropper": "System colour picker",
       "reset": "Reset",
       "save": "Save",
@@ -6699,6 +6700,7 @@
       "emptyDescription": "No subjects match your search."
     },
     "studentCard": {
+      "currentCohort": "You are here",
       "inProgress": "In progress",
       "active": "Active",
       "archived": "Archived",
@@ -7258,6 +7260,7 @@
       "spectrumAria": "Color spectrum picker",
       "hueAria": "Color hue",
       "hexAria": "Hexadecimal color code",
+      "hexInvalid": "The code must have 6 hexadecimal characters (0-9, A-F).",
       "eyedropper": "System eyedropper",
       "clearAria": "Remove custom color",
       "clear": "No color"
@@ -10676,6 +10679,7 @@
     "downloadNamed": "Download material: {{ title }}"
   },
   "unitNodeList": {
+    "here": "You are here",
     "listNamed": "Nodes of {{ name }}",
     "list": "Nodes of the unit",
     "reason": "Reason: {{ reason }}",

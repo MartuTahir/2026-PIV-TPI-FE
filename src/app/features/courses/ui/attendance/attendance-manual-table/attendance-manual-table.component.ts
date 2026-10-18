@@ -126,6 +126,7 @@ const CHECK_COLUMN_PREFIX = 'check-';
           <span class="alerts">
             @for (alert of alertsOf(row['id']); track alert.id) {
               <generic-badge [tone]="levelTone(alert.level)" size="sm">
+                {{ 'courses.attendance.qr.alerts.levels.' + alert.level | t }} ·
                 {{ 'courses.attendance.qr.alerts.types.' + alert.type | t }}
               </generic-badge>
             } @empty {

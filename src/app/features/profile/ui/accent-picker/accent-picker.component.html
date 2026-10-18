@@ -87,6 +87,7 @@
               [value]="hexDraft()"
               [attr.aria-label]="'profile.appearance.hex' | t"
               [attr.aria-invalid]="!hexValid()"
+              [attr.aria-describedby]="hexValid() ? null : hexErrorId"
               (input)="onHexInput($event)"
             />
           </label>
@@ -99,6 +100,12 @@
             (input)="onNativePicker($event)"
           />
         </div>
+        @if (!hexValid()) {
+          <p class="hex-error" [id]="hexErrorId">
+            <generic-icon name="alert" [size]="14" />
+            {{ 'profile.appearance.hexInvalid' | t }}
+          </p>
+        }
         <div class="buttons">
           <generic-button variant="ghost" size="sm" (click)="reset()">
             {{ 'profile.appearance.reset' | t }}

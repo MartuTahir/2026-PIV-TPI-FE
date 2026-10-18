@@ -2267,6 +2267,7 @@
       "spectrum": "Espectro de color",
       "hue": "Tono del espectro",
       "hex": "Código hexadecimal de color",
+      "hexInvalid": "El código tiene que tener 6 caracteres hexadecimales (0-9, A-F).",
       "eyedropper": "Selector de color del sistema",
       "reset": "Restablecer",
       "save": "Guardar",
@@ -6699,6 +6700,7 @@
       "emptyDescription": "No se encontraron materias con el criterio ingresado."
     },
     "studentCard": {
+      "currentCohort": "Estás acá",
       "inProgress": "En curso",
       "active": "Activo",
       "archived": "Archivado",
@@ -7258,6 +7260,7 @@
       "spectrumAria": "Selector de espectro de color",
       "hueAria": "Tono del color",
       "hexAria": "Código hexadecimal de color",
+      "hexInvalid": "El código tiene que tener 6 caracteres hexadecimales (0-9, A-F).",
       "eyedropper": "Cuentagotas del sistema",
       "clearAria": "Quitar color personalizado",
       "clear": "Sin color"
@@ -10676,6 +10679,7 @@
     "downloadNamed": "Descargar material: {{ title }}"
   },
   "unitNodeList": {
+    "here": "Estás acá",
     "listNamed": "Nodos de {{ name }}",
     "list": "Nodos de la unidad",
     "reason": "Motivo: {{ reason }}",

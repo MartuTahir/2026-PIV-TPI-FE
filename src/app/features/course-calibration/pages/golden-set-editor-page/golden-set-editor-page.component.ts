@@ -17,6 +17,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
@@ -60,6 +61,7 @@ const EXCERPT_LENGTH = 120;
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericModal,
     GenericSkeleton,
     OverlayFocusDirective,

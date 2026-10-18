@@ -28,7 +28,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-card padding="sm" class="course-card-wrapper" [class.is-active-cohort]="active()">
-      <article class="sidebar-course-card">
+      <article class="sidebar-course-card" [attr.aria-current]="active() ? 'true' : null">
         <header class="card-header">
           <div class="card-title-wrap">
             @if (course().color) {
@@ -41,6 +41,12 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
             <h3 class="course-name" [title]="course().name">{{ course().name }}</h3>
           </div>
           <div class="card-badges">
+            @if (active()) {
+              <generic-badge tone="primary" size="sm">
+                <generic-icon name="map" [size]="12" />
+                {{ 'courses.studentCard.currentCohort' | t }}
+              </generic-badge>
+            }
             <generic-badge [tone]="course().active ? 'success' : 'neutral'" size="sm">
               {{
                 (course().active ? 'courses.studentCard.active' : 'courses.studentCard.archived')
