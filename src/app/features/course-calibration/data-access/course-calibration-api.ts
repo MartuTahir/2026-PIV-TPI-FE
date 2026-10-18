@@ -55,7 +55,7 @@ export function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResourc
 }
 
 /** All these endpoints keep their wire casing (see `calibration.models.ts`). */
-export const WIRE = { context: skipCaseConversion() };
+const WIRE = { context: skipCaseConversion() };
 
 /**
  * The wire casing, without the global error toast: for requests whose screen explains its own
@@ -71,7 +71,7 @@ export const coursePath = (courseId: string): string =>
   `/llm/courses/${encodeURIComponent(courseId)}`;
 
 /** The Idempotency-Key the start endpoints require: fresh unless a retry passes its own. */
-export const idempotent = (
+const idempotent = (
   key: string = crypto.randomUUID(),
 ): { headers: HttpHeaders; context: typeof WIRE.context } => ({
   ...WIRE,
