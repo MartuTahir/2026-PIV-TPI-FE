@@ -62,3 +62,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

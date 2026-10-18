@@ -9,7 +9,16 @@
   >
     <ng-template genericTableCell="student" let-row>
       <span class="student">
-        <span class="student-name">{{ row['student'] }}</span>
+        <button
+          type="button"
+          genericButton
+          variant="link"
+          class="student-name"
+          [attr.aria-label]="'courses.grades.breakdown.open' | t: { name: row['student'] }"
+          (click)="selectStudent(row)"
+        >
+          {{ row['student'] }}
+        </button>
         <span class="student-number">
           @if (row['studentNumber']) {
             {{ 'courses.grades.table.studentNumber' | t: { number: row['studentNumber'] } }}

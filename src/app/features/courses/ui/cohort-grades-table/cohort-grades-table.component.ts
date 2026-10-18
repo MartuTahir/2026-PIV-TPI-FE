@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
   GenericIcon,
   GenericIconName,
   GenericTable,
@@ -55,7 +56,7 @@ const cellKey = (index: number): string => 'c' + index;
 @Component({
   selector: 'app-cohort-grades-table',
   standalone: true,
-  imports: [GenericBadge, GenericIcon, GenericTable, GenericTableCell, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericIcon, GenericTable, GenericTableCell, TPipe],
   templateUrl: './cohort-grades-table.component.html',
   styleUrl: './cohort-grades-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +68,9 @@ export class CohortGradesTableComponent {
   readonly columns = input.required<GradebookColumn[]>();
   /** Rows of the current page. */
   readonly rows = input.required<GradebookRow[]>();
+
+  /** A student was picked to see how their grade is made; emits the user id. */
+  readonly studentSelected = output<string>();
 
   protected readonly singlePage = SINGLE_PAGE;
   protected readonly cellKey = cellKey;
@@ -109,6 +113,10 @@ export class CohortGradesTableComponent {
       return flat;
     });
   });
+
+  protected selectStudent(row: GenericTableRow): void {
+    this.studentSelected.emit(String(row['id']));
+  }
 
   protected cellState(row: GenericTableRow, index: number): GradeCellState {
     return (row[cellKey(index) + 'State'] as GradeCellState | null) ?? 'notStarted';

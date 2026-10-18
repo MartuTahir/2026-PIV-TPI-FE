@@ -12,32 +12,54 @@ import {
 
 import {
   GenericButton,
+  GenericDrawer,
   GenericEmptyState,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
+  ToastService,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
+  CourseGradeBreakdown,
   CourseGradeStatus,
+  GradeCellState,
   GradebookFilters,
   GradebookRow,
   GradebookSnapshot,
+  GradebookStudent,
   NO_GRADEBOOK_FILTERS,
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
-import { filterGradebookRows, gradebookRows } from '../../data-access/cohort-grades.view';
+import {
+  filterGradebookRows,
+  gradebookCsv,
+  gradebookRows,
+} from '../../data-access/cohort-grades.view';
 import { readGradesView, storeGradesView } from '../../data-access/grades-view-preference';
+import {
+  BreakdownLoadState,
+  CohortGradeBreakdownComponent,
+} from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
+const CELL_STATES: GradeCellState[] = [
+  'notStarted',
+  'inProgress',
+  'pendingCorrection',
+  'passed',
+  'failed',
+];
 
 /** What the page shows instead of (or as) the gradebook. */
 type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filtered' | 'ready';
@@ -46,16 +68,20 @@ type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filt
  * "Calificaciones" tab of a cohort: the read-only gradebook Motor computes for each student.
  * Defaults to the list view, since it is dense tabular data; the layout choice is remembered.
  * The whole cohort is loaded once and every filter, and the pagination, runs locally.
+ * A student's breakdown opens in a drawer, keeping the grid in sight.
  */
 @Component({
   selector: 'app-cohort-grades-page',
   standalone: true,
   imports: [
     GenericButton,
+    GenericDrawer,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
     GenericTitle,
+    OverlayFocusDirective,
+    CohortGradeBreakdownComponent,
     CohortGradesCardsComponent,
     CohortGradesTableComponent,
     CohortGradesToolbarComponent,
@@ -70,6 +96,8 @@ export class CohortGradesPageComponent {
   private readonly gradesService = inject(CohortGradesService);
   private readonly groupsService = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
+  private readonly saveBlob = inject(BLOB_SAVER);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
@@ -200,6 +228,87 @@ export class CohortGradesPageComponent {
         return '';
     }
   });
+
+  /** Student whose breakdown is open, or null when the drawer is closed. */
+  readonly selectedStudentId = signal<string | null>(null);
+
+  readonly selectedStudent = computed<GradebookStudent | null>(() => {
+    const id = this.selectedStudentId();
+    return id ? (this.snapshot()?.students.find(student => student.userId === id) ?? null) : null;
+  });
+
+  readonly breakdown = this.gradesService.breakdown(() => {
+    const cohortId = this.cohortId();
+    const studentId = this.selectedStudentId();
+    return cohortId && studentId ? { cohortId, studentId, columns: this.columns() } : undefined;
+  });
+
+  readonly breakdownState = computed<BreakdownLoadState>(() => {
+    if (this.breakdown.hasValue()) {
+      return 'ready';
+    }
+    return this.breakdown.status() === 'error' ? 'error' : 'loading';
+  });
+
+  readonly breakdownData = computed<CourseGradeBreakdown | null>(() =>
+    this.breakdown.hasValue() ? (this.breakdown.value() ?? null) : null,
+  );
+
+  readonly drawerSubtitle = computed<string>(() => {
+    this.i18n.lang();
+    const number = this.selectedStudent()?.studentNumber;
+    return number
+      ? this.i18n.t('courses.grades.table.studentNumber', { number })
+      : this.i18n.t('courses.grades.table.noStudentNumber');
+  });
+
+  openBreakdown(studentId: string): void {
+    this.selectedStudentId.set(studentId);
+  }
+
+  onDrawerOpenChange(open: boolean): void {
+    if (!open) {
+      this.selectedStudentId.set(null);
+    }
+  }
+
+  retryBreakdown(): void {
+    this.breakdown.reload();
+  }
+
+  /** Downloads what the professor is looking at: every page of the current filters. */
+  exportCsv(): void {
+    const id = this.cohortId();
+    const rows = this.visibleRows();
+    if (!id || !rows.length) {
+      return;
+    }
+    const t = (key: string): string => this.i18n.t('courses.grades.' + key);
+    const csv = gradebookCsv(
+      this.columns(),
+      rows,
+      {
+        student: t('table.student'),
+        studentNumber: t('csv.studentNumber'),
+        final: t('table.final'),
+        status: t('table.status'),
+        cellState: Object.fromEntries(
+          CELL_STATES.map(state => [state, t('cell.' + state)]),
+        ) as Record<GradeCellState, string>,
+        courseStatus: Object.fromEntries(
+          COURSE_STATUSES.map(status => [status, t('status.' + status)]),
+        ) as Record<CourseGradeStatus, string>,
+      },
+      this.i18n.locale(),
+    );
+    this.saveBlob(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      this.i18n.t('courses.grades.export.fileName', { id }),
+    );
+    this.toast.show(this.i18n.t('courses.grades.export.done', { count: rows.length }), {
+      tone: 'green',
+    });
+  }
 
   retry(): void {
     this.gradebook.reload();

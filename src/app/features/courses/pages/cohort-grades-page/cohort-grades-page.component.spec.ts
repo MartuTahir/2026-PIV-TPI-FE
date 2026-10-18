@@ -3,12 +3,19 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Observable, of, Subject, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
-import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
+import {
+  CourseGradeBreakdown,
+  GradeBreakdownContext,
+  GradebookSnapshot,
+} from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CohortGradesPageComponent } from './cohort-grades-page.component';
 
@@ -59,6 +66,18 @@ describe('CohortGradesPageComponent', () => {
   let fixture: ComponentFixture<CohortGradesPageComponent>;
   let load: () => Observable<GradebookSnapshot>;
   let loads: number;
+  let breakdownRequests: GradeBreakdownContext[];
+  const saveBlob = vi.fn<(blob: Blob, filename: string) => void>();
+  const showToast = vi.fn();
+  const breakdown: CourseGradeBreakdown = {
+    studentId: 'u1',
+    finalScore: 80,
+    status: 'APPROVED',
+    rule: 'AVERAGE_MANDATORY',
+    approvalThreshold: 60,
+    calculatedAt: null,
+    challenges: [],
+  };
 
   /** Renders the page; `settle` waits for the gradebook load, which a pending load never ends. */
   const render = async (settle = true): Promise<HTMLElement> => {
@@ -77,8 +96,20 @@ describe('CohortGradesPageComponent', () => {
                   return load();
                 },
               }),
+            breakdown: (context: () => GradeBreakdownContext | undefined) =>
+              rxResource({
+                params: () => ({ context: context() }),
+                stream: ({ params }) => {
+                  if (params.context) {
+                    breakdownRequests.push(params.context);
+                  }
+                  return of(params.context ? breakdown : undefined);
+                },
+              }),
           },
         },
+        { provide: BLOB_SAVER, useValue: saveBlob },
+        { provide: ToastService, useValue: { show: showToast } },
         {
           provide: CohortGroupsService,
           useValue: {
@@ -107,6 +138,9 @@ describe('CohortGradesPageComponent', () => {
 
   beforeEach(() => {
     loads = 0;
+    breakdownRequests = [];
+    saveBlob.mockClear();
+    showToast.mockClear();
     load = () => of(snapshot());
     try {
       localStorage.removeItem('tpi.view.courses.grades');
@@ -207,5 +241,44 @@ describe('CohortGradesPageComponent', () => {
     const host = await render();
 
     expect(text(host)).toContain('Todavía no hay alumnos en el curso');
+  });
+
+  it('opens the breakdown of the picked student in a drawer and closes it', async () => {
+    const host = await render();
+    const page = fixture.componentInstance;
+
+    host.querySelector<HTMLButtonElement>('app-cohort-grades-table button.student-name')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.selectedStudentId()).toBe('u1');
+    expect(breakdownRequests).toHaveLength(1);
+    expect(breakdownRequests[0]).toMatchObject({ cohortId: 'cohort-1', studentId: 'u1' });
+    expect(breakdownRequests[0].columns.map(column => column.challengeId)).toEqual(['c1']);
+    expect(page.breakdownState()).toBe('ready');
+    expect(host.querySelector('generic-drawer app-cohort-grade-breakdown')).not.toBeNull();
+
+    page.onDrawerOpenChange(false);
+    fixture.detectChanges();
+    expect(page.selectedStudentId()).toBeNull();
+    expect(host.querySelector('app-cohort-grade-breakdown')).toBeNull();
+  });
+
+  it('exports the filtered students, every page, as a CSV file', async () => {
+    await render();
+    const page = fixture.componentInstance;
+
+    page.groupId.set('g1');
+    page.exportCsv();
+
+    expect(saveBlob).toHaveBeenCalledTimes(1);
+    const [blob, filename] = saveBlob.mock.calls[0];
+    expect(filename).toBe('calificaciones-curso-cohort-1.csv');
+    const csv = await blob.text();
+    expect(csv).toContain('Alumno;Legajo;Loops TP;Nota final;Estado');
+    expect(csv).toContain('Pérez, Ana');
+    expect(csv).not.toContain('Gómez, Luis');
+    expect(showToast).toHaveBeenCalledWith('Se descargó el CSV con 1 alumnos.', { tone: 'green' });
   });
 });

@@ -8356,6 +8356,60 @@
       "pagination": {
         "noun": "alumnos",
         "nav": "Paginación de calificaciones"
+      },
+      "breakdown": {
+        "open": "Ver desglose de {{ name }}",
+        "openShort": "Ver desglose",
+        "close": "Cerrar desglose",
+        "loading": "Cargando el desglose…",
+        "errorTitle": "No pudimos cargar el desglose",
+        "errorDescription": "Probá de nuevo en unos segundos.",
+        "retry": "Reintentar",
+        "final": "Nota final",
+        "status": "Estado",
+        "threshold": "Aprueba con más de {{ threshold }}",
+        "mandatory": "Obligatorio",
+        "optional": "Optativo",
+        "summaryScore": "{{ score }} · {{ state }}",
+        "noAttempts": "Todavía no hay intentos.",
+        "empty": "Este alumno todavía no tiene desafíos con nota.",
+        "counted": "Cuenta para la nota",
+        "attempt": "Intento {{ number }}",
+        "attemptOther": "Intento extra",
+        "score": "Nota: {{ score }}",
+        "submittedAt": "Entregado el {{ date }}",
+        "late": "Entregado tarde",
+        "category": {
+          "NORMAL": "Normal",
+          "RECOVERY": "Recuperación",
+          "LLM": "Con IA"
+        },
+        "attemptStatus": {
+          "PROVISIONING": "Preparando",
+          "STARTED": "En curso",
+          "SUBMITTED": "Entregado",
+          "EVALUATING": "En corrección",
+          "COMPLETED": "Corregido",
+          "FAILED": "Cerrado sin nota"
+        },
+        "verdict": {
+          "PASSED": "Aprobado",
+          "FAILED": "Desaprobado",
+          "PENDING": "Pendiente"
+        },
+        "closure": {
+          "EXPIRED": "Vencido",
+          "CANCELLED": "Anulado",
+          "ABANDONED": "Abandonado"
+        }
+      },
+      "export": {
+        "button": "Exportar CSV",
+        "done": "Se descargó el CSV con {{ count }} alumnos.",
+        "fileName": "calificaciones-curso-{{ id }}.csv"
+      },
+      "csv": {
+        "studentNumber": "Legajo"
       }
     }
   },

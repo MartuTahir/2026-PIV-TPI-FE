@@ -8356,6 +8356,60 @@
       "pagination": {
         "noun": "students",
         "nav": "Grades pagination"
+      },
+      "breakdown": {
+        "open": "Show the breakdown of {{ name }}",
+        "openShort": "Show breakdown",
+        "close": "Close breakdown",
+        "loading": "Loading the breakdown…",
+        "errorTitle": "We could not load the breakdown",
+        "errorDescription": "Try again in a few seconds.",
+        "retry": "Retry",
+        "final": "Final grade",
+        "status": "Status",
+        "threshold": "Passes above {{ threshold }}",
+        "mandatory": "Mandatory",
+        "optional": "Optional",
+        "summaryScore": "{{ score }} · {{ state }}",
+        "noAttempts": "No attempts yet.",
+        "empty": "This student has no graded challenges yet.",
+        "counted": "Counts toward the grade",
+        "attempt": "Attempt {{ number }}",
+        "attemptOther": "Extra attempt",
+        "score": "Grade: {{ score }}",
+        "submittedAt": "Submitted on {{ date }}",
+        "late": "Submitted late",
+        "category": {
+          "NORMAL": "Regular",
+          "RECOVERY": "Recovery",
+          "LLM": "AI assisted"
+        },
+        "attemptStatus": {
+          "PROVISIONING": "Preparing",
+          "STARTED": "In progress",
+          "SUBMITTED": "Submitted",
+          "EVALUATING": "Being graded",
+          "COMPLETED": "Graded",
+          "FAILED": "Closed without a grade"
+        },
+        "verdict": {
+          "PASSED": "Passed",
+          "FAILED": "Failed",
+          "PENDING": "Pending"
+        },
+        "closure": {
+          "EXPIRED": "Expired",
+          "CANCELLED": "Cancelled",
+          "ABANDONED": "Abandoned"
+        }
+      },
+      "export": {
+        "button": "Export CSV",
+        "done": "Downloaded the CSV with {{ count }} students.",
+        "fileName": "grades-course-{{ id }}.csv"
+      },
+      "csv": {
+        "studentNumber": "File number"
       }
     }
   },

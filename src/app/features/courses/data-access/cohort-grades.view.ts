@@ -1,7 +1,10 @@
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
 import {
+  CourseGradeBreakdown,
+  CourseGradeChallenge,
   CourseGradeMatrix,
   CourseGradeMatrixCell,
+  CourseGradeStatus,
   GradeCellState,
   GradebookCell,
   GradebookColumn,
@@ -197,4 +200,63 @@ export function gradebookScope(columns: GradebookColumn[]): {
       .filter(column => column.mandatory)
       .map(column => column.challengeId),
   };
+}
+
+/** Breakdown challenges in the gradebook's column order; any extra one Motor sent goes last. */
+export function orderedBreakdown(
+  breakdown: CourseGradeBreakdown,
+  columns: GradebookColumn[],
+): CourseGradeChallenge[] {
+  const position = new Map(columns.map((column, index) => [column.challengeId, index]));
+  const rank = (challenge: CourseGradeChallenge): number =>
+    position.get(challenge.challengeId) ?? Number.MAX_SAFE_INTEGER;
+  return [...breakdown.challenges].sort((a, b) => rank(a) - rank(b));
+}
+
+/** Translated texts the CSV needs; the data layer never reads the dictionaries itself. */
+export interface GradebookCsvLabels {
+  student: string;
+  studentNumber: string;
+  final: string;
+  status: string;
+  cellState: Record<GradeCellState, string>;
+  courseStatus: Record<CourseGradeStatus, string>;
+}
+
+/** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
+const CSV_SEPARATOR = ';';
+
+const csvField = (value: string): string =>
+  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+
+/**
+ * The rows the professor is looking at (every page, current filters) as CSV: one column per
+ * challenge with the counted score, or the state when there is no score. Starts with a BOM so
+ * spreadsheets read the accents as UTF-8.
+ */
+export function gradebookCsv(
+  columns: GradebookColumn[],
+  rows: GradebookRow[],
+  labels: GradebookCsvLabels,
+  locale: string,
+): string {
+  const header = [
+    labels.student,
+    labels.studentNumber,
+    ...columns.map(column => column.title),
+    labels.final,
+    labels.status,
+  ];
+  const lines = rows.map(row => [
+    row.student.fullName,
+    row.student.studentNumber ?? '',
+    ...row.cells.map(cell => formatGradeScore(cell.score, locale) ?? labels.cellState[cell.state]),
+    formatGradeScore(row.finalScore, locale) ?? '',
+    labels.courseStatus[row.status],
+  ]);
+  return (
+    '﻿' +
+    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
+    '\r\n'
+  );
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { CohortParticipant } from './cohort-participant.models';
 import {
+  CourseGradeBreakdown,
+  CourseGradeChallenge,
   CourseGradeMatrix,
   CourseGradeMatrixCell,
   GradebookColumn,
@@ -11,12 +13,14 @@ import {
 import {
   filterGradebookRows,
   formatGradeScore,
+  gradebookCsv,
   gradeCellState,
   gradebookColumns,
   gradebookRows,
   gradebookScope,
   gradebookStudents,
   gradedColumns,
+  orderedBreakdown,
 } from './cohort-grades.view';
 
 const column = (challengeId: string, mandatory = true): GradebookColumn => ({
@@ -308,5 +312,93 @@ describe('gradebookScope', () => {
       challengeIds: ['c1', 'c2'],
       mandatoryChallengeIds: ['c1'],
     });
+  });
+});
+
+describe('orderedBreakdown', () => {
+  const challenge = (challengeId: string): CourseGradeChallenge => ({
+    challengeId,
+    title: challengeId,
+    contentType: null,
+    mandatory: true,
+    weight: 1,
+    approvalThreshold: 60,
+    bestScore: null,
+    countedScore: null,
+    countedAttemptId: null,
+    verdict: null,
+    status: 'NOT_STARTED',
+    attemptsUsed: 0,
+    attemptsLeft: 1,
+    pendingCorrection: false,
+    attempts: [],
+  });
+
+  it('follows the gradebook column order and leaves unknown challenges last', () => {
+    const breakdown: CourseGradeBreakdown = {
+      studentId: 'u1',
+      finalScore: null,
+      status: 'IN_PROGRESS',
+      rule: 'AVERAGE_MANDATORY',
+      approvalThreshold: 60,
+      calculatedAt: null,
+      challenges: [challenge('extra'), challenge('c2'), challenge('c1')],
+    };
+
+    expect(
+      orderedBreakdown(breakdown, [column('c1'), column('c2')]).map(item => item.challengeId),
+    ).toEqual(['c1', 'c2', 'extra']);
+  });
+});
+
+describe('gradebookCsv', () => {
+  const labels = {
+    student: 'Alumno',
+    studentNumber: 'Legajo',
+    final: 'Nota final',
+    status: 'Estado',
+    cellState: {
+      notStarted: 'Sin empezar',
+      inProgress: 'En curso',
+      pendingCorrection: 'Pendiente de corrección',
+      passed: 'Aprobado',
+      failed: 'Desaprobado',
+    },
+    courseStatus: {
+      APPROVED: 'Aprobado',
+      FAILED: 'Desaprobado',
+      IN_PROGRESS: 'En curso',
+      NOT_STARTED: 'Sin empezar',
+    },
+  };
+
+  it('writes a BOM, a header and one semicolon separated line per student', () => {
+    const rows = gradebookRows(
+      [
+        { userId: 'u1', fullName: 'Pérez; Ana "Anita"', studentNumber: '41200', groupIds: [] },
+        { userId: 'u2', fullName: 'Gómez, Luis', studentNumber: null, groupIds: [] },
+      ],
+      [column('c1')],
+      matrix({
+        rows: [
+          {
+            studentId: 'u1',
+            finalScore: 75.5,
+            status: 'APPROVED',
+            cells: [cell({ challengeId: 'c1', countedScore: 75.5, status: 'COMPLETED' })],
+          },
+        ],
+      }),
+    );
+
+    const csv = gradebookCsv([column('c1')], rows, labels, 'es-AR');
+
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv.slice(1).split('\r\n')).toEqual([
+      'Alumno;Legajo;Node c1;Nota final;Estado',
+      '"Pérez; Ana ""Anita""";41200;75,5;75,5;Aprobado',
+      'Gómez, Luis;;Sin empezar;;Sin empezar',
+      '',
+    ]);
   });
 });

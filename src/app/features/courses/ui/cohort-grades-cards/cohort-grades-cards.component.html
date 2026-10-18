@@ -42,6 +42,19 @@
               {{ 'courses.grades.card.noPending' | t }}
             }
           </p>
+          <button
+            type="button"
+            genericButton
+            variant="secondary"
+            size="sm"
+            class="open"
+            [attr.aria-label]="
+              'courses.grades.breakdown.open' | t: { name: card.row.student.fullName }
+            "
+            (click)="studentSelected.emit(card.row.student.userId)"
+          >
+            {{ 'courses.grades.breakdown.openShort' | t }}
+          </button>
         </article>
       </generic-card>
     </li>
