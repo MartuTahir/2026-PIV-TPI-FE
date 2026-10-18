@@ -70,6 +70,13 @@ describe('ChallengeMarketplacePreviewComponent', () => {
     expect(root.textContent).toContain('10 puntos');
   });
 
+  it('shows the resolved author name when provided instead of the raw id', () => {
+    fixture.componentRef.setInput('authorName', 'Grace Hopper');
+    fixture.detectChanges();
+
+    expect(root.querySelector('dd.author')?.textContent?.trim()).toBe('Grace Hopper');
+  });
+
   it('places the contextual help button beside the questions title and never inside the heading', () => {
     const trigger = root.querySelector<HTMLButtonElement>(
       '.questions .title-row app-help-hint button',

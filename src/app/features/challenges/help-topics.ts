@@ -13,7 +13,8 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
     | 'advancedSettings'
     | 'myAttempts'
     | 'marketplace'
-    | 'marketplacePreviewQuestions',
+    | 'marketplacePreviewQuestions'
+    | 'studentAttempts',
     HelpTopic
   >
 > = {
@@ -78,6 +79,15 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.marketplacePreviewQuestions.step1',
       'challenges.help.marketplacePreviewQuestions.step2',
       'challenges.help.marketplacePreviewQuestions.step3',
+    ],
+  },
+  studentAttempts: {
+    id: 'studentAttempts',
+    titleKey: 'challenges.help.studentAttempts.title',
+    stepKeys: [
+      'challenges.help.studentAttempts.step1',
+      'challenges.help.studentAttempts.step2',
+      'challenges.help.studentAttempts.step3',
     ],
   },
 };

@@ -297,7 +297,7 @@ describe('AlertsPageComponent', () => {
     component.openNotifyModal(targetAlert);
 
     // THEN
-    expect(component.isNotifyModalOpen()).toBeTrue();
+    expect(component.isNotifyModalOpen()).toBe(true);
     expect(component.alertToNotify()).toEqual(targetAlert);
   });
 
@@ -310,14 +310,14 @@ describe('AlertsPageComponent', () => {
     component.closeNotifyModal();
 
     // THEN
-    expect(component.isNotifyModalOpen()).toBeFalse();
+    expect(component.isNotifyModalOpen()).toBe(false);
     expect(component.alertToNotify()).toBeNull();
   });
 
   it('confirms notification successfully, closes modal and shows success message', () => {
     // GIVEN
     const service = TestBed.inject(AlertsService);
-    const spy = spyOn(service, 'notifyAlert').and.returnValue(
+    const spy = vi.spyOn(service, 'notifyAlert').mockReturnValue(
       of({
         id: 'al-test',
         notifiedAt: '2026-10-17T15:00:00Z',
@@ -341,15 +341,15 @@ describe('AlertsPageComponent', () => {
 
     // THEN
     expect(spy).toHaveBeenCalledWith('al-test', { studentIds: ['stu-1'], reason: 'Recordatorio' });
-    expect(component.isNotifying()).toBeFalse();
-    expect(component.isNotifyModalOpen()).toBeFalse();
+    expect(component.isNotifying()).toBe(false);
+    expect(component.isNotifyModalOpen()).toBe(false);
     expect(component.feedbackSuccess()).toBe('Notificación enviada a los alumnos afectados.');
   });
 
   it('handles notification failure, shows error feedback and keeps modal accessible', () => {
     // GIVEN
     const service = TestBed.inject(AlertsService);
-    spyOn(service, 'notifyAlert').and.returnValue(throwError(() => new Error('Server error')));
+    vi.spyOn(service, 'notifyAlert').mockReturnValue(throwError(() => new Error('Server error')));
     const targetAlert: Alert = {
       id: 'al-test',
       thresholdId: 'th-1',
@@ -367,7 +367,7 @@ describe('AlertsPageComponent', () => {
     component.confirmNotification({ reason: 'Aviso urgente' });
 
     // THEN
-    expect(component.isNotifying()).toBeFalse();
+    expect(component.isNotifying()).toBe(false);
     expect(component.feedbackError()).toBe(
       'Error al enviar la notificación a los alumnos afectados.',
     );

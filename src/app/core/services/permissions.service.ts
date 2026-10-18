@@ -51,6 +51,8 @@ const RULES = {
   configureAutoGrading: ['PROFESSOR'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
+  /** Attempts by student per course/challenge: visible only to professors and admins. */
+  viewCourseAttempts: ['PROFESSOR', 'ADMIN'],
   /**
    * The course of the teacher panel picked from a list: T02 `/course-cohorts/me` answers these
    * roles, and lists every non-deleted cohort to an ADMIN (`listCohortsForAdmin`).
