@@ -6,7 +6,6 @@ import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CohortTeachingStaff } from './cohort-tutors.util';
 import { CourseCohortPageResponse } from './course-cohort.models';
 import { CourseCohortProfessorItem } from './professor-assignment.models';
