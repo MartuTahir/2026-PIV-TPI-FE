@@ -63,8 +63,11 @@ export class TestCardsSectionComponent {
   /** Working copy of the template files; its private tests provide the classes and methods. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 
-  /** Last move, read by the polite live region of the section. */
-  readonly moveMessage = signal('');
+  /**
+   * Last move, read by the polite live region of the section. Each move gets a new id, so its node
+   * is replaced and announced even when the text repeats the previous one.
+   */
+  readonly moveAnnouncement = signal<readonly { id: number; text: string }[]>([]);
 
   readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
 
@@ -131,7 +134,8 @@ export class TestCardsSectionComponent {
       return;
     }
     this.store.moveCard(uid, direction);
-    this.moveMessage.set(this.i18n.t('autoGrading.cards.moved', { n: position, m: target, total }));
+    const text = this.i18n.t('autoGrading.cards.moved', { n: position, m: target, total });
+    this.moveAnnouncement.update(previous => [{ id: (previous[0]?.id ?? 0) + 1, text }]);
     this.focusAfterRender(() => {
       const other = direction === 'up' ? 'down' : 'up';
       const same = this.document.getElementById(`test-card-${uid}-move-${direction}`);

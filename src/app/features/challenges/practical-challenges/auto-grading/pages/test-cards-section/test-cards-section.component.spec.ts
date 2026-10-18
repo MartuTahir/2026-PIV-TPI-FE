@@ -126,6 +126,25 @@ describe('TestCardsSectionComponent', () => {
     expect(status?.textContent?.trim()).toBe('Prueba 1 movida a la posición 2 de 2');
   });
 
+  it('announces a second move with the same text again, as a new node', async () => {
+    await loadProfiles();
+    store.addCard('methods', 'Primera');
+    store.addCard('methods', 'Segunda');
+    fixture.detectChanges();
+    const announcement = (): Element | null =>
+      host.querySelector('[role="status"][aria-live="polite"] > *');
+
+    host.querySelector<HTMLButtonElement>('[data-testid="move-down"]')?.click();
+    fixture.detectChanges();
+    const first = announcement();
+    host.querySelector<HTMLButtonElement>('[data-testid="move-down"]')?.click();
+    fixture.detectChanges();
+
+    expect(first?.textContent?.trim()).toBe('Prueba 1 movida a la posición 2 de 2');
+    expect(announcement()?.textContent?.trim()).toBe('Prueba 1 movida a la posición 2 de 2');
+    expect(announcement()).not.toBe(first);
+  });
+
   it('splits the points evenly across the cards', async () => {
     await loadProfiles();
     store.addCard('methods', 'Uno');
