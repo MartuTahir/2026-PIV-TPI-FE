@@ -1,6 +1,6 @@
 // Public API of the course parameters editor, for the modules that embed it (e.g. the Cursos
 // course settings page) and provide their own `COURSE_PARAMETERS_API`.
-export { CourseParametersEditorComponent } from './ui/course-parameters-editor/course-parameters-editor.component';
+export { CourseParametersEditorComponent } from './pages/course-parameters-editor/course-parameters-editor.component';
 export { COURSE_PARAMETERS_API } from './data-access/course-parameters.api';
 export type {
   CourseParameterMode,

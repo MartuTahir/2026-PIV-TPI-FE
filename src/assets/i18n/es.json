@@ -4857,7 +4857,8 @@
         "label": "Valor en JSON",
         "hint": "Se guarda tal cual está escrito; la estructura debe coincidir con la del valor vigente.",
         "syntax": "El JSON no es válido: {{ detail }}",
-        "type": "El tipo del valor no coincide con el del valor vigente."
+        "type": "El tipo del valor no coincide con el del valor vigente.",
+        "notVisual": "El JSON tiene valores que los controles visuales no pueden mostrar. Seguí en JSON."
       },
       "validation": {
         "title": "El valor no es válido",
@@ -4870,6 +4871,7 @@
       "saveErrorTitle": "No se pudo guardar el cambio",
       "saveError": "El valor no se guardó. Probá de nuevo.",
       "restoreError": "No se pudo restaurar el valor del sistema. Probá de nuevo.",
+      "restoreErrorTitle": "No se pudo restaurar el valor",
       "saved": "Se guardó el valor de {{ name }}.",
       "restored": "{{ name }} volvió al valor del sistema."
     }

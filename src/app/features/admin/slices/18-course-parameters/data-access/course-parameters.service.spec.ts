@@ -72,14 +72,14 @@ describe('CourseParametersService', () => {
   });
 
   it('fills the optional fields a default may not send', () => {
-    let result: CourseParameterView | undefined;
-    service.courseDefault('PAR-13').subscribe(view => (result = view));
+    let result: CourseParameterView[] | undefined;
+    service.courseDefaults().subscribe(views => (result = views));
 
     http
-      .expectOne('/api/backoffice/parameters/course-defaults/PAR-13')
-      .flush({ key: 'PAR-13', value: 3, version: 1 });
+      .expectOne('/api/backoffice/parameters/course-defaults')
+      .flush([{ key: 'PAR-13', value: 3, version: 1 }]);
 
-    expect(result).toMatchObject({
+    expect(result?.[0]).toMatchObject({
       key: 'PAR-13',
       name: 'PAR-13',
       description: '',
@@ -88,13 +88,6 @@ describe('CourseParametersService', () => {
       constraints: {},
       mode: 'DEFAULT',
     });
-  });
-
-  it('encodes the key of a single default', () => {
-    service.courseDefault('PAR/1').subscribe();
-
-    const request = http.expectOne('/api/backoffice/parameters/course-defaults/PAR%2F1');
-    request.flush({ key: 'PAR/1', value: 1, version: 1 });
   });
 
   it('posts the value as is to validate and maps the snake_case answer', () => {

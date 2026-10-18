@@ -4,14 +4,12 @@ import { Observable, map } from 'rxjs';
 import { HttpGenericService } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import { PARAMETERS_ENDPOINT } from '../../01-parameters-catalog/data-access/parameters.service';
 import {
   CourseParameterView,
   ParameterValidation,
   ParameterValidationError,
 } from './course-parameters.models';
-
-/** Endpoint of the parameters registry owned by the Backoffice. */
-const PARAMETERS_ENDPOINT = '/backoffice/parameters';
 
 /**
  * A course default as `GET /parameters/course-defaults` sends it (snake_case on the wire). It is
@@ -26,7 +24,6 @@ interface WireCourseDefault {
   version: number;
   value_type?: string;
   consumers?: string[];
-  parameter_type?: string;
   constraints?: Record<string, unknown>;
 }
 
@@ -68,15 +65,6 @@ export class CourseParametersService {
         context: skipCaseConversion(),
       })
       .pipe(map(raw => (Array.isArray(raw) ? raw.map(toDefaultView) : [])));
-  }
-
-  /** One course parameter with its default value; `404` if it does not exist or is a system one. */
-  courseDefault(key: string): Observable<CourseParameterView> {
-    return this.httpService
-      .get<WireCourseDefault>(`${PARAMETERS_ENDPOINT}/course-defaults/${encodeURIComponent(key)}`, {
-        context: skipCaseConversion(),
-      })
-      .pipe(map(toDefaultView));
   }
 
   /**

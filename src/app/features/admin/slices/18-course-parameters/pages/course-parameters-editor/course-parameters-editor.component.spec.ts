@@ -569,4 +569,118 @@ describe('CourseParametersEditorComponent', () => {
       expect(text()).toContain('Completá todos los campos con un número.');
     });
   });
+
+  describe('review of the course editor', () => {
+    it('starts from the value in force when the same parameter is edited again after a cancel', async () => {
+      await render();
+      await click('Modificar Máximo de reintentos');
+      typeInto(numberField(), '99');
+      await click('Cancelar');
+      await click('Modificar Máximo de reintentos');
+
+      expect(numberField().value).toBe('3');
+    });
+
+    it('drops the options added before a cancel when the parameter is edited again', async () => {
+      port.loaded = of([
+        {
+          ...PAR_12,
+          key: 'PAR-01',
+          name: 'XP por dificultad',
+          globalValue: { easy: 100, medium: 250 },
+          value: { easy: 100, medium: 250 },
+        },
+      ]);
+      await render();
+      await click('Modificar XP por dificultad');
+      await click('Agregar opción');
+      expect(host.querySelectorAll('.extra-row').length).toBe(1);
+      await click('Cancelar');
+      await click('Modificar XP por dificultad');
+
+      expect(host.querySelectorAll('.extra-row').length).toBe(0);
+    });
+
+    it('restores in the course of the click and ignores the answer if the course changed', async () => {
+      const answer = new Subject<CourseParameterView>();
+      port.restoreResult = answer;
+      await render();
+      await click('Restaurar el valor del sistema de Vidas iniciales y máximo');
+
+      fixture.componentRef.setInput('courseId', 'course-2');
+      await settle();
+      answer.next({ ...PAR_12, mode: 'DEFAULT' });
+      await settle();
+
+      expect(text()).not.toContain('volvió al valor del sistema');
+      expect(host.querySelectorAll('button[aria-label^="Restaurar"]').length).toBe(1);
+    });
+
+    it('frees the buttons of another course while a request of the previous one is pending', async () => {
+      const answer = new Subject<ParameterValidation>();
+      validation.answer = answer;
+      await render();
+      await click('Modificar Máximo de reintentos');
+      typeInto(numberField(), '5');
+      await click('Guardar cambio');
+
+      fixture.componentRef.setInput('courseId', 'course-2');
+      await settle();
+
+      expect(button('Modificar Máximo de reintentos').disabled).toBe(false);
+    });
+
+    it('does not show the save error of one course in the next one', async () => {
+      const answer = new Subject<ParameterValidation>();
+      validation.answer = answer;
+      await render();
+      await click('Modificar Máximo de reintentos');
+      typeInto(numberField(), '5');
+      await click('Guardar cambio');
+      fixture.componentRef.setInput('courseId', 'course-2');
+      await settle();
+
+      answer.error(new Error('down'));
+      await settle();
+
+      expect(text()).not.toContain('No se pudo validar el valor');
+    });
+
+    it('keeps the errors of the open form when another parameter is restored', async () => {
+      validation.answer = of({
+        valid: false,
+        errors: [{ field: 'value', message: 'Debe ser menor' }],
+        globalVersion: 2,
+      });
+      await render();
+      await click('Modificar Máximo de reintentos');
+      typeInto(numberField(), '5');
+      await click('Guardar cambio');
+      expect(text()).toContain('Debe ser menor');
+
+      await click('Restaurar el valor del sistema de Vidas iniciales y máximo');
+
+      expect(text()).toContain('Debe ser menor');
+    });
+
+    it('stays in JSON with an error when the JSON cannot be drawn visually', async () => {
+      await render();
+      await click('Modificar Vidas iniciales y máximo');
+      await click('JSON');
+      typeInto(jsonField(), '{"initial_lives":"tres","max_lives":3}');
+      await click('Visual');
+
+      expect(button('JSON').getAttribute('aria-pressed')).toBe('true');
+      expect(text()).toContain('los controles visuales no pueden mostrar');
+    });
+
+    it('titles a failed restore as a restore, not as a save', async () => {
+      port.restoreResult = throwError(() => new Error('down'));
+      await render();
+      await click('Restaurar el valor del sistema de Vidas iniciales y máximo');
+
+      expect(text()).toContain('No se pudo restaurar el valor');
+      expect(text()).not.toContain('No se pudo guardar el cambio');
+    });
+  });
 });

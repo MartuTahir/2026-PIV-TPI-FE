@@ -8,6 +8,7 @@ import {
   linkedSignal,
   signal,
   viewChild,
+  WritableSignal,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -109,7 +110,7 @@ function hasBlankField(value: unknown): boolean {
       }
 
       @if (requestError(); as message) {
-        <generic-callout tone="danger" [title]="'admin.courseParameters.saveErrorTitle' | t">
+        <generic-callout tone="danger" [title]="requestErrorTitle() | t">
           <p>{{ message }}</p>
         </generic-callout>
       }
@@ -255,119 +256,7 @@ function hasBlankField(value: unknown): boolean {
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      font-family: var(--font-arcade), sans-serif;
-    }
-
-    .editor {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .title,
-    .item-title,
-    .lead,
-    .item-description {
-      margin: 0;
-    }
-
-    .lead,
-    .item-description,
-    .item-key {
-      color: var(--tpi-text-secondary);
-    }
-
-    .state {
-      display: flex;
-      justify-content: center;
-      padding: 1.5rem;
-    }
-
-    .list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.9rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .item {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      padding: 1rem;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 4px);
-    }
-
-    .item-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
-    .item-name {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0.25rem 0.6rem;
-    }
-
-    .value-block {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .section-label {
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-    }
-
-    .value-card {
-      padding: 0.65rem 0.85rem;
-      background: var(--bg-surface-alt);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-control, 4px);
-    }
-
-    .form {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
-    .errors {
-      margin: 0;
-      padding-left: 1.1rem;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 0.75rem;
-    }
-
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './course-parameters-editor.component.css',
 })
 export class CourseParametersEditorComponent {
   /** Course (cohort) whose parameters are shown; the port gets it as is. */
@@ -403,13 +292,19 @@ export class CourseParametersEditorComponent {
   /** `visual` or `json`. */
   protected readonly editorMode = signal('visual');
   protected readonly jsonText = signal('');
+  // The feedback and the busy flag belong to the course on screen: another course starts clean,
+  // and the answer of a request made for the previous one is ignored.
   /** True after the first save attempt, so problems only show then. */
-  protected readonly showErrors = signal(false);
+  protected readonly showErrors = this.perCourse(false);
   /** True while the value is being validated or saved. */
-  protected readonly busy = signal(false);
-  protected readonly validationErrors = signal<readonly ParameterValidationError[]>([]);
-  protected readonly requestError = signal('');
-  protected readonly status = signal('');
+  protected readonly busy = this.perCourse(false);
+  protected readonly validationErrors = this.perCourse<readonly ParameterValidationError[]>([]);
+  protected readonly requestError = this.perCourse('');
+  /** Title of the callout that shows `requestError`: a save and a restore fail differently. */
+  protected readonly requestErrorTitle = this.perCourse('admin.courseParameters.saveErrorTitle');
+  protected readonly status = this.perCourse('');
+  /** True when the JSON cannot be drawn with the visual controls, so the switch was refused. */
+  private readonly notVisual = this.perCourse(false);
 
   private readonly editing = computed(
     () => this.parameters().find(parameter => parameter.key === this.editingKey()) ?? null,
@@ -437,6 +332,7 @@ export class CourseParametersEditorComponent {
   protected readonly jsonError = computed(() => {
     const current = this.editing();
     if (!this.showErrors() || this.editorMode() !== 'json' || !current) return '';
+    if (this.notVisual()) return this.i18n.t('admin.courseParameters.json.notVisual');
     return this.jsonProblem(parseJsonValue(this.jsonText(), current.value));
   });
 
@@ -461,6 +357,10 @@ export class CourseParametersEditorComponent {
   protected startEdit(parameter: CourseParameterView): void {
     if (this.busy()) return;
     this.editingKey.set(parameter.key);
+    // Reopening the same parameter keeps the same source, so the draft would keep what was
+    // cancelled: it starts over from the value in force.
+    this.draft.extras.set([]);
+    this.draft.setValue(parameter.value);
     this.editorMode.set(supportsVisualEditor(parameter.value) ? 'visual' : 'json');
     this.jsonText.set(stringifyValue(parameter.value));
     this.resetFeedback();
@@ -499,6 +399,13 @@ export class CourseParametersEditorComponent {
       this.keepMode();
       return;
     }
+    if (!supportsVisualEditor(parsed.value)) {
+      this.notVisual.set(true);
+      this.showErrors.set(true);
+      this.keepMode();
+      return;
+    }
+    this.notVisual.set(false);
     this.draft.extras.set([]);
     this.draft.setValue(parsed.value);
     this.editorMode.set('visual');
@@ -511,6 +418,7 @@ export class CourseParametersEditorComponent {
     this.showErrors.set(true);
     this.validationErrors.set([]);
     this.requestError.set('');
+    this.notVisual.set(false);
 
     const value = this.valueToSave(parameter);
     if (value === undefined) return;
@@ -523,10 +431,12 @@ export class CourseParametersEditorComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
+          // A valid value is still saved in the course of the click; only the screen is left alone.
           if (result.valid) {
             this.persist(courseId, parameter, value);
             return;
           }
+          if (this.courseId() !== courseId) return;
           this.validationErrors.set(
             result.errors.length > 0
               ? result.errors
@@ -540,28 +450,39 @@ export class CourseParametersEditorComponent {
           this.busy.set(false);
         },
         error: () => {
-          this.requestError.set(this.i18n.t('admin.courseParameters.validation.unavailable'));
-          this.busy.set(false);
+          if (this.courseId() !== courseId) return;
+          this.fail(
+            'admin.courseParameters.saveErrorTitle',
+            'admin.courseParameters.validation.unavailable',
+          );
         },
       });
   }
 
   protected restore(parameter: CourseParameterView): void {
     if (this.busy()) return;
-    this.resetFeedback();
+    // Only the feedback of a previous save or restore: the open form keeps its own problems.
+    this.requestError.set('');
+    this.status.set('');
+    // The course of the click: the input may change while the port answers.
+    const courseId = this.courseId();
     this.busy.set(true);
     this.api
-      .restoreDefault(this.courseId(), parameter.key)
+      .restoreDefault(courseId, parameter.key)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: view => {
+          if (this.courseId() !== courseId) return;
           this.replace(view);
           this.status.set(this.i18n.t('admin.courseParameters.restored', { name: view.name }));
           this.busy.set(false);
         },
         error: () => {
-          this.requestError.set(this.i18n.t('admin.courseParameters.restoreError'));
-          this.busy.set(false);
+          if (this.courseId() !== courseId) return;
+          this.fail(
+            'admin.courseParameters.restoreErrorTitle',
+            'admin.courseParameters.restoreError',
+          );
         },
       });
   }
@@ -572,15 +493,16 @@ export class CourseParametersEditorComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: view => {
-          // Another course on screen keeps its own list.
-          if (this.courseId() === courseId) this.replace(view);
+          // Another course on screen keeps its own list, form and feedback.
+          if (this.courseId() !== courseId) return;
+          this.replace(view);
           this.editingKey.set(null);
           this.status.set(this.i18n.t('admin.courseParameters.saved', { name: view.name }));
           this.busy.set(false);
         },
         error: () => {
-          this.requestError.set(this.i18n.t('admin.courseParameters.saveError'));
-          this.busy.set(false);
+          if (this.courseId() !== courseId) return;
+          this.fail('admin.courseParameters.saveErrorTitle', 'admin.courseParameters.saveError');
         },
       });
   }
@@ -609,11 +531,23 @@ export class CourseParametersEditorComponent {
     this.modeSwitch()?.value.set(this.editorMode());
   }
 
+  /** A state value that starts over with each course. */
+  private perCourse<T>(initial: T): WritableSignal<T> {
+    return linkedSignal<string, T>({ source: this.courseId, computation: () => initial });
+  }
+
+  private fail(titleKey: string, messageKey: string): void {
+    this.requestErrorTitle.set(titleKey);
+    this.requestError.set(this.i18n.t(messageKey));
+    this.busy.set(false);
+  }
+
   private resetFeedback(): void {
     this.showErrors.set(false);
     this.validationErrors.set([]);
     this.requestError.set('');
     this.status.set('');
+    this.notVisual.set(false);
   }
 
   private isOutdated(parameter: CourseParameterView): boolean {

@@ -4857,7 +4857,8 @@
         "label": "Value as JSON",
         "hint": "It is saved exactly as written; its structure must match the current value.",
         "syntax": "The JSON is not valid: {{ detail }}",
-        "type": "The type of the value does not match the current value."
+        "type": "The type of the value does not match the current value.",
+        "notVisual": "This JSON has values the visual controls cannot draw. Keep editing it as JSON."
       },
       "validation": {
         "title": "The value is not valid",
@@ -4870,6 +4871,7 @@
       "saveErrorTitle": "The change could not be saved",
       "saveError": "The value was not saved. Try again.",
       "restoreError": "The system value could not be restored. Try again.",
+      "restoreErrorTitle": "The value could not be restored",
       "saved": "The value of {{ name }} was saved.",
       "restored": "{{ name }} went back to the system value."
     }
