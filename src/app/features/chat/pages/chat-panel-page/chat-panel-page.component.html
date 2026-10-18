@@ -51,7 +51,7 @@
       @if (directConversationId(); as conversationId) {
         <app-direct-conversation-page [conversationId]="conversationId" />
       } @else if (courseRoomId(); as courseId) {
-        <app-course-channel-page [courseId]="courseId" />
+        <app-course-channel-page [courseId]="courseId" [focusMessageId]="courseRoomMessageId()" />
       }
     </div>
   }

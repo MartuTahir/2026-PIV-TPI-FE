@@ -40,7 +40,7 @@ describe('CohortSubmodulePageComponent', () => {
 
   it('renders default title and contextual description when no inputs provided', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Módulo de la Cohorte');
+    expect(compiled.textContent).toContain('Módulo del curso');
     expect(compiled.textContent).toContain('Paradigmas de Programación');
     expect(compiled.textContent).toContain('Volver a General');
   });

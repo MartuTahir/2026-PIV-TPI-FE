@@ -198,7 +198,7 @@ describe('ChallengeCreatePageComponent', () => {
       const helpNames = [...root.querySelectorAll('app-field-help button')].map(button =>
         button.getAttribute('aria-label'),
       );
-      expect(helpNames.length).toBe(24);
+      expect(helpNames.length).toBe(23);
       expect(helpNames.every(name => name?.startsWith('Ayuda sobre: '))).toBe(true);
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
@@ -288,7 +288,6 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('[data-form-view="basic"]')).not.toBeNull();
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
-    expect(component.mandatory()).toBe(true);
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('70');
   });
@@ -446,17 +445,14 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.settingsContext()).toEqual({
       retries: 2,
       approvalThreshold: 70,
-      mandatory: true,
     });
 
     component.retries.set('0');
-    component.mandatory.set(false);
     component.approvalThreshold.set('');
 
     expect(component.settingsContext()).toEqual({
       retries: 0,
       approvalThreshold: null,
-      mandatory: false,
     });
   });
 
@@ -590,7 +586,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(names).toContain('Ayuda sobre: Dificultad');
     expect(names).toContain('Ayuda sobre: Reintentos permitidos');
     expect(names).toContain('Ayuda sobre: Puntaje de aprobación');
-    expect(names).toContain('Ayuda sobre: Desafío obligatorio');
+    expect(names).not.toContain('Ayuda sobre: Desafío obligatorio');
   });
 
   it('opens theoretical authoring for a theoretical challenge', () => {
@@ -758,7 +754,6 @@ describe('ChallengeCreatePageComponent', () => {
     component.description.set('Resolver ejercicios básicos');
     component.type.set('PRACTICAL');
     component.difficulty.set('MEDIUM');
-    component.mandatory.set(true);
     component.retries.set('2');
     component.approvalThreshold.set('70');
     component.deadlineDate.set(FUTURE_DATE);
@@ -771,7 +766,6 @@ describe('ChallengeCreatePageComponent', () => {
       description: 'Resolver ejercicios básicos',
       type: 'PRACTICAL',
       difficulty: 'MEDIUM',
-      mandatory: true,
       retries: 2,
       approvalThreshold: 70,
       // Without a chosen time the deadline closes at the end of that day.
@@ -845,37 +839,32 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  describe('required deadline', () => {
+  describe('optional deadline', () => {
     it('keeps Crear operable while required fields are missing and guides what to complete', () => {
       expect(createButton()?.disabled).toBe(false);
       expect(blockedNote()).toBe(
-        'Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.',
+        'Para crear el desafío, completá el título y corregí los campos marcados.',
       );
       // Before a submit attempt the note guides the action; the fields show no error.
       expect(component.deadlineError()).toBe('');
 
+      // The deadline no longer gates creation (G09-HU39): the title is enough.
       component.title.set('Algoritmos');
       fixture.detectChanges();
-      expect(createButton()?.disabled).toBe(false);
-
-      component.deadlineDate.set(FUTURE_DATE);
-      fixture.detectChanges();
+      expect(component.deadlineDate()).toBe('');
       expect(component.isFormValid()).toBe(true);
       expect(createButton()?.disabled).toBe(false);
       expect(blockedNote()).toBeUndefined();
     });
 
-    it('reports a missing deadline on submit and focuses it without calling the engine', async () => {
+    it('clears the due date on the wire when the professor leaves it blank', async () => {
       component.title.set('Algoritmos');
+      expect(component.deadlineDate()).toBe('');
       component.onSubmit();
       await fixture.whenStable();
 
-      expect(component.deadlineError()).toBe('Indicá la fecha límite de entrega del desafío.');
-      const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
-        'input[type="date"][aria-invalid="true"]',
-      );
-      expect(document.activeElement).toBe(dateInput);
-      expect(serviceStub.callCount).toBe(0);
+      expect(serviceStub.callCount).toBe(1);
+      expect(serviceStub.lastPayload?.dueDate).toBeNull();
     });
 
     it('refuses a deadline that already passed as soon as it is entered', () => {

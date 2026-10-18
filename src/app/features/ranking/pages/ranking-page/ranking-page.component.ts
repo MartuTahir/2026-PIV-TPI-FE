@@ -28,6 +28,8 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericContentCard,
+  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericPagination,
@@ -35,6 +37,7 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -170,12 +173,15 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericContentCard,
+    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericPagination,
     GenericProgress,
     GenericSelect,
     GenericSkeleton,
+    GenericTitle,
     OverlayFocusDirective,
     RankingDetailComponent,
     TPipe,
@@ -519,6 +525,18 @@ export class RankingPageComponent {
 
   protected openDetail(line: Line): void {
     this.selected.set(line.row);
+  }
+
+  /**
+   * The course card is a real link (`href`); a plain click navigates inside the app, while
+   * Ctrl/Cmd/Shift or the middle button keep the browser's default and open a new tab.
+   */
+  protected openCourse(event: MouseEvent, courseId: string): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    void this.router.navigate(['/ranking', courseId]);
   }
 
   protected retry(): void {

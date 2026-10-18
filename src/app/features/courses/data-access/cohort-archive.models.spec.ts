@@ -16,7 +16,7 @@ function failure(status: number, error: unknown = null): HttpErrorResponse {
 
 describe('cohort archive models', () => {
   const conflicts: readonly (readonly [string, string])[] = [
-    ['COHORT_NOT_ACTIVE', 'Solo se puede archivar una cohorte que esté activa.'],
+    ['COHORT_NOT_ACTIVE', 'Solo se puede archivar un curso que esté activo.'],
     ['PENDING_ENROLLMENTS', 'Hay solicitudes de matrícula pendientes'],
     ['MISSING_FINAL_ACADEMIC_STATUS', 'Hay alumnos sin situación académica final'],
     ['PENDING_BLOCKING_QUIZZES', 'no entregaron un cuestionario marcado como bloqueante'],
@@ -35,23 +35,23 @@ describe('cohort archive models', () => {
 
   it('falls back to a generic message for an unknown 409 code', () => {
     expect(archiveErrorMessage(failure(409, { code: 'SOMETHING_ELSE' }))).toBe(
-      'La cohorte todavía no cumple los requisitos para archivarse.',
+      'El curso todavía no cumple los requisitos para archivarse.',
     );
     expect(archiveErrorMessage(failure(409))).toBe(
-      'La cohorte todavía no cumple los requisitos para archivarse.',
+      'El curso todavía no cumple los requisitos para archivarse.',
     );
   });
 
   it('explains permission, missing cohort and Motor outages', () => {
     expect(archiveErrorMessage(failure(403, { code: 'FORBIDDEN' }))).toBe(
-      'No tenés permiso para archivar esta cohorte.',
+      'No tenés permiso para archivar este curso.',
     );
-    expect(archiveErrorMessage(failure(404))).toBe('La cohorte no existe o fue dada de baja.');
+    expect(archiveErrorMessage(failure(404))).toBe('El curso no existe o fue dado de baja.');
     expect(archiveErrorMessage(failure(503, { code: 'SERVICE_UNAVAILABLE' }))).toContain(
       'El Motor de Desafíos no está disponible',
     );
     expect(archiveErrorMessage(failure(0))).toBe(
-      'No se pudo archivar la cohorte. Intentá nuevamente en unos minutos.',
+      'No se pudo archivar el curso. Intentá nuevamente en unos minutos.',
     );
   });
 

@@ -103,8 +103,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado del curso: Activa');
-      expect(es.t(component.statusInfo().label)).toBe('Activa');
+      expect(badge.attributes['aria-label']).toBe('Estado del curso: Activo');
+      expect(es.t(component.statusInfo().label)).toBe('Activo');
       expect(component.statusInfo().icon).toBe('check');
       expect(component.statusInfo().tone).toBe('green');
     });
@@ -125,8 +125,8 @@ describe('CohortCardComponent', () => {
       fixture.detectChanges();
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
-      expect(badge.attributes['aria-label']).toBe('Estado del curso: Archivada');
-      expect(es.t(component.statusInfo().label)).toBe('Archivada');
+      expect(badge.attributes['aria-label']).toBe('Estado del curso: Archivado');
+      expect(es.t(component.statusInfo().label)).toBe('Archivado');
       expect(component.statusInfo().icon).toBe('folder');
       expect(component.statusInfo().tone).toBe('neutral');
     });
@@ -137,7 +137,7 @@ describe('CohortCardComponent', () => {
 
       const badgeContent = compiled.querySelector('.badge-content');
       expect(badgeContent?.querySelector('generic-icon')).toBeTruthy();
-      expect(badgeContent?.querySelector('.badge-text')?.textContent).toContain('Activa');
+      expect(badgeContent?.querySelector('.badge-text')?.textContent).toContain('Activo');
     });
   });
 

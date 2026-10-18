@@ -5,6 +5,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { CohortTeachingStaff } from './cohort-tutors.util';
 import { CourseCohortPageResponse } from './course-cohort.models';
 import { CourseCohortProfessorItem } from './professor-assignment.models';
 import { CoursesService } from './courses.service';
@@ -273,14 +275,14 @@ describe('CoursesService', () => {
 
   it('omits the search param when the query is blank and encodes the cohort id', () => {
     service.getCohortRosterResource(
-      () => 'archivos/cohorte',
+      () => 'archivos/curso',
       () => '   ',
       () => 0,
       () => 10,
     );
 
     expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/archivos%2Fcohorte/students?page=0&size=10',
+      '/course/course-cohorts/archivos%2Fcurso/students?page=0&size=10',
     );
   });
 
@@ -309,7 +311,7 @@ describe('CoursesService', () => {
 
   it('rejects the export when the cohort id is missing without requesting', () => {
     service.exportCohortRosterCsv('').subscribe({
-      error: (error: Error) => expect(error.message).toBe('Falta el identificador de la cohorte.'),
+      error: (error: Error) => expect(error.message).toBe('Falta el identificador del curso.'),
     });
 
     expect(httpService.getEndpoint).toBe('');
@@ -331,6 +333,114 @@ describe('CoursesService', () => {
     service.getCohortById('cohort-99').subscribe(c => (result = c));
 
     expect(result).toEqual(mockDetail);
+  });
+
+  describe('teaching staff', () => {
+    const professorsUrl = (cohortId: string, role: string): string =>
+      '/course/course-cohorts/' + cohortId + '/participants?role=' + role + '&size=50';
+    const page = (content: unknown[]): Observable<unknown> =>
+      of({ content, page: 0, size: 50, totalElements: content.length, totalPages: 1 });
+    const professor = (userId: string, fullName: string, extra: object = {}): unknown => ({
+      id: 'part-' + userId,
+      userId,
+      fullName,
+      email: userId + '@frc.utn.edu.ar',
+      role: 'PROFESSOR',
+      status: 'ACTIVE',
+      ...extra,
+    });
+    const savedCohort: CourseCohortDetail = {
+      id: 'cohort-7',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Algoritmos',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+      settings: { professors: [{ id: 'prof-1', name: 'Prof. Original', role: 'Profesor' }] },
+    };
+
+    it('splits the titular and read-only professors into active and withdrawn', () => {
+      httpService.getResponses.set(
+        professorsUrl('cohort-7', 'PROFESSOR'),
+        page([
+          professor('prof-1', 'Prof. Original'),
+          professor('prof-4', 'Prof. Baja', { status: 'WITHDRAWN' }),
+        ]),
+      );
+      httpService.getResponses.set(
+        professorsUrl('cohort-7', 'PROFESSOR_READ_ONLY'),
+        page([professor('prof-2', 'Prof. Lectora', { role: 'PROFESSOR_READ_ONLY' })]),
+      );
+
+      let staff: CohortTeachingStaff | undefined;
+      service.getCohortTeachingStaff('cohort-7').subscribe(result => (staff = result));
+
+      expect(staff?.active.map(tutor => tutor.id)).toEqual(['prof-1', 'prof-2']);
+      expect(staff?.withdrawn.map(tutor => tutor.id)).toEqual(['prof-4']);
+      expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('lists the professors assigned after the creation next to the saved ones', () => {
+      httpService.getResponses.set('/course/course-cohorts/cohort-7', of(savedCohort));
+      httpService.getResponses.set(
+        professorsUrl('cohort-7', 'PROFESSOR'),
+        page([professor('prof-1', 'Prof. Original'), professor('prof-2', 'Prof. Nueva')]),
+      );
+
+      let result: CourseCohortDetail | undefined;
+      service.getCohortById('cohort-7').subscribe(cohort => (result = cohort));
+
+      const professors = result?.settings?.['professors'] as { id: string; name: string }[];
+      expect(professors.map(tutor => tutor.name)).toEqual(['Prof. Original', 'Prof. Nueva']);
+    });
+
+    it('keeps the saved professors when the staff cannot be read', () => {
+      httpService.getResponses.set('/course/course-cohorts/cohort-7', of(savedCohort));
+      httpService.getResponses.set(
+        professorsUrl('cohort-7', 'PROFESSOR'),
+        throwError(() => new Error('403')),
+      );
+      httpService.getResponses.set(
+        professorsUrl('cohort-7', 'PROFESSOR_READ_ONLY'),
+        throwError(() => new Error('403')),
+      );
+
+      let result: CourseCohortDetail | undefined;
+      service.getCohortById('cohort-7').subscribe(cohort => (result = cohort));
+
+      expect(result).toEqual(savedCohort);
+    });
+
+    it('fills the professors from the staff when the settings have none', () => {
+      httpService.getResponses.set(
+        '/course/course-cohorts/cohort-7',
+        of({ ...savedCohort, settings: undefined }),
+      );
+      httpService.getResponses.set(
+        professorsUrl('cohort-7', 'PROFESSOR'),
+        page([professor('prof-2', 'Prof. Nueva')]),
+      );
+
+      let result: CourseCohortDetail | undefined;
+      service.getCohortById('cohort-7').subscribe(cohort => (result = cohort));
+
+      expect(result?.settings?.['professors']).toEqual([
+        { id: 'prof-2', name: 'Prof. Nueva', email: 'prof-2@frc.utn.edu.ar', role: 'PROFESSOR' },
+      ]);
+    });
+
+    it('drops a saved professor who was withdrawn', () => {
+      httpService.getResponses.set('/course/course-cohorts/cohort-7', of(savedCohort));
+      httpService.getResponses.set(
+        professorsUrl('cohort-7', 'PROFESSOR'),
+        page([professor('prof-1', 'Prof. Original', { status: 'WITHDRAWN' })]),
+      );
+
+      let result: CourseCohortDetail | undefined;
+      service.getCohortById('cohort-7').subscribe(cohort => (result = cohort));
+
+      expect(result?.settings?.['professors']).toEqual([]);
+    });
   });
 
   it('falls back to /course-cohorts/me when getCohortById returns 404', () => {
@@ -535,7 +645,7 @@ describe('CoursesService', () => {
 
   it('rejects the report export when the cohort id is missing', () => {
     service.exportInvitationReportCsv('').subscribe({
-      error: (error: Error) => expect(error.message).toBe('Falta el identificador de la cohorte.'),
+      error: (error: Error) => expect(error.message).toBe('Falta el identificador del curso.'),
     });
 
     expect(httpService.getEndpoint).toBe('');
