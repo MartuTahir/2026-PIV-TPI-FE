@@ -1,9 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import en from '../../../../assets/i18n/en.json';
-import { I18nPort } from '../../i18n';
-import { FakeI18nPort, provideSpanishI18n } from '../../i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../i18n/i18n-testing';
 import { EconomyNavComponent } from './economy-nav.component';
 
 describe('EconomyNavComponent', () => {
@@ -59,11 +57,10 @@ describe('EconomyNavComponent', () => {
   it('names the nav and its sections in the language the student picked', () => {
     expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Secciones de Economía');
 
-    const english = new FakeI18nPort(flatten(en));
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [EconomyNavComponent],
-      providers: [provideRouter([]), { provide: I18nPort, useValue: english }],
+      providers: [provideRouter([]), provideEnglishI18n()],
     });
     fixture = TestBed.createComponent(EconomyNavComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -78,12 +75,3 @@ describe('EconomyNavComponent', () => {
     ]);
   });
 });
-
-/** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.nav.wallet`. */
-function flatten(node: unknown, prefix = ''): Record<string, string> {
-  if (typeof node !== 'object' || node === null) return { [prefix]: String(node) };
-  return Object.entries(node).reduce<Record<string, string>>(
-    (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
-    {},
-  );
-}

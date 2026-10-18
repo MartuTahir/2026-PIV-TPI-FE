@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { GenericBreadcrumb } from '@2026-p4-fe/ui';
 import type { GenericBreadcrumbItem } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../i18n';
+import { I18nPort, TPipe } from '../../i18n';
 
 /**
  * Trail of every Economía screen: Inicio › Economía › section › course.
@@ -12,11 +12,13 @@ import { I18nPort } from '../../i18n';
  */
 @Component({
   selector: 'app-economy-breadcrumb',
-  imports: [GenericBreadcrumb],
+  imports: [GenericBreadcrumb, TPipe],
   template: `
     <generic-breadcrumb
       [items]="items()"
       [showHome]="true"
+      [homeLabel]="'accounting.nav.home' | t"
+      [navLabel]="'accounting.nav.breadcrumb' | t"
       (homeClick)="go('/dashboard')"
       (itemClick)="go($event.href)"
     />

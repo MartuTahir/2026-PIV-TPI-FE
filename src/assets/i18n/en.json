@@ -6187,6 +6187,8 @@
   "accounting": {
     "nav": {
       "label": "Economy sections",
+      "home": "Home",
+      "breadcrumb": "Economy breadcrumb",
       "wallet": "Wallet",
       "market": "Market",
       "inventory": "Inventory"

@@ -6187,6 +6187,8 @@
   "accounting": {
     "nav": {
       "label": "Secciones de Economía",
+      "home": "Inicio",
+      "breadcrumb": "Ruta de Economía",
       "wallet": "Billetera",
       "market": "Mercado",
       "inventory": "Inventario"
