@@ -36,6 +36,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
+  Difficulty,
   IconKey,
   LivesPolicy,
   NewActivity,
@@ -91,6 +92,7 @@ interface Editing {
   available?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  difficulty?: Difficulty;
 }
 
 /**
@@ -294,6 +296,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [initialAvailable]="e.available ?? true"
           [initialIconKey]="e.iconKey"
           [initialContentId]="e.contentId"
+          [initialDifficulty]="e.difficulty"
           [materials]="store.materialChoicesOf(e.sectionId)"
           [challengePool]="challengePoolStore.catalog()"
           [isNew]="e.isNew"
@@ -1001,6 +1004,7 @@ export class RoadmapSectionNodesComponent {
       available: node.available,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      difficulty: node.difficulty,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }

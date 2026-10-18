@@ -6463,7 +6463,10 @@
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "required": "El desafío del Motor es obligatorio.",
-    "blocked": "Elegí un desafío del Motor para continuar."
+    "blocked": "Elegí un desafío del Motor para continuar.",
+    "toggle": "Desplegar lista de desafíos",
+    "emptyFilter": "No se encontraron desafíos que coincidan con la búsqueda",
+    "clear": "Borrar la búsqueda"
   },
   "dashboard": {
     "greeting": "¡Bienvenido!",
@@ -10736,7 +10739,22 @@
     "noMaterial": "Sin material",
     "materialMissing": "Material no disponible en Materias",
     "materialHintFiles": "Archivos de la sección de esta unidad en Materias.",
-    "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos."
+    "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
+    "sections": {
+      "general": "Información general",
+      "theoryContent": "Contenido teórico",
+      "challengeSelection": "Selección de desafío",
+      "challengeParams": "Dificultad y XP",
+      "appearanceLives": "Apariencia y vidas",
+      "rules": "Reglas de desbloqueo"
+    },
+    "difficulty": "Dificultad del desafío",
+    "difficulties": {
+      "BASIC": "Básica",
+      "MEDIUM": "Media",
+      "ADVANCED": "Avanzada"
+    },
+    "difficultyXp": "Al superarlo da {{ xp }} XP."
   },
   "courseEditor": {
     "backToCourse": "← Volver a la materia",

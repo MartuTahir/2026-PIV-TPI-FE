@@ -6463,7 +6463,10 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue."
+    "blocked": "Pick an Engine challenge to continue.",
+    "toggle": "Toggle challenges list",
+    "emptyFilter": "No challenges found matching the search",
+    "clear": "Clear the search"
   },
   "dashboard": {
     "greeting": "Welcome!",
@@ -10736,7 +10739,22 @@
     "noMaterial": "No material",
     "materialMissing": "Material not available in Subjects",
     "materialHintFiles": "Files of the section of this unit in Subjects.",
-    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them."
+    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
+    "sections": {
+      "general": "General information",
+      "theoryContent": "Theoretical content",
+      "challengeSelection": "Challenge selection",
+      "challengeParams": "Difficulty and XP",
+      "appearanceLives": "Appearance and lives",
+      "rules": "Unlock rules"
+    },
+    "difficulty": "Challenge difficulty",
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Advanced"
+    },
+    "difficultyXp": "Passing it gives {{ xp }} XP."
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
