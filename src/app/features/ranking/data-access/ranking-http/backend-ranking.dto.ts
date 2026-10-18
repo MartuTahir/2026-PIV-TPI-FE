@@ -35,6 +35,7 @@ export interface BackendRankingRow {
 interface BackendDataState {
   dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
   generatedAt?: string;
+  availableGroups?: { id: string; name: string }[];
 }
 
 export interface BackendStudentRankingView extends BackendDataState {

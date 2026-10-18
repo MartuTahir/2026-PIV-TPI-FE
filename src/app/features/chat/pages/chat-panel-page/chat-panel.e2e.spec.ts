@@ -21,6 +21,7 @@ import type { CohortParticipant } from '../../../courses/data-access/cohort-grou
 import type { MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type {
+  ChannelMuteState,
   ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
@@ -28,6 +29,7 @@ import type {
   OpenConversationRequest,
 } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
+import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../data-access/chat-unread-polling.service';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
@@ -58,10 +60,11 @@ class DirectConversationPageStub {
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  template: '<p class="stub-course">{{ courseId() }}</p>',
+  template: '<p class="stub-course" [attr.data-message]="focusMessageId()">{{ courseId() }}</p>',
 })
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
+  readonly focusMessageId = input<string | null>(null);
 }
 
 class CoursesServiceStub {
@@ -87,6 +90,7 @@ class HttpGenericServiceStub {
 class ChatServiceStub {
   unread: ChatUnreadBreakdown = { total: 3, channels: [{ channelId: 'conv-1', count: 3 }] };
   readonly markReadCalls: string[] = [];
+  readonly muteCalls: { channelId: string; muted: boolean }[] = [];
   readonly openRequests: OpenConversationRequest[] = [];
 
   private readonly rows = signal<readonly Conversation[]>([
@@ -113,6 +117,15 @@ class ChatServiceStub {
     return of(this.unread);
   }
 
+  setRows(rows: readonly Conversation[]): void {
+    this.rows.set(rows);
+  }
+
+  setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
+    this.muteCalls.push({ channelId, muted });
+    return of({ channelId, muted });
+  }
+
   markRead(channelId: string): Observable<unknown> {
     this.markReadCalls.push(channelId);
     this.unread = { total: 0, channels: [] };
@@ -136,6 +149,7 @@ function conversation(
   id: string,
   courseId: string | null,
   memberIds: readonly string[],
+  muted = false,
 ): Conversation {
   return {
     id,
@@ -145,6 +159,7 @@ function conversation(
     canWrite: true,
     archive: ARCHIVE,
     memberIds,
+    muted,
   };
 }
 
@@ -239,6 +254,19 @@ describe('Chat panel (student, end to end)', () => {
     expect(element.querySelector('.stub-direct')?.textContent).toContain('conv-1');
     expect(chat.markReadCalls).toEqual(['conv-1']);
     expect(polling.total()).toBe(0);
+  });
+
+  it('names a silenced conversation in the list and follows a change without reloading', async () => {
+    chat.setRows([conversation('conv-1', 'c-1', ['me', 'ana'], true)]);
+    await openAndLoad();
+
+    expect(rows()[0].textContent).toContain('Silenciado');
+
+    TestBed.inject(ChatMuteService).setMuted('conv-1', false).subscribe();
+    await settle();
+
+    expect(chat.muteCalls).toEqual([{ channelId: 'conv-1', muted: false }]);
+    expect(rows()[0].textContent).not.toContain('Silenciado');
   });
 
   it('goes back to the list from the conversation', async () => {

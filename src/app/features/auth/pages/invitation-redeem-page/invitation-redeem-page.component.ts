@@ -41,11 +41,7 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
   imports: [AuthShell, GenericButton, GenericInput, InvitationEnrollmentStatusComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-shell
-      [title]="'invitation.redeem.title' | t"
-      [subtitle]="subtitle()"
-      [maxWidth]="480"
-    >
+    <app-auth-shell [title]="'invitation.redeem.title' | t" [subtitle]="subtitle()">
       @if (phase() === 'form') {
         <div class="field">
           <generic-input

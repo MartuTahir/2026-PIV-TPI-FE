@@ -28,6 +28,8 @@ import {
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { PresenceStatus } from '../../data-access/presence.models';
+import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
@@ -43,10 +45,12 @@ const DIRECT_ROW: PanelRow = {
   key: 'direct:1',
   target: { kind: 'direct', conversationId: '1' },
   title: 'Ana Pérez',
+  peerId: 'u-ana',
   isGroup: false,
   isProfessor: false,
   memberCount: null,
   unread: 0,
+  muted: false,
 };
 
 const ANA: PanelSearchResult = {
@@ -74,10 +78,23 @@ class DirectConversationPageStub {
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  template: '<p class="stub-course">{{ courseId() }}</p>',
+  template: '<p class="stub-course" [attr.data-message]="focusMessageId()">{{ courseId() }}</p>',
 })
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
+  readonly focusMessageId = input<string | null>(null);
+}
+
+/** Presence the page reads, with no HTTP behind it. */
+class PresenceServiceStub {
+  readonly presenceState = signal<ReadonlyMap<string, PresenceStatus>>(new Map());
+  readonly presence = this.presenceState.asReadonly();
+  readonly watchUsers = vi.fn();
+  readonly watchChannel = vi.fn();
+
+  statusOf(userId: string | null | undefined): PresenceStatus {
+    return (userId ? this.presenceState().get(userId) : undefined) ?? 'UNKNOWN';
+  }
 }
 
 class ChatPanelDataServiceStub {
@@ -125,6 +142,7 @@ describe('ChatPanelPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         { provide: ChatPanelDataService, useClass: ChatPanelDataServiceStub },
+        { provide: PresenceService, useClass: PresenceServiceStub },
         { provide: ToastService, useValue: toast },
       ],
     })
@@ -608,6 +626,7 @@ describe('ChatPanelPageComponent', () => {
         pendingModerationKept: false,
       },
       memberIds: [],
+      muted: false,
     });
 
     it('waits for the data before resolving the target', async () => {
@@ -645,6 +664,19 @@ describe('ChatPanelPageComponent', () => {
       expect(state.courseId()).toBe(DIRECT_ID);
       expect(state.tab()).toBe('group');
       expect(state.target()).toEqual({ kind: 'course', courseId: DIRECT_ID });
+    });
+
+    it('opens the course room on the message a mention points at (HU3/16)', async () => {
+      const messageId = '9a1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d';
+      data.courses.set([...COURSES, { id: DIRECT_ID, name: 'Química', unread: 0 }]);
+      data.status.set('ready');
+      state.openFromUrl(`/chat/courses/${DIRECT_ID}?message=${messageId}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const room = (fixture.nativeElement as HTMLElement).querySelector('.stub-course');
+      expect(room?.getAttribute('data-message')).toBe(messageId);
     });
 
     it('reloads once when the direct conversation is not known yet, then gives up', async () => {
@@ -690,5 +722,57 @@ describe('ChatPanelPageComponent', () => {
     expect(toast.error).toHaveBeenCalledWith('No se pudo abrir la conversación.');
     expect(state.target()).toBeNull();
     expect(state.view()).toBe('list');
+  });
+
+  // ── Presence wiring (HU3/18 T07) ───────────────────────────────────────────
+
+  describe('presence', () => {
+    let presence: PresenceServiceStub;
+
+    beforeEach(() => {
+      presence = TestBed.inject(PresenceService) as unknown as PresenceServiceStub;
+    });
+
+    async function openListWith(entries: readonly [string, PresenceStatus][]): Promise<void> {
+      presence.presenceState.set(new Map(entries));
+      data.courses.set(COURSES);
+      data.status.set('ready');
+      state.open();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('asks for the counterparts of the listed rows in one batch', async () => {
+      await openListWith([]);
+
+      expect(presence.watchUsers).toHaveBeenCalledWith('chat-panel', ['u-ana']);
+    });
+
+    it('stops asking for presence once the panel is closed', async () => {
+      await openListWith([]);
+      presence.watchUsers.mockClear();
+
+      state.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(presence.watchUsers).toHaveBeenCalledWith('chat-panel', []);
+    });
+
+    it('shows the dot of an online person in the list', async () => {
+      await openListWith([['u-ana', 'ONLINE']]);
+
+      expect(element.querySelector('app-presence-dot .presence-online')).not.toBeNull();
+      expect(element.textContent).toContain('En línea');
+    });
+
+    it('shows no indicator when the presence of that person is UNKNOWN', async () => {
+      await openListWith([['u-ana', 'UNKNOWN']]);
+
+      expect(element.querySelector('app-presence-dot .presence')).toBeNull();
+      expect(element.textContent).not.toContain('Desconectado');
+    });
   });
 });

@@ -23,10 +23,13 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { PresenceStatus } from '../../data-access/presence.models';
 import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
+import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 /**
  * Presentational view of a direct student-teacher conversation (HU3/4 T07/T08).
@@ -45,12 +48,21 @@ import {
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatMuteToggleComponent,
+    PresenceDotComponent,
     TPipe,
   ],
   template: `
     <section class="conversation">
       <header class="conversation__header">
         <h2 class="conversation__title">{{ title() }}</h2>
+        <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
+        <app-chat-mute-toggle
+          class="conversation__mute"
+          [muted]="muted()"
+          [busy]="muteBusy()"
+          (mutedChange)="mutedChange.emit($event)"
+        />
       </header>
 
       @if (isLoading()) {
@@ -134,12 +146,23 @@ import {
 
     .conversation__header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
     }
 
+    /* The mute control sits at the end of the header, after the peer name. */
+    .conversation__mute {
+      margin-inline-start: auto;
+    }
+
+    /* The presence state sits next to the title, and inside the chat panel this
+       header is narrow: let the name wrap (even an unbroken one) instead of
+       pushing the state out of the row. */
     .conversation__title {
       margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .conversation__feed {
@@ -197,6 +220,12 @@ export class DirectConversationViewComponent {
   protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
 
   readonly title = input('Chat');
+  /**
+   * Presence of the person on the other side (HU3/18 T07). `UNKNOWN` — the
+   * default — renders no indicator, because it means the presence could not be
+   * determined and not that the person is away.
+   */
+  readonly peerPresence = input<PresenceStatus>('UNKNOWN');
   readonly messages = input.required<readonly CourseChannelMessage[]>();
   readonly institutional = input(false);
   readonly readOnly = input(false);
@@ -204,10 +233,16 @@ export class DirectConversationViewComponent {
   readonly isLoading = input(false);
   readonly loadError = input<string | null>(null);
   readonly sendError = input<string | null>(null);
+  /** Whether the person silenced this conversation (HU3/17). */
+  readonly muted = input(false);
+  /** True while a mute change is in flight. */
+  readonly muteBusy = input(false);
 
   readonly send = output<string>();
   readonly appeal = output<CourseChannelMessage>();
   readonly retry = output<void>();
+  /** Mute state the person asked for. */
+  readonly mutedChange = output<boolean>();
 
   readonly draft = signal('');
 

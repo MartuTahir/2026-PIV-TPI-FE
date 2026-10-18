@@ -120,8 +120,8 @@ interface NavTab {
     }
 
     .nav-link.active {
-      color: var(--tpi-secondary);
-      border-bottom-color: var(--tpi-secondary);
+      color: var(--tpi-primary);
+      border-bottom-color: var(--tpi-primary);
       font-weight: 600;
     }
 

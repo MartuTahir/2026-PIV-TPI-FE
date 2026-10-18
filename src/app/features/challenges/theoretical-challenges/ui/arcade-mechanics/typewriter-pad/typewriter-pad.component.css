@@ -21,6 +21,9 @@
   max-width: 100%;
   overflow: hidden;
 
+  /* The host that lays the pad out sets the scale: the letters are 10 px on the art's own size. */
+  zoom: var(--tw-zoom, 1);
+
   --paper: #f3ead2;
   --ps: #d6c8a4;
   --metal: #b8bec8;

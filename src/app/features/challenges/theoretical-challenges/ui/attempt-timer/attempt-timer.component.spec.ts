@@ -72,6 +72,18 @@ describe('AttemptTimerComponent', () => {
     expect(element.textContent).toContain('8:00');
   });
 
+  it('a timer created later with the arrival time of the view does not start over (HU102)', () => {
+    // The view arrived now, with 10 minutes left; the timer appears 3 minutes later (mode change).
+    const receivedAt = now.getTime();
+    vi.setSystemTime(now.getTime() + 3 * 60_000);
+    fixture.componentRef.setInput('serverTime', now.toISOString());
+    fixture.componentRef.setInput('receivedAt', receivedAt);
+    fixture.componentRef.setInput('closesAt', minutesFromNow(10));
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('7:00');
+  });
+
   it('turns amber at 5 minutes and red at 1, announcing each moment', () => {
     fixture.componentRef.setInput('closesAt', minutesFromNow(6));
     fixture.detectChanges();

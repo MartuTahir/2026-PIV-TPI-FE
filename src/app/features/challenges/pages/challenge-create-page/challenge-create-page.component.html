@@ -6,7 +6,10 @@
       (itemClick)="$event.id === 'catalog' && requestCancel()"
     />
     <div class="title-block">
-      <generic-title [level]="1">{{ pageTitleKey() | t }}</generic-title>
+      <div class="title-row">
+        <generic-title [level]="1">{{ pageTitleKey() | t }}</generic-title>
+        <app-help-hint [topic]="help.challengeForm" />
+      </div>
       <p class="page-subtitle">
         {{
           (isReadOnly()
@@ -31,7 +34,7 @@
       </generic-empty-state>
     } @else {
       <div class="loading-state" role="status">
-        <generic-spinner [label]="'teacherCatalog.loading' | t" />
+        <generic-skeleton variant="card" />
       </div>
     }
   }
@@ -56,9 +59,12 @@
       </generic-callout>
     }
     <section class="form-section" data-form-view="basic" aria-labelledby="challenge-basic-title">
-      <generic-title [level]="2" id="challenge-basic-title">
-        {{ 'challengeForm.basicInformation' | t }}
-      </generic-title>
+      <div class="title-row">
+        <generic-title [level]="2" id="challenge-basic-title">
+          {{ 'challengeForm.basicInformation' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.basicInformation" />
+      </div>
       <div class="intro-grid">
         <generic-input
           [label]="'challengeForm.fields.title' | t"
@@ -164,7 +170,6 @@
             [type]="isReadOnly() && !deadlineDate() ? 'text' : 'date'"
             [label]="'challengeForm.fields.deadlineDate' | t"
             [hint]="isReadOnly() ? '' : ('challengeForm.fields.deadlineDateHint' | t)"
-            [required]="!isReadOnly()"
             [value]="
               isReadOnly() && !deadlineDate() ? ('challengeForm.fields.noDate' | t) : deadlineDate()
             "
@@ -182,18 +187,6 @@
             (valueChange)="deadlineTime.set($event)"
             [disabled]="fieldsDisabled() || !deadlineDate()"
           />
-        </div>
-        <div class="mandatory-check-cell">
-          <div class="field-with-help">
-            <generic-checkbox
-              [label]="'challengeForm.fields.mandatory' | t"
-              [description]="'challengeForm.fields.mandatoryHint' | t"
-              [checked]="mandatory()"
-              (checkedChange)="mandatory.set($event)"
-              [disabled]="fieldsDisabled()"
-            />
-            <app-field-help class="field-help-slot" field="mandatory" />
-          </div>
         </div>
         @if (!isReadOnly()) {
           <div class="advanced-toggle-block">
@@ -226,9 +219,12 @@
         [attr.aria-label]="'challengeForm.advancedSettings.sectionsTitle' | t"
       >
         <div class="advanced-header">
-          <generic-title [level]="2">
-            {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
-          </generic-title>
+          <div class="title-row">
+            <generic-title [level]="2">
+              {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
+            </generic-title>
+            <app-help-hint [topic]="help.advancedSettings" />
+          </div>
           <generic-button
             variant="link"
             size="sm"

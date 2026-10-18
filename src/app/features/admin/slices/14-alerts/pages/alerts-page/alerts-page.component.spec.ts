@@ -68,6 +68,7 @@ class AlertsServiceStub {
   deleteThreshold = (): Observable<void> => of(undefined);
   evaluateThresholds = (): Observable<Alert[]> => of([]);
   resolveAlert = (): Observable<Alert> => of({} as Alert);
+  notifyAlert = (): Observable<Alert> => of({} as Alert);
 }
 
 describe('AlertsPageComponent', () => {
@@ -276,5 +277,99 @@ describe('AlertsPageComponent', () => {
     expect(aside?.getAttribute('aria-label')).toBeNull();
     const sidePanel = (fixture.nativeElement as HTMLElement).querySelector('app-side-panel');
     expect(sidePanel?.getAttribute('aria-label')).toBe('Nuevo umbral de alerta');
+  });
+
+  it('opens notification modal when openNotifyModal is called', () => {
+    // GIVEN
+    const targetAlert: Alert = {
+      id: 'al-test',
+      thresholdId: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: 'CURS-1',
+      currentValue: 50,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-15T12:00:00Z',
+      resolvedAt: null,
+      details: null,
+    };
+
+    // WHEN
+    component.openNotifyModal(targetAlert);
+
+    // THEN
+    expect(component.isNotifyModalOpen()).toBe(true);
+    expect(component.alertToNotify()).toEqual(targetAlert);
+  });
+
+  it('closes notification modal and clears selected alert on closeNotifyModal', () => {
+    // GIVEN
+    component.isNotifyModalOpen.set(true);
+    component.alertToNotify.set({ id: 'al-test' } as Alert);
+
+    // WHEN
+    component.closeNotifyModal();
+
+    // THEN
+    expect(component.isNotifyModalOpen()).toBe(false);
+    expect(component.alertToNotify()).toBeNull();
+  });
+
+  it('confirms notification successfully, closes modal and shows success message', () => {
+    // GIVEN
+    const service = TestBed.inject(AlertsService);
+    const spy = vi.spyOn(service, 'notifyAlert').mockReturnValue(
+      of({
+        id: 'al-test',
+        notifiedAt: '2026-10-17T15:00:00Z',
+      } as Alert),
+    );
+    const targetAlert: Alert = {
+      id: 'al-test',
+      thresholdId: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: 'CURS-1',
+      currentValue: 50,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-15T12:00:00Z',
+      resolvedAt: null,
+      details: null,
+    };
+    component.openNotifyModal(targetAlert);
+
+    // WHEN
+    component.confirmNotification({ studentIds: ['stu-1'], reason: 'Recordatorio' });
+
+    // THEN
+    expect(spy).toHaveBeenCalledWith('al-test', { studentIds: ['stu-1'], reason: 'Recordatorio' });
+    expect(component.isNotifying()).toBe(false);
+    expect(component.isNotifyModalOpen()).toBe(false);
+    expect(component.feedbackSuccess()).toBe('Notificación enviada a los alumnos afectados.');
+  });
+
+  it('handles notification failure, shows error feedback and keeps modal accessible', () => {
+    // GIVEN
+    const service = TestBed.inject(AlertsService);
+    vi.spyOn(service, 'notifyAlert').mockReturnValue(throwError(() => new Error('Server error')));
+    const targetAlert: Alert = {
+      id: 'al-test',
+      thresholdId: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: 'CURS-1',
+      currentValue: 50,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-15T12:00:00Z',
+      resolvedAt: null,
+      details: null,
+    };
+    component.openNotifyModal(targetAlert);
+
+    // WHEN
+    component.confirmNotification({ reason: 'Aviso urgente' });
+
+    // THEN
+    expect(component.isNotifying()).toBe(false);
+    expect(component.feedbackError()).toBe(
+      'Error al enviar la notificación a los alumnos afectados.',
+    );
   });
 });

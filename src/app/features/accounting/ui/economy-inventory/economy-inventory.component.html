@@ -9,7 +9,10 @@
           [label]="backpackLabel()"
         />
         <div>
-          <h2 class="title">{{ backpackLabel() }}</h2>
+          <div class="title-row">
+            <h2 class="title">{{ backpackLabel() }}</h2>
+            <app-help-hint [topic]="help.items" />
+          </div>
           <p class="meta">{{ equippedLabel() }}</p>
           <span class="slot-meter" aria-hidden="true">
             @for (n of [0, 1, 2, 3, 4, 5, 6, 7, 8]; track n) {

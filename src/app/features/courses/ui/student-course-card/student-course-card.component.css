@@ -124,10 +124,7 @@
   font-size: var(--fs-ui);
   line-height: 1.45;
   color: var(--tpi-text-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .tile-period {
@@ -156,21 +153,19 @@
   display: block;
 }
 
+/* Two even rows: Adventure Mode + ranking, then Enter + Chat; the right column shares one width. */
 .tile-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
   gap: 0.5rem;
   margin-top: auto;
 }
 
-.tile-foot .action-roadmap {
-  margin-right: auto;
-}
-
 .tile-foot generic-button,
-.row-action generic-button {
+.tile-foot a[genericButton],
+.row-action generic-button,
+.row-action a[genericButton] {
   min-width: 0;
 }
 
@@ -240,6 +235,7 @@ app-course-team-chips {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
   min-width: 0;
 }

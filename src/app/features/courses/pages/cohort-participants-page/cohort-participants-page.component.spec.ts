@@ -392,13 +392,18 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('renders page header and subtitle', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain(
-      'Participantes de la Cohorte',
-    );
+    expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
   });
 
   it('resolves effective cohort ID from route/facade', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
+  });
+
+  it('saves the exported roster as participantes-curso-<id>.csv', () => {
+    component.exportCsv();
+
+    expect(coursesService.exportCalled).toBe(true);
+    expect(savedBlobs.map(saved => saved.filename)).toEqual(['participantes-curso-cohort-100.csv']);
   });
 
   it('displays students and professors from participants endpoint', () => {
@@ -543,7 +548,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(emptyState).not.toBeNull();
     const element = emptyState.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No hay participantes');
-    expect(element.textContent).toContain('No hay participantes registrados en esta cohorte.');
+    expect(element.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
   it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
@@ -715,7 +720,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(emptyState).not.toBeNull();
     const emptyEl = emptyState.nativeElement as HTMLElement;
     expect(emptyEl.textContent).toContain('No hay participantes');
-    expect(emptyEl.textContent).toContain('No hay participantes registrados en esta cohorte.');
+    expect(emptyEl.textContent).toContain('No hay participantes registrados en este curso.');
   });
 
   it('reevaluates effectiveCohortId when cohortId input or facade resolves asynchronously', () => {
@@ -926,6 +931,49 @@ describe('CohortParticipantsPageComponent', () => {
         selected: true,
       });
       expect(component.combinedParticipants()[0].groups).toEqual([]);
+    });
+
+    it('sorts participants by column when onSortChange is invoked', () => {
+      participantsService.mockData.set({
+        content: [
+          {
+            id: 'p-1',
+            userId: 'u-1',
+            firstName: 'Zulma',
+            lastName: 'Lopez',
+            email: 'zulma@utn.edu.ar',
+            role: 'STUDENT',
+            status: 'ACTIVE',
+          },
+          {
+            id: 'p-2',
+            userId: 'u-2',
+            firstName: 'Ana',
+            lastName: 'Acosta',
+            email: 'ana@utn.edu.ar',
+            role: 'PROFESSOR',
+            status: 'ACTIVE',
+          },
+        ],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 2,
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
+
+      component.onSortChange({ key: 'name', dir: 'asc' });
+      expect(component.filteredParticipants()[0].firstName).toBe('Ana');
+
+      component.onSortChange({ key: 'name', dir: 'desc' });
+      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
+
+      component.onSortChange({ key: 'email', dir: 'asc' });
+      expect(component.filteredParticipants()[0].email).toBe('ana@utn.edu.ar');
     });
   });
 });

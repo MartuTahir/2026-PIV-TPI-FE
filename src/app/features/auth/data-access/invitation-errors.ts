@@ -1,9 +1,11 @@
-import { ApiError, ERROR_MESSAGES } from '../../../core/models/problem-details.model';
+import { ApiError, hasAgreedMessage } from '../../../core/models/problem-details.model';
 
-/** User-facing message for a failed invitation request, with a per-screen fallback. */
+/**
+ * User-facing message for a failed invitation request, with a per-screen fallback. The agreed
+ * message comes already translated in the `ApiError` the interceptor builds.
+ */
 export function invitationErrorMessage(error: unknown, fallback: string): string {
-  const slug = error instanceof ApiError ? error.slug : null;
-  return (slug ? ERROR_MESSAGES[slug] : undefined) ?? fallback;
+  return error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback;
 }
 
 /** Errors that leave the invitation unusable, so its form must close. */

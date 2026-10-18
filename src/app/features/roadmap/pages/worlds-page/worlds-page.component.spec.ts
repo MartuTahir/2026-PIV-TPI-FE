@@ -2,7 +2,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import type { WritableSignal } from '@angular/core';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { NEVER, type Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 
@@ -24,11 +25,15 @@ interface WorldsInternals {
   hoverPos: WritableSignal<{ x: number; y: number }>;
   complete(sectionId: string): boolean;
   lockMessage(sectionId: string): string | null;
+  docking: WritableSignal<boolean>;
+  enter(): void;
 }
 
 /** Callbacks the page hands to the 3D engine on `init`. */
 interface EngineCallbacks {
   onSelect(id: string): void;
+  onDock(id: string): void;
+  onDeselect(): void;
 }
 
 describe('WorldsComponent (island map)', () => {
@@ -41,14 +46,18 @@ describe('WorldsComponent (island map)', () => {
     updateSections: vi.fn(),
     resize: vi.fn(),
     destroy: vi.fn(),
+    setAtmosphere: vi.fn(),
+    resetCameraZoom: vi.fn(),
   };
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.clearAllMocks();
   });
   afterEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     vi.restoreAllMocks();
   });
 
@@ -203,6 +212,98 @@ describe('WorldsComponent (island map)', () => {
     expect(text(fixture)).toContain('ENTRAR A LA ISLA');
   });
 
+  describe('closing the unit card', () => {
+    async function withCardOpen(): Promise<{
+      fixture: ComponentFixture<WorldsPageComponent>;
+      comp: WorldsInternals;
+      callbacks: EngineCallbacks;
+      name: string;
+    }> {
+      const fixture = await create();
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+      const open = comp.store.sections()[0];
+      callbacks.onSelect(open.id);
+      fixture.detectChanges();
+      expect(text(fixture)).toContain('ENTRAR A LA ISLA');
+      return { fixture, comp, callbacks, name: open.name };
+    }
+
+    it('a click anywhere but an island closes it', async () => {
+      const { fixture, callbacks } = await withCardOpen();
+      callbacks.onDeselect();
+      fixture.detectChanges();
+      expect(text(fixture)).not.toContain('ENTRAR A LA ISLA');
+    });
+
+    it('Escape closes it too', async () => {
+      const { fixture } = await withCardOpen();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(text(fixture)).not.toContain('ENTRAR A LA ISLA');
+    });
+
+    it('never while the boat docks to open the unit', async () => {
+      const { fixture, comp, callbacks } = await withCardOpen();
+      comp.docking.set(true);
+      callbacks.onDeselect();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-island-dock-card'),
+      ).not.toBeNull();
+    });
+  });
+
+  describe('where the boat waits when coming back from a unit', () => {
+    it('starts at the island it was docked at, not at the first one', async () => {
+      let farAway = '';
+      const fixture = await create({
+        beforeCreate: () => {
+          farAway = 'u2';
+          TestBed.inject(ArchipelagoDockService).remember(COURSE_SEED_ID, farAway);
+        },
+      });
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      expect(comp.store.sections().map(u => u.id)).toContain(farAway);
+      expect(mock3d.init.mock.calls[0][3]).toBe(farAway);
+      // Its card opens too, so the student sees where the boat waits
+      expect(text(fixture)).toContain(comp.store.sections().find(u => u.id === farAway)!.name);
+    });
+
+    it('starts at the first island in a course it never sailed', async () => {
+      const fixture = await create();
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      expect(mock3d.init.mock.calls[0][3]).toBe(comp.store.sections()[0].id);
+    });
+
+    it('falls back to the first island when the remembered one is gone', async () => {
+      const fixture = await create({
+        beforeCreate: () =>
+          TestBed.inject(ArchipelagoDockService).remember(COURSE_SEED_ID, 'deleted-unit'),
+      });
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      expect(mock3d.init.mock.calls[0][3]).toBe(comp.store.sections()[0].id);
+    });
+
+    it('remembers the island it docks at and the unit it enters', async () => {
+      const fixture = await create();
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+      const docks = TestBed.inject(ArchipelagoDockService);
+      // Entering navigates to the unit: no routes here, so the navigation is only recorded
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const [open, other] = comp.store.sections();
+
+      callbacks.onDock(other.id);
+      expect(docks.lastOf(COURSE_SEED_ID)).toBe(other.id);
+
+      callbacks.onSelect(open.id);
+      comp.enter();
+      expect(docks.lastOf(COURSE_SEED_ID)).toBe(open.id);
+    });
+  });
+
   describe('before the archipelago is there', () => {
     /** Roadmap adapter whose read of the course answers with `answer`. */
     function portAnswering(answer: Observable<never>): new () => InMemoryRoadmapAdapter {
@@ -323,5 +424,37 @@ describe('WorldsComponent (island map)', () => {
     comp.store.markContentRead(chestId);
     TestBed.tick();
     expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows switching atmosphere lighting presets from the 3D diorama overlay', async () => {
+    const fixture = await create();
+    TestBed.tick();
+    const sunsetBtn = fixture.debugElement
+      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Ocaso'));
+    expect(sunsetBtn).toBeTruthy();
+    (sunsetBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
+    fixture.detectChanges();
+    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('sunset');
+
+    const nightBtn = fixture.debugElement
+      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Noche'));
+    expect(nightBtn).toBeTruthy();
+    (nightBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
+    fixture.detectChanges();
+    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('night');
+  });
+
+  it('allows resetting camera zoom from the diorama overlay', async () => {
+    const fixture = await create();
+    TestBed.tick();
+    const zoomBtn = fixture.debugElement
+      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('100%'));
+    expect(zoomBtn).toBeTruthy();
+    (zoomBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
+    fixture.detectChanges();
+    expect(mock3d.resetCameraZoom).toHaveBeenCalledTimes(1);
   });
 });

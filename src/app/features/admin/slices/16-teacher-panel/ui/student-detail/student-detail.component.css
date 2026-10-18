@@ -113,3 +113,9 @@ dd {
   white-space: nowrap;
   border: 0;
 }
+
+.detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}

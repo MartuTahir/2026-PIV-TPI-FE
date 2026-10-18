@@ -24,7 +24,6 @@ import {
   CatalogManageService,
   mapApiError,
 } from '../../data-access/catalog-manage.service';
-import { togglePayload } from '../../data-access/catalog-manage-update';
 import {
   isCourseClosedError,
   isMarketForbidden,
@@ -33,7 +32,6 @@ import {
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
-  CourseCatalogManageOffer,
 } from '../../data-access/catalog-manage.models';
 
 /**
@@ -115,7 +113,8 @@ import {
             [templates]="templates.value() ?? []"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
-            (activeChosen)="setPublishActive($event)"
+            [cohortEndDate]="cohortEndDate()"
+            [cohortName]="courseName()"
             (formSubmit)="onSubmit($event)"
             (cancelled)="goBack()"
           />
@@ -148,6 +147,7 @@ export class PublishOfferPageComponent {
   readonly canMutate = this.context.canMutate(() => this.courseId());
 
   readonly courseName = this.context.courseName(() => this.courseId());
+  readonly cohortEndDate = this.context.courseEndDate(() => this.courseId());
 
   /** The cohort lookup failed: without it nobody knows what may be changed here. */
   readonly contextFailed = this.context.courseFailed(() => this.courseId());
@@ -208,19 +208,12 @@ export class PublishOfferPageComponent {
     });
   }
 
-  /** Whether the offer should go live; the form reports it right before it submits. */
-  setPublishActive(active: boolean): void {
-    this.publishActive = active;
-  }
-
   goBack(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId()]);
   }
 
   /** Last request payload, kept so the error callout can retry it. */
   private lastPayload: CatalogOfferPublishRequest | undefined;
-
-  private publishActive = true;
 
   onSubmit(payload: CatalogOfferPublishRequest | CatalogOfferUpdateRequest): void {
     if (this.isSubmitting() || !this.canMutate()) {
@@ -242,34 +235,6 @@ export class PublishOfferPageComponent {
     return name ? this.i18n.t('marketplace.manage.inCohort', { name }) : '';
   }
 
-  /**
-   * Two-step publish for an offer the professor wants saved but not live: the publish API
-   * has no `active` field and creates every offer active, so it is paused right after.
-   * Simplify to a single request once the backend accepts `active` on publish.
-   * The offer exists whatever the pause answers, so the page always goes back to the catalog:
-   * staying on the form would invite publishing a duplicate.
-   */
-  private pause(offer: CourseCatalogManageOffer): void {
-    const { customName } = offer;
-    this.manageService.update(this.courseId(), offer.id, togglePayload(offer, false)).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.toast.success(
-          this.i18n.t('marketplace.manage.savedUnpublished', {
-            name: customName,
-            cohort: this.inCohort(),
-          }),
-        );
-        this.goBack();
-      },
-      error: () => {
-        this.isSubmitting.set(false);
-        this.toast.error(this.i18n.t('marketplace.manage.pauseFailed', { name: customName }));
-        this.goBack();
-      },
-    });
-  }
-
   private sendPublish(payload: CatalogOfferPublishRequest): void {
     this.isSubmitting.set(true);
     this.errorDetail.set(undefined);
@@ -277,18 +242,19 @@ export class PublishOfferPageComponent {
 
     this.manageService.publish(this.courseId(), payload).subscribe({
       next: offer => {
-        if (this.publishActive) {
-          this.isSubmitting.set(false);
-          this.toast.success(
-            this.i18n.t('marketplace.manage.published', {
+        this.isSubmitting.set(false);
+        this.toast.success(
+          this.i18n.t(
+            payload.active === false
+              ? 'marketplace.manage.savedUnpublished'
+              : 'marketplace.manage.published',
+            {
               name: offer.customName,
               cohort: this.inCohort(),
-            }),
-          );
-          this.goBack();
-        } else {
-          this.pause(offer);
-        }
+            },
+          ),
+        );
+        this.goBack();
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {
