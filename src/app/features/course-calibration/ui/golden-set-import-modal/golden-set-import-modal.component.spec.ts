@@ -1,7 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
+
+import { GenericModal } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGoldenSetImportsService } from '../../data-access/course-calibration-api';
@@ -96,6 +99,50 @@ describe('GoldenSetImportModalComponent', () => {
 
     const [first, second] = imports.create.mock.calls.map(call => call[4] as string);
     expect(second).toBe(first);
+  });
+
+  it('goes on with the same batch after a lost commit answer instead of creating another', () => {
+    render();
+    imports.commit.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 504 })));
+    modal.useTemplate();
+    modal.check();
+
+    modal.importRows();
+    expect(modal.problem()).toBe('courses.calibration.import.failed');
+    modal.importRows();
+
+    expect(imports.create).toHaveBeenCalledTimes(1);
+    expect(imports.commit).toHaveBeenCalledTimes(2);
+    expect(imports.commit).toHaveBeenLastCalledWith('c1', 'b1');
+    expect(modal.open()).toBe(false);
+  });
+
+  it('takes a resumed batch that was already committed as imported', () => {
+    render();
+    const imported = vi.fn();
+    modal.imported.subscribe(imported);
+    imports.commit
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    modal.useTemplate();
+    modal.check();
+
+    modal.importRows();
+    imports.validate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    modal.importRows();
+
+    expect(imports.create).toHaveBeenCalledTimes(1);
+    expect(imported).toHaveBeenCalledWith(1);
+  });
+
+  it('cannot be closed while the batch is being imported', () => {
+    render();
+    modal.busy.set(true);
+    fixture.detectChanges();
+
+    const dialog = fixture.debugElement.query(By.directive(GenericModal))
+      .componentInstance as GenericModal;
+    expect(dialog.dismissable()).toBe(false);
   });
 
   it('refuses rows with problems or more cases than the draft can hold', () => {
