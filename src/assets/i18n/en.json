@@ -5313,6 +5313,14 @@
           "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
           "onnx-local": "Runs inside llm-service, no key. Installed by default."
         },
+        "presets": {
+          "groq": "Fast inference. OpenAI compatible.",
+          "openai": "OpenAI GPT and embeddings.",
+          "openrouter": "One access to many models.",
+          "deepseek": "DeepSeek models.",
+          "mistral": "Mistral models.",
+          "custom": "Ollama or another compatible server. You provide the base URL and key."
+        },
         "card": {
           "actions": "Actions",
           "active": "Active",
@@ -5561,7 +5569,6 @@
       },
       "runs": {
         "title": "Calibration runs",
-        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
         "started": "Calibration started. It is running with the evaluator candidate.",
@@ -5578,20 +5585,31 @@
         "showDetail": "See detail",
         "detailTitle": "Run detail",
         "dimensionsTitle": "Errors by dimension",
-        "emptyDimensions": "No errors by dimension.",
         "noDimensions": "The run has no errors by dimension.",
-        "otherFieldsTitle": "Other fields",
-        "emptyOtherFields": "No other fields.",
         "noState": "No state",
         "columns": {
           "state": "State",
           "mae": "MAE",
-          "date": "Date",
-          "id": "Id",
-          "dimension": "Dimension",
-          "error": "Error",
-          "field": "Field",
-          "value": "Value"
+          "date": "Date"
+        },
+        "lede": "Check whether the evaluator candidate grades like a person would: each run compares it with the reference grades of the institutional golden set.",
+        "help": {
+          "title": "How to read a run",
+          "summary": "A lower MAE is better",
+          "mae": "MAE: average difference between the model's grade and the reference grade. The lower, the better.",
+          "PASSED": "Approved: the model grades within the accepted margin and can be used as evaluator.",
+          "FAILED": "Failed: the model strays too far from the reference grades. Try another model.",
+          "ERROR": "Errored: the run could not finish (the reason is in the detail). It says nothing about the model.",
+          "RUNNING": "Running: the calibration is still executing.",
+          "QUEUED": "Queued: waiting for its turn to run."
+        },
+        "close": "Close",
+        "failureTitle": "Why it did not finish",
+        "facts": {
+          "mae": "MAE",
+          "maxError": "Largest single error",
+          "started": "Started",
+          "finished": "Finished"
         }
       }
     },

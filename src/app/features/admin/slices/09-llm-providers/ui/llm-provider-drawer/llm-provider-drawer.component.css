@@ -3,6 +3,17 @@
   gap: var(--space-4);
 }
 
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.vault-note {
+  margin: 0;
+}
+
 .field {
   display: grid;
   gap: var(--space-1);

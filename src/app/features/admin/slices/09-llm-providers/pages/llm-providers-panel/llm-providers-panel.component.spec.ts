@@ -278,15 +278,29 @@ describe('LlmProvidersPanelComponent', () => {
   });
 
   it('removingTheLastCardOfAPageGoesBackToThePreviousPage', () => {
-    const many = Array.from({ length: 13 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
     panel.page.set(1);
     expect(panel.visible().length).toBe(1);
 
-    cards.value.set(many.slice(0, 12));
+    cards.value.set(many.slice(0, 6));
 
     expect(panel.page()).toBe(0);
-    expect(panel.visible().length).toBe(12);
+    expect(panel.visible().length).toBe(6);
+  });
+
+  it('switchingTheViewKeepsTheFirstVisibleProviderOnScreen', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    render(GLOBAL_SCOPE, many);
+    panel.page.set(1);
+    expect(panel.visible()[0].id).toBe('g6');
+
+    panel.setMode('list');
+
+    expect(panel.visible()[0].id).toBe('g0');
+    expect(panel.visible().map(card => card.id)).toContain('g6');
+    panel.setMode('cards');
+    expect(panel.visible()[0].id).toBe('g0');
   });
 
   it('testingAProviderShowsTheResultOnItsCard', () => {
