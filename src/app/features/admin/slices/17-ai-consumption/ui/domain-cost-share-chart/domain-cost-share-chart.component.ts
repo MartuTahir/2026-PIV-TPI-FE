@@ -22,6 +22,8 @@ interface DomainShareItem extends GenericTableRow {
   readonly costUsd: string;
   readonly costFormatted: string;
   readonly percentNumber: number;
+  /** Unrounded share, so the donut total adds up to exactly 100 instead of 99.99… or 100.01. */
+  readonly percentExact: number;
   readonly percentFormatted: string;
 }
 
@@ -46,6 +48,7 @@ interface DomainShareItem extends GenericTableRow {
               type="donut"
               [caption]="'admin.aiConsumption.domainsRanking.shareChartCaption' | t"
               [data]="chartPoints()"
+              [valueFormat]="formatShare"
             />
           </div>
 
@@ -170,6 +173,7 @@ export class DomainCostShareChartComponent {
         costUsd: item.costUsd,
         costFormatted: formatUsd(item.costUsd, locale),
         percentNumber: Math.round(pct * 100) / 100,
+        percentExact: pct,
         percentFormatted: formatPercent(pct, locale),
       };
     });
@@ -184,7 +188,10 @@ export class DomainCostShareChartComponent {
       .filter(item => item.percentNumber > 0)
       .map(item => ({
         label: item.label,
-        value: item.percentNumber,
+        value: item.percentExact,
       }));
   });
+
+  protected readonly formatShare = (value: number): string =>
+    formatPercent(value, this.i18n.locale());
 }

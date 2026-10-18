@@ -57,6 +57,27 @@ describe('DomainCostShareChartComponent', () => {
     expect(text).toContain('40 %');
   });
 
+  it('shows the donut total as a formatted 100 % even when rounded shares would not add up', () => {
+    const domains: DomainConsumption['domain'][] = ['tutor', 'moderation', 'unattributed'];
+    const costs = ['3.0000', '3.0000', '1.0000'];
+    const thirds: DomainConsumption[] = domains.map((domain, index) => ({
+      domain,
+      calls: 10,
+      tokensIn: 100,
+      tokensOut: 50,
+      costUsd: costs[index],
+      avgCostPerCallUsd: '0.1000',
+      errors: 0,
+      errorRatePct: '0.00',
+    }));
+
+    fixture.componentRef.setInput('items', thirds);
+    fixture.detectChanges();
+
+    const total = (fixture.nativeElement as HTMLElement).querySelector('.tpi-chart-total');
+    expect(total?.textContent?.trim()).toBe('100 %');
+  });
+
   it('shows empty notice when all domain costs are zero', () => {
     const zeroItems: DomainConsumption[] = [
       {
