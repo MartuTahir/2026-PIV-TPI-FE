@@ -197,6 +197,23 @@ describe('nodeRuleCandidates', () => {
 
     expect(candidates.find(c => c.id === 'c')?.blocked).toBe(true);
   });
+
+  it('blocks a saved prerequisite that no longer comes before the node', () => {
+    // `d` was saved as a prerequisite of `c` and now sits below it: requiring it would look
+    // forward inside the unit.
+    const candidates = nodeRuleCandidates(sections, [edge('d', 'c')], 'c');
+
+    expect(candidates.find(c => c.id === 'd')?.blocked).toBe(true);
+  });
+
+  it('does not judge a saved prerequisite by the order of another unit', () => {
+    // `e` belongs to a later unit: this unit's order says nothing about it, so it stays selectable
+    // and can be removed.
+    const candidates = nodeRuleCandidates(sections, [edge('e', 'a')], 'a');
+
+    expect(candidates.map(c => c.id)).toEqual(['e']);
+    expect(candidates[0].blocked).toBe(false);
+  });
 });
 
 describe('unitRuleCandidates', () => {

@@ -21,6 +21,11 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
   return [];
 }
 
+/** Unit that owns the node, or undefined when no unit has it. */
+function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
+  return sections.find(section => section.activities.some(activity => activity.id === nodeId));
+}
+
 /** Something a rule can require: a node or a unit, with what to show under its name. */
 export interface RuleCandidate {
   readonly id: string;
@@ -32,26 +37,38 @@ export interface RuleCandidate {
 
 /**
  * What the rule of a node can require: the nodes above it in its unit, plus any prerequisite saved
- * before (so it can be removed). A node that would close a cycle comes blocked unless saved.
+ * before (so it can be removed). A node that would close a cycle comes blocked unless saved, and so
+ * does one that no longer comes before the node, since a rule can only look backwards.
  */
 export function nodeRuleCandidates(
   sections: Section[],
   connections: Connection[],
   nodeId: string,
 ): RuleCandidate[] {
-  const before = new Set(nodesBefore(sections, nodeId).map(node => node.id));
+  const beforeList = nodesBefore(sections, nodeId);
+  const before = new Set(beforeList.map(node => node.id));
   const saved = new Set(prerequisitesOf(connections, nodeId));
   const blocked = nodesThatWouldCloseCycle(connections, nodeId);
-  return sections.flatMap(section =>
-    section.activities
+  const editedUnitId = unitOfNode(sections, nodeId)?.id;
+  // `nodesBefore` is exactly what sits above the node, so its length is the node's own position.
+  const editedIndex = beforeList.length;
+  return sections.flatMap(section => {
+    // Only the node's own unit has an order to compare: a prerequisite saved in another unit keeps
+    // its own position there, so this one never judges it.
+    const sameUnit = section.id === editedUnitId;
+    return section.activities
       .filter(node => before.has(node.id) || saved.has(node.id))
-      .map(node => ({
-        id: node.id,
-        name: node.name,
-        detail: section.name,
-        blocked: blocked.has(node.id) && !saved.has(node.id),
-      })),
-  );
+      .map(node => {
+        const index = section.activities.findIndex(activity => activity.id === node.id);
+        const blockedOrder = sameUnit && index >= editedIndex;
+        return {
+          id: node.id,
+          name: node.name,
+          detail: section.name,
+          blocked: blockedOrder || (blocked.has(node.id) && !saved.has(node.id)),
+        };
+      });
+  });
 }
 
 /**
