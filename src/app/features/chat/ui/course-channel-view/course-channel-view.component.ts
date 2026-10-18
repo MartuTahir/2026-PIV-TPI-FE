@@ -24,7 +24,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { CourseChannelStatus } from '../../data-access/chat.models';
+import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
 import {
@@ -118,6 +118,7 @@ import { PresenceOnlineCountComponent } from '../presence-online-count/presence-
             [label]="'chat.courseChannel.inputLabel' | t"
             [placeholder]="'chat.courseChannel.placeholder' | t"
             [disabled]="readOnly() || sending()"
+            [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
@@ -306,8 +307,14 @@ export class CourseChannelViewComponent {
     }
   });
 
+  readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
+
   readonly canSend = computed(
-    () => Boolean(this.draft().trim()) && !this.readOnly() && !this.sending(),
+    () =>
+      Boolean(this.draft().trim()) &&
+      this.draft().length <= CHAT_MESSAGE_MAX_LENGTH &&
+      !this.readOnly() &&
+      !this.sending(),
   );
 
   /** Moves focus into the text field; used on load and by the accessible shortcut. */
@@ -317,7 +324,7 @@ export class CourseChannelViewComponent {
 
   submit(): void {
     const text = this.draft().trim();
-    if (!text || this.readOnly() || this.sending()) {
+    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }
     this.send.emit(text);

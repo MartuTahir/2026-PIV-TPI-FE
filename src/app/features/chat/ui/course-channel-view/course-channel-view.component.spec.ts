@@ -262,5 +262,18 @@ describe('CourseChannelViewComponent', () => {
         'Canal del curso',
       );
     });
+
+    it('binds maxlength of 2000 to the composer input', () => {
+      fixture.detectChanges();
+      const genericInput = (fixture.nativeElement as HTMLElement).querySelector('generic-input');
+      const nativeInput = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-input input',
+      );
+      const attr =
+        nativeInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('ng-reflect-maxlength');
+      expect(attr).toBe('2000');
+    });
   });
 });

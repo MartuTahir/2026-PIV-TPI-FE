@@ -4,6 +4,9 @@
  * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
 
+/** Maximum character length allowed for a chat message payload. */
+export const CHAT_MESSAGE_MAX_LENGTH = 2000;
+
 /**
  * Channel returned by `GET /api/notifications/chat/channels`.
  * The HTTP interceptor turns the snake_case wire into these camelCase fields.
