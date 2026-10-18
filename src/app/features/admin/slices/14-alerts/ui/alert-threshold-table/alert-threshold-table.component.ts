@@ -17,6 +17,9 @@ import {
 } from '../../data-access/alerts.models';
 import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
 
+/** Said of a course whose name nobody could read, instead of showing a piece of its id. */
+const UNNAMED_COURSE = 'Curso sin nombre';
+
 /** Actions of every row, in the three-dots menu; a constant so the menu is not rebuilt each pass. */
 const ROW_ACTIONS: GenericMenuItem[] = [
   { id: 'edit', label: 'Editar' },
@@ -43,6 +46,9 @@ const ROW_ACTIONS: GenericMenuItem[] = [
 export class AlertThresholdTableComponent {
   /** Configured alert thresholds list. */
   readonly thresholds = input<AlertThreshold[]>([]);
+
+  /** Names of the courses by id: a course is shown by its name, never by its id. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** Emitted when the user requests editing a threshold. */
   readonly edit = output<AlertThreshold>();
@@ -80,7 +86,9 @@ export class AlertThresholdTableComponent {
     this.thresholds().map((threshold, index) => ({
       index,
       name: this.getIndicatorLabel(threshold),
-      course: threshold.courseId ?? '',
+      course: threshold.courseId
+        ? (this.courseNames().get(threshold.courseId) ?? UNNAMED_COURSE)
+        : '',
       range: this.formatRange(threshold),
       enabled: threshold.enabled,
     })),

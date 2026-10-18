@@ -4493,6 +4493,18 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "courseCatalog": {
+      "unnamed": "Unnamed course",
+      "allPlatform": "Whole platform",
+      "allCourses": "All courses",
+      "platformOnly": "Platform only (global)",
+      "filterLabel": "Course",
+      "search": "Search course…",
+      "noResults": "No course matches",
+      "none": "No courses",
+      "noneHint": "There are no courses to pick yet.",
+      "required": "required"
+    },
     "legalTerms": {
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
@@ -4854,11 +4866,7 @@
         "studentsTab": "Students",
         "professorsTab": "Professors",
         "courseFilter": {
-          "label": "Course",
-          "placeholder": "Course id (UUID)",
-          "invalid": "Enter a valid course id (UUID).",
-          "clear": "Clear course",
-          "hint": "Leave it empty to see every course."
+          "label": "Course"
         },
         "emptyTitle": "No user consumption",
         "emptyDescription": "No user registered AI consumption with this view and these filters.",
@@ -5021,7 +5029,7 @@
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Golden set cases",
         "aiDomain": "{{ name }}",
-        "course": "Course {{ name }}",
+        "course": "{{ name }}",
         "userCreate": "New administrator",
         "userRole": "Change role"
       },
@@ -5058,19 +5066,12 @@
           "one": "1 thing needs your attention",
           "many": "{{ count }} things need your attention"
         },
-        "updatedAt": "Updated {{ time }}",
         "stale": {
           "title": "Not refreshed",
-          "body": "Some data could not be read again. Showing the data from {{ time }}; it retries in a minute.",
-          "bodyNoTime": "Some data could not be read again. Showing the latest data received; it retries in a minute."
+          "body": "Some data could not be read again. Showing the latest data received."
         },
         "course": {
-          "label": "Course",
-          "none": "No courses",
-          "noneHint": "There are no courses with alerts or surveys to pick yet.",
-          "search": "Search course…",
-          "noResults": "No course matches",
-          "option": "Course {{ name }}"
+          "label": "Course"
         },
         "stats": {
           "label": "Platform status",
@@ -5140,7 +5141,9 @@
         "changes": {
           "title": "Latest changes",
           "link": "View audit",
-          "empty": "No changes recorded yet."
+          "empty": "No changes recorded yet.",
+          "parameterChanged": "Parameter {{ key }} changed",
+          "parameterConfirmed": "Parameter {{ key }} confirmed"
         },
         "riskChart": {
           "title": "Course risk",
@@ -5148,8 +5151,8 @@
           "medium": "Medium",
           "low": "Low",
           "link": "View teacher panel",
-          "emptyTitle": "No courses with data",
-          "emptyDescription": "There are no courses with surveys or alerts to show yet."
+          "emptyTitle": "Pick a course",
+          "emptyDescription": "Pick a course above to see how at-risk its students are."
         },
         "csatChart": {
           "title": "Satisfaction by course",
@@ -5223,7 +5226,8 @@
           "emptyDescription": "There are no administrative actions for the chosen filters.",
           "copyTrace": "Copy trace",
           "copyTraceOf": "Copy trace {{ id }}",
-          "copied": "Copied"
+          "copied": "Copied",
+          "unnamedPerson": "Unnamed user"
         },
         "filters": {
           "label": "Audit filters",

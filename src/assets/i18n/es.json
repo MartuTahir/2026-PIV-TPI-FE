@@ -4493,6 +4493,18 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "courseCatalog": {
+      "unnamed": "Curso sin nombre",
+      "allPlatform": "Toda la plataforma",
+      "allCourses": "Todos los cursos",
+      "platformOnly": "Solo plataforma (global)",
+      "filterLabel": "Curso",
+      "search": "Buscar curso…",
+      "noResults": "Ningún curso coincide",
+      "none": "Sin cursos",
+      "noneHint": "Todavía no hay cursos para elegir.",
+      "required": "obligatorio"
+    },
     "legalTerms": {
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",
@@ -4854,11 +4866,7 @@
         "studentsTab": "Alumnos",
         "professorsTab": "Profesores",
         "courseFilter": {
-          "label": "Curso",
-          "placeholder": "Identificador del curso (UUID)",
-          "invalid": "Ingresá un identificador de curso válido (UUID).",
-          "clear": "Quitar curso",
-          "hint": "Dejalo vacío para ver todos los cursos."
+          "label": "Curso"
         },
         "emptyTitle": "No hay consumo de usuarios",
         "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
@@ -5021,7 +5029,7 @@
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
         "aiDomain": "{{ name }}",
-        "course": "Curso {{ name }}",
+        "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
         "userRole": "Cambiar rol"
       },
@@ -5058,19 +5066,12 @@
           "one": "1 cosa necesita tu atención",
           "many": "{{ count }} cosas necesitan tu atención"
         },
-        "updatedAt": "Actualizado {{ time }}",
         "stale": {
           "title": "Sin actualizar",
-          "body": "No se pudieron volver a leer algunos datos. Se muestran los de las {{ time }} y se reintenta en un minuto.",
-          "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
+          "body": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron."
         },
         "course": {
-          "label": "Curso",
-          "none": "Sin cursos",
-          "noneHint": "Todavía no hay cursos con alertas o encuestas para elegir.",
-          "search": "Buscar curso…",
-          "noResults": "Ningún curso coincide",
-          "option": "Curso {{ name }}"
+          "label": "Curso"
         },
         "stats": {
           "label": "Estado de la plataforma",
@@ -5140,7 +5141,9 @@
         "changes": {
           "title": "Últimos cambios",
           "link": "Ver auditoría",
-          "empty": "Todavía no hay cambios registrados."
+          "empty": "Todavía no hay cambios registrados.",
+          "parameterChanged": "Cambio de parámetro {{ key }}",
+          "parameterConfirmed": "Parámetro {{ key }} confirmado"
         },
         "riskChart": {
           "title": "Riesgo del curso",
@@ -5148,8 +5151,8 @@
           "medium": "Medio",
           "low": "Bajo",
           "link": "Ver panel docente",
-          "emptyTitle": "Sin cursos con datos",
-          "emptyDescription": "Todavía no hay cursos con encuestas ni alertas para mostrar."
+          "emptyTitle": "Elegí un curso",
+          "emptyDescription": "Elegí un curso arriba para ver el riesgo de sus alumnos."
         },
         "csatChart": {
           "title": "Satisfacción por curso",
@@ -5223,7 +5226,8 @@
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
           "copyTrace": "Copiar traza",
           "copyTraceOf": "Copiar traza {{ id }}",
-          "copied": "Copiado"
+          "copied": "Copiado",
+          "unnamedPerson": "Usuario sin nombre"
         },
         "filters": {
           "label": "Filtros de la auditoría",
