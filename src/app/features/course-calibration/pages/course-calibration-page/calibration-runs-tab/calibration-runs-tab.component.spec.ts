@@ -12,7 +12,10 @@ import {
 import {
   ActiveCalibration,
   GoldenSetVersion,
+  nextPollDelay,
   Page,
+  POLL_FAST_MS,
+  POLL_SLOW_MS,
   RubricVersion,
   StabilityGroup,
 } from '../../../data-access/calibration.models';
@@ -21,7 +24,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
 } from '../../../data-access/course-calibration-api';
-import { CalibrationRunsTabComponent, nextPollDelay } from './calibration-runs-tab.component';
+import { CalibrationRunsTabComponent } from './calibration-runs-tab.component';
 
 const COURSE = 'c1';
 
@@ -155,7 +158,7 @@ describe('CalibrationRunsTabComponent', () => {
 
     component.start();
 
-    expect(runs['start']).toHaveBeenCalledWith(COURSE, 'r-pub', 'g-ok');
+    expect(runs['start']).toHaveBeenCalledWith(COURSE, 'r-pub', 'g-ok', expect.any(String));
     expect(toast.success).toHaveBeenCalled();
     expect(groups.reload).toHaveBeenCalled();
   });
@@ -168,6 +171,35 @@ describe('CalibrationRunsTabComponent', () => {
 
     expect(component.startError()).toBe('courses.calibration.errors.modelNotSelected');
     expect(component.starting()).toBe(false);
+  });
+
+  it('aStartWhoseAnswerWasLostIsRetriedWithTheSameKeyAndShowsTheGroups', () => {
+    render();
+    runs['start'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 504 })));
+
+    component.start();
+    // The group may have been created anyway: the list is checked again.
+    expect(groups.reload).toHaveBeenCalledTimes(1);
+
+    component.start();
+    const [first, retry] = runs['start'].mock.calls.map(call => call[3] as string);
+    expect(retry).toBe(first);
+
+    component.start();
+    expect(runs['start'].mock.calls[2][3]).not.toBe(first);
+  });
+
+  it('aStartTheServerRejectedGetsANewKeyNextTime', () => {
+    render();
+    runs['start'].mockReturnValueOnce(
+      throwError(() => conflict('CALIBRATION_GOLDEN_SET_INCOMPLETE')),
+    );
+
+    component.start();
+    component.start();
+
+    const [first, second] = runs['start'].mock.calls.map(call => call[3] as string);
+    expect(second).not.toBe(first);
   });
 
   it('pollsWhileAGroupRunsAndStopsWhenItFinishes', () => {
@@ -188,6 +220,27 @@ describe('CalibrationRunsTabComponent', () => {
     expect(nextPollDelay(0)).toBe(3_000);
     expect(nextPollDelay(59_999)).toBe(3_000);
     expect(nextPollDelay(60_000)).toBe(10_000);
+  });
+
+  it('eachReloadDoesNotRestartTheClockSoPollingSlowsDownAfterAMinute', () => {
+    vi.useFakeTimers();
+    render({ groups: [group('g1', 'RUNNING')] });
+    groups.reload.mockImplementation(() => {
+      // Like httpResource: loading while the check runs, then the same running group.
+      groups.isLoading.set(true);
+      TestBed.tick();
+      groups.isLoading.set(false);
+      TestBed.tick();
+      return true;
+    });
+    TestBed.tick();
+
+    vi.advanceTimersByTime(61_000);
+    const fastChecks = groups.reload.mock.calls.length;
+    vi.advanceTimersByTime(POLL_FAST_MS);
+    expect(groups.reload).toHaveBeenCalledTimes(fastChecks);
+    vi.advanceTimersByTime(POLL_SLOW_MS);
+    expect(groups.reload).toHaveBeenCalledTimes(fastChecks + 1);
   });
 
   it('activatesInTwoStepsWithTheMigrableChallengesCheckedByDefault', () => {

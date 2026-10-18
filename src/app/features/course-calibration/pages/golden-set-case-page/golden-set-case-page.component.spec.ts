@@ -115,6 +115,40 @@ describe('GoldenSetCasePageComponent', () => {
     ]);
   });
 
+  it('an empty-message error follows its message when messages move or are removed', () => {
+    render('new', version('DRAFT', []));
+    page.setContent(0, 'Hola');
+    page.addMessage();
+    page.addMessage();
+    page.setContent(2, 'Chau');
+    page.save();
+    expect(page.errorOf('message.1')).toBe('courses.calibration.caseEditor.errors.emptyMessage');
+
+    page.moveMessage(1, -1);
+    expect(page.errorOf('message.0')).toBe('courses.calibration.caseEditor.errors.emptyMessage');
+    expect(page.errorOf('message.1')).toBe('');
+
+    page.removeMessage(1);
+    expect(page.errorOf('message.0')).toBe('courses.calibration.caseEditor.errors.emptyMessage');
+
+    page.removeMessage(0);
+    expect(page.errorOf('message.0')).toBe('');
+  });
+
+  it('going from a case to a new one starts from an empty form', () => {
+    render('case-1');
+    expect(page.messages()).toHaveLength(2);
+
+    fixture.componentRef.setInput('caseId', 'new');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(page.messages().map(item => item.content)).toEqual(['']);
+    expect(page.scoreOf('CLARITY')).toBe('');
+    expect(page.payload().metadata).toBeNull();
+    expect(page.payload().challengeContext).toBeNull();
+  });
+
   it('a new case is created, not updated', () => {
     render('new', version('DRAFT', []));
 

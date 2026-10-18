@@ -36,21 +36,13 @@ export interface CalibrationResource<T> {
 
 /**
  * @param ref the underlying resource
- * @param notFoundIsEmpty treat a 404 as "nothing there" instead of an error
  * @returns the same resource with a `value()` that is undefined while there is no value
  */
-function safe<T>(
-  ref: HttpResourceRef<T | undefined>,
-  notFoundIsEmpty = false,
-): CalibrationResource<T> {
-  const notFound = (): boolean => {
-    const failure = ref.error();
-    return notFoundIsEmpty && failure instanceof HttpErrorResponse && failure.status === 404;
-  };
+function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
   return {
     value: computed(() => (ref.hasValue() ? ref.value() : undefined)),
     isLoading: ref.isLoading,
-    error: computed(() => (notFound() ? undefined : ref.error())),
+    error: ref.error,
     reload: () => ref.reload(),
   };
 }
@@ -65,11 +57,45 @@ const WIRE = { context: skipCaseConversion() };
 export const coursePath = (courseId: string): string =>
   `/llm/courses/${encodeURIComponent(courseId)}`;
 
-/** A fresh idempotency key per user action, as the start endpoints require. */
-const idempotent = (): { headers: HttpHeaders; context: typeof WIRE.context } => ({
+/** The Idempotency-Key the start endpoints require: fresh unless a retry passes its own. */
+const idempotent = (
+  key: string = crypto.randomUUID(),
+): { headers: HttpHeaders; context: typeof WIRE.context } => ({
   ...WIRE,
-  headers: new HttpHeaders({ 'Idempotency-Key': crypto.randomUUID() }),
+  headers: new HttpHeaders({ 'Idempotency-Key': key }),
 });
+
+/**
+ * One Idempotency-Key per intent: after a lost answer (no response, 5xx, 408 or 429) the retry
+ * sends the same key, so the backend replays the first result instead of starting again. A
+ * success or any other answer ends the intent; a different body starts a new one.
+ */
+export class IdempotencyKeys {
+  private current: { intent: string; key: string } | null = null;
+
+  /** @param intent what the request does (e.g. its ids) @returns the key to send */
+  for(intent: string): string {
+    if (this.current?.intent !== intent) {
+      this.current = { intent, key: crypto.randomUUID() };
+    }
+    return this.current.key;
+  }
+
+  /** @param failure the request's failure, or nothing when it succeeded */
+  settle(failure?: unknown): void {
+    if (!failure || !mayRetry(failure)) {
+      this.current = null;
+    }
+  }
+}
+
+/** @returns whether the server may have done the work without the answer reaching the page */
+function mayRetry(failure: unknown): boolean {
+  if (!(failure instanceof HttpErrorResponse)) {
+    return true;
+  }
+  return failure.status === 0 || failure.status >= 500 || [408, 429].includes(failure.status);
+}
 
 /** Course rubrics: versions, the editable draft, publish and next version. */
 @Injectable({ providedIn: 'root' })
@@ -292,7 +318,7 @@ export class CourseCalibrationRunsService {
     );
   }
 
-  /** 404 means the course has no active calibration yet: not an error for the screen. */
+  /** A 404 error means the course has no active calibration yet: check it with `isNotFound`. */
   activeResource(courseId: () => string | undefined): CalibrationResource<ActiveCalibration> {
     return safe(
       this.http.resource<ActiveCalibration>(() => {
@@ -301,7 +327,6 @@ export class CourseCalibrationRunsService {
           ? { url: `${coursePath(id)}/active-calibration`, context: WIRE.context }
           : undefined;
       }),
-      true,
     );
   }
 
@@ -318,11 +343,12 @@ export class CourseCalibrationRunsService {
     courseId: string,
     rubricVersionId: string,
     goldenSetVersionId: string,
+    idempotencyKey?: string,
   ): Observable<CalibrationRun> {
     return this.http.post<CalibrationRun>(
       `${coursePath(courseId)}/calibrations`,
       { rubric_version_id: rubricVersionId, golden_set_version_id: goldenSetVersionId },
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 
@@ -422,11 +448,15 @@ export class ChallengeCalibrationService {
     );
   }
 
-  start(courseId: string, challengeId: string): Observable<CalibrationRun> {
+  start(
+    courseId: string,
+    challengeId: string,
+    idempotencyKey?: string,
+  ): Observable<CalibrationRun> {
     return this.http.post<CalibrationRun>(
       `${this.challengePath(courseId, challengeId)}/runs`,
       null,
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 

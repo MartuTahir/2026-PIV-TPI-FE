@@ -269,6 +269,30 @@ export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | n
 }
 
 /**
+ * @param failure a resource error or an HTTP failure
+ * @returns whether the server said "not found" (for the active calibration: "none yet")
+ */
+export function isNotFound(failure: unknown): boolean {
+  if (failure instanceof HttpErrorResponse) {
+    return failure.status === 404;
+  }
+  const cause = (failure as { cause?: unknown } | null | undefined)?.cause;
+  return cause instanceof HttpErrorResponse && cause.status === 404;
+}
+
+/** Poll every 3 s during the first minute of a run, then every 10 s. */
+export const POLL_FAST_MS = 3_000;
+export const POLL_SLOW_MS = 10_000;
+const POLL_FAST_WINDOW_MS = 60_000;
+
+/**
+ * @param elapsedMs time since the screen started following a run
+ * @returns the wait before the next check
+ */
+export const nextPollDelay = (elapsedMs: number): number =>
+  elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
+
+/**
  * @param run a finished run
  * @returns whether its numbers meet PAR-14 (final MAE ≤ 5 and no individual error above 10)
  */

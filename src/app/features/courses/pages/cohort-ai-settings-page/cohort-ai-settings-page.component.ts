@@ -54,7 +54,6 @@ export class CohortAiSettingsPageComponent {
     return id ? `/courses/${id}/settings` : '/courses';
   });
 
-  /** Removing a key in use: the functions are on this same page. */
   /** The course evaluator waits for the course calibration: open that page. */
   goToCalibration(): void {
     const id = this.facade.cohort()?.id;
@@ -63,6 +62,7 @@ export class CohortAiSettingsPageComponent {
     }
   }
 
+  /** Removing a key in use: the functions are on this same page. */
   focusFunctions(): void {
     this.focus('functions-title-course');
   }

@@ -54,7 +54,7 @@ type FieldErrors = Readonly<Record<string, string>>;
 const emptyAnchor = (): RubricAnchor => ({ behavior: '', reference_score: null, example: '' });
 
 /** Normalizes a dimension so every anchor level exists while editing. */
-function editable(dimension: RubricDimension): RubricDimension {
+function withAllAnchors(dimension: RubricDimension): RubricDimension {
   const anchors: RubricAnchors = dimension.anchors ?? { low: null, medium: null, high: null };
   return {
     ...dimension,
@@ -125,7 +125,9 @@ export class RubricEditorPageComponent {
     const loaded = this.rubric.value()?.dimensions ?? [];
     return DIMENSIONS.map(key => {
       const found = loaded.find(dimension => dimension.key === key);
-      return editable(found ?? { key, label: null, criterion: '', anchors: null, weight: null });
+      return withAllAnchors(
+        found ?? { key, label: null, criterion: '', anchors: null, weight: null },
+      );
     });
   });
   readonly revision = linkedSignal(() => this.rubric.value()?.revision ?? 0);

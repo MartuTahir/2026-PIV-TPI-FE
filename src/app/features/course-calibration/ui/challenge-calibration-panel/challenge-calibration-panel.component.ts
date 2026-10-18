@@ -1,5 +1,4 @@
 import { formatNumber } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -34,27 +33,18 @@ import {
   CalibrationRun,
   ChallengeOverlay,
   isFinalRun,
+  isNotFound,
   MAX_FINAL_MAE,
   MAX_INDIVIDUAL_ERROR,
   meetsPar14,
+  nextPollDelay,
 } from '../../data-access/calibration.models';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
+  IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
-
-/** Wait between run checks during the first minute, then after it. */
-export const RUN_POLL_FAST_MS = 3_000;
-export const RUN_POLL_SLOW_MS = 10_000;
-const RUN_POLL_FAST_WINDOW_MS = 60_000;
-
-/**
- * @param elapsedMs time since the run started being followed
- * @returns how long to wait before checking it again
- */
-export const nextRunPollDelay = (elapsedMs: number): number =>
-  elapsedMs < RUN_POLL_FAST_WINDOW_MS ? RUN_POLL_FAST_MS : RUN_POLL_SLOW_MS;
 
 /** Where the teacher is in "use an own calibration". */
 type OwnStep = 'idle' | 'golden-set' | 'ready' | 'running' | 'finished';
@@ -69,10 +59,6 @@ const EXPLAINED_CODES: Partial<Record<CalibrationErrorCode, string>> = {
   CALIBRATION_CHALLENGE_DRAFT_REQUIRED: 'draftRequired',
   CALIBRATION_VERSIONS_NOT_PUBLISHED: 'versionsNotPublished',
 };
-
-/** @returns whether the failure is the 404 that means "no active calibration yet" */
-const isNotFound = (failure: unknown): boolean =>
-  failure instanceof HttpErrorResponse && failure.status === 404;
 
 /**
  * The calibration of one challenge: its own, or the course's one it inherits (D-07 to D-11).
@@ -131,6 +117,8 @@ export class ChallengeCalibrationPanelComponent {
   /** A write answered that the course has no active calibration. */
   private readonly courseWithoutCalibration = signal(false);
   private followStartedAt = 0;
+  /** The run start keeps its Idempotency-Key while a retry may repeat it. */
+  private readonly startKeys = new IdempotencyKeys();
 
   /** The course's active calibration run; a 404 only means there is none yet. */
   readonly activeRunId = computed(() =>
@@ -207,7 +195,7 @@ export class ChallengeCalibrationPanelComponent {
       }
       const timer = setTimeout(
         () => untracked(() => this.refreshRun(run.id)),
-        nextRunPollDelay(Date.now() - this.followStartedAt),
+        nextPollDelay(Date.now() - this.followStartedAt),
       );
       onCleanup(() => clearTimeout(timer));
     });
@@ -250,7 +238,14 @@ export class ChallengeCalibrationPanelComponent {
 
   /** "Calibrar el desafío": one run, followed until it ends. */
   startRun(): void {
-    this.perform(this.challenges.start(this.courseId(), this.challengeId()), run => {
+    const key = this.startKeys.for(this.challengeId());
+    const request = this.challenges.start(this.courseId(), this.challengeId(), key).pipe(
+      tap({
+        next: () => this.startKeys.settle(),
+        error: (failure: unknown) => this.startKeys.settle(failure),
+      }),
+    );
+    this.perform(request, run => {
       this.followStartedAt = Date.now();
       this.run.set(run);
       this.step.set(isFinalRun(run.state) ? 'finished' : 'running');
@@ -326,12 +321,16 @@ export class ChallengeCalibrationPanelComponent {
     this.step.set('ready');
   }
 
+  /** A check answered after the run stopped being followed (inherit, activate) is dropped. */
   private refreshRun(runId: string): void {
     this.challenges
       .run(this.courseId(), runId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: run => {
+          if (this.run()?.id !== runId) {
+            return;
+          }
           this.run.set(run);
           if (isFinalRun(run.state)) {
             this.step.set('finished');
@@ -343,7 +342,12 @@ export class ChallengeCalibrationPanelComponent {
           }
         },
         // A failed check is retried on the next tick of the same run.
-        error: () => this.run.set({ ...this.run()! }),
+        error: () => {
+          const current = this.run();
+          if (current?.id === runId) {
+            this.run.set({ ...current });
+          }
+        },
       });
   }
 

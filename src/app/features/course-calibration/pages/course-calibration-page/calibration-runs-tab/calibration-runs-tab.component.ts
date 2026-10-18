@@ -1,5 +1,4 @@
 import { formatDate, formatNumber } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,9 +38,11 @@ import {
   calibrationErrorCode,
   CalibrationRun,
   isFinalRun,
+  isNotFound,
   MAX_FINAL_MAE,
   MAX_INDIVIDUAL_ERROR,
   MIN_CASES,
+  nextPollDelay,
   RunMetric,
   RunState,
   StabilityGroup,
@@ -52,20 +53,9 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
+  IdempotencyKeys,
 } from '../../../data-access/course-calibration-api';
 import { CalibrationTab } from '../course-calibration-page.component';
-
-/** Poll every 3 s during the first minute of a run, then every 10 s. */
-const POLL_FAST_MS = 3_000;
-const POLL_SLOW_MS = 10_000;
-const POLL_FAST_WINDOW_MS = 60_000;
-
-/**
- * @param elapsedMs time since the page started following a running group
- * @returns the wait before the next check
- */
-export const nextPollDelay = (elapsedMs: number): number =>
-  elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
 
 type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
 
@@ -243,12 +233,18 @@ export class CalibrationRunsTabComponent {
 
   /** When the page started following a running group, to slow the polling down. */
   private pollingSince = 0;
+  /** The start keeps its Idempotency-Key while a retry may repeat it. */
+  private readonly startKeys = new IdempotencyKeys();
 
   constructor() {
-    // Check again while a group runs: every 3 s for a minute, then every 10 s.
+    // Check again while a group runs: every 3 s for a minute, then every 10 s. A reload in
+    // progress only waits: the clock keeps counting from when the page started following.
     effect(onCleanup => {
-      if (!this.anyRunning() || this.groups.isLoading()) {
+      if (!this.anyRunning()) {
         this.pollingSince = 0;
+        return;
+      }
+      if (this.groups.isLoading()) {
         return;
       }
       if (this.pollingSince === 0) {
@@ -275,12 +271,14 @@ export class CalibrationRunsTabComponent {
     }
     this.starting.set(true);
     this.startError.set(null);
+    const key = this.startKeys.for(`${rubricId}|${goldenSetId}`);
     this.runs
-      .start(this.courseId(), rubricId, goldenSetId)
+      .start(this.courseId(), rubricId, goldenSetId, key)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.starting.set(false);
+          this.startKeys.settle();
           this.toast.success(
             this.i18n.t('courses.calibration.start.started'),
             this.i18n.t('courses.calibration.start.startedBody'),
@@ -289,12 +287,15 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           this.starting.set(false);
+          this.startKeys.settle(failure);
           const code = calibrationErrorCode(failure);
           this.startError.set(
             this.i18n.t(
               (code ? START_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
             ),
           );
+          // The group may exist even if the answer was lost: show it, and the start stays busy.
+          this.groups.reload();
         },
       });
   }
@@ -573,17 +574,10 @@ export class CalibrationRunsTabComponent {
   }
 }
 
-/** @param error a resource error @returns whether the server said "not found" */
-function isNotFound(error: unknown): boolean {
-  if (error instanceof HttpErrorResponse) {
-    return error.status === 404;
-  }
-  const cause = (error as { cause?: unknown } | null | undefined)?.cause;
-  return cause instanceof HttpErrorResponse && cause.status === 404;
-}
-
-/** @param id a UUID @returns its first block, enough to tell items apart on screen */
-/** The last block of a UUID: random in real ids and unique enough to tell rows apart. */
+/**
+ * @param id a UUID
+ * @returns its last block, random in real ids and enough to tell rows apart on screen
+ */
 function shortId(id: string): string {
   const blocks = id.split('-');
   return blocks[blocks.length - 1].slice(-8) || id;

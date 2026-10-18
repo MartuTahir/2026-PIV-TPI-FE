@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -13,18 +13,15 @@ import {
   GoldenSetVersion,
   GoverningCalibration,
   Page,
+  POLL_FAST_MS,
+  POLL_SLOW_MS,
 } from '../../data-access/calibration.models';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
 } from '../../data-access/course-calibration-api';
-import {
-  ChallengeCalibrationPanelComponent,
-  nextRunPollDelay,
-  RUN_POLL_FAST_MS,
-  RUN_POLL_SLOW_MS,
-} from './challenge-calibration-panel.component';
+import { ChallengeCalibrationPanelComponent } from './challenge-calibration-panel.component';
 
 interface FakeResource<T> {
   value: WritableSignal<T | undefined>;
@@ -195,7 +192,7 @@ describe('ChallengeCalibrationPanelComponent', () => {
     panel.startRun();
     expect(panel.step()).toBe('running');
     TestBed.tick();
-    vi.advanceTimersByTime(RUN_POLL_FAST_MS);
+    vi.advanceTimersByTime(POLL_FAST_MS);
     expect(api['run']).toHaveBeenCalledWith(COURSE, 'r1');
     expect(panel.step()).toBe('finished');
     expect(panel.runMeetsPar14()).toBe(true);
@@ -215,18 +212,80 @@ describe('ChallengeCalibrationPanelComponent', () => {
 
     panel.startRun();
     TestBed.tick();
-    vi.advanceTimersByTime(RUN_POLL_FAST_MS);
+    vi.advanceTimersByTime(POLL_FAST_MS);
     TestBed.tick();
-    vi.advanceTimersByTime(RUN_POLL_SLOW_MS * 3);
+    vi.advanceTimersByTime(POLL_SLOW_MS * 3);
 
     expect(api['run']).toHaveBeenCalledTimes(1);
     expect(panel.step()).toBe('finished');
     expect(panel.runPassed()).toBe(false);
   });
 
-  it('thePollSlowsDownAfterTheFirstMinute', () => {
-    expect(nextRunPollDelay(0)).toBe(RUN_POLL_FAST_MS);
-    expect(nextRunPollDelay(61_000)).toBe(RUN_POLL_SLOW_MS);
+  it('aCheckThatArrivesAfterInheritingDoesNotBringTheRunBack', () => {
+    vi.useFakeTimers();
+    render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+    api['start'].mockReturnValue(of(run('RUNNING')));
+    const pending = new Subject<CalibrationRun>();
+    api['run'].mockReturnValue(pending);
+
+    panel.startRun();
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_FAST_MS);
+    expect(api['run']).toHaveBeenCalledTimes(1);
+
+    panel.askInherit();
+    panel.inherit();
+    pending.next(run('RUNNING', { progress: 80 }));
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_SLOW_MS * 3);
+
+    expect(panel.run()).toBeNull();
+    expect(panel.step()).toBe('idle');
+    expect(api['run']).toHaveBeenCalledTimes(1);
+  });
+
+  it('aFailedCheckAfterInheritingDoesNotPollAnUnknownRun', () => {
+    vi.useFakeTimers();
+    render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
+    api['start'].mockReturnValue(of(run('RUNNING')));
+    const pending = new Subject<CalibrationRun>();
+    api['run'].mockReturnValue(pending);
+
+    panel.startRun();
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_FAST_MS);
+    panel.askInherit();
+    panel.inherit();
+    pending.error(new HttpErrorResponse({ status: 503 }));
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_SLOW_MS * 3);
+
+    expect(panel.run()).toBeNull();
+    expect(api['run']).toHaveBeenCalledTimes(1);
+  });
+
+  it('aRunStartWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+    panel.startRun();
+    panel.startRun();
+
+    const [first, retry] = api['start'].mock.calls.map(call => call[2] as string);
+    expect(first).toEqual(expect.any(String));
+    expect(retry).toBe(first);
+  });
+
+  it('withoutAnActiveCourseCalibrationThe404AloneShowsTheEmptyState', () => {
+    const host = render(
+      { source: 'COURSE', calibration_run_id: 'older-run' },
+      undefined,
+      new HttpErrorResponse({ status: 404, error: null }),
+    );
+
+    expect(panel.withoutCourseCalibration()).toBe(true);
+    expect(panel.failed()).toBe(false);
+    expect(text(host)).toContain('courses.calibration.challenge.none.title');
   });
 
   it('aStaleDraftOffersTheRebase_andTheRebaseUsesTheCurrentRevision', () => {

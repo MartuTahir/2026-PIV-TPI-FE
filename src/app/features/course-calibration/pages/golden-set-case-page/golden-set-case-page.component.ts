@@ -137,13 +137,15 @@ export class GoldenSetCasePageComponent {
 
   constructor() {
     // Fill the form once the case arrives; later reloads do not overwrite what is being typed.
+    // Moving to `new` from a case (same component, other param) starts from an empty form.
     let filledFor: string | null = null;
     effect(() => {
-      const item = this.loaded();
-      if (!item || filledFor === item.id) {
+      const item = this.isNew() ? null : (this.loaded() ?? null);
+      const target = this.isNew() ? NEW_CASE : (item?.id ?? null);
+      if (!target || filledFor === target) {
         return;
       }
-      filledFor = item.id;
+      filledFor = target;
       untracked(() => this.fill(item));
     });
   }
@@ -203,13 +205,13 @@ export class GoldenSetCasePageComponent {
     if (this.messages().length <= 1) {
       return;
     }
-    this.messages.update(list => list.filter((_, i) => i !== index));
+    this.reorderMessages(list => list.filter((_, i) => i !== index));
   }
 
   /** @param offset -1 moves the message up, 1 down */
   moveMessage(index: number, offset: -1 | 1): void {
     const target = index + offset;
-    this.messages.update(list => {
+    this.reorderMessages(list => {
       if (target < 0 || target >= list.length) {
         return list;
       }
@@ -308,27 +310,56 @@ export class GoldenSetCasePageComponent {
     };
   }
 
-  private fill(item: GoldenSetCase): void {
-    const ordered = [...item.transcript].sort((a, b) => a.position - b.position);
+  /** @param item the case to edit, or null for an empty form (a new case) */
+  private fill(item: GoldenSetCase | null): void {
+    const ordered = [...(item?.transcript ?? [])].sort((a, b) => a.position - b.position);
     this.messages.set(
       ordered.length
         ? ordered.map(entry => this.message(entry.role, entry.content))
         : [this.message('STUDENT', '')],
     );
-    this.kept = { metadata: item.metadata ?? null, context: item.challengeContext ?? null };
-    this.externalChallengeId.set(item.challengeContext?.externalChallengeId ?? '');
-    this.statement.set(item.challengeContext?.statement ?? '');
+    this.kept = { metadata: item?.metadata ?? null, context: item?.challengeContext ?? null };
+    this.externalChallengeId.set(item?.challengeContext?.externalChallengeId ?? '');
+    this.statement.set(item?.challengeContext?.statement ?? '');
     this.scores.set(
       Object.fromEntries(
         DIMENSIONS.map(key => {
-          const value = item.reference_scores[key];
+          const value = item?.reference_scores[key];
           return [key, value === undefined ? '' : String(value)];
         }),
       ),
     );
     this.notes.set(
-      Object.fromEntries(DIMENSIONS.map(key => [key, item.score_justifications?.[key] ?? ''])),
+      Object.fromEntries(DIMENSIONS.map(key => [key, item?.score_justifications?.[key] ?? ''])),
     );
+    this.errors.set({});
+    this.saveError.set(false);
+  }
+
+  /**
+   * Applies a remove or move to the messages and carries each `message.N` error to where its
+   * message ended up, so an error never shows under another message.
+   */
+  private reorderMessages(change: (list: DraftMessage[]) => DraftMessage[]): void {
+    const before = this.messages();
+    const after = change(before);
+    if (after === before) {
+      return;
+    }
+    const kept: Record<string, string> = {};
+    for (const [field, text] of Object.entries(this.errors())) {
+      const match = /^message\.(\d+)$/.exec(field);
+      if (!match) {
+        kept[field] = text;
+        continue;
+      }
+      const moved = after.indexOf(before[Number(match[1])]);
+      if (moved >= 0) {
+        kept[`message.${moved}`] = text;
+      }
+    }
+    this.messages.set(after);
+    this.errors.set(kept);
   }
 
   /**
