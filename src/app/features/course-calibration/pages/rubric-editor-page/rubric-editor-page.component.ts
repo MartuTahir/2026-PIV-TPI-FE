@@ -33,6 +33,7 @@ import {
   anchorsComplete,
   Dimension,
   DIMENSIONS,
+  isNotFound,
   RubricAnchor,
   RubricAnchors,
   RubricDimension,
@@ -139,6 +140,8 @@ export class RubricEditorPageComponent {
   readonly publishing = signal(false);
   readonly creatingNext = signal(false);
   readonly stale = signal(false);
+  /** Publishing answered that the version is no longer a draft (published elsewhere). */
+  readonly notDraft = signal(false);
   readonly saveError = signal(false);
   readonly confirmOpen = signal(false);
 
@@ -148,7 +151,17 @@ export class RubricEditorPageComponent {
   readonly state = computed(() => this.rubric.value()?.state ?? 'DRAFT');
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.facade.canWrite() && this.state() === 'PUBLISHED');
-  readonly hasActiveCalibration = computed(() => !!this.active.value() && !this.active.error());
+  /**
+   * Publishing must be confirmed when the course has an active calibration, or when it could not
+   * be read (only a 404 rules it out): an unknown state never skips the warning.
+   */
+  readonly hasActiveCalibration = computed(
+    () => !!this.active.value() || (!!this.active.error() && !isNotFound(this.active.error())),
+  );
+  /** The active calibration is still loading: publishing waits for it. */
+  readonly checkingActive = computed(
+    () => this.active.isLoading() && !this.active.value() && !this.active.error(),
+  );
   readonly balance = computed(() => weightBalance(this.dimensions()));
   readonly balanceText = computed(() => {
     const { total, missing } = this.balance();
@@ -232,6 +245,7 @@ export class RubricEditorPageComponent {
 
   reload(): void {
     this.stale.set(false);
+    this.notDraft.set(false);
     this.rubric.reload();
   }
 
@@ -245,6 +259,9 @@ export class RubricEditorPageComponent {
 
   /** Validates, then publishes; with an active calibration the teacher confirms the consequence. */
   requestPublish(): void {
+    if (this.checkingActive()) {
+      return;
+    }
     if (!this.validate()) {
       return;
     }
@@ -280,12 +297,16 @@ export class RubricEditorPageComponent {
             this.rubric.reload();
           }
         },
-        // A 409 means the version changed elsewhere (published or saved on another device):
-        // offer the reload, like a stale save, instead of the generic failure.
+        // The save already succeeded here, so a 409 comes from the publish: the version stopped
+        // being a draft (published from another tab or device). Say so and offer the reload.
         error: (failure: unknown) => {
           this.publishing.set(false);
           this.confirmOpen.set(false);
-          this.handleSaveError(failure);
+          if (failure instanceof HttpErrorResponse && failure.status === 409) {
+            this.notDraft.set(true);
+            return;
+          }
+          this.saveError.set(true);
         },
       });
   }
@@ -311,9 +332,15 @@ export class RubricEditorPageComponent {
             created.id,
           ]);
         },
-        error: () => {
+        error: (failure: unknown) => {
           this.creatingNext.set(false);
-          this.toast.error(this.i18n.t('courses.calibration.rubricEditor.errors.generic'));
+          this.toast.error(
+            this.i18n.t(
+              failure instanceof HttpErrorResponse && failure.status === 409
+                ? 'courses.calibration.rubricEditor.errors.nextConflict'
+                : 'courses.calibration.rubricEditor.errors.generic',
+            ),
+          );
         },
       });
   }

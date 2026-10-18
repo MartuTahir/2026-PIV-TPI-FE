@@ -28,7 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { VersionState } from '../../../data-access/calibration.models';
-import { CourseRubricsService } from '../../../data-access/course-calibration-api';
+import { CourseRubricsService, IdempotencyKeys } from '../../../data-access/course-calibration-api';
 
 /** @param state a version state @returns the badge tone that goes with its text */
 export function versionTone(state: VersionState): 'success' | 'neutral' | 'secondary' {
@@ -40,7 +40,7 @@ export function versionTone(state: VersionState): 'success' | 'neutral' | 'secon
  * editor (a routed page), where it is edited and published; a published version is never edited,
  * the teacher creates the next one.
  */
-// ui-review: pestaña con pocas versiones o grupos, no una pantalla de colección; la tabla alcanza
+// ui-review: a tab with a few versions or groups, not a collection screen; the table is enough
 @Component({
   selector: 'app-rubric-versions-tab',
   imports: [
@@ -82,6 +82,8 @@ export class RubricVersionsTabComponent {
   readonly name = signal('');
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  /** Creating a rubric keeps its Idempotency-Key while a retry may repeat it. */
+  private readonly createKeys = new IdempotencyKeys();
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -126,7 +128,13 @@ export class RubricVersionsTabComponent {
       this.error.set(this.i18n.t('courses.calibration.rubric.required'));
       return;
     }
-    this.run(this.api.createFromTemplate(this.courseId(), this.templateId(), name));
+    const courseId = this.courseId();
+    const templateId = this.templateId();
+    this.run(
+      this.createKeys.send(`${courseId}|${templateId}|${name}`, key =>
+        this.api.createFromTemplate(courseId, templateId, name, key),
+      ),
+    );
   }
 
   private run(request: ReturnType<CourseRubricsService['nextVersion']>): void {

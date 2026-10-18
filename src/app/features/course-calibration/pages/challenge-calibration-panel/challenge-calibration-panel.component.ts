@@ -144,6 +144,24 @@ export class ChallengeCalibrationPanelComponent {
     computation: () => false,
   });
   private followStartedAt = 0;
+  /** The run being checked; set on the first check, so the start answer is the first state. */
+  private readonly checkedRunId = linkedSignal<string, string | null>({
+    source: this.target,
+    computation: () => null,
+  });
+  /** The checks of the followed run. */
+  readonly checkedRun = this.challenges.runResource(() => {
+    const runId = this.checkedRunId();
+    return runId ? { courseId: this.courseId(), runId } : undefined;
+  });
+  /** The current draft, read only when the server asked to rebase it. */
+  readonly draft = this.challenges.draftResource(() =>
+    this.problem() === 'CALIBRATION_REBASE_REQUIRED'
+      ? { courseId: this.courseId(), challengeId: this.challengeId() }
+      : undefined,
+  );
+  /** The rebase needs the draft's current revision. */
+  readonly rebaseReady = computed(() => this.draft.value() !== undefined);
   /** The run start keeps its Idempotency-Key while a retry may repeat it. */
   private readonly startKeys = new IdempotencyKeys();
 
@@ -217,14 +235,34 @@ export class ChallengeCalibrationPanelComponent {
     // Leaving the tab clears the timer.
     effect(onCleanup => {
       const run = this.run();
-      if (!run || isFinalRun(run.state)) {
+      if (!run || isFinalRun(run.state) || this.checkedRun.isLoading()) {
         return;
       }
+      const first = this.checkedRunId() !== run.id;
       const timer = setTimeout(
-        () => untracked(() => this.refreshRun(run.id)),
+        () => untracked(() => (first ? this.checkedRunId.set(run.id) : this.checkedRun.reload())),
         nextPollDelay(Date.now() - this.followStartedAt),
       );
       onCleanup(() => clearTimeout(timer));
+    });
+    // A check of the followed run updates it; a check of a run no longer followed is dropped.
+    // A failed check keeps the run as it was and the next tick asks again.
+    effect(() => {
+      const checked = this.checkedRun.value();
+      untracked(() => {
+        if (!checked || checked.id !== this.run()?.id || isFinalRun(this.run()!.state)) {
+          return;
+        }
+        this.run.set(checked);
+        if (isFinalRun(checked.state)) {
+          this.step.set('finished');
+          this.announce(
+            checked.state === 'PASSED'
+              ? 'courses.calibration.challenge.announce.passed'
+              : 'courses.calibration.challenge.announce.failed',
+          );
+        }
+      });
     });
   }
 
@@ -319,23 +357,22 @@ export class ChallengeCalibrationPanelComponent {
       this.courseWithoutCalibration.set(true);
       return;
     }
-    this.busy.set(true);
-    this.problem.set(null);
-    this.challenges
-      .draft(this.courseId(), this.challengeId())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: draft =>
-          this.perform(
-            this.challenges.rebase(this.courseId(), this.challengeId(), baseline, draft.revision),
-            overlay => {
-              this.overlay.set(overlay);
-              this.step.set('ready');
-              this.announce('courses.calibration.challenge.announce.rebased');
-            },
-          ),
-        error: (failure: unknown) => this.fail(failure),
-      });
+    const draft = this.draft.value();
+    if (!draft) {
+      // The draft could not be read: say why instead of waiting for it.
+      if (this.draft.error()) {
+        this.fail(this.draft.error());
+      }
+      return;
+    }
+    this.perform(
+      this.challenges.rebase(this.courseId(), this.challengeId(), baseline, draft.revision),
+      overlay => {
+        this.overlay.set(overlay);
+        this.step.set('ready');
+        this.announce('courses.calibration.challenge.announce.rebased');
+      },
+    );
   }
 
   retry(): void {
@@ -348,37 +385,8 @@ export class ChallengeCalibrationPanelComponent {
   /** After a failed or out-of-tolerance run, the only next step is another run. */
   runAgain(): void {
     this.run.set(null);
+    this.checkedRunId.set(null);
     this.step.set('ready');
-  }
-
-  /** A check answered after the run stopped being followed (inherit, activate) is dropped. */
-  private refreshRun(runId: string): void {
-    this.challenges
-      .run(this.courseId(), runId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: run => {
-          if (this.run()?.id !== runId) {
-            return;
-          }
-          this.run.set(run);
-          if (isFinalRun(run.state)) {
-            this.step.set('finished');
-            this.announce(
-              run.state === 'PASSED'
-                ? 'courses.calibration.challenge.announce.passed'
-                : 'courses.calibration.challenge.announce.failed',
-            );
-          }
-        },
-        // A failed check is retried on the next tick of the same run.
-        error: () => {
-          const current = this.run();
-          if (current?.id === runId) {
-            this.run.set({ ...current });
-          }
-        },
-      });
   }
 
   /** An answer that arrives after the panel moved to another challenge is dropped. */
@@ -416,6 +424,7 @@ export class ChallengeCalibrationPanelComponent {
     this.step.set('idle');
     this.overlay.set(null);
     this.run.set(null);
+    this.checkedRunId.set(null);
     this.selectedGoldenSet.set('');
   }
 

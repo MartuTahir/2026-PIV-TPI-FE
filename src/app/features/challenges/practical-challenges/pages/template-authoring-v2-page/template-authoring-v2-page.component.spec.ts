@@ -32,7 +32,8 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
 } from '../../../../course-calibration/data-access/course-calibration-api';
-import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/ui/challenge-calibration-panel/challenge-calibration-panel.component';
+import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
@@ -160,7 +161,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
     reload: vi.fn(),
   };
   // The calibration tab reads its own services; the page spec only checks where it mounts.
-  const calibrationApi = { governingResource: vi.fn(() => resource()) };
+  const calibrationApi = {
+    governingResource: vi.fn(() => resource()),
+    runResource: vi.fn(() => resource()),
+    draftResource: vi.fn(() => resource()),
+  };
+  /** The course context the calibration tab reads its write permission from. */
+  const cohortContext = {
+    cohort: signal<{ id: string } | null>(null),
+    canWrite: signal(true),
+    loadCohort: vi.fn(),
+  };
   const calibrationRuns = { activeResource: vi.fn(() => resource()) };
   const calibrationGoldenSets = { goldenSetsResource: vi.fn(() => resource()) };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
@@ -242,6 +253,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
+        { provide: CohortContextFacade, useValue: cohortContext },
         { provide: CourseCalibrationRunsService, useValue: calibrationRuns },
         { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
         { provide: DRAFT_STORAGE, useValue: storage },
@@ -922,6 +934,30 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(instance.courseId()).toBe(COHORT_ID);
     expect(instance.challengeId()).toBe('challenge-1');
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
+  });
+
+  it('gives the calibration panel the write permission of its course, once it is known', () => {
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+    cohortContext.cohort.set(null);
+    cohortContext.canWrite.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+    const panel = (): ChallengeCalibrationPanelComponent =>
+      fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent))
+        .componentInstance as ChallengeCalibrationPanelComponent;
+
+    expect(cohortContext.loadCohort).toHaveBeenCalledWith(COHORT_ID);
+    expect(panel().canWrite()).toBe(false);
+
+    cohortContext.cohort.set({ id: COHORT_ID });
+    fixture.detectChanges();
+    expect(panel().canWrite()).toBe(true);
+
+    cohortContext.canWrite.set(false);
+    fixture.detectChanges();
+    expect(panel().canWrite()).toBe(false);
   });
 
   it('keeps the calibration panel mounted when the teacher switches tabs', () => {

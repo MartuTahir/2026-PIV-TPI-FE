@@ -204,14 +204,58 @@ describe('RubricEditorPageComponent', () => {
     expect(rubricResource.reload).toHaveBeenCalled();
   });
 
-  it('a 409 on publish says the version changed elsewhere and offers to reload', () => {
-    render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+  it('a 409 on publish says the version is no longer a draft and offers to reload', () => {
+    const host = render(rubric('DRAFT', [20, 20, 20, 20, 20]));
     rubrics.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
 
     page.requestPublish();
+    fixture.detectChanges();
 
-    expect(page.stale()).toBe(true);
+    expect(page.notDraft()).toBe(true);
+    expect(page.stale()).toBe(false);
     expect(page.saveError()).toBe(false);
+    expect(host.textContent).toContain('courses.calibration.rubricEditor.errors.notDraft');
+
+    page.reload();
+    expect(page.notDraft()).toBe(false);
+    expect(rubricResource.reload).toHaveBeenCalled();
+  });
+
+  it('waits for the active calibration before publishing, so the warning is never skipped', () => {
+    render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+    // Like httpResource on its first load: no value, no error yet.
+    active.value.set(undefined);
+    active.error.set(undefined);
+    active.isLoading.set(true);
+    fixture.detectChanges();
+
+    page.requestPublish();
+
+    expect(page.checkingActive()).toBe(true);
+    expect(rubrics.save).not.toHaveBeenCalled();
+    expect(page.confirmOpen()).toBe(false);
+  });
+
+  it('asks to confirm when the active calibration could not be read', () => {
+    render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+    active.error.set(new HttpErrorResponse({ status: 503 }));
+
+    page.requestPublish();
+
+    expect(page.confirmOpen()).toBe(true);
+    expect(rubrics.publish).not.toHaveBeenCalled();
+  });
+
+  it('a 409 on the next version explains it instead of the generic error', () => {
+    render(rubric('PUBLISHED', [20, 20, 20, 20, 20]));
+    const toast = TestBed.inject(ToastService) as unknown as { error: ReturnType<typeof vi.fn> };
+    rubrics.nextVersion.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    page.createNextVersion();
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'courses.calibration.rubricEditor.errors.nextConflict',
+    );
   });
 
   it('asks to confirm the consequence when an active calibration would be suspended', () => {

@@ -17,7 +17,7 @@ export type CalibrationTab = 'calibration' | 'rubric' | 'golden-set';
 const TABS: readonly CalibrationTab[] = ['calibration', 'rubric', 'golden-set'];
 
 /**
- * Curso → Configuración → Calibración del evaluador (teacher of the course). The course
+ * Course → Settings → Evaluator calibration (teacher of the course). The course
  * calibrates its evaluator against a published rubric and a published Golden Set; the active
  * calibration is what lets the cohort use AI. The editors link back with `?tab=`.
  */

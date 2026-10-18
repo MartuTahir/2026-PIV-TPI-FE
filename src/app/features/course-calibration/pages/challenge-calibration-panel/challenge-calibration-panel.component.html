@@ -65,7 +65,12 @@
       >
         <p>{{ key | t }}</p>
         @if (problem() === 'CALIBRATION_REBASE_REQUIRED' && canWrite()) {
-          <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="rebase()">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="busy() || (!rebaseReady() && !draft.error())"
+            (click)="rebase()"
+          >
             {{ 'courses.calibration.challenge.rebase' | t }}
           </generic-button>
         }
@@ -126,7 +131,7 @@
                 variant="secondary"
                 size="sm"
                 [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
-                [queryParams]="{ tab: 'golden-sets' }"
+                [queryParams]="{ tab: 'golden-set' }"
               >
                 {{ 'courses.calibration.challenge.own.goToGoldenSets' | t }}
               </a>

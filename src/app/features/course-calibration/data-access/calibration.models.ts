@@ -231,21 +231,7 @@ export interface ChallengeOverlay {
 }
 
 /** Stable `code` values the screens decide on (OpenAPI 3.21.0), never the `detail` text. */
-export type CalibrationErrorCode =
-  | 'CALIBRATION_VERSIONS_NOT_PUBLISHED'
-  | 'CALIBRATION_MODEL_NOT_SELECTED'
-  | 'CALIBRATION_PREVIEW_INVALID'
-  | 'CALIBRATION_RUN_NOT_PASSED'
-  | 'CALIBRATION_RECALIBRATION_REQUIRED'
-  | 'CALIBRATION_ACTIVATION_CONFLICT'
-  | 'CALIBRATION_PRECONDITION_REQUIRED'
-  | 'CALIBRATION_CHALLENGE_DRAFT_REQUIRED'
-  | 'CALIBRATION_REBASE_REQUIRED'
-  | 'CALIBRATION_CHALLENGE_LOCKED'
-  | 'CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED'
-  | 'CALIBRATION_GOLDEN_SET_INCOMPLETE';
-
-const KNOWN_CODES: readonly string[] = [
+const CALIBRATION_ERROR_CODES = [
   'CALIBRATION_VERSIONS_NOT_PUBLISHED',
   'CALIBRATION_MODEL_NOT_SELECTED',
   'CALIBRATION_PREVIEW_INVALID',
@@ -258,7 +244,8 @@ const KNOWN_CODES: readonly string[] = [
   'CALIBRATION_CHALLENGE_LOCKED',
   'CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED',
   'CALIBRATION_GOLDEN_SET_INCOMPLETE',
-];
+] as const;
+export type CalibrationErrorCode = (typeof CALIBRATION_ERROR_CODES)[number];
 
 /**
  * @param failure an HTTP failure of these endpoints
@@ -269,7 +256,7 @@ export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | n
     return null;
   }
   const code = (failure.error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && KNOWN_CODES.includes(code)
+  return typeof code === 'string' && (CALIBRATION_ERROR_CODES as readonly string[]).includes(code)
     ? (code as CalibrationErrorCode)
     : null;
 }

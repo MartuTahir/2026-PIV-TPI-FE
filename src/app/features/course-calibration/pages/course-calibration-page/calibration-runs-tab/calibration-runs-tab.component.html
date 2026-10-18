@@ -119,12 +119,13 @@
   <h3 id="calibration-groups-title">{{ 'courses.calibration.groups.heading' | t }}</h3>
   <p class="muted">{{ 'courses.calibration.groups.intro' | t }}</p>
 
-  @if (groups.isLoading() && !groups.value()) {
+  <!-- A failed check keeps the groups already on screen: only an empty list shows the error. -->
+  @if (groups.isLoading() && sortedGroups().length === 0) {
     <div class="skeletons" role="status" [attr.aria-label]="'courses.calibration.loading' | t">
       <generic-skeleton variant="card" />
       <generic-skeleton variant="card" />
     </div>
-  } @else if (groups.error()) {
+  } @else if (groups.error() && sortedGroups().length === 0) {
     <generic-empty-state
       [title]="'courses.calibration.errors.loadTitle' | t"
       [description]="'courses.calibration.errors.load' | t"
@@ -139,6 +140,14 @@
       [description]="'courses.calibration.groups.emptyBody' | t"
     />
   } @else {
+    @if (groups.error()) {
+      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+        <p>{{ 'courses.calibration.errors.load' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="retryAll()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     <ul class="groups">
       @for (group of sortedGroups(); track group.id) {
         <li class="group">
@@ -216,7 +225,7 @@
                     [summary]="'courses.calibration.run.metricsSummary' | t"
                     (openChange)="toggleMetrics(run, $event)"
                   >
-                    @switch (metrics()[run.id]?.status) {
+                    @switch (metricsStatus(run.id)) {
                       @case ('loading') {
                         <generic-skeleton variant="text" [lines]="3" />
                       }

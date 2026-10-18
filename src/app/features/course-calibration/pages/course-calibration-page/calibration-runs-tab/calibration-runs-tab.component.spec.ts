@@ -17,6 +17,7 @@ import {
   POLL_FAST_MS,
   POLL_SLOW_MS,
   RubricVersion,
+  RunMetrics,
   StabilityGroup,
 } from '../../../data-access/calibration.models';
 import {
@@ -76,6 +77,8 @@ describe('CalibrationRunsTabComponent', () => {
   let groups: FakeResource<Page<StabilityGroup> | undefined>;
   let active: FakeResource<ActiveCalibration | undefined>;
   let runs: Record<string, ReturnType<typeof vi.fn>>;
+  /** The metrics resource handed to the run whose disclosure opens. */
+  let metrics: FakeResource<RunMetrics | undefined>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   function render(
@@ -87,6 +90,7 @@ describe('CalibrationRunsTabComponent', () => {
     } = {},
   ): HTMLElement {
     groups = fakeResource<Page<StabilityGroup> | undefined>({ items: options.groups ?? [] });
+    metrics = fakeResource<RunMetrics | undefined>(undefined);
     active = fakeResource<ActiveCalibration | undefined>(
       options.active && options.active !== 'none' ? options.active : undefined,
     );
@@ -96,7 +100,7 @@ describe('CalibrationRunsTabComponent', () => {
     runs = {
       groupsResource: vi.fn(() => groups),
       activeResource: vi.fn(() => active),
-      metrics: vi.fn(() => of({ run_id: 'r', metrics: [] })),
+      metricsResource: vi.fn(() => metrics),
       start: vi.fn(() => of({ id: 'new', course_id: COURSE, state: 'QUEUED' })),
       preview: vi.fn(() =>
         of({
@@ -379,30 +383,52 @@ describe('CalibrationRunsTabComponent', () => {
     );
   });
 
+  it('opensTheMetricsAgainAfterAFailure', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    const run = component.sortedGroups()[0].runs[0];
+    component.toggleMetrics(run, true);
+    metrics.error.set(new HttpErrorResponse({ status: 503 }));
+    expect(component.metricsStatus(run.id)).toBe('error');
+
+    component.toggleMetrics(run, true);
+
+    expect(metrics.reload).toHaveBeenCalledTimes(1);
+    expect(runs['metricsResource']).toHaveBeenCalledTimes(1);
+  });
+
+  it('aFailedCheckKeepsTheGroupsOnScreenWithAWarning', () => {
+    const host = render({ groups: [group('g1', 'STABLE_PASSED')] });
+    groups.value.set(undefined);
+    groups.error.set(new HttpErrorResponse({ status: 502 }));
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('.group')).toHaveLength(1);
+    expect(host.textContent).toContain('courses.calibration.errors.load');
+  });
+
   it('loadsTheMetricsOfARunOnlyOnceWhenItsDisclosureOpens', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     const run = component.sortedGroups()[0].runs[0];
-    runs['metrics'].mockReturnValue(
-      of({
-        run_id: run.id,
-        metrics: [
-          {
-            run_id: run.id,
-            case_id: '0000-4000-8000-00000000abcd',
-            dimension: 'CLARITY',
-            human_score: 80,
-            model_score: 92,
-            absolute_error: 12,
-            threshold: 10,
-          },
-        ],
-      }),
-    );
-
     component.toggleMetrics(run, true);
+    expect(component.metricsStatus(run.id)).toBe('loading');
+    metrics.value.set({
+      run_id: run.id,
+      metrics: [
+        {
+          run_id: run.id,
+          case_id: '0000-4000-8000-00000000abcd',
+          dimension: 'CLARITY',
+          human_score: 80,
+          model_score: 92,
+          absolute_error: 12,
+          threshold: 10,
+        },
+      ],
+    });
     component.toggleMetrics(run, true);
 
-    expect(runs['metrics']).toHaveBeenCalledTimes(1);
+    expect(runs['metricsResource']).toHaveBeenCalledTimes(1);
+    expect(component.metricsStatus(run.id)).toBe('ready');
     expect(component.metricRows(run.id)[0]).toMatchObject({
       case: '0000abcd',
       dimension: 'courses.calibration.rubricEditor.dimensions.CLARITY',

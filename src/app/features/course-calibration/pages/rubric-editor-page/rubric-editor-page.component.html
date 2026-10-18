@@ -152,6 +152,17 @@
           </generic-button>
         </generic-callout>
       }
+      @if (notDraft()) {
+        <generic-callout
+          tone="warning"
+          [title]="'courses.calibration.rubricEditor.errors.title' | t"
+        >
+          <p>{{ 'courses.calibration.rubricEditor.errors.notDraft' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'courses.calibration.rubricEditor.reload' | t }}
+          </generic-button>
+        </generic-callout>
+      }
       @if (saveError()) {
         <generic-callout
           tone="danger"
@@ -172,7 +183,11 @@
             ) | t
           }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="busy()" (click)="requestPublish()">
+        <generic-button
+          variant="primary"
+          [disabled]="busy() || checkingActive()"
+          (click)="requestPublish()"
+        >
           {{
             (publishing()
               ? 'courses.calibration.rubricEditor.publishing'

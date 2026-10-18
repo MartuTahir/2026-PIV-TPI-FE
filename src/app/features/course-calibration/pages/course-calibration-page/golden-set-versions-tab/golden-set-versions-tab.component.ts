@@ -55,7 +55,7 @@ interface PendingDelete {
  * Golden Set tab: the course Golden Set versions (3 to 5 cases to publish), and how to start
  * one, empty or as a copy of the platform's base. Cases are edited in the version's editor.
  */
-// ui-review: pestaña con pocas versiones o grupos, no una pantalla de colección; la tabla alcanza
+// ui-review: a tab with a few versions or groups, not a collection screen; the table is enough
 @Component({
   selector: 'app-golden-set-versions-tab',
   imports: [

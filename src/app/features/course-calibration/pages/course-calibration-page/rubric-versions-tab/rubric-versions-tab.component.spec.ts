@@ -85,7 +85,12 @@ describe('RubricVersionsTabComponent', () => {
     fixture.componentInstance.name.set('  Mi rúbrica  ');
     fixture.componentInstance.create();
 
-    expect(api['createFromTemplate']).toHaveBeenCalledWith('c1', 't1', 'Mi rúbrica');
+    expect(api['createFromTemplate']).toHaveBeenCalledWith(
+      'c1',
+      't1',
+      'Mi rúbrica',
+      expect.any(String),
+    );
     expect(navigate).toHaveBeenCalledWith(['rubrics', 'new'], { relativeTo: route });
   });
 

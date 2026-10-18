@@ -6,9 +6,11 @@ import {
   DestroyRef,
   effect,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
+  runInInjectionContext,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -46,13 +48,14 @@ import {
   MAX_INDIVIDUAL_ERROR,
   MIN_CASES,
   nextPollDelay,
-  RunMetric,
+  RunMetrics,
   RunState,
   StabilityGroup,
   StabilityState,
   DIMENSIONS,
 } from '../../../data-access/calibration.models';
 import {
+  CalibrationResource,
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
@@ -62,11 +65,8 @@ import { CalibrationTab } from '../course-calibration-page.component';
 
 type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
 
-/** Metrics of one run, loaded the first time its disclosure opens. */
-interface MetricsState {
-  readonly status: 'loading' | 'ready' | 'error';
-  readonly rows: readonly RunMetric[];
-}
+/** Where the metrics of one run are: loading, shown, or failed. */
+type MetricsStatus = 'loading' | 'ready' | 'error';
 
 /** The inline two-step activation of one stable group. */
 interface ActivationState {
@@ -114,7 +114,7 @@ const FAILURE_CODES = [
  * stability group (polled while one runs) with its PAR-14 numbers, and the two-step activation.
  * No cancel button (the backend does not support it) and no model selector (the server picks it).
  */
-// ui-review: pestaña con pocas versiones o grupos, no una pantalla de colección; la tabla alcanza
+// ui-review: a tab with a few versions or groups, not a collection screen; the table is enough
 @Component({
   selector: 'app-calibration-runs-tab',
   imports: [
@@ -142,6 +142,7 @@ export class CalibrationRunsTabComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly courseId = input.required<string>();
   readonly canWrite = input(false);
@@ -236,7 +237,10 @@ export class CalibrationRunsTabComponent {
     return latest ? this.groupStateText(latest.state) : '';
   });
 
-  readonly metrics = signal<Readonly<Record<string, MetricsState>>>({});
+  /** One metrics resource per run, created the first time its disclosure opens. */
+  private readonly metricsByRun = signal<Readonly<Record<string, CalibrationResource<RunMetrics>>>>(
+    {},
+  );
   readonly activation = signal<ActivationState | null>(null);
 
   readonly metricColumns = computed<GenericTableColumn[]>(() => {
@@ -293,14 +297,15 @@ export class CalibrationRunsTabComponent {
     }
     this.starting.set(true);
     this.startError.set(null);
-    const key = this.startKeys.for(`${rubricId}|${goldenSetId}`);
-    this.runs
-      .start(this.courseId(), rubricId, goldenSetId, key)
+    const courseId = this.courseId();
+    this.startKeys
+      .send(`${rubricId}|${goldenSetId}`, key =>
+        this.runs.start(courseId, rubricId, goldenSetId, key),
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.starting.set(false);
-          this.startKeys.settle();
           this.toast.success(
             this.i18n.t('courses.calibration.start.started'),
             this.i18n.t('courses.calibration.start.startedBody'),
@@ -309,14 +314,13 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           this.starting.set(false);
-          this.startKeys.settle(failure);
           const code = calibrationErrorCode(failure);
           this.startError.set(
             this.i18n.t(
               (code ? START_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
             ),
           );
-          // The group may exist even if the answer was lost: show it, and the start stays busy.
+          // The group may exist even if the answer was lost: show it.
           this.groups.reload();
         },
       });
@@ -416,23 +420,39 @@ export class CalibrationRunsTabComponent {
    * @param open whether the disclosure is open now
    */
   toggleMetrics(run: CalibrationRun, open: boolean): void {
-    const current = this.metrics()[run.id];
-    if (!open || current?.status === 'ready' || current?.status === 'loading') {
+    if (!open) {
       return;
     }
-    this.setMetrics(run.id, { status: 'loading', rows: [] });
-    this.runs
-      .metrics(this.courseId(), run.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => this.setMetrics(run.id, { status: 'ready', rows: result.metrics }),
-        error: () => this.setMetrics(run.id, { status: 'error', rows: [] }),
-      });
+    const current = this.metricsByRun()[run.id];
+    if (current) {
+      // Opening again after a failure asks once more.
+      if (this.metricsStatus(run.id) === 'error') {
+        current.reload();
+      }
+      return;
+    }
+    const ids = { courseId: this.courseId(), runId: run.id };
+    const metrics = runInInjectionContext(this.injector, () =>
+      this.runs.metricsResource(() => ids),
+    );
+    this.metricsByRun.update(byRun => ({ ...byRun, [run.id]: metrics }));
+  }
+
+  /** @param runId a run @returns where its metrics are, or undefined before it opens */
+  metricsStatus(runId: string): MetricsStatus | undefined {
+    const metrics = this.metricsByRun()[runId];
+    if (!metrics) {
+      return undefined;
+    }
+    if (metrics.value()) {
+      return 'ready';
+    }
+    return metrics.error() ? 'error' : 'loading';
   }
 
   /** @param runId a run @returns the rows of its metrics table */
   metricRows(runId: string): GenericTableRow[] {
-    return (this.metrics()[runId]?.rows ?? []).map(metric => ({
+    return (this.metricsByRun()[runId]?.value()?.metrics ?? []).map(metric => ({
       case: shortId(metric.case_id),
       dimension: this.dimensionLabel(metric.dimension ?? metric.subcriterion_id ?? null),
       human: metric.human_score,
@@ -587,10 +607,6 @@ export class CalibrationRunsTabComponent {
           });
         },
       });
-  }
-
-  private setMetrics(runId: string, state: MetricsState): void {
-    this.metrics.update(current => ({ ...current, [runId]: state }));
   }
 }
 

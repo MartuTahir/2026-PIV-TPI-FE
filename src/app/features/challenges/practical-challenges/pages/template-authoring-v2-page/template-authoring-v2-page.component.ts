@@ -10,6 +10,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -61,7 +62,8 @@ import { readChallengeAuthoringContext } from '../../../utils/challenge-authorin
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
-import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/ui/challenge-calibration-panel/challenge-calibration-panel.component';
+import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 
 type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
 
@@ -167,6 +169,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <app-challenge-calibration-panel
                 [courseId]="courseId"
                 [challengeId]="challengeId()"
+                [canWrite]="calibrationCanWrite()"
               />
             } @else {
               <p class="calibration-no-course">
@@ -515,6 +518,17 @@ export class TemplateAuthoringV2PageComponent {
       : undefined;
     return challenge?.courseCohortId ?? null;
   });
+  private readonly cohortContext = inject(CohortContextFacade);
+  /**
+   * Whether the teacher may change the calibration: a write role on that course, not archived.
+   * Until the course is known the panel only reads, so a read-only teacher never sees writes.
+   */
+  readonly calibrationCanWrite = computed(() => {
+    const courseId = this.calibrationCourseId();
+    return (
+      !!courseId && this.cohortContext.cohort()?.id === courseId && this.cohortContext.canWrite()
+    );
+  });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
   readonly selectedFolder = signal('');
@@ -653,6 +667,13 @@ export class TemplateAuthoringV2PageComponent {
   }
 
   constructor() {
+    // The calibration tab needs the course's write permission: load it the first time it opens.
+    effect(() => {
+      const courseId = this.calibrationCourseId();
+      if (courseId && this.calibrationVisited()) {
+        untracked(() => this.cohortContext.loadCohort(courseId));
+      }
+    });
     const themeObserver = new MutationObserver(() =>
       this.treeTheme.set(
         document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',

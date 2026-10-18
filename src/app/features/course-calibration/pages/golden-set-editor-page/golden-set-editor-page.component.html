@@ -153,7 +153,11 @@
             {{ 'courses.calibration.goldenSetEditor.limit' | t: { max: maxCases } }}
           </span>
         }
-        <generic-button variant="primary" [disabled]="busy()" (click)="requestPublish()">
+        <generic-button
+          variant="primary"
+          [disabled]="busy() || checkingActive()"
+          (click)="requestPublish()"
+        >
           {{
             (busy()
               ? 'courses.calibration.goldenSetEditor.publishing'

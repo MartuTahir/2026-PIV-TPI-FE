@@ -185,6 +185,17 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(retry).toBe(first);
   });
 
+  it('a 409 on the next version explains it, not as a draft that changed', () => {
+    render(detail('PUBLISHED', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.nextVersion.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+
+    page.createNextVersion();
+
+    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.nextConflict');
+  });
+
   it('removing a case asks for confirmation first', () => {
     const host = render(detail('DRAFT', [goldenCase(0), goldenCase(1)]));
 

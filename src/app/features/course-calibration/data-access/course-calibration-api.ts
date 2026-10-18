@@ -156,15 +156,17 @@ export class CourseRubricsService {
     );
   }
 
+  /** Every rubric write carries the Idempotency-Key the contract requires. */
   createFromTemplate(
     courseId: string,
     templateVersionId: string,
     name: string,
+    idempotencyKey?: string,
   ): Observable<RubricVersion> {
     return this.http.post<RubricVersion>(
       `${coursePath(courseId)}/rubrics`,
       { template_version_id: templateVersionId, name },
-      WIRE,
+      idempotent(idempotencyKey),
     );
   }
 
@@ -178,7 +180,13 @@ export class CourseRubricsService {
     return this.http.patch<RubricVersion>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}`,
       draft,
-      { ...WIRE, headers: new HttpHeaders({ 'If-Match': String(revision) }) },
+      {
+        ...WIRE,
+        headers: new HttpHeaders({
+          'If-Match': String(revision),
+          'Idempotency-Key': crypto.randomUUID(),
+        }),
+      },
     );
   }
 
@@ -186,7 +194,7 @@ export class CourseRubricsService {
     return this.http.post<void>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/publish`,
       null,
-      WIRE,
+      idempotent(),
     );
   }
 
@@ -194,7 +202,7 @@ export class CourseRubricsService {
     return this.http.post<RubricVersion>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/next-version`,
       null,
-      WIRE,
+      idempotent(),
     );
   }
 }
@@ -354,11 +362,20 @@ export class CourseCalibrationRunsService {
     );
   }
 
-  /** @returns the per-case PAR-14 numbers of a finished run */
-  metrics(courseId: string, runId: string): Observable<RunMetrics> {
-    return this.http.get<RunMetrics>(
-      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/metrics`,
-      WIRE,
+  /** The per-case PAR-14 numbers of a finished run. */
+  metricsResource(
+    ids: () => { courseId: string; runId: string } | undefined,
+  ): CalibrationResource<RunMetrics> {
+    return safe(
+      this.http.resource<RunMetrics>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}/metrics`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
     );
   }
 
@@ -438,11 +455,20 @@ export class ChallengeCalibrationService {
     );
   }
 
-  /** @returns the current draft, or 409 `CALIBRATION_CHALLENGE_NOT_ELIGIBLE` when there is none */
-  draft(courseId: string, challengeId: string): Observable<ChallengeOverlay> {
-    return this.http.get<ChallengeOverlay>(
-      `${this.challengePath(courseId, challengeId)}/reviews`,
-      WIRE,
+  /** The current draft; a 409 `CALIBRATION_CHALLENGE_NOT_ELIGIBLE` means there is none. */
+  draftResource(
+    ids: () => { courseId: string; challengeId: string } | undefined,
+  ): CalibrationResource<ChallengeOverlay> {
+    return safe(
+      this.http.resource<ChallengeOverlay>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${this.challengePath(value.courseId, value.challengeId)}/reviews`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
     );
   }
 
@@ -484,11 +510,20 @@ export class ChallengeCalibrationService {
     );
   }
 
-  /** @returns a run of the course or one of its challenges (they share the course list) */
-  run(courseId: string, runId: string): Observable<CalibrationRun> {
-    return this.http.get<CalibrationRun>(
-      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}`,
-      WIRE,
+  /** A run of the course or one of its challenges (they share the course list). */
+  runResource(
+    ids: () => { courseId: string; runId: string } | undefined,
+  ): CalibrationResource<CalibrationRun> {
+    return safe(
+      this.http.resource<CalibrationRun>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
     );
   }
 

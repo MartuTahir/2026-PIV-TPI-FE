@@ -8627,6 +8627,7 @@
           "caseCount": "Para publicar el Golden Set necesitás entre {{ min }} y {{ max }} casos.",
           "forbidden": "Tu rol en el curso no permite hacer este cambio.",
           "generic": "No se pudo completar la acción. Volvé a intentar en unos minutos.",
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien creó otra recién. Recargá para ver su estado.",
           "incompleteScores": "Todos los casos necesitan la nota de cada dimensión antes de publicar.",
           "notDraft": "Esta versión ya no es un borrador: recargá para ver su estado.",
           "score": "Falta la nota de {{ dimension }} en algún caso, o no está entre 0 y 100.",
@@ -8692,7 +8693,9 @@
         "errors": {
           "behavior": "Describí cómo se ve este nivel.",
           "generic": "Revisá los datos y volvé a intentar. Si sigue fallando, probá en unos minutos.",
+          "nextConflict": "No se pudo crear la versión siguiente: esta ya no es la versión publicada o alguien creó otra recién. Recargá para ver su estado.",
           "increasing": "Las notas tienen que subir de nivel bajo a medio y de medio a alto.",
+          "notDraft": "Esta versión ya no es un borrador: recargá para ver su estado.",
           "name": "Poné un nombre a la rúbrica.",
           "score": "Poné una nota entre 0 y 100.",
           "title": "No se pudo guardar",

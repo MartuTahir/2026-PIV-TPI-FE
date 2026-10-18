@@ -8627,6 +8627,7 @@
           "caseCount": "To publish the Golden Set you need from {{ min }} to {{ max }} cases.",
           "forbidden": "Your course role does not allow this change.",
           "generic": "The action could not be completed. Try again in a few minutes.",
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
           "incompleteScores": "Every case needs the score of each dimension before publishing.",
           "notDraft": "This version is no longer a draft: reload to see its state.",
           "score": "A case is missing the {{ dimension }} score, or it is not between 0 and 100.",
@@ -8692,7 +8693,9 @@
         "errors": {
           "behavior": "Describe what this level looks like.",
           "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
           "increasing": "Scores must go up from low to medium and from medium to high.",
+          "notDraft": "This version is no longer a draft: reload to see its state.",
           "name": "Give the rubric a name.",
           "score": "Enter a score from 0 to 100.",
           "title": "Could not save",

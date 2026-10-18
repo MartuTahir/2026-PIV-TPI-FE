@@ -29,6 +29,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import {
   GoldenSetCase,
   isDimension,
+  isNotFound,
   MAX_CASES,
   MIN_CASES,
   scoresComplete,
@@ -120,7 +121,17 @@ export class GoldenSetEditorPageComponent {
   readonly canPublish = computed(
     () => this.editable() && this.countOk() && this.incomplete() === 0,
   );
-  readonly hasActiveCalibration = computed(() => !!this.active.value() && !this.active.error());
+  /**
+   * Publishing must be confirmed when the course has an active calibration, or when it could not
+   * be read (only a 404 rules it out): an unknown state never skips the warning.
+   */
+  readonly hasActiveCalibration = computed(
+    () => !!this.active.value() || (!!this.active.error() && !isNotFound(this.active.error())),
+  );
+  /** The active calibration is still loading: publishing waits for it. */
+  readonly checkingActive = computed(
+    () => this.active.isLoading() && !this.active.value() && !this.active.error(),
+  );
   readonly removeOpen = computed(() => this.removing() !== null);
 
   /** @returns the first student message of the case, shortened */
@@ -184,6 +195,9 @@ export class GoldenSetEditorPageComponent {
 
   /** With an active calibration the teacher confirms that publishing suspends it. */
   requestPublish(): void {
+    if (this.checkingActive()) {
+      return;
+    }
     this.problem.set(null);
     if (!this.canPublish()) {
       this.problem.set(
@@ -275,7 +289,9 @@ export class GoldenSetEditorPageComponent {
               min: MIN_CASES,
               max: MAX_CASES,
             })
-          : this.i18n.t('courses.calibration.goldenSetEditor.errors.notDraft');
+          : action === 'next'
+            ? this.i18n.t('courses.calibration.goldenSetEditor.errors.nextConflict')
+            : this.i18n.t('courses.calibration.goldenSetEditor.errors.notDraft');
       }
       if (failure.status === 403) {
         return this.i18n.t('courses.calibration.goldenSetEditor.errors.forbidden');

@@ -76,7 +76,22 @@ describe('ChallengeCalibrationPanelComponent', () => {
   let governing: FakeResource<GoverningCalibration>;
   let active: FakeResource<ActiveCalibration>;
   let goldenSets: FakeResource<Page<GoldenSetVersion>>;
+  /** The checks of the followed run, and the run id the panel asked for. */
+  let checked: FakeResource<CalibrationRun>;
+  let checkedIds: () => { courseId: string; runId: string } | undefined;
+  let draft: FakeResource<ChallengeOverlay>;
   let api: Record<string, ReturnType<typeof vi.fn>>;
+
+  /** @returns the run id the panel is checking, if any */
+  const checkedRunId = (): string | undefined => checkedIds()?.runId;
+  /** Answers the current check like httpResource: loading, then the run. */
+  function answerCheck(next: CalibrationRun): void {
+    checked.isLoading.set(true);
+    TestBed.tick();
+    checked.value.set(next);
+    checked.isLoading.set(false);
+    TestBed.tick();
+  }
 
   function render(
     source: GoverningCalibration | undefined,
@@ -88,6 +103,8 @@ describe('ChallengeCalibrationPanelComponent', () => {
     activeError?: unknown,
   ): HTMLElement {
     governing = fakeResource(source);
+    checked = fakeResource<CalibrationRun>(undefined);
+    draft = fakeResource<ChallengeOverlay>(overlay({ revision: 3 }));
     active = fakeResource(activeCalibration, activeError);
     goldenSets = fakeResource<Page<GoldenSetVersion>>({
       items: [
@@ -100,10 +117,13 @@ describe('ChallengeCalibrationPanelComponent', () => {
       createDraft: vi.fn(() => of(overlay())),
       useGoldenSet: vi.fn(() => of(overlay({ goldenSetVersionId: 'g1' }))),
       start: vi.fn(() => of(run('QUEUED', { progress: 0 }))),
-      run: vi.fn(() => of(run('PASSED', { mae_final: 2.5, max_individual_error: 6 }))),
+      runResource: vi.fn((ids: () => { courseId: string; runId: string } | undefined) => {
+        checkedIds = ids;
+        return checked;
+      }),
       activate: vi.fn(() => of({ source: 'CHALLENGE', calibration_run_id: 'r1' })),
       inherit: vi.fn(() => of({ source: 'COURSE', calibration_run_id: ACTIVE_RUN })),
-      draft: vi.fn(() => of(overlay({ revision: 3 }))),
+      draftResource: vi.fn(() => draft),
       rebase: vi.fn(() => of(overlay({ revision: 4 }))),
     };
     TestBed.configureTestingModule({
@@ -126,6 +146,7 @@ describe('ChallengeCalibrationPanelComponent', () => {
     panel = fixture.componentInstance;
     fixture.componentRef.setInput('courseId', COURSE);
     fixture.componentRef.setInput('challengeId', CHALLENGE);
+    fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -192,8 +213,11 @@ describe('ChallengeCalibrationPanelComponent', () => {
     panel.startRun();
     expect(panel.step()).toBe('running');
     TestBed.tick();
+    expect(checkedRunId()).toBeUndefined();
     vi.advanceTimersByTime(POLL_FAST_MS);
-    expect(api['run']).toHaveBeenCalledWith(COURSE, 'r1');
+    TestBed.tick();
+    expect(checkedIds()).toEqual({ courseId: COURSE, runId: 'r1' });
+    answerCheck(run('PASSED', { mae_final: 2.5, max_individual_error: 6 }));
     expect(panel.step()).toBe('finished');
     expect(panel.runMeetsPar14()).toBe(true);
 
@@ -204,64 +228,68 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(panel.announcement()).toBe('courses.calibration.challenge.announce.activated');
   });
 
-  it('pollingStopsOnceTheRunEnds', () => {
+  it('keepsCheckingWhileTheRunGoesOn_andStopsOnceItEnds', () => {
     vi.useFakeTimers();
     render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
     api['start'].mockReturnValue(of(run('RUNNING')));
-    api['run'].mockReturnValue(of(run('FAILED', { failure_code: 'PROVIDER_UNAVAILABLE' })));
 
     panel.startRun();
     TestBed.tick();
     vi.advanceTimersByTime(POLL_FAST_MS);
     TestBed.tick();
+    answerCheck(run('RUNNING', { progress: 60 }));
+    expect(panel.run()?.progress).toBe(60);
+    vi.advanceTimersByTime(POLL_FAST_MS);
+    expect(checked.reload).toHaveBeenCalledTimes(1);
+
+    answerCheck(run('FAILED', { failure_code: 'PROVIDER_UNAVAILABLE' }));
     vi.advanceTimersByTime(POLL_SLOW_MS * 3);
 
-    expect(api['run']).toHaveBeenCalledTimes(1);
+    expect(checked.reload).toHaveBeenCalledTimes(1);
     expect(panel.step()).toBe('finished');
     expect(panel.runPassed()).toBe(false);
+  });
+
+  it('aFailedCheckIsAskedAgainOnTheNextTick', () => {
+    vi.useFakeTimers();
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValue(of(run('RUNNING')));
+    panel.startRun();
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_FAST_MS);
+    TestBed.tick();
+
+    checked.isLoading.set(true);
+    TestBed.tick();
+    checked.error.set(new HttpErrorResponse({ status: 503 }));
+    checked.isLoading.set(false);
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_FAST_MS);
+
+    expect(panel.step()).toBe('running');
+    expect(checked.reload).toHaveBeenCalledTimes(1);
   });
 
   it('aCheckThatArrivesAfterInheritingDoesNotBringTheRunBack', () => {
     vi.useFakeTimers();
     render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
     api['start'].mockReturnValue(of(run('RUNNING')));
-    const pending = new Subject<CalibrationRun>();
-    api['run'].mockReturnValue(pending);
-
     panel.startRun();
     TestBed.tick();
     vi.advanceTimersByTime(POLL_FAST_MS);
-    expect(api['run']).toHaveBeenCalledTimes(1);
+    TestBed.tick();
+    expect(checkedRunId()).toBe('r1');
 
     panel.askInherit();
     panel.inherit();
-    pending.next(run('RUNNING', { progress: 80 }));
     TestBed.tick();
+    expect(checkedRunId()).toBeUndefined();
+    answerCheck(run('RUNNING', { progress: 80 }));
     vi.advanceTimersByTime(POLL_SLOW_MS * 3);
 
     expect(panel.run()).toBeNull();
     expect(panel.step()).toBe('idle');
-    expect(api['run']).toHaveBeenCalledTimes(1);
-  });
-
-  it('aFailedCheckAfterInheritingDoesNotPollAnUnknownRun', () => {
-    vi.useFakeTimers();
-    render({ source: 'CHALLENGE', calibration_run_id: 'r9' });
-    api['start'].mockReturnValue(of(run('RUNNING')));
-    const pending = new Subject<CalibrationRun>();
-    api['run'].mockReturnValue(pending);
-
-    panel.startRun();
-    TestBed.tick();
-    vi.advanceTimersByTime(POLL_FAST_MS);
-    panel.askInherit();
-    panel.inherit();
-    pending.error(new HttpErrorResponse({ status: 503 }));
-    TestBed.tick();
-    vi.advanceTimersByTime(POLL_SLOW_MS * 3);
-
-    expect(panel.run()).toBeNull();
-    expect(api['run']).toHaveBeenCalledTimes(1);
+    expect(checked.reload).not.toHaveBeenCalled();
   });
 
   it('aRunStartWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {
@@ -347,6 +375,22 @@ describe('ChallengeCalibrationPanelComponent', () => {
     panel.rebase();
     expect(api['rebase']).toHaveBeenCalledWith(COURSE, CHALLENGE, ACTIVE_RUN, 3);
     expect(panel.problem()).toBeNull();
+  });
+
+  it('theRebaseWaitsForTheDraft_andExplainsWhenItCannotBeRead', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValue(throwError(() => conflict('CALIBRATION_REBASE_REQUIRED')));
+    panel.startRun();
+    draft.value.set(undefined);
+    expect(panel.rebaseReady()).toBe(false);
+
+    panel.rebase();
+    expect(api['rebase']).not.toHaveBeenCalled();
+
+    draft.error.set(conflict('CALIBRATION_CHALLENGE_LOCKED'));
+    panel.rebase();
+    expect(api['rebase']).not.toHaveBeenCalled();
+    expect(panel.problem()).toBe('CALIBRATION_CHALLENGE_LOCKED');
   });
 
   it('aLockedChallengeExplainsItKeepsItsCalibration', () => {
