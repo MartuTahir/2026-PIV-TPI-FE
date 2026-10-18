@@ -7,6 +7,7 @@ import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, type I18nParams } from '../../../../core/i18n';
 import {
   FakeI18nPort,
@@ -23,14 +24,29 @@ import type {
 } from '../../data-access/ranking.models';
 import { RankingPageComponent } from './ranking-page.component';
 
-/** The ranking of one course, as `/ranking/:courseId` opens it. */
-const IN_COURSE = {
-  provide: ActivatedRoute,
+const QUIET_MY_COURSES = {
+  provide: HttpGenericService,
   useValue: {
-    paramMap: of(convertToParamMap({ courseId: 'c-1' })),
-    queryParamMap: of(convertToParamMap({})),
+    resource: (): object => ({
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: (): boolean => false,
+    }),
   },
 };
+
+/** The ranking of one course, as `/ranking/:courseId` opens it. */
+const IN_COURSE = [
+  {
+    provide: ActivatedRoute,
+    useValue: {
+      paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+      queryParamMap: of(convertToParamMap({})),
+    },
+  },
+  QUIET_MY_COURSES,
+];
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
   return {
@@ -531,6 +547,7 @@ describe('RankingPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        QUIET_MY_COURSES,
         {
           provide: ActivatedRoute,
           useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
@@ -800,6 +817,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        QUIET_MY_COURSES,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -908,5 +926,120 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     fixture.detectChanges();
     expect(el.querySelector('generic-empty-state')).not.toBeNull();
     expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+  });
+});
+
+describe('RankingPageComponent — header course and group labels (T-45.9)', () => {
+  const COURSES = [
+    { id: 'c-1', courseBaseName: 'Programación IV' },
+    { id: 'c-2', courseBaseName: 'Arquitectura de Software' },
+  ];
+  const GROUPS = [
+    { id: 'g-1', name: 'Comisión 1K1' },
+    { id: 'g-2', name: 'Comisión 1K2' },
+  ];
+
+  async function setupHeaderTest(options: {
+    courseId?: string | null;
+    groupId?: string | null;
+    courses?: object[];
+    groups?: { id: string; name: string }[];
+  }): Promise<{ el: HTMLElement }> {
+    const queryParams: Record<string, string> = {};
+    if (options.groupId) queryParams['group'] = options.groupId;
+
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap(options.courseId ? { courseId: options.courseId } : {})),
+            queryParamMap: of(convertToParamMap(queryParams)),
+          },
+        },
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<StaffRankingView> =>
+              of({
+                ...staffOf(5),
+                availableGroups: options.groups ?? GROUPS,
+              }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    const req = TestBed.inject(HttpTestingController).match(r =>
+      r.url.endsWith('/course/course-cohorts/me?page=0&size=100'),
+    );
+    if (req.length > 0) {
+      req[0].flush({ content: options.courses ?? COURSES });
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('shows course name beside title when courseId matches a course in myCourses', async () => {
+    const { el } = await setupHeaderTest({ courseId: 'c-1' });
+    expect(el.querySelector('.course-chip')?.textContent).toContain('Programación IV');
+    expect(el.querySelector('.group-chip')).toBeNull();
+  });
+
+  it('shows both course name and group name when group query param is present', async () => {
+    const { el } = await setupHeaderTest({ courseId: 'c-1', groupId: 'g-1' });
+    expect(el.querySelector('.course-chip')?.textContent).toContain('Programación IV');
+    expect(el.querySelector('.group-chip')?.textContent).toContain('Comisión 1K1');
+  });
+
+  it('does not show course name when course is not in myCourses', async () => {
+    const { el } = await setupHeaderTest({ courseId: 'c-unknown' });
+    expect(el.querySelector('.course-chip')).toBeNull();
+    expect(el.querySelector('.head-separator')).toBeNull();
+  });
+
+  it('does not redirect when courseId is provided, even if only one course exists', async () => {
+    const navigate = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StaffRankingView> => of(staffOf(5)) },
+        },
+      ],
+    });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(navigate);
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    const req = TestBed.inject(HttpTestingController).match(r =>
+      r.url.endsWith('/course/course-cohorts/me?page=0&size=100'),
+    );
+    if (req.length > 0) {
+      req[0].flush({ content: [{ id: 'c-1', courseBaseName: 'Programación IV' }] });
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

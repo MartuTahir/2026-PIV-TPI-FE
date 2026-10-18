@@ -1,6 +1,23 @@
 <section class="ranking-page">
   <header class="page-head">
-    <h1>{{ 'ranking.page.title' | t }}</h1>
+    <div class="page-title-group">
+      <h1>{{ 'ranking.page.title' | t }}</h1>
+      @if (courseName()) {
+        <span class="head-separator" aria-hidden="true">/</span>
+        <div class="head-meta">
+          <span class="course-chip">
+            <span class="visually-hidden">{{ 'ranking.page.course.label' | t }}:</span>
+            {{ courseName() }}
+          </span>
+          @if (groupName()) {
+            <span class="group-chip">
+              <span class="visually-hidden">{{ 'ranking.page.group.label' | t }}:</span>
+              {{ groupName() }}
+            </span>
+          }
+        </div>
+      }
+    </div>
     @if (courseId() && groupOptions().length) {
       <generic-select
         class="group-select"

@@ -206,9 +206,9 @@ export class RankingPageComponent {
     initialValue: null,
   });
 
-  /** Courses of the user, read only while no course is chosen. */
+  /** Courses of the user, read always so the active course name can be displayed. */
   protected readonly myCourses = inject(HttpGenericService).resource<CourseCohortPageResponse>(
-    () => (this.courseId() ? undefined : MY_COURSES_URL),
+    () => MY_COURSES_URL,
   );
 
   /** Courses to pick from, by the name the course shows everywhere else. */
@@ -218,6 +218,20 @@ export class RankingPageComponent {
       name: cohortDisplayName(course),
     })),
   );
+
+  /** Name of the course currently being viewed; null when not found in myCourses. */
+  protected readonly courseName = computed(() => {
+    const id = this.courseId();
+    if (!id) return null;
+    return this.choices().find(c => c.id === id)?.name ?? null;
+  });
+
+  /** Name of the commission currently selected; null when 'All course' or not found. */
+  protected readonly groupName = computed(() => {
+    const groupId = this.selectedGroup();
+    if (!groupId) return null;
+    return this.groupOptions().find(g => g.id === groupId)?.name ?? null;
+  });
 
   constructor() {
     // With a single course there is nothing to choose: go straight to its ranking.
