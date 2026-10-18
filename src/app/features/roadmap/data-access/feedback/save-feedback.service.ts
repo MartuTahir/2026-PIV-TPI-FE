@@ -11,13 +11,21 @@ export type FeedbackType = 'ok' | 'error';
  * Delegates to the application `ToastService` (which wraps the institutional UI kit
  * `ToastService` and is rendered by the global `<generic-toast />`), so the roadmap shows no
  * bespoke toast of its own.
+ *
+ * Only one success message is on screen at a time: a new one replaces the previous, so a run of
+ * quick saves (moving a node several times) does not stack a toast per click. Errors are never
+ * replaced, every failure stays visible.
  */
 @Injectable({ providedIn: 'root' })
 export class SaveFeedbackService {
   private readonly toast = inject(ToastService);
 
+  /** Id of the success toast on screen, closed when the next one arrives. */
+  private lastOkId: string | null = null;
+
   ok(message: string): void {
-    this.toast.success(message);
+    if (this.lastOkId) this.toast.dismiss(this.lastOkId);
+    this.lastOkId = this.toast.success(message);
   }
 
   error(message: string): void {
