@@ -6,6 +6,7 @@ import {
   Observable,
   catchError,
   concat,
+  defaultIfEmpty,
   defer,
   exhaustMap,
   filter,
@@ -14,6 +15,7 @@ import {
   of,
   take,
   timer,
+  timeout,
 } from 'rxjs';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -26,6 +28,7 @@ export type EnrollmentWaitOutcome = 'enrolled' | 'timeout';
 export interface EnrollmentWaitOptions {
   intervalMs?: number;
   timeoutMs?: number;
+  baseline?: ReadonlySet<string> | null;
 }
 
 /** Pause between two polls of `GET /course/enrollments/me`. */
@@ -43,18 +46,28 @@ export const ENROLLMENT_WAIT_TIMEOUT_MS = 20_000;
 export class EnrollmentWaitService {
   private readonly enrollmentsApi = inject(CourseEnrollmentsApiService);
 
+  /** Reads the student's current enrollments once for reuse by the initial wait and retries. */
+  loadBaseline(): Observable<ReadonlySet<string> | null> {
+    return this.enrollmentsApi.getMyEnrollments(new HttpContext().set(SKIP_ERROR_TOAST, true)).pipe(
+      take(1),
+      timeout({ first: ENROLLMENT_WAIT_INTERVAL_MS }),
+      map(enrollments => new Set(enrollments.map(enrollment => enrollment.enrollmentId))),
+      catchError(() => of(null)),
+      defaultIfEmpty(null),
+    );
+  }
+
   /**
-   * Polls the student's enrollments until one shows up that was not there at the start.
-   * The first answer is the baseline: a student who already belongs to other courses has
-   * enrollments from the very first read, so "any enrollment" would end the wait before the
-   * new one exists. Emits exactly one outcome and completes; unsubscribing stops the polling.
+   * Polls until an enrollment appears that is not in the supplied baseline. Without one, the
+   * first successful poll becomes the baseline so existing courses do not end the wait early.
+   * Emits one outcome and completes; unsubscribing stops the polling.
    */
   waitForEnrollment(options: EnrollmentWaitOptions = {}): Observable<EnrollmentWaitOutcome> {
     const intervalMs = options.intervalMs ?? ENROLLMENT_WAIT_INTERVAL_MS;
     const timeoutMs = options.timeoutMs ?? ENROLLMENT_WAIT_TIMEOUT_MS;
 
     const poll$ = defer(() => {
-      let baseline: ReadonlySet<string> | null = null;
+      let baseline: ReadonlySet<string> | null = options.baseline ?? null;
       return concat(of(undefined), timer(intervalMs, intervalMs)).pipe(
         exhaustMap(() =>
           this.enrollmentsApi

@@ -16,6 +16,7 @@ import { InvitationKind } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
 import {
   EnrollmentWaitOutcome,
+  EnrollmentWaitOptions,
   EnrollmentWaitService,
 } from '../../data-access/enrollment-wait.service';
 import { InvitationRedeemPageComponent } from './invitation-redeem-page.component';
@@ -42,8 +43,23 @@ class AuthServiceStub {
 
 class EnrollmentWaitServiceStub {
   readonly waitSubjects: Subject<EnrollmentWaitOutcome>[] = [];
+  readonly waitOptions: EnrollmentWaitOptions[] = [];
+  baselineCalls = 0;
+  baselineResult: Observable<ReadonlySet<string> | null> = of(new Set(['enrollment-1']));
+  enrollmentIdsOnNextWait: readonly string[] | null = null;
 
-  waitForEnrollment(): Observable<EnrollmentWaitOutcome> {
+  loadBaseline(): Observable<ReadonlySet<string> | null> {
+    this.baselineCalls += 1;
+    return this.baselineResult;
+  }
+
+  waitForEnrollment(options: EnrollmentWaitOptions = {}): Observable<EnrollmentWaitOutcome> {
+    this.waitOptions.push(options);
+    if (this.enrollmentIdsOnNextWait) {
+      const hasNewEnrollment = this.enrollmentIdsOnNextWait.some(id => !options.baseline?.has(id));
+      return of(hasNewEnrollment ? 'enrolled' : 'timeout');
+    }
+
     const subject = new Subject<EnrollmentWaitOutcome>();
     this.waitSubjects.push(subject);
     return subject.asObservable();
@@ -227,6 +243,39 @@ describe('InvitationRedeemPageComponent', () => {
     expect(enrollmentWaitService.waitSubjects).toHaveLength(2);
     expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
     expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('reuses the baseline on retry and detects an enrollment that arrived late', () => {
+    vi.useFakeTimers();
+    const { fixture, host, router } = setup('EXISTING');
+
+    submit(fixture, 'PIV-2026');
+    enrollmentWaitService.waitSubjects[0].next('timeout');
+    fixture.detectChanges();
+    const firstBaseline = enrollmentWaitService.waitOptions[0]?.baseline;
+
+    enrollmentWaitService.enrollmentIdsOnNextWait = ['enrollment-1', 'late-enrollment'];
+    buttonByText(host, 'Reintentar')?.click();
+    fixture.detectChanges();
+
+    expect(enrollmentWaitService.baselineCalls).toBe(1);
+    expect(enrollmentWaitService.waitOptions).toHaveLength(2);
+    expect(firstBaseline).toEqual(new Set(['enrollment-1']));
+    expect(enrollmentWaitService.waitOptions[1]?.baseline).toBe(firstBaseline);
+    expect(host.textContent).toContain('¡Listo! Ya estás en Programación IV');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('starts the wait with its fallback when the baseline query fails', () => {
+    const { fixture, host } = setup('EXISTING');
+    enrollmentWaitService.baselineResult = of(null);
+
+    submit(fixture, 'PIV-2026');
+
+    expect(enrollmentWaitService.baselineCalls).toBe(1);
+    expect(enrollmentWaitService.waitOptions[0]?.baseline).toBeNull();
+    expect(enrollmentWaitService.waitSubjects).toHaveLength(1);
+    expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
   });
 
   it('continues new accounts to onboarding without checking the enrollment service', () => {

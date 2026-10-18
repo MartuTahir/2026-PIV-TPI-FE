@@ -7,7 +7,11 @@ import {
   BackendCourseEnrollment,
   CourseEnrollmentsApiService,
 } from '../../accounting/data-access/course-http/course-enrollments-api.service';
-import { EnrollmentWaitOutcome, EnrollmentWaitService } from './enrollment-wait.service';
+import {
+  ENROLLMENT_WAIT_TIMEOUT_MS,
+  EnrollmentWaitOutcome,
+  EnrollmentWaitService,
+} from './enrollment-wait.service';
 
 const ENROLLMENT: BackendCourseEnrollment = {
   enrollmentId: 'enrollment-1',
@@ -94,6 +98,50 @@ describe('EnrollmentWaitService', () => {
 
     expect(getMyEnrollments).toHaveBeenCalledTimes(3);
     expect(outcomes).toEqual(['enrolled']);
+  });
+
+  it('detects an enrollment on the first poll when a baseline is supplied', () => {
+    getMyEnrollments.mockReturnValue(of([ENROLLMENT, NEW_ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service
+      .waitForEnrollment({ baseline: new Set([ENROLLMENT.enrollmentId]) })
+      .subscribe(outcome => outcomes.push(outcome));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    expect(outcomes).toEqual(['enrolled']);
+  });
+
+  it('does not treat only the supplied baseline enrollments as new', async () => {
+    getMyEnrollments.mockReturnValue(of([ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service
+      .waitForEnrollment({ baseline: new Set([ENROLLMENT.enrollmentId]) })
+      .subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(ENROLLMENT_WAIT_TIMEOUT_MS);
+
+    expect(outcomes).toEqual(['timeout']);
+  });
+
+  it('loads the enrollment ids from the baseline query', () => {
+    getMyEnrollments.mockReturnValue(of([ENROLLMENT, NEW_ENROLLMENT]));
+    let baseline: ReadonlySet<string> | null | undefined;
+
+    service.loadBaseline().subscribe(value => (baseline = value));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    expect(baseline).toEqual(new Set([ENROLLMENT.enrollmentId, NEW_ENROLLMENT.enrollmentId]));
+  });
+
+  it('returns null when the baseline query fails', () => {
+    getMyEnrollments.mockReturnValue(throwError(() => new Error('Temporary failure')));
+    let baseline: ReadonlySet<string> | null | undefined;
+
+    service.loadBaseline().subscribe(value => (baseline = value));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    expect(baseline).toBeNull();
   });
 
   it('emits timeout when the student only ever has the enrollments from before', async () => {

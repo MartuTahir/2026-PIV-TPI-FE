@@ -124,6 +124,7 @@ export class InvitationRedeemPageComponent implements OnInit {
   protected readonly enrollmentCourseName = signal('');
   protected readonly elapsedMs = signal(0);
   protected readonly enrollmentTimeoutMs = ENROLLMENT_WAIT_TIMEOUT_MS;
+  private enrollmentBaseline: ReadonlySet<string> | null = null;
   private elapsedTimer: Subscription | null = null;
 
   ngOnInit(): void {
@@ -190,7 +191,14 @@ export class InvitationRedeemPageComponent implements OnInit {
 
     if (kind === 'EXISTING') {
       this.enrollmentCourseName.set(courseName);
-      this.beginEnrollmentWait();
+      this.phase.set('waiting');
+      this.enrollmentWaitService
+        .loadBaseline()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(baseline => {
+          this.enrollmentBaseline = baseline;
+          this.beginEnrollmentWait();
+        });
       return;
     }
 
@@ -216,7 +224,7 @@ export class InvitationRedeemPageComponent implements OnInit {
       );
 
     this.enrollmentWaitService
-      .waitForEnrollment()
+      .waitForEnrollment({ baseline: this.enrollmentBaseline })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
         this.stopElapsedTimer();
