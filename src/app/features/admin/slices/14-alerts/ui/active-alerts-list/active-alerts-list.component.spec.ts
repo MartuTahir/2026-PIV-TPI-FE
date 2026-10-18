@@ -70,7 +70,7 @@ describe('ActiveAlertsListComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const resolveBtn = root.querySelector<HTMLButtonElement>(
-      '.alert-footer generic-button button',
+      '.alert-footer generic-button[variant="success"] button',
     )!;
     resolveBtn.click();
 
@@ -214,7 +214,7 @@ describe('ActiveAlertsListComponent', () => {
 
     expect(notifyBtn).toBeTruthy();
     expect(notifyBtn?.textContent).toContain('Notificar Alumnos');
-    expect(notifyBtn?.disabled).toBeFalse();
+    expect(notifyBtn?.disabled).toBe(false);
   });
 
   it('emits notify event when clicking [ Notificar Alumnos ] button', () => {
@@ -247,7 +247,7 @@ describe('ActiveAlertsListComponent', () => {
     const notifiedBtn = root.querySelector<HTMLButtonElement>('.notified-button button');
 
     expect(notifiedBtn).toBeTruthy();
-    expect(notifiedBtn?.disabled).toBeTrue();
+    expect(notifiedBtn?.disabled).toBe(true);
     expect(notifiedBtn?.textContent).toContain('Notificación enviada el');
     expect(notifiedBtn?.textContent).toContain('a las');
     // Ensure the enabled "Notificar Alumnos" button is NOT rendered
@@ -267,7 +267,7 @@ describe('ActiveAlertsListComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const notifiedBtn = root.querySelector<HTMLButtonElement>('.notified-button button');
 
-    expect(notifiedBtn?.disabled).toBeTrue();
+    expect(notifiedBtn?.disabled).toBe(true);
     expect(root.querySelector('.notify-button button')).toBeNull();
   });
 });

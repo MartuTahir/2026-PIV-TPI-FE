@@ -140,6 +140,7 @@
   "src/app/features/challenges/theoretical-challenges/ui/toggle-switch/toggle-switch.component.ts": {
     "button": 1
   },
+
   "src/app/features/chat/pages/admin-support-page/admin-support-page.component.ts": {
     "button": 1
   },

@@ -39,7 +39,6 @@
 }
 
 .author {
-  font-family: var(--font-mono);
   font-size: var(--fs-small);
 }
 

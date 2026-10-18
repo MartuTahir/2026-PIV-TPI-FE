@@ -774,6 +774,10 @@ export class ChallengeListPageComponent {
     this.isDeleteModalOpen.set(true);
   }
 
+  openStudentAttempts(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id, 'attempts']);
+  }
+
   /** Challenges returned by Motor that match the title query. */
   private readonly matchingChallenges = computed<Challenge[]>(() => {
     if (this.itemsResource.error()) return [];

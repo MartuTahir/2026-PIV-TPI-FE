@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   afterNextRender,
   computed,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -86,6 +88,19 @@ export class MyAttemptsPageComponent {
   private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,
   });
+  private readonly destroyRef = inject(DestroyRef);
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  readonly searchQuery = linkedSignal<string, string>({
+    source: () => (this.params().get('search') ?? '').slice(0, 120),
+    computation: source => source,
+  });
+
+  readonly appliedSearchQuery = linkedSignal<string, string>({
+    source: () => (this.params().get('search') ?? '').slice(0, 120),
+    computation: source => source,
+  });
+
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly query = computed<MyAttemptsQuery>(() => {
     const params = this.params();
@@ -96,7 +111,7 @@ export class MyAttemptsPageComponent {
     return {
       page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
       size: [10, 12, 20].includes(size) ? size : 12,
-      search: (params.get('search') ?? '').slice(0, 120),
+      search: this.appliedSearchQuery(),
       status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
     };
@@ -183,22 +198,44 @@ export class MyAttemptsPageComponent {
       };
     });
   });
-  readonly announcement = computed(() => {
-    if (this.resource.isLoading()) return this.i18n.t('myAttempts.loading');
-    if (this.resource.error()) return this.i18n.t('myAttempts.errorTitle');
-    if (this.outOfRange()) {
-      return this.i18n.t('myAttempts.outOfRangeAnnouncement', { total: this.total() });
-    }
-    const from = this.total() ? this.query().page * this.query().size + 1 : 0;
-    const to = Math.min((this.query().page + 1) * this.query().size, this.total());
-    return this.i18n.t('myAttempts.range', { from, to, total: this.total() });
-  });
 
   constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
     afterNextRender(() => this.heading().nativeElement.focus());
   }
 
+  onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    clearTimeout(this.searchTimer);
+    if (!value.trim()) {
+      this.applySearch();
+      return;
+    }
+    this.searchTimer = setTimeout(() => this.applySearch(), 300);
+  }
+
+  applySearch(): void {
+    clearTimeout(this.searchTimer);
+    const trimmed = this.searchQuery().trim();
+    if (trimmed === this.appliedSearchQuery()) {
+      return;
+    }
+    this.appliedSearchQuery.set(trimmed);
+    if (this.params().get('page')) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParamsHandling: 'merge',
+        queryParams: { page: null },
+        replaceUrl: true,
+      });
+    }
+  }
+
   setFilter(key: 'search' | 'status' | 'type', value: string): void {
+    if (key === 'search') {
+      this.onSearchChange(value);
+      return;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParamsHandling: 'merge',
@@ -208,6 +245,9 @@ export class MyAttemptsPageComponent {
   }
 
   clearFilters(): void {
+    clearTimeout(this.searchTimer);
+    this.searchQuery.set('');
+    this.appliedSearchQuery.set('');
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParamsHandling: 'merge',
