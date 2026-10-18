@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericInput, GenericModal } from '@2026-p4-fe/ui';
@@ -14,7 +16,10 @@ import { GenericButton, GenericCallout, GenericInput, GenericModal } from '@2026
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-/** Same limit as the backend column and contract (`SetInvitationCodeRequest`). */
+/**
+ * Same limit as the backend contract (`SetInvitationCodeRequest`). Checked on the
+ * trimmed value: surrounding spaces do not count, so no native `maxlength` is set.
+ */
 export const INVITATION_CODE_MAX_LENGTH = 20;
 
 /** One character a custom code may contain: ASCII letter, digit, '-' or '_'. */
@@ -66,11 +71,10 @@ function upperAscii(value: string): string {
           autocomplete="off"
           [label]="'courses.header.codeLabel' | t"
           [placeholder]="'courses.header.codePlaceholder' | t"
-          [hint]="'courses.header.codeHint' | t: { max: maxLength }"
+          [hint]="hint()"
           [error]="visibleCodeError()"
           [required]="true"
           [disabled]="submitting()"
-          [maxlength]="maxLength"
           [value]="code()"
           (valueChange)="onCodeChange($event)"
         />
@@ -113,6 +117,8 @@ function upperAscii(value: string): string {
 })
 export class InvitationCodeModalComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly codeInput = viewChild.required(GenericInput);
 
   /** Code the cohort holds today, used to prefill the field. */
   readonly currentCode = input('');
@@ -164,12 +170,23 @@ export class InvitationCodeModalComponent {
     () => this.normalized() === upperAscii(this.currentCode()).trim(),
   );
 
+  /** Explains why Save is disabled while the field still holds the current code. */
+  readonly hint = computed(() =>
+    this.isUnchanged()
+      ? this.i18n.t('courses.header.codeUnchanged')
+      : this.i18n.t('courses.header.codeHint', { max: this.maxLength }),
+  );
+
   readonly canSave = computed(() => !this.submitting() && !this.codeError() && !this.isUnchanged());
 
   onCodeChange(value: string): void {
+    const upper = upperAscii(value);
+    if (upper !== value) {
+      this.showInControl(upper);
+    }
     this.touched.set(true);
     this.visibleRequestError.set('');
-    this.code.set(upperAscii(value));
+    this.code.set(upper);
   }
 
   submit(event: Event): void {
@@ -179,5 +196,20 @@ export class InvitationCodeModalComponent {
       return;
     }
     this.submitted.emit(this.normalized());
+  }
+
+  /**
+   * Writes the upper-cased text back into the native control, keeping the caret.
+   * The `[value]` binding alone misses it when the upper-cased text equals the
+   * previous one (typing 'a' over 'A'), and would move the caret to the end.
+   */
+  private showInControl(upper: string): void {
+    this.codeInput().value.set(upper);
+    const control = this.host.nativeElement.querySelector('input');
+    if (control) {
+      const caret = control.selectionStart;
+      control.value = upper;
+      control.setSelectionRange(caret, caret);
+    }
   }
 }

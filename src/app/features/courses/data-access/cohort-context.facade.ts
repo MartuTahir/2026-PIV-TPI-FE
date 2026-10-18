@@ -217,6 +217,7 @@ export class CohortContextFacade {
     this.membership.set(null);
     this.error.set(null);
     this.isLoading.set(false);
+    this.saveCodeError.set('');
   }
 
   /**
@@ -225,7 +226,7 @@ export class CohortContextFacade {
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
-    if (!cohortId || !this.canWrite() || this.isRegeneratingCode()) {
+    if (!cohortId || !this.canWrite() || this.isRegeneratingCode() || this.isSavingCode()) {
       return;
     }
 
@@ -254,7 +255,7 @@ export class CohortContextFacade {
    */
   setInvitationCode(code: string, onSaved?: () => void): void {
     const cohortId = this.cohort()?.id;
-    if (!cohortId || !this.canWrite() || this.isSavingCode()) {
+    if (!cohortId || !this.canWrite() || this.isSavingCode() || this.isRegeneratingCode()) {
       return;
     }
 
@@ -266,10 +267,15 @@ export class CohortContextFacade {
       .pipe(
         tap(updated => {
           this.applyInvitationCode(cohortId, updated);
-          onSaved?.();
+          // The callback belongs to the cohort the request was sent for.
+          if (this.cohort()?.id === cohortId) {
+            onSaved?.();
+          }
         }),
         catchError((err: unknown) => {
-          this.saveCodeError.set(this.errorMessage(err, 'courses.layout.setCodeError'));
+          if (this.cohort()?.id === cohortId) {
+            this.saveCodeError.set(this.errorMessage(err, 'courses.layout.setCodeError'));
+          }
           return of(null);
         }),
         finalize(() => {

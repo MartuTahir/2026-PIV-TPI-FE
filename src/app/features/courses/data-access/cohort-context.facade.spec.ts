@@ -416,5 +416,54 @@ describe('CohortContextFacade', () => {
       facade.setInvitationCode('OK');
       expect(facade.saveCodeError()).toBe('');
     });
+
+    it('does not run onSaved nor show the error once the user moved to another cohort', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = pending.asObservable();
+      let saved = false;
+      facade.setInvitationCode('MI-CODIGO', () => (saved = true));
+
+      facade.setCohort({ ...mockCohort, id: 'cohort-200' });
+      pending.next({ id: 'cohort-100', invitationCode: 'MI-CODIGO' } as CourseCohortResponse);
+      pending.complete();
+
+      expect(saved).toBe(false);
+      expect(facade.cohort()?.invitationCode).toBe('INV-100');
+
+      const failing = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = failing.asObservable();
+      facade.setInvitationCode('OTRO');
+      facade.setCohort(mockCohort);
+      failing.error(new Error('boom'));
+
+      expect(facade.saveCodeError()).toBe('');
+    });
+
+    it('clears the save error together with the cohort context', () => {
+      facade.setCohort(mockCohort);
+      coursesService.setCodeResponse = throwError(() => new Error('boom'));
+      facade.setInvitationCode('MI-CODIGO');
+
+      facade.clear();
+
+      expect(facade.saveCodeError()).toBe('');
+    });
+
+    it('does not regenerate and save a custom code at the same time', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = pending.asObservable();
+      facade.setInvitationCode('MI-CODIGO');
+
+      facade.regenerateInvitationCode();
+      expect(coursesService.regenerateCalls).toBe(0);
+
+      pending.complete();
+      coursesService.regenerateResponse = new Subject<CourseCohortResponse>().asObservable();
+      facade.regenerateInvitationCode();
+      facade.setInvitationCode('OTRO');
+      expect(coursesService.setCodeCalls.length).toBe(1);
+    });
   });
 });

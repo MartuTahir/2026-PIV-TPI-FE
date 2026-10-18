@@ -6490,6 +6490,7 @@
       "codeTooLong": "Usá como máximo {{ max }} caracteres.",
       "codeNoSpaces": "El código no puede tener espacios.",
       "codeInvalidChars": "Caracter no permitido: {{ char }}. Usá solo letras, números, - y _.",
+      "codeUnchanged": "Es el código actual: escribí uno distinto para guardar.",
       "codeSaveErrorTitle": "No se pudo guardar el código",
       "save": "Guardar"
     },

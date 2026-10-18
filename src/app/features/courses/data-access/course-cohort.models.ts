@@ -91,7 +91,7 @@ export interface CreateCourseCohortRequest {
 
 /** Payload accepted by the endpoint that sets a custom invitation code. */
 export interface SetInvitationCodeRequest {
-  /** 1 to 50 letters, digits, '-' or '_'; the backend stores it trimmed and upper-cased. */
+  /** 1 to 20 letters, digits, '-' or '_'; the backend stores it trimmed and upper-cased. */
   invitationCode: string;
 }
 

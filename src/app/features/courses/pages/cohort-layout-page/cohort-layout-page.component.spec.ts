@@ -219,6 +219,16 @@ describe('CohortLayoutPageComponent', () => {
 
       expect(facade.saveCodeError()).toBe('');
     });
+
+    it('closes the modal when the route moves to another cohort', () => {
+      vi.spyOn(facade, 'loadCohort').mockImplementation(() => undefined);
+      openWithWriteAccess();
+
+      fixture.componentRef.setInput('cohortId', 'cohort-400');
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
+    });
   });
 
   describe('assignProfessor', () => {

@@ -130,12 +130,18 @@ describe('InvitationCodeModalComponent', () => {
     });
   }
 
-  it('flags a code longer than 20 characters', () => {
-    component.code.set('A'.repeat(21));
-    component.submit(new Event('submit'));
-    fixture.detectChanges();
+  it('flags a code longer than 20 characters typed in the field', () => {
+    type('A'.repeat(21));
 
     expect(errorText()).toBe('Usá como máximo 20 caracteres.');
+    expect(submit()).toBeUndefined();
+  });
+
+  it('does not count surrounding spaces against the limit', () => {
+    type(`  ${'b'.repeat(20)}  `);
+
+    expect(errorText()).toBe('');
+    expect(submit()).toBe('B'.repeat(20));
   });
 
   it('does not emit when the format is invalid', () => {
@@ -167,6 +173,23 @@ describe('InvitationCodeModalComponent', () => {
     expect(component.isUnchanged()).toBe(true);
     expect(saveButton().disabled).toBe(true);
     expect(submit()).toBeUndefined();
+  });
+
+  it('explains why save is disabled while the field holds the current code', () => {
+    expect(root.textContent).toContain('Es el código actual: escribí uno distinto para guardar.');
+
+    type('OTRO-1');
+
+    expect(root.textContent).not.toContain('Es el código actual');
+    expect(root.textContent).toContain('Entre 1 y 20 caracteres');
+  });
+
+  it('shows the upper-cased text even when it equals the previous value', () => {
+    type('A');
+    type('a');
+
+    expect(component.code()).toBe('A');
+    expect(nativeInput().value).toBe('A');
   });
 
   it('accepts the 1 and 20 character limits', () => {

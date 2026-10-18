@@ -264,6 +264,8 @@ export class CohortLayoutPageComponent {
   constructor() {
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
+      // The code modal belongs to the cohort it was opened for.
+      this.isCodeModalOpen.set(false);
       if (id) {
         this.facade.loadCohort(id);
       }
