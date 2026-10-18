@@ -63,8 +63,27 @@ export type RankingAnonRow = Omit<RankingRow, 'studentId' | 'name' | 'lastName' 
   pseudonym: string;
 };
 
+/**
+ * How complete the ranking is (T-45.7): `DEGRADED` when a source was missing (lives, level or
+ * profiles), `STALE` when the backend served its fallback cache.
+ */
+export type RankingDataStatus = 'FRESH' | 'DEGRADED' | 'STALE';
+
+export interface RankingGroup {
+  id: string;
+  name: string;
+}
+
+/** Freshness of a view. Optional: a backend older than T-45.7 does not send it. */
+interface RankingDataState {
+  dataStatus?: RankingDataStatus;
+  /** ISO instant the view was built; on `STALE`, the original one. */
+  generatedAt?: string;
+  availableGroups?: RankingGroup[];
+}
+
 /** STUDENT view (RF-RNK-03): strict anonymity except the own row. */
-export interface StudentRankingView {
+export interface StudentRankingView extends RankingDataState {
   role: 'STUDENT';
   /** Own row with full identity; null if the student is not in the cohort. */
   me: RankingRow | null;
@@ -81,7 +100,7 @@ export interface StudentRankingView {
 }
 
 /** PROFESOR view (RF-RNK-10): zero anonymity, to audit before archiving. */
-export interface StaffRankingView {
+export interface StaffRankingView extends RankingDataState {
   role: 'TEACHER';
   rows: RankingRow[];
   /** Cutoff positions (e.g. 2 and 11); null if < 10 enrolled (RF-RNK-09). */

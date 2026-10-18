@@ -95,12 +95,16 @@ export function toRankingView(
   self: SelfProfile,
   people?: ReadonlyMap<string, StudentIdentity>,
 ): RankingView {
+  const availableGroups = (view.availableGroups ?? []).map(g => ({ id: g.id, name: g.name }));
   if (view.role === 'STAFF') {
     return {
       role: 'TEACHER',
       rows: view.rows.map(row => toIdentified(row, row.studentId ?? '', self, people)),
       cutoffs: view.cutoffs,
       totalEnrolled: view.totalEnrolled,
+      dataStatus: view.dataStatus,
+      generatedAt: view.generatedAt,
+      availableGroups,
     };
   }
   // In the student view the only identified row is the caller's own one.
@@ -115,5 +119,8 @@ export function toRankingView(
       : null,
     list: view.list.map(row => toRow(row, own)),
     totalEnrolled: view.totalEnrolled,
+    dataStatus: view.dataStatus,
+    generatedAt: view.generatedAt,
+    availableGroups,
   };
 }

@@ -61,6 +61,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/parameters',
         capability: 'editGlobalConfig',
       },
+      {
+        id: 'legal-terms',
+        labelKey: `${NAV}.legalTerms`,
+        route: '/admin/legal/terms',
+        capability: 'manageTerms',
+      },
     ],
   },
   {

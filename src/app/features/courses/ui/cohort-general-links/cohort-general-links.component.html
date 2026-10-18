@@ -42,6 +42,8 @@
           [label]="'courses.links.description' | t"
           [placeholder]="'courses.links.descriptionPlaceholder' | t"
           [disabled]="disabled()"
+          [maxlength]="maxDescriptionLength"
+          [hint]="formDescription().length + ' / ' + maxDescriptionLength"
           [value]="formDescription()"
           (valueChange)="formDescription.set($event)"
         />

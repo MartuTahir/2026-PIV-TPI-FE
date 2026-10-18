@@ -12,6 +12,9 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     est: me.accountStatus,
     pwd: me.mustChangePassword,
     onb: me.firstLogin,
+    termsReacceptanceRequired: me.termsReacceptanceRequired ?? false,
+    newerTermsAvailable: me.newerTermsAvailable ?? false,
+    termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
   };
 }
 
@@ -55,6 +58,11 @@ export class TokenStoreService {
   readonly mustChangePassword = computed(() => this._claims()?.pwd ?? false);
   readonly onboardingPending = computed(() => this._claims()?.onb ?? false);
   readonly userId = computed(() => this._claims()?.sub ?? null);
+  readonly termsReacceptanceRequired = computed(
+    () => this._claims()?.termsReacceptanceRequired ?? false,
+  );
+  readonly newerTermsAvailable = computed(() => this._claims()?.newerTermsAvailable ?? false);
+  readonly termsEnforcementDate = computed(() => this._claims()?.termsEnforcementDate ?? null);
 
   constructor() {
     this.channel?.addEventListener('message', (event: MessageEvent) => {

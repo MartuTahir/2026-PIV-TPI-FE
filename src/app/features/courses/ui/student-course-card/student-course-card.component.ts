@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericIcon,
+  ViewMode,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
@@ -28,8 +35,10 @@ import { StudentCourseHudComponent } from '../student-course-hud/student-course-
   selector: 'app-student-course-card',
   standalone: true,
   imports: [
+    RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericIcon,
     ExternalGroupsPanelComponent,
     CourseTagsComponent,

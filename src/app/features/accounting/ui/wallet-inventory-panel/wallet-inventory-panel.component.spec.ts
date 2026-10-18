@@ -31,6 +31,14 @@ describe('WalletInventoryPanelComponent', () => {
     showCourse(first);
   });
 
+  it('explains the item statuses from a help button beside the title, not inside it', () => {
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Ítems');
+    expect(host.querySelector('.title-row #wallet-inventory-title')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('shows the detail of the picked item', () => {
     expect(detail()).toContain('Tocá un ítem');
 

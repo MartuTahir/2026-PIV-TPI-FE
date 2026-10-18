@@ -247,9 +247,9 @@ export function isInstitutionalEmail(value: string): boolean {
       flex-wrap: wrap;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
-      border: 1px solid var(--accent-secondary);
+      border: 1px solid var(--tpi-primary);
       border-radius: 4px;
-      background: color-mix(in srgb, var(--accent-secondary) 8%, transparent);
+      background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
     }
 
     .staged p {

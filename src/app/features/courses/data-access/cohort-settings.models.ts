@@ -3,8 +3,11 @@ import { CohortModality } from './course-cohort.models';
 /** Maximum length accepted by the backend for the cohort display name. */
 export const DISPLAY_NAME_MAX_LENGTH = 100;
 
-/** Maximum length accepted by the backend for the cohort description. */
-export const DESCRIPTION_MAX_LENGTH = 500;
+/** Maximum length of the short description, shared by Course Bases and cohorts. */
+export const SHORT_DESCRIPTION_MAX_LENGTH = 150;
+
+/** Maximum length of the long description, shared by Course Bases and cohorts. */
+export const LONG_DESCRIPTION_MAX_LENGTH = 1500;
 
 /** Maximum length accepted by the backend for the classroom. */
 export const CLASSROOM_MAX_LENGTH = 200;
@@ -177,13 +180,13 @@ export function readCohortSettings(
       }))
       .filter(l => l.name.trim().length > 0 || l.url.trim().length > 0);
   }
-  const rawDesc =
-    text('shortDescription', 'short_description') ||
-    text('description') ||
-    text('longDescription', 'long_description');
-  const description = rawDesc;
-  const shortDescription = text('shortDescription', 'short_description') || description;
-  const longDescription = text('longDescription', 'long_description') || description;
+  const storedShortDescription = text('shortDescription', 'short_description');
+  const longDescription = text('longDescription', 'long_description');
+  const legacyDescription = text('description');
+  const description = storedShortDescription || legacyDescription || longDescription;
+  // Cohorts saved before the short/long split only have `description`: read it as the short one.
+  // The long description never falls back to the short one, so it can be left empty.
+  const shortDescription = storedShortDescription || (longDescription ? '' : legacyDescription);
   const displayName =
     text('displayName', 'display_name') || text('name', 'cohortName') || text('cohort_name');
   return {

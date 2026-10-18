@@ -18,7 +18,6 @@ import {
   input,
   linkedSignal,
   signal,
-  untracked,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -46,7 +45,6 @@ import {
   GenericModal,
   GenericOptionCard,
   GenericOptionCards,
-  GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericStep,
@@ -91,9 +89,6 @@ import {
   parseBackendError,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
-import { MechanicKey, mechanicOf } from '../../ui/arcade-walkway/mechanic-labels';
-import { ARCADE_ENABLED } from '../../data-access/presentation-features';
-import { ArcadeHelpComponent } from '../../ui/quiz-composer/arcade-help.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -139,6 +134,12 @@ interface EditorState {
 /** The steps of the composition, in order. */
 type ComposeStep = 'mode' | 'compose' | 'review';
 const COMPOSE_STEPS: readonly ComposeStep[] = ['mode', 'compose', 'review'];
+
+/**
+ * What every composition saves as its presentation. The professor no longer picks the view: the
+ * student chooses classic or arcade when the attempt opens (HU97).
+ */
+const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
 
 const GAME_MODE_ART = 'assets/theoretical-challenges/game-modes';
 
@@ -198,13 +199,11 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericIcon,
     GenericModal,
     GenericOptionCards,
-    GenericSelect,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
     GenericViewToggle,
     TPipe,
-    ArcadeHelpComponent,
     QuizBankPanelComponent,
     QuizModeStepComponent,
     QuizQuestionRowComponent,
@@ -379,10 +378,6 @@ export class ComposeQuizPageComponent {
   /** Whether the type cards of a new question show, instead of the one line with its type. */
   readonly typePickerOpen = signal(true);
 
-  /** How the student sees the quiz (HU74): classic unless the professor picks the arcade mode. */
-  readonly presentationMode = signal<PresentationMode>('CLASSIC');
-  /** Whether the arcade view can be picked; while it is off, every quiz is classic. */
-  protected readonly arcadeEnabled = inject(ARCADE_ENABLED);
   /** Whether the student can go back to answered questions, in every mode (HU74). */
   readonly navigation = signal<NavigationMode>('FREE');
   /**
@@ -390,27 +385,9 @@ export class ComposeQuizPageComponent {
    * and the walkway, the only level the game builds, always goes.
    */
   readonly levelKind = signal<LevelKind>('WALKWAY').asReadonly();
-  /** Whether the content is an arcade one, which adds the level and the mechanics (HU74). */
-  readonly isArcade = computed(() => this.presentationMode() === 'ARCADE');
-  /**
-   * Whether a chosen question is an open answer. In the arcade mode the student writes it at
-   * the lectern, but the professor corrects it by hand (HU13), so the arcade notice warns.
-   */
-  readonly hasOpenAnswers = computed(() =>
-    this.selected().some(selection => this.typeOf(selection) === 'OPEN_ANSWER'),
-  );
 
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
   private readonly editorForm = viewChild(TheoryItemFormComponent);
-
-  readonly presentationOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (['CLASSIC', 'ARCADE'] as const).map(mode => ({
-      value: mode,
-      // The arcade mode wears the pixel alien of the game, so it reads apart at a glance.
-      label: `${mode === 'ARCADE' ? '👾 ' : ''}${this.i18n.t(`myQuiz.review.modes.${mode}`)}`,
-    }));
-  });
 
   /** Options of the navigation selector, "free" first (HU74). */
   readonly navigationOptions = computed<GenericSelectOption[]>(() => {
@@ -526,7 +503,6 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pendingBankWrite: selection.kind === 'draft' || !!selection.request,
-      mechanic: this.arcadeMechanic(selection),
     }));
   });
 
@@ -663,16 +639,6 @@ export class ComposeQuizPageComponent {
       if (id === this.previousChallengeId) return;
       this.previousChallengeId = id;
       this.resetComposition();
-    });
-    // The arcade badges need every bank question's payload, which the listing leaves out (HU74).
-    effect(() => {
-      const selections = this.selected();
-      if (!this.isArcade()) return;
-      untracked(() => {
-        for (const selection of selections) {
-          if (selection.kind === 'bank') this.loadPreview(selection.item);
-        }
-      });
     });
     this.destroyRef.onDestroy(() => {
       this.cancelSave();
@@ -833,10 +799,6 @@ export class ComposeQuizPageComponent {
   }
 
   // ── Quiz settings ───────────────────────────────────────────────────
-
-  onPresentationChange(value: string): void {
-    this.presentationMode.set(this.arcadeEnabled && value === 'ARCADE' ? 'ARCADE' : 'CLASSIC');
-  }
 
   /** Chooses how the student can move between questions (HU74). */
   onNavigationChange(value: string): void {
@@ -1027,7 +989,7 @@ export class ComposeQuizPageComponent {
           return this.contentCatalog.compose(
             id,
             this.composeRequest(selections, gradeScale, savedByKey),
-            this.presentationMode(),
+            CLASSIC_PRESENTATION,
             this.navigation(),
             this.levelKind(),
           );
@@ -1127,27 +1089,6 @@ export class ComposeQuizPageComponent {
     return statementText(raw).trim();
   }
 
-  /**
-   * The arcade mechanic a chosen question gets, for its badge. Null in the classic mode and
-   * while a bank question's payload is not known yet (HU74).
-   */
-  private arcadeMechanic(selection: QuizSelection): MechanicKey | null {
-    if (!this.isArcade()) return null;
-    const payload =
-      selection.request?.payload ??
-      (selection.kind === 'bank'
-        ? this.previewOf(selection.item.itemVersionId)?.payload
-        : undefined);
-    if (payload === undefined) return null;
-    return mechanicOf({
-      itemVersionId: selection.kind === 'bank' ? selection.item.itemVersionId : 0,
-      statement: '',
-      type: this.typeOf(selection),
-      points: 0,
-      payload,
-    });
-  }
-
   private previewPoints(selection: QuizSelection): number | undefined {
     return pointsProblem(selection.pointsInput)
       ? undefined
@@ -1222,7 +1163,6 @@ export class ComposeQuizPageComponent {
     this.submitting.set(false);
     this.submitError.set(null);
     this.navigation.set('FREE');
-    this.presentationMode.set('CLASSIC');
     this.openDetails.set(new Set());
     this.bankOpen.set(false);
     this.previewItems.set(new Map());

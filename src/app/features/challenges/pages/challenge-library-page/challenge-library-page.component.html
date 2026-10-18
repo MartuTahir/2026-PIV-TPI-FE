@@ -19,6 +19,7 @@
         [placeholder]="'challengeLibrary.search' | t"
         [clearLabel]="'challengeLibrary.clearSearch' | t"
       />
+      <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search. -->
       <generic-view-toggle
         class="view-toggle"
         [mode]="viewMode()"
@@ -29,13 +30,13 @@
         [listLabel]="'challengeLibrary.view.list' | t"
         [listTitle]="'challengeLibrary.view.list' | t"
       />
-      <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
-      <div class="refresh-status" aria-hidden="true">
-        @if (resource.isLoading() && snapshot()) {
-          <generic-spinner size="sm" [label]="'challengeLibrary.loading' | t" />
-        }
-      </div>
     </div>
+    <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
+    @if (resource.isLoading() && snapshot()) {
+      <div class="refresh-status" aria-hidden="true">
+        <generic-spinner size="sm" />
+      </div>
+    }
     <div class="announcement" role="status" aria-live="polite">
       @if (resource.isLoading()) {
         {{ 'challengeLibrary.loading' | t }}
@@ -98,12 +99,14 @@
             [attr.aria-label]="'challengeLibrary.tableLabel' | t"
           >
             <generic-table
+              [caption]="'challengeLibrary.title' | t"
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
             >
               <ng-template genericTableCell="challenge" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = rowFor(value);
                 <div class="challenge-title">{{ item.title }}</div>
                 <div class="challenge-meta">
@@ -113,7 +116,9 @@
                   <span>{{ difficultyLabel(item) }}</span>
                 </div>
               </ng-template>
+              <!-- ui-review: single row preview action does not need a full kebab menu -->
               <ng-template genericTableCell="actions" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = rowFor(value);
                 <div class="row-actions">
                   <generic-button

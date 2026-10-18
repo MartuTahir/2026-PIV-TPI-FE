@@ -222,6 +222,37 @@ describe('ChallengeListPageComponent', () => {
     expect(input.getAttribute('placeholder')).toBe('Escribí el título del desafío');
   });
 
+  it('keeps all status tabs inside the page-owned scroll viewport', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const viewport = root.querySelector('.status-tabs-viewport');
+    expect(viewport?.querySelector('generic-tabs')).not.toBeNull();
+    expect(viewport?.querySelectorAll('[role="tab"]').length).toBe(4);
+    expect(viewport?.querySelector('[role="tablist"]')).not.toBeNull();
+  });
+
+  it('shows the catalog subtitle in the same heading block as the title', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('.page-heading');
+    expect(heading?.textContent).toContain('Catálogo de desafíos');
+    expect(heading?.querySelector('.intro')?.textContent).toContain('Gestioná tus desafíos');
+  });
+
+  it('places the contextual help button beside the catalog title and never inside the heading', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const trigger = host.querySelector<HTMLButtonElement>('.title-row app-help-hint button');
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Catálogo de desafíos');
+    expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+  });
+
   it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
     const matches = Array.from({ length: 8 }, (_, index) => ({
       ...createdChallenge,
@@ -1335,6 +1366,10 @@ describe('ChallengeListPageComponent', () => {
     expect(page.selectedChallengeId()).toBeNull();
   });
 
+  it('navigates directly to the challenge attempts page when openStudentAttempts is invoked', () => {
+    page.openStudentAttempts(createdChallenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'attempts']);
+  });
   describe('catalog view', () => {
     it('defaults to the dense list and remembers the cards choice', () => {
       expect(page.viewMode()).toBe('list');

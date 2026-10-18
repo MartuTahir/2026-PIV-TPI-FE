@@ -8,7 +8,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 
@@ -25,7 +25,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  archiveErrorKey,
+  archiveErrorMessage,
   endsAfter,
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
@@ -44,6 +44,7 @@ import {
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { errorDetail, errorStatus, nameConflictOf } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
@@ -88,11 +89,9 @@ function activationErrorKey(error: HttpErrorResponse): string {
 }
 
 /** Maps a failed configuration update to the i18n key of a message the user can act on. */
-function configurationErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  const detail =
-    typeof body === 'object' && body !== null && 'message' in body ? String(body.message) : '';
-  switch (error.status) {
+function configurationErrorKey(error: unknown): string {
+  const detail = errorDetail(error, '');
+  switch (errorStatus(error)) {
     case 400:
       return detail.includes('enrollmentDeadline')
         ? 'courses.settings.configErrors.enrollmentPeriod'
@@ -102,6 +101,9 @@ function configurationErrorKey(error: HttpErrorResponse): string {
     case 409:
       if (detail.includes('calibration')) {
         return 'courses.settings.configErrors.calibration';
+      }
+      if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
+        return 'courses.settings.configErrors.duplicateName';
       }
       return detail.includes('maxStudents')
         ? 'courses.settings.configErrors.maxStudents'
@@ -140,6 +142,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     CourseCohortFormModalComponent,
     ExternalGroupsPanelComponent,
     OverlayFocusDirective,
+    RouterLink,
     CohortSettingsFormComponent,
     CohortParametersEditorComponent,
     GenericBadge,
@@ -327,7 +330,12 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                 <li>{{ 'courses.settings.requirements.draft' | t }}</li>
                 <li>{{ 'courses.settings.requirements.roster' | t }}</li>
                 @if (aiEnabled()) {
-                  <li>{{ 'courses.settings.requirements.calibration' | t }}</li>
+                  <li>
+                    {{ 'courses.settings.requirements.calibration' | t }}
+                    <a class="ai-link" routerLink="calibration">
+                      {{ 'courses.calibration.settingsLink' | t }}
+                    </a>
+                  </li>
                 }
               </ul>
 
@@ -374,6 +382,10 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                   <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
                 }
               </div>
+              <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
+              <a class="ai-link" routerLink="calibration">
+                {{ 'courses.calibration.settingsLink' | t }} →
+              </a>
             </article>
 
             <!-- Tarjeta Archivo -->
@@ -472,6 +484,17 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     </section>
   `,
   styles: `
+    .ai-link {
+      align-self: flex-start;
+      font-size: var(--fs-small);
+      color: var(--tpi-primary);
+    }
+
+    .ai-link:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
+
     :host {
       display: block;
     }
@@ -525,6 +548,10 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       border: 1px solid var(--tpi-border);
       border-radius: 12px;
       padding: 1.25rem 1.5rem;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
     }
 
     .settings-side-column {
@@ -821,7 +848,7 @@ export class CohortSettingsPageComponent {
             updated.aiEnabled ? 'courses.settings.aiEnabled' : 'courses.settings.aiDisabled',
           );
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.aiSwitch.set(this.aiEnabled());
           this.aiError.set(this.i18n.t(configurationErrorKey(error)));
         },
@@ -851,9 +878,10 @@ export class CohortSettingsPageComponent {
           });
           this.cohortList.reload();
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(false);
-          this.archiveError.set(this.i18n.t(archiveErrorKey(error)));
+          const message = archiveErrorMessage(error);
+          this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });
   }
@@ -898,7 +926,7 @@ export class CohortSettingsPageComponent {
           this.cohortList.reload();
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.cloneError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
@@ -953,7 +981,7 @@ export class CohortSettingsPageComponent {
           this.cohortList.reload();
           this.saveSuccess.set(true);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.saveError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });

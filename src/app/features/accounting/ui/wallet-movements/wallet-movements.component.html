@@ -1,9 +1,12 @@
 <section class="ledger" aria-labelledby="wallet-movements-title">
   <header class="head">
-    <h2 id="wallet-movements-title" class="title">
-      <generic-icon name="coin" [size]="18" />
-      {{ 'accounting.movements.title' | t }}
-    </h2>
+    <div class="title-row">
+      <h2 id="wallet-movements-title" class="title">
+        <generic-icon name="coin" [size]="18" />
+        {{ 'accounting.movements.title' | t }}
+      </h2>
+      <app-help-hint [topic]="help.movements" />
+    </div>
     @if (!loading() && !error() && !rangeProblem()) {
       <span class="count" aria-live="polite">{{ countLabel() }}</span>
     }

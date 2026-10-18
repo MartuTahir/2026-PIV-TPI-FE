@@ -240,4 +240,17 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     );
     expect(labels.some(label => label.includes('Reglas'))).toBe(false);
   });
+
+  it('titles the side panel at level 2, right below the h1 of the course editor (a11y, T-26.2)', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+
+    component.select(component.sections()[0]?.id ?? '');
+    fixture.detectChanges();
+
+    const headings = [...root.querySelectorAll('.map-side [role="heading"]')];
+    expect(headings.length).toBeGreaterThan(0);
+    expect(headings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
+  });
 });

@@ -311,7 +311,7 @@ export class CatalogManageListPageComponent {
     () => this.pickerMode() === 'manage' && this.cohortStatus() === 'ACTIVE',
   );
 
-  /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
+  /** How the listed items are named (students and professors get separate keys; es uses `cursos` for both). */
   readonly noun = computed(() => {
     this.i18n.lang();
     return this.i18n.t(

@@ -1,7 +1,11 @@
 <section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
   <header class="page-head">
-    <div>
-      <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+    <div class="page-heading">
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.catalog" />
+      </div>
+      <p class="intro">{{ 'teacherCatalog.subtitle' | t }}</p>
     </div>
     <div class="page-actions">
       <generic-button variant="ghost" (click)="openTheoreticalPage()">
@@ -16,13 +20,15 @@
     </div>
   </header>
 
-  <generic-tabs
-    class="status-tabs"
-    idPrefix="challenge-catalog-status"
-    [tabs]="statusOptions()"
-    [activeId]="activeFilters().status"
-    (tabChange)="setStatus($event.id)"
-  />
+  <div class="status-tabs-viewport">
+    <generic-tabs
+      class="status-tabs"
+      idPrefix="challenge-catalog-status"
+      [tabs]="statusOptions()"
+      [activeId]="activeFilters().status"
+      (tabChange)="setStatus($event.id)"
+    />
+  </div>
 
   <div class="filter-bar" role="search">
     <generic-search-field
@@ -48,6 +54,7 @@
         ({{ activeFilterCount() }})
       }
     </button>
+    <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search and buttons. -->
     <generic-view-toggle
       class="view-toggle"
       [mode]="viewMode()"
@@ -189,6 +196,7 @@
               {{ 'teacherCatalog.reset' | t }}
             </generic-button>
           } @else {
+            <!-- ui-review: UI-035 empty-state action is the only primary action visible when catalog is empty -->
             <generic-button action variant="primary" (click)="openCreatePage()">
               {{ 'teacherCatalog.create' | t }}
             </generic-button>
@@ -218,6 +226,7 @@
               (content)="openContent($event)"
               (share)="onShare($event)"
               (unshare)="onUnshare($event)"
+              (viewStudentAttempts)="openStudentAttempts($event)"
             />
           </div>
         </div>

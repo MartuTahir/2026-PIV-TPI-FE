@@ -16,6 +16,7 @@ import {
   prerequisitesOf,
   previousInUnit,
   sectionLockState,
+  unitLockReasonKey,
   unitLockMessage,
   unitLockOf,
   unitRuleCandidates,
@@ -195,6 +196,27 @@ describe('nodeRuleCandidates', () => {
     const candidates = nodeRuleCandidates(sections, [edge('e', 'c')], 'e');
 
     expect(candidates.find(c => c.id === 'c')?.blocked).toBe(true);
+  });
+
+  it('flags a saved prerequisite that no longer comes before the node, but keeps it removable', () => {
+    // `d` was saved as a prerequisite of `c` and now sits below it: requiring it would look
+    // forward inside the unit. Blocking it would leave it ticked with no way to take it out.
+    const candidates = nodeRuleCandidates(sections, [edge('d', 'c')], 'c');
+    const misplaced = candidates.find(c => c.id === 'd');
+
+    expect(misplaced?.misplaced).toBe(true);
+    expect(misplaced?.blocked).toBe(false);
+    expect(candidates.filter(c => c.id !== 'd').every(c => !c.misplaced)).toBe(true);
+  });
+
+  it('does not judge a saved prerequisite by the order of another unit', () => {
+    // `e` belongs to a later unit: this unit's order says nothing about it, so it stays selectable
+    // and can be removed.
+    const candidates = nodeRuleCandidates(sections, [edge('e', 'a')], 'a');
+
+    expect(candidates.map(c => c.id)).toEqual(['e']);
+    expect(candidates[0].blocked).toBe(false);
+    expect(candidates[0].misplaced).toBe(false);
   });
 });
 
@@ -406,12 +428,52 @@ describe('sectionLockState (front-derived unit lock)', () => {
     const r = roadmap([off, noLives, pending], { connections: [edge('other', 'x')] });
 
     expect(sectionLockState(off, r, progress([])).reason).toBe('node_unavailable');
-    expect(sectionLockState(noLives, r, progress([], 0)).reason).toBe('no_lives');
+    // Out of lives the challenges cannot be attempted, but the unit can still be entered.
+    expect(sectionLockState(noLives, r, progress([], 0)).locked).toBe(false);
     expect(sectionLockState(pending, r, progress([])).reason).toBe('prerequisite_pending');
+  });
+
+  it('does not lock a first unit of only challenges when the student is out of lives', () => {
+    // The reported case: unit 1 with three challenges, 0 lives, every node locked by no_lives.
+    const s = unit('u1', [
+      act('q-1', 'practical-challenge'),
+      act('q-2', 'practical-challenge'),
+      act('t-1', 'theoretical-challenge'),
+    ]);
+    const nodes: Progress['nodes'] = ['q-1', 'q-2', 't-1'].map(nodeId => ({
+      nodeId,
+      status: 'locked' as const,
+      blockReason: 'no_lives' as const,
+    }));
+
+    expect(sectionLockState(s, roadmap([s]), progress(nodes, 0)).locked).toBe(false);
+  });
+
+  it('does not lock a unit whose nodes only wait for its mandatory reading', () => {
+    const s = unit('u1', [act('q-1', 'practical-challenge')]);
+    const nodes: Progress['nodes'] = [
+      { nodeId: 'q-1', status: 'locked', blockReason: 'content_not_read' },
+    ];
+
+    expect(sectionLockState(s, roadmap([s]), progress(nodes)).locked).toBe(false);
   });
 
   it('does not lock a unit whose first node has no pending prerequisite', () => {
     const s = unit('u1', [act('c-1', 'theory')]);
     expect(sectionLockState(s, roadmap([s]), progress([])).locked).toBe(false);
+  });
+});
+
+describe('unitLockReasonKey (message of a locked unit)', () => {
+  it('keeps the generic text for a prerequisite from another unit', () => {
+    expect(unitLockReasonKey('prerequisite_pending')).toBe('worldsPage.unitLocked.generic');
+    expect(unitLockReasonKey('unknown')).toBe('worldsPage.unitLocked.generic');
+  });
+
+  it('says the real reason otherwise', () => {
+    expect(unitLockReasonKey('node_unavailable')).toBe(
+      'roadmapLabels.blockReason.node_unavailable',
+    );
+    expect(unitLockReasonKey('course_archived')).toBe('roadmapLabels.blockReason.course_archived');
   });
 });

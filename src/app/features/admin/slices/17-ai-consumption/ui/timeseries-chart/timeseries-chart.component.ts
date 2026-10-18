@@ -30,10 +30,12 @@ export interface TimeseriesBar {
 /** Counter that makes the ids of each chart instance unique. */
 let nextChartId = 0;
 
-// TODO(ui-kit#84): GenericChart draws every label and value at a fixed size in a 300×160 viewBox,
-// so they overlap from about eight bars on (weeks over three months, any range of days). Until it
-// can thin or rotate labels and format or hide values, the cost per period is drawn as one row per
-// period composed with GenericProgress, which scales to any number of periods.
+// Rows on purpose, not GenericChart: its bars draw every label and value at a fixed size in a
+// 300×160 viewBox, so they overlap from about eight bars on (weeks over three months, any range of
+// days), and its accessible name reads every point in one go. One row per period composed with
+// GenericProgress scales to any number of periods, reads as "label, amount" one row at a time and
+// carries its own detail, so the team kept it as the design of this screen (ui-kit#84, where the
+// kit takes the "summary only, detail by the consumer" option for many columns).
 // TODO(ui-kit#83): GenericButton has no input for aria-expanded/aria-controls, so the open state of
 // a detail is told by the label of the button ("Ver detalle" / "Ocultar detalle"); once the kit
 // exposes them, bind `[ariaExpanded]="isOpen"` and `[ariaControls]="detailId(bar.key)"` (the id the
