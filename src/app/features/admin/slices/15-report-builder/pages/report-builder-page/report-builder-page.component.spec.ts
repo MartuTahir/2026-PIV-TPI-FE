@@ -125,6 +125,7 @@ describe('ReportBuilderPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: ReportBuilderService, useValue: service },
         {
           provide: PermissionsService,

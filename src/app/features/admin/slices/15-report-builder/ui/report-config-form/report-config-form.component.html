@@ -34,9 +34,10 @@
     </div>
 
     <div class="field">
-      <generic-input
+      <app-course-picker
         label="Curso"
-        [placeholder]="requiresCourse() ? 'Identificador del curso' : 'Vacío: toda la plataforma'"
+        [allowAll]="!requiresCourse()"
+        [required]="requiresCourse()"
         [value]="courseId()"
         (valueChange)="courseId.set($event)"
       />
