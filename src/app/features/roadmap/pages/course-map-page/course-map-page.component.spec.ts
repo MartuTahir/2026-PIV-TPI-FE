@@ -3,13 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
-import { Observable, map, of } from 'rxjs';
+import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import type { Activity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
@@ -228,8 +229,13 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
   });
 
   describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
-    /** Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED. */
-    async function createWithArchivedNode(): Promise<{
+    /**
+     * Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED, or with
+     * another state (a node turned off by hand) when given.
+     */
+    async function createWithArchivedNode(
+      state: Partial<Activity> = { available: false, challengeUnavailable: true },
+    ): Promise<{
       fixture: ComponentFixture<CourseMapPageComponent>;
       nodeId: string;
     }> {
@@ -248,9 +254,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
             ...roadmap,
             sections: roadmap.sections.map(s => ({
               ...s,
-              activities: s.activities.map(a =>
-                a.id === target.id ? { ...a, available: false, challengeUnavailable: true } : a,
-              ),
+              activities: s.activities.map(a => (a.id === target.id ? { ...a, ...state } : a)),
             })),
           })),
         ),
@@ -304,6 +308,41 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect(availability).not.toHaveBeenCalled();
       expect(component.dlg()).toBeNull();
+    });
+
+    it('keeps the node off and the editor open when the backend refuses the edit', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const component = fixture.componentInstance;
+      const port = TestBed.inject(RoadmapDataPort);
+      vi.spyOn(port, 'updateActivity').mockReturnValue(
+        throwError(() => new Error('challenge rejected')),
+      );
+      const availability = vi.spyOn(port, 'updateAvailability');
+
+      component.select(nodeId);
+      component.openEdit();
+      component.onSave({
+        title: component.dlg()?.title ?? '',
+        description: '',
+        challengeId: 'challenge-new',
+        available: true,
+      });
+
+      // Turning it on with the archived challenge still linked would show students a dead node.
+      expect(availability).not.toHaveBeenCalled();
+      expect(component.dlg()).not.toBeNull();
+    });
+
+    it('shows a node turned off by hand as unavailable, not as archived', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode({ available: false });
+      const side = (): string =>
+        (fixture.nativeElement as HTMLElement).querySelector('.map-side')?.textContent ?? '';
+
+      fixture.componentInstance.select(nodeId);
+      fixture.detectChanges();
+
+      expect(side()).toContain('No disponible');
+      expect(side()).not.toContain('Desafío dado de baja');
     });
   });
 
