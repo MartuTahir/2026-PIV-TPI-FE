@@ -47,6 +47,7 @@ class EnrollmentWaitServiceStub {
   baselineCalls = 0;
   baselineResult: Observable<ReadonlySet<string> | null> = of(new Set(['enrollment-1']));
   enrollmentIdsOnNextWait: readonly string[] | null = null;
+  outcomeOnNextWait: EnrollmentWaitOutcome | null = null;
 
   loadBaseline(): Observable<ReadonlySet<string> | null> {
     this.baselineCalls += 1;
@@ -55,6 +56,12 @@ class EnrollmentWaitServiceStub {
 
   waitForEnrollment(options: EnrollmentWaitOptions = {}): Observable<EnrollmentWaitOutcome> {
     this.waitOptions.push(options);
+    if (this.outcomeOnNextWait) {
+      const outcome = this.outcomeOnNextWait;
+      this.outcomeOnNextWait = null;
+      return of(outcome);
+    }
+
     if (this.enrollmentIdsOnNextWait) {
       const hasNewEnrollment = this.enrollmentIdsOnNextWait.some(id => !options.baseline?.has(id));
       return of(hasNewEnrollment ? 'enrolled' : 'timeout');
@@ -90,7 +97,7 @@ describe('InvitationRedeemPageComponent', () => {
 
   function setup(
     kind: InvitationKind = 'NEW',
-    options: { withToken?: boolean } = {},
+    options: { withToken?: boolean; courseCohortId?: string } = {},
   ): {
     fixture: ComponentFixture<InvitationRedeemPageComponent>;
     host: HTMLElement;
@@ -115,12 +122,17 @@ describe('InvitationRedeemPageComponent', () => {
     if (options.withToken !== false) {
       const flow = TestBed.inject(InvitationFlowState);
       flow.setToken('abc123');
-      flow.setPeek({
-        kind,
-        nextStep: 'REDEEM',
-        email: 'ana@frc.utn.edu.ar',
-        courseName: 'Programación IV',
-      });
+      flow.setPeek(
+        Object.assign(
+          {
+            kind,
+            nextStep: 'REDEEM' as const,
+            email: 'ana@frc.utn.edu.ar',
+            courseName: 'Programación IV',
+          },
+          options.courseCohortId ? { courseCohortId: options.courseCohortId } : {},
+        ),
+      );
     }
 
     const fixture = TestBed.createComponent(InvitationRedeemPageComponent);
@@ -266,7 +278,36 @@ describe('InvitationRedeemPageComponent', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('starts the wait with its fallback when the baseline query fails', () => {
+  it('skips the baseline and reuses the invited cohort id on the initial wait and retry', () => {
+    vi.useFakeTimers();
+    const { fixture, host } = setup('EXISTING', { courseCohortId: 'cohort-target' });
+
+    submit(fixture, 'PIV-2026');
+    enrollmentWaitService.waitSubjects[0].next('timeout');
+    fixture.detectChanges();
+    buttonByText(host, 'Reintentar')?.click();
+    fixture.detectChanges();
+
+    expect(enrollmentWaitService.baselineCalls).toBe(0);
+    expect(enrollmentWaitService.waitOptions).toHaveLength(2);
+    expect(enrollmentWaitService.waitOptions[0]?.targetCohortId).toBe('cohort-target');
+    expect(enrollmentWaitService.waitOptions[1]?.targetCohortId).toBe('cohort-target');
+  });
+
+  it('shows done immediately when the invited cohort is already enrolled on the first read', () => {
+    vi.useFakeTimers();
+    const { fixture, host, router } = setup('EXISTING', { courseCohortId: 'cohort-target' });
+    enrollmentWaitService.outcomeOnNextWait = 'enrolled';
+
+    submit(fixture, 'PIV-2026');
+    fixture.detectChanges();
+
+    expect(enrollmentWaitService.baselineCalls).toBe(0);
+    expect(host.textContent).toContain('¡Listo! Ya estás en Programación IV');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('uses the baseline fallback when the peek has no course cohort id', () => {
     const { fixture, host } = setup('EXISTING');
     enrollmentWaitService.baselineResult = of(null);
 
@@ -274,6 +315,7 @@ describe('InvitationRedeemPageComponent', () => {
 
     expect(enrollmentWaitService.baselineCalls).toBe(1);
     expect(enrollmentWaitService.waitOptions[0]?.baseline).toBeNull();
+    expect(enrollmentWaitService.waitOptions[0]?.targetCohortId).toBeUndefined();
     expect(enrollmentWaitService.waitSubjects).toHaveLength(1);
     expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
   });

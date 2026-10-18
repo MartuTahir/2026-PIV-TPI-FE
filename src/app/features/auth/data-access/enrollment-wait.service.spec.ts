@@ -10,8 +10,19 @@ import {
 import {
   ENROLLMENT_WAIT_TIMEOUT_MS,
   EnrollmentWaitOutcome,
+  EnrollmentWaitOptions,
   EnrollmentWaitService,
 } from './enrollment-wait.service';
+
+function targetOptions(
+  options: {
+    intervalMs?: number;
+    timeoutMs?: number;
+    baseline?: ReadonlySet<string> | null;
+  } = {},
+): EnrollmentWaitOptions {
+  return { ...options, targetCohortId: 'cohort-target' };
+}
 
 const ENROLLMENT: BackendCourseEnrollment = {
   enrollmentId: 'enrollment-1',
@@ -110,6 +121,66 @@ describe('EnrollmentWaitService', () => {
 
     expect(getMyEnrollments).toHaveBeenCalledTimes(1);
     expect(outcomes).toEqual(['enrolled']);
+  });
+
+  it('waits for the target cohort and ignores enrollments from other cohorts', async () => {
+    const targetEnrollment: BackendCourseEnrollment = {
+      ...ENROLLMENT,
+      enrollmentId: 'enrollment-target',
+      cohortId: 'cohort-target',
+    };
+    getMyEnrollments
+      .mockReturnValueOnce(of([NEW_ENROLLMENT]))
+      .mockReturnValueOnce(of([targetEnrollment]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service
+      .waitForEnrollment(
+        targetOptions({ intervalMs: 1000, baseline: new Set([ENROLLMENT.enrollmentId]) }),
+      )
+      .subscribe(outcome => outcomes.push(outcome));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    expect(outcomes).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(outcomes).toEqual(['enrolled']);
+  });
+
+  it('emits enrolled on the first poll when the target cohort is already present', () => {
+    const targetEnrollment: BackendCourseEnrollment = {
+      ...ENROLLMENT,
+      cohortId: 'cohort-target',
+    };
+    getMyEnrollments.mockReturnValue(of([targetEnrollment]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment(targetOptions()).subscribe(outcome => outcomes.push(outcome));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
+    expect(outcomes).toEqual(['enrolled']);
+  });
+
+  it('detects a target cohort on a retry after the first wait times out', async () => {
+    const targetEnrollment: BackendCourseEnrollment = {
+      ...ENROLLMENT,
+      cohortId: 'cohort-target',
+    };
+    getMyEnrollments.mockReturnValueOnce(of([])).mockReturnValueOnce(of([targetEnrollment]));
+    const options = targetOptions({ timeoutMs: 500 });
+    const wait$ = service.waitForEnrollment(options);
+    const firstOutcomes: EnrollmentWaitOutcome[] = [];
+    wait$.subscribe(outcome => firstOutcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(firstOutcomes).toEqual(['timeout']);
+
+    const retryOutcomes: EnrollmentWaitOutcome[] = [];
+    wait$.subscribe(outcome => retryOutcomes.push(outcome));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(retryOutcomes).toEqual(['enrolled']);
   });
 
   it('does not treat only the supplied baseline enrollments as new', async () => {

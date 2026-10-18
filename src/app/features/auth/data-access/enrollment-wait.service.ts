@@ -29,6 +29,7 @@ export interface EnrollmentWaitOptions {
   intervalMs?: number;
   timeoutMs?: number;
   baseline?: ReadonlySet<string> | null;
+  targetCohortId?: string | null;
 }
 
 /** Pause between two polls of `GET /course/enrollments/me`. */
@@ -58,13 +59,15 @@ export class EnrollmentWaitService {
   }
 
   /**
-   * Polls until an enrollment appears that is not in the supplied baseline. Without one, the
+   * Polls until the target cohort is present when one is supplied. Without a target, an
+   * enrollment outside the supplied baseline ends the wait; if no baseline is supplied, the
    * first successful poll becomes the baseline so existing courses do not end the wait early.
    * Emits one outcome and completes; unsubscribing stops the polling.
    */
   waitForEnrollment(options: EnrollmentWaitOptions = {}): Observable<EnrollmentWaitOutcome> {
     const intervalMs = options.intervalMs ?? ENROLLMENT_WAIT_INTERVAL_MS;
     const timeoutMs = options.timeoutMs ?? ENROLLMENT_WAIT_TIMEOUT_MS;
+    const targetCohortId = options.targetCohortId ?? null;
 
     const poll$ = defer(() => {
       let baseline: ReadonlySet<string> | null = options.baseline ?? null;
@@ -75,6 +78,10 @@ export class EnrollmentWaitService {
             .pipe(catchError(() => EMPTY)),
         ),
         filter(enrollments => {
+          if (targetCohortId !== null && targetCohortId !== '') {
+            return enrollments.some(enrollment => enrollment.cohortId === targetCohortId);
+          }
+
           const ids = enrollments.map(enrollment => enrollment.enrollmentId);
           if (baseline === null) {
             baseline = new Set(ids);

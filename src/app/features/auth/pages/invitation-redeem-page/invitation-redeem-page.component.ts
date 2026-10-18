@@ -125,6 +125,7 @@ export class InvitationRedeemPageComponent implements OnInit {
   protected readonly elapsedMs = signal(0);
   protected readonly enrollmentTimeoutMs = ENROLLMENT_WAIT_TIMEOUT_MS;
   private enrollmentBaseline: ReadonlySet<string> | null = null;
+  private enrollmentTargetCohortId: string | null = null;
   private elapsedTimer: Subscription | null = null;
 
   ngOnInit(): void {
@@ -183,7 +184,9 @@ export class InvitationRedeemPageComponent implements OnInit {
   }
 
   private afterSession(kind: string | undefined): void {
-    const courseName = kind === 'EXISTING' ? (this.peek()?.courseName ?? '') : '';
+    const peek = this.peek();
+    const courseName = kind === 'EXISTING' ? (peek?.courseName ?? '') : '';
+    const courseCohortId = kind === 'EXISTING' ? (peek?.courseCohortId ?? null) : null;
     this.flow.clear();
     // A brand-new account is gated by onboarding: the auth interceptor has
     // already sent the browser there and must not be overridden.
@@ -191,7 +194,13 @@ export class InvitationRedeemPageComponent implements OnInit {
 
     if (kind === 'EXISTING') {
       this.enrollmentCourseName.set(courseName);
+      this.enrollmentTargetCohortId = courseCohortId;
       this.phase.set('waiting');
+      if (this.enrollmentTargetCohortId) {
+        this.beginEnrollmentWait();
+        return;
+      }
+
       this.enrollmentWaitService
         .loadBaseline()
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -224,7 +233,10 @@ export class InvitationRedeemPageComponent implements OnInit {
       );
 
     this.enrollmentWaitService
-      .waitForEnrollment({ baseline: this.enrollmentBaseline })
+      .waitForEnrollment({
+        baseline: this.enrollmentBaseline,
+        ...(this.enrollmentTargetCohortId ? { targetCohortId: this.enrollmentTargetCohortId } : {}),
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(outcome => {
         this.stopElapsedTimer();
