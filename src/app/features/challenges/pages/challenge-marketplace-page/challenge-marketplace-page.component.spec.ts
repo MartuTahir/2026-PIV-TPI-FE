@@ -213,6 +213,17 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(document.activeElement).toBe(root.querySelector('#marketplace-heading'));
     });
 
+    it('places the contextual help button beside the marketplace title and never inside the heading', async () => {
+      await respond();
+
+      const trigger = root.querySelector<HTMLButtonElement>(
+        'header .title-row app-help-hint button',
+      );
+      expect(trigger).not.toBeNull();
+      expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Catálogo compartido');
+      expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+    });
+
     it('announces how many challenges the server has', async () => {
       await respond([recursion], 0, 30);
 

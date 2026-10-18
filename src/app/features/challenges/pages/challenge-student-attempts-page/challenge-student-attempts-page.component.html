@@ -1,15 +1,11 @@
 <section class="attempts-page" aria-labelledby="attempts-page-title">
   <div class="page-header">
     <div class="header-nav">
-      <generic-button
-        variant="ghost"
-        size="sm"
-        type="button"
-        (click)="goBack()"
-        [attr.aria-label]="'studentAttempts.backToCatalog' | t"
-      >
-        ← {{ 'studentAttempts.backToCatalog' | t }}
-      </generic-button>
+      <generic-back-link
+        href="/challenges"
+        [label]="'studentAttempts.backToCatalog' | t"
+        (click)="navigateBack($event)"
+      />
     </div>
 
     <div class="header-main">
@@ -65,6 +61,7 @@
     <div class="toolbar" role="search" [attr.aria-label]="'studentAttempts.filtersLabel' | t">
       <div class="search-box">
         <generic-search-field
+          [label]="'studentAttempts.filtersLabel' | t"
           [value]="searchQuery()"
           [placeholder]="'studentAttempts.searchPlaceholder' | t"
           (valueChange)="onSearchChange($event)"
@@ -72,11 +69,9 @@
       </div>
 
       <div class="filter-box">
-        <label for="status-filter-select" class="visually-hidden">
-          {{ 'studentAttempts.filters.statusLabel' | t }}
-        </label>
         <generic-select
           id="status-filter-select"
+          [label]="'studentAttempts.filters.statusLabel' | t"
           [value]="statusFilter()"
           [options]="statusOptions()"
           (valueChange)="onStatusChange($event)"
@@ -153,6 +148,7 @@
       <generic-table
         [columns]="columns()"
         [rows]="tableRows()"
+        [caption]="'studentAttempts.tableAriaLabel' | t"
         [searchable]="false"
         [pageSize]="paginatedAttempts().length || 1"
       >

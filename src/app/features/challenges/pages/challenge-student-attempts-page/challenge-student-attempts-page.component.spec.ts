@@ -8,7 +8,7 @@ import {
   provideRouter,
   Router,
 } from '@angular/router';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -704,6 +704,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   });
 
   it('shows no courses assigned state when challenge has 0 assigned courses', () => {
+    const cohortLookup = vi.spyOn(mockCoursesService, 'getMyCohorts');
     assignedCourses$ = of([]);
     const zeroFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     zeroFixture.detectChanges();
@@ -720,6 +721,40 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       '.empty-container generic-empty-state',
     );
     expect(emptyContainer).not.toBeNull();
+    expect(cohortLookup).not.toHaveBeenCalled();
+    cohortLookup.mockRestore();
+  });
+
+  it('shows an error rather than unrelated cohorts when assignments cannot load', () => {
+    const cohortLookup = vi.spyOn(mockCoursesService, 'getMyCohorts');
+    assignedCourses$ = throwError(() => new Error('Roadmap unavailable'));
+    const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failedFixture.detectChanges();
+
+    expect(failedFixture.componentInstance.assignedCourses()).toEqual([]);
+    expect(failedFixture.componentInstance.selectedCourseId()).toBe('');
+    expect(
+      (failedFixture.nativeElement as HTMLElement).querySelector('.error-container'),
+    ).not.toBeNull();
+    expect(cohortLookup).not.toHaveBeenCalled();
+    cohortLookup.mockRestore();
+  });
+
+  it('ignores the previous student directory after switching courses', () => {
+    const oldDirectory = new Subject<Map<string, StudentInfo>>();
+    studentsDirectory$ = oldDirectory;
+    const switchingFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    switchingFixture.detectChanges();
+
+    const currentDirectory = new Map<string, StudentInfo>([
+      ['student-2', { studentId: 'student-2', fullName: 'Ana', studentNumber: null, email: null }],
+    ]);
+    studentsDirectory$ = of(currentDirectory);
+    switchingFixture.componentInstance.onCourseChange('course-2');
+    switchingFixture.detectChanges();
+
+    oldDirectory.next(mockStudentsMap);
+    expect(switchingFixture.componentInstance.studentsMap()).toBe(currentDirectory);
   });
 
   it('slices attempts into pages of at most 5 items and renders pagination when total > 5', () => {

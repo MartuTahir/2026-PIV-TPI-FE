@@ -9,6 +9,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { MarketplacePreview } from '../../types/challenge-marketplace';
 
 const QUESTION_TYPES = new Set([
@@ -44,12 +47,15 @@ const PREVIEW_ENUMS: Record<PreviewEnum, ReadonlySet<string>> = {
     GenericDisclosure,
     GenericEmptyState,
     GenericTitle,
+    HelpHintComponent,
   ],
   templateUrl: './challenge-marketplace-preview.component.html',
   styleUrl: './challenge-marketplace-preview.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeMarketplacePreviewComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly i18n = inject(I18nPort);
 
   /** Current shared challenge descriptor returned by the engine. */

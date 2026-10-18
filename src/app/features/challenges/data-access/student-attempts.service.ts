@@ -141,15 +141,15 @@ export class StudentAttemptsService {
    * is deliberately surfaced as-is instead of falling back to the user's
    * cohorts, so the view can show its empty state. Names are enriched on a
    * best-effort basis from the user's cohorts: when Courses is unavailable the
-   * assignments survive with a shortened UUID label, and any roadmap failure
-   * degrades to an empty list without leaking an unhandled HTTP error.
+   * assignments survive with a shortened UUID label. Roadmap failures remain
+   * errors so the view never mistakes an outage for an unassigned challenge.
    */
   getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
     const encodedId = encodeURIComponent(challengeId);
     return this.httpService.get<unknown>(`/roadmap/challenges/${encodedId}/courses`).pipe(
       switchMap(res => {
         if (!Array.isArray(res)) {
-          return of<ChallengeCourseAssignment[]>([]);
+          throw new Error('Invalid challenge course assignments response');
         }
 
         const parsed: ChallengeCourseAssignment[] = [];
@@ -186,7 +186,6 @@ export class StudentAttemptsService {
           ),
         );
       }),
-      catchError(() => of<ChallengeCourseAssignment[]>([])),
     );
   }
 

@@ -1,7 +1,7 @@
 import { ART, SceneArt } from '../scene-types';
 
 /**
- * The meadow: the scene of the MEADOW world, and of the PLATFORM world, which has no scene of its
+ * The meadow: the scene of the MEADOW world, and of any world without art, which has no scene of its
  * own (see its CREDITS.md in `cliffs/`). It replaced the forest meadow, which was retired.
  */
 export const MEADOW_SCENE: SceneArt = {

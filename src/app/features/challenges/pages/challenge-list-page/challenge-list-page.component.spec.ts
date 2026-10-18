@@ -242,6 +242,17 @@ describe('ChallengeListPageComponent', () => {
     expect(heading?.querySelector('.intro')?.textContent).toContain('Gestioná tus desafíos');
   });
 
+  it('places the contextual help button beside the catalog title and never inside the heading', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const trigger = host.querySelector<HTMLButtonElement>('.title-row app-help-hint button');
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Catálogo de desafíos');
+    expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+  });
+
   it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
     const matches = Array.from({ length: 8 }, (_, index) => ({
       ...createdChallenge,

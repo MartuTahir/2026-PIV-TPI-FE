@@ -1,5 +1,3 @@
-import { describe, expect, it } from 'vitest';
-
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
 import { CHALLENGES_HELP_SOURCES } from './help-sources';
@@ -27,8 +25,17 @@ function textOf(dictionary: unknown, key: string): string {
 describe('CHALLENGES_HELP_TOPICS', () => {
   const topics = Object.values(CHALLENGES_HELP_TOPICS);
 
-  it('has a help for studentAttempts', () => {
-    expect(Object.keys(CHALLENGES_HELP_TOPICS).sort()).toEqual(['studentAttempts']);
+  it('has a help for catalog, challengeForm, basicInformation, advancedSettings, myAttempts, marketplace, marketplacePreviewQuestions and studentAttempts', () => {
+    expect(Object.keys(CHALLENGES_HELP_TOPICS).sort()).toEqual([
+      'advancedSettings',
+      'basicInformation',
+      'catalog',
+      'challengeForm',
+      'marketplace',
+      'marketplacePreviewQuestions',
+      'myAttempts',
+      'studentAttempts',
+    ]);
   });
 
   for (const topic of topics) {
@@ -50,5 +57,11 @@ describe('CHALLENGES_HELP_TOPICS', () => {
     expect(Object.keys(CHALLENGES_HELP_SOURCES).sort()).toEqual(
       Object.keys(CHALLENGES_HELP_TOPICS).sort(),
     );
+  });
+
+  it('does not repeat the id or the keys of another topic', () => {
+    const keys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
+    expect(new Set(topics.map(topic => topic.id)).size).toBe(topics.length);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

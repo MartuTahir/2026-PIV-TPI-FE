@@ -189,4 +189,11 @@ describe('MyAttemptsPageComponent', () => {
     expect(fixture.componentInstance.query().search).toBe('Recursion');
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('places the contextual help button beside the attempts title and never inside the heading', () => {
+    const trigger = root().querySelector<HTMLButtonElement>('.title-row app-help-hint button');
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('core.helpHint.trigger');
+    expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+  });
 });

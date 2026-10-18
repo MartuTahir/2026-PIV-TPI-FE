@@ -93,13 +93,15 @@ describe('StudentAttemptsService', () => {
     http.expectNone('/api/course/course-cohorts/me?page=0&size=100');
   });
 
-  it('emits an empty list when the roadmap response is not an array', () => {
-    let result: ChallengeCourseAssignment[] | undefined;
-    service.getChallengeAssignedCourses('challenge-1').subscribe(courses => (result = courses));
+  it('reports an invalid roadmap response instead of treating it as no assignments', () => {
+    let failed = false;
+    service.getChallengeAssignedCourses('challenge-1').subscribe({
+      error: () => (failed = true),
+    });
 
     http.expectOne('/api/roadmap/challenges/challenge-1/courses').flush({ content: [] });
 
-    expect(result).toEqual([]);
+    expect(failed).toBe(true);
     http.expectNone('/api/course/course-cohorts/me?page=0&size=100');
   });
 
@@ -159,7 +161,7 @@ describe('StudentAttemptsService', () => {
     ]);
   });
 
-  it('emits an empty list when the roadmap request fails, without throwing', () => {
+  it('reports a roadmap failure instead of treating it as no assignments', () => {
     let result: ChallengeCourseAssignment[] | undefined;
     let failed = false;
     service.getChallengeAssignedCourses('challenge-1').subscribe({
@@ -171,8 +173,8 @@ describe('StudentAttemptsService', () => {
       .expectOne('/api/roadmap/challenges/challenge-1/courses')
       .flush({}, { status: 400, statusText: 'Bad Request' });
 
-    expect(failed).toBe(false);
-    expect(result).toEqual([]);
+    expect(failed).toBe(true);
+    expect(result).toBeUndefined();
     http.expectNone('/api/course/course-cohorts/me?page=0&size=100');
   });
 

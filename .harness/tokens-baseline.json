@@ -276,8 +276,8 @@
     "color": 18
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
-    "color": 66,
-    "font-size": 8
+    "font-size": 8,
+    "color": 66
   },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
     "color": 1

@@ -1208,12 +1208,12 @@
     "xpValue": "{{ value }}× XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
+    "minutesValue": "{{ count }} min",
     "details": "More information",
     "detailsTab": "Details",
     "sidePanelSection": "Side panel section",
     "sidePanelAria": "Challenge details",
     "viewDetails": "View details",
-    "studentAttempts": "View student attempts",
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
     "loadContentNamed": "Add content to {{ title }}",
@@ -1412,113 +1412,6 @@
       "abandoned": "Abandoned",
       "failed": "Closed without result",
       "unknown": "Unrecognized status"
-    }
-  },
-  "studentAttempts": {
-    "title": "Student Attempts",
-    "noun": "attempts",
-    "loadingAttempts": "Loading student attempts...",
-    "filterResultsAnnouncement": "{{ count }} attempts found",
-    "backToCatalog": "Back to catalog",
-    "courseLabel": "Course",
-    "challengeIdLabel": "Challenge ID",
-    "filtersLabel": "Attempt filters and search",
-    "searchPlaceholder": "Search by name or student ID...",
-    "unknownStudent": "Unknown student ({{ id }})",
-    "legajo": "Student ID",
-    "versionAria": "Version {{ version }}",
-    "namesUnavailableTitle": "Names unavailable",
-    "namesUnavailableMessage": "We couldn't load the course roster, so student numbers or identifiers are shown instead of names. Attempts are still listed.",
-    "late": "Late submission",
-    "baseScoreAbbr": "base: {{ score }}",
-    "durationMinutes": "{{ count }} min",
-    "tableAriaLabel": "Student attempts table",
-    "noAttemptsTitle": "No attempts found",
-    "noAttemptsDescription": "There are no attempts registered for the selected filters.",
-    "selectCoursePlaceholder": "Select course...",
-    "selectCoursePromptTitle": "Select a course",
-    "selectCoursePromptDescription": "Choose one of the assigned courses to view student attempts.",
-    "noCoursesAssigned": "No courses assigned",
-    "noCoursesAssignedTitle": "Challenge has no assigned courses",
-    "noCoursesAssignedDescription": "This challenge is not yet assigned to any course or cohort.",
-    "modal": {
-      "title": "Select Course",
-      "subtitle": "Choose the cohort or course to view attempts for this challenge",
-      "close": "Close",
-      "challengeLabel": "Challenge",
-      "loadError": "Error loading assigned courses",
-      "errorTitle": "Error",
-      "loadingCohorts": "Loading courses...",
-      "noCoursesTitle": "No assigned courses",
-      "noCoursesMessage": "You have no assigned courses or cohorts with teaching permissions.",
-      "selectCourseLabel": "Course / Cohort",
-      "selectCoursePlaceholder": "Select a course",
-      "manualCourseIdLabel": "Course ID",
-      "manualCourseIdPlaceholder": "Course UUID",
-      "switchToSelect": "Back to the course list",
-      "switchToManual": "Enter the ID manually",
-      "cancel": "Cancel",
-      "confirm": "View attempts"
-    },
-    "filters": {
-      "statusLabel": "Filter by status",
-      "allStatuses": "All statuses"
-    },
-    "filterStatuses": {
-      "ALL": "All statuses",
-      "PASSED": "Passed",
-      "NOT_PASSED": "Not passed",
-      "AWAITING_CORRECTION": "Awaiting review",
-      "STARTED": "In progress",
-      "CLOSED": "Closed"
-    },
-    "closureReasons": {
-      "CANCELLED": "Cancelled",
-      "EXPIRED": "Expired",
-      "TIMEOUT": "Timed out",
-      "ABANDONED": "Abandoned"
-    },
-    "statuses": {
-      "PROVISIONING": "In progress",
-      "STARTED": "In progress",
-      "SUBMITTED": "Awaiting review",
-      "EVALUATING": "Awaiting review",
-      "COMPLETED": "Passed",
-      "PENDING_MANUAL": "Awaiting review",
-      "FAILED": "Closed",
-      "CLOSED": "Closed",
-      "PASSED": "Passed",
-      "NOT_PASSED": "Not passed",
-      "AWAITING_CORRECTION": "Awaiting review",
-      "CLOSED_WITHOUT_RESULT": "Closed"
-    },
-    "verdicts": {
-      "PASSED": "Passed",
-      "FAILED": "Failed",
-      "PENDING": "Pending",
-      "CLOSED_EXTRAORDINARY": "Extraordinary closure"
-    },
-    "dates": {
-      "opened": "Opened",
-      "submitted": "Submitted",
-      "started": "Opened",
-      "finished": "Submitted"
-    },
-    "columns": {
-      "student": "Student",
-      "attemptNumber": "Attempt",
-      "status": "Status",
-      "score": "Score",
-      "verdict": "Verdict",
-      "duration": "Duration",
-      "dates": "Dates"
-    },
-    "errors": {
-      "title": "Error loading attempts",
-      "forbidden": "You do not have teaching permissions for this course",
-      "notFound": "The challenge or course was not found",
-      "serviceUnavailable": "The service is currently unavailable. Please try again later.",
-      "generic": "An error occurred while loading student attempts."
     }
   },
   "challengeLibrary": {
@@ -3109,7 +3002,9 @@
         "EXPIRED": "Expired"
       },
       "availableUntil": "Available until {{ date }}",
-      "previewTitle": "How students see it",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "previewTitle": "Local item preview",
       "previewSub": "It updates as you fill in the form.",
       "previewEmpty": "Choose an item type to see the card.",
       "rowPrice": "Price",
@@ -3182,16 +3077,14 @@
       "pricingTitle": "Price and availability",
       "pricingSub": "Leave empty whatever you do not want to limit.",
       "priceLabel": "Price in coins",
-      "priceHelp": "Between 1 and 999,999 coins. Enter the value without periods or commas",
+      "priceHelp": "1 to 999,999 coins, without separators.",
       "priceMaxReached": "You reached the maximum of 999,999 coins",
       "pricePending": "Price pending",
       "unitsLabel": "Units for sale",
       "noLimit": "No limit",
       "optional": "Optional",
-      "publicationDaysLabel": "Publication visible for (days)",
-      "noEndDate": "No end date",
       "activeLabel": "Publish it as active",
-      "activeHint": "If you turn it off, it is saved but does not appear in the shop.",
+      "activeHint": "Active: the duration starts when published. Inactive: it starts when activated and pauses while inactive.",
       "publishedUntil": "Published until {{ date }}.",
       "protectedStockTitle": "Minimum stock protected",
       "soldOne": "{{ n }} unit already sold",
@@ -3256,8 +3149,6 @@
         "stockDigitsOnly": "The stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
         "stockMaxDigits": "The stock accepts up to {{ digits }} digits (max {{ max }}).",
         "stockPasteRejected": "Paste rejected: the stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
-        "publicationInvalid": "The duration must be a whole, positive number of days.",
-        "publicationMax": "The duration can be up to {{ max }} days.",
         "chargesRequired": "The charges are required.",
         "chargesInvalid": "The charges must be a whole number of at least {{ min }}.",
         "whereRequired": "Choose where it applies.",
@@ -3274,7 +3165,72 @@
         "livesInvalid": "The lives must be a positive whole number."
       },
       "perExamAttemptsOne": "By exam ({{ n }} attempt)",
-      "perExamAttemptsMany": "By exam ({{ n }} attempts)"
+      "perExamAttemptsMany": "By exam ({{ n }} attempts)",
+      "duration": {
+        "title": "Publication duration",
+        "days": "Days",
+        "hours": "Hours",
+        "minutes": "Minutes",
+        "keepCompact": "No, keep the balance · {{ balance }} ({{ expiry }})",
+        "restartCompact": "Yes, restart at {{ duration }} (would expire {{ date }})",
+        "restartPausedCompact": "Yes, restart at {{ duration }} (from activation)",
+        "units": "{{ days }} d {{ hours }} h {{ minutes }} min",
+        "cohortEnd": "Cohort ends {{ date }} · {{ remaining }} left",
+        "loading": "Loading the cohort end…",
+        "cohortDateMissingTitle": "The cohort end date is unavailable",
+        "cohortDateMissing": "No cohort end date is available. The offer cannot be saved until this information is restored.",
+        "previewUntilCohort": "No own expiry: available until the cohort ends.",
+        "checkFields": "Correct the days, hours or minutes to continue.",
+        "previewActive": "Own duration: {{ duration }}. If published now it expires on {{ date }} (Buenos Aires time).",
+        "previewInactive": "Own duration: {{ duration }}. The duration starts counting only when you activate it.",
+        "restartQuestion": "Restart the duration when saving?",
+        "fromSave": "Starts when you save; expires on {{ date }} (Buenos Aires time).",
+        "fromActivation": "Starts when you activate it.",
+        "changedTitle": "Duration change",
+        "changedUntilCohort": "The own duration is removed. The current balance ({{ balance }}) is discarded. Available until the cohort ends: {{ date }} (Buenos Aires time).",
+        "changed": "The duration will restart at {{ duration }}. The current balance ({{ balance }}) is discarded. {{ timing }}",
+        "pausedTitle": "Publication paused",
+        "paused": "Paused · balance {{ balance }}. The duration does not count while inactive. Reactivating continues with that balance.",
+        "range": "Accepts values from 0 to {{ max }}.",
+        "emptyValue": "empty",
+        "rejectedValue": "{{ field }}: {{ reason }} The previous value was kept ({{ previous }}).",
+        "overCutoffInsertion": "The duration would exceed the cohort time remaining ({{ remaining }}).",
+        "wholeNumbers": "Enter only non-negative whole numbers. Hours: 0–23; minutes: 0–59.",
+        "overCutoff": "The duration exceeds the time left in the cohort. Review days, hours and minutes; the server confirms the limit when saving.",
+        "reviewTitle": "Review duration",
+        "unavailableTitle": "The cohort is about to end",
+        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
+      },
+      "icon": {
+        "label": "Icon",
+        "changeAria": "Change icon (current: {{ name }})",
+        "modalTitle": "Choose the icon",
+        "modalSub": "Local icon preview; it is not saved or shown in the shop yet.",
+        "variants": {
+          "classic": "Classic",
+          "ruby": "Ruby",
+          "rose": "Rose",
+          "amber": "Amber",
+          "gold": "Gold",
+          "emerald": "Emerald",
+          "turquoise": "Turquoise",
+          "sapphire": "Sapphire",
+          "amethyst": "Amethyst",
+          "frost": "Frost",
+          "obsidian": "Obsidian",
+          "neon": "Neon",
+          "silver": "Silver",
+          "oak": "Oak",
+          "iron": "Iron",
+          "pirate": "Pirate",
+          "ebony": "Ebony and silver",
+          "crystal": "Crystal",
+          "arcane": "Arcane",
+          "dragon": "Dragon",
+          "lava": "Lava",
+          "royal": "Royal"
+        }
+      }
     },
     "errors": {
       "cancel": {
@@ -3411,7 +3367,6 @@
       "publishFallback": "We could not publish the offer.",
       "inCohort": " of {{ name }}",
       "savedUnpublished": "\"{{ name }}\" was saved in the storefront{{ cohort }}, unpublished.",
-      "pauseFailed": "We published \"{{ name }}\", but could not pause it. Pause it from the catalog.",
       "published": "\"{{ name }}\" is now in the storefront{{ cohort }}.",
       "editTitle": "Edit offer",
       "editSubtitle": "Changes show up in the shop of {{ name }} as soon as you save.",
@@ -5961,13 +5916,8 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
     },
     "errors": {
-      "session-expired": {
-        "title": "Your session expired",
-        "description": "Sign in again to see your economy."
-      },
-      "forbidden": {
-        "title": "You cannot see this economy",
-        "description": "This section is only for the students of the course."
+      "general": {
+        "title": "We could not load your economy"
       },
       "no-account": {
         "title": "You have no account in this course yet",
@@ -5985,10 +5935,6 @@
         "title": "Another operation is in progress",
         "description": "Your account is busy with another operation. Try again in a few seconds.",
         "wait": "Your account is busy with another operation. Try again in {{ seconds }} seconds."
-      },
-      "unavailable": {
-        "title": "The service is not available",
-        "description": "We could not reach the server. Try again in a few seconds."
       },
       "client-error": {
         "title": "We could not load your economy",
@@ -9116,38 +9062,37 @@
   "arcadeAssets": {
     "scene": {
       "MEADOW": "Meadow",
-      "MEDIEVAL": "Medieval",
       "CYBERPUNK": "Cyberpunk city",
       "CEMETERY": "Cemetery",
       "SNOW": "Snow",
       "LAVA": "Inferno",
       "SPACE": "Space",
-      "WILD_WEST": "Wild West",
       "PIRATE_ISLAND": "Pirate island",
       "JAPAN": "Japan",
-      "ZOMBIE_APOCALYPSE": "Zombie apocalypse",
-      "PYRAMIDS": "Pyramids"
+      "ZOMBIE": "Zombie apocalypse",
+      "DESERT": "Desert"
     },
     "pet": {
+      "DRONE": "Drone",
       "CHICKEN": "Chicken",
-      "FOX": "Fox",
-      "DEMON": "Demon",
-      "FLYING_DEMON": "Flying demon",
+      "ROBOT": "Robot",
+      "ROBOT_V2": "Robot v2",
       "PENGUIN": "Penguin",
-      "SNOWMAN": "Snowman",
-      "YETI": "Yeti",
-      "CACTUS_MAN": "Cactus man",
-      "ALIEN": "Alien",
-      "FLYING_ALIEN": "Flying alien",
+      "FOX": "Fox",
       "BAT": "Bat",
       "GHOST": "Ghost",
-      "NINJA": "Ninja",
-      "ZOMBIE": "Zombie",
-      "MUMMY": "Mummy",
-      "CAT": "Cat",
-      "DRAGON": "Dragon",
+      "DEMON": "Flying demon",
+      "DEMON_WALK": "Demon",
+      "ALIEN": "Alien",
+      "UFO": "UFO",
       "OWL": "Owl",
-      "DRONE": "Drone"
+      "ALPAKING": "Flying alien",
+      "DRAGON": "Dragon",
+      "CACTORO": "Cactus man",
+      "NINJA": "Ninja",
+      "SNOWMAN": "Snowman",
+      "YETI": "Yeti",
+      "ZOMBIE": "Zombie"
     },
     "mechanic": {
       "DOORS": {
@@ -11092,6 +11037,48 @@
   },
   "challenges": {
     "help": {
+      "catalog": {
+        "title": "Challenge catalog",
+        "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
+        "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
+        "step3": "From each row's actions you can edit it, check its version history, view attempts by cohort, or share it in the shared catalog depending on its type and status."
+      },
+      "challengeForm": {
+        "title": "Challenge creation form",
+        "step1": "This form defines the general rules, dates, and grading parameters of a theoretical or practical challenge.",
+        "step2": "When created it is saved as a draft, and if you later edit an existing challenge, each confirmed change creates a new version.",
+        "step3": "When a challenge is archived or opened in view mode, the form remains read-only."
+      },
+      "basicInformation": {
+        "title": "Basic information",
+        "step1": "Basic information groups the required fields to identify the challenge and set its main passing conditions.",
+        "step2": "The challenge type is chosen upon creation and cannot be changed once saved or when fixed by a course.",
+        "step3": "Here you also set the window between the optional opening date and the required deadline, and whether it is mandatory to pass the course."
+      },
+      "advancedSettings": {
+        "title": "Advanced settings",
+        "step1": "Advanced settings let you customize the time per attempt, grading, rewards, item usage, AI assistance, and results visibility.",
+        "step2": "All of these sections are optional: as long as you do not change them, the challenge uses the platform's standard values.",
+        "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard."
+      },
+      "myAttempts": {
+        "title": "My attempts",
+        "step1": "My attempts is the history of the attempts you started in the theoretical and practical challenges of your courses.",
+        "step2": "Each attempt shows its status as well as both the original score and the effective score, which is the score that counts after penalties apply.",
+        "step3": "You can continue any theoretical or practical challenge that is still open and, on completed theoretical ones, review your answers."
+      },
+      "marketplace": {
+        "title": "Shared catalog",
+        "step1": "The shared catalog gathers the challenges that other professors published for reuse on the platform, identifying their type and difficulty.",
+        "step2": "Each publication shows the version frozen when it was shared and lets you preview its settings and content as applicable.",
+        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original."
+      },
+      "marketplacePreviewQuestions": {
+        "title": "Questions",
+        "step1": "These are the student-visible questions in the shared version of the challenge, with their type, points, and options.",
+        "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
+        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished."
+      },
       "studentAttempts": {
         "title": "Student attempts",
         "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
@@ -11122,6 +11109,113 @@
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "A profile must be selected"
+    }
+  },
+  "studentAttempts": {
+    "title": "Student Attempts",
+    "noun": "attempts",
+    "loadingAttempts": "Loading student attempts...",
+    "filterResultsAnnouncement": "{{ count }} attempts found",
+    "backToCatalog": "Back to catalog",
+    "courseLabel": "Course",
+    "challengeIdLabel": "Challenge ID",
+    "filtersLabel": "Attempt filters and search",
+    "searchPlaceholder": "Search by name or student ID...",
+    "unknownStudent": "Unknown student ({{ id }})",
+    "legajo": "Student ID",
+    "versionAria": "Version {{ version }}",
+    "namesUnavailableTitle": "Names unavailable",
+    "namesUnavailableMessage": "We couldn't load the course roster, so student numbers or identifiers are shown instead of names. Attempts are still listed.",
+    "late": "Late submission",
+    "baseScoreAbbr": "base: {{ score }}",
+    "durationMinutes": "{{ count }} min",
+    "tableAriaLabel": "Student attempts table",
+    "noAttemptsTitle": "No attempts found",
+    "noAttemptsDescription": "There are no attempts registered for the selected filters.",
+    "selectCoursePlaceholder": "Select course...",
+    "selectCoursePromptTitle": "Select a course",
+    "selectCoursePromptDescription": "Choose one of the assigned courses to view student attempts.",
+    "noCoursesAssigned": "No courses assigned",
+    "noCoursesAssignedTitle": "Challenge has no assigned courses",
+    "noCoursesAssignedDescription": "This challenge is not yet assigned to any course or cohort.",
+    "modal": {
+      "title": "Select Course",
+      "subtitle": "Choose the cohort or course to view attempts for this challenge",
+      "close": "Close",
+      "challengeLabel": "Challenge",
+      "loadError": "Error loading assigned courses",
+      "errorTitle": "Error",
+      "loadingCohorts": "Loading courses...",
+      "noCoursesTitle": "No assigned courses",
+      "noCoursesMessage": "You have no assigned courses or cohorts with teaching permissions.",
+      "selectCourseLabel": "Course / Cohort",
+      "selectCoursePlaceholder": "Select a course",
+      "manualCourseIdLabel": "Course ID",
+      "manualCourseIdPlaceholder": "Course UUID",
+      "switchToSelect": "Back to the course list",
+      "switchToManual": "Enter the ID manually",
+      "cancel": "Cancel",
+      "confirm": "View attempts"
+    },
+    "filters": {
+      "statusLabel": "Filter by status",
+      "allStatuses": "All statuses"
+    },
+    "filterStatuses": {
+      "ALL": "All statuses",
+      "PASSED": "Passed",
+      "NOT_PASSED": "Not passed",
+      "AWAITING_CORRECTION": "Awaiting review",
+      "STARTED": "In progress",
+      "CLOSED": "Closed"
+    },
+    "closureReasons": {
+      "CANCELLED": "Cancelled",
+      "EXPIRED": "Expired",
+      "TIMEOUT": "Timed out",
+      "ABANDONED": "Abandoned"
+    },
+    "statuses": {
+      "PROVISIONING": "In progress",
+      "STARTED": "In progress",
+      "SUBMITTED": "Awaiting review",
+      "EVALUATING": "Awaiting review",
+      "COMPLETED": "Passed",
+      "PENDING_MANUAL": "Awaiting review",
+      "FAILED": "Closed",
+      "CLOSED": "Closed",
+      "PASSED": "Passed",
+      "NOT_PASSED": "Not passed",
+      "AWAITING_CORRECTION": "Awaiting review",
+      "CLOSED_WITHOUT_RESULT": "Closed"
+    },
+    "verdicts": {
+      "PASSED": "Passed",
+      "FAILED": "Failed",
+      "PENDING": "Pending",
+      "CLOSED_EXTRAORDINARY": "Extraordinary closure"
+    },
+    "dates": {
+      "opened": "Opened",
+      "submitted": "Submitted",
+      "started": "Opened",
+      "finished": "Submitted"
+    },
+    "columns": {
+      "student": "Student",
+      "attemptNumber": "Attempt",
+      "status": "Status",
+      "score": "Score",
+      "verdict": "Verdict",
+      "duration": "Duration",
+      "dates": "Dates"
+    },
+    "errors": {
+      "title": "Error loading attempts",
+      "forbidden": "You do not have teaching permissions for this course",
+      "notFound": "The challenge or course was not found",
+      "serviceUnavailable": "The service is currently unavailable. Please try again later.",
+      "generic": "An error occurred while loading student attempts."
     }
   }
 }

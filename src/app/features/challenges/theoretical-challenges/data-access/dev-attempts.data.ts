@@ -16,7 +16,6 @@ import {
   DEV_SNOW_ATTEMPT_ID,
   DEV_LAVA_ATTEMPT_ID,
   DEV_SPACE_ATTEMPT_ID,
-  DEV_WILD_WEST_ATTEMPT_ID,
   DEV_PIRATE_ISLAND_ATTEMPT_ID,
   DEV_JAPAN_ATTEMPT_ID,
   DEV_ZOMBIE_ATTEMPT_ID,
@@ -566,7 +565,7 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_CASTLE_ATTEMPT_ID]: {
     questions: CASTLE_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'MEDIEVAL',
+    world: 'MEADOW',
   },
   [DEV_CEMETERY_ATTEMPT_ID]: {
     questions: CASTLE_QUESTIONS,
@@ -588,11 +587,6 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
     presentationMode: 'ARCADE',
     world: 'SPACE',
   },
-  [DEV_WILD_WEST_ATTEMPT_ID]: {
-    questions: CYBERPUNK_QUESTIONS,
-    presentationMode: 'ARCADE',
-    world: 'WILD_WEST',
-  },
   [DEV_PIRATE_ISLAND_ATTEMPT_ID]: {
     questions: PIRATE_QUESTIONS,
     presentationMode: 'ARCADE',
@@ -606,12 +600,12 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_ZOMBIE_ATTEMPT_ID]: {
     questions: CYBERPUNK_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'ZOMBIE_APOCALYPSE',
+    world: 'ZOMBIE',
   },
   [DEV_PYRAMIDS_ATTEMPT_ID]: {
     questions: FOREST_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'PYRAMIDS',
+    world: 'DESERT',
   },
   [DEV_CYBERPUNK_ATTEMPT_ID]: {
     questions: CYBERPUNK_QUESTIONS,
@@ -621,12 +615,12 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_CLIFFS_ATTEMPT_ID]: {
     questions: CLIFFS_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'PLATFORM',
+    world: 'MEADOW',
   },
   [DEV_DOORS_ATTEMPT_ID]: {
     questions: DOORS_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'MEDIEVAL',
+    world: 'MEADOW',
   },
   [DEV_MATCH_ATTEMPT_ID]: {
     questions: MATCH_QUESTIONS,
@@ -641,12 +635,12 @@ const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
   [DEV_BRIDGE_ATTEMPT_ID]: {
     questions: BRIDGE_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'PLATFORM',
+    world: 'MEADOW',
   },
   [DEV_MACHINES_ATTEMPT_ID]: {
     questions: MACHINE_QUESTIONS,
     presentationMode: 'ARCADE',
-    world: 'WILD_WEST',
+    world: 'DESERT',
   },
   [DEV_MACHINES_SPACE_ATTEMPT_ID]: {
     questions: MACHINE_QUESTIONS,

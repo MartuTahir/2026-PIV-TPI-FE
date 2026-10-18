@@ -1,7 +1,10 @@
 <section class="attempts" aria-labelledby="attempts-heading">
-  <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
-    {{ 'myAttempts.title' | t }}
-  </generic-title>
+  <div class="title-row">
+    <generic-title #heading id="attempts-heading" [level]="1" tabindex="-1">
+      {{ 'myAttempts.title' | t }}
+    </generic-title>
+    <app-help-hint [topic]="help.myAttempts" />
+  </div>
 
   <div class="toolbar">
     <div class="search">
@@ -87,6 +90,7 @@
         tabindex="0"
       >
         <generic-table
+          [caption]="'myAttempts.title' | t"
           [columns]="columns()"
           [rows]="rows()"
           [pageSize]="query().size"
@@ -182,7 +186,7 @@
         (pageChange)="setPage($event)"
         [pageSize]="query().size"
         (pageSizeChange)="setPageSize($event)"
-        [pageSizeOptions]="[12, 24, 48]"
+        [pageSizeOptions]="[10, 12, 20]"
         [total]="total()"
         [noun]="'myAttempts.noun' | t"
         [showingLabel]="'myAttempts.pagination.showing' | t"

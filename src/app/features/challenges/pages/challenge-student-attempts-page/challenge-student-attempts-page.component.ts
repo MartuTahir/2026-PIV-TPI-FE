@@ -12,11 +12,9 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { catchError, map, of, switchMap } from 'rxjs';
-
 import {
   GenericBadge,
-  GenericButton,
+  GenericBackLink,
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
@@ -53,7 +51,7 @@ export type AttemptFilterOption =
   standalone: true,
   imports: [
     GenericTitle,
-    GenericButton,
+    GenericBackLink,
     GenericBadge,
     GenericCallout,
     GenericEmptyState,
@@ -104,6 +102,7 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly courseName = signal<string>('');
 
   readonly courseError = signal<unknown>(null);
+  readonly assignmentError = signal<unknown>(null);
 
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
     this.courseId,
@@ -120,7 +119,10 @@ export class ChallengeStudentAttemptsPageComponent {
 
   readonly errorMessage = computed<string | null>(() => {
     const err =
-      this.attemptsResource.error() ?? this.versionsResource.error() ?? this.courseError();
+      this.attemptsResource.error() ??
+      this.versionsResource.error() ??
+      this.assignmentError() ??
+      this.courseError();
     if (!err) return null;
 
     if (err instanceof HttpErrorResponse) {
@@ -329,7 +331,7 @@ export class ChallengeStudentAttemptsPageComponent {
   );
 
   constructor() {
-    effect(() => {
+    effect(onCleanup => {
       const chId = this.challengeId();
       if (!chId) {
         this.assignedCourses.set([]);
@@ -339,61 +341,35 @@ export class ChallengeStudentAttemptsPageComponent {
       }
 
       this.isLoadingAssignedCourses.set(true);
-      this.attemptsService
-        .getChallengeAssignedCourses(chId)
-        .pipe(
-          switchMap(courses => {
-            if (courses.length > 0) {
-              return of(courses);
-            }
-            return this.coursesService.getMyCohorts().pipe(
-              map(cohorts =>
-                cohorts.map(c => ({
-                  courseId: c.id,
-                  courseName: cohortDisplayName(c).trim() || c.courseBaseName || c.id.slice(0, 8),
-                })),
-              ),
-              catchError(() => of<ChallengeCourseAssignment[]>([])),
-            );
-          }),
-          catchError(() =>
-            this.coursesService.getMyCohorts().pipe(
-              map(cohorts =>
-                cohorts.map(c => ({
-                  courseId: c.id,
-                  courseName: cohortDisplayName(c).trim() || c.courseBaseName || c.id.slice(0, 8),
-                })),
-              ),
-              catchError(() => of<ChallengeCourseAssignment[]>([])),
-            ),
-          ),
-        )
-        .subscribe({
-          next: courses => {
-            this.assignedCourses.set(courses);
-            this.isLoadingAssignedCourses.set(false);
+      this.assignmentError.set(null);
+      const subscription = this.attemptsService.getChallengeAssignedCourses(chId).subscribe({
+        next: courses => {
+          this.assignedCourses.set(courses);
+          this.isLoadingAssignedCourses.set(false);
 
-            const paramCourse = this.params().get('courseId');
-            const queryCourse = this.queryParams().get('courseId');
-            const requested = (paramCourse ?? queryCourse ?? '').trim();
+          const paramCourse = this.params().get('courseId');
+          const queryCourse = this.queryParams().get('courseId');
+          const requested = (paramCourse ?? queryCourse ?? '').trim();
 
-            if (requested && courses.some(c => c.courseId === requested)) {
-              this.selectedCourseId.set(requested);
-            } else if (courses.length === 1) {
-              this.selectedCourseId.set(courses[0].courseId);
-            } else {
-              this.selectedCourseId.set('');
-            }
-          },
-          error: () => {
-            this.assignedCourses.set([]);
-            this.isLoadingAssignedCourses.set(false);
+          if (requested && courses.some(c => c.courseId === requested)) {
+            this.selectedCourseId.set(requested);
+          } else if (courses.length === 1) {
+            this.selectedCourseId.set(courses[0].courseId);
+          } else {
             this.selectedCourseId.set('');
-          },
-        });
+          }
+        },
+        error: () => {
+          this.assignedCourses.set([]);
+          this.isLoadingAssignedCourses.set(false);
+          this.selectedCourseId.set('');
+          this.assignmentError.set(new Error('Challenge course assignments unavailable'));
+        },
+      });
+      onCleanup(() => subscription.unsubscribe());
     });
 
-    effect(() => {
+    effect(onCleanup => {
       const cId = this.courseId();
       if (!cId) {
         this.courseName.set('');
@@ -409,7 +385,7 @@ export class ChallengeStudentAttemptsPageComponent {
         this.courseName.set(assigned.courseName);
       }
       const shortId = cId.slice(0, 8);
-      this.coursesService.getCohortById(cId).subscribe({
+      const subscription = this.coursesService.getCohortById(cId).subscribe({
         next: detail => {
           // The base name can be null while settings carry the display name.
           this.courseName.set(cohortDisplayName(detail).trim() || shortId);
@@ -425,9 +401,10 @@ export class ChallengeStudentAttemptsPageComponent {
           this.isLoadingCourse.set(false);
         },
       });
+      onCleanup(() => subscription.unsubscribe());
     });
 
-    effect(() => {
+    effect(onCleanup => {
       const cId = this.courseId();
       if (!cId) {
         this.studentsMap.set(new Map());
@@ -438,7 +415,7 @@ export class ChallengeStudentAttemptsPageComponent {
 
       this.isLoadingStudents.set(true);
       this.namesUnavailable.set(false);
-      this.attemptsService.getCourseStudents(cId).subscribe({
+      const subscription = this.attemptsService.getCourseStudents(cId).subscribe({
         next: directory => {
           this.studentsMap.set(directory);
           // An empty directory means the roster added no names: either both
@@ -453,6 +430,7 @@ export class ChallengeStudentAttemptsPageComponent {
           this.isLoadingStudents.set(false);
         },
       });
+      onCleanup(() => subscription.unsubscribe());
     });
   }
 
@@ -586,7 +564,11 @@ export class ChallengeStudentAttemptsPageComponent {
     }).format(parsed);
   }
 
-  goBack(): void {
-    void this.router.navigate(['/challenges']);
+  navigateBack(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    void this.router.navigateByUrl('/challenges');
   }
 }
