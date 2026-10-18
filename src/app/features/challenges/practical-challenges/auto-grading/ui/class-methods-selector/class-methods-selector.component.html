@@ -1,14 +1,5 @@
 <div class="class-methods-selector">
   @switch (treeStatus()) {
-    @case ('loading') {
-      <generic-select
-        [label]="'autoGrading.testTree.classLabel' | t"
-        [placeholder]="'autoGrading.testTree.loading' | t"
-        [hint]="'autoGrading.testTree.loading' | t"
-        [options]="[]"
-        [disabled]="true"
-      />
-    }
     @case ('tree') {
       <generic-select
         [label]="'autoGrading.testTree.classLabel' | t"

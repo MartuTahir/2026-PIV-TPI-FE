@@ -403,6 +403,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <app-auto-grading-page
                 [challengeId]="challengeId()"
                 [gradingYaml]="file.content"
+                [testFiles]="draftFiles()"
                 (gradingYamlChange)="editContent($event, file.path)"
               />
             } @else {

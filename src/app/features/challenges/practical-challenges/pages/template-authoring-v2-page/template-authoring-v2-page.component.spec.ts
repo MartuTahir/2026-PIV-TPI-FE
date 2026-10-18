@@ -53,7 +53,7 @@ import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.c
 /** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
-  readonly challengeId = input<string | null>(null);
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
 describe('TemplateAuthoringV2PageComponent', () => {
@@ -1381,6 +1381,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(contentPanel.hidden).toBe(true);
     expect(host.querySelector('app-auto-grading-page')).not.toBeNull();
     expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+  });
+
+  it('hands the working copy of the template files to the execution tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' },
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ]);
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    const page = fixture.debugElement.query(
+      element => element.componentInstance instanceof AutoGradingPageComponent,
+    ).componentInstance as AutoGradingPageComponent;
+    expect(page.testFiles().map(file => file.path)).toContain(
+      'tests/src/test/java/a/HiddenTest.java',
+    );
   });
 
   it('shows a callout in the execution tab when tests/grading.yml does not exist and does not create files', () => {

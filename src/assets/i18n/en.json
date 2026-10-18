@@ -13821,9 +13821,8 @@
     "testTree": {
       "classLabel": "Test class",
       "classPlaceholder": "Choose a class",
-      "loading": "Loading the classes of the test repository...",
       "foundInRepo": "Found in the test repository.",
-      "manualNotice": "The test tree could not be read; type the names by hand",
+      "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
       "methodsLabel": "Methods",
       "methodsManualHint": "Comma separated, for example testOne, testTwo",

@@ -1,7 +1,7 @@
-import { TEST_TREE_OK_FIXTURE } from './testing/test-tree-ok.fixture';
+import { TEST_CLASSES } from './testing/test-classes.fixture';
 import { countClassMethodsErrors, validateClassMethods } from './class-methods-validation';
 
-const TREE = { status: 'tree' as const, classes: TEST_TREE_OK_FIXTURE.classes };
+const TREE = { status: 'tree' as const, classes: TEST_CLASSES };
 const MANUAL = { status: 'manual' as const, classes: [] };
 const BASIC = 'ar.edu.utn.dijkstra.BasicDijkstraTest';
 
@@ -62,14 +62,5 @@ describe('validateClassMethods', () => {
     const errors = validateClassMethods({ typeId: 'methods', className: 'Foo', methods }, MANUAL);
 
     expect(errors.methods).toEqual([{ code: 'tooMany' }]);
-  });
-
-  it('does not judge the class while the tree is loading', () => {
-    const errors = validateClassMethods(
-      { typeId: 'class', className: 'ar.edu.utn.Gone', methods: [] },
-      { status: 'loading', classes: [] },
-    );
-
-    expect(errors.className).toBeNull();
   });
 });

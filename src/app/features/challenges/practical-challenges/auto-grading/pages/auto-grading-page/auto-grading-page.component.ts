@@ -21,6 +21,7 @@ import {
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
+import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
@@ -54,6 +55,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   readonly challengeId = input<string | null>(null);
   readonly gradingYaml = input<string | null>(null);
+  /** Working copy of the template files; the tests section reads its test classes from them. */
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
   readonly gradingYamlChange = output<string>();
 
   readonly patchError = signal(false);

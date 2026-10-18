@@ -1,8 +1,7 @@
 import { METHODS_CARD_TYPE_ID, TestCard } from '../cards/test-card.model';
 
 import { MethodListErrorCode, isValidBinaryClassName, parseMethodList } from './java-names';
-import { TestTreeStatus } from './test-tree.resource';
-import { TestClass } from './test-tree.models';
+import { TestClass, TestTreeStatus } from './test-tree.models';
 
 /** Problem of the class of a card. */
 export type ClassNameError = 'required' | 'invalid' | 'notInTree';
@@ -27,7 +26,7 @@ export interface TestTreeSnapshot {
 
 /**
  * Validates the class and methods of a card like the Sandbox does (HU-8.3-T6 and T7): a class is
- * required and must be a binary name; with a tree it must still be in it (not judged while loading).
+ * required and must be a binary name; with a tree it must still be in it.
  * A methods card needs at least one valid, unrepeated method and at most 100; a whole-class card
  * ignores its methods.
  * @param card the class-related fields of the card
@@ -56,9 +55,6 @@ function classNameError(className: string, tree: TestTreeSnapshot): ClassNameErr
   }
   if (tree.status === 'tree') {
     return tree.classes.some(testClass => testClass.name === className) ? null : 'notInTree';
-  }
-  if (tree.status === 'loading') {
-    return null;
   }
   return isValidBinaryClassName(className) ? null : 'invalid';
 }

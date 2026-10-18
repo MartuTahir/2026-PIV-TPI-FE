@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
@@ -11,7 +12,7 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 /** Stands in for the test cards section, which has its own spec and needs the real store. */
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
-  readonly challengeId = input<string | null>(null);
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
 const SAMPLE_PROFILE: GradingProfile = {
@@ -471,17 +472,18 @@ suites:
     });
   });
 
-  it('renders the test cards section for the challenge of the route', () => {
+  it('renders the test cards section with the template files', () => {
+    const files: WorkspaceFileDto[] = [
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ];
     statusSignal.set('loaded');
     profilesSignal.set([SAMPLE_PROFILE]);
-    fixture.componentRef.setInput('challengeId', 'tree-ok');
+    fixture.componentRef.setInput('testFiles', files);
     fixture.detectChanges();
 
     const section = fixture.debugElement.query(
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
-    expect((section.componentInstance as TestCardsSectionStubComponent).challengeId()).toBe(
-      'tree-ok',
-    );
+    expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
   });
 });

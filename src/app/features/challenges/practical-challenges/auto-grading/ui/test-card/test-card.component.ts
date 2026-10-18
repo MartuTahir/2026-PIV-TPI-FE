@@ -26,8 +26,7 @@ import {
   countClassMethodsErrors,
   validateClassMethods,
 } from '../../data-access/test-tree/class-methods-validation';
-import { TestClass } from '../../data-access/test-tree/test-tree.models';
-import { TestTreeStatus } from '../../data-access/test-tree/test-tree.resource';
+import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { ClassMethodsSelectorComponent } from '../class-methods-selector/class-methods-selector.component';
 
 const SCORING_MODES: readonly TestCardScoring[] = ['proportional', 'all_or_nothing'];

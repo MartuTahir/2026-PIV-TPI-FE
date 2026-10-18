@@ -13840,9 +13840,8 @@
     "testTree": {
       "classLabel": "Clase de prueba",
       "classPlaceholder": "Elegí una clase",
-      "loading": "Cargando las clases del repo de tests...",
       "foundInRepo": "Encontrada en el repo de tests.",
-      "manualNotice": "No se pudo leer el árbol de tests; escribí los nombres a mano",
+      "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
       "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
       "methodsLabel": "Métodos",
       "methodsManualHint": "Separados por coma, por ejemplo testUno, testDos",

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { GradingProfilesWire } from '../../data-access/auto-grading.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
-import { TEST_TREE_OK_FIXTURE } from '../../data-access/test-tree/testing/test-tree-ok.fixture';
 import { TestCardsSectionComponent } from './test-cards-section.component';
 
 const PROFILES: GradingProfilesWire = {
@@ -139,23 +138,34 @@ describe('TestCardsSectionComponent', () => {
     expect(store.cards().map(card => card.points)).toEqual([34, 33, 33]);
   });
 
-  it('offers the classes of the challenge test tree in the cards', async () => {
-    fixture.componentRef.setInput('challengeId', 'tree-ok');
+  it('offers the private test classes of the template files in the cards', async () => {
+    fixture.componentRef.setInput('testFiles', [
+      {
+        path: 'tests/src/test/java/ar/edu/utn/dijkstra/BasicDijkstraTest.java',
+        content: 'class BasicDijkstraTest { @Test void testGrafoVacio() {} }',
+      },
+      { path: 'src/test/java/ar/edu/utn/visible/PublicTest.java', content: 'class PublicTest {}' },
+    ]);
     await loadProfiles();
     store.addCard('class', 'Uno');
     fixture.detectChanges();
-    TestBed.tick();
 
-    http
-      .expectOne(request => request.url.includes('/challenges/tree-ok/test-tree'))
-      .flush(TEST_TREE_OK_FIXTURE);
-    await new Promise(resolve => setTimeout(resolve));
-    TestBed.tick();
+    const options = Array.from(
+      host.querySelectorAll('app-class-methods-selector select option'),
+    ).map(option => option.textContent?.trim());
+    expect(options).toContain('ar.edu.utn.dijkstra.BasicDijkstraTest');
+    expect(options).not.toContain('ar.edu.utn.visible.PublicTest');
+    http.verify();
+  });
+
+  it('switches the cards to typed names when the template has no private test class', async () => {
+    await loadProfiles();
+    store.addCard('class', 'Uno');
     fixture.detectChanges();
 
-    const options = Array.from(host.querySelectorAll('app-test-card select option')).map(option =>
-      option.textContent?.trim(),
+    expect(host.querySelector('app-class-methods-selector select')).toBeNull();
+    expect(host.textContent).toContain(
+      'La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.',
     );
-    expect(options).toContain('ar.edu.utn.dijkstra.BasicDijkstraTest');
   });
 });

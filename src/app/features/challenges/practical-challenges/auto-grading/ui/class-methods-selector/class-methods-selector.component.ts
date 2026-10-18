@@ -23,8 +23,7 @@ import {
   validateClassMethods,
 } from '../../data-access/test-tree/class-methods-validation';
 import { parseMethodList } from '../../data-access/test-tree/java-names';
-import { TestClass } from '../../data-access/test-tree/test-tree.models';
-import { TestTreeStatus } from '../../data-access/test-tree/test-tree.resource';
+import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 
 let nextSelectorId = 0;
 

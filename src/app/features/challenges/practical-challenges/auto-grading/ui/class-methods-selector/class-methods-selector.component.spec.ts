@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
-import { TestTreeStatus } from '../../data-access/test-tree/test-tree.resource';
-import { TEST_TREE_OK_FIXTURE } from '../../data-access/test-tree/testing/test-tree-ok.fixture';
+import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
+import { TEST_CLASSES } from '../../data-access/test-tree/testing/test-classes.fixture';
 import { ClassMethodsSelectorComponent } from './class-methods-selector.component';
 
 const BASIC = 'ar.edu.utn.dijkstra.BasicDijkstraTest';
@@ -35,7 +35,7 @@ describe('ClassMethodsSelectorComponent', () => {
   }): void {
     const status = inputs.status ?? 'tree';
     fixture.componentRef.setInput('treeStatus', status);
-    fixture.componentRef.setInput('classes', status === 'tree' ? TEST_TREE_OK_FIXTURE.classes : []);
+    fixture.componentRef.setInput('classes', status === 'tree' ? TEST_CLASSES : []);
     fixture.componentRef.setInput('selectsMethods', inputs.selectsMethods ?? true);
     fixture.componentRef.setInput('className', inputs.className ?? '');
     fixture.componentRef.setInput('methods', inputs.methods ?? []);
@@ -110,20 +110,13 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(host.textContent).toContain('La clase ya no está en el repo de tests');
   });
 
-  it('disables the select with a loading text while the tree loads', () => {
-    render({ status: 'loading' });
-
-    expect(select()?.disabled).toBe(true);
-    expect(host.textContent).toContain('Cargando las clases del repo de tests...');
-  });
-
   it('switches to typed names with a notice in manual mode', () => {
     render({ status: 'manual', className: 'ar.edu.9utn.Foo', methods: ['ok', 'class'] });
 
     const inputs = Array.from(host.querySelectorAll<HTMLInputElement>('generic-input input'));
     expect(inputs.length).toBe(2);
     expect(host.textContent).toContain(
-      'No se pudo leer el árbol de tests; escribí los nombres a mano',
+      'La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.',
     );
     expect(host.textContent).toContain('El nombre de la clase no es válido');
     expect(host.textContent).toContain('"class" no es un nombre de método válido.');

@@ -20,9 +20,11 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { MAX_TEST_CARDS, TestCardMove } from '../../data-access/cards/cards.store-slice';
-import { testTreeResource } from '../../data-access/test-tree/test-tree.resource';
+import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
+import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
 
@@ -30,7 +32,7 @@ let nextSectionId = 0;
 
 /**
  * Container of the "2. Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
- * cards from `AutoGradingStore`, the test tree of the challenge, and turns the card events into
+ * cards from `AutoGradingStore`, derives the test tree from the template files, and turns the card events into
  * store calls, announcing moves and keeping the keyboard focus on the moved card.
  */
 @Component({
@@ -58,13 +60,17 @@ export class TestCardsSectionComponent {
   /** Id of the section title, unique per instance; focused after a card is removed. */
   readonly titleId = `test-cards-section-${nextSectionId++}-title`;
 
-  /** Challenge whose test repository provides the classes and methods. */
-  readonly challengeId = input<string | null>(null);
+  /** Working copy of the template files; its private tests provide the classes and methods. */
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 
   /** Last move, read by the polite live region of the section. */
   readonly moveMessage = signal('');
 
-  readonly tree = testTreeResource(this.challengeId, this.store.selectedProfileId);
+  readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
+
+  readonly treeStatus = computed<TestTreeStatus>(() =>
+    this.treeClasses().length > 0 ? 'tree' : 'manual',
+  );
 
   private readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
