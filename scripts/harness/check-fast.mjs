@@ -67,15 +67,8 @@ for (const [label, npxArgs] of steps) {
   console.log(`[check:fast] ${label} (${npxArgs.length - 1} file(s))`);
   const [command, ...rest] = npxArgs;
   if (command.startsWith('node:')) {
-    // Same reason as the npx branch below: a large merge can pass enough files to
-    // overflow the OS argv limit even without going through a shell (plain `node`
-    // hits it too, just at a higher count - 484 files from a 298-commit merge did).
-    const script = command.slice(5);
-    for (let i = 0; i < rest.length; i += NPX_BATCH_SIZE) {
-      const batch = rest.slice(i, i + NPX_BATCH_SIZE);
-      const result = spawnSync('node', [script, ...batch], { stdio: 'inherit' });
-      if (result.status !== 0) failed = true;
-    }
+    const result = spawnSync('node', [command.slice(5), ...rest], { stdio: 'inherit' });
+    if (result.status !== 0) failed = true;
     continue;
   }
   // On Windows npx runs through cmd.exe, whose command line caps at ~8 KB: a merge that
