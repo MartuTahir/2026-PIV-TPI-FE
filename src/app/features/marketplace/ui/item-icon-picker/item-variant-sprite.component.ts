@@ -7,7 +7,7 @@ import { hasIconVariants, variantLayers } from './item-icon-variants';
 
 /**
  * A kit item sprite drawn with one of its colour variants (decorative, like the kit icon).
- * TODO(ui-kit): replace with GenericItemIcon once it takes a colour variant.
+ * TODO(ui-kit#157): replace with GenericItemIcon once it takes a colour variant.
  */
 @Component({
   selector: 'app-item-variant-sprite',

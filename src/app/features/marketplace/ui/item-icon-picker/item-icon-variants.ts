@@ -3,7 +3,7 @@ import type { ItemKind } from '@2026-p4-fe/ui';
 import { KIT_SPRITES, SpriteLayer } from './item-icon-sprites';
 
 // Colour variants of the kit item sprites a professor can pick for an item.
-// TODO(ui-kit): move these palettes into GenericItemIcon as a `variant` input.
+// TODO(ui-kit#157): move these palettes into GenericItemIcon as a `variant` input.
 
 /** Item kinds that offer colour variants. */
 export type VariantKind = 'chest' | 'heart' | 'shield' | 'xp-boost' | 'coins-boost';

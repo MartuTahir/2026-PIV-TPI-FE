@@ -38,7 +38,7 @@ describe('OfferPreviewComponent', () => {
   it('asks for a type while there is no offer to draw', () => {
     fixture.detectChanges();
 
-    expect(text()).toContain('Así la ve el alumno');
+    expect(text()).toContain('Vista previa local del ítem');
     expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-offer-card')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-icon')).not.toBeNull();

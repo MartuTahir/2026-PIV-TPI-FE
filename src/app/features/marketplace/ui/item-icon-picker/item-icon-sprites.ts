@@ -1,6 +1,6 @@
 // Layers of the @2026-p4-fe/ui item sprites (ITEM_SPRITES, 20x20 grid), copied from the kit so
 // they can be recoloured. The kit does not export them yet.
-// TODO(ui-kit): replace with colour variants on GenericItemIcon once the kit ships them.
+// TODO(ui-kit#157): replace with colour variants on GenericItemIcon once the kit ships them.
 
 /** One flat-coloured path of a 20x20 pixel-art sprite. */
 export interface SpriteLayer {

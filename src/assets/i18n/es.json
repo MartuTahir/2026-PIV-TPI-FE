@@ -2939,7 +2939,7 @@
         "EXPIRED": "Vencida"
       },
       "availableUntil": "Disponible hasta {{ date }}",
-      "previewTitle": "Así la ve el alumno",
+      "previewTitle": "Vista previa local del ítem",
       "previewSub": "Se actualiza mientras completás el formulario.",
       "previewEmpty": "Elegí un tipo de ítem para ver la tarjeta.",
       "rowPrice": "Precio",
@@ -3109,7 +3109,7 @@
         "label": "Ícono",
         "changeAria": "Cambiar ícono (actual: {{ name }})",
         "modalTitle": "Elegí el ícono",
-        "modalSub": "Así se va a ver el ítem en la tienda.",
+        "modalSub": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
         "variants": {
           "classic": "Clásico",
           "ruby": "Rubí",

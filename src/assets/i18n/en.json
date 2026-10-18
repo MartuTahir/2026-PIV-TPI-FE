@@ -2939,7 +2939,7 @@
         "EXPIRED": "Expired"
       },
       "availableUntil": "Available until {{ date }}",
-      "previewTitle": "How students see it",
+      "previewTitle": "Local item preview",
       "previewSub": "It updates as you fill in the form.",
       "previewEmpty": "Choose an item type to see the card.",
       "rowPrice": "Price",
@@ -3109,7 +3109,7 @@
         "label": "Icon",
         "changeAria": "Change icon (current: {{ name }})",
         "modalTitle": "Choose the icon",
-        "modalSub": "This is how the item will look in the shop.",
+        "modalSub": "Local icon preview; it is not saved or shown in the shop yet.",
         "variants": {
           "classic": "Classic",
           "ruby": "Ruby",

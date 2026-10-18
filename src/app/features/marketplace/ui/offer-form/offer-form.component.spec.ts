@@ -794,7 +794,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('shows the empty preview until a type is chosen, then the storefront card', () => {
-      expect(text()).toContain('Así la ve el alumno');
+      expect(text()).toContain('Vista previa local del ítem');
       expect(text()).toContain('Se actualiza mientras completás el formulario.');
       expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
       expect(host().querySelector('generic-offer-card')).toBeNull();
