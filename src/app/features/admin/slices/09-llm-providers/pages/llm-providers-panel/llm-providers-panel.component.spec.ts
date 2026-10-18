@@ -289,6 +289,20 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.visible().length).toBe(6);
   });
 
+  it('switchingTheViewKeepsTheFirstVisibleProviderOnScreen', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    render(GLOBAL_SCOPE, many);
+    panel.page.set(1);
+    expect(panel.visible()[0].id).toBe('g6');
+
+    panel.setMode('list');
+
+    expect(panel.visible()[0].id).toBe('g0');
+    expect(panel.visible().map(card => card.id)).toContain('g6');
+    panel.setMode('cards');
+    expect(panel.visible()[0].id).toBe('g0');
+  });
+
   it('testingAProviderShowsTheResultOnItsCard', () => {
     render();
     const pending = new Subject<ConnectionTest>();

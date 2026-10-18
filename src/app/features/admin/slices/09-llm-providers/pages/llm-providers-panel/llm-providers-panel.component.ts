@@ -141,12 +141,18 @@ export class LlmProvidersPanelComponent {
   readonly status = this.service.statusResource(() => this.scope());
 
   readonly mode = signal<ViewMode>(savedView());
-  /** Clamped to the last page, so removing the last card of a page does not leave it empty. */
   readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /**
+   * Keeps the first visible provider on screen when the page size changes with the view (cards
+   * to list), and is clamped to the last page, so removing the last card of a page does not
+   * leave it empty.
+   */
   readonly page = linkedSignal<{ total: number; size: number }, number>({
     source: () => ({ total: this.cards.value().length, size: this.pageSize() }),
-    computation: ({ total, size }, previous) =>
-      Math.min(previous?.value ?? 0, Math.max(0, Math.ceil(total / size) - 1)),
+    computation: ({ total, size }, previous) => {
+      const firstVisible = previous ? previous.value * previous.source.size : 0;
+      return Math.min(Math.floor(firstVisible / size), Math.max(0, Math.ceil(total / size) - 1));
+    },
   });
   readonly overlay = signal<Overlay | null>(null);
   readonly busy = signal(false);
