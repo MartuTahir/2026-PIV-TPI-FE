@@ -203,4 +203,67 @@ describe('InlineKeyEditorComponent', () => {
     expect(emitted.at(-1)?.blanks).toEqual([]);
     expect(sources.at(-1)).toBe('if (i < n) {}');
   });
+
+  it('keeps the correct option linked through spaces and clears it when removed', () => {
+    const source = '/*@blank id=x@*/';
+    render(source, {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [{ id: 'x', options: ['a', 'b'], correct: 'a', accepted: [] }],
+    });
+    for (const value of ['a ', 'a b']) {
+      fixture.componentInstance.setOption(0, 0, value);
+      render(source, emitted.at(-1)!);
+      expect(fixture.componentInstance.keyDraft().blanks[0].correct).toBe(value.trim());
+      expect(fixture.componentInstance.problems()).toEqual([]);
+    }
+    fixture.componentInstance.setOption(0, 1, 'other');
+    render(source, emitted.at(-1)!);
+    expect(fixture.componentInstance.keyDraft().blanks[0].correct).toBe('a b');
+    fixture.componentInstance.setOption(0, 0, 'a b ');
+    render(source, emitted.at(-1)!);
+    fixture.componentInstance.setAnswerMode('FREE_TEXT');
+    render(source, emitted.at(-1)!);
+    fixture.componentInstance.setAnswerMode('OPTIONS');
+    render(source, emitted.at(-1)!);
+    expect(fixture.componentInstance.keyDraft().blanks[0].options).toEqual(['a b ', 'other']);
+    fixture.componentInstance.removeOption(0, 0);
+    expect(emitted.at(-1)?.blanks[0].correct).toBe('');
+  });
+
+  it('preserves every overlapped description when replacing bug ranges', () => {
+    render('x\n'.repeat(10), {
+      ...emptyAnswerKey(ChallengeType.BugHunting),
+      bugs: [
+        { id: 'bug-1', lines: { from: 1, to: 1 }, description: 'Keep me' },
+        { id: 'bug-2', lines: { from: 5, to: 7 }, description: 'Off by one' },
+        { id: 'bug-3', lines: { from: 9, to: 9 }, description: 'Wrong value' },
+      ],
+    });
+    fixture.componentInstance.pickLine(5);
+    fixture.componentInstance.pickLine(9);
+    expect(emitted.at(-1)?.bugs).toEqual([
+      { id: 'bug-1', lines: { from: 1, to: 1 }, description: 'Keep me' },
+      { id: 'bug-2', lines: { from: 5, to: 9 }, description: 'Off by one\n\nWrong value' },
+    ]);
+  });
+
+  it('reports colliding tracked bugs without discarding their descriptions', () => {
+    render('a\nb\nc', {
+      ...emptyAnswerKey(ChallengeType.BugHunting),
+      bugs: [
+        { id: 'bug-1', lines: { from: 1, to: 1 }, description: 'First' },
+        { id: 'bug-2', lines: { from: 3, to: 3 }, description: 'Second' },
+      ],
+    });
+    fixture.componentInstance.moveBugs([
+      { from: 1, to: 1 },
+      { from: 1, to: 1 },
+    ]);
+    render('a', emitted.at(-1)!);
+    expect(fixture.componentInstance.problems()).toContain('inlineAuthoring.problems.bugOverlap');
+    expect(fixture.componentInstance.keyDraft().bugs.map(bug => bug.description)).toEqual([
+      'First',
+      'Second',
+    ]);
+  });
 });

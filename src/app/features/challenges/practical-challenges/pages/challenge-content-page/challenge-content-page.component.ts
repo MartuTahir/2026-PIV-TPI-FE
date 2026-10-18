@@ -56,6 +56,7 @@ import {
 import { DRAFT_STORAGE, diffFiles } from '../../data-access/workspace-draft.store';
 import {
   ANSWER_KEY_PATH,
+  answerKeyProblems,
   AnswerKeyDraft,
   INLINE_README_PATH,
   INLINE_SOURCE_PATH,
@@ -476,7 +477,7 @@ const writeEditorHeight = (key: string, height: number): void => {
       } @else if (pageLoading()) {
         <!-- The loading status stays mounted above so assistive technology can observe updates. -->
       } @else if (ensureError(); as message) {
-        <generic-callout tone="red" [title]="'contentPage.prepareFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'contentPage.prepareFailedTitle' | t">
           <p>{{ message }}</p>
           @if (destination()) {
             <p>{{ 'teachingDestination.preview' | t: { destination: destinationLabel() } }}</p>
@@ -491,7 +492,7 @@ const writeEditorHeight = (key: string, height: number): void => {
           }
         </generic-callout>
       } @else if (challenge.error() || filesResource.error()) {
-        <generic-callout tone="red" [title]="'contentPage.loadFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'contentPage.loadFailedTitle' | t">
           <p>{{ 'contentPage.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="service.reload()">
             {{ 'contentPage.retry' | t }}
@@ -533,7 +534,7 @@ const writeEditorHeight = (key: string, height: number): void => {
             }
             <div class="save-area">
               @if (contentError(); as message) {
-                <generic-callout tone="red" [title]="'contentPage.contentFailedTitle' | t">
+                <generic-callout tone="danger" [title]="'contentPage.contentFailedTitle' | t">
                   <p>{{ message }}</p>
                 </generic-callout>
               }
@@ -552,7 +553,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                 {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveContent') | t }}
               </generic-button>
               <generic-button
-                variant="primary"
+                variant="secondary"
                 size="md"
                 [disabled]="savingContent()"
                 (click)="saveAndReturnToCatalog()"
@@ -611,13 +612,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   >
                     {{ fileName(file.path) }}
                     @if (modifiedPaths().includes(file.path)) {
-                      <span
-                        class="tab__dot"
-                        aria-hidden="true"
-                        [title]="'contentPage.unsavedChanges' | t"
-                      >
-                        •
-                      </span>
+                      <span class="tab__dot" aria-hidden="true">•</span>
                     }
                   </button>
                 }
@@ -658,7 +653,7 @@ const writeEditorHeight = (key: string, height: number): void => {
 
             <div class="save-area">
               @if (contentError(); as message) {
-                <generic-callout tone="red" [title]="'contentPage.contentFailedTitle' | t">
+                <generic-callout tone="danger" [title]="'contentPage.contentFailedTitle' | t">
                   <p>{{ message }}</p>
                 </generic-callout>
               }
@@ -1154,14 +1149,16 @@ export class ChallengeContentPageComponent implements OnDestroy {
   }
 
   /**
-   * An inline template needs a README; when the working copy has none, it is
-   * derived from the title and the statement before saving.
+   * An inline template needs a README derived from the title and statement.
+   * Synchronize generated content before saving, preserving manual edits.
    */
   private ensureInlineReadme(): void {
-    if (!this.isInline() || this.draft().some(file => file.path === INLINE_README_PATH)) {
-      return;
-    }
+    if (!this.isInline()) return;
     const detail = this.challengeDetail();
+    const current = this.draft().find(file => file.path === INLINE_README_PATH);
+    // Only synchronize a README that still matches the previously generated content.
+    if (current && current.content !== `# ${detail?.title ?? ''}\n\n${detail?.statement ?? ''}\n`)
+      return;
     this.upsertDraftFile(
       INLINE_README_PATH,
       `# ${detail?.title ?? ''}\n\n${(this.statement().trim() ? this.statement() : detail?.statement) ?? ''}\n`,
@@ -1441,6 +1438,12 @@ export class ChallengeContentPageComponent implements OnDestroy {
    */
   private readonly filePane = viewChild<ElementRef<HTMLElement>>('filePane');
   private readonly addPane = viewChild<ElementRef<HTMLElement>>('addPane');
+  private readonly statementField = viewChild<GenericTextarea, ElementRef<HTMLElement>>(
+    GenericTextarea,
+    {
+      read: ElementRef,
+    },
+  );
 
   /**
    * Observers that persist each editor pane height while it is resized.
@@ -1800,10 +1803,21 @@ export class ChallengeContentPageComponent implements OnDestroy {
     const statement = this.statement().trim();
     if (!statement) {
       this.savingContent.set(false);
-      this.statementError.set(this.i18n.t('contentPage.statementRequired'));
+      const message = this.i18n.t('contentPage.statementRequired');
+      this.statementError.set(message);
+      this.contentError.set(message);
+      this.statementField()?.nativeElement.querySelector('textarea')?.focus();
       return;
     }
     this.statementError.set(undefined);
+    if (this.isInline() && this.inlineKeyEditable()) {
+      const problems = answerKeyProblems(this.inlineKey(), this.inlineSource());
+      if (problems.length) {
+        this.savingContent.set(false);
+        this.contentError.set(problems.map(problem => this.i18n.t(problem)).join(' '));
+        return;
+      }
+    }
     this.ensureInlineReadme();
     // The statement is derived by the backend from the challenge row, so the
     // consigna.md of the working copy is neither sent nor treated as deleted.

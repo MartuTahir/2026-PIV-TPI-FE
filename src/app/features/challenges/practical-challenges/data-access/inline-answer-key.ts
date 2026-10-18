@@ -1,5 +1,5 @@
 import { ChallengeType } from './practical-challenges.models';
-import { InlineBlankKind, LineRange } from './inline-attempt.models';
+import { InlineBlankKind, LineRange, linesOf } from './inline-attempt.models';
 
 /**
  * Authoring model of the answer key of an inline challenge (bug hunting and
@@ -276,12 +276,13 @@ export const syncBlanksWithSource = (key: AnswerKeyDraft, source: string): Answe
  * Lists what keeps an answer key from being saved, so the form can say it
  * before the backend does.
  * @param key the answer key
- * @param lineCount number of lines of the code
+ * @param source the code whose markers and bug ranges must be valid
  * @returns translation keys of the problems, empty when the key is valid
  */
-export const answerKeyProblems = (key: AnswerKeyDraft, lineCount: number): string[] => {
+export const answerKeyProblems = (key: AnswerKeyDraft, source: string): string[] => {
   const problems: string[] = [];
   if (key.type === ChallengeType.BugHunting) {
+    const lineCount = linesOf(source).length;
     if (key.bugs.length === 0) {
       problems.push('inlineAuthoring.problems.noBugs');
     }
@@ -292,7 +293,20 @@ export const answerKeyProblems = (key: AnswerKeyDraft, lineCount: number): strin
     ) {
       problems.push('inlineAuthoring.problems.bugOutside');
     }
+    if (
+      key.bugs.some((bug, index) =>
+        key.bugs
+          .slice(index + 1)
+          .some(other => bug.lines.from <= other.lines.to && other.lines.from <= bug.lines.to),
+      )
+    ) {
+      problems.push('inlineAuthoring.problems.bugOverlap');
+    }
     return problems;
+  }
+  const markerIds = [...source.matchAll(MARKER)].map(match => match[1]);
+  if (new Set(markerIds).size !== markerIds.length) {
+    problems.push('inlineAuthoring.problems.duplicateBlank');
   }
   if (key.blanks.length === 0) {
     problems.push('inlineAuthoring.problems.noBlanks');
@@ -309,7 +323,7 @@ export const answerKeyProblems = (key: AnswerKeyDraft, lineCount: number): strin
       return (
         options.length < 2 ||
         new Set(options).size !== options.length ||
-        !options.includes(blank.correct)
+        !options.includes(blank.correct.trim())
       );
     })
   ) {

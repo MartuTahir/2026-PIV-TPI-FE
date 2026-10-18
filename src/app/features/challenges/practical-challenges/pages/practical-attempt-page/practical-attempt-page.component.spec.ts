@@ -242,4 +242,88 @@ describe('PracticalAttemptPageComponent', () => {
       blanks: { cond: 'a[i] > max && a[i] > 0' },
     });
   });
+
+  it.each([0, 500])(
+    'keeps the latest answer and retries saving before delivery after HTTP %s',
+    async status => {
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const page = fixture.componentInstance;
+      page.pickLine(2);
+      page.pickLine(3);
+      page.askSubmit();
+      page.submit();
+      http.expectOne(`${BASE}/answer`).flush({}, { status, statusText: 'Save failed' });
+      http.expectNone(`${BASE}/answer/submit`);
+      fixture.detectChanges();
+      expect(page.answer().bugRanges).toEqual([{ from: 2, to: 3 }]);
+      expect(page.submitting()).toBe(false);
+      expect(textOf(fixture)).toContain('Conservamos tus cambios');
+      page.submit();
+      const retry = http.expectOne(`${BASE}/answer`);
+      expect(retry.request.body).toEqual({
+        revision: 0,
+        bug_ranges: [{ from: 2, to: 3 }],
+        blanks: {},
+      });
+      http.expectNone(`${BASE}/answer/submit`);
+      retry.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+      http
+        .expectOne(`${BASE}/answer/submit`)
+        .flush({ attempt_id: ATTEMPT, status: 'GRADED', quality: 100, items: [] });
+    },
+  );
+
+  it('retries an autosave that failed before the student asked to submit', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    http.expectOne(`${BASE}/answer`).flush({}, { status: 500, statusText: 'Save failed' });
+    page.submit();
+    http.expectNone(`${BASE}/answer/submit`);
+    http.expectOne(`${BASE}/answer`).flush({ revision: 1 });
+    http
+      .expectOne(`${BASE}/answer/submit`)
+      .flush({ attempt_id: ATTEMPT, status: 'GRADED', items: [] });
+  });
+
+  it.each(['deadline-passed', 'attempt-frozen'])(
+    'still delivers the stored answer when saving reports %s',
+    async slug => {
+      await load(bugHunting());
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const page = fixture.componentInstance;
+      page.pickLine(1);
+      page.pickLine(1);
+      page.submit();
+      http
+        .expectOne(`${BASE}/answer`)
+        .flush({ type: '/problems/' + slug }, { status: 409, statusText: 'Closed' });
+      http
+        .expectOne(`${BASE}/answer/submit`)
+        .flush({ attempt_id: ATTEMPT, status: 'GRADED', items: [] });
+    },
+  );
+
+  it('does not deliver or overwrite an answer with a stale revision', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    page.submit();
+    http
+      .expectOne(`${BASE}/answer`)
+      .flush({ type: '/problems/stale-answer' }, { status: 409, statusText: 'Conflict' });
+    page.submit();
+    page.pickLine(2);
+    page.pickLine(2);
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    http.expectNone(`${BASE}/answer`);
+    http.expectNone(`${BASE}/answer/submit`);
+    expect(page.answer().bugRanges).toEqual([{ from: 1, to: 1 }]);
+  });
 });

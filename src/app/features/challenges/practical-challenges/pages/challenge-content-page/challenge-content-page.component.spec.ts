@@ -9,7 +9,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import {
   ChallengeAuthoringService,
@@ -470,6 +470,10 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.savingContent()).toBe(false);
     const field = (fixture.nativeElement as HTMLElement).querySelector('generic-textarea textarea');
     expect(field?.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field);
+    expect(fixture.componentInstance.contentError()).toBe(
+      fixture.componentInstance.statementError(),
+    );
     expect(nativeText()).toContain('Escribí la consigna antes de guardar');
 
     fixture.componentInstance.onStatementChange('Consigna nueva');
@@ -1181,4 +1185,66 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigateByUrl).not.toHaveBeenCalledWith(RETURN_URL);
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
   });
+  it.each([false, true])(
+    'rejects invalid inline content before any HTTP write (duplicate blanks: %s)',
+    duplicate => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: duplicate ? ChallengeType.CodeCompletion : ChallengeType.BugHunting,
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => [];
+      setChallenge();
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.onInlineSource(duplicate ? '/*@blank id=a@*/ + /*@blank id=a@*/' : 'a\nb');
+      page.onInlineKey({
+        ...page.inlineKey(),
+        ...(duplicate
+          ? { blanks: [{ id: 'a', options: ['x', 'y'], correct: 'x', accepted: [] }] }
+          : {
+              bugs: [
+                { id: 'a', lines: { from: 1, to: 2 }, description: 'First' },
+                { id: 'b', lines: { from: 2, to: 2 }, description: 'Second' },
+              ],
+            }),
+      });
+      page.saveContent();
+      expect(serviceStub.updateStatement).not.toHaveBeenCalled();
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(page.savingContent()).toBe(false);
+      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten l?neas');
+    },
+  );
+
+  it.each([false, true])(
+    'updates a generated README and preserves a manual one (manual: %s)',
+    manual => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.BugHunting,
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      const readme = manual ? '# Manual\nCustom instructions\n' : '# Suma\n\nConsigna\n';
+      serviceStub.templateFiles.value = (): unknown => [{ path: 'README.md', content: readme }];
+      setChallenge();
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.onInlineSource('a');
+      page.onInlineKey({
+        ...page.inlineKey(),
+        bugs: [{ id: 'a', lines: { from: 1, to: 1 }, description: 'Bug' }],
+      });
+      page.onStatementChange('Updated statement');
+      page.saveContent();
+      const [files] = serviceStub.syncTemplate.mock.calls[0] as [
+        { path: string; content: string }[],
+      ];
+      expect(files.find(file => file.path === 'README.md')?.content).toBe(
+        manual ? readme : '# Suma\n\nUpdated statement\n',
+      );
+    },
+  );
 });

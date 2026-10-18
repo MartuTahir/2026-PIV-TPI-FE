@@ -20,7 +20,7 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericPageLoading,
   GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
@@ -98,16 +98,18 @@ interface CodeSegment {
     GenericGradeBadge,
     GenericInput,
     GenericSelect,
-    GenericSpinner,
+    GenericPageLoading,
     GenericStatusIcon,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <generic-page-loading
+      [title]="'inlineAttempt.loading' | t"
+      [loading]="!notInline() && viewResource.isLoading() && !view()"
+    />
     @if (notInline()) {
       <app-attempt-launch-page [attemptId]="attemptId()" />
-    } @else if (viewResource.isLoading() && !view()) {
-      <generic-spinner [label]="'inlineAttempt.loading' | t" />
     } @else if (viewResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
@@ -117,11 +119,11 @@ interface CodeSegment {
       </generic-callout>
     } @else if (view(); as attempt) {
       <section class="attempt" aria-labelledby="inline-title">
-        <header class="attempt__header">
-          <p class="attempt__kind">{{ 'inlineAttempt.kind.' + attempt.challengeType | t }}</p>
+        <header class="attempt-header">
+          <p class="attempt-kind">{{ 'inlineAttempt.kind.' + attempt.challengeType | t }}</p>
           <h1 id="inline-title">{{ attempt.title }}</h1>
           @if (showCountdown()) {
-            <div class="attempt__deadline">
+            <div class="attempt-deadline">
               <span>{{ 'inlineAttempt.timeLeft' | t }}</span>
               <generic-countdown-timer [durationSeconds]="secondsLeft()" (expired)="onTimeUp()" />
             </div>
@@ -131,7 +133,7 @@ interface CodeSegment {
         @if (attempt.statement) {
           <section class="card" aria-labelledby="statement-title">
             <h2 id="statement-title">{{ 'inlineAttempt.statement' | t }}</h2>
-            <p class="attempt__statement">{{ attempt.statement }}</p>
+            <p class="attempt-statement">{{ attempt.statement }}</p>
           </section>
         }
 
@@ -161,7 +163,7 @@ interface CodeSegment {
             } @else {
               <ul class="ranges">
                 @for (range of answer().bugRanges; track range.from; let index = $index) {
-                  <li class="ranges__item">
+                  <li class="ranges-item">
                     <span>
                       {{
                         'inlineAttempt.bugs.range' | t: { n: index + 1, lines: rangeText(range) }
@@ -186,11 +188,12 @@ interface CodeSegment {
                   | t
               }}
             </p>
+            <!-- TODO(ui-kit#160): use the public inline field variant when available. -->
             <!-- Each blank is answered in its place in the code: the control takes the placeholder. -->
             <pre
               class="code-fill"
             ><code>@for (segment of codeSegments(); track $index) {@if (segment.blank; as blank) {@if (blank.kind === 'FREE_TEXT') {<generic-input
-              class="code-fill__blank"
+              class="code-fill-blank"
               [style.width.ch]="blankWidth(blank.blankId)"
               [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
@@ -200,7 +203,7 @@ interface CodeSegment {
               [disabled]="locked()"
               (valueChange)="chooseBlank(blank.blankId, $event)"
             />} @else {<generic-select
-              class="code-fill__blank code-fill__blank--select"
+              class="code-fill-blank code-fill-blank--select"
               [style.width.ch]="selectWidth(blank)"
               [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
@@ -212,27 +215,30 @@ interface CodeSegment {
           </section>
         }
 
+        <generic-page-loading
+          [title]="'inlineAttempt.result.loading' | t"
+          [level]="2"
+          [loading]="frozen() && !result()"
+        />
         @if (result(); as graded) {
           <section class="card" aria-labelledby="result-title" aria-live="polite">
             <h2 id="result-title">{{ 'inlineAttempt.result.title' | t }}</h2>
             @if (graded.quality !== null) {
-              <div class="result__grade">
+              <div class="result-grade">
                 <generic-grade-badge [score]="graded.quality" />
                 <span>{{ 'inlineAttempt.result.quality' | t: { quality: graded.quality } }}</span>
               </div>
             }
-            <ul class="result__items">
+            <ul class="result-items">
               @for (item of graded.items; track item.itemId) {
-                <li class="result__item">
+                <li class="result-item">
                   <generic-status-icon [tone]="item.correct ? 'success' : 'danger'" [size]="20" />
                   <span>{{ itemText(item.itemId, item.correct) }}</span>
                 </li>
               }
             </ul>
           </section>
-        } @else if (frozen()) {
-          <generic-spinner [label]="'inlineAttempt.result.loading' | t" />
-        } @else {
+        } @else if (!frozen()) {
           <section class="card submit" aria-labelledby="submit-title">
             <h2 id="submit-title" class="visually-hidden">
               {{ 'inlineAttempt.submit.title' | t }}
@@ -257,9 +263,9 @@ interface CodeSegment {
               </generic-callout>
             }
             @if (confirmingSubmit()) {
-              <div class="submit__confirm" role="group" aria-labelledby="confirm-text">
+              <div class="submit-confirm" role="group" aria-labelledby="confirm-text">
                 <p id="confirm-text">{{ 'inlineAttempt.submit.confirm' | t }}</p>
-                <div class="submit__actions">
+                <div class="submit-actions">
                   <generic-button
                     variant="ghost"
                     size="md"
@@ -293,145 +299,7 @@ interface CodeSegment {
       </section>
     }
   `,
-  styles: `
-    .attempt {
-      display: grid;
-      gap: var(--space-5);
-      max-width: 72rem;
-      margin: 0 auto;
-      padding: var(--space-5) var(--space-4);
-    }
-    .attempt__header {
-      display: grid;
-      gap: var(--space-1);
-    }
-    .attempt__header h1 {
-      margin: 0;
-    }
-    .attempt__kind {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-ui);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .attempt__deadline {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      color: var(--tpi-text-secondary);
-    }
-    .attempt__statement {
-      margin: 0;
-      white-space: pre-wrap;
-    }
-    .card {
-      display: grid;
-      gap: var(--space-3);
-      padding: var(--space-5);
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-    }
-    .card h2,
-    .card h3 {
-      margin: 0;
-    }
-    .hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .ranges,
-    .result__items {
-      display: grid;
-      gap: var(--space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .ranges__item,
-    .result__item {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-    .code-fill {
-      margin: 0;
-      padding: var(--space-4);
-      overflow-x: auto;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-      color: var(--tpi-text);
-      font-family: var(--font-mono);
-      font-size: var(--fs-ui);
-      line-height: 1.85;
-      white-space: pre;
-    }
-    .code-fill code {
-      font: inherit;
-    }
-    /* The kit field is composed inline: its label stays for screen readers only. */
-    .code-fill__blank {
-      display: inline-block;
-      vertical-align: middle;
-    }
-    .code-fill__blank ::ng-deep .tpi-field {
-      display: inline-flex;
-      gap: 0;
-    }
-    .code-fill__blank ::ng-deep label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      white-space: nowrap;
-    }
-    .code-fill__blank ::ng-deep .tpi-messages {
-      display: none;
-    }
-    .code-fill__blank ::ng-deep .tpi-control {
-      min-height: 0;
-      height: 1.7em;
-      padding: 0 var(--space-1);
-      font-family: var(--font-mono);
-      font-size: inherit;
-    }
-    /* The kit select keeps the room of its arrow. */
-    .code-fill__blank--select ::ng-deep .tpi-control {
-      padding-right: var(--space-6);
-    }
-    .result__grade {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-    .submit {
-      justify-items: start;
-    }
-    .submit__confirm {
-      display: grid;
-      gap: var(--space-3);
-    }
-    .submit__confirm p {
-      margin: 0;
-    }
-    .submit__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-3);
-    }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './practical-attempt-page.component.css',
 })
 export class PracticalAttemptPageComponent {
   /** Attempt id from the route. */
@@ -524,7 +392,12 @@ export class PracticalAttemptPageComponent {
 
   /** Whether the answer can no longer change. */
   readonly locked = computed(
-    () => this.frozen() || this.timeUp() || this.submitting() || this.saveState() === 'closed',
+    () =>
+      this.frozen() ||
+      this.timeUp() ||
+      this.submitting() ||
+      this.saveState() === 'closed' ||
+      this.saveState() === 'conflict',
   );
 
   /** Seconds until the deadline, read when the attempt is loaded. */
@@ -658,7 +531,7 @@ export class PracticalAttemptPageComponent {
   /** Submits the attempt, flushing a pending autosave first. */
   submit(): void {
     const id = this.attemptId();
-    if (!id) {
+    if (!id || this.submitting() || this.frozen() || this.saveState() === 'conflict') {
       return;
     }
     this.submitting.set(true);
@@ -683,7 +556,7 @@ export class PracticalAttemptPageComponent {
         },
       });
     };
-    if (this.saveTimer !== undefined || this.saveInFlight) {
+    if (this.saveTimer !== undefined || this.saveInFlight || this.saveState() === 'error') {
       this.afterSave = send;
       this.flushSave();
     } else {
@@ -771,10 +644,13 @@ export class PracticalAttemptPageComponent {
         );
         const next = this.afterSave;
         this.afterSave = undefined;
-        if (next && slug !== 'stale-answer') {
+        if (next && this.saveState() === 'closed') {
           next();
         } else {
           this.submitting.set(false);
+          if (next) {
+            this.submitError.set(this.i18n.t('inlineAttempt.submit.saveFailed'));
+          }
         }
       },
     });

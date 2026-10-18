@@ -77,7 +77,7 @@ describe('inline answer key', () => {
     expect(
       answerKeyProblems(
         { ...key, blanks: [{ id: 'cond', options: [], correct: ' ', accepted: [] }] },
-        1,
+        'x',
       ),
     ).toEqual(['inlineAuthoring.problems.blankAnswer']);
   });
@@ -146,28 +146,28 @@ describe('inline answer key', () => {
   });
 
   it('lists the problems of a key before saving', () => {
-    expect(answerKeyProblems(emptyAnswerKey(ChallengeType.BugHunting), 10)).toEqual([
-      'inlineAuthoring.problems.noBugs',
-    ]);
+    expect(
+      answerKeyProblems(emptyAnswerKey(ChallengeType.BugHunting), 'x\n'.repeat(9) + 'x'),
+    ).toEqual(['inlineAuthoring.problems.noBugs']);
     expect(
       answerKeyProblems(
         {
           ...emptyAnswerKey(ChallengeType.BugHunting),
           bugs: [{ id: 'bug-1', lines: { from: 9, to: 12 }, description: '' }],
         },
-        10,
+        'x\n'.repeat(9) + 'x',
       ),
     ).toEqual(['inlineAuthoring.problems.bugOutside']);
-    expect(answerKeyProblems(emptyAnswerKey(ChallengeType.CodeCompletion), 10)).toEqual([
-      'inlineAuthoring.problems.noBlanks',
-    ]);
+    expect(
+      answerKeyProblems(emptyAnswerKey(ChallengeType.CodeCompletion), 'x\n'.repeat(9) + 'x'),
+    ).toEqual(['inlineAuthoring.problems.noBlanks']);
     expect(
       answerKeyProblems(
         {
           ...emptyAnswerKey(ChallengeType.CodeCompletion),
           blanks: [{ id: 'a', options: ['x', 'x'], correct: 'x', accepted: [] }],
         },
-        10,
+        'x\n'.repeat(9) + 'x',
       ),
     ).toEqual(['inlineAuthoring.problems.blankOptions']);
     expect(
@@ -176,8 +176,53 @@ describe('inline answer key', () => {
           ...emptyAnswerKey(ChallengeType.CodeCompletion),
           blanks: [{ id: 'a', options: ['x', 'y'], correct: 'y', accepted: [] }],
         },
-        10,
+        'x\n'.repeat(9) + 'x',
       ),
     ).toEqual([]);
+  });
+
+  it.each([
+    [
+      { from: 2, to: 4 },
+      { from: 2, to: 4 },
+    ],
+    [
+      { from: 2, to: 4 },
+      { from: 4, to: 5 },
+    ],
+    [
+      { from: 2, to: 5 },
+      { from: 3, to: 4 },
+    ],
+  ])('rejects bugs that share a line: %j and %j', (first, second) => {
+    const key = {
+      ...emptyAnswerKey(ChallengeType.BugHunting),
+      bugs: [first, second].map((lines, index) => ({ id: 'bug-' + index, lines, description: '' })),
+    };
+    expect(answerKeyProblems(key, 'x\n'.repeat(6))).toEqual([
+      'inlineAuthoring.problems.bugOverlap',
+    ]);
+  });
+
+  it('accepts adjacent bugs and rejects duplicate blank markers', () => {
+    expect(
+      answerKeyProblems(
+        {
+          ...emptyAnswerKey(ChallengeType.BugHunting),
+          bugs: [
+            { id: 'a', lines: { from: 1, to: 2 }, description: '' },
+            { id: 'b', lines: { from: 3, to: 4 }, description: '' },
+          ],
+        },
+        'x\n'.repeat(4),
+      ),
+    ).toEqual([]);
+    const key = {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [{ id: 'a', options: ['x', 'y'], correct: 'x', accepted: [] }],
+    };
+    expect(answerKeyProblems(key, blankMarker('a') + blankMarker('a'))).toEqual([
+      'inlineAuthoring.problems.duplicateBlank',
+    ]);
   });
 });

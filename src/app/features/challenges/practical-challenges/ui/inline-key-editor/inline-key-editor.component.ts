@@ -54,7 +54,7 @@ import {
           (isBugHunting() ? 'inlineAuthoring.codeHintBugs' : 'inlineAuthoring.codeHintBlanks') | t
         }}
       </p>
-      <div class="editor__pane">
+      <div class="editor-pane">
         @defer {
           <app-monaco-editor
             [value]="source()"
@@ -91,7 +91,7 @@ import {
         } @else {
           <ol class="items">
             @for (bug of keyDraft().bugs; track bug.id; let index = $index) {
-              <li class="items__row">
+              <li class="items-row">
                 <generic-input
                   [label]="
                     'inlineAuthoring.bugDescription'
@@ -138,7 +138,7 @@ import {
                 (valueChange)="setExpected(blankIndex, $event)"
               />
               @for (text of blank.accepted; track $index; let textIndex = $index) {
-                <div class="items__row">
+                <div class="items-row">
                   <generic-input
                     [label]="'inlineAuthoring.acceptedAnswer' | t: { n: textIndex + 1 }"
                     [value]="text"
@@ -161,7 +161,7 @@ import {
               </generic-button>
             } @else {
               @for (option of blank.options; track $index; let optionIndex = $index) {
-                <div class="items__row">
+                <div class="items-row">
                   <generic-input
                     [label]="'inlineAuthoring.option' | t: { n: optionIndex + 1 }"
                     [value]="option"
@@ -205,54 +205,7 @@ import {
       }
     </section>
   `,
-  styles: `
-    .editor {
-      display: grid;
-      gap: var(--space-3);
-    }
-    .editor h2,
-    .editor h3 {
-      margin: 0;
-    }
-    .editor__pane {
-      height: 22rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-card);
-      overflow: hidden;
-    }
-    .hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .items {
-      display: grid;
-      gap: var(--space-3);
-      margin: 0;
-      padding-left: 1.25rem;
-    }
-    .items__row {
-      display: flex;
-      align-items: flex-end;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-    .blank {
-      display: grid;
-      gap: var(--space-3);
-      padding: var(--space-4);
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-card);
-    }
-    .blank legend {
-      padding: 0 var(--space-1);
-      font-weight: 600;
-    }
-    .problems {
-      margin: 0;
-      padding-left: 1.25rem;
-      color: var(--tpi-text);
-    }
-  `,
+  styleUrl: './inline-key-editor.component.css',
 })
 export class InlineKeyEditorComponent {
   /** Code the student reads. */
@@ -276,7 +229,7 @@ export class InlineKeyEditorComponent {
   readonly isWritten = computed(() => this.keyDraft().answerMode === 'FREE_TEXT');
   readonly lines = computed(() => linesOf(this.source()));
   readonly bugRanges = computed(() => this.keyDraft().bugs.map(bug => bug.lines));
-  readonly problems = computed(() => answerKeyProblems(this.keyDraft(), this.lines().length));
+  readonly problems = computed(() => answerKeyProblems(this.keyDraft(), this.source()));
   private readonly i18n = inject(I18nPort);
   /** The code editor, once its deferred block is loaded. */
   private readonly codeEditor = viewChild(MonacoEditorComponent);
@@ -389,12 +342,15 @@ export class InlineKeyEditorComponent {
    */
   private addBug(added: LineSpan): void {
     const kept = addRange(this.bugRanges(), added);
-    const bugs = kept.map(range => {
-      const existing = this.keyDraft().bugs.find(
-        bug => bug.lines.from === range.from && bug.lines.to === range.to,
-      );
-      return existing ?? { id: '', lines: range, description: '' };
-    });
+    const bugs = kept.map(range => ({
+      id: '',
+      lines: range,
+      description: this.keyDraft()
+        .bugs.filter(bug => bug.lines.from <= range.to && range.from <= bug.lines.to)
+        .map(bug => bug.description)
+        .filter(description => description.trim() !== '')
+        .join('\n\n'),
+    }));
     this.keyChange.emit({
       ...this.keyDraft(),
       bugs: bugs.map((bug, index) => ({ ...bug, id: `bug-${index + 1}` })),
@@ -451,11 +407,18 @@ export class InlineKeyEditorComponent {
       ...this.keyDraft(),
       answerMode: mode,
       // An options blank needs its right answer among the options.
-      blanks: this.keyDraft().blanks.map(blank =>
-        mode === 'OPTIONS' && blank.correct.trim() !== '' && !blank.options.includes(blank.correct)
-          ? { ...blank, options: [blank.correct, ...blank.options] }
-          : blank,
-      ),
+      blanks: this.keyDraft().blanks.map(blank => {
+        if (mode !== 'OPTIONS') return blank;
+        const correct = blank.correct.trim();
+        return {
+          ...blank,
+          correct,
+          options:
+            correct && !blank.options.some(option => option.trim() === correct)
+              ? [correct, ...blank.options]
+              : blank.options,
+        };
+      }),
     });
   }
 
@@ -529,7 +492,7 @@ export class InlineKeyEditorComponent {
       return {
         ...blank,
         options,
-        correct: blank.correct === previous ? value.trim() : blank.correct,
+        correct: blank.correct.trim() === previous?.trim() ? value.trim() : blank.correct,
       };
     });
   }
@@ -553,7 +516,7 @@ export class InlineKeyEditorComponent {
       return {
         ...blank,
         options: blank.options.filter((_, position) => position !== optionIndex),
-        correct: blank.correct === removed ? '' : blank.correct,
+        correct: blank.correct.trim() === removed?.trim() ? '' : blank.correct,
       };
     });
   }

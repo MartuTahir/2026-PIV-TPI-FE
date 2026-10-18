@@ -10773,7 +10773,9 @@
       "bugOutside": "A bug is outside the lines of the code.",
       "noBlanks": "Add at least one blank to the code.",
       "blankOptions": "Each blank needs at least 2 different options and a correct one.",
-      "blankAnswer": "Each blank needs its correct answer."
+      "blankAnswer": "Each blank needs its correct answer.",
+      "bugOverlap": "Some bugs share lines. Adjust their ranges before saving.",
+      "duplicateBlank": "Some blanks share an identifier. Each marker must have a different one."
     }
   },
   "inlineAttempt": {
@@ -10824,7 +10826,8 @@
       "submitting": "Submitting…",
       "failedTitle": "The submission failed",
       "failedBody": "Try again in a few seconds.",
-      "alreadySubmitted": "This attempt was already submitted."
+      "alreadySubmitted": "This attempt was already submitted.",
+      "saveFailed": "Your latest answer could not be saved. Your edits are kept: submit again to retry."
     },
     "save": {
       "idle": "Your answer saves itself while you work.",

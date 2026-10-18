@@ -10773,7 +10773,9 @@
       "bugOutside": "Hay un bug fuera de las líneas del código.",
       "noBlanks": "Agregá al menos un hueco al código.",
       "blankOptions": "Cada hueco necesita al menos 2 opciones distintas y una opción correcta.",
-      "blankAnswer": "Cada hueco necesita su respuesta correcta."
+      "blankAnswer": "Cada hueco necesita su respuesta correcta.",
+      "bugOverlap": "Hay bugs que comparten l?neas. Ajust? sus rangos antes de guardar.",
+      "duplicateBlank": "Hay huecos con el mismo identificador. Cada marcador debe tener uno distinto."
     }
   },
   "inlineAttempt": {
@@ -10824,7 +10826,8 @@
       "submitting": "Entregando…",
       "failedTitle": "No se pudo entregar",
       "failedBody": "Probá de nuevo en unos segundos.",
-      "alreadySubmitted": "Este intento ya fue entregado."
+      "alreadySubmitted": "Este intento ya fue entregado.",
+      "saveFailed": "No se pudo guardar tu ?ltima respuesta. Conservamos tus cambios: volv? a entregar para reintentar."
     },
     "save": {
       "idle": "Tu respuesta se guarda sola mientras trabajás.",
