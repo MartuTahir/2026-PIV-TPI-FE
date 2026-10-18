@@ -186,6 +186,13 @@ export class AttemptTimerComponent {
   /** The backend's clock when it sent the view (ISO-8601 UTC); null uses the computer's. */
   readonly serverTime = input<string | null>(null);
 
+  /**
+   * The computer's clock (epoch ms) when the view with `serverTime` arrived. The page passes it so a
+   * timer created later (when the mode changes) still knows how old `serverTime` is; null takes the
+   * moment the timer appears.
+   */
+  readonly receivedAt = input<number | null>(null);
+
   /** Stops the count, once the attempt was submitted. */
   readonly stopped = input(false);
 
@@ -196,13 +203,14 @@ export class AttemptTimerComponent {
   private readonly now = signal(Date.now());
 
   /**
-   * How far the backend's clock is from the computer's, taken when the view arrives: the count
+   * How far the backend's clock is from the computer's, taken when the view arrived: the count
    * goes on with the computer's clock plus this difference.
    */
   private readonly offset = computed(() => {
     const server = this.serverTime();
     const parsed = server ? Date.parse(server) : Number.NaN;
-    return Number.isNaN(parsed) ? 0 : parsed - untracked(() => Date.now());
+    const receivedAt = this.receivedAt();
+    return Number.isNaN(parsed) ? 0 : parsed - (receivedAt ?? untracked(() => Date.now()));
   });
 
   /** What is left, in milliseconds; null without a deadline. */

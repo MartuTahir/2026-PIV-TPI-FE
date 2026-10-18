@@ -20,6 +20,8 @@ import { ChatChannelStateService } from '../../data-access/chat-channel-state.se
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ChannelMessagePage, ChannelMuteState, Conversation } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
+import type { PresenceStatus } from '../../data-access/presence.models';
+import { PresenceService } from '../../data-access/presence.service';
 import { DirectConversationPageComponent } from './direct-conversation-page.component';
 
 const ROOM_ID = 'conv-1';
@@ -105,15 +107,31 @@ class MockToastService {
   readonly error = vi.fn();
 }
 
+/** Presence the page reads, with no HTTP and no polling behind it. */
+class MockPresenceService {
+  readonly presenceState = signal<ReadonlyMap<string, PresenceStatus>>(new Map());
+  readonly presence = this.presenceState.asReadonly();
+  readonly watchUsers = vi.fn();
+  readonly watchChannel = vi.fn();
+
+  statusOf(userId: string | null | undefined): PresenceStatus {
+    return (userId ? this.presenceState().get(userId) : undefined) ?? 'UNKNOWN';
+  }
+}
+
 describe('DirectConversationPageComponent', () => {
   let fixture: ComponentFixture<DirectConversationPageComponent>;
   let chatService: MockChatService;
   let toast: MockToastService;
+  let auth: MockAuthService;
+  let presence: MockPresenceService;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     chatService = new MockChatService();
     toast = new MockToastService();
+    auth = new MockAuthService();
+    presence = new MockPresenceService();
 
     await TestBed.configureTestingModule({
       imports: [DirectConversationPageComponent],
@@ -134,7 +152,8 @@ describe('DirectConversationPageComponent', () => {
           },
         },
         { provide: ChatService, useValue: chatService },
-        { provide: AuthService, useValue: new MockAuthService() },
+        { provide: AuthService, useValue: auth },
+        { provide: PresenceService, useValue: presence },
         { provide: ChatChannelStateService, useValue: new MockChatChannelStateService() },
         { provide: ChatStompService, useValue: new MockChatStompService() },
         { provide: ToastService, useValue: toast },
@@ -203,5 +222,52 @@ describe('DirectConversationPageComponent', () => {
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
     expect(muteSwitch()?.checked).toBe(false);
+  });
+
+  // ── Presence of the counterpart (HU3/18 T07) ───────────────────────────────
+
+  describe('peer presence', () => {
+    function presenceLabel(): string | null {
+      return (
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('.conversation__header app-presence-dot .presence-label')
+          ?.textContent?.trim() ?? null
+      );
+    }
+
+    it('asks for the presence of the other member, not of the viewer', () => {
+      expect(presence.watchUsers).toHaveBeenCalledWith('direct-conversation', ['teacher-1']);
+    });
+
+    it('shows the presence of the other member', () => {
+      presence.presenceState.set(new Map<string, PresenceStatus>([['teacher-1', 'ONLINE']]));
+      fixture.detectChanges();
+
+      expect(presenceLabel()).toBe('En línea');
+    });
+
+    it('asks for nobody when the session id is unknown', () => {
+      // Without a signed-in id the two members cannot be told apart. Picking the
+      // first one would ask for the viewer's own presence about half the time
+      // and show it as the other person's.
+      presence.watchUsers.mockClear();
+      auth.currentUser.set(null);
+      fixture.detectChanges();
+
+      expect(presence.watchUsers).toHaveBeenCalledWith('direct-conversation', []);
+    });
+
+    it('shows no indicator when the session id is unknown', () => {
+      presence.presenceState.set(
+        new Map<string, PresenceStatus>([
+          ['teacher-1', 'ONLINE'],
+          ['student-1', 'ONLINE'],
+        ]),
+      );
+      auth.currentUser.set(null);
+      fixture.detectChanges();
+
+      expect(presenceLabel()).toBeNull();
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
@@ -35,7 +36,7 @@ describe('HarborCourseSidebarComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HarborCourseSidebarComponent],
-      providers: [provideFakeI18n()],
+      providers: [provideFakeI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HarborCourseSidebarComponent);

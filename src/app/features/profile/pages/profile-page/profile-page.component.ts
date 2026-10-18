@@ -26,6 +26,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDrawer,
   GenericEmptyState,
   GenericModal,
   GenericSegmented,
@@ -82,6 +83,7 @@ import { TermsService } from '../../../auth/data-access/terms.service';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
 import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
+import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -119,6 +121,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericDrawer,
     GenericEmptyState,
     GenericModal,
     GenericSegmented,
@@ -142,6 +145,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TermsHistoryComponent,
     MyTermsHistoryComponent,
     BannerCropDialogComponent,
+    ChangePasswordFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -228,6 +232,7 @@ export class ProfilePageComponent {
   protected readonly revokeConfirmOpen = signal(false);
   protected readonly revoking = signal(false);
   protected readonly revokeError = signal<string | null>(null);
+  protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
@@ -282,7 +287,10 @@ export class ProfilePageComponent {
   });
 
   constructor() {
-    const requestedTab = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const requestedTab = query.get('tab');
+    // Coming back from /profile/sessions: land on the card the user left from, not the top.
+    let returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
     if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
@@ -304,6 +312,18 @@ export class ProfilePageComponent {
       .subscribe(me => {
         this.me.set(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
+        if (me && returnToSessions) {
+          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
+          returnToSessions = false;
+          afterNextRender(
+            () =>
+              document
+                .getElementById('profile-sessions-title')
+                ?.closest('generic-card')
+                ?.scrollIntoView({ block: 'center' }),
+            { injector: this.injector },
+          );
+        }
       });
 
     if (this.permissions.can('manageWhitelist')) {

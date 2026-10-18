@@ -70,7 +70,7 @@ describe('ActiveAlertsListComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const resolveBtn = root.querySelector<HTMLButtonElement>(
-      '.alert-footer generic-button button',
+      '.alert-footer generic-button[variant="success"] button',
     )!;
     resolveBtn.click();
 
@@ -124,5 +124,150 @@ describe('ActiveAlertsListComponent', () => {
     const detailsEl = root.querySelector('.alert-details');
 
     expect(detailsEl?.textContent).toContain('Alerta resuelta manualmente por el administrador.');
+  });
+
+  it('displays visible Activa and Inactiva status badges', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const badges = root.querySelectorAll('.alert-status-badge generic-badge');
+
+    expect(badges.length).toBe(2);
+    expect(badges[0].textContent).toContain('Activa');
+    expect(badges[1].textContent).toContain('Inactiva');
+  });
+
+  it('displays configured duration when present on alert', () => {
+    const alertWithDuration: Alert = {
+      ...mockAlerts[0],
+      durationMinutes: 45,
+    };
+
+    fixture.componentRef.setInput('alerts', [alertWithDuration]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const durationEl = root.querySelector('.duration-row');
+
+    expect(durationEl?.textContent).toContain('45 min');
+  });
+
+  it('filters alerts by indicator name or Spanish label', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchName.set('reprobación');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = root.querySelectorAll('.alert-card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Tasa de reprobación');
+  });
+
+  it('filters alerts by course identifier', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchCourse.set('2W2');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = root.querySelectorAll('.alert-card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('CURS-2W2');
+  });
+
+  it('filters alerts by global course filter', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchCourse.set('global');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = root.querySelectorAll('.alert-card');
+    expect(cards.length).toBe(1);
+    expect(cards[0].textContent).toContain('Global');
+  });
+
+  it('renders empty state when search filters match no alerts', () => {
+    fixture.componentRef.setInput('alerts', mockAlerts);
+    fixture.detectChanges();
+
+    component.searchName.set('inexistente');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const empty = root.querySelector('generic-empty-state');
+    expect(empty).toBeTruthy();
+    expect(empty?.getAttribute('title')).toBe('Sin resultados');
+  });
+
+  it('renders enabled [ Notificar Alumnos ] button on active alerts without notifiedAt', () => {
+    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const notifyBtn = root.querySelector<HTMLButtonElement>('.notify-button button');
+
+    expect(notifyBtn).toBeTruthy();
+    expect(notifyBtn?.textContent).toContain('Notificar Alumnos');
+    expect(notifyBtn?.disabled).toBe(false);
+  });
+
+  it('emits notify event when clicking [ Notificar Alumnos ] button', () => {
+    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
+    fixture.detectChanges();
+
+    let notifiedAlert: Alert | undefined;
+    component.notify.subscribe((al: Alert) => {
+      notifiedAlert = al;
+    });
+
+    const root = fixture.nativeElement as HTMLElement;
+    const notifyBtn = root.querySelector<HTMLButtonElement>('.notify-button button');
+    notifyBtn?.click();
+
+    expect(notifiedAlert).toEqual(mockAlerts[0]);
+  });
+
+  it('renders disabled button with "Notificación enviada el dd/MM/yyyy a las HH:mm" when notifiedAt is present (BDD Escenario 1 & 2)', () => {
+    const notifiedAlert: Alert = {
+      ...mockAlerts[0],
+      notifiedAt: '2026-10-17T14:30:00Z',
+      notifiedBy: 'prof-1',
+    };
+
+    fixture.componentRef.setInput('alerts', [notifiedAlert]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const notifiedBtn = root.querySelector<HTMLButtonElement>('.notified-button button');
+
+    expect(notifiedBtn).toBeTruthy();
+    expect(notifiedBtn?.disabled).toBe(true);
+    expect(notifiedBtn?.textContent).toContain('Notificación enviada el');
+    expect(notifiedBtn?.textContent).toContain('a las');
+    // Ensure the enabled "Notificar Alumnos" button is NOT rendered
+    expect(root.querySelector('.notify-button')).toBeNull();
+  });
+
+  it('preserves disabled state after reload when alert is already notified (BDD Escenario 2)', () => {
+    // Initial render before reload: already notified alert
+    const reloadedAlert: Alert = {
+      ...mockAlerts[0],
+      notifiedAt: '2026-10-16T18:00:00Z',
+    };
+
+    fixture.componentRef.setInput('alerts', [reloadedAlert]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const notifiedBtn = root.querySelector<HTMLButtonElement>('.notified-button button');
+
+    expect(notifiedBtn?.disabled).toBe(true);
+    expect(root.querySelector('.notify-button button')).toBeNull();
   });
 });

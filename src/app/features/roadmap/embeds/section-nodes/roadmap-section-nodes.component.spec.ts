@@ -127,7 +127,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const node = store().sectionById(section.id)?.activities.at(-1);
     expect(node?.name).toBe('Parcial');
     expect(node?.type).toBe('boss');
-    expect(text(fixture)).toContain('Examen final');
+    expect(component.detailsOf({ kind: 'node', node: node! })).toContain('Examen final');
     expect(component.editing()).toBeNull();
   });
 
@@ -394,12 +394,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       .flatMap(s => s.activities)
       .find(a => a.id === connection?.nodeOriginId);
 
-    expect(text(fixture)).toContain('Disponible');
+    const destNode = store()
+      .sections()
+      .flatMap(s => s.activities)
+      .find(a => a.id === connection?.nodeDestinationId);
+
     expect(
       fixture.componentInstance.prerequisiteCountFor(connection.nodeDestinationId),
     ).toBeGreaterThan(0);
-    expect(text(fixture)).toContain(`Requiere: ${origin?.name}`);
-    expect(text(fixture)).not.toContain('(AND)');
+    expect(destNode).toBeDefined();
+    expect(fixture.componentInstance.detailsOf({ kind: 'node', node: destNode! })).toContain(
+      `Requiere: ${origin?.name}`,
+    );
+    expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
   });
 
   it('shows the rule of the unit and saves the units it requires', () => {
@@ -441,7 +448,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         .filter(c => c.nodeDestinationId === created?.id)
         .map(c => c.nodeOriginId),
     ).toEqual([previous?.id]);
-    expect(text(fixture)).toContain(`Requiere: ${previous?.name}`);
+    expect(component.detailsOf({ kind: 'node', node: created! })).toContain(
+      `Requiere: ${previous?.name}`,
+    );
   });
 
   it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', () => {
@@ -529,7 +538,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         .sectionById(section.id)
         ?.activities.find(a => a.id === node.id);
       expect(saved?.contentId).toBe(material.contentId);
-      expect(text(fixture)).toContain(`Material: ${material.title}`);
+      expect(fixture.componentInstance.detailsOf({ kind: 'node', node: saved! })).toContain(
+        `Material: ${material.title}`,
+      );
     });
 
     it('flags a linked material Courses no longer lists', () => {
@@ -542,7 +553,12 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
       fixture.detectChanges();
 
-      expect(text(fixture)).toContain('Material: no disponible en Materias');
+      const updated = store()
+        .sectionById(section.id)
+        ?.activities.find(a => a.id === node.id);
+      expect(fixture.componentInstance.detailsOf({ kind: 'node', node: updated! })).toContain(
+        'Material: no disponible en Materias',
+      );
     });
   });
 
@@ -582,15 +598,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     }
 
     it('heads the list «Nodos» and lists a resource without node as one more node', () => {
-      const { fixture, section } = mountWith([FILE, LINK]);
+      const { fixture, section: _section } = mountWith([FILE, LINK]);
       const rows = fixture.componentInstance.rows();
 
       expect(text(fixture)).toContain('Nodos');
       expect(text(fixture)).not.toContain('Recursos');
-      expect(rows.length).toBe(section.activities.length + 2);
-      expect(rowOf(fixture, FILE.title).textContent).toContain('Archivo · 240 KB');
-      expect(rowOf(fixture, LINK.title).textContent).toContain('Lectura sin configurar');
+      const fileRow = rows.find(r => r.resource?.id === FILE.id);
+      const linkRow = rows.find(r => r.resource?.id === LINK.id);
+      expect(fileRow).toBeDefined();
+      expect(fixture.componentInstance.detailsOf(fileRow!)).toContain('Archivo · 240 KB');
+      expect(linkRow).toBeDefined();
+      expect(fixture.componentInstance.detailsOf(linkRow!)).toContain('Lectura sin configurar');
       expect(rowOf(fixture, LINK.title).querySelector('a')?.getAttribute('href')).toBe(LINK.url);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
     });
 
     it('offers every node action on a resource; move and remove wait for its node', () => {
@@ -664,6 +684,53 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       rowOf(fixture, FILE.title).querySelector<HTMLElement>('.node-title-link')?.click();
 
       expect(opened).toBe(FILE.id);
+    });
+
+    it('hides unit configuration, drag hint, and editing actions when canWrite is false', () => {
+      const { fixture } = mountWith([FILE]);
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.unit-head')).toBeNull();
+      expect(el.querySelector('.drag-hint')).toBeNull();
+      expect(el.querySelector('.node-actions')).toBeNull();
+      expect(el.querySelector('li')?.getAttribute('draggable')).toBe('false');
+    });
+
+    it('emits openChallenge when a challenge node is clicked in read-only mode', () => {
+      const { fixture, section } = unitWhere(s =>
+        s.activities.some(
+          a => a.type === 'theoretical-challenge' || a.type === 'practical-challenge',
+        ),
+      );
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.detectChanges();
+
+      const challengeNode = section.activities.find(
+        a =>
+          (a.type === 'theoretical-challenge' || a.type === 'practical-challenge') &&
+          !!a.challengeId,
+      );
+      if (!challengeNode) throw new Error('no challenge node in seed section');
+
+      let clickedNode: Activity | undefined;
+      fixture.componentInstance.openChallenge.subscribe(node => (clickedNode = node));
+
+      const row = rowOf(fixture, challengeNode.name);
+      row.querySelector<HTMLElement>('generic-button.node-title-link')?.click();
+
+      expect(clickedNode).toEqual(challengeNode);
+    });
+
+    it('presents biomeOptions without emojis', () => {
+      const { fixture } = unitWhere(() => true);
+      const options = fixture.componentInstance.biomeOptions();
+
+      expect(options.length).toBeGreaterThan(0);
+      for (const opt of options) {
+        expect(opt.label).not.toMatch(/[\uD800-\uDBFF][\uDC00-\uDFFF]/);
+      }
     });
   });
 });

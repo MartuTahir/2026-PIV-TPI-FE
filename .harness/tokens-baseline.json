@@ -134,6 +134,9 @@
   "src/app/features/challenges/pages/challenge-list-page/challenge-list-page.component.css": {
     "font-size": 1
   },
+  "src/app/features/challenges/pages/challenge-student-attempts-page/challenge-student-attempts-page.component.css": {
+    "unknown-token": 5
+  },
   "src/app/features/challenges/pages/my-attempts-page/my-attempts-page.component.css": {
     "font-size": 1
   },
@@ -248,6 +251,9 @@
   "src/app/features/challenges/ui/challenge-side-panel/challenge-side-panel.component.css": {
     "font-size": 12
   },
+  "src/app/features/challenges/ui/field-help/field-help.component.css": {
+    "font-size": 1
+  },
   "src/app/features/challenges/ui/teacher-catalog-table/teacher-catalog-table.component.css": {
     "font-size": 3
   },
@@ -270,8 +276,8 @@
     "color": 18
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
-    "color": 66,
-    "font-size": 8
+    "font-size": 8,
+    "color": 66
   },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
     "color": 1

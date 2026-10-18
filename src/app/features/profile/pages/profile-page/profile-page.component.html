@@ -206,11 +206,7 @@
                 <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
                 <p class="lead">{{ 'profile.security.lead' | t }}</p>
                 <div class="row end">
-                  <generic-button
-                    variant="primary"
-                    size="sm"
-                    (click)="navigate('/change-password')"
-                  >
+                  <generic-button variant="primary" size="md" (click)="passwordOpen.set(true)">
                     {{ 'profile.security.changePassword' | t }}
                   </generic-button>
                 </div>
@@ -228,7 +224,7 @@
                 {{ 'profile.notificationPreferences.title' | t }}
               </h2>
               <p class="lead">{{ 'profile.notificationPreferences.lead' | t }}</p>
-              <div [attr.aria-busy]="notificationPreferencesLoading()">
+              <div class="switches" [attr.aria-busy]="notificationPreferencesLoading()">
                 <generic-switch
                   [label]="'profile.notificationPreferences.requested' | t"
                   [hint]="'profile.notificationPreferences.requestedHint' | t"
@@ -279,13 +275,6 @@
                 </div>
               </section>
             </generic-card>
-          </div>
-
-          @if (accessHistoryVisible) {
-            <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
-          }
-
-          <div class="security-row">
             <generic-card>
               <section class="panel" aria-labelledby="profile-terms-title">
                 <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
@@ -405,6 +394,10 @@
               </section>
             </generic-card>
           </div>
+
+          @if (accessHistoryVisible) {
+            <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
+          }
         }
       }
     </section>
@@ -444,6 +437,17 @@
       </generic-button>
     </div>
   </generic-modal>
+
+  <!-- Same form as /change-password (the forced change); rendered only while open so it starts empty. -->
+  <generic-drawer
+    [(open)]="passwordOpen"
+    [title]="'profile.security.changePassword' | t"
+    [closeLabel]="'profile.terms.close' | t"
+  >
+    @if (passwordOpen()) {
+      <app-change-password-form />
+    }
+  </generic-drawer>
 } @else {
   <generic-empty-state
     [title]="'profile.error.title' | t"

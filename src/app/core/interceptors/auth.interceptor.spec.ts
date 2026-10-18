@@ -5,9 +5,12 @@ import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
+import { I18nPort } from '../i18n/i18n.port';
+import en from '../../../assets/i18n/en.json';
 
 describe('authInterceptor', () => {
   let httpClient: HttpClient;
@@ -45,6 +48,7 @@ describe('authInterceptor', () => {
         { provide: Router, useValue: routerSpy },
         { provide: ToastService, useValue: toastSpy },
         { provide: TokenStoreService, useValue: tokenStoreSpy },
+        provideFakeI18n(),
       ],
     });
 
@@ -516,5 +520,48 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/account-pending');
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
+  });
+});
+
+describe('authInterceptor in the language the user picked', () => {
+  const toastSpy = { error: vi.fn() };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        { provide: ToastService, useValue: toastSpy },
+        provideFakeI18n({ 'errors.byType.edit-conflict': en.errors.byType['edit-conflict'] }),
+      ],
+    });
+    await TestBed.inject(I18nPort).setLang('en');
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    toastSpy.error.mockReset();
+  });
+
+  it('toasts and propagates the agreed message translated', () => {
+    let caught: unknown;
+    TestBed.inject(HttpClient)
+      .get('/api/data')
+      .subscribe({ error: (err: unknown) => (caught = err) });
+
+    TestBed.inject(HttpTestingController).expectOne('/api/data').flush(
+      {
+        type: 'https://api.example.com/errors/edit-conflict',
+        status: 409,
+        title: 'Conflict',
+        detail: 'version mismatch',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastSpy.error).toHaveBeenCalledWith(en.errors.byType['edit-conflict']);
+    expect((caught as ApiError).message).toBe(en.errors.byType['edit-conflict']);
   });
 });

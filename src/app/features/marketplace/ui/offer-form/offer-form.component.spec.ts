@@ -98,6 +98,7 @@ describe('OfferFormComponent', () => {
       providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(OfferFormComponent);
+    fixture.componentRef.setInput('cohortEndDate', '2099-11-30');
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
@@ -323,53 +324,19 @@ describe('OfferFormComponent', () => {
     });
   });
 
-  describe('publication duration (US-6518 T01)', () => {
-    beforeEach(() => {
-      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
-      fixture.detectChanges();
-      component.onTemplateChange('tpl-shield-base');
-    });
-
-    it('sends the duration in minutes', () => {
+  describe('publication duration', () => {
+    it('converts days to whole minutes', () => {
       component.publicationDays.set('7');
-
-      expect(component.buildPublishRequest().publicationTtlMinutes).toBe(10080);
+      expect(component.buildPublishRequest().publicationDurationMinutes).toBe(10080);
     });
-
-    it('omits the duration when left empty, so the publication never expires', () => {
-      expect(component.buildPublishRequest().publicationTtlMinutes).toBeUndefined();
+    it('uses zero for until the cohort ends', () => {
+      expect(component.buildPublishRequest().publicationDurationMinutes).toBe(0);
     });
-
-    it('rejects a non-positive or fractional number of days', () => {
-      component.publicationDays.set('0');
-      expect(component.publicationDaysRawError()).toContain('entera y positiva');
+    it('rejects fractional days and totals above the cohort cutoff', () => {
       component.publicationDays.set('1.5');
-      expect(component.publicationDaysRawError()).toContain('entera y positiva');
-      expect(component.isValid()).toBe(false);
-      component.publicationDays.set('3');
-      expect(component.publicationDaysRawError()).toBe('');
-    });
-
-    it('caps the duration so the minutes fit the backend Integer', () => {
-      component.publicationDays.set('3651');
-      expect(component.publicationDaysRawError()).toContain('hasta 3650 días');
-      component.publicationDays.set('3650');
-      expect(component.publicationDaysRawError()).toBe('');
-    });
-
-    it('shows the backend error for publicationTtlMinutes on the field', () => {
-      fixture.componentRef.setInput('serverErrors', {
-        publicationTtlMinutes: 'debe ser mayor que 0',
-      });
-
-      expect(component.visibleError('publicationTtlMinutes', '')).toBe('debe ser mayor que 0');
-    });
-
-    it('is not offered when editing: the deadline is set only at publication', () => {
-      fixture.componentRef.setInput('mode', 'edit');
-      component.publicationDays.set('0');
-
-      expect(component.publicationDaysRawError()).toBe('');
+      expect(component.publicationDurationRawError()).not.toBe('');
+      component.publicationDays.set('99999999');
+      expect(component.publicationDurationRawError()).not.toBe('');
     });
   });
 
@@ -794,7 +761,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('shows the empty preview until a type is chosen, then the storefront card', () => {
-      expect(text()).toContain('Así la ve el alumno');
+      expect(text()).toContain('Vista previa local del ítem');
       expect(text()).toContain('Se actualiza mientras completás el formulario.');
       expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
       expect(host().querySelector('generic-offer-card')).toBeNull();
@@ -895,7 +862,8 @@ describe('OfferFormComponent', () => {
           customDescription: 'Protege',
           coinPrice: 350,
           totalStock: 10,
-          publicationTtlMinutes: undefined,
+          active: true,
+          publicationDurationMinutes: 0,
           configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
         },
       ]);
@@ -994,6 +962,17 @@ describe('OfferFormComponent', () => {
         );
       });
 
+      it('separates the mechanics summary from the locked-mechanic callout', () => {
+        component.goToStep('pricing');
+        component.goToStep('mechanics');
+        fixture.detectChanges();
+
+        const summary = host().querySelector<HTMLElement>('dl.summary');
+        expect(summary?.previousElementSibling?.tagName).toBe('GENERIC-CALLOUT');
+        expect(summary?.previousElementSibling?.textContent).toContain('Mecánica fijada');
+        expect(summary && getComputedStyle(summary).marginTop).toBe('var(--space-4)');
+      });
+
       it('keeps the update payload shape and the active switch on the pricing step', () => {
         const payloads: unknown[] = [];
         component.formSubmit.subscribe(p => payloads.push(p));
@@ -1008,6 +987,7 @@ describe('OfferFormComponent', () => {
             customDescription: 'Protege',
             coinPrice: 350,
             active: true,
+            publicationDurationMinutes: 0,
           },
         ]);
       });
@@ -1022,14 +1002,13 @@ describe('OfferFormComponent', () => {
 
       const toggle = host().querySelector<HTMLInputElement>('generic-switch input');
       expect(text()).toContain('Publicarla activa');
-      expect(text()).toContain('Si la apagás, queda guardada pero no aparece en la tienda.');
+      expect(text()).toContain('Inactiva: empieza a correr cuando la actives');
       expect(toggle?.checked).toBe(true);
     });
 
-    it('reports the chosen active state right before the publish request', () => {
+    it('includes the chosen active state in the publish request', () => {
       const events: unknown[] = [];
-      component.activeChosen.subscribe(a => events.push(['active', a]));
-      component.formSubmit.subscribe(() => events.push('submit'));
+      component.formSubmit.subscribe(payload => events.push(payload.active));
       pickType('tpl-shield-base');
       click('Siguiente');
       type('Nombre de la oferta', 'Escudo');
@@ -1040,7 +1019,7 @@ describe('OfferFormComponent', () => {
       click('Siguiente');
       click('Publicar oferta');
 
-      expect(events).toEqual([['active', false], 'submit']);
+      expect(events).toEqual([false]);
     });
   });
 

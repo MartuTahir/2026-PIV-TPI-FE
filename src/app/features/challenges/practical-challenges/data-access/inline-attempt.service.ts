@@ -1,0 +1,107 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
+
+import { Observable, map } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+import { skipCaseConversion } from '../../../../core/interceptors/case-converter.interceptor';
+
+import {
+  InlineAnswer,
+  InlineAnswerSaved,
+  InlineAnswerSavedWire,
+  InlineAttemptView,
+  InlineAttemptViewWire,
+  InlineResult,
+  InlineResultWire,
+  toInlineAnswerWire,
+  toInlineAttemptView,
+  toInlineResult,
+} from './inline-attempt.models';
+import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
+
+/**
+ * HTTP access to the inline attempts of the practical-challenge service:
+ * read the attempt, autosave the answer, submit it and read the grade. The
+ * requests skip the case-converter interceptor (see `inline-attempt.models`).
+ */
+@Injectable({ providedIn: 'root' })
+export class InlineAttemptService {
+  private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Builds the resource of an inline attempt. Call it in an injection context.
+   * @param attemptId attempt to read, undefined to keep the resource idle
+   * @returns the attempt resource, in its wire form
+   */
+  viewResource(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<InlineAttemptViewWire | undefined> {
+    return this.httpService.resource<InlineAttemptViewWire>(() => {
+      const id = attemptId();
+      return id
+        ? { url: `${this.attemptPath(id)}/inline`, context: skipCaseConversion() }
+        : undefined;
+    });
+  }
+
+  /**
+   * Maps the wire form a view resource holds.
+   * @param wire the attempt as it travels
+   * @returns the attempt
+   */
+  toView(wire: InlineAttemptViewWire): InlineAttemptView {
+    return toInlineAttemptView(wire);
+  }
+
+  /**
+   * Autosaves the whole answer.
+   * @param attemptId the attempt
+   * @param revision the revision the answer was edited from
+   * @param answer the answer
+   * @returns the new revision
+   */
+  saveAnswer(
+    attemptId: string,
+    revision: number,
+    answer: InlineAnswer,
+  ): Observable<InlineAnswerSaved> {
+    return this.httpService
+      .put<InlineAnswerSavedWire>(
+        `${this.attemptPath(attemptId)}/answer`,
+        { revision, ...toInlineAnswerWire(answer) },
+        { context: skipCaseConversion() },
+      )
+      .pipe(map(saved => ({ revision: saved.revision, savedAt: saved.saved_at })));
+  }
+
+  /**
+   * Submits the attempt with its stored answer.
+   * @param attemptId the attempt
+   * @returns the grade
+   */
+  submit(attemptId: string): Observable<InlineResult> {
+    return this.httpService
+      .post<InlineResultWire>(`${this.attemptPath(attemptId)}/answer/submit`, null, {
+        context: skipCaseConversion(),
+      })
+      .pipe(map(toInlineResult));
+  }
+
+  /**
+   * Reads the grade of the attempt.
+   * @param attemptId the attempt
+   * @returns the grade
+   */
+  result(attemptId: string): Observable<InlineResult> {
+    return this.httpService
+      .get<InlineResultWire>(`${this.attemptPath(attemptId)}/inline/result`, {
+        context: skipCaseConversion(),
+      })
+      .pipe(map(toInlineResult));
+  }
+
+  private attemptPath(attemptId: string): string {
+    return `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encodeURIComponent(attemptId)}`;
+  }
+}

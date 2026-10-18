@@ -107,7 +107,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain('Programación 1');
     expect(text(fixture)).toContain(`${active?.sections} unidades`);
     expect(text(fixture)).toContain('Borrador');
-    expect(text(fixture)).toContain('Archivada');
+    expect(text(fixture)).toContain('Archivado');
   });
 
   it('links the course map and the badges for the editable courses (nodes are edited in Courses)', async () => {
@@ -119,6 +119,15 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(courseLinks).toContain(`/roadmap/teacher/course/${DRAFT_COHORT_ID}`);
     expect(courseLinks.some(link => link?.includes('/teacher/map/'))).toBe(false);
     expect(courseLinks.some(link => link?.includes('/teacher/build/'))).toBe(false);
+  });
+
+  it('links the progress by group of the editable courses (HU-45)', async () => {
+    const fixture = await create();
+    const courseLinks = links(fixture);
+
+    expect(courseLinks).toContain(`/roadmap/teacher/progress/${COURSE_SEED_ID}`);
+    expect(courseLinks).not.toContain(`/roadmap/teacher/progress/${ARCHIVED_COHORT_ID}`);
+    expect(text(fixture)).toContain('Avance por comisión');
   });
 
   it('lists the archived cohort read-only', async () => {

@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 
+import { I18nPort } from '../../core/i18n';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
@@ -47,6 +48,15 @@ export const ROADMAP_ROUTES: Routes = [
               ),
           },
         ],
+      },
+      // Progress of the students of a group, for the teacher (HU-45, T-45.3).
+      {
+        path: 'teacher/progress/:id',
+        title: () => inject(I18nPort).t('groupProgress.title'),
+        loadComponent: () =>
+          import('./pages/group-progress-page/group-progress-page.component').then(
+            m => m.GroupProgressPageComponent,
+          ),
       },
       // Former paths of the separate editors, kept so saved links still open the course map.
       { path: 'teacher/build/:id', redirectTo: 'teacher/course/:id/map' },
