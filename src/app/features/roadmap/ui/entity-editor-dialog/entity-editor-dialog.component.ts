@@ -148,6 +148,8 @@ export class EntityEditorDialogComponent {
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
+  /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
+  readonly challengeUnavailable = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
@@ -227,6 +229,22 @@ export class EntityEditorDialogComponent {
     return options;
   });
 
+  /** The archived challenge is still the chosen one: the teacher has to pick another (T-32.2). */
+  readonly archivedChallengeChosen = computed(
+    () =>
+      this.challengeUnavailable() &&
+      !!this.initialChallengeId() &&
+      this.challengeId() === this.initialChallengeId(),
+  );
+
+  /**
+   * Another challenge was picked for an archived one but the node is still off: the backend does
+   * not turn it on by itself, so the dialog reminds it (T-32.2).
+   */
+  readonly reenableHint = computed(
+    () => this.challengeUnavailable() && !this.archivedChallengeChosen() && !this.available(),
+  );
+
   /** Explains where the options come from, or why there are none. */
   readonly materialHint = computed(() => {
     this.i18n.lang();
@@ -281,7 +299,14 @@ export class EntityEditorDialogComponent {
       current === this.initialChallengeId() &&
       !options.some(option => option.value === current)
     ) {
-      options.unshift({ value: current, label: this.i18n.t('challengePool.currentMissing') });
+      options.unshift({
+        value: current,
+        label: this.i18n.t(
+          this.challengeUnavailable()
+            ? 'challengePool.currentArchived'
+            : 'challengePool.currentMissing',
+        ),
+      });
     }
     return options;
   });
