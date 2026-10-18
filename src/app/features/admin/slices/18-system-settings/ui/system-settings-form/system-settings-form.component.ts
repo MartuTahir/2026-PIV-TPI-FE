@@ -108,7 +108,7 @@ export class SystemSettingsFormComponent {
 
   protected readonly maxDays = MAX_PERIOD_DAYS;
   /** Help of the concepts of this screen (language, time zone, report period). */
-  protected readonly help = SYSTEM_SETTINGS_HELP_TOPICS;
+  readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
 
   protected onSubmit(event: Event): void {
     event.preventDefault();

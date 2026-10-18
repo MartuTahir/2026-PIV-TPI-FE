@@ -7,6 +7,7 @@
 /* The page heading and its help, side by side: the button is beside the heading, never in it. */
 .page-head {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
