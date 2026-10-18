@@ -15,6 +15,8 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import {
   CalibrationRun,
   GoldenSetDetail,
+  GoldenSetVersion,
+  Page,
   RubricVersion,
   RunMetrics,
 } from '../../data-access/calibration.models';
@@ -24,7 +26,10 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
-import { GoldenSetCorrectionService } from '../../data-access/golden-set-correction';
+import {
+  CorrectionDraftLeftError,
+  GoldenSetCorrectionService,
+} from '../../data-access/golden-set-correction';
 import { CalibrationRunPageComponent } from './calibration-run-page.component';
 
 const FINISHED: CalibrationRun = {
@@ -101,15 +106,30 @@ const RUBRIC: RubricVersion = {
   ],
 };
 
+const LATEST: GoldenSetVersion = {
+  id: 'gs1',
+  family_id: 'f1',
+  name: 'Casos',
+  version: 1,
+  state: 'PUBLISHED',
+};
+
 describe('CalibrationRunPageComponent', () => {
   let fixture: ComponentFixture<CalibrationRunPageComponent>;
+  let versions: GoldenSetVersion[];
+  let versionsResource: FakeResource<Page<GoldenSetVersion> | undefined>;
   let page: CalibrationRunPageComponent;
   let runResource: FakeResource<CalibrationRun | undefined>;
   let corrections: { publishCorrections: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn> };
 
+  beforeEach(() => {
+    versions = [LATEST];
+  });
+
   function render(run: CalibrationRun | undefined, canWrite = true): HTMLElement {
     runResource = fakeResource<CalibrationRun | undefined>(run);
+    versionsResource = fakeResource<Page<GoldenSetVersion> | undefined>({ items: versions });
     corrections = {
       publishCorrections: vi.fn(() =>
         of({ id: 'gs2', family_id: 'f1', name: 'Casos', version: 2, state: 'DRAFT' }),
@@ -137,6 +157,8 @@ describe('CalibrationRunPageComponent', () => {
           useValue: {
             detailResource: (): FakeResource<GoldenSetDetail | undefined> =>
               fakeResource<GoldenSetDetail | undefined>(GOLDEN),
+            goldenSetsResource: (): FakeResource<Page<GoldenSetVersion> | undefined> =>
+              versionsResource,
           },
         },
         {
@@ -276,6 +298,121 @@ describe('CalibrationRunPageComponent', () => {
 
     expect(page.pending()).toHaveLength(1);
     expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishFailed');
+  });
+
+  it('reopens a pending correction with its score and reason, and drops it at the original score', () => {
+    render(FINISHED);
+    const row = page.metricRows()[0];
+    page.review(row);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.review(row);
+    expect(page.reviewing()).toEqual(
+      expect.objectContaining({
+        human_score: 80,
+        pending: { to: 65, reason: 'pidió la solución' },
+      }),
+    );
+
+    page.addCorrection({ case_id: 'a1', dimension: 'AUTONOMY', from: 80, to: 80, reason: '' });
+    expect(page.pending()).toHaveLength(0);
+  });
+
+  it('says why corrections are not offered when the Golden Set has a newer version', () => {
+    versions = [LATEST, { ...LATEST, id: 'gs2', version: 2, state: 'DRAFT' }];
+    const element = render(FINISHED);
+
+    expect(page.newerVersion()?.id).toBe('gs2');
+    expect(page.canReview()).toBe(false);
+    expect(page.metricColumns().some(column => column.key === 'review')).toBe(false);
+    expect(element.textContent).toContain('courses.calibration.runDetail.newerDraft');
+  });
+
+  it('ignores newer versions of another Golden Set', () => {
+    versions = [LATEST, { ...LATEST, id: 'other', family_id: 'f2', version: 5 }];
+    render(FINISHED);
+
+    expect(page.newerVersion()).toBeNull();
+    expect(page.canReview()).toBe(true);
+  });
+
+  it('names the draft to remove by hand when it could not be rolled back', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(
+        () =>
+          new CorrectionDraftLeftError(new HttpErrorResponse({ status: 500 }), {
+            ...LATEST,
+            id: 'gs2',
+            version: 2,
+            state: 'DRAFT',
+          }),
+      ),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishDraftLeft');
+    expect(versionsResource.reload).toHaveBeenCalled();
+  });
+
+  it('asks before leaving with corrections not yet published', async () => {
+    render(FINISHED);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    expect(page.canLeave('/courses')).toBe(true);
+
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+    expect(page.canLeave('/courses')).toBe(false);
+    expect(page.leaveTarget()).toBe('/courses');
+
+    page.stay();
+    expect(page.leaveTarget()).toBeNull();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    page.canLeave('/courses');
+    page.leave();
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses');
+    await Promise.resolve();
+  });
+
+  it('asks the browser before closing the tab with corrections not yet published', () => {
+    render(FINISHED);
+    const quiet = new Event('beforeunload', { cancelable: true });
+    page.onBeforeUnload(quiet);
+    expect(quiet.defaultPrevented).toBe(false);
+
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+    const held = new Event('beforeunload', { cancelable: true });
+    page.onBeforeUnload(held);
+    expect(held.defaultPrevented).toBe(true);
   });
 
   it('checks the run again while it runs', () => {

@@ -47,6 +47,44 @@ describe('ScoreReviewModalComponent', () => {
     expect(modal.canConfirm()).toBe(true);
   });
 
+  it('refuses a score with leading zeros, a sign or decimals', () => {
+    for (const value of ['007', '+65', '65.5', '-1', '']) {
+      modal.score.set(value);
+      expect(modal.scoreInvalid()).toBe(true);
+    }
+    modal.score.set('0');
+    expect(modal.scoreInvalid()).toBe(false);
+  });
+
+  it('reopens a pending correction with its score and reason', () => {
+    fixture.componentRef.setInput('target', {
+      ...TARGET,
+      pending: { to: 65, reason: 'el alumno pidió la solución' },
+    });
+    fixture.detectChanges();
+
+    expect(modal.score()).toBe('65');
+    expect(modal.reason()).toBe('el alumno pidió la solución');
+    expect(modal.canConfirm()).toBe(true);
+  });
+
+  it('drops a pending correction when the original score is set back', () => {
+    const emitted = vi.fn<(value: ScoreCorrection) => void>();
+    modal.confirmed.subscribe(emitted);
+    fixture.componentRef.setInput('target', {
+      ...TARGET,
+      pending: { to: 65, reason: 'el alumno pidió la solución' },
+    });
+    fixture.detectChanges();
+
+    modal.score.set('80');
+    expect(modal.dropsPending()).toBe(true);
+    expect(modal.canConfirm()).toBe(true);
+    modal.confirm();
+
+    expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ from: 80, to: 80 }));
+  });
+
   it('emits the correction and closes', () => {
     const emitted = vi.fn<(value: ScoreCorrection) => void>();
     modal.confirmed.subscribe(emitted);

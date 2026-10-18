@@ -9180,9 +9180,10 @@
         "emptyTitle": "Todavía no hay corridas",
         "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
         "filterLabel": "Filtrar corridas por estado",
-        "filterHint": "El filtro se aplica a la página que estás viendo.",
+        "filterHint": "El filtro se aplica a la página que estás viendo ({{ page }} de {{ pages }}, {{ total }} corridas en total).",
         "noMatchTitle": "Sin resultados en esta página",
         "noMatchBody": "Ninguna corrida de esta página tiene ese estado.",
+        "noMatchOtherPages": "Ninguna corrida de esta página tiene ese estado. El historial tiene {{ pages }} páginas: puede haber corridas así en las otras.",
         "caption": "Corridas de calibración del curso",
         "open": "Ver detalle",
         "noun": "corridas",
@@ -9234,7 +9235,16 @@
         "publishing": "Publicando…",
         "published": "Se publicó la versión {{ version }} del Golden Set. Ya podés calibrar con ella.",
         "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo.",
-        "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo."
+        "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo.",
+        "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
+        "newerVersion": "Este Golden Set ya tiene la versión {{ version }}, más nueva que la que usó esta corrida. Las correcciones se hacen sobre la última versión: calibrá con ella o editala desde la pestaña Golden Set.",
+        "newerDraft": "Este Golden Set ya tiene un borrador (versión {{ version }}). Publicalo o eliminalo desde la pestaña Golden Set antes de corregir puntajes desde una corrida.",
+        "leave": {
+          "title": "¿Salir sin publicar las correcciones?",
+          "body": "Tenés {{ count }} correcciones sin publicar. Si salís, se pierden.",
+          "stay": "Quedarme",
+          "confirm": "Salir y descartar"
+        }
       },
       "review": {
         "title": "Caso {{ n }} · {{ dimension }}",
@@ -9254,6 +9264,8 @@
         },
         "newScore": "Puntaje de referencia nuevo",
         "newScoreHint": "Un número entero de 0 a 100.",
+        "dropsPending": "Es el puntaje original: al confirmar se quita la corrección pendiente.",
+        "drop": "Quitar corrección",
         "scoreInvalid": "Ingresá un número entero de 0 a 100.",
         "reason": "Motivo del cambio",
         "reasonHint": "Queda guardado con la versión nueva. Mínimo {{ min }} caracteres.",
