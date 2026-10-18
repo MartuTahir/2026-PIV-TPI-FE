@@ -196,6 +196,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
+    visible: section.visible ?? true,
     ...(section.prerequisiteMode ? { prerequisiteMode: section.prerequisiteMode } : {}),
     ...(section.prerequisiteSectionIds?.length
       ? { prerequisiteSectionIds: [...section.prerequisiteSectionIds] }

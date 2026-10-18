@@ -6542,7 +6542,10 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue."
+    "blocked": "Pick an Engine challenge to continue.",
+    "toggle": "Toggle challenges list",
+    "emptyFilter": "No challenges found matching the search",
+    "clear": "Clear the search"
   },
   "dashboard": {
     "greeting": "Welcome!",
@@ -7037,6 +7040,12 @@
       "regenerating": "Regenerating...",
       "regenerate": "Regenerate",
       "customize": "Customize",
+      "adminMenu": "Manage course",
+      "invitations": "Invitations",
+      "teamSummary": "Teaching team: {{ lead }} + {{ count }} professors",
+      "teamSummaryOnly": "Teaching team: {{ lead }}",
+      "teamSeeAll": "See all",
+      "teamSeeLess": "See less",
       "customizeAria": "Customize invitation code",
       "codeModalTitle": "Customize invitation code",
       "codeModalSubtitle": "Choose the code your students will use. The previous code stops working.",
@@ -7341,6 +7350,9 @@
       "savedTitle": "Changes saved",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
+      "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "moreActions": "More actions",
+      "dragHandle": "Drag to reorder",
       "exitReorder": "Stop reordering",
       "reorder": "Reorder",
       "newSection": "New section",
@@ -7381,8 +7393,9 @@
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
-      "roadmapMap": "🗺️ View roadmap map",
-      "roadmapBadges": "🏅 Course badges",
+      "saveOrderSuccess": "Unit order updated.",
+      "roadmapMap": "View roadmap map",
+      "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
       "courseLinksAria": "Course links and channels",
@@ -7419,10 +7432,13 @@
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
+      "subsectionsCount": "{{ count }} sub-units",
+      "statsAria": "Summary of {{ title }}",
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
         "settings": "⚙ Settings",
+        "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
         "delete": "Remove"
@@ -7749,6 +7765,7 @@
     },
     "participants": {
       "viewTabsAria": "Participants and invitations views",
+      "invitationSectionAria": "Course invitation code",
       "participantsTab": "Participants",
       "participantsTabCount": "Participants ({{ count }})",
       "invitationsTab": "Invitations",
@@ -10985,7 +11002,22 @@
     "noMaterial": "No material",
     "materialMissing": "Material not available in Subjects",
     "materialHintFiles": "Files of the section of this unit in Subjects.",
-    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them."
+    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
+    "sections": {
+      "general": "General information",
+      "theoryContent": "Theoretical content",
+      "challengeSelection": "Challenge selection",
+      "challengeParams": "Difficulty and XP",
+      "appearanceLives": "Appearance and lives",
+      "rules": "Unlock rules"
+    },
+    "difficulty": "Challenge difficulty",
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Advanced"
+    },
+    "difficultyXp": "Passing it gives {{ xp }} XP."
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
@@ -11026,6 +11058,12 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "removeResourceConfirmTitle": "Delete this material?",
+    "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
+    "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",
+    "removeResourceConfirm": "Delete material",
+    "hiddenUnit": "Hidden from students",
+    "hiddenUnitHint": "The unit is hidden in Subjects: it keeps its nodes, but no student receives it.",
     "heading": "Nodes",
     "aria": "Nodes of {{ title }}",
     "notInRoadmap": "This section is not a roadmap unit yet: it is added on its own when the roadmap syncs.",
@@ -11039,9 +11077,11 @@
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
-    "unitRules": "Unit rules",
-    "unitRulesAria": "Rules of the unit {{ name }}",
-    "dragHint": "Drag a node to change its order in the unit."
+    "dragHint": "Drag a node to change its order in the unit.",
+    "removeConfirmTitle": "Delete this node?",
+    "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
+    "removeConfirmAria": "Confirm deleting the node {{ name }}",
+    "removeConfirm": "Delete node"
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -11109,6 +11149,8 @@
     "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
     "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
     "syncDown": "Subjects is not answering, so the units were left as they were.",
+    "syncInconsistent": "This subject's information in Subjects is inconsistent, so its units could not be updated. Retrying will not fix it: ask whoever manages the subject to review its sections.",
+    "syncRejected": "Subjects rejected the unit sync. Retrying will not fix it: if the problem continues, tell whoever manages the platform.",
     "syncFailed": "The units could not be synced with Subjects.",
     "progressFailed": "The progress could not be saved. Try again.",
     "readingOk": "Reading registered ✓",
@@ -11153,6 +11195,7 @@
     "unitRulesFailed": "The unit rules could not be saved"
   },
   "rulesWizard": {
+    "misplaced": "It no longer comes before this node: untick it to take it out of the rule.",
     "modeQuestion": "Do they all count or is one enough?",
     "modeAll": "All the ticked ones",
     "modeAny": "Any of the ticked ones",
