@@ -85,6 +85,30 @@ describe('toSystemSettings', () => {
     }
   });
 
+  it('skips items that are not objects instead of breaking every key', () => {
+    const settings = toSystemSettings([
+      null,
+      'SYS-01',
+      entry('SYS-03', 'yyyy-MM-dd'),
+    ] as unknown as SystemSetting[]);
+    expect(settings.dateTimeFormat).toBe('yyyy-MM-dd');
+    expect(settings.language).toBe(DEFAULT_SYSTEM_SETTINGS.language);
+  });
+
+  for (const pattern of ['EEE dd/MM/yyyy', 'dd/MM/yyyy hh:mm a', "dd 'de' MM", 'foo']) {
+    it(`falls back to the default date format for ${pattern}`, () => {
+      expect(toSystemSettings([entry('SYS-03', pattern)]).dateTimeFormat).toBe(
+        DEFAULT_SYSTEM_SETTINGS.dateTimeFormat,
+      );
+    });
+  }
+
+  it('keeps a date format built from d, M, y, H, m and separators', () => {
+    expect(toSystemSettings([entry('SYS-03', 'yyyy-MM-dd HH.mm')]).dateTimeFormat).toBe(
+      'yyyy-MM-dd HH.mm',
+    );
+  });
+
   const invalidReportLimits: [string, unknown][] = [
     ['min above max', { minDays: 200, defaultDays: 30, maxDays: 180 }],
     ['default outside the range', { minDays: 7, defaultDays: 365, maxDays: 180 }],

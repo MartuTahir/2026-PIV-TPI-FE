@@ -32,23 +32,18 @@ export class SystemSettingsService {
   );
 
   /**
-   * Whether the loaded list can be used. After a logout the resource keeps its last value,
-   * so the session is checked too: signed out, everything goes back to the defaults.
+   * Raw list as the backend returned it, for the settings screen (it needs each version).
+   * Signed out, the request goes idle and the resource drops its value, so this is empty.
    */
-  private readonly hasSettings = computed(
-    () => this.tokenStore.isAuthenticated() && this.settingsResource.hasValue(),
-  );
-
-  /** Raw list as the backend returned it, for the settings screen (it needs each version). */
   readonly entries: Signal<readonly SystemSetting[]> = computed(() =>
-    this.hasSettings() ? (this.settingsResource.value() ?? []) : [],
+    this.settingsResource.hasValue() ? (this.settingsResource.value() ?? []) : [],
   );
 
   /** Typed settings, with the default of every key that has not arrived or is invalid. */
   readonly settings: Signal<SystemSettings> = computed(() => toSystemSettings(this.entries()));
 
   /** Whether the settings came from the backend (false while they are the defaults). */
-  readonly isLoaded: Signal<boolean> = this.hasSettings;
+  readonly isLoaded: Signal<boolean> = computed(() => this.settingsResource.hasValue());
 
   /** Whether the settings are being fetched (first load or reload). */
   readonly isLoading: Signal<boolean> = computed(() => this.settingsResource.isLoading());
@@ -86,8 +81,14 @@ export class SystemSettingsService {
   /**
    * Puts the saved setting in the list. An answer older than the version already held is
    * dropped, so two updates that resolve out of order never bring an old value back.
+   * While the list has not arrived (loading or failed) the whole list is fetched again
+   * instead: setting a one-item list would cancel the load and hide the other keys.
    */
   private replaceEntry(updated: SystemSetting): void {
+    if (!this.settingsResource.hasValue()) {
+      this.settingsResource.reload();
+      return;
+    }
     const current = this.entries();
     const held = current.find(entry => entry.key === updated.key);
     if (held && updated.version < held.version) return;

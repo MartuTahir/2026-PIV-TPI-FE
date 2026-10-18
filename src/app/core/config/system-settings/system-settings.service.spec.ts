@@ -143,4 +143,44 @@ describe('SystemSettingsService', () => {
     expect(status).toBe(400);
     expect(service.settings().dateTimeFormat).toBe('dd/MM/yyyy HH:mm');
   });
+
+  it('fetches the whole list again when an update lands after a failed load', async () => {
+    TestBed.tick();
+    httpMock.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    service.update('SYS-03', 'yyyy-MM-dd').subscribe();
+    httpMock.expectOne(`${URL}/SYS-03`).flush({ key: 'SYS-03', value: 'yyyy-MM-dd', version: 2 });
+    await flushList([
+      { key: 'SYS-01', value: 'en', version: 1 },
+      { key: 'SYS-03', value: 'yyyy-MM-dd', version: 2 },
+    ]);
+
+    expect(service.isLoaded()).toBe(true);
+    expect(service.entries().length).toBe(2);
+    expect(service.settings().language).toBe('en');
+  });
+
+  it('keeps the whole list when an update lands while it is still loading', async () => {
+    TestBed.tick();
+    const load = httpMock.expectOne(URL);
+
+    service.update('SYS-03', 'yyyy-MM-dd').subscribe();
+    httpMock.expectOne(`${URL}/SYS-03`).flush({ key: 'SYS-03', value: 'yyyy-MM-dd', version: 2 });
+    TestBed.tick();
+
+    const list = [
+      { key: 'SYS-01', value: 'en', version: 1 },
+      { key: 'SYS-03', value: 'yyyy-MM-dd', version: 2 },
+    ];
+    if (load.cancelled) {
+      httpMock.expectOne(URL).flush(list);
+    } else {
+      load.flush(list);
+    }
+    await settle();
+
+    expect(service.entries().length).toBe(2);
+    expect(service.settings().language).toBe('en');
+  });
 });
