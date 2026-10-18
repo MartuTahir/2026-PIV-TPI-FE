@@ -241,3 +241,19 @@
     animation: none;
   }
 }
+
+.chat-panel-host {
+  height: min(640px, 70vh);
+}
+
+/* The unread badge sits on the corner of the chat icon, like the bell's. */
+.actions > generic-popover {
+  position: relative;
+}
+
+.chat-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  pointer-events: none;
+}

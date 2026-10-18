@@ -14,12 +14,6 @@
   grid-template-columns: 1fr;
 }
 
-@media (width >= 480px) {
-  .form-row {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 .hint {
   font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);

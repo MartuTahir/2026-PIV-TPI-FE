@@ -34,6 +34,8 @@ export interface StudentDraft {
  */
 export interface StudentContent {
   contentId: string;
+  /** The challenge the attempt belongs to, to ask roadmap for its world. Missing from an older backend. */
+  challengeId?: string | null;
   questions: StudentQuestion[];
   draft: StudentDraft | null;
   /** HU74: how to show the attempt. Missing from an older backend, which means `CLASSIC`. */

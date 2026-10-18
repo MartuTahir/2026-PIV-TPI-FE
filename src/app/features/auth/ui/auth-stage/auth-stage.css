@@ -56,10 +56,6 @@
   top: 12px;
   right: 12px;
   z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 
 .wrap {
@@ -143,7 +139,7 @@ app-mascot {
 
 @media (width <= 520px) {
   .stage {
-    padding: 84px 10px 40px;
+    padding: 84px 16px 40px;
   }
 
   .card {

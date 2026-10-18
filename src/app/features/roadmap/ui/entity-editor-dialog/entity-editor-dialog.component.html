@@ -186,22 +186,26 @@
       @if (showRules()) {
         <fieldset class="field-full rules-field">
           <legend>{{ 'rulesWizard.node.titleFor' | t: { name: title() } }}</legend>
-          <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
-          @for (candidate of ruleCandidates(); track candidate.id) {
-            <generic-checkbox
-              [label]="candidate.name"
-              [description]="candidate.detail ?? ''"
-              [disabled]="candidate.blocked"
-              [checked]="ruleSelected(candidate.id)"
-              (checkedChange)="toggleRule(candidate.id, $event)"
-            />
-          }
-          @if (ruleModeApplies()) {
-            <generic-select
-              [label]="'rulesWizard.modeQuestion' | t"
-              [options]="ruleModeOptions()"
-              [(value)]="ruleModeValue"
-            />
+          @if (rulesCombined()) {
+            <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
+          } @else {
+            <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
+            @for (candidate of ruleCandidates(); track candidate.id) {
+              <generic-checkbox
+                [label]="candidate.name"
+                [description]="candidate.detail ?? ''"
+                [disabled]="candidate.blocked"
+                [checked]="ruleSelected(candidate.id)"
+                (checkedChange)="toggleRule(candidate.id, $event)"
+              />
+            }
+            @if (ruleModeApplies()) {
+              <generic-select
+                [label]="'rulesWizard.modeQuestion' | t"
+                [options]="ruleModeOptions()"
+                [(value)]="ruleModeValue"
+              />
+            }
           }
         </fieldset>
       }

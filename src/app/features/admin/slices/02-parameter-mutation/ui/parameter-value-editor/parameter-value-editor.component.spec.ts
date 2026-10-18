@@ -59,7 +59,7 @@ describe('ParameterValueEditorComponent', () => {
 
   it('offers the PAR-15 frequencies in a select and keeps the chosen one', async () => {
     await render({ key: 'PAR-15', value: 'mensual' });
-    const select = host.querySelector<HTMLSelectElement>('#par15-select');
+    const select = host.querySelector<HTMLSelectElement>('generic-select select');
     if (!select) throw new Error('PAR-15 select not rendered');
 
     select.value = 'anual';
@@ -120,5 +120,28 @@ describe('ParameterValueEditorComponent', () => {
     expect(host.querySelector('.field-error-msg')?.textContent?.trim()).toBe(
       'El valor es obligatorio.',
     );
+  });
+
+  it('gives the focus to the field of an option, saved or just added, and reports a missing one', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250 } });
+    draft.addOption();
+    draft.setExtraName(draft.extras()[0].id, 'Ultra');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.focusField('medium')).toBe(true);
+    expect(document.activeElement).toBe(input('#field-medium'));
+    expect(fixture.componentInstance.focusField('ultra')).toBe(true);
+    expect(document.activeElement).toBe(input('.extra-row input[type="number"]'));
+    expect(fixture.componentInstance.focusField('nope')).toBe(false);
+    expect(fixture.componentInstance.focusField(undefined)).toBe(false);
+  });
+
+  it('prefixes the ids of its controls so two editors can coexist', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100 } });
+    fixture.componentRef.setInput('idPrefix', 'course-');
+    fixture.detectChanges();
+
+    expect(host.querySelector('#course-field-easy')).not.toBeNull();
+    expect(host.querySelector('#field-easy')).toBeNull();
   });
 });

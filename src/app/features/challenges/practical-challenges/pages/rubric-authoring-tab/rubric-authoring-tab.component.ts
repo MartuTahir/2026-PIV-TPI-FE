@@ -110,7 +110,11 @@ export class RubricAuthoringTabComponent {
           this.toast.warning(this.i18n.t('rubricAuthoring.conflict'));
           return;
         }
-        this.toast.error(this.i18n.t('rubricAuthoring.saveError'));
+        // A 400 explains itself (an unknown style check, an empty list with weight on Style):
+        // show the backend text as it comes next to the generic message.
+        const detail =
+          error instanceof RubricWriteError && error.status === 400 ? error.detail : undefined;
+        this.toast.error(this.i18n.t('rubricAuthoring.saveError'), detail);
       },
     });
   }

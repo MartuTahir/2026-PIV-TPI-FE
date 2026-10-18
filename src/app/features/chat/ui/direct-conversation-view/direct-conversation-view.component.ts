@@ -2,8 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -19,10 +22,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { PresenceStatus } from '../../data-access/presence.models';
 import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
+import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 /**
  * Presentational view of a direct student-teacher conversation (HU3/4 T07/T08).
@@ -41,12 +48,21 @@ import {
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatMuteToggleComponent,
+    PresenceDotComponent,
     TPipe,
   ],
   template: `
     <section class="conversation">
       <header class="conversation__header">
         <h2 class="conversation__title">{{ title() }}</h2>
+        <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
+        <app-chat-mute-toggle
+          class="conversation__mute"
+          [muted]="muted()"
+          [busy]="muteBusy()"
+          (mutedChange)="mutedChange.emit($event)"
+        />
       </header>
 
       @if (isLoading()) {
@@ -59,7 +75,13 @@ import {
           </generic-button>
         </generic-callout>
       } @else {
-        <div class="conversation__feed" role="log" aria-live="polite" aria-relevant="additions">
+        <div
+          #feed
+          class="conversation__feed"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+        >
           @if (messages().length === 0) {
             <generic-empty-state
               [title]="'chat.teacherDirect.emptyTitle' | t"
@@ -124,12 +146,23 @@ import {
 
     .conversation__header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
     }
 
+    /* The mute control sits at the end of the header, after the peer name. */
+    .conversation__mute {
+      margin-inline-start: auto;
+    }
+
+    /* The presence state sits next to the title, and inside the chat panel this
+       header is narrow: let the name wrap (even an unbroken one) instead of
+       pushing the state out of the row. */
     .conversation__title {
       margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .conversation__feed {
@@ -151,11 +184,48 @@ import {
       gap: 0.75rem;
       align-items: end;
     }
+
+    /* Inside the chat panel: fill the panel instead of asking for the viewport height. */
+    :host(.conversation-compact) {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: var(--space-2) var(--space-3) var(--space-3);
+    }
+
+    :host(.conversation-compact) .conversation {
+      flex: 1 1 0;
+      min-height: 0;
+      gap: var(--space-2);
+    }
+
+    :host(.conversation-compact) .conversation__title {
+      font-family: var(--font-ui);
+      font-size: var(--fs-title-3);
+    }
+
+    :host(.conversation-compact) .conversation__feed {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: var(--space-1);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
   `,
+  host: { '[class.conversation-compact]': 'compact' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DirectConversationViewComponent {
+  /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
+  protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
+
   readonly title = input('Chat');
+  /**
+   * Presence of the person on the other side (HU3/18 T07). `UNKNOWN` — the
+   * default — renders no indicator, because it means the presence could not be
+   * determined and not that the person is away.
+   */
+  readonly peerPresence = input<PresenceStatus>('UNKNOWN');
   readonly messages = input.required<readonly CourseChannelMessage[]>();
   readonly institutional = input(false);
   readonly readOnly = input(false);
@@ -163,17 +233,41 @@ export class DirectConversationViewComponent {
   readonly isLoading = input(false);
   readonly loadError = input<string | null>(null);
   readonly sendError = input<string | null>(null);
+  /** Whether the person silenced this conversation (HU3/17). */
+  readonly muted = input(false);
+  /** True while a mute change is in flight. */
+  readonly muteBusy = input(false);
 
   readonly send = output<string>();
   readonly appeal = output<CourseChannelMessage>();
   readonly retry = output<void>();
+  /** Mute state the person asked for. */
+  readonly mutedChange = output<boolean>();
 
   readonly draft = signal('');
 
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
+  private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
+  private readonly injector = inject(Injector);
   private hasAutoFocused = false;
 
   constructor() {
+    // A chat opens on its newest message and follows new ones: the feed scrolls on its own
+    // inside the panel, so after every change of the messages it is moved to its end.
+    effect(() => {
+      this.messages();
+      const feed = this.feed();
+      if (feed === undefined) {
+        return;
+      }
+      afterNextRender(
+        () => {
+          feed.nativeElement.scrollTop = feed.nativeElement.scrollHeight;
+        },
+        { injector: this.injector },
+      );
+    });
+
     effect(() => {
       const host = this.composer();
       if (host !== undefined && !this.readOnly() && !this.hasAutoFocused) {

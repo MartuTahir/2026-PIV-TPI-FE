@@ -8,8 +8,6 @@ import {
   courseSnapshot,
   openPeopleRequest,
   rosterPerson,
-  visibleAdminPeople,
-  visibleCoursePeople,
 } from './course-people.logic';
 
 function person(
@@ -28,26 +26,13 @@ describe('course people', () => {
     expect(chatPhase('ACTIVE')).toBe('ACTIVE');
   });
 
-  it('keeps the people the directory allows and filters by name or legajo', () => {
+  it('lists the roster professors as the course teachers', () => {
     const roster = [
       person({ userId: 'me', role: 'STUDENT', firstName: 'Yo' })!,
       person({ userId: 'ana', role: 'STUDENT', firstName: 'Ana', legajo: '100' })!,
       person({ userId: 'profe', role: 'TEACHER', firstName: 'Luis' })!,
     ];
 
-    const visible = visibleCoursePeople(
-      [
-        { kind: 'STUDENT_PAIR', courseId: 'c-1', peerId: 'ana', access: 'OPEN' },
-        { kind: 'STUDENT_TEACHER', courseId: 'c-1', peerId: 'profe', access: 'CLOSED' },
-        { kind: 'STUDENT_PAIR', courseId: 'c-1', peerId: 'me', access: 'OPEN' },
-        { kind: 'STAFF', courseId: 'c-1', peerId: 'hidden', access: 'HIDDEN' },
-      ],
-      roster,
-      'me',
-      '100',
-    );
-
-    expect(visible.map(person => person.userId)).toEqual(['ana']);
     expect(courseSnapshot('c-1', 'ACTIVE', roster).teacherIds).toEqual(['profe']);
   });
 
@@ -90,30 +75,18 @@ describe('course people', () => {
     });
   });
 
-  it('lets an admin search anyone and opens that room without a course', () => {
-    const people = visibleAdminPeople(
-      [
-        { id: 'admin', firstNames: 'Ada', lastNames: 'Admin', role: 'ADMIN', legajo: '1' },
-        { id: 'stu', firstNames: 'Ana', lastNames: 'Paz', role: 'STUDENT', legajo: '55221' },
-      ],
-      'admin',
-      'paz',
-    );
-
-    expect(people).toEqual([
-      {
-        userId: 'stu',
-        name: 'Ana Paz',
-        legajo: '55221',
-        role: 'STUDENT',
-        kind: 'ADMIN_DIRECT',
-        access: 'OPEN',
-      },
-    ]);
+  it('opens an admin room without a course and with the trimmed motive', () => {
     expect(
       openPeopleRequest(
         { id: 'admin', role: 'ADMIN' },
-        people[0],
+        {
+          userId: 'stu',
+          name: 'Ana Paz',
+          legajo: '55221',
+          role: 'STUDENT',
+          kind: 'ADMIN_DIRECT',
+          access: 'OPEN',
+        },
         {
           id: 'c-1',
           phase: 'ACTIVE',

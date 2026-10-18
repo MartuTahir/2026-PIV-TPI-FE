@@ -30,19 +30,23 @@
   <div class="table-area">
     @if (parametersResource.isLoading() && !parametersResource.value()) {
       <div class="loading-state">
-        <generic-spinner size="lg" label="Cargando catálogo de parámetros..." />
+        <generic-spinner size="lg" [label]="'admin.backoffice.parameters.catalog.loading' | t" />
       </div>
     } @else if (errorMessage()) {
       <div class="error-state">
-        <generic-callout tone="danger" title="Error al cargar parámetros">
+        <generic-callout
+          tone="danger"
+          [title]="'admin.backoffice.parameters.catalog.errorTitle' | t"
+        >
           <p>{{ errorMessage() }}</p>
           <generic-button variant="ghost" size="sm" (click)="loadCatalog()">
-            Reintentar
+            {{ 'admin.backoffice.parameters.catalog.retry' | t }}
           </generic-button>
         </generic-callout>
       </div>
     } @else {
       <generic-table
+        [caption]="'admin.backoffice.parameters.catalog.caption' | t"
         [columns]="columns"
         [rows]="rows()"
         [searchable]="false"

@@ -70,6 +70,15 @@ describe('ChallengeMarketplacePreviewComponent', () => {
     expect(root.textContent).toContain('10 puntos');
   });
 
+  it('places the contextual help button beside the questions title and never inside the heading', () => {
+    const trigger = root.querySelector<HTMLButtonElement>(
+      '.questions .title-row app-help-hint button',
+    );
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Preguntas');
+    expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+  });
+
   it('warns when the current descriptor revision differs from the publication', () => {
     fixture.componentRef.setInput('preview', { ...preview, revisionCurrent: false });
     fixture.detectChanges();

@@ -90,6 +90,15 @@ Entrá con `admin@utn.edu.ar` / `admin123` (código 2FA `000000`) y abrí `/admi
 - **Datos:** `src/app/features/admin/slices/17-ai-consumption/testing/ai-consumption.dataset.json` (hechos crudos en el formato del contrato: snake_case, montos con 4 decimales). Las respuestas se calculan desde ahí en `mock-server/ai-consumption-api.mjs`.
 - **Specs:** importan `testing/ai-consumption.responses.json`, las mismas respuestas que muestra el mock. Si editás el dataset, corré `npm run mock:ai-snapshot` (y `npm run mock:ai-snapshot -- --check` para verificar que esté al día).
 - **Estados:** `AI_MOCK_SCENARIO=empty|error503|forbidden npm run mock:auth` muestra vacío, servicio caído (503 con `retry_after`) o sin permiso. `AI_MOCK_DELAY_MS` cambia la demora (400 ms por defecto, para ver la carga).
+
+### Proveedores y modelos LLM (ADR-027)
+
+El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve también **Proveedores LLM** (`/admin/llm/providers`), **Modelos LLM** (`/admin/llm/models`) e **IA del curso** (`/courses/:cohortId/settings/ai`), desde `mock-server/llm-keys-api.mjs`, con los mismos datos de la maqueta (Groq, Anthropic, OpenAI y Local ONNX). Sirve también "Mis claves" (`/api/llm/me/**`) y "Usar en este curso" (`POST /api/llm/courses/:courseId/ai-setup`), como un único docente.
+
+- Una clave que empieza con `bad` la rechaza el "proveedor" (422) y no se guarda nada.
+- Nombre o URL repetidos dan 409 `credential_duplicated`; más de 3 modelos por proveedor, 409 `model_limit`; quitar algo en uso, 409 `credential_in_use`.
+- `LLM_KEYS_MOCK_SCENARIO=vault-down npm run mock:auth` simula el vault caído (alta y rotación bloqueadas).
+- Las rutas de curso aceptan `ADMIN` y `PROFESSOR` (`profesor@utn.edu.ar` / `profesor123`).
 - **Escrituras:** cargar fondos y fijar el total de un curso cambian los datos en memoria hasta reiniciar el mock. Respeta el `Idempotency-Key` del contrato (misma clave y cuerpo = mismo resultado; otro cuerpo = `409`).
 - **Usuarios** usa el contrato 3.7.0 de Tema 07, todavía sin mergear: puede cambiar.
 

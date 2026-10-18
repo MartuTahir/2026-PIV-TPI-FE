@@ -7,26 +7,42 @@ import {
   inject,
   viewChild,
   input,
+  linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { map, of } from 'rxjs';
 
 import { GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { CourseChannelStatus } from '../../data-access/chat.models';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
+import { MentionCandidate } from '../../data-access/chat-mentions.logic';
+import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
-import { CourseChannelViewComponent } from '../../ui/course-channel-view/course-channel-view.component';
+import {
+  CourseChannelDraft,
+  CourseChannelViewComponent,
+} from '../../ui/course-channel-view/course-channel-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
+
+/** Shape of a server message id, so a malformed `?message=` is ignored. */
+const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
+
+/** Key this container registers its presence watch under. */
+const PRESENCE_OWNER = 'course-channel';
 
 /**
  * Container of a course group channel (HU3/1).
@@ -55,15 +71,22 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
       <app-course-channel-view
         [channelName]="channelName()"
         [status]="status()"
+        [onlineCount]="onlineCount()"
         [messages]="messages()"
         [readOnly]="readOnly()"
         [sending]="sending()"
         [isLoading]="isLoading()"
         [loadError]="loadError()"
         [sendError]="sendError()"
+        [muted]="muted()"
+        [muteBusy]="muteBusy()"
+        [mentionCandidates]="mentionCandidates()"
+        [showingOlder]="showingOlder()"
         (send)="send($event)"
         (retry)="reload()"
         (appeal)="appeals.open($event.id)"
+        (mutedChange)="setMuted($event)"
+        (jumpToLatest)="aroundMessageId.set(null)"
       />
       <app-chat-appeal-dock #appeals />
     }
@@ -76,7 +99,10 @@ export class CourseChannelPageComponent {
   private readonly channelState = inject(ChatChannelStateService);
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
+  private readonly mute = inject(ChatMuteService);
+  private readonly toast = inject(ToastService);
   private readonly people = inject(ChatPeopleDirectory);
+  private readonly presence = inject(PresenceService);
   private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -85,8 +111,26 @@ export class CourseChannelPageComponent {
     this.route?.snapshot.paramMap.get('courseId') ?? undefined,
   );
 
+  /** Message to open the room on, given by the chat panel (a mention notification, HU3/16). */
+  readonly focusMessageId = input<string | null>(null);
+
+  /** `?message=` of the full-page route, the other way a mention notification opens the room. */
+  private readonly routeMessageId = toSignal(
+    this.route?.queryParamMap.pipe(map(params => params.get('message'))) ?? of(null),
+    { initialValue: null },
+  );
+
+  /** Message whose surroundings the feed shows; cleared to go back to the newest lines. */
+  readonly aroundMessageId = linkedSignal<string | null>(() => {
+    const requested = this.focusMessageId() ?? this.routeMessageId();
+    return requested && MESSAGE_ID.test(requested) ? requested : null;
+  });
+
   readonly courseChannelResource = this.chat.courseChannel(() => this.courseId());
-  readonly historyResource = this.chat.history(() => this.channelId());
+  readonly historyResource = this.chat.history(
+    () => this.channelId(),
+    () => this.aroundMessageId(),
+  );
 
   readonly channel = computed(() => this.courseChannelResource.value());
   readonly channelId = computed(() => this.channel()?.id);
@@ -106,6 +150,11 @@ export class CourseChannelPageComponent {
     () => this.isStudent() && this.channel()?.status === 'DRAFT',
   );
 
+  /** Whether the person silenced this group channel (HU3/17). */
+  readonly muted = computed(() => this.mute.isMuted(this.channelId()));
+  /** True while a mute change of this channel is in flight. */
+  readonly muteBusy = computed(() => this.mute.isPending(this.channelId()));
+
   readonly isLoading = computed(
     () => this.courseChannelResource.isLoading() || this.historyResource.isLoading(),
   );
@@ -119,7 +168,34 @@ export class CourseChannelPageComponent {
   /** The course name is not part of the channel contract yet, so it stays generic. */
   readonly channelName = computed(() => this.i18n.t('chat.courseChannel.title'));
 
+  /**
+   * Channel whose online count is read. Null while the channel resource is in
+   * an error state, where reading its value would throw.
+   */
+  readonly presenceChannelId = computed<string | null>(() =>
+    this.courseChannelResource.error() ? null : (this.channelId() ?? null),
+  );
+
+  /** People online in this channel; unavailable renders no line (HU3/18 T07). */
+  readonly onlineCount = computed(() => this.presence.countOf(this.presenceChannelId()));
+
   readonly sending = computed(() => this.channelState.pendingCount() > 0);
+
+  /**
+   * Members that can be mentioned (HU3/16): only in an active group, never the author, and
+   * only people whose name the roster gave, since the mention is written as `@Name`.
+   */
+  readonly mentionCandidates = computed<MentionCandidate[]>(() => {
+    const channel = this.channel();
+    if (channel?.status !== 'ACTIVE' || this.readOnly()) {
+      return [];
+    }
+    const viewerId = this.authorId();
+    return channel.members.flatMap(member => {
+      const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
+      return name ? [{ userId: member.userId, name, role: member.role }] : [];
+    });
+  });
 
   readonly messages = computed<CourseChannelMessage[]>(() =>
     this.channelState.messages().map(message => ({
@@ -133,8 +209,13 @@ export class CourseChannelPageComponent {
       status: message.status,
       displayMessage: message.displayMessage,
       appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
+      mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
+      highlighted: message.id === this.aroundMessageId(),
     })),
   );
+
+  /** True while the feed shows the lines around a mentioned message, not the newest ones. */
+  readonly showingOlder = computed(() => this.aroundMessageId() !== null);
 
   constructor() {
     effect(() => {
@@ -153,19 +234,39 @@ export class CourseChannelPageComponent {
       }
     });
 
+    effect(() => {
+      const channelId = this.presenceChannelId();
+      untracked(() => this.presence.watchChannel(PRESENCE_OWNER, channelId));
+    });
+
     this.stomp
       .subscribe<string>(CHANNEL_ERROR_DESTINATION)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(raw => this.handleRealtimeError(raw));
   }
 
-  send(text: string): void {
+  send(draft: CourseChannelDraft): void {
     const authorId = this.authorId();
     if (!authorId || !this.channelId()) {
       return;
     }
     this.sendError.set(null);
-    this.channelState.sendMessage(authorId, text);
+    this.channelState.sendMessage(authorId, draft.text, draft.mentions);
+  }
+
+  /**
+   * Silences or unsilences the group channel. The control already shows the new state,
+   * so a failure only has to report itself: the service puts the previous state back.
+   */
+  setMuted(muted: boolean): void {
+    const channelId = this.channelId();
+    if (!channelId) {
+      return;
+    }
+    this.mute
+      .setMuted(channelId, muted)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => this.toast.error(this.i18n.t('chat.mute.error')) });
   }
 
   reload(): void {

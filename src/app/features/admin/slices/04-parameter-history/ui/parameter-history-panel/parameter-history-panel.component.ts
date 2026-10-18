@@ -90,9 +90,13 @@ export class ParameterHistoryPanelComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  /** Number of versions, in the active language; it follows a language change. */
+  /**
+   * Number of versions, in the active language; it follows a language change. Empty while the
+   * history loads or failed, when the count is not known yet.
+   */
   protected readonly summary = computed(() => {
     this.i18n.lang();
+    if (this.loading() || this.error()) return '';
     const count = this.versions().length;
     return count === 1
       ? this.i18n.t('admin.backoffice.parameters.history.versionsOne')

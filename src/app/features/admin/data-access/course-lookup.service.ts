@@ -1,7 +1,7 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, catchError, map, mergeMap, of } from 'rxjs';
+import { Subject, catchError, map, mergeMap, of, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -37,8 +37,8 @@ function nameOf(cohort: CohortNameResponse): string {
 }
 
 /**
- * Whether T02 (Cursos) gave a final answer for the course: it is not readable by this caller (403)
- * or there is no such cohort (404). Anything else (5xx, network) may pass, so it is asked again.
+ * Whether T02 (Cursos) gave a final answer for the course: client error 400, 403, or 404.
+ * Anything else (401 token refresh, 408/429 transient, 5xx, network) may pass, so it is asked again.
  */
 function isFinalAnswer(error: unknown): boolean {
   const status =
@@ -47,7 +47,7 @@ function isFinalAnswer(error: unknown): boolean {
       : error instanceof HttpErrorResponse
         ? error.status
         : undefined;
-  return status === 403 || status === 404;
+  return status === 400 || status === 403 || status === 404;
 }
 
 /**
@@ -92,6 +92,7 @@ export class CourseLookupService {
                 context: new HttpContext().set(SKIP_ERROR_TOAST, true),
               })
               .pipe(
+                timeout(5000),
                 map(cohort => ({ id, name: nameOf(cohort), retry: false })),
                 catchError((error: unknown) => of({ id, name: '', retry: !isFinalAnswer(error) })),
               ),
@@ -114,8 +115,9 @@ export class CourseLookupService {
    * is safe to call with the same list again (e.g. from an effect).
    */
   request(ids: Iterable<string>): void {
-    for (const id of ids) {
-      if (id.trim() !== '' && !this.asked.has(id)) {
+    for (const rawId of ids) {
+      const id = rawId.trim();
+      if (id !== '' && id.toUpperCase() !== 'ALL' && !this.asked.has(id)) {
         this.asked.add(id);
         this.queue.next(id);
       }
@@ -127,6 +129,10 @@ export class CourseLookupService {
    * (and for good when the name cannot be read). Reads a signal, so a computed re-runs on arrival.
    */
   label(id: string): string {
-    return this.resolvedNames().get(id) ?? shortCourseId(id);
+    const trimmed = id.trim();
+    if (trimmed === '') {
+      return '';
+    }
+    return this.resolvedNames().get(trimmed) ?? shortCourseId(trimmed);
   }
 }

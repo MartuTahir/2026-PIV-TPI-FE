@@ -1,4 +1,4 @@
-<app-chat-panel [view]="state.view()" (back)="state.back()">
+<app-chat-panel [view]="state.view()" (back)="goBack()">
   @if (hasCourses()) {
     <div chatPanelTools class="panel-tools-row">
       <app-chat-panel-course-picker
@@ -40,10 +40,19 @@
         [individualUnread]="individualUnread()"
         [groupUnread]="groupUnread()"
         [status]="listStatus()"
+        [presence]="presenceByUser()"
         (tabChange)="state.selectTab($event)"
         (rowSelect)="state.openTarget($event.target)"
         (retry)="reload()"
       />
     }
+  } @else {
+    <div class="panel-conversation">
+      @if (directConversationId(); as conversationId) {
+        <app-direct-conversation-page [conversationId]="conversationId" />
+      } @else if (courseRoomId(); as courseId) {
+        <app-course-channel-page [courseId]="courseId" [focusMessageId]="courseRoomMessageId()" />
+      }
+    </div>
   }
 </app-chat-panel>

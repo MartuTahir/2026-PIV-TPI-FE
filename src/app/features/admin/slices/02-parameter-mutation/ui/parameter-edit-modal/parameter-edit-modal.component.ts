@@ -43,14 +43,10 @@ interface ReasonFormModel {
   reason: string;
 }
 
-/**
- * The question the panel is asking the admin; `null` when it is not asking anything.
- * `then` is what the admin wanted to do when the discard question came up (open another
- * parameter); without it, discarding just closes the panel.
- */
+/** The question the panel is asking the admin; `null` when it is not asking anything. */
 type PendingDialog =
   | { readonly kind: 'low-xp'; readonly items: readonly LowXpDifficulty[] }
-  | { readonly kind: 'discard'; readonly then?: () => void };
+  | { readonly kind: 'discard' };
 
 /**
  * Edit form for a single global parameter (HU01 CA1/CA2/CA4, Slice 2).
@@ -86,6 +82,7 @@ type PendingDialog =
       [title]="'admin.backoffice.parameters.edit.title' | t"
       [subtitle]="parameter().key"
       [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
+      [dismissable]="!submitting()"
       (closed)="onDismiss()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
@@ -263,6 +260,7 @@ export class ParameterEditModalComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly drawer = viewChild.required(GenericDrawer);
+  private readonly valueEditor = viewChild(ParameterValueEditorComponent);
   private readonly injector = inject(Injector);
 
   // The form state is linked to the parameter: when the container reuses this
@@ -387,34 +385,9 @@ export class ParameterEditModalComponent {
     this.emitConfirmed();
   }
 
-  /**
-   * Lets the parent leave this parameter (open another one, or the history) without losing
-   * work silently: with changes that were not saved it asks first, and `next` only runs if
-   * the admin agrees to discard them.
-   *
-   * @param next What the admin wanted to do.
-   */
-  requestLeave(next: () => void): void {
-    // A change is being sent: nothing can be left until it ends.
-    if (this.submitting()) return;
-    // Another question is already open (the discard one, or the low-XP one), or there are
-    // changes that were not saved. Either way leaving would lose them, so the click becomes
-    // what the admin wants once they agree to discard; it is never ignored without a word.
-    if (this.dialog() !== null || this.hasUnsavedWork()) {
-      this.dialog.set({ kind: 'discard', then: next });
-      return;
-    }
-    next();
-  }
-
-  /** The admin gave up the changes: it runs what they wanted to do, or closes the panel. */
+  /** The admin gave up the changes: the panel closes. */
   discardChanges(): void {
-    const pending = this.dialog();
     this.dialog.set(null);
-    if (pending?.kind === 'discard' && pending.then) {
-      pending.then();
-      return;
-    }
     this.cancelled.emit();
   }
 
@@ -427,38 +400,25 @@ export class ParameterEditModalComponent {
     this.dialog.set(null);
     const flaggedKey = pending?.kind === 'low-xp' ? pending.items[0]?.key : undefined;
     afterNextRender(
-      () =>
-        (
-          this.valueFieldOf(flaggedKey) ??
-          this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')
-        )?.focus(),
+      () => {
+        if (!this.valueEditor()?.focusField(flaggedKey)) {
+          this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+        }
+      },
       { injector: this.injector },
-    );
-  }
-
-  /** The number field of an option, whether it was just added or was already saved. */
-  private valueFieldOf(key: string | undefined): HTMLInputElement | null {
-    if (!key) return null;
-    const root = this.host.nativeElement;
-    const added = this.valueDraft.extraRows().findIndex(row => row.key === key);
-    if (added >= 0) {
-      return (
-        root.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[added] ?? null
-      );
-    }
-    return (
-      Array.from(root.querySelectorAll<HTMLInputElement>('.object-fields-grid input')).find(
-        input => input.id === `field-${key}`,
-      ) ?? null
     );
   }
 
   /**
    * The drawer closes itself on Esc, on its X and on the backdrop. It is opened again at once,
-   * before it is drawn, so the panel decides as with Cancelar: Esc answers the open question as
-   * "go back", and the panel only closes when no question is open and nothing would be lost.
+   * before it is drawn, so the panel decides as with the Cancel button: Esc answers the open
+   * question as "go back", and the panel only closes when no question is open and nothing would
+   * be lost. With the discard question open, X, backdrop and Esc all mean "keep editing"
+   * (the "Seguir editando" button); leaving with unsaved changes takes the explicit
+   * "Salir sin guardar" button.
    */
   protected onDismiss(): void {
+    // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
     this.drawer().open.set(true);
     if (this.dialog()) {
       this.dismissDialog();
