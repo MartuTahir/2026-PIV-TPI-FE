@@ -1,6 +1,8 @@
 import { formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ApiError } from '../../../core/models/problem-details.model';
+
 /**
  * Wire types of the teacher calibration endpoints of llm-service (`/api/llm/courses/{id}/...`).
  * They keep the backend's casing because the case converter would rewrite dimension keys
@@ -252,13 +254,36 @@ export type CalibrationErrorCode = (typeof CALIBRATION_ERROR_CODES)[number];
  * @returns its stable calibration code, or null when the backend sent none
  */
 export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | null {
-  if (!(failure instanceof HttpErrorResponse)) {
-    return null;
-  }
-  const code = (failure.error as { code?: unknown } | null)?.code;
+  const code = failureAnswer(failure)?.body?.['code'];
   return typeof code === 'string' && (CALIBRATION_ERROR_CODES as readonly string[]).includes(code)
     ? (code as CalibrationErrorCode)
     : null;
+}
+
+/**
+ * What the server answered to a failed request. The auth interceptor turns every problem+json
+ * answer into an `ApiError`; anything else still arrives as the raw `HttpErrorResponse`, and a
+ * resource keeps it as the `cause` of its error.
+ *
+ * @param failure a failed request, or a resource error
+ * @returns its status and body, or null when it is not an HTTP failure
+ */
+export function failureAnswer(
+  failure: unknown,
+): { status: number; body: Record<string, unknown> | null } | null {
+  if (failure instanceof HttpErrorResponse) {
+    const body: unknown = failure.error;
+    return {
+      status: failure.status,
+      body: typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null,
+    };
+  }
+  if (failure instanceof ApiError) {
+    const body = failure.problem as unknown as Record<string, unknown>;
+    return { status: typeof body['status'] === 'number' ? body['status'] : 0, body };
+  }
+  const cause = (failure as { cause?: unknown } | null | undefined)?.cause;
+  return cause && cause !== failure ? failureAnswer(cause) : null;
 }
 
 /**
@@ -266,11 +291,7 @@ export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | n
  * @returns whether the server said "not found" (for the active calibration: "none yet")
  */
 export function isNotFound(failure: unknown): boolean {
-  if (failure instanceof HttpErrorResponse) {
-    return failure.status === 404;
-  }
-  const cause = (failure as { cause?: unknown } | null | undefined)?.cause;
-  return cause instanceof HttpErrorResponse && cause.status === 404;
+  return failureAnswer(failure)?.status === 404;
 }
 
 /** Poll every 3 s during the first minute of a run, then every 10 s. */
