@@ -301,6 +301,41 @@ describe('AdminDashboardHomeComponent', () => {
       expect(statTexts()[2]).toContain('Muestra insuficiente');
     });
 
+    it('says which parameter a change was made to', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [AUDIT]: {
+          items: [
+            {
+              eventId: 'p1',
+              eventType: 'PARAMETER_CHANGED',
+              occurredAt: '2026-10-09T10:42:00Z',
+              payload: { paramKey: 'PAR-01' },
+            },
+            {
+              eventId: 'p2',
+              eventType: 'PARAMETER_CONFIRMED',
+              occurredAt: '2026-10-09T10:30:00Z',
+              payload: { resource: 'PAR-13' },
+            },
+            { eventId: 'p3', eventType: 'PARAMETER_CHANGED', occurredAt: '2026-10-09T10:00:00Z' },
+          ],
+          total: 3,
+          nextOffset: null,
+        },
+      });
+
+      const feed = Array.from(host().querySelectorAll('.feed li span'), span =>
+        span.textContent?.trim(),
+      );
+      expect(feed).toEqual([
+        'Cambio de parámetro PAR-01',
+        'Parámetro PAR-13 confirmado',
+        'Cambio de parámetro',
+      ]);
+    });
+
     it('lists the latest changes of the audit by name, and an unnamed one as it came', async () => {
       create('all');
       await settle();
@@ -389,7 +424,20 @@ describe('AdminDashboardHomeComponent', () => {
       expect(text()).not.toContain('Actualizar datos');
     });
 
-    it('reads every block again every minute on its own, until the overview is left', async () => {
+    it('says nothing about when it was updated or how often it reads again', async () => {
+      create('all');
+      await settle();
+
+      expect(text()).not.toContain('Actualizado');
+      expect(text()).not.toMatch(/cada minuto|se reintenta/);
+      expect(host().querySelector('.updated-row')).toBeNull();
+    });
+
+    it('reads every 5 seconds', () => {
+      expect(HOME_REFRESH_MS).toBe(5000);
+    });
+
+    it('reads every block again every 5 seconds on its own, until the overview is left', async () => {
       // Only the interval is faked: settle() still waits on real timeouts.
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
@@ -418,10 +466,9 @@ describe('AdminDashboardHomeComponent', () => {
       try {
         create('all');
         await settle();
-        const readAt = fixture.componentInstance.updatedAt();
         expect(host().querySelector('generic-callout')).toBeNull();
 
-        // WHEN every request of the next minute fails
+        // WHEN every request of the next read fails
         vi.advanceTimersByTime(HOME_REFRESH_MS);
         await settle(Object.fromEntries(Object.keys(HEALTHY).map(path => [path, FAIL])));
 
@@ -432,13 +479,13 @@ describe('AdminDashboardHomeComponent', () => {
         expect(host().querySelectorAll('.feed li').length).toBe(2);
         expect(TestBed.inject(BackofficeStatusService).activeAlertCount()).toBe(3);
         expect(text()).not.toContain('No se pudieron cargar estos datos.');
-        // ...the time of the last good read does not move, and a warning says the data is older
-        expect(fixture.componentInstance.updatedAt()).toBe(readAt);
+        // ...and a warning says the data is older, without a time or a frequency
         const warning = host().querySelector('generic-callout');
         expect(warning?.textContent).toContain('Sin actualizar');
-        expect(warning?.textContent).toContain('Se muestran los de las');
+        expect(warning?.textContent).toContain('Se muestran los últimos que llegaron');
+        expect(warning?.textContent).not.toMatch(/minuto|Actualizado/);
 
-        // WHEN the following minute reads fine again
+        // WHEN the following read works again
         vi.advanceTimersByTime(HOME_REFRESH_MS);
         await settle();
 

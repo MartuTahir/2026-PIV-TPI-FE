@@ -58,18 +58,6 @@ h3 {
   width: 16rem;
 }
 
-.updated-row {
-  display: flex;
-  align-items: center;
-  min-height: 2.375rem;
-}
-
-.updated {
-  font-size: 0.8125rem;
-  color: var(--tpi-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
 .band {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

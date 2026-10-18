@@ -5064,11 +5064,9 @@
           "one": "1 cosa necesita tu atención",
           "many": "{{ count }} cosas necesitan tu atención"
         },
-        "updatedAt": "Actualizado {{ time }}",
         "stale": {
           "title": "Sin actualizar",
-          "body": "No se pudieron volver a leer algunos datos. Se muestran los de las {{ time }} y se reintenta en un minuto.",
-          "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
+          "body": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron."
         },
         "course": {
           "label": "Curso"
@@ -5141,7 +5139,9 @@
         "changes": {
           "title": "Últimos cambios",
           "link": "Ver auditoría",
-          "empty": "Todavía no hay cambios registrados."
+          "empty": "Todavía no hay cambios registrados.",
+          "parameterChanged": "Cambio de parámetro {{ key }}",
+          "parameterConfirmed": "Parámetro {{ key }} confirmado"
         },
         "riskChart": {
           "title": "Riesgo del curso",

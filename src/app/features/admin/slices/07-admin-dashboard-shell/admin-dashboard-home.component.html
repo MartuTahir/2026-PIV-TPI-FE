@@ -14,26 +14,14 @@
           [extraIds]="seenCourseIds()"
           (valueChange)="selectCourse($event)"
         />
-        <!-- Same height as the select box beside it, so the whole row sits on one line. The
-             overview reads itself again every minute, so there is no refresh button. -->
-        <div class="updated-row">
-          @if (updatedAt(); as at) {
-            <span class="updated">
-              {{ 'admin.backoffice.home.updatedAt' | t: { time: (at | date: 'HH:mm') ?? '' } }}
-            </span>
-          }
-        </div>
+        <!-- The overview reads itself again on its own, silently: no refresh button, no message. -->
       </div>
     </header>
 
     <!-- A failed reload keeps the last data on screen; this says it is not the latest. -->
     @if (refreshFailed()) {
       <generic-callout tone="warning" [title]="'admin.backoffice.home.stale.title' | t">
-        @if (updatedAt(); as at) {
-          {{ 'admin.backoffice.home.stale.body' | t: { time: (at | date: 'HH:mm') ?? '' } }}
-        } @else {
-          {{ 'admin.backoffice.home.stale.bodyNoTime' | t }}
-        }
+        {{ 'admin.backoffice.home.stale.body' | t }}
       </generic-callout>
     }
 
