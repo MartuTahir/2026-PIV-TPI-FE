@@ -114,7 +114,7 @@ describe('CohortParticipantsService', () => {
         },
       });
 
-      expect(errorMessage).toContain('identificador de la cohorte');
+      expect(errorMessage).toContain('identificador del curso');
     });
   });
 
@@ -170,7 +170,7 @@ describe('CohortParticipantsService', () => {
         },
       });
 
-      expect(errorMessage).toContain('identificador de la cohorte');
+      expect(errorMessage).toContain('identificador del curso');
     });
   });
 });

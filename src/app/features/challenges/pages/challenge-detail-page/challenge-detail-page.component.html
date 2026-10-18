@@ -147,23 +147,11 @@
             type="datetime-local"
             [label]="'challengeForm.fields.deadline' | t"
             [hint]="'challengeForm.fields.deadlineHint' | t"
-            [required]="true"
             [(value)]="deadline"
             [error]="isArchived() ? '' : deadlineError()"
             [disabled]="fieldsLocked()"
           />
         </div>
-        <div class="field-with-help">
-          <generic-checkbox
-            [label]="'challengeForm.fields.mandatory' | t"
-            [description]="'challengeForm.fields.mandatoryHint' | t"
-            [checked]="mandatory()"
-            (checkedChange)="mandatory.set($event)"
-            [disabled]="fieldsLocked()"
-          />
-          <app-field-help class="field-help-slot" field="mandatory" />
-        </div>
-
         <div class="advanced-toggle-block">
           <generic-checkbox
             [label]="'challengeForm.advancedSettings.switchLabel' | t"

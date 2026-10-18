@@ -31,7 +31,8 @@
   display: none;
 }
 
-.rubric-panel {
+.rubric-panel,
+.execution-panel {
   overflow: auto;
 }
 

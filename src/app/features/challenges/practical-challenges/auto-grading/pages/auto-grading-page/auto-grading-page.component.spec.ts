@@ -35,8 +35,10 @@ describe('AutoGradingPageComponent', () => {
   const memoryMbSignal = signal<number | null>(null);
   const timeoutOptionsSignal = signal<number[]>([]);
   const memoryOptionsSignal = signal<number[]>([]);
+  const yamlInvalidSignal = signal<boolean>(false);
 
   const loadProfilesMock = vi.fn();
+  const applyGradingYamlMock = vi.fn();
   const selectProfileMock = vi.fn();
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
@@ -51,7 +53,9 @@ describe('AutoGradingPageComponent', () => {
     memoryMb: memoryMbSignal,
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
+    yamlInvalid: yamlInvalidSignal,
     loadProfiles: loadProfilesMock,
+    applyGradingYaml: applyGradingYamlMock,
     selectProfile: selectProfileMock,
     setTimeoutSec: setTimeoutSecMock,
     setMemoryMb: setMemoryMbMock,
@@ -68,6 +72,7 @@ describe('AutoGradingPageComponent', () => {
     memoryMbSignal.set(null);
     timeoutOptionsSignal.set([]);
     memoryOptionsSignal.set([]);
+    yamlInvalidSignal.set(false);
 
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],
@@ -81,6 +86,9 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.retry': 'Reintentar',
           'autoGrading.emptyTitle': 'No hay perfiles disponibles',
           'autoGrading.emptyDescription': 'No se encontraron perfiles.',
+          'autoGrading.invalidYamlTitle': 'Archivo YAML inválido',
+          'autoGrading.invalidYamlDescription':
+            'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
         }),
       ],
     });
@@ -254,6 +262,194 @@ describe('AutoGradingPageComponent', () => {
       fixture.destroy();
 
       expect(resetMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('gradingYaml integration', () => {
+    const SAMPLE_INITIAL_YAML = `schemaVersion: 1
+profile: java21-junit
+limits:
+  timeoutSec: 120
+  memoryMb: 1024
+suites:
+  - id: public
+    name: Public tests
+`;
+
+    it('passes gradingYaml input to the store on load', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+
+      expect(applyGradingYamlMock).toHaveBeenCalledWith(SAMPLE_INITIAL_YAML);
+      expect(loadProfilesMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits patched gradingYaml on profile change while preserving other YAML contents', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      selectProfileMock.mockImplementation((id: string) => {
+        selectedProfileIdSignal.set(id);
+      });
+
+      component.onProfileChange('python3-pytest');
+
+      expect(selectProfileMock).toHaveBeenCalledWith('python3-pytest');
+      expect(emitted.length).toBe(1);
+      expect(emitted[0]).toContain('profile: python3-pytest');
+      expect(emitted[0]).toContain('suites:');
+      expect(emitted[0]).toContain('id: public');
+    });
+
+    it('emits patched gradingYaml on timeout change', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      setTimeoutSecMock.mockImplementation((sec: number) => {
+        timeoutSecSignal.set(sec);
+      });
+
+      component.onTimeoutChange(60);
+
+      expect(setTimeoutSecMock).toHaveBeenCalledWith(60);
+      expect(emitted.length).toBe(1);
+      expect(emitted[0]).toContain('timeoutSec: 60');
+      expect(emitted[0]).toContain('suites:');
+    });
+
+    it('emits patched gradingYaml on memory change', () => {
+      fixture.componentRef.setInput('gradingYaml', SAMPLE_INITIAL_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      setMemoryMbMock.mockImplementation((mb: number) => {
+        memoryMbSignal.set(mb);
+      });
+
+      component.onMemoryChange(512);
+
+      expect(setMemoryMbMock).toHaveBeenCalledWith(512);
+      expect(emitted.length).toBe(1);
+      expect(emitted[0]).toContain('memoryMb: 512');
+      expect(emitted[0]).toContain('suites:');
+    });
+
+    it('renders generic-callout tone danger instead of the form when store reports yamlInvalid', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      yamlInvalidSignal.set(true);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const callout = host.querySelector('generic-callout[tone="danger"]');
+      expect(callout).not.toBeNull();
+      expect(callout?.textContent).toContain('Archivo YAML inválido');
+      expect(callout?.textContent).toContain(
+        'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
+      );
+      expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    });
+
+    it('reverts store on timeout change, skips emitting, and shows danger callout when gradingYaml is invalid', () => {
+      const INVALID_YAML = ': [invalid yaml';
+      fixture.componentRef.setInput('gradingYaml', INVALID_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      component.onTimeoutChange(60);
+      fixture.detectChanges();
+
+      expect(setTimeoutSecMock).toHaveBeenCalledWith(60);
+      // Reverted back to 120
+      expect(setTimeoutSecMock).toHaveBeenCalledWith(120);
+      expect(emitted.length).toBe(0);
+
+      const host = fixture.nativeElement as HTMLElement;
+      const callout = host.querySelector('generic-callout[tone="danger"]');
+      expect(callout).not.toBeNull();
+      expect(callout?.textContent).toContain('Archivo YAML inválido');
+      expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    });
+
+    it('reverts store on profile change, skips emitting, and shows danger callout when gradingYaml is invalid', () => {
+      const INVALID_YAML = '- list item 1\n- list item 2';
+      fixture.componentRef.setInput('gradingYaml', INVALID_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      component.onProfileChange('python3-pytest');
+      fixture.detectChanges();
+
+      expect(selectProfileMock).toHaveBeenCalledWith('python3-pytest');
+      expect(selectProfileMock).toHaveBeenCalledWith('java21-junit');
+      expect(emitted.length).toBe(0);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+      expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    });
+
+    it('reverts store on memory change, skips emitting, and shows danger callout when gradingYaml is invalid', () => {
+      const INVALID_YAML = ': [invalid yaml';
+      fixture.componentRef.setInput('gradingYaml', INVALID_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      fixture.detectChanges();
+
+      const emitted: string[] = [];
+      component.gradingYamlChange.subscribe(val => emitted.push(val));
+
+      component.onMemoryChange(512);
+      fixture.detectChanges();
+
+      expect(setMemoryMbMock).toHaveBeenCalledWith(512);
+      expect(setMemoryMbMock).toHaveBeenCalledWith(1024);
+      expect(emitted.length).toBe(0);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+      expect(host.querySelector('app-execution-limits-form')).toBeNull();
     });
   });
 });

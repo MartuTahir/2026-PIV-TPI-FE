@@ -37,8 +37,10 @@ import type {
   NewActivity,
   NodeType,
   PrerequisiteMode,
+  RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { combinedRuleOf, describeRuleTree } from '../../domain/rule-tree';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -46,6 +48,7 @@ import {
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   editedNodeFromEditor,
@@ -277,6 +280,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
           [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
           [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
+          [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
           (retryMaterials)="store.loadMaterials()"
@@ -307,6 +311,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           [candidates]="nodeCandidates(nodeId)"
           [selected]="savedPrerequisitesOf(nodeId)"
           [mode]="savedModeOf(nodeId)"
+          [rule]="savedRuleOf(nodeId)"
           (cancelled)="closeRules()"
           (completed)="onRulesSave(nodeId, $event)"
         />
@@ -484,7 +489,8 @@ export class RoadmapSectionNodesComponent {
   readonly openResource = output<string>();
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
-  readonly materialsOf = (sectionId: string) => this.store.materialChoicesOf(sectionId);
+  readonly materialsOf = (sectionId: string): MaterialChoices =>
+    this.store.materialChoicesOf(sectionId);
 
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
   readonly removeResource = output<string>();
@@ -727,8 +733,25 @@ export class RoadmapSectionNodesComponent {
         }),
       );
     }
-    const rule = describeRule(this.prerequisiteNamesOf(node.id), prerequisiteModeOf(node));
-    parts.push(this.i18n.t(rule.key, rule.params));
+    const combined = combinedRuleOf(node);
+    if (combined) {
+      const names = new Map(
+        this.store
+          .sections()
+          .flatMap(s => s.activities)
+          .map(a => [a.id, a.name]),
+      );
+      parts.push(
+        describeRuleTree(
+          combined,
+          id => names.get(id) ?? id,
+          (key, params) => this.i18n.t(key, params),
+        ),
+      );
+    } else {
+      const rule = describeRule(this.prerequisiteNamesOf(node.id), prerequisiteModeOf(node));
+      parts.push(this.i18n.t(rule.key, rule.params));
+    }
     parts.push(
       this.i18n.t(
         node.available === false ? 'courseBuilder.unavailable' : 'courseBuilder.available',
@@ -947,7 +970,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Saves the rules of a node; on error the editor stays open with the choice. */
   onRulesSave(nodeId: string, choice: RulesChoice): void {
-    this.store.updateRules(nodeId, choice.mode, choice.prerequisiteIds, () => this.closeRules());
+    this.store.saveRules(nodeId, choice, () => this.closeRules());
   }
 
   /** Name of a node of the roadmap, for the title of its rules. */
@@ -967,6 +990,15 @@ export class RoadmapSectionNodesComponent {
 
   savedPrerequisitesOf(nodeId: string): string[] {
     return prerequisitesOf(this.store.connections(), nodeId);
+  }
+
+  /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
+  savedRuleOf(nodeId: string): RuleGroup | undefined {
+    const node = this.store
+      .sections()
+      .flatMap(section => section.activities)
+      .find(candidate => candidate.id === nodeId);
+    return node ? combinedRuleOf(node) : undefined;
   }
 
   savedModeOf(nodeId: string): PrerequisiteMode {

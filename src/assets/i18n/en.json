@@ -1,4 +1,62 @@
 {
+  "errors": {
+    "unexpected": "Something went wrong. Please try again in a moment.",
+    "byType": {
+      "invalid-code": "The code is incorrect or expired.",
+      "invalid-link": "The link is invalid or has expired.",
+      "not-authenticated": "Your session expired. Sign in again.",
+      "invalid-credentials": "Incorrect email or password.",
+      "session-closed": "Your session was closed. Sign in again.",
+      "session-superseded": "You signed in on another device, so we closed this session.",
+      "pending-account": "Your account is still pending approval.",
+      "password-change-required": "You must change your password before continuing.",
+      "onboarding-pending": "Complete your profile before continuing.",
+      "email-not-whitelisted": "Your email is not enabled. Contact an administrator.",
+      "access-denied": "You do not have permission to perform this action.",
+      "invalid-audience": "You do not have access to this section.",
+      "route-not-found": "We could not find what you were looking for.",
+      "duplicate-email": "An account with that email already exists.",
+      "already-registered": "That email is already registered.",
+      "already-registered-other-role": "That email is already registered with another role. If you want it to have another role, you can manage it from the user administration panel.",
+      "last-admin": "At least one administrator must remain.",
+      "invalid-transition": "That change is not allowed in the current state.",
+      "too-many-attempts": "Too many attempts. Wait a moment and try again.",
+      "duplicate-roster-entry": "That email is already in the course roster.",
+      "duplicate-legajo": "An account with that student ID already exists. Check the number you entered.",
+      "invalid-invitation": "The invitation is invalid or has expired. Request a new link.",
+      "invitation-locked": "You ran out of attempts. Request a new invitation to try again.",
+      "course-unavailable": "The courses service is not available. Wait a moment and try again: no attempt is consumed.",
+      "edit-conflict": "Another change modified the challenge. Reload the page and try again.",
+      "validation-failed": "Check the data you entered.",
+      "invalid-state-transition": "That state change is not allowed.",
+      "incomplete-challenge": "The challenge does not have its content confirmed yet.",
+      "challenge-not-found": "We could not find the challenge.",
+      "challenge-unavailable": "The challenge is not available to take.",
+      "challenge-version-unavailable": "The challenge does not have an available version.",
+      "course-not-assigned": "The challenge is not assigned to this course.",
+      "student-not-eligible": "You do not meet the requirements to take this challenge yet.",
+      "practical-content-not-ready": "The challenge content is not confirmed yet.",
+      "theoretical-content-not-ready": "The challenge content is not confirmed yet.",
+      "resource-not-found": "We could not find what you were looking for.",
+      "attempt-not-found": "We could not find the attempt.",
+      "attempt-already-closed": "The attempt is already closed.",
+      "attempt-result-conflict": "The attempt already has a recorded result.",
+      "attempt-ownership-forbidden": "That attempt does not belong to you.",
+      "attempts-exhausted": "You have no attempts left for this challenge.",
+      "attempt-cooldown-active": "You cannot open another attempt yet. Wait a few minutes.",
+      "attempt-type-not-allowed": "This challenge does not allow that type of attempt.",
+      "active-attempt-exists": "You already have an attempt pending correction for this challenge.",
+      "service-unavailable": "The service is not available right now. Try again in a few minutes.",
+      "provider-not-supported": "That provider is not supported.",
+      "invalid-link-state": "The link expired. Start again.",
+      "link-user-mismatch": "The linked account does not match your user.",
+      "github-email-mismatch": "Your GitHub email does not match your account email. Change your GitHub email and try again.",
+      "provider-already-linked": "You already have an account from that provider linked to this account.",
+      "provider-account-taken": "That provider is already used by another account.",
+      "provider-not-linked": "You do not have an account linked with that provider.",
+      "provider-unavailable": "The provider is not responding. Try again later."
+    }
+  },
   "core": {
     "helpHint": {
       "trigger": "Help: {{ topic }}",
@@ -132,16 +190,14 @@
       "difficulty": "Difficulty",
       "retries": "Allowed retries",
       "threshold": "Passing score (0 to {{ maximum }})",
-      "mandatory": "Required challenge",
-      "mandatoryHint": "Students must complete it to advance. It also sets the standard coins.",
       "deadline": "Submission deadline",
       "deadlineDate": "Deadline date",
       "deadlineTime": "Deadline time",
       "noDate": "No date",
       "noTime": "No time",
       "deadlineTimeHint": "Optional · defaults to 23:59",
-      "deadlineHint": "Required: the latest date and time to complete the challenge.",
-      "deadlineDateHint": "Required: the last day to complete the challenge.",
+      "deadlineHint": "Optional: the latest date and time to complete the challenge. Without it the attempt never expires; in practical challenges the workspace closes after 7 days.",
+      "deadlineDateHint": "Optional: the last day to complete the challenge.",
       "opensDate": "Opening date",
       "opensDateHint": "Optional: nobody can start the challenge before then.",
       "opensTime": "Opening time",
@@ -150,7 +206,6 @@
       "opensAtHint": "Optional: before this date students cannot start the challenge. Empty, it opens when published."
     },
     "validation": {
-      "deadlineRequired": "Enter the challenge's submission deadline.",
       "deadlinePast": "Choose a deadline later than now.",
       "opensAfterDeadline": "The opening must be before the deadline.",
       "titleRequired": "Enter a challenge title.",
@@ -187,8 +242,8 @@
       "publish": "An error occurred while publishing the challenge."
     },
     "saveSuccess": "Changes saved successfully.",
-    "saveBlocked": "To save, set the deadline and fix the highlighted fields.",
-    "createBlocked": "To create the challenge, fill in the title and the deadline and fix the highlighted fields.",
+    "saveBlocked": "To save, fix the highlighted fields.",
+    "createBlocked": "To create the challenge, fill in the title and fix the highlighted fields.",
     "saveBlockedSettings": "To save, fix the highlighted fields in the advanced settings.",
     "createBlockedSettings": "To create the challenge, fix the highlighted fields in the advanced settings.",
     "unsavedLeave": {
@@ -1513,7 +1568,6 @@
     "retries": "What it does: how many more times a student may try after the first attempt (total attempts = 1 + retries). When: 0 for a single chance. Watch out: with 0 there is no wait or penalty to set; Backoffice sets the ceiling.",
     "approvalThreshold": "What it does: minimum score to pass, within the scale you set under Grading. Watch out: by default it has to be exceeded: with a threshold of 70, a 70 fails unless you tick \"Inclusive threshold\".",
     "difficulty": "What it does: labels the difficulty and sets the base experience a student gets on approval. Watch out: changing it changes the challenge base XP.",
-    "mandatory": "What it does: tells whether students must complete it to advance. Watch out: it also sets the standard coins, higher when mandatory.",
     "timeLimitMinutes": "What it does: limits how long each attempt may last once opened (1 to 10080 min, up to 7 days). When: timed tests. Empty = no limit. Watch out: a short time cuts the student off mid-way and the action below applies.",
     "onTimeLimit": "What it does: decides what happens when time runs out: Submit (what exists is sent), Close (the attempt is closed as expired) or Mark as late (stays open, flagged). When: only with a time limit. Watch out: Close prevents continuing; Mark as late does not cut the student off.",
     "cooldownMinutes": "What it does: minimum time a student waits between one attempt and the next (0 to 10080 min). When: so they review before retrying. Watch out: a high value holds back whoever wants to retry; it does not apply without retries.",
@@ -1553,8 +1607,7 @@
       "latePenaltyPercent": "1 to 100",
       "maxScore": "100",
       "retryPenaltyPercent": "0 (no penalty)",
-      "coinsMandatory": "Standard for a mandatory challenge",
-      "coinsOptional": "Standard for an optional challenge",
+      "coinsStandard": "Engine standard",
       "xpMultiplier": "Standard (PAR-01)",
       "maxItemsPerAttempt": "No limit"
     },
@@ -1686,7 +1739,7 @@
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "generic": "Something went wrong while creating the badge. Try again in a few seconds."
       },
-      "bar": "BADGE CATALOG",
+      "bar": "Badge catalog",
       "total": "{{ n }} in total",
       "back": "◀ Back to the course",
       "newTitle": "New badge",
@@ -3452,6 +3505,7 @@
       "saveAndResend": "Save and resend",
       "genericSendError": "Could not send message.",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
+      "statusPendingReview": "Under moderation review",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
@@ -3615,6 +3669,13 @@
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
+    },
+    "mentions": {
+      "listLabel": "People to mention",
+      "count": "{{ count }} people to mention. Use the arrow keys to choose and Enter to confirm.",
+      "mentionOf": "Mention of {{ name }}",
+      "highlighted": "Message you were mentioned in",
+      "backToLatest": "See the latest messages"
     },
     "presence": {
       "online": "Online",
@@ -4680,7 +4741,29 @@
         "userRole": "Change role"
       },
       "parameters": {
-        "export": "Export"
+        "export": "Export",
+        "edit": {
+          "title": "Edit parameter",
+          "close": "Close editing"
+        },
+        "history": {
+          "title": "History of {{ key }}",
+          "close": "Close history",
+          "versionsOne": "1 version",
+          "versionsOther": "{{ count }} versions",
+          "loading": "Loading version history...",
+          "errorTitle": "Error",
+          "retry": "Retry",
+          "emptyTitle": "No history",
+          "emptyBody": "No additional changes are recorded for {{ key }}.",
+          "loadError": "The parameter history could not be loaded."
+        },
+        "catalog": {
+          "loading": "Loading parameters catalog...",
+          "errorTitle": "Error loading parameters",
+          "caption": "Global parameters catalog",
+          "retry": "Retry"
+        }
       },
       "home": {
         "title": "Overview",
@@ -5225,6 +5308,22 @@
           "field": "Field",
           "value": "Value"
         }
+      }
+    },
+    "teacherPanel": {
+      "notice": {
+        "open": "Send reminder",
+        "title": "Pedagogical reminder",
+        "reason": "Reason",
+        "reasonPlaceholder": "Briefly explain why you are writing to the student",
+        "reasonRequired": "The reason is mandatory.",
+        "reasonTooLong": "The reason cannot exceed {{ max }} characters.",
+        "send": "Send",
+        "sending": "Sending…",
+        "sent": "Reminder sent.",
+        "failed": "Could not send the reminder.",
+        "close": "Close reminder",
+        "cancel": "Cancel"
       }
     }
   },
@@ -9976,6 +10075,26 @@
     "close": "Close",
     "reviewTitle": "Check before saving",
     "reviewRule": "Rule",
+    "combinedHint": "This node has combined rules (with groups): edit them from the node rules editor.",
+    "unsupportedTitle": "This rule has more levels of groups",
+    "unsupportedBody": "The editor only builds one level of groups for now. The saved rule is shown, but it cannot be changed from here.",
+    "group": {
+      "add": "Add group",
+      "hint": "A group combines several nodes with its own «all / any», for example A and (B or C).",
+      "title": "Group {{ n }}",
+      "remove": "Remove group {{ n }}",
+      "members": "Nodes of group {{ n }}",
+      "modeQuestion": "How are the nodes of group {{ n }} combined?",
+      "rootModeQuestion": "How are the ticked nodes and the groups combined?",
+      "rootAll": "All: the ticked nodes and every group",
+      "rootAny": "Any: one of the ticked nodes or one of the groups",
+      "added": "Group {{ n }} added. Tick its nodes.",
+      "removed": "Group {{ n }} removed.",
+      "errorsTitle": "Some groups are incomplete",
+      "empty": "Group {{ n }} is empty: tick at least one node or remove it.",
+      "and": "and",
+      "or": "or"
+    },
     "node": {
       "titleFor": "🔗 Rules of «{{ name }}»",
       "subtitle": "Which nodes of this unit the student has to complete before entering this one.",
@@ -9986,7 +10105,8 @@
       "open": "Open on entering the unit",
       "requiresOne": "Requires: {{ name }}",
       "requiresAll": "Requires: {{ names }} (all)",
-      "requiresAny": "Requires: {{ names }} (any)"
+      "requiresAny": "Requires: {{ names }} (any)",
+      "requiresTree": "Requires: {{ rule }}"
     },
     "unit": {
       "titleFor": "🔒 Rules of the unit «{{ name }}»",
@@ -10878,6 +10998,11 @@
   },
   "autoGrading": {
     "title": "Execution and limits",
+    "tab": "Execution and limits",
+    "missingFileTitle": "Configuration not available",
+    "missingFileDescription": "The tests/grading.yml file was not found in the draft.",
+    "invalidYamlTitle": "Invalid YAML file",
+    "invalidYamlDescription": "The tests/grading.yml file contains errors or is not a valid mapping.",
     "loading": "Loading profiles...",
     "errorTitle": "Error loading profiles",
     "errorDescription": "Could not connect to the service.",

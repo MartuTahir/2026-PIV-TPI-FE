@@ -464,7 +464,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     });
 
     it('says so instead of spinning forever, and offers no form', () => {
-      expect(text()).toContain('No pudimos cargar la cohorte');
+      expect(text()).toContain('No pudimos cargar el curso');
       expect(host().querySelector('generic-skeleton')).toBeNull();
       expect(host().querySelector('app-offer-form')).toBeNull();
     });

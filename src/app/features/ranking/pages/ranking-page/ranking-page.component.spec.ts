@@ -219,10 +219,8 @@ describe('RankingPageComponent', () => {
     expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Estado']);
     expect(el.textContent).toContain('Te faltan 200 XP para el puesto 1');
     // The own-position card explains how the promotion is calculated, behind a disclosure.
-    const help = el.querySelector('details.how-promo');
-    expect(help?.querySelector('summary')?.textContent?.trim()).toBe(
-      '¿Cómo se calcula la promoción?',
-    );
+    const help = el.querySelector('generic-disclosure.how-promo details');
+    expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
     expect(help?.textContent).toContain('No haber perdido ninguna vida');
     expect(help?.querySelectorAll('li').length).toBe(3);
     // No stray status icon (the "?") beside the card: the tone already tells the zone.
@@ -328,11 +326,9 @@ describe('RankingPageComponent', () => {
 
   it('explains promotion and the tiebreak order to staff too, in the help disclosure', () => {
     const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 30 });
-    const help = el.querySelector('details.how-promo');
+    const help = el.querySelector('generic-disclosure.how-promo details');
 
-    expect(help?.querySelector('summary')?.textContent?.trim()).toBe(
-      '¿Cómo se calcula la promoción?',
-    );
+    expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
     expect(help?.textContent).toContain('más insignias, menos vidas perdidas y más ejercicios');
     // The old notes below the table repeated the help: they are gone.
     expect(el.querySelector('p.foot')).toBeNull();
@@ -364,7 +360,10 @@ describe('RankingPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
-        { provide: RankingDataPort, useValue: { getRanking: () => ranking } },
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StaffRankingView> => ranking },
+        },
       ],
     });
     const fixture = TestBed.createComponent(RankingPageComponent);
