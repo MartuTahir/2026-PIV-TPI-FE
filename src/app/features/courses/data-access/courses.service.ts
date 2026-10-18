@@ -34,6 +34,7 @@ import {
   CreateCourseCohortRequest,
   MembershipRole,
   MyCohortSummary,
+  SetInvitationCodeRequest,
 } from './course-cohort.models';
 import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
 import {
@@ -122,6 +123,14 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, Record<string, never>>(
       `/course/course-cohorts/${cohortId}/invitation-code`,
       {},
+    );
+  }
+
+  /** Replaces the invitation code with a custom one chosen by the professor or manager. */
+  setInvitationCode(cohortId: string, invitationCode: string): Observable<CourseCohortResponse> {
+    return this.httpService.put<CourseCohortResponse, SetInvitationCodeRequest>(
+      `/course/course-cohorts/${cohortId}/invitation-code`,
+      { invitationCode },
     );
   }
 

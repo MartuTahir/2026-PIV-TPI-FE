@@ -6646,6 +6646,7 @@
       "readOnlyBody": "Tenés acceso de solo lectura en este curso: podés consultar su información, pero no modificarla.",
       "loadError": "No se pudo cargar la información del curso.",
       "regenerateError": "No se pudo regenerar el código de invitación.",
+      "setCodeError": "No se pudo guardar el código de invitación.",
       "professorsLoadError": "No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.",
       "assignErrors": {
         "conflict": "El usuario ya está asignado como profesor de este curso.",
@@ -6680,7 +6681,21 @@
       "copyAria": "Copiar código de invitación {{ code }}",
       "regenerateAria": "Regenerar código de invitación",
       "regenerating": "Regenerando...",
-      "regenerate": "Regenerar"
+      "regenerate": "Regenerar",
+      "customize": "Personalizar",
+      "customizeAria": "Personalizar código de invitación",
+      "codeModalTitle": "Personalizar código de invitación",
+      "codeModalSubtitle": "Elegí el código que van a usar tus alumnos. El código anterior deja de funcionar.",
+      "codeLabel": "Código de invitación",
+      "codePlaceholder": "Ej.: PIV-2026",
+      "codeHint": "Entre 1 y {{ max }} caracteres: letras, números, - y _. Se guarda en mayúsculas.",
+      "codeRequired": "Ingresá un código.",
+      "codeTooLong": "Usá como máximo {{ max }} caracteres.",
+      "codeNoSpaces": "El código no puede tener espacios.",
+      "codeInvalidChars": "Caracter no permitido: {{ char }}. Usá solo letras, números, - y _.",
+      "codeUnchanged": "Es el código actual: escribí uno distinto para guardar.",
+      "codeSaveErrorTitle": "No se pudo guardar el código",
+      "save": "Guardar"
     },
     "nav": {
       "aria": "Navegación del curso",

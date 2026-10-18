@@ -6,7 +6,7 @@ import { I18nPort } from '../../../core/i18n';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CohortRole, MembershipRole } from './course-cohort.models';
+import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
 
@@ -41,6 +41,12 @@ export class CohortContextFacade {
 
   /** Error message if the last code regeneration request failed. */
   readonly regenerateCodeError = signal<string>('');
+
+  /** Whether a custom invitation code is being saved. */
+  readonly isSavingCode = signal<boolean>(false);
+
+  /** Error message if the last custom invitation code request failed. */
+  readonly saveCodeError = signal<string>('');
 
   /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
@@ -211,6 +217,8 @@ export class CohortContextFacade {
     this.membership.set(null);
     this.error.set(null);
     this.isLoading.set(false);
+    this.isSavingCode.set(false);
+    this.saveCodeError.set('');
   }
 
   /**
@@ -219,7 +227,7 @@ export class CohortContextFacade {
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
-    if (!cohortId || !this.canWrite() || this.isRegeneratingCode()) {
+    if (!cohortId || !this.canWrite() || this.isRegeneratingCode() || this.isSavingCode()) {
       return;
     }
 
@@ -229,26 +237,9 @@ export class CohortContextFacade {
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(
-        tap(updated => {
-          // CourseCohortResponse carries no professorRole/courseBaseName: merge the
-          // new fields over the already loaded detail instead of replacing it
-          // outright, so the header does not lose those fields.
-          this.cohort.update(current => (current ? { ...current, ...updated } : current));
-          if (updated.invitationCode) {
-            try {
-              const facade = this.injector.get(CohortFacade, null, { optional: true });
-              facade?.updateInvitationCode(cohortId, updated.invitationCode);
-            } catch {
-              // Ignore in isolated test environments where CohortFacade is not provided
-            }
-          }
-        }),
+        tap(updated => this.applyInvitationCode(cohortId, updated)),
         catchError((err: unknown) => {
-          let message = this.i18n.t('courses.layout.regenerateError');
-          if (err instanceof ApiError) {
-            message = err.problem.detail ?? message;
-          }
-          this.regenerateCodeError.set(message);
+          this.regenerateCodeError.set(this.errorMessage(err, 'courses.layout.regenerateError'));
           return of(null);
         }),
         finalize(() => {
@@ -256,5 +247,70 @@ export class CohortContextFacade {
         }),
       )
       .subscribe();
+  }
+
+  /**
+   * Replaces the invitation code of the active cohort with one typed by the
+   * professor or manager. The backend trims and upper-cases it; the previous
+   * code stops working. `onSaved` runs only when the backend accepts it.
+   */
+  setInvitationCode(code: string, onSaved?: () => void): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId || !this.canWrite() || this.isSavingCode() || this.isRegeneratingCode()) {
+      return;
+    }
+
+    this.isSavingCode.set(true);
+    this.saveCodeError.set('');
+
+    this.coursesService
+      .setInvitationCode(cohortId, code)
+      .pipe(
+        tap(updated => {
+          this.applyInvitationCode(cohortId, updated);
+          // The callback belongs to the cohort the request was sent for.
+          if (this.cohort()?.id === cohortId) {
+            onSaved?.();
+          }
+        }),
+        catchError((err: unknown) => {
+          if (this.cohort()?.id === cohortId) {
+            this.saveCodeError.set(this.errorMessage(err, 'courses.layout.setCodeError'));
+          }
+          return of(null);
+        }),
+        finalize(() => {
+          this.isSavingCode.set(false);
+        }),
+      )
+      .subscribe();
+  }
+
+  /** Clears the error left by a previous custom code attempt. */
+  clearSaveCodeError(): void {
+    this.saveCodeError.set('');
+  }
+
+  private applyInvitationCode(cohortId: string, updated: CourseCohortResponse): void {
+    // CourseCohortResponse carries no professorRole/courseBaseName: merge the
+    // new fields over the already loaded detail instead of replacing it
+    // outright, so the header does not lose those fields. Skip it if the user
+    // moved to another cohort while the request was in flight.
+    this.cohort.update(current =>
+      current?.id === cohortId ? { ...current, ...updated } : current,
+    );
+    if (updated.invitationCode) {
+      try {
+        const facade = this.injector.get(CohortFacade, null, { optional: true });
+        facade?.updateInvitationCode(cohortId, updated.invitationCode);
+      } catch {
+        // Ignore in isolated test environments where CohortFacade is not provided
+      }
+    }
+  }
+
+  private errorMessage(err: unknown, fallbackKey: string): string {
+    const fallback = this.i18n.t(fallbackKey);
+    return err instanceof ApiError ? (err.problem.detail ?? fallback) : fallback;
   }
 }
