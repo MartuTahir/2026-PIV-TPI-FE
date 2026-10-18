@@ -121,6 +121,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         active: null,
         assignments: [],
         challenges: new Map(),
+        imports: new Map(),
       });
     }
     return courses.get(id);
@@ -812,6 +813,129 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   app.get(
     '/api/llm/courses/:courseId/challenge-calibration-assignments',
     route((req, res, state) => send(res, 200, { items: state.assignments })),
+  );
+  // Attempts waiting for a calibration: two until the course activates one.
+  app.get(
+    '/api/llm/courses/:courseId/pending-evaluations',
+    route((req, res, state) => {
+      if (state.active) return send(res, 200, { items: [] });
+      const queuedAt = minutesAgo => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+      return send(res, 200, {
+        items: [
+          {
+            id: 'pending-1',
+            attempt_id: 'attempt-7f3a91c2',
+            state: 'WAITING_CALIBRATION',
+            reason: 'NO_ACTIVE_CALIBRATION',
+            queued_at: queuedAt(95),
+          },
+          {
+            id: 'pending-2',
+            attempt_id: 'attempt-b21d0e44',
+            state: 'WAITING_CALIBRATION',
+            reason: 'NO_ACTIVE_CALIBRATION',
+            queued_at: queuedAt(8),
+          },
+        ],
+      });
+    }),
+  );
+
+  // ---- Golden Set import in batches (the service's own row rules) ----------------------------
+
+  const importRowValid = row =>
+    Array.isArray(row?.transcript) &&
+    row.transcript.length > 0 &&
+    row.transcript.every(
+      message =>
+        (message?.role === 'STUDENT' || message?.role === 'TUTOR') &&
+        typeof message.content === 'string' &&
+        message.content.trim() !== '',
+    ) &&
+    typeof row.challengeContext?.statement === 'string' &&
+    row.challengeContext.statement.trim() !== '' &&
+    typeof row.author === 'string' &&
+    row.author.trim() !== '' &&
+    validScores(row.reference_scores);
+
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const { golden_set_version_id: versionId, format, rows } = req.body ?? {};
+      if (format !== 'CSV' && format !== 'JSON')
+        return problem(res, 400, 'validation_error', 'Formato de importación inválido');
+      if (!Array.isArray(rows) || rows.length === 0)
+        return problem(res, 400, 'validation_error', 'El lote debe tener filas');
+      if (findSet(state, versionId)?.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'El Golden Set no es un borrador del curso');
+      const batch = { id: randomUUID(), versionId, format, rows, state: 'PENDING' };
+      state.imports.set(batch.id, batch);
+      const body = {
+        id: batch.id,
+        golden_set_version_id: versionId,
+        format,
+        state: batch.state,
+        rows: rows.length,
+      };
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/validate',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      if (!batch || batch.state === 'COMMITTED')
+        return problem(res, 409, 'conflict', 'El lote no puede validarse');
+      batch.state = batch.rows.every(importRowValid) ? 'READY' : 'FAILED';
+      return send(res, 200, { id: batch.id, state: batch.state, rows: 0 });
+    }),
+  );
+  app.patch(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/rows/:rowNumber',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      const index = Number(req.params.rowNumber) - 1;
+      if (!batch || batch.state === 'COMMITTED' || !batch.rows[index])
+        return problem(res, 409, 'conflict', 'La fila no puede modificarse');
+      batch.rows[index] = req.body;
+      batch.state = 'PENDING';
+      return send(res, 204);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/commit',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      const version = batch && findSet(state, batch.versionId);
+      if (batch?.state !== 'READY' || version?.state !== 'DRAFT')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El lote debe estar READY y todas sus filas deben ser válidas',
+        );
+      if (version.cases.length + batch.rows.length > 5)
+        return problem(res, 409, 'conflict', 'Un Golden Set admite como máximo cinco casos');
+      for (const row of batch.rows) {
+        version.cases.push({
+          id: randomUUID(),
+          order: version.cases.length,
+          transcript: row.transcript,
+          reference_scores: row.reference_scores,
+          challengeContext: row.challengeContext,
+          metadata: {},
+          author: row.author,
+          review_state: 'DRAFT',
+          score_justifications: row.score_justifications ?? {},
+        });
+      }
+      batch.state = 'COMMITTED';
+      return send(res, 201);
+    }),
   );
 
   // ---- A challenge's own calibration ------------------------------------------------------

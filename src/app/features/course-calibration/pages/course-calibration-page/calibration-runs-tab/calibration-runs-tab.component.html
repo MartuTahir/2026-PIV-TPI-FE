@@ -118,14 +118,24 @@
 >
   <div class="groups-head">
     <h3 id="calibration-groups-title">{{ 'courses.calibration.groups.heading' | t }}</h3>
-    <a
-      genericButton
-      variant="ghost"
-      size="sm"
-      [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'history']"
-    >
-      {{ 'courses.calibration.history.link' | t }}
-    </a>
+    <div class="head-links">
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'history']"
+      >
+        {{ 'courses.calibration.history.link' | t }}
+      </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'assignments']"
+      >
+        {{ 'courses.calibration.assignments.link' | t }}
+      </a>
+    </div>
   </div>
   <p class="muted">{{ 'courses.calibration.groups.intro' | t }}</p>
 
