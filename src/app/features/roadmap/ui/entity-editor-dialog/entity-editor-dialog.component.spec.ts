@@ -597,3 +597,44 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
     expect(component.canSave()).toBe(true);
   });
 });
+describe('EntityEditorDialogComponent — name length the backend accepts', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function open(kind: 'section' | 'node', title: string): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', kind);
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', title);
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('warns about a 2-letter node name and does not offer saving it', async () => {
+    await open('node', 'Ci');
+
+    expect(component.titleError()).toBe('El nombre tiene que tener entre 3 y 80 caracteres.');
+    expect(component.canSave()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El nombre tiene que tener entre 3 y 80 caracteres.',
+    );
+  });
+
+  it('accepts a 3-letter name and rejects one longer than 80, also for a unit', async () => {
+    await open('section', 'C++');
+    expect(component.titleError()).toBe('');
+    expect(component.canSave()).toBe(true);
+
+    component.title.set('x'.repeat(81));
+    expect(component.canSave()).toBe(false);
+  });
+});

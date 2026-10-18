@@ -53,6 +53,10 @@ const ICON_KEYS: readonly IconKey[] = [
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
 
+/** Length a unit or node name must have, as the backend validates it (`GraphValidation`). */
+const NAME_MIN_LENGTH = 3;
+const NAME_MAX_LENGTH = 80;
+
 /** Biomes a section can be set to, in the editor's order (T-41.2). */
 const BIOME_VALUES: readonly Biome[] = [
   'meadow',
@@ -285,8 +289,22 @@ export class EntityEditorDialogComponent {
    * callout already says why (no challenges of that type, or the catalog did not load).
    */
   readonly canSave = computed(() => {
-    if (!this.title().trim()) return false;
+    if (!this.title().trim() || this.titleError()) return false;
     return this.kind() !== 'node' || !this.isChallengeType() || !!this.challengeId();
+  });
+
+  /**
+   * The backend accepts unit and node names of 3 to 80 characters (`GraphValidation`); the field
+   * says so before saving instead of letting the request fail with a 400. Empty is not flagged
+   * here: saving is just not offered yet.
+   */
+  readonly titleError = computed(() => {
+    const kind = this.kind();
+    const length = this.title().trim().length;
+    if ((kind !== 'section' && kind !== 'node') || length === 0) return '';
+    return length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH
+      ? this.i18n.t('entityEditor.titleLength', { min: NAME_MIN_LENGTH, max: NAME_MAX_LENGTH })
+      : '';
   });
 
   /**

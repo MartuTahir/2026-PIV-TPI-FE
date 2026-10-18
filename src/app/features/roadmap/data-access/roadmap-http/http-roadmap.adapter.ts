@@ -28,6 +28,7 @@ import {
 } from '../roadmap/roadmap.models';
 import { isNestedRule, ruleLeaves } from '../../domain/rule-tree';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
+import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import {
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
@@ -84,12 +85,27 @@ const COURSES_API_PREFIX = '/course';
 export class RoadmapApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** The backend's own `detail` (Spanish), kept apart from the technical `message`. */
+  readonly detail?: string;
+  /** `code` member of the problem+json (e.g. `VALIDATION_ERROR`, `ROADMAP_NODE_NOT_FOUND`). */
+  readonly backendCode?: string;
+  /** `errors[]` of a validation problem: which field failed and why. */
+  readonly fieldErrors: readonly RoadmapFieldError[];
 
-  constructor(operation: string, status: number, code: string, message: string) {
+  constructor(
+    operation: string,
+    status: number,
+    code: string,
+    message: string,
+    extra: { detail?: string; backendCode?: string; fieldErrors?: RoadmapFieldError[] } = {},
+  ) {
     super(`Roadmap ${operation} failed: ${message}`);
     this.name = 'RoadmapApiError';
     this.status = status;
     this.code = code;
+    this.detail = extra.detail;
+    this.backendCode = extra.backendCode;
+    this.fieldErrors = extra.fieldErrors ?? [];
   }
 }
 
@@ -98,7 +114,9 @@ const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
 
 function problemBody(
   error: unknown,
-): { type?: unknown; title?: unknown; detail?: unknown } | undefined {
+):
+  | { type?: unknown; title?: unknown; detail?: unknown; code?: unknown; errors?: unknown }
+  | undefined {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
@@ -125,7 +143,24 @@ function toRoadmapApiError(
   const detail = typeof body?.detail === 'string' ? body.detail : undefined;
   const title = typeof body?.title === 'string' ? body.title : undefined;
   const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
-  return new RoadmapApiError(operation, status, code, message);
+  return new RoadmapApiError(operation, status, code, message, {
+    detail,
+    backendCode: typeof body?.code === 'string' ? body.code : undefined,
+    fieldErrors: fieldErrorsOf(body?.errors),
+  });
+}
+
+/** Reads the `errors[]` of a validation problem, skipping anything that is not a field error. */
+function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item: unknown): RoadmapFieldError[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { field, code, params } = item as { field?: unknown; code?: unknown; params?: unknown };
+    if (typeof field !== 'string' || typeof code !== 'string') return [];
+    const safeParams =
+      typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
+    return [{ field, code, params: safeParams }];
+  });
 }
 
 /**
