@@ -133,7 +133,7 @@ describe('offer publication duration', () => {
   it('keeps one supported restart group with the key facts in option labels', () => {
     component.customName.set('Changed');
     fixture.detectChanges();
-    expect(host().querySelectorAll('.restart-band generic-radio-group').length).toBe(1);
+    expect(host().querySelectorAll('.restart-card generic-radio-group').length).toBe(1);
     expect(
       host().querySelectorAll('generic-radio-group input[name="restartPublication"]').length,
     ).toBe(2);
@@ -223,7 +223,7 @@ describe('offer publication duration', () => {
     load({ ...OFFER, publicationDurationMinutes: 7200, publicationRemainingMinutes: 1440 });
     component.customName.set('Changed');
     fixture.detectChanges();
-    expect(component.publicationDaysRawError()).toBe('');
+    expect(component.publicationDurationRawError()).toBe('');
     const requests: unknown[] = [];
     component.formSubmit.subscribe(value => requests.push(value));
     component.activeStepId.set('mechanics');
@@ -256,7 +256,7 @@ describe('offer publication duration', () => {
     const radios = host().querySelectorAll<HTMLInputElement>('generic-radio-group input');
     radios[1].click();
     fixture.detectChanges();
-    expect(component.publicationDaysRawError()).not.toBe('');
+    expect(component.publicationDurationRawError()).not.toBe('');
     const requests: unknown[] = [];
     component.formSubmit.subscribe(value => requests.push(value));
     component.activeStepId.set('mechanics');
@@ -265,15 +265,15 @@ describe('offer publication duration', () => {
     fixture.detectChanges();
     host().querySelectorAll<HTMLInputElement>('generic-radio-group input')[0].click();
     fixture.detectChanges();
-    expect(component.publicationDaysRawError()).toBe('');
+    expect(component.publicationDurationRawError()).toBe('');
     expect(insert('days', '4', 'paste').defaultPrevented).toBe(true);
     expect(field('days').value).toBe('5');
     component.publicationDays.set('4');
-    expect(component.publicationDaysRawError()).not.toBe('');
+    expect(component.publicationDurationRawError()).not.toBe('');
     fixture.componentRef.setInput('mode', 'create');
     component.publicationDays.set('5');
     fixture.detectChanges();
-    expect(component.publicationDaysRawError()).not.toBe('');
+    expect(component.publicationDurationRawError()).not.toBe('');
   });
   it('formats the paused balance in days hours and minutes', () => {
     load({ ...OFFER, active: false, publicationRemainingMinutes: 1690 });
@@ -339,8 +339,10 @@ describe('offer publication duration', () => {
     insert('minutes', '');
     insert('days', '');
     expect(component.buildUpdateRequest().publicationDurationMinutes).toBe(0);
-    expect(component.durationPreview()).toBe('');
-    expect(host().querySelector('.duration-preview')).toBeNull();
+    expect(component.durationPreview()).toContain('hasta el fin de la cohorte');
+    expect(host().querySelector('.duration-preview')?.textContent).toContain(
+      'hasta el fin de la cohorte',
+    );
     expect(host().querySelector('generic-radio-group')).toBeNull();
   });
   it('previews active and inactive durations', () => {

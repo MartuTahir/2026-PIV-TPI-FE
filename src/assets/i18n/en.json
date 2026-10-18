@@ -3048,6 +3048,10 @@
         "units": "{{ days }} d {{ hours }} h {{ minutes }} min",
         "cohortEnd": "Cohort ends {{ date }} · {{ remaining }} left",
         "loading": "Loading the cohort end…",
+        "cohortDateMissingTitle": "The cohort end date is unavailable",
+        "cohortDateMissing": "No cohort end date is available. The offer cannot be saved until this information is restored.",
+        "previewUntilCohort": "No own expiry: available until the cohort ends.",
+        "checkFields": "Correct the days, hours or minutes to continue.",
         "previewActive": "Own duration: {{ duration }}. If published now it expires on {{ date }} (Buenos Aires time).",
         "previewInactive": "Own duration: {{ duration }}. The duration starts counting only when you activate it.",
         "restartQuestion": "Restart the duration when saving?",
@@ -3064,7 +3068,7 @@
         "overCutoffInsertion": "The duration would exceed the cohort time remaining ({{ remaining }}).",
         "wholeNumbers": "Enter only non-negative whole numbers. Hours: 0–23; minutes: 0–59.",
         "overCutoff": "The duration exceeds the time left in the cohort. Review days, hours and minutes; the server confirms the limit when saving.",
-        "reviewTitle": "Review the duration before publishing",
+        "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
         "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
       }

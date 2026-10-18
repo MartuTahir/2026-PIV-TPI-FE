@@ -280,7 +280,7 @@ describe('offer coin price boundaries', () => {
     expect(text()).not.toContain('Llegaste al máximo');
     input('999999');
     expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
-    const feedback = host().querySelector('.price-feedback-error');
+    const feedback = host().querySelector('.price-field > p.note');
     expect(feedback?.textContent).toContain('Llegaste al máximo de 999.999 monedas');
     expect(feedback?.getAttribute('role')).toBe('status');
     expect(feedback?.getAttribute('aria-live')).toBe('polite');

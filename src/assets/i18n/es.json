@@ -3048,6 +3048,10 @@
         "units": "{{ days }} d {{ hours }} h {{ minutes }} min",
         "cohortEnd": "Cohorte termina {{ date }} · quedan {{ remaining }}",
         "loading": "Cargando el fin de la cohorte…",
+        "cohortDateMissingTitle": "No se pudo determinar el fin de la cohorte",
+        "cohortDateMissing": "No hay una fecha de fin de cohorte disponible. No se puede guardar la publicación hasta recuperar ese dato.",
+        "previewUntilCohort": "Sin vencimiento propio: disponible hasta el fin de la cohorte.",
+        "checkFields": "Corregí los días, las horas o los minutos para continuar.",
         "previewActive": "Plazo propio: {{ duration }}. Si la publicás ahora vence el {{ date }} (hora de Buenos Aires).",
         "previewInactive": "Plazo propio: {{ duration }}. El plazo empieza a correr solo cuando la actives.",
         "restartQuestion": "¿Reiniciar el plazo al guardar?",
@@ -3064,7 +3068,7 @@
         "overCutoffInsertion": "El plazo superaría el tiempo restante de la cohorte ({{ remaining }}).",
         "wholeNumbers": "Ingresá solo números enteros no negativos. Horas: 0–23; minutos: 0–59.",
         "overCutoff": "El plazo supera el tiempo restante de la cohorte. Revisá los días, las horas y los minutos; el servidor confirma el límite al guardar.",
-        "reviewTitle": "Revisá la duración antes de publicar",
+        "reviewTitle": "Revisá la duración",
         "unavailableTitle": "La cohorte está por finalizar",
         "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación."
       }

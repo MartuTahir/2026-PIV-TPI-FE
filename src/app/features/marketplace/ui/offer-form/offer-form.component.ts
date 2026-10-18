@@ -19,6 +19,7 @@ import {
 
 import {
   GenericButton,
+  GenericCard,
   GenericCallout,
   GenericInput,
   GenericRadioGroup,
@@ -192,6 +193,7 @@ function cardOf(
     GenericSelect,
     GenericSwitch,
     GenericButton,
+    GenericCard,
     GenericStepper,
     GenericCallout,
     OfferPreviewComponent,
@@ -277,7 +279,7 @@ function cardOf(
                   <p class="sr-only" role="status" aria-live="polite">
                     {{ coinPriceRejection() }}
                   </p>
-                  <p class="note price-feedback-error" role="status" aria-live="polite">
+                  <p class="note" role="status" aria-live="polite">
                     {{ coinPriceFeedback() }}
                   </p>
                 </div>
@@ -308,10 +310,7 @@ function cardOf(
                           inputmode="numeric"
                           [value]="durationField(unit)()"
                           [disabled]="durationDisabled()"
-                          [error]="
-                            durationNotice() ||
-                            visibleError('publicationDurationMinutes', publicationDaysRawError())
-                          "
+                          [error]="durationFieldError(unit)"
                           (keydown)="onDurationKeydown(unit, $event)"
                           (beforeinput)="onDurationBeforeInput(unit, $event)"
                           (paste)="onDurationPaste(unit, $event)"
@@ -332,7 +331,7 @@ function cardOf(
                   </p>
                   @if (showRestartQuestion()) {
                     <!-- TODO(ui-kit#152): use an inline orientation when GenericRadioGroup supports it. -->
-                    <div class="restart-band">
+                    <generic-card class="restart-card" padding="sm">
                       <generic-radio-group
                         name="restartPublication"
                         [label]="'marketplace.offerForm.duration.restartQuestion' | t"
@@ -340,7 +339,7 @@ function cardOf(
                         [value]="restartChoice()"
                         (valueChange)="restartChoice.set($event ?? 'keep')"
                       />
-                    </div>
+                    </generic-card>
                   }
                 </fieldset>
                 @if (!isExpired()) {
@@ -348,10 +347,10 @@ function cardOf(
                     <div class="active-row">
                       <generic-switch
                         [label]="'marketplace.offerForm.activeLabel' | t"
+                        [hint]="'marketplace.offerForm.activeHint' | t"
                         [checked]="active()"
                         (checkedChange)="active.set($event)"
                       />
-                      <p class="note">{{ 'marketplace.offerForm.activeHint' | t }}</p>
                     </div>
                     @if (publicationExpiry(); as expiry) {
                       <p class="note">
@@ -375,6 +374,20 @@ function cardOf(
                   [title]="'marketplace.offerForm.duration.unavailableTitle' | t"
                 >
                   {{ 'marketplace.offerForm.duration.unavailable' | t }}
+                </generic-callout>
+              } @else if (!cohortEndDate()) {
+                <generic-callout
+                  tone="danger"
+                  [title]="'marketplace.offerForm.duration.cohortDateMissingTitle' | t"
+                >
+                  {{ 'marketplace.offerForm.duration.cohortDateMissing' | t }}
+                </generic-callout>
+              } @else if (durationSubmitError() && publicationDurationRawError()) {
+                <generic-callout
+                  tone="danger"
+                  [title]="'marketplace.offerForm.duration.reviewTitle' | t"
+                >
+                  {{ 'marketplace.offerForm.duration.checkFields' | t }}
                 </generic-callout>
               } @else if (durationSubmitError()) {
                 <generic-callout
@@ -875,12 +888,12 @@ export class OfferFormComponent {
           date: this.formatDurationDate(new Date(cutoff.getTime() - 60000)),
           remaining: this.durationText(this.remainingMinutes()),
         })
-      : this.i18n.t('marketplace.offerForm.duration.loading');
+      : this.i18n.t('marketplace.offerForm.duration.cohortDateMissing');
   });
   readonly durationPreview = computed(() => {
     this.i18n.lang();
     const total = this.publicationDuration();
-    if (!total) return '';
+    if (!total) return this.i18n.t('marketplace.offerForm.duration.previewUntilCohort');
     return this.i18n.t(
       this.active()
         ? 'marketplace.offerForm.duration.previewActive'
@@ -1176,7 +1189,7 @@ export class OfferFormComponent {
     return '';
   });
 
-  readonly publicationDaysRawError = computed(() => {
+  readonly publicationDurationRawError = computed(() => {
     this.i18n.lang();
     if (this.isExpired()) return '';
     for (const unit of this.durationUnits) {
@@ -1278,7 +1291,7 @@ export class OfferFormComponent {
       !this.customDescriptionRawError() &&
       !this.coinPriceRawError() &&
       !this.totalStockRawError() &&
-      !this.publicationDaysRawError() &&
+      !this.publicationDurationRawError() &&
       !this.chargesRawError() &&
       !this.applicableChallengesRawError() &&
       !this.multiplierRawError() &&
@@ -1295,7 +1308,7 @@ export class OfferFormComponent {
     customDescription: this.customDescriptionRawError(),
     coinPrice: this.coinPriceRawError(),
     totalStock: this.totalStockRawError(),
-    publicationDurationMinutes: this.publicationDaysRawError(),
+    publicationDurationMinutes: this.publicationDurationRawError(),
     charges: this.chargesRawError(),
     applicableChallenges: this.applicableChallengesRawError(),
     multiplier: this.multiplierRawError(),
@@ -1423,6 +1436,18 @@ export class OfferFormComponent {
       : unit === 'hours'
         ? this.publicationHours
         : this.publicationMinutes;
+  }
+
+  durationFieldError(unit: 'days' | 'hours' | 'minutes'): string {
+    const firstInvalid = this.durationUnits.find((candidate) =>
+      this.durationError(candidate, this.durationField(candidate)()),
+    );
+    return firstInvalid === unit
+      ? this.visibleError(
+          'publicationDurationMinutes',
+          this.durationError(unit, this.durationField(unit)()),
+        )
+      : '';
   }
 
   private durationError(unit: 'days' | 'hours' | 'minutes', value: string): string {
@@ -1783,7 +1808,7 @@ export class OfferFormComponent {
       return;
     }
     this.now.set(new Date());
-    if (this.remainingMinutes() < 1 || (!this.isExpired() && this.publicationDaysRawError())) {
+    if (this.remainingMinutes() < 1 || (!this.isExpired() && this.publicationDurationRawError())) {
       this.durationSubmitError.set(true);
       this.activate('pricing');
       this.submitAttempted.set(true);

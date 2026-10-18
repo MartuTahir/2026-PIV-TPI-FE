@@ -334,9 +334,9 @@ describe('OfferFormComponent', () => {
     });
     it('rejects fractional days and totals above the cohort cutoff', () => {
       component.publicationDays.set('1.5');
-      expect(component.publicationDaysRawError()).not.toBe('');
+      expect(component.publicationDurationRawError()).not.toBe('');
       component.publicationDays.set('99999999');
-      expect(component.publicationDaysRawError()).not.toBe('');
+      expect(component.publicationDurationRawError()).not.toBe('');
     });
   });
 
