@@ -369,7 +369,7 @@ describe('walkway machines (typewriter and calculator)', () => {
       expect(scene.scrollLeft).toBe(0);
     });
 
-    it('counts the character as talked to when its machine closes without an answer', () => {
+    it('keeps the question open when its machine closes without an answer, in FORWARD_ONLY', () => {
       render('FORWARD_ONLY');
       const committed = vi.fn();
       walkway.committed.subscribe(committed);
@@ -379,8 +379,8 @@ describe('walkway machines (typewriter and calculator)', () => {
 
       walkway.closeMachine();
 
-      expect(committed).toHaveBeenCalledWith(0);
-      expect(walkway.isLocked(0)).toBe(true);
+      expect(committed).not.toHaveBeenCalled();
+      expect(walkway.isLocked(0)).toBe(false);
     });
   });
 });

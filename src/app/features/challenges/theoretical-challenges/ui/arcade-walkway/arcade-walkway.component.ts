@@ -2072,15 +2072,13 @@ export class ArcadeWalkwayComponent {
     this.answerMachine(text.trim() === '' ? undefined : { answer: text });
   }
 
-  /** Closes the machine without answering: the question stays as it was. */
+  /**
+   * Closes the machine without answering: the question stays as it was. E opens it with no sign
+   * first, so a stray Escape must not lock the question in `FORWARD_ONLY`.
+   */
   closeMachine(): void {
     clearTimeout(this.machineTimer);
     this.machineClosing.set(false);
-    const index = this.machineIndex();
-    if (index !== null && this.wholeMachine(index) !== null) {
-      // As closing the dialog does: the character counts as talked to.
-      this.markVisited(index);
-    }
     this.machineIndex.set(null);
     this.machineSpot.set(null);
     this.scene()?.nativeElement.focus();
