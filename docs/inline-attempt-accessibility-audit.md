@@ -8,8 +8,21 @@ This report applies the Impeccable technical audit and the repository accessibil
 and Nielsen guidelines. It is a **partial source audit**, not a completed browser
 or assistive technology acceptance pass.
 
-No new source-level defect was confirmed. Both requested UI acceptance items remain
-open until the browser checks and visual evidence below are supplied.
+No new source-level defect was confirmed. The requested desktop visual evidence is
+now supplied below. Manual accessibility acceptance remains open.
+
+## Supplied visual evidence
+
+![Result retrieval failure with a visible Retry action](evidence/pr728/result-retry-desktop.png)
+
+The maintainer supplied this actual rendered capture on 2026-10-18. It shows the
+local submitted bug-hunting attempt `pr728-retry-demo` on application commit
+`130527b7`, with a deliberately mocked HTTP 503 from its result endpoint. All
+challenge, answer, and student data are local fixtures; no real attempt was changed.
+The dark-theme capture is 1852 by 1275 pixels; CSS viewport size, browser zoom, and
+device pixel ratio were not independently measured. It confirms that the failure
+message and Retry action render visibly. It does not prove focus visibility,
+keyboard activation, screen-reader announcements, contrast ratios, or narrow reflow.
 
 ## Independently executed checks
 
@@ -71,9 +84,10 @@ display the retry callout. Do not change production data to reproduce the state.
    application commit, reproduction steps, and whether data was mocked.
 
 Browser inventory returned no apps or browsers, and creating an in-app browser
-failed with `Browser is not available: iab`. Therefore none of these manual checks
-or screenshots has been produced in this session. No substitute mockup or fabricated
-capture is offered as visual evidence.
+failed with `Browser is not available: iab`. None of the manual checks was performed
+by the agent. The desktop screenshot above was subsequently supplied by the
+maintainer; a focused-control/narrow-layout capture and the remaining manual
+acceptance checks are still pending.
 
 ## Verification status identity
 
