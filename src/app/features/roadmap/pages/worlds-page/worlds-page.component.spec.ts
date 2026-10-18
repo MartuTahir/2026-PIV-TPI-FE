@@ -2,7 +2,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import type { WritableSignal } from '@angular/core';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { NEVER, type Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -291,6 +291,8 @@ describe('WorldsComponent (island map)', () => {
       const comp = fixture.componentInstance as unknown as WorldsInternals;
       const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
       const docks = TestBed.inject(ArchipelagoDockService);
+      // Entering navigates to the unit: no routes here, so the navigation is only recorded
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       const [open, other] = comp.store.sections();
 
       callbacks.onDock(other.id);
