@@ -111,11 +111,16 @@ function dateInputDaysFromNow(days: number): string {
   return formatLocalDateInput(date);
 }
 
-/** `date` value for a UTC ISO instant, shifted by `days` whole days (local calendar arithmetic). */
+/**
+ * `date` value for a UTC ISO instant, shifted by `days` whole days. UTC calendar arithmetic on
+ * purpose: `effectiveFrom` is stored as a UTC midnight and `dateInputToUtcIso` sends one back,
+ * so reading it with the local calendar would land a day early west of UTC (in UTC-3,
+ * `2026-10-01T00:00Z` is still Sep 30) and offer a date the backend's cooldown rejects.
+ */
 function dateInputDaysAfterIso(iso: string, days: number): string {
   const date = new Date(iso);
-  date.setDate(date.getDate() + days);
-  return formatLocalDateInput(date);
+  date.setUTCDate(date.getUTCDate() + days);
+  return formatUtcDateInput(date);
 }
 
 /** A parsed semantic version (`major.minor.patch`). */
@@ -235,7 +240,10 @@ export class LegalTermsPageComponent {
    * as a notification (`enforcementDate = null`).
    */
   protected readonly requiresApproval = signal(false);
+  protected readonly scheduling = signal(false);
   protected readonly scheduleError = signal<string | null>(null);
+  protected readonly cancellingSchedule = signal(false);
+  protected readonly cancelScheduleError = signal<string | null>(null);
 
   /**
    * Earliest selectable `effectiveFrom`: tomorrow at the soonest, but never before the
@@ -276,6 +284,7 @@ export class LegalTermsPageComponent {
 
   protected readonly deleteCandidate = signal<AdminTermsVersion | null>(null);
   protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
 
   /** The published version currently open in the "read full text" modal, or none. */
   protected readonly readingVersion = signal<AdminTermsVersion | null>(null);
@@ -439,6 +448,7 @@ export class LegalTermsPageComponent {
    */
   protected startCreate(): void {
     this.saveError.set(null);
+    this.resetEditorLocales();
     const active = this.activeVersion();
     const draft = active ? draftCopyOf(active) : emptyDraft();
     this.editing.set({ ...draft, versionCode: this.suggestedVersionCode() });
@@ -446,7 +456,25 @@ export class LegalTermsPageComponent {
 
   protected startEdit(version: AdminTermsVersion): void {
     this.saveError.set(null);
+    this.resetEditorLocales();
     this.editing.set(draftFrom(version));
+  }
+
+  /**
+   * Opens every editor tab on the backend's fallback locale. Done here rather than in the
+   * field initializers: those run before `settingsResource` loads, so they would always pick
+   * the `'es'` default - and a locale chosen while editing one draft shouldn't carry over to
+   * the next one either.
+   */
+  private resetEditorLocales(): void {
+    const fallback = this.fallbackLocale();
+    this.editingLocale.set({
+      STUDENT: fallback,
+      PROFESSOR: fallback,
+      GESTOR: fallback,
+      ADMIN: fallback,
+    });
+    this.summaryLocale.set(fallback);
   }
 
   protected cancelEdit(): void {
@@ -492,7 +520,9 @@ export class LegalTermsPageComponent {
     this.scheduleError.set(null);
     this.schedulingId.set(version.id);
     this.effectiveFromInput.set(utcIsoToDateInput(version.effectiveFrom));
-    this.requiresApproval.set(version.enforcementDate !== null);
+    // `!= null`: a DRAFT may come back with `enforcementDate` omitted rather than `null`, and
+    // that must not open the toggle on "requires approval" (it would block every user).
+    this.requiresApproval.set(version.enforcementDate != null);
   }
 
   protected cancelScheduleForm(): void {
@@ -503,7 +533,9 @@ export class LegalTermsPageComponent {
   protected confirmSchedule(): void {
     const id = this.schedulingId();
     const effectiveFrom = dateInputToUtcIso(this.effectiveFromInput());
-    if (!id || !effectiveFrom) return;
+    // A second click while the first POST is in flight would get a 409 (only one SCHEDULED at
+    // a time) and show it over a schedule that actually went through.
+    if (!id || !effectiveFrom || this.scheduling()) return;
 
     // Re-checks isRegressiveVersion() here too: the "Programar" button is disabled for a
     // stale draft, but the active version could change between opening this modal and
@@ -528,12 +560,15 @@ export class LegalTermsPageComponent {
     // Needs explicit accept by effectiveFrom, or auto-accepted for everyone with just a notice.
     const enforcementDate = this.requiresApproval() ? effectiveFrom : null;
     this.scheduleError.set(null);
+    this.scheduling.set(true);
     this.adminTerms.schedule(id, { effectiveFrom, enforcementDate }).subscribe({
       next: () => {
+        this.scheduling.set(false);
         this.schedulingId.set(null);
         this.versionsResource.reload();
       },
       error: (error: unknown) => {
+        this.scheduling.set(false);
         this.scheduleError.set(
           error instanceof ApiError
             ? error.message
@@ -544,13 +579,29 @@ export class LegalTermsPageComponent {
   }
 
   protected cancelSchedule(version: AdminTermsVersion): void {
+    if (this.cancellingSchedule()) return;
+    this.cancellingSchedule.set(true);
+    this.cancelScheduleError.set(null);
     this.adminTerms.cancel(version.id).subscribe({
-      next: () => this.versionsResource.reload(),
-      error: () => undefined,
+      next: () => {
+        this.cancellingSchedule.set(false);
+        this.versionsResource.reload();
+      },
+      // E.g. a 409 because the version went ACTIVE in the meantime: without this the admin
+      // would believe the schedule was cancelled.
+      error: (error: unknown) => {
+        this.cancellingSchedule.set(false);
+        this.cancelScheduleError.set(
+          error instanceof ApiError
+            ? error.message
+            : this.i18n.t('admin.legalTerms.errors.cancelScheduleFailed'),
+        );
+      },
     });
   }
 
   protected requestDelete(version: AdminTermsVersion): void {
+    this.deleteError.set(null);
     this.deleteCandidate.set(version);
   }
 
@@ -562,14 +613,20 @@ export class LegalTermsPageComponent {
     const version = this.deleteCandidate();
     if (!version || this.deleting()) return;
     this.deleting.set(true);
+    this.deleteError.set(null);
     this.adminTerms.deleteDraft(version.id).subscribe({
       next: () => {
         this.deleting.set(false);
         this.deleteCandidate.set(null);
         this.versionsResource.reload();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.deleting.set(false);
+        this.deleteError.set(
+          error instanceof ApiError
+            ? error.message
+            : this.i18n.t('admin.legalTerms.errors.deleteFailed'),
+        );
       },
     });
   }

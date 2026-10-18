@@ -37,6 +37,13 @@ function inputDaysFromNow(days: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Same as `inputDaysFromNow`, but on the UTC calendar - how `effectiveFrom` is stored and sent. */
+function utcInputDaysAfter(iso: string, days: number): string {
+  const date = new Date(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 const DRAFT: AdminTermsVersion = {
   id: 'd1',
   versionCode: 'v2',
@@ -363,7 +370,30 @@ describe('LegalTermsPageComponent', () => {
     instance.startSchedule(DRAFT);
 
     // 15-day cooldown from today beats the "tomorrow" floor.
-    expect(instance.effectiveFromMinInput()).toBe(inputDaysFromNow(15));
+    expect(instance.effectiveFromMinInput()).toBe(
+      utcInputDaysAfter(recentlyActivated.effectiveFrom ?? '', 15),
+    );
+  });
+
+  it('computes the cooldown floor on the UTC calendar, matching the UTC midnight it sends', async () => {
+    // Only Date is faked: "now" is a day after the active version, so the cooldown wins.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-02T12:00:00Z'));
+    try {
+      const { fixture } = await createFixture(
+        [{ ...ACTIVE, effectiveFrom: '2026-10-01T00:00:00Z' }],
+        { minDaysBetweenVersions: 30, fallbackLocale: 'es' },
+      );
+      const instance = fixture.componentInstance as unknown as {
+        effectiveFromMinInput: () => string;
+      };
+
+      // The backend's cooldown ends 2026-10-31T00:00Z. Local calendar arithmetic in UTC-3
+      // read the active date as Sep 30 and offered 2026-10-30, which then failed with a 409.
+      expect(instance.effectiveFromMinInput()).toBe('2026-10-31');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects an effectiveFrom outside the allowed window (e.g. today)', async () => {

@@ -4267,6 +4267,8 @@
         "validation": "Check the content: something is missing in the fallback language.",
         "saveFailed": "We couldn't save the draft. Try again in a few seconds.",
         "scheduleFailed": "We couldn't schedule the version. Try again in a few seconds.",
+        "cancelScheduleFailed": "We couldn't cancel the schedule. Try again in a few seconds.",
+        "deleteFailed": "We couldn't delete the draft. Try again in a few seconds.",
         "effectiveFromOutOfRange": "The active date has to be between tomorrow and 30 days from now (and respect the cooldown since the last version).",
         "versionCodeInvalidFormat": "The format has to be X.Y.Z (e.g. 1.2.0).",
         "versionCodeRegressive": "That version isn't higher than the current one. Pick a later one.",

@@ -12,10 +12,20 @@
                 date: scheduled.effectiveFrom ?? '',
               }
       }}
-      <generic-button action variant="secondary" size="sm" (click)="cancelSchedule(scheduled)">
+      <generic-button
+        action
+        variant="secondary"
+        size="sm"
+        [disabled]="cancellingSchedule()"
+        (click)="cancelSchedule(scheduled)"
+      >
         {{ 'admin.legalTerms.cancelSchedule' | t }}
       </generic-button>
     </generic-callout>
+  }
+
+  @if (cancelScheduleError()) {
+    <generic-callout tone="danger">{{ cancelScheduleError() }}</generic-callout>
   }
 
   @if (versionsResource.isLoading()) {
@@ -85,7 +95,12 @@
                   {{ 'admin.legalTerms.view' | t }}
                 </generic-button>
                 @if (version.status === 'SCHEDULED') {
-                  <generic-button variant="ghost" size="sm" (click)="cancelSchedule(version)">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="cancellingSchedule()"
+                    (click)="cancelSchedule(version)"
+                  >
                     {{ 'admin.legalTerms.cancelSchedule' | t }}
                   </generic-button>
                 }
@@ -205,13 +220,18 @@
       <generic-callout tone="danger">{{ scheduleError() }}</generic-callout>
     }
     <div footer class="actions">
-      <generic-button variant="ghost" size="sm" (click)="cancelScheduleForm()">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="scheduling()"
+        (click)="cancelScheduleForm()"
+      >
         {{ 'admin.legalTerms.cancel' | t }}
       </generic-button>
       <generic-button
         variant="primary"
         size="sm"
-        [disabled]="!effectiveFromInput()"
+        [disabled]="!effectiveFromInput() || scheduling()"
         (click)="confirmSchedule()"
       >
         {{ 'admin.legalTerms.confirmSchedule' | t }}
@@ -223,6 +243,9 @@
 @if (deleteCandidate(); as candidate) {
   <generic-modal [open]="true" [title]="'admin.legalTerms.deleteConfirmTitle' | t" size="sm">
     <p>{{ 'admin.legalTerms.deleteConfirmText' | t }}</p>
+    @if (deleteError()) {
+      <generic-callout tone="danger">{{ deleteError() }}</generic-callout>
+    }
     <div footer class="actions">
       <generic-button variant="ghost" size="sm" [disabled]="deleting()" (click)="cancelDelete()">
         {{ 'admin.legalTerms.cancel' | t }}

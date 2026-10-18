@@ -4267,6 +4267,8 @@
         "validation": "Revisá el contenido: falta algo en el idioma de resguardo (fallback).",
         "saveFailed": "No pudimos guardar el borrador. Probá de nuevo en unos segundos.",
         "scheduleFailed": "No pudimos programar la versión. Probá de nuevo en unos segundos.",
+        "cancelScheduleFailed": "No pudimos cancelar la programación. Probá de nuevo en unos segundos.",
+        "deleteFailed": "No pudimos eliminar el borrador. Probá de nuevo en unos segundos.",
         "effectiveFromOutOfRange": "La fecha de vigencia tiene que ser entre mañana y dentro de 30 días (y respetar el cooldown desde la última versión).",
         "versionCodeInvalidFormat": "El formato tiene que ser X.Y.Z (por ejemplo 1.2.0).",
         "versionCodeRegressive": "Esa versión no es mayor a la actual. Elegí una posterior.",
