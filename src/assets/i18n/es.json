@@ -9936,8 +9936,10 @@
       "FAILED": "Repositorio: con error"
     },
     "failedTitle": "No pudimos preparar tu repositorio",
-    "failedBody": "Tu intento no se consumió. Volvé a la web y empezá de nuevo.",
-    "failedAction": "Empezar de nuevo"
+    "failedBody": "Tu intento no se consumió. Podés empezar de nuevo desde el desafío y no perdés nada.",
+    "failedAction": "Empezar un intento nuevo",
+    "failedRecheck": "Volver a comprobar",
+    "failedChecking": "Comprobando…"
   },
   "attemptGate": {
     "sessionRequired": "Iniciá sesión para abrir el desafío.",
