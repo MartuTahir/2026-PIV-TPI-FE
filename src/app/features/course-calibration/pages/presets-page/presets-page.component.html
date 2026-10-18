@@ -10,7 +10,7 @@
     [placeholder]="'courses.calibration.presets.searchPlaceholder' | t"
     [clearLabel]="'courses.calibration.skillCatalog.clear' | t"
     [value]="q()"
-    (valueChange)="search($event)"
+    (valueChange)="typed($event)"
   />
 
   <div class="list" [attr.aria-busy]="list.isLoading()">

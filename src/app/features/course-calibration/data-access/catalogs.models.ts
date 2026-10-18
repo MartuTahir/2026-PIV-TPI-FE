@@ -83,6 +83,9 @@ export interface ClonedRubric {
 /** Presets per page: the backend allows 1 to 100. */
 export const PRESET_PAGE_SIZE = 10;
 
+/** How long a search box waits after the last key before it asks the server. */
+export const SEARCH_DEBOUNCE_MS = 300;
+
 /**
  * @param detail a preset
  * @returns the dimensions of its rubric snapshot in their display order

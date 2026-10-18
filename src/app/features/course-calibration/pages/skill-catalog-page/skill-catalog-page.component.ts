@@ -22,6 +22,7 @@ import {
 import { TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { EvaluatorSkillCatalogService } from '../../data-access/catalogs-api';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalogs.models';
 import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
 
 /** What is known of one skill's instruction. */
@@ -68,9 +69,25 @@ export class SkillCatalogPageComponent {
   );
 
   readonly instructions = signal<Readonly<Record<string, InstructionState>>>({});
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** @param value the tag typed in the search field */
+  constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  /** @param value what is in the search box; it is searched once the typing pauses */
+  typed(value: string): void {
+    clearTimeout(this.searchTimer);
+    if (!value.trim()) {
+      this.search('');
+      return;
+    }
+    this.searchTimer = setTimeout(() => this.search(value), SEARCH_DEBOUNCE_MS);
+  }
+
+  /** @param value a tag, typed or clicked; it filters at once */
   search(value: string): void {
+    clearTimeout(this.searchTimer);
     this.tag.set(value.trim());
   }
 

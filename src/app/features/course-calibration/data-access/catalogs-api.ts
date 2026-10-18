@@ -14,7 +14,13 @@ import {
   ShadowRunRequest,
 } from './catalogs.models';
 import { Page } from './calibration.models';
-import { CalibrationResource, coursePath, QUIET_WIRE, safe } from './course-calibration-api';
+import {
+  CalibrationResource,
+  coursePath,
+  idempotent,
+  QUIET_WIRE,
+  safe,
+} from './course-calibration-api';
 import { EvaluatorSkill } from './evaluator-skills.models';
 
 /**
@@ -22,14 +28,6 @@ import { EvaluatorSkill } from './evaluator-skills.models';
  * global error toast (it would show the same failure twice).
  */
 const WIRE = QUIET_WIRE;
-
-/** The Idempotency-Key a write requires: fresh unless a retry passes its own. */
-const idempotent = (
-  key: string = crypto.randomUUID(),
-): { headers: HttpHeaders; context: typeof WIRE.context } => ({
-  ...WIRE,
-  headers: new HttpHeaders({ 'Idempotency-Key': key }),
-});
 
 /** The evaluator skills the teacher can see, optionally only those with a tag. */
 @Injectable({ providedIn: 'root' })
@@ -107,7 +105,7 @@ export class EvaluationPresetsService {
     return this.http.post<ClonedRubric>(
       `/llm/evaluation-presets/${encodeURIComponent(presetId)}/clone-to-course/${encodeURIComponent(courseId)}`,
       null,
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, WIRE),
     );
   }
 }
@@ -234,6 +232,10 @@ export class CourseShadowRunsService {
     request: ShadowRunRequest,
     idempotencyKey?: string,
   ): Observable<ShadowRun> {
-    return this.http.post<ShadowRun>(this.path(courseId), request, idempotent(idempotencyKey));
+    return this.http.post<ShadowRun>(
+      this.path(courseId),
+      request,
+      idempotent(idempotencyKey, WIRE),
+    );
   }
 }

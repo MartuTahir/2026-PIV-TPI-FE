@@ -13,7 +13,12 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { EvaluationPresetsService } from '../../data-access/catalogs-api';
-import { PresetDetail, PresetPage, PresetSummary } from '../../data-access/catalogs.models';
+import {
+  PresetDetail,
+  PresetPage,
+  PresetSummary,
+  SEARCH_DEBOUNCE_MS,
+} from '../../data-access/catalogs.models';
 import { PresetsPageComponent } from './presets-page.component';
 
 const SUMMARY: PresetSummary = {
@@ -89,6 +94,24 @@ describe('PresetsPageComponent', () => {
     page.search('  depuración ');
 
     expect(query()).toEqual({ courseId: 'c1', q: 'depuración', page: 0, size: 10 });
+  });
+
+  it('searchesOnceTheTypingPausesAndAtOnceWhenTheBoxIsCleared', () => {
+    vi.useFakeTimers();
+    try {
+      render();
+      page.typed('dep');
+      page.typed('depuración');
+      expect(query()).toEqual(expect.objectContaining({ q: '' }));
+
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      expect(query()).toEqual(expect.objectContaining({ q: 'depuración' }));
+
+      page.typed('  ');
+      expect(query()).toEqual(expect.objectContaining({ q: '' }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('readsADetailOnceWhenItOpensAndAgainOnlyAfterAFailure', () => {

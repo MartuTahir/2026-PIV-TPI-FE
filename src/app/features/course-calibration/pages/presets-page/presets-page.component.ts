@@ -35,6 +35,7 @@ import {
   presetDimensions,
   PresetSnapshotDimension,
   PresetSummary,
+  SEARCH_DEBOUNCE_MS,
 } from '../../data-access/catalogs.models';
 import { CalibrationResource, IdempotencyKeys } from '../../data-access/course-calibration-api';
 
@@ -94,9 +95,25 @@ export class PresetsPageComponent {
   /** The preset being cloned, to disable its button. */
   readonly cloning = signal<string | null>(null);
   private readonly cloneKeys = new IdempotencyKeys();
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  /** @param value what is in the search box; it is searched once the typing pauses */
+  typed(value: string): void {
+    clearTimeout(this.searchTimer);
+    if (!value.trim()) {
+      this.search('');
+      return;
+    }
+    this.searchTimer = setTimeout(() => this.search(value), SEARCH_DEBOUNCE_MS);
+  }
 
   /** @param value the text searched in titles and descriptions */
   search(value: string): void {
+    clearTimeout(this.searchTimer);
     this.q.set(value.trim());
     this.page.set(0);
   }

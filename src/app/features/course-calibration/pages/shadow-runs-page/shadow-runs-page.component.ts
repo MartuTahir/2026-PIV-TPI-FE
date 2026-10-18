@@ -23,6 +23,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -54,9 +55,7 @@ import {
   mayRetry,
 } from '../../data-access/course-calibration-api';
 
-type BadgeTone = 'primary' | 'success' | 'danger' | 'neutral' | 'gold';
-
-const STATE_TONE: Record<ShadowState, BadgeTone> = {
+const STATE_TONE: Record<ShadowState, Tone> = {
   QUEUED: 'neutral',
   RUNNING: 'primary',
   COMPLETED: 'success',
@@ -264,7 +263,7 @@ export class ShadowRunsPageComponent {
   }
 
   /** @param state a run state @returns its badge tone */
-  tone(state: ShadowState): BadgeTone {
+  tone(state: ShadowState): Tone {
     return STATE_TONE[state];
   }
 

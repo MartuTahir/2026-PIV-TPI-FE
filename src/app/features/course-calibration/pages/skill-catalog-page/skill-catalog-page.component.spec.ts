@@ -11,6 +11,7 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { EvaluatorSkillCatalogService } from '../../data-access/catalogs-api';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalogs.models';
 import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
 import { EvaluatorSkill } from '../../data-access/evaluator-skills.models';
 import { SkillCatalogPageComponent } from './skill-catalog-page.component';
@@ -68,6 +69,20 @@ describe('SkillCatalogPageComponent', () => {
 
     page.search('  pedagogia ');
     expect(tag()).toBe('pedagogia');
+  });
+
+  it('filtersOnceTheTypingPauses', () => {
+    vi.useFakeTimers();
+    try {
+      render([skill('a', 'Claridad')]);
+      page.typed('peda');
+      expect(tag()).toBe('');
+
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+      expect(tag()).toBe('peda');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('readsAnInstructionOnceWhenItsDisclosureOpens', () => {

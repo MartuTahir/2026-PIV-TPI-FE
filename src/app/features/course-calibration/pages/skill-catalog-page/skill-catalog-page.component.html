@@ -10,7 +10,7 @@
     [placeholder]="'courses.calibration.skillCatalog.tagPlaceholder' | t"
     [clearLabel]="'courses.calibration.skillCatalog.clear' | t"
     [value]="tag()"
-    (valueChange)="search($event)"
+    (valueChange)="typed($event)"
   />
 
   <div class="list" [attr.aria-busy]="catalog.isLoading()">
