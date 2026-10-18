@@ -81,7 +81,11 @@
           }
         </div>
       } @else {
-        <app-active-alerts-list [alerts]="alerts()" (resolve)="resolveAlert($event)" />
+        <app-active-alerts-list
+          [alerts]="alerts()"
+          (resolve)="resolveAlert($event)"
+          (notify)="openNotifyModal($event)"
+        />
       }
     }
   </section>
@@ -110,4 +114,12 @@
       </generic-button>
     </div>
   </generic-modal>
+
+  <app-alert-notify-modal
+    [open]="isNotifyModalOpen()"
+    [alert]="alertToNotify()"
+    [sending]="isNotifying()"
+    (confirmed)="confirmNotification($event)"
+    (closed)="closeNotifyModal()"
+  />
 </div>

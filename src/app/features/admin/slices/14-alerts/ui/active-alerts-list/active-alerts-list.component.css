@@ -112,6 +112,7 @@
 
 .alert-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 0.5rem;
@@ -119,4 +120,13 @@
   padding-top: 0.75rem;
   border-top: 1px solid var(--tpi-border);
   min-height: 2.5rem;
+}
+
+.notify-button {
+  flex-shrink: 0;
+}
+
+.notified-button {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
