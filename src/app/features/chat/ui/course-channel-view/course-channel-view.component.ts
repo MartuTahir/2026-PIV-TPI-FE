@@ -25,7 +25,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { CourseChannelStatus } from '../../data-access/chat.models';
+import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
 import {
@@ -172,6 +172,7 @@ let nextMentionListId = 0;
             [label]="'chat.courseChannel.inputLabel' | t"
             [placeholder]="'chat.courseChannel.placeholder' | t"
             [disabled]="readOnly() || sending()"
+            [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
@@ -461,9 +462,17 @@ export class CourseChannelViewComponent {
     }
   });
 
-  readonly canSend = computed(
-    () => Boolean(this.draft().trim()) && !this.readOnly() && !this.sending(),
-  );
+  readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
+
+  readonly canSend = computed(() => {
+    const trimmed = this.draft().trim();
+    return (
+      Boolean(trimmed) &&
+      trimmed.length <= CHAT_MESSAGE_MAX_LENGTH &&
+      !this.readOnly() &&
+      !this.sending()
+    );
+  });
 
   /** Moves focus into the text field; used on load and by the accessible shortcut. */
   focusComposer(): void {
@@ -472,7 +481,7 @@ export class CourseChannelViewComponent {
 
   submit(): void {
     const text = this.draft().trim();
-    if (!text || this.readOnly() || this.sending()) {
+    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }
     this.send.emit({ text, mentions: mentionedUserIds(text, this.picked()) });

@@ -68,6 +68,25 @@ describe('AlertThresholdTableComponent', () => {
     expect(root.querySelector('.indicator-code')).toBeNull();
   });
 
+  it('shows the course of a threshold by its name, never by its identifier', () => {
+    fixture.componentRef.setInput('thresholds', mockThresholds);
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+    fixture.detectChanges();
+
+    const firstRow = (fixture.nativeElement as HTMLElement).querySelector('tbody tr');
+    expect(firstRow?.textContent).toContain('Programación IV');
+    expect(firstRow?.textContent).not.toContain('CURS-2W2');
+  });
+
+  it('says the course has no name, never shows its identifier, when it cannot be read', () => {
+    fixture.componentRef.setInput('thresholds', mockThresholds);
+    fixture.detectChanges();
+
+    const firstRow = (fixture.nativeElement as HTMLElement).querySelector('tbody tr');
+    expect(firstRow?.textContent).toContain('Curso sin nombre');
+    expect(firstRow?.textContent).not.toContain('CURS-2W2');
+  });
+
   /** Opens the three-dots menu of the first row and picks an item by its label. */
   function pickRowAction(label: string): void {
     const root = fixture.nativeElement as HTMLElement;

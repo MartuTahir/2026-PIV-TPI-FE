@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
@@ -42,7 +43,13 @@ export interface CourseChannelMessage {
 @Component({
   selector: 'app-channel-message-item',
   standalone: true,
-  imports: [TPipe, GenericBadge, GenericButton, InstitutionalMessageBadgeComponent],
+  imports: [
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    InstitutionalMessageBadgeComponent,
+    VisionColorPipe,
+  ],
   template: `
     <article
       class="message"
@@ -52,7 +59,7 @@ export interface CourseChannelMessage {
       [class.message--blocked]="isBlocked()"
       [class.message--highlighted]="message().highlighted"
       [class.message--pending]="isPending()"
-      [style.--course-accent]="message().courseAccent || '#f59e0b'"
+      [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">
         <span class="message__name">{{ heading() }}</span>

@@ -113,6 +113,7 @@
     "allTypes": "Todos los tipos",
     "continue": "Continuar",
     "review": "Revisar respuestas",
+    "reviewPractical": "Revisar corrección",
     "actionNamed": "{{ action }}: {{ title }}, intento {{ number }}",
     "unknownTitle": "Desafío sin título disponible",
     "notAvailable": "No disponible",
@@ -171,6 +172,188 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "page": "Página"
+    }
+  },
+  "practicalReview": {
+    "title": "Revisión del intento",
+    "fallbackTitle": "Desafío práctico",
+    "back": "Volver a mis intentos",
+    "retry": "Reintentar",
+    "header": {
+      "attemptOf": "Intento {{ number }} de {{ total }}",
+      "attempt": "Intento {{ number }}",
+      "late": "Entrega tardía"
+    },
+    "timeline": {
+      "label": "Intentos de este desafío",
+      "attempt": "Intento {{ number }}",
+      "unnumbered": "Intento",
+      "score": "Nota",
+      "noScore": "Sin nota",
+      "current": "Estás viendo este intento"
+    },
+    "states": {
+      "loading": "Cargando la revisión del intento",
+      "ready": "Revisión del intento cargada",
+      "unavailable": {
+        "title": "Revisión no disponible",
+        "body": "No hay una revisión disponible para este intento."
+      },
+      "error": {
+        "title": "No pudimos cargar la revisión",
+        "body": "Hubo un problema al consultar el resultado. Probá de nuevo en unos instantes."
+      },
+      "notCorrected": {
+        "title": "Este intento todavía no tiene revisión",
+        "body": "La revisión aparece cuando el intento está corregido. Los intentos en curso o pendientes de corrección no se revisan."
+      },
+      "hidden": {
+        "title": "Disponible cuando cierre el desafío",
+        "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."
+      }
+    },
+    "metrics": {
+      "label": "Resumen del intento",
+      "counted": {
+        "label": "Nota que cuenta",
+        "hint": "La nota del desafío según el sistema académico."
+      },
+      "attempt": {
+        "label": "Nota del intento",
+        "hint": "Nota académica de este intento.",
+        "penalized": "Nota original {{ original }}, antes de la penalización por reintento."
+      },
+      "original": {
+        "label": "Nota original del intento",
+        "hint": "No pudimos obtener la nota con penalización por reintento. Esta es la nota sin penalización."
+      },
+      "verdict": {
+        "label": "Veredicto",
+        "hint": "Resultado académico del intento.",
+        "PASSED": "Aprobado",
+        "FAILED": "Desaprobado"
+      },
+      "quality": {
+        "label": "Calidad técnica",
+        "hint": "Medición técnica del corrector. No es la nota.",
+        "loading": "Cargando",
+        "none": "Sin calificar",
+        "noCompile": "El código no compiló, así que no hay calidad técnica.",
+        "error": "Un problema del entorno impidió calcularla.",
+        "pending": "La corrección técnica todavía no terminó."
+      },
+      "delivery": {
+        "label": "Entrega",
+        "onTime": "A tiempo",
+        "late": "Tardía",
+        "hint": "Respecto del plazo del desafío."
+      }
+    },
+    "progress": {
+      "used": "Intentos usados: {{ count }}.",
+      "left": "Intentos restantes: {{ count }}."
+    },
+    "technical": {
+      "title": "Feedback técnico",
+      "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",
+      "unavailable": "Feedback técnico no disponible",
+      "unavailableBody": "No hay feedback técnico para este intento.",
+      "failed": "No pudimos cargar el feedback técnico",
+      "failedBody": "La nota de arriba sigue siendo válida. Probá de nuevo en unos instantes.",
+      "pending": "La corrección técnica está pendiente",
+      "pendingBody": "Todavía no hay calidad técnica ni desglose por dimensión. Si el corrector ya detectó observaciones, aparecen abajo.",
+      "noCompile": "El código no compiló",
+      "noCompileBody": "Mientras no compile, no se calcula la calidad técnica. Los errores del compilador figuran en los hallazgos.",
+      "error": "No se pudo evaluar por un problema del entorno",
+      "errorBody": "No es un error tuyo: el intento no recibió calidad técnica.",
+      "evaluatedAt": "Corrección del {{ date }}. Es la corrección más reciente del intento.",
+      "legacy": "Este intento tiene feedback en texto, sin hallazgos estructurados.",
+      "noFeedback": "El corrector no dejó feedback detallado para este intento."
+    },
+    "dimension": {
+      "CORRECTNESS": "Correctitud",
+      "PERFORMANCE": "Rendimiento",
+      "COMPLEXITY": "Complejidad",
+      "STYLE": "Estilo",
+      "GENERAL": "General"
+    },
+    "dimensionState": {
+      "PENDING_SANDBOX": "Pendiente de ejecución",
+      "NOT_APPLICABLE": "No aplica",
+      "NOT_GRADED": "Sin calificar"
+    },
+    "breakdown": {
+      "title": "Desglose por dimensión",
+      "scope": "Cada dimensión tiene un puntaje parcial, un peso y un aporte a la calidad técnica.",
+      "partialScore": "{{ score }} de 100",
+      "score": "Puntaje parcial",
+      "weight": "Peso",
+      "contribution": "Aporte a la calidad"
+    },
+    "telemetry": {
+      "title": "Telemetría de la corrección",
+      "tests": "Casos de prueba pasados",
+      "testsValue": "{{ passed }} de {{ total }}",
+      "testsNote": "Los casos pasados son informativos: la calidad técnica se pondera por dimensión y no sale de este conteo.",
+      "avgTime": "Tiempo de ejecución promedio",
+      "avgRam": "Memoria promedio",
+      "timeouts": "Casos con tiempo agotado",
+      "milliseconds": "{{ value }} ms",
+      "kilobytes": "{{ value }} KB",
+      "megabytes": "{{ value }} MB",
+      "failedCases": "Casos que no pasaron ({{ count }})"
+    },
+    "severity": {
+      "ERROR": "Error",
+      "WARNING": "Advertencia",
+      "INFO": "Información"
+    },
+    "findings": {
+      "title": "Hallazgos",
+      "noText": "Observación sin descripción.",
+      "line": "línea {{ line }}"
+    },
+    "findingCodes": {
+      "PRACTICAL_FEEDBACK_ENVIRONMENT_ERROR": "Un problema del entorno impidió evaluar el intento. No es un error tuyo: el intento no fue calificado.",
+      "PRACTICAL_FEEDBACK_PENDING": "La evaluación de este intento todavía está en curso.",
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "Pasaste los {{ total }} casos de prueba.",
+      "PRACTICAL_FEEDBACK_CASE_FAILED": "No pasó el caso «{{ caseName }}».",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms."
+    },
+    "rubric": {
+      "title": "Cómo se evaluó este intento",
+      "mode": {
+        "preset": "Esquema predefinido",
+        "custom": "Rúbrica personalizada"
+      },
+      "base": "Base: {{ name }}",
+      "profile": "Perfil de evaluación",
+      "threshold": "Umbral de correctitud",
+      "weights": "Pesos por dimensión",
+      "styleChecks": "Criterios de estilo activos",
+      "styleChecksUnknown": "La corrección no informó los criterios de estilo.",
+      "styleChecksNone": "No hubo criterios de estilo activos.",
+      "unavailable": "Rúbrica no disponible para este intento."
+    },
+    "delivery": {
+      "title": "Tu entrega",
+      "submittedAt": "Entregado el",
+      "elapsed": "Tiempo entre creación del intento y entrega",
+      "version": "Versión entregada"
+    },
+    "code": {
+      "disclosure": "Ver el código que entregaste",
+      "title": "Código no disponible",
+      "loading": "Cargando el código entregado",
+      "file": "Archivo",
+      "readOnly": "Solo lectura: es el código congelado de tu entrega.",
+      "empty": "La entrega no tiene archivos para mostrar.",
+      "noSubmission": "Este intento no tiene una entrega guardada.",
+      "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
+      "serviceDown": "El lector de código no está disponible en este momento. Probá de nuevo en unos instantes.",
+      "notAvailable": "El código de esta entrega no está disponible.",
+      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles."
     }
   },
   "challengeForm": {
@@ -1821,7 +2004,10 @@
       "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
       "retry": "Reintentar",
       "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
-      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias",
+      "title": "Mis insignias",
+      "earnedCount": "Insignias obtenidas ({{ n }})",
+      "pendingCount": "Insignias pendientes ({{ n }})"
     },
     "criteria": {
       "MIN_XP": "XP mínimo acumulado",
@@ -1876,6 +2062,7 @@
       "experience": "Experiencia",
       "sober": "Sobrio",
       "colorblind": "Modo daltonismo",
+      "dyslexia": "Modo dislexia",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
@@ -2258,6 +2445,7 @@
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
       "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
+      "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
       "zoneButton": "Botón",
@@ -2267,6 +2455,7 @@
       "spectrum": "Espectro de color",
       "hue": "Tono del espectro",
       "hex": "Código hexadecimal de color",
+      "hexInvalid": "El código tiene que tener 6 caracteres hexadecimales (0-9, A-F).",
       "eyedropper": "Selector de color del sistema",
       "reset": "Restablecer",
       "save": "Guardar",
@@ -4493,6 +4682,18 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "courseCatalog": {
+      "unnamed": "Curso sin nombre",
+      "allPlatform": "Toda la plataforma",
+      "allCourses": "Todos los cursos",
+      "platformOnly": "Solo plataforma (global)",
+      "filterLabel": "Curso",
+      "search": "Buscar curso…",
+      "noResults": "Ningún curso coincide",
+      "none": "Sin cursos",
+      "noneHint": "Todavía no hay cursos para elegir.",
+      "required": "obligatorio"
+    },
     "legalTerms": {
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",
@@ -4854,11 +5055,7 @@
         "studentsTab": "Alumnos",
         "professorsTab": "Profesores",
         "courseFilter": {
-          "label": "Curso",
-          "placeholder": "Identificador del curso (UUID)",
-          "invalid": "Ingresá un identificador de curso válido (UUID).",
-          "clear": "Quitar curso",
-          "hint": "Dejalo vacío para ver todos los cursos."
+          "label": "Curso"
         },
         "emptyTitle": "No hay consumo de usuarios",
         "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
@@ -5021,7 +5218,7 @@
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
         "aiDomain": "{{ name }}",
-        "course": "Curso {{ name }}",
+        "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
         "userRole": "Cambiar rol"
       },
@@ -5058,19 +5255,12 @@
           "one": "1 cosa necesita tu atención",
           "many": "{{ count }} cosas necesitan tu atención"
         },
-        "updatedAt": "Actualizado {{ time }}",
         "stale": {
           "title": "Sin actualizar",
-          "body": "No se pudieron volver a leer algunos datos. Se muestran los de las {{ time }} y se reintenta en un minuto.",
-          "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
+          "body": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron."
         },
         "course": {
-          "label": "Curso",
-          "none": "Sin cursos",
-          "noneHint": "Todavía no hay cursos con alertas o encuestas para elegir.",
-          "search": "Buscar curso…",
-          "noResults": "Ningún curso coincide",
-          "option": "Curso {{ name }}"
+          "label": "Curso"
         },
         "stats": {
           "label": "Estado de la plataforma",
@@ -5140,7 +5330,9 @@
         "changes": {
           "title": "Últimos cambios",
           "link": "Ver auditoría",
-          "empty": "Todavía no hay cambios registrados."
+          "empty": "Todavía no hay cambios registrados.",
+          "parameterChanged": "Cambio de parámetro {{ key }}",
+          "parameterConfirmed": "Parámetro {{ key }} confirmado"
         },
         "riskChart": {
           "title": "Riesgo del curso",
@@ -5148,8 +5340,8 @@
           "medium": "Medio",
           "low": "Bajo",
           "link": "Ver panel docente",
-          "emptyTitle": "Sin cursos con datos",
-          "emptyDescription": "Todavía no hay cursos con encuestas ni alertas para mostrar."
+          "emptyTitle": "Elegí un curso",
+          "emptyDescription": "Elegí un curso arriba para ver el riesgo de sus alumnos."
         },
         "csatChart": {
           "title": "Satisfacción por curso",
@@ -5223,7 +5415,8 @@
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
           "copyTrace": "Copiar traza",
           "copyTraceOf": "Copiar traza {{ id }}",
-          "copied": "Copiado"
+          "copied": "Copiado",
+          "unnamedPerson": "Usuario sin nombre"
         },
         "filters": {
           "label": "Filtros de la auditoría",
@@ -5690,7 +5883,7 @@
         "policy": "Verificación"
       },
       "reason": "Motivo de la consulta",
-      "reasonHint": "Queda registrado con el acceso. Mínimo {{ min }} caracteres.",
+      "reasonHint": "Queda registrado con el acceso. Entre {{ min }} y {{ max }} caracteres.",
       "search": "Consultar",
       "audit": {
         "intro": "Eventos de la calibración de todos los cursos: quién hizo qué y cuándo, sin contenido de las conversaciones.",
@@ -5753,6 +5946,7 @@
       },
       "errors": {
         "badRequest": "La consulta no es válida: revisá el motivo y los filtros.",
+        "saveRejected": "Se rechazó el cambio: revisá el intervalo y el motivo, y que el curso siga existiendo.",
         "forbidden": "No tenés permiso para ver esto.",
         "notFound": "No se encontró: el curso todavía no tiene una política de verificación. Podés crear una guardándola.",
         "conflict": "Otro cambio se guardó antes: volvé a cargar y probá de nuevo.",
@@ -6264,6 +6458,14 @@
     "importFailed": "No se pudo enviar el padrón."
   },
   "accounting": {
+    "nav": {
+      "label": "Secciones de Economía",
+      "home": "Inicio",
+      "breadcrumb": "Ruta de Economía",
+      "wallet": "Billetera",
+      "market": "Mercado",
+      "inventory": "Inventario"
+    },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
@@ -6559,6 +6761,7 @@
     "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
+    "currentArchived": "Desafío dado de baja por el Motor",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar.",
     "toggle": "Desplegar lista de desafíos",
@@ -6778,6 +6981,7 @@
       "emptyDescription": "No se encontraron materias con el criterio ingresado."
     },
     "studentCard": {
+      "currentCohort": "Estás acá",
       "inProgress": "En curso",
       "active": "Activo",
       "archived": "Archivado",
@@ -7361,6 +7565,7 @@
       "spectrumAria": "Selector de espectro de color",
       "hueAria": "Tono del color",
       "hexAria": "Código hexadecimal de color",
+      "hexInvalid": "El código tiene que tener 6 caracteres hexadecimales (0-9, A-F).",
       "eyedropper": "Cuentagotas del sistema",
       "clearAria": "Quitar color personalizado",
       "clear": "Sin color"
@@ -7439,7 +7644,7 @@
       "courseLinksAria": "Enlaces y canales del curso",
       "courseLinksTitle": "Enlaces y canales",
       "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
-      "saveOrderSuccess": "Se actualizó el orden de las unidades."
+      "myBadges": "🏅 Mis insignias"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -10014,7 +10219,7 @@
     "evaluation": {
       "grade": "Nota: {{ grade }}",
       "unavailableTitle": "No pudimos obtener el resultado",
-      "unavailableBody": "La evaluación todavía no está disponible. Volvé a intentarlo en unos minutos.",
+      "unavailableBody": "No pudimos obtener el resultado ahora. Podés consultar más tarde.",
       "resultTitle": "Resultado de la entrega",
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",
@@ -11077,6 +11282,7 @@
     "downloadNamed": "Descargar material: {{ title }}"
   },
   "unitNodeList": {
+    "here": "Estás acá",
     "listNamed": "Nodos de {{ name }}",
     "list": "Nodos de la unidad",
     "reason": "Motivo: {{ reason }}",
@@ -11203,6 +11409,8 @@
     "zoomOut": "Alejar",
     "reset": "Restablecer",
     "unavailable": "No disponible",
+    "challengeUnavailable": "Desafío dado de baja",
+    "challengeUnavailableHint": "El Motor dio de baja el desafío de este nodo y los alumnos ya no lo pueden hacer. Editalo, elegí otro desafío y volvé a marcarlo como disponible.",
     "nodesCount": "{{ n }} nodos",
     "visitedCount": "{{ n }} visitados",
     "edit": "Editar",
@@ -11263,6 +11471,9 @@
     "icon": "Ícono",
     "livesPolicy": "Política de vidas",
     "available": "Disponible",
+    "challengeArchivedTitle": "El Motor dio de baja este desafío",
+    "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
+    "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
     "retries": "Reintentos (Motor): {{ n }} · solo lectura",
     "cancel": "Cancelar",
     "save": "Guardar",
@@ -11306,6 +11517,7 @@
   },
   "courseBuilder": {
     "unavailable": "No disponible",
+    "challengeUnavailable": "Desafío dado de baja: elegí otro",
     "available": "Disponible",
     "mandatory": "Obligatoria",
     "optional": "Opcional",
@@ -11339,6 +11551,7 @@
     "editAria": "Editar el nodo {{ name }}",
     "rulesAria": "Reglas del nodo {{ name }}",
     "removeAria": "Quitar el nodo {{ name }}",
+    "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",

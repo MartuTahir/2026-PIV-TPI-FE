@@ -64,6 +64,8 @@ export interface BackendNodeResponse {
   iconKey?: BackendIconKey;
   /** Courses material linked to a content node (HU-04); null or absent means none. */
   contentId?: string | null;
+  /** The Motor archived the node's challenge (T-32.1); cleared when the teacher picks another. */
+  challengeUnavailable?: boolean;
   description?: string;
   difficulty?: BackendDifficulty;
   resourceUrl?: string;

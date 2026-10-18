@@ -90,6 +90,7 @@ interface Editing {
   isMandatory?: boolean;
   livesPolicy?: LivesPolicy;
   available?: boolean;
+  challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
@@ -456,7 +457,11 @@ export class RoadmapSectionNodesComponent {
     }
     parts.push(
       this.i18n.t(
-        node.available === false ? 'courseBuilder.unavailable' : 'courseBuilder.available',
+        node.challengeUnavailable
+          ? 'courseBuilder.challengeUnavailable'
+          : node.available === false
+            ? 'courseBuilder.unavailable'
+            : 'courseBuilder.available',
       ),
     );
     return parts.join(' · ');
@@ -617,6 +622,7 @@ export class RoadmapSectionNodesComponent {
       isMandatory: node.isMandatory,
       livesPolicy: node.livesPolicy,
       available: node.available,
+      challengeUnavailable: node.challengeUnavailable,
       iconKey: node.iconKey,
       contentId: node.contentId,
       difficulty: node.difficulty,
