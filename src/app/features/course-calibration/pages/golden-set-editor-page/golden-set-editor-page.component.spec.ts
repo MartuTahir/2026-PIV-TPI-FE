@@ -140,13 +140,13 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(goldenSets.publish).not.toHaveBeenCalled();
   });
 
-  it('a 409 on publish is explained as the 3-to-5 cases rule', () => {
+  it('a 409 on publish with a valid case count says the version is no longer a draft', () => {
     render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
     goldenSets.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
 
     page.requestPublish();
 
-    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.caseCount');
+    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.notDraft');
   });
 
   it('a missing reference score is explained by its dimension', () => {

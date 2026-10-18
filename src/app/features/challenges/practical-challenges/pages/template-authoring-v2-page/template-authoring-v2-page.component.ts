@@ -10,10 +10,9 @@ import {
   inject,
   input,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   GenericButton,
@@ -63,7 +62,8 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
-import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 
 type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
 
@@ -518,15 +518,41 @@ export class TemplateAuthoringV2PageComponent {
       : undefined;
     return challenge?.courseCohortId ?? null;
   });
-  private readonly cohortContext = inject(CohortContextFacade);
+  private readonly memberships = inject(CohortMembershipService);
+  private readonly courses = inject(CoursesService);
+  /** The course whose permission the calibration tab needs, once the tab has been opened. */
+  private readonly calibrationPermissionCourse = computed(() =>
+    this.calibrationVisited() ? (this.calibrationCourseId() ?? undefined) : undefined,
+  );
   /**
-   * Whether the teacher may change the calibration: a write role on that course, not archived.
-   * Until the course is known the panel only reads, so a read-only teacher never sees writes.
+   * The teacher's own membership in that course, read for it. The shared course context is not
+   * used: it can still hold the membership of another course the teacher opened before.
+   */
+  private readonly calibrationMembership = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) => this.memberships.getMembership(params),
+  });
+  /** The course itself, to know whether it is archived. */
+  private readonly calibrationCohort = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+  /**
+   * Whether the teacher may change the calibration: a membership that can write in that very
+   * course, and the course not archived. Until both are known, or if either fails, it only reads.
    */
   readonly calibrationCanWrite = computed(() => {
     const courseId = this.calibrationCourseId();
+    const membership = this.calibrationMembership.hasValue()
+      ? this.calibrationMembership.value()
+      : undefined;
+    const cohort = this.calibrationCohort.hasValue() ? this.calibrationCohort.value() : undefined;
     return (
-      !!courseId && this.cohortContext.cohort()?.id === courseId && this.cohortContext.canWrite()
+      !!courseId &&
+      membership?.courseCohortId === courseId &&
+      membership.canWrite &&
+      cohort?.id === courseId &&
+      cohort.status !== 'ARCHIVED'
     );
   });
   readonly selectedPath = signal<string | null>(null);
@@ -667,13 +693,6 @@ export class TemplateAuthoringV2PageComponent {
   }
 
   constructor() {
-    // The calibration tab needs the course's write permission: load it the first time it opens.
-    effect(() => {
-      const courseId = this.calibrationCourseId();
-      if (courseId && this.calibrationVisited()) {
-        untracked(() => this.cohortContext.loadCohort(courseId));
-      }
-    });
     const themeObserver = new MutationObserver(() =>
       this.treeTheme.set(
         document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',

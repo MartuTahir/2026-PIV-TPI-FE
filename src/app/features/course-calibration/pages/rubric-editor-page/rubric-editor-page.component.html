@@ -93,7 +93,7 @@
             <fieldset class="anchors">
               <legend>{{ 'courses.calibration.rubricEditor.anchors' | t }}</legend>
               @for (level of levels; track level) {
-                <!-- ui-review: es un @let del template, no texto visible -->
+                <!-- ui-review: a template @let, not visible text -->
                 @let anchor = anchorOf(dimension, level);
                 <div class="anchor">
                   <h4>{{ levelKey(level) | t }}</h4>
@@ -196,7 +196,7 @@
           }}
         </generic-button>
       } @else if (canCreateNext()) {
-        <!-- ui-review: Publicar y Crear versión siguiente son ramas excluyentes; se ve una sola primaria -->
+        <!-- ui-review: Publish and Create next version are exclusive branches; only one primary shows -->
         <generic-button variant="primary" [disabled]="busy()" (click)="createNextVersion()">
           {{
             (creatingNext()

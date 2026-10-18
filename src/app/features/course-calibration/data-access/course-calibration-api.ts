@@ -73,6 +73,11 @@ const idempotent = (
 export class IdempotencyKeys {
   private current: { intent: string; key: string } | null = null;
 
+  /** @param intent what a request does @returns whether a retry of it may still be pending */
+  isPending(intent: string): boolean {
+    return this.current?.intent === intent;
+  }
+
   /** @param intent what the request does (e.g. its ids) @returns the key to send */
   for(intent: string): string {
     if (this.current?.intent !== intent) {
@@ -190,11 +195,11 @@ export class CourseRubricsService {
     );
   }
 
-  publish(courseId: string, versionId: string): Observable<void> {
+  publish(courseId: string, versionId: string, idempotencyKey?: string): Observable<void> {
     return this.http.post<void>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/publish`,
       null,
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 

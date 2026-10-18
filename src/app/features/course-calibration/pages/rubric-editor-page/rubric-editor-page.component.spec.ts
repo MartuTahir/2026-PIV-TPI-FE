@@ -200,7 +200,7 @@ describe('RubricEditorPageComponent', () => {
 
     expect(page.confirmOpen()).toBe(false);
     expect(rubrics.save).toHaveBeenCalled();
-    expect(rubrics.publish).toHaveBeenCalledWith('c1', 'r1');
+    expect(rubrics.publish).toHaveBeenCalledWith('c1', 'r1', expect.any(String));
     expect(rubricResource.reload).toHaveBeenCalled();
   });
 
@@ -246,6 +246,21 @@ describe('RubricEditorPageComponent', () => {
     expect(rubrics.publish).not.toHaveBeenCalled();
   });
 
+  it('retries a publish whose answer was lost with the same key, even if the save now fails', () => {
+    render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+    rubrics.publish.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+    page.requestPublish();
+
+    // The first publish did go through: the draft is published, so saving it answers 409.
+    rubrics.save.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    page.requestPublish();
+
+    const [first, retry] = rubrics.publish.mock.calls.map(call => call[2] as string);
+    expect(first).toEqual(expect.any(String));
+    expect(retry).toBe(first);
+    expect(page.stale()).toBe(false);
+  });
+
   it('a 409 on the next version explains it instead of the generic error', () => {
     render(rubric('PUBLISHED', [20, 20, 20, 20, 20]));
     const toast = TestBed.inject(ToastService) as unknown as { error: ReturnType<typeof vi.fn> };
@@ -273,7 +288,7 @@ describe('RubricEditorPageComponent', () => {
     expect(document.body.textContent).toContain('courses.calibration.publishConfirm.consequence');
 
     page.publish();
-    expect(rubrics.publish).toHaveBeenCalledWith('c1', 'r1');
+    expect(rubrics.publish).toHaveBeenCalledWith('c1', 'r1', expect.any(String));
   });
 
   it('a published version is read-only and changes by creating the next version', () => {

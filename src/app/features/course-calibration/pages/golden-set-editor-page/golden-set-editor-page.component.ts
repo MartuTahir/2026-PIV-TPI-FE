@@ -284,7 +284,9 @@ export class GoldenSetEditorPageComponent {
         });
       }
       if (failure.status === 409) {
-        return action === 'publish'
+        // Publish answers 409 for a wrong case count or a version that is no longer a draft. The
+        // count is checked here first, so with a valid count on screen the state is what changed.
+        return action === 'publish' && !this.countOk()
           ? this.i18n.t('courses.calibration.goldenSetEditor.errors.caseCount', {
               min: MIN_CASES,
               max: MAX_CASES,

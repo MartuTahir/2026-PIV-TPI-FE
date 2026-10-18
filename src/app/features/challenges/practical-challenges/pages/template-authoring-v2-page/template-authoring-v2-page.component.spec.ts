@@ -11,7 +11,7 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -33,7 +33,8 @@ import {
   CourseGoldenSetsService,
 } from '../../../../course-calibration/data-access/course-calibration-api';
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
-import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
@@ -166,11 +167,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
     runResource: vi.fn(() => resource()),
     draftResource: vi.fn(() => resource()),
   };
-  /** The course context the calibration tab reads its write permission from. */
-  const cohortContext = {
-    cohort: signal<{ id: string } | null>(null),
-    canWrite: signal(true),
-    loadCohort: vi.fn(),
+  /** The teacher's membership and the course, read by the calibration tab for its permission. */
+  const memberships = {
+    getMembership: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
+  };
+  const coursesApi = {
+    getCohortById: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
   };
   const calibrationRuns = { activeResource: vi.fn(() => resource()) };
   const calibrationGoldenSets = { goldenSetsResource: vi.fn(() => resource()) };
@@ -253,7 +255,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
-        { provide: CohortContextFacade, useValue: cohortContext },
+        { provide: CohortMembershipService, useValue: memberships },
+        { provide: CoursesService, useValue: coursesApi },
         { provide: CourseCalibrationRunsService, useValue: calibrationRuns },
         { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
         { provide: DRAFT_STORAGE, useValue: storage },
@@ -936,28 +939,56 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
   });
 
-  it('gives the calibration panel the write permission of its course, once it is known', () => {
-    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-    cohortContext.cohort.set(null);
-    cohortContext.canWrite.set(true);
-    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-    render([{ path: 'Main.java', content: 'class Main {}' }]);
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-    const panel = (): ChallengeCalibrationPanelComponent =>
-      fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent))
+  describe('calibration write permission', () => {
+    const membership = (courseCohortId: string, canWrite: boolean): unknown => ({
+      courseCohortId,
+      role: canWrite ? 'PROFESSOR' : 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite,
+    });
+    const openCalibration = (): ChallengeCalibrationPanelComponent => {
+      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent))
         .componentInstance as ChallengeCalibrationPanelComponent;
+    };
 
-    expect(cohortContext.loadCohort).toHaveBeenCalledWith(COHORT_ID);
-    expect(panel().canWrite()).toBe(false);
+    it('lets a teacher who can write in that course change it', () => {
+      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
 
-    cohortContext.cohort.set({ id: COHORT_ID });
-    fixture.detectChanges();
-    expect(panel().canWrite()).toBe(true);
+      expect(openCalibration().canWrite()).toBe(true);
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+    });
 
-    cohortContext.canWrite.set(false);
-    fixture.detectChanges();
-    expect(panel().canWrite()).toBe(false);
+    it('keeps a read-only teacher of that course read-only', () => {
+      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, false)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+
+      expect(openCalibration().canWrite()).toBe(false);
+    });
+
+    it('never uses the membership of another course', () => {
+      memberships.getMembership.mockReturnValue(of(membership('other-course', true)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+
+      expect(openCalibration().canWrite()).toBe(false);
+    });
+
+    it('is read-only in an archived course, and while the permission cannot be read', () => {
+      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ARCHIVED' }));
+      expect(openCalibration().canWrite()).toBe(false);
+
+      memberships.getMembership.mockReturnValue(throwError(() => new Error('down')));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+      expect(openCalibration().canWrite()).toBe(false);
+    });
   });
 
   it('keeps the calibration panel mounted when the teacher switches tabs', () => {

@@ -211,6 +211,30 @@ describe('CalibrationRunsTabComponent', () => {
     expect(runs['start'].mock.calls[2][3]).not.toBe(first);
   });
 
+  it('aLostStartWhoseGroupShowsUpGetsANewKeyWhenCalibratingAgain', () => {
+    render();
+    runs['start'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 504 })));
+    component.start();
+
+    // The reload shows the group that start created; it fails, and the teacher starts again.
+    groups.value.set({ items: [group('lost', 'FAILED')] });
+    TestBed.tick();
+    component.start();
+
+    const [first, again] = runs['start'].mock.calls.map(call => call[3] as string);
+    expect(first).toEqual(expect.any(String));
+    expect(again).not.toBe(first);
+  });
+
+  it('doesNotOfferActivationUntilTheActiveCalibrationIsKnown', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    active.error.set(undefined);
+    active.value.set(undefined);
+    active.isLoading.set(true);
+
+    expect(component.canActivate(component.sortedGroups()[0])).toBe(false);
+  });
+
   it('aStartTheServerRejectedGetsANewKeyNextTime', () => {
     render();
     runs['start'].mockReturnValueOnce(

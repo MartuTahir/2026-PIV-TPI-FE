@@ -166,7 +166,7 @@
           }}
         </generic-button>
       } @else if (canCreateNext()) {
-        <!-- ui-review: Publicar y Crear versión siguiente son ramas excluyentes; se ve una sola primaria -->
+        <!-- ui-review: Publish and Create next version are exclusive branches; only one primary shows -->
         <generic-button variant="primary" [disabled]="busy()" (click)="createNextVersion()">
           {{ 'courses.calibration.goldenSetEditor.createNext' | t }}
         </generic-button>

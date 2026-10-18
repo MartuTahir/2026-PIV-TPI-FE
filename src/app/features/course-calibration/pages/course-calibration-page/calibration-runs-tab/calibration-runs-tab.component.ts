@@ -12,6 +12,7 @@ import {
   output,
   runInInjectionContext,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -160,6 +161,8 @@ export class CalibrationRunsTabComponent {
   /** 404 means "no active calibration": it is a state, not an error. */
   readonly activeMissing = computed(() => isNotFound(this.active.error()));
   readonly activeFailed = computed(() => !!this.active.error() && !this.activeMissing());
+  /** The active calibration was read (or is known to be missing). */
+  readonly activeKnown = computed(() => !!this.active.value() || this.activeMissing());
   readonly activeRunId = computed(() =>
     this.activeMissing() ? null : (this.active.value()?.calibration_run_id ?? null),
   );
@@ -261,8 +264,22 @@ export class CalibrationRunsTabComponent {
   private pollingSince = 0;
   /** The start keeps its Idempotency-Key while a retry may repeat it. */
   private readonly startKeys = new IdempotencyKeys();
+  /**
+   * The groups on screen when a start failed. A group that shows up later is the one that start
+   * created (its answer was lost), so its key is done: starting again must make a new group.
+   */
+  private readonly groupsBeforeFailedStart = signal<ReadonlySet<string> | null>(null);
 
   constructor() {
+    effect(() => {
+      const before = this.groupsBeforeFailedStart();
+      if (before && this.sortedGroups().some(group => !before.has(group.id))) {
+        untracked(() => {
+          this.startKeys.settle();
+          this.groupsBeforeFailedStart.set(null);
+        });
+      }
+    });
     // Check again while a group runs: every 3 s for a minute, then every 10 s. A reload in
     // progress only waits: the clock keeps counting from when the page started following.
     effect(onCleanup => {
@@ -298,6 +315,7 @@ export class CalibrationRunsTabComponent {
     this.starting.set(true);
     this.startError.set(null);
     const courseId = this.courseId();
+    const groupsBefore = new Set(this.sortedGroups().map(group => group.id));
     this.startKeys
       .send(`${rubricId}|${goldenSetId}`, key =>
         this.runs.start(courseId, rubricId, goldenSetId, key),
@@ -306,6 +324,7 @@ export class CalibrationRunsTabComponent {
       .subscribe({
         next: () => {
           this.starting.set(false);
+          this.groupsBeforeFailedStart.set(null);
           this.toast.success(
             this.i18n.t('courses.calibration.start.started'),
             this.i18n.t('courses.calibration.start.startedBody'),
@@ -320,7 +339,9 @@ export class CalibrationRunsTabComponent {
               (code ? START_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
             ),
           );
-          // The group may exist even if the answer was lost: show it.
+          // The group may exist even if the answer was lost: show it, and once it shows up the
+          // retry key is done (see groupsBeforeFailedStart).
+          this.groupsBeforeFailedStart.set(groupsBefore);
           this.groups.reload();
         },
       });
@@ -403,6 +424,8 @@ export class CalibrationRunsTabComponent {
   canActivate(group: StabilityGroup): boolean {
     return (
       this.canWrite() &&
+      // Until the active calibration is known, the active group could be offered for activation.
+      this.activeKnown() &&
       group.state === 'STABLE_PASSED' &&
       !group.runs.some(run => run.id === this.activeRunId())
     );

@@ -40,7 +40,7 @@
       <ng-template genericTableCell="state" let-row>
         <generic-badge size="sm" [tone]="tone(row)">{{ row['stateText'] }}</generic-badge>
       </ng-template>
-      <!-- ui-review: las acciones dependen del estado de cada fila; GenericTable.actions es igual para todas -->
+      <!-- ui-review: actions depend on each row's state; GenericTable.actions is the same for every row -->
       <ng-template genericTableCell="actions" let-row>
         <span class="row-actions">
           <generic-button

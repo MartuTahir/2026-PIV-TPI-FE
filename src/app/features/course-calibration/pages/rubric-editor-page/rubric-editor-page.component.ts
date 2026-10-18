@@ -42,6 +42,7 @@ import {
 import {
   CourseCalibrationRunsService,
   CourseRubricsService,
+  IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
 
@@ -144,6 +145,8 @@ export class RubricEditorPageComponent {
   readonly notDraft = signal(false);
   readonly saveError = signal(false);
   readonly confirmOpen = signal(false);
+  /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
+  private readonly publishKeys = new IdempotencyKeys();
 
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
@@ -278,12 +281,19 @@ export class RubricEditorPageComponent {
     if (!courseId) {
       return;
     }
+    const versionId = this.versionId();
+    const intent = `${courseId}|${versionId}`;
+    // After a lost publish answer the version may already be published, so the save can fail:
+    // the publish is still retried with the same key and the backend replays its result.
+    const retrying = this.publishKeys.isPending(intent);
     this.publishing.set(true);
     this.persist()
       .pipe(
         switchMap(saved =>
-          saved
-            ? this.rubrics.publish(courseId, this.versionId()).pipe(map(() => true))
+          saved || retrying
+            ? this.publishKeys
+                .send(intent, key => this.rubrics.publish(courseId, versionId, key))
+                .pipe(map(() => true))
             : of(false),
         ),
         takeUntilDestroyed(this.destroyRef),
@@ -293,6 +303,8 @@ export class RubricEditorPageComponent {
           this.publishing.set(false);
           this.confirmOpen.set(false);
           if (published) {
+            this.stale.set(false);
+            this.saveError.set(false);
             this.toast.success(this.i18n.t('courses.calibration.rubricEditor.toast.published'));
             this.rubric.reload();
           }
