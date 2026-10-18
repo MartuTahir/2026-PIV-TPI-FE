@@ -2027,6 +2027,7 @@
       }
     },
     "identity": {
+      "verified": "Verificado",
       "unverified": "Mail sin verificar",
       "legajo": "Legajo",
       "memberSince": "Miembro desde"

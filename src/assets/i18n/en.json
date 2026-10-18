@@ -2027,6 +2027,7 @@
       }
     },
     "identity": {
+      "verified": "Verified",
       "unverified": "Email not verified",
       "legajo": "Student ID",
       "memberSince": "Member since"

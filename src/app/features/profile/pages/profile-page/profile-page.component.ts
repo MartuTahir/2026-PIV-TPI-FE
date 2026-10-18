@@ -255,7 +255,7 @@ export class ProfilePageComponent {
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
     const requestedTab = query.get('tab');
     // Coming back from /profile/sessions: land on the card the user left from, not the top.
-    const returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
+    let returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
     if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
@@ -278,6 +278,8 @@ export class ProfilePageComponent {
         this.me.set(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
         if (me && returnToSessions) {
+          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
+          returnToSessions = false;
           afterNextRender(
             () =>
               document
