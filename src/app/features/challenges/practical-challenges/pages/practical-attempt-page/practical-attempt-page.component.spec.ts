@@ -1,18 +1,25 @@
 import { Component, input } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
-import { InlineAttemptViewWire } from '../../data-access/inline-attempt.models';
+import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
 
 import {
   AUTOSAVE_DELAY_MS,
+  MAX_RESULT_POLLS,
+  RESULT_POLL_INTERVAL_MS,
   PracticalAttemptPageComponent,
 } from './practical-attempt-page.component';
 
@@ -49,7 +56,14 @@ describe('PracticalAttemptPageComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [PracticalAttemptPageComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideSpanishI18n()],
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: ToastService, useValue: { error: vi.fn() } },
+      ],
     });
     TestBed.overrideComponent(PracticalAttemptPageComponent, {
       remove: { imports: [AttemptLaunchPageComponent] },
@@ -61,6 +75,7 @@ describe('PracticalAttemptPageComponent', () => {
   });
 
   afterEach(() => {
+    fixture.destroy();
     vi.useRealTimers();
     http.verify();
   });
@@ -68,7 +83,7 @@ describe('PracticalAttemptPageComponent', () => {
   const load = async (view: InlineAttemptViewWire): Promise<void> => {
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline`).flush(view);
-    await fixture.whenStable();
+    await Promise.resolve();
     fixture.detectChanges();
   };
 
@@ -172,6 +187,7 @@ describe('PracticalAttemptPageComponent', () => {
       quality: 0,
       items: [{ item_id: 'bugs', correct: false }],
     });
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('Las líneas que marcaste no coinciden con los bugs.');
@@ -301,7 +317,7 @@ describe('PracticalAttemptPageComponent', () => {
       page.submit();
       http
         .expectOne(`${BASE}/answer`)
-        .flush({ type: '/problems/' + slug }, { status: 409, statusText: 'Closed' });
+        .flush({ type: '/problems/' + slug, status: 409 }, { status: 409, statusText: 'Closed' });
       http
         .expectOne(`${BASE}/answer/submit`)
         .flush({ attempt_id: ATTEMPT, status: 'GRADED', items: [] });
@@ -317,7 +333,10 @@ describe('PracticalAttemptPageComponent', () => {
     page.submit();
     http
       .expectOne(`${BASE}/answer`)
-      .flush({ type: '/problems/stale-answer' }, { status: 409, statusText: 'Conflict' });
+      .flush(
+        { type: '/problems/stale-answer', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
     page.submit();
     page.pickLine(2);
     page.pickLine(2);
@@ -325,5 +344,266 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectNone(`${BASE}/answer`);
     http.expectNone(`${BASE}/answer/submit`);
     expect(page.answer().bugRanges).toEqual([{ from: 1, to: 1 }]);
+  });
+  const graded = (attemptId = ATTEMPT): InlineResultWire => ({
+    attempt_id: attemptId,
+    status: 'GRADED',
+    quality: 100,
+    items: [],
+  });
+
+  it('resets the grade and expired/confirmation state when the same page opens another attempt', async () => {
+    await load(bugHunting());
+    const page = fixture.componentInstance;
+    page.askSubmit();
+    page.submit();
+    http.expectOne(`${BASE}/answer/submit`).flush(graded());
+    page.onTimeUp();
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page.result()).toBeUndefined();
+    expect(page.timeUp()).toBe(false);
+    expect(page.confirmingSubmit()).toBe(false);
+    expect(page.locked()).toBe(false);
+    expect(textOf(fixture)).not.toContain('Nota:');
+  });
+
+  it('cancels the old autosave and does not carry its revision or pending delivery to the next attempt', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    page.submit();
+    const oldSave = http.expectOne(`${BASE}/answer`);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2', revision: 7 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(oldSave.cancelled).toBe(true);
+    expect(page.revision()).toBe(7);
+    expect(page.submitting()).toBe(false);
+    page.pickLine(2);
+    page.pickLine(2);
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    const nextSave = http.expectOne('/api/practical-challenge/attempts/attempt-2/answer');
+    expect(nextSave.request.body).toEqual({
+      revision: 7,
+      bug_ranges: [{ from: 2, to: 2 }],
+      blanks: {},
+    });
+    nextSave.flush({ revision: 8 });
+    http.expectNone(`${BASE}/answer/submit`);
+    http.expectNone('/api/practical-challenge/attempts/attempt-2/answer/submit');
+  });
+
+  it('discards a pending autosave timer when the attempt changes', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const page = fixture.componentInstance;
+    page.pickLine(1);
+    page.pickLine(1);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    http.expectNone(`${BASE}/answer`);
+    http.expectNone('/api/practical-challenge/attempts/attempt-2/answer');
+  });
+
+  it('cancels an old grade request when another attempt opens', async () => {
+    await load(bugHunting({ status: 'SUBMITTED' }));
+    const oldResult = http.expectOne(`${BASE}/inline/result`);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(oldResult.cancelled).toBe(true);
+    expect(fixture.componentInstance.result()).toBeUndefined();
+    expect(fixture.componentInstance.locked()).toBe(false);
+  });
+
+  it('cancels a pending submission response when another attempt opens', async () => {
+    await load(bugHunting());
+    fixture.componentInstance.submit();
+    const oldSubmit = http.expectOne(`${BASE}/answer/submit`);
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(oldSubmit.cancelled).toBe(true);
+    fixture.componentInstance.submit();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/answer/submit')
+      .flush(graded('attempt-2'));
+    expect(fixture.componentInstance.result()?.attemptId).toBe('attempt-2');
+  });
+
+  it('flushes pending edits before the client countdown locks the attempt', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.pickLine(2);
+    fixture.componentInstance.pickLine(2);
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    const save = http.expectOne(`${BASE}/answer`);
+    expect(save.request.body).toEqual({
+      revision: 0,
+      bug_ranges: [{ from: 2, to: 2 }],
+      blanks: {},
+    });
+    expect(fixture.componentInstance.locked()).toBe(true);
+    save.flush({ revision: 1, saved_at: new Date().toISOString() });
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/answer`);
+    http.expectNone(`${BASE}/answer/submit`);
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
+  it('polls for the server deadline freeze and displays the grade without reloading the page', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.locked()).toBe(true);
+    http
+      .expectOne(`${BASE}/inline/result`)
+      .flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS', items: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    http.expectNone(`${BASE}/answer/submit`);
+  });
+
+  it('offers a visible retry when reading a submitted result fails', async () => {
+    await load(bugHunting({ status: 'SUBMITTED' }));
+    http.expectOne(`${BASE}/inline/result`).flush({}, { status: 500, statusText: 'Offline' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('No se pudo cargar el resultado');
+    expect(elementOf(fixture).querySelector('[role="alert"]')).not.toBeNull();
+    buttonWithText('Reintentar').click();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
+  it('stops automatic polling after an intermediate error and allows manual recovery', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({}, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.resultUnavailable()).toBe(true);
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS * MAX_RESULT_POLLS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    buttonWithText('Reintentar').click();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(fixture.componentInstance.resultUnavailable()).toBe(false);
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+  });
+
+  it('bounds result polling and lets the student retry after the backend takes longer', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    for (let poll = 0; poll < MAX_RESULT_POLLS; poll++) {
+      vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+      fixture.detectChanges();
+      http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    expect(textOf(fixture)).toContain('No se pudo cargar el resultado');
+    buttonWithText('Reintentar').click();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+  it('reads the result immediately when an already-expired attempt opens', async () => {
+    await load(bugHunting({ deadline: new Date(Date.now() - 1000).toISOString() }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.timeUp()).toBe(true);
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
+  it('cancels an expired attempt poll timer when another attempt opens', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('attemptId', 'attempt-2');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
+      .flush(bugHunting({ attempt_id: 'attempt-2' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    http.expectNone('/api/practical-challenge/attempts/attempt-2/inline/result');
+    expect(fixture.componentInstance.locked()).toBe(false);
   });
 });
