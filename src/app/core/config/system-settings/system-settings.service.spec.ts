@@ -59,6 +59,8 @@ describe('SystemSettingsService', () => {
     ]);
 
     expect(service.isLoaded()).toBe(true);
+    expect(service.isLoading()).toBe(false);
+    expect(service.hasLoadError()).toBe(false);
     expect(service.settings().dateTimeFormat).toBe('yyyy-MM-dd');
     expect(service.settings().reportLimits).toEqual({ minDays: 3, defaultDays: 15, maxDays: 60 });
     expect(service.settings().language).toBe('es');
@@ -78,11 +80,13 @@ describe('SystemSettingsService', () => {
 
   it('keeps the defaults when the request fails', async () => {
     TestBed.tick();
+    expect(service.isLoading()).toBe(true);
     httpMock.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
     await settle();
 
     expect(service.settings()).toEqual(DEFAULT_SYSTEM_SETTINGS);
     expect(service.isLoaded()).toBe(false);
+    expect(service.hasLoadError()).toBe(true);
   });
 
   it('PUTs the value in snake_case and applies the answer right away', async () => {

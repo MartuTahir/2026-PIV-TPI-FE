@@ -11,10 +11,6 @@
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },
-  "src/app/features/admin/pages/global-config-page/global-config-page.component.css": {
-    "font-size": 2,
-    "color": 5
-  },
   "src/app/features/admin/pages/user-create-page/user-create-page.component.css": {
     "font-size": 2,
     "color": 4

@@ -14,12 +14,14 @@ import { SystemSettingsService } from './system-settings.service';
 
 /** Stand-in for `SystemSettingsService` in specs: no HTTP, settings set by hand. */
 export interface SystemSettingsStub extends Pick<SystemSettingsService, 'reload' | 'update'> {
-  /** Writable so a spec can check how its subject behaves while the defaults are shown. */
-  isLoaded: WritableSignal<boolean>;
   /** Writable so a spec can change the settings and check that its subject reacts. */
   settings: WritableSignal<SystemSettings>;
   /** Writable so a spec can set the versions a settings screen shows. */
   entries: WritableSignal<readonly SystemSetting[]>;
+  /** Writable so a spec can show the loading and error states. */
+  isLoaded: WritableSignal<boolean>;
+  isLoading: WritableSignal<boolean>;
+  hasLoadError: WritableSignal<boolean>;
 }
 
 /**
@@ -41,6 +43,8 @@ export function createSystemSettingsStub(
     settings,
     entries,
     isLoaded: signal(true),
+    isLoading: signal(false),
+    hasLoadError: signal(false),
     reload: () => undefined,
     update: <K extends SystemSettingKey>(
       key: K,

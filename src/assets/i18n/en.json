@@ -4528,7 +4528,8 @@
         "teacherPanel": "Teacher panel",
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
-        "audit": "Audit"
+        "audit": "Audit",
+        "settings": "System"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -4744,6 +4745,131 @@
           "invertedRange": "The \"from\" date must be before the \"to\" date.",
           "futureDate": "You cannot choose a future date."
         }
+      }
+    },
+    "settings": {
+      "title": "System settings",
+      "subtitle": "Language, time zone, formats and report limits for the whole platform. Changes apply as soon as you save them.",
+      "load": {
+        "loading": "Loading the settings…",
+        "errorTitle": "The settings could not be loaded",
+        "errorDescription": "Meanwhile the platform uses the default values. Try again in a few seconds.",
+        "retry": "Try again"
+      },
+      "groups": {
+        "region": "Language and region",
+        "regionHint": "The language and time the whole platform sees.",
+        "formats": "Formats",
+        "formatsHint": "How dates and numbers are written in reports, audit and dashboards.",
+        "reports": "Report period",
+        "reportsHint": "Number of days a report can cover. All of them go from 1 to {{ max }} days."
+      },
+      "fields": {
+        "language": {
+          "label": "Default language",
+          "hint": "The one people see when they have not chosen another in their profile."
+        },
+        "timeZone": {
+          "label": "Official time zone",
+          "hint": "Platform dates and times are shown in this zone."
+        },
+        "numberLocale": {
+          "label": "Number format",
+          "hint": "Thousands and decimal separators of numbers."
+        },
+        "dateTimeFormat": {
+          "label": "Date and time format",
+          "hint": "How dates are shown in reports, audit and dashboards."
+        },
+        "minDays": {
+          "label": "Minimum",
+          "hint": "Days of the shortest period."
+        },
+        "defaultDays": {
+          "label": "Default",
+          "hint": "Days shown when a report opens."
+        },
+        "maxDays": {
+          "label": "Maximum",
+          "hint": "Days of the longest period."
+        }
+      },
+      "languages": {
+        "es": "Español",
+        "en": "English"
+      },
+      "timeZones": {
+        "cordoba": "Córdoba (Argentina)",
+        "buenosAires": "Buenos Aires (Argentina)",
+        "montevideo": "Montevideo (Uruguay)",
+        "santiago": "Santiago (Chile)",
+        "saoPaulo": "São Paulo (Brazil)",
+        "asuncion": "Asunción (Paraguay)",
+        "laPaz": "La Paz (Bolivia)",
+        "lima": "Lima (Peru)",
+        "bogota": "Bogotá (Colombia)",
+        "mexicoCity": "Mexico City (Mexico)",
+        "madrid": "Madrid (Spain)",
+        "utc": "UTC (universal time)"
+      },
+      "timeZoneOption": "GMT{{ offset }} · {{ name }}",
+      "numberLocales": {
+        "esAR": "Spanish (Argentina)",
+        "enUS": "English (United States)"
+      },
+      "numberLocaleOption": "{{ name }} · {{ sample }}",
+      "preview": {
+        "title": "Preview",
+        "language": "Default language",
+        "timeZone": "Official time zone",
+        "date": "Date and time",
+        "number": "Numbers",
+        "period": "Default report period",
+        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})"
+      },
+      "actions": {
+        "save": "Save changes",
+        "saving": "Saving…",
+        "discard": "Discard changes",
+        "upToDate": "There are no unsaved changes.",
+        "pending": "Unsaved: {{ list }}.",
+        "listJoin": "{{ first }} and {{ last }}",
+        "savedAt": "Saved at {{ time }}"
+      },
+      "messages": {
+        "saved": "Settings saved",
+        "savedDetail": "The changes already apply to the whole platform.",
+        "partial": "Some changes were not saved",
+        "failed": "The changes were not saved",
+        "partialDetail": "Check the marked fields and try again.",
+        "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
+      },
+      "errors": {
+        "days": "Enter a whole number of days between 1 and {{ max }}.",
+        "minAboveDefault": "The minimum cannot be longer than the default period.",
+        "defaultBelowMin": "The default period cannot be shorter than the minimum.",
+        "defaultAboveMax": "The default period cannot be longer than the maximum.",
+        "maxBelowDefault": "The maximum cannot be shorter than the default period.",
+        "minAboveMax": "The minimum cannot be longer than the maximum.",
+        "maxBelowMin": "The maximum cannot be shorter than the minimum.",
+        "rejected": "The server did not accept this value. Choose another one and try again.",
+        "forbidden": "Only an administrator can change the settings.",
+        "network": "There is no connection to the server. Try again in a few seconds.",
+        "unexpected": "This value could not be saved. Try again in a few seconds."
+      },
+      "confirm": {
+        "title": "Apply the change to the whole platform?",
+        "description": "Every student, teacher and administrator will see it as soon as you save it.",
+        "from": "Before: {{ value }}",
+        "to": "After: {{ value }}",
+        "cancel": "Keep editing",
+        "apply": "Apply to the whole platform"
+      },
+      "leave": {
+        "title": "Leave without saving the settings?",
+        "description": "The changes you did not save will be lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     }
   },

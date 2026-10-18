@@ -61,6 +61,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/parameters',
         capability: 'editGlobalConfig',
       },
+      {
+        id: 'settings',
+        labelKey: `${NAV}.settings`,
+        route: '/admin/settings',
+        capability: 'editGlobalConfig',
+      },
     ],
   },
   {
