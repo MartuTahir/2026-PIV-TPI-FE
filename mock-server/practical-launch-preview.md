@@ -36,7 +36,8 @@ To run beside another preview, set the mock port (default 8001) before starting 
 dev server; the proxy profile reads it too, and `ng serve --port` picks the front-end port. Two
 env names are accepted, so this recipe and the practical authoring preview keep working when the
 branches meet: `MOCK_SERVER_PORT` (this preview) and `MOCK_AUTH_PORT` (the authoring preview);
-`MOCK_SERVER_PORT` wins when both are set.
+`MOCK_SERVER_PORT` wins when both are set. A missing, empty or non-numeric value falls back to
+8001 in both the mock and the proxy, so the two always target the same port.
 
 ```powershell
 $env:PRACTICAL_LAUNCH_MOCK = '1'; $env:MOCK_SERVER_PORT = '8302'
@@ -60,7 +61,9 @@ The profile supports the launch page, not the entire roadmap or other domains.
 Restarting the mock clears its sessions. Without `PRACTICAL_LAUNCH_MOCK=1`,
 the practical endpoints are not installed. Production configuration is unchanged.
 
-Run the fixture check with `node --test mock-server/practical-launch-api.spec.mjs`.
+Run the mock checks with `npm run test:mock`; it runs `node --test` on both spec files and is part
+of `npm run verify` too. A new `mock-server/*.spec.mjs` has to be added to that script by hand
+(`node --test` only expands globs from Node 21).
 
 ## Review notes
 
