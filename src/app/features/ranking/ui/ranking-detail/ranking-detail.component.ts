@@ -5,7 +5,6 @@ import { ActivatedRoute } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import {
-  type GenericAchievementBadge,
   GenericAvatar,
   GenericBadge,
   GenericBadgeShowcase,
@@ -27,11 +26,8 @@ import {
   promotionChecklist,
 } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
-import {
-  CRITERIA_WITH_VALUE,
-  StudentBadge,
-} from '../../../roadmap/data-access/badges/badges.models';
-import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
+import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
+import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
 import { xpLevelPct } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
@@ -186,23 +182,16 @@ export class RankingDetailComponent {
     this.reloadCount.update(c => c + 1);
   }
 
-  /** Earned badges for the UI kit's showcase, with the award date as their description. */
+  /** Earned badges for the UI kit's showcase: why each one was earned and when. */
   protected readonly earnedShowcase = computed(() => {
     this.i18n.lang(); // re-translate the descriptions when the language changes
-    return this.earnedBadges().map(badge => {
-      const date = this.formatDate(badge.grantedIn);
-      return this.toShowcase(
-        badge,
-        true,
-        date ? this.i18n.t('badges.mine.earnedOn', { date }) : undefined,
-      );
-    });
+    return this.earnedBadges().map(badge => badgeShowcaseItem(this.i18n, badge, true));
   });
   /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
   protected readonly pendingShowcase = computed(() => {
     this.i18n.lang();
     return this.studentBadgesState().data.pending.map(badge =>
-      this.toShowcase(badge, false, this.criterionText(badge)),
+      badgeShowcaseItem(this.i18n, badge, false),
     );
   });
 
@@ -255,39 +244,5 @@ export class RankingDetailComponent {
 
   protected pad(n: number): string {
     return String(n).padStart(2, '0');
-  }
-
-  /** Award date in the active language (dd/mm/yyyy in Spanish); empty when unknown. */
-  private formatDate(isoDate?: string): string {
-    const date = isoDate ? new Date(isoDate) : null;
-    if (!date || Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(date);
-  }
-
-  private toShowcase(
-    badge: StudentBadge,
-    earned: boolean,
-    description: string | undefined,
-  ): GenericAchievementBadge {
-    return {
-      id: badge.badgeId,
-      label: badge.name,
-      art: insigniaArtOf(badge.code),
-      earned,
-      description,
-    };
-  }
-
-  private criterionText(badge: StudentBadge): string {
-    const key = `badges.criteria.${badge.criterion}`;
-    if (!badge.criterion || !this.i18n.has(key)) return badge.description || '';
-    const label = this.i18n.t(key);
-    return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
-      ? `${label}: ${badge.valueCriterion}`
-      : label;
   }
 }

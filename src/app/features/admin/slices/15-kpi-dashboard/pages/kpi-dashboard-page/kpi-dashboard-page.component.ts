@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -13,14 +14,15 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService, courseKpiCsvFileName } from '../../data-access/kpi-dashboard.service';
 import {
   CourseCsvButtonComponent,
@@ -72,29 +74,33 @@ export function calculateDateDifferenceDays(
 }
 
 /**
- * KPI dashboard page (HU13 / #322, HU22 / S3-26): the consolidated CSAT cards with the
- * sample-insufficient and course-close warnings, per-star distribution, and course
- * CSV export toolbar with course selection and date range filtering.
+ * KPI dashboard page (HU13 / #322, HU22 / S3-26): the CSAT cards with the sample-insufficient
+ * and course-close warnings, plus the per-star distribution and course CSV export action.
+ * They are the consolidated ones of the platform until the admin picks a course by its name,
+ * which shows that course's. Data comes from the Backoffice platform endpoint, which already
+ * answers one entry per course.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
+    CourseCsvButtonComponent,
+    CoursePickerComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
-    GenericSelect,
     GenericSpinner,
     GenericTitle,
-    CourseCsvButtonComponent,
     KpiStatCardComponent,
   ],
+  providers: [CourseLookupService],
   templateUrl: './kpi-dashboard-page.component.html',
   styleUrl: './kpi-dashboard-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KpiDashboardPageComponent {
   private readonly service = inject(KpiDashboardService);
+  private readonly courses = inject(CourseLookupService);
   private readonly exportService = inject(ExportService);
   private readonly toastService = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -102,30 +108,36 @@ export class KpiDashboardPageComponent {
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
 
-  /** Consolidated CSAT KPIs of the platform. */
-  readonly kpi = this.service.kpi;
+  /** Id of the course picked; empty for the whole platform. */
+  readonly course = signal('');
 
-  /** Courses available in the platform report for scoped CSV download. */
-  readonly courses = computed(() => {
-    const list = this.service.platformKpis.value() ?? [];
-    return list
+  /** Ids of the courses that have KPIs, which the picker offers. */
+  readonly courseIds = computed(() =>
+    this.service
+      .courseKpis()
       .map(entry => entry.courseId)
-      .filter((id): id is string => Boolean(id && id !== 'ALL'));
-  });
-
-  /** Course options mapped for GenericSelect. */
-  readonly courseOptions = computed<GenericSelectOption[]>(() =>
-    this.courses().map(id => ({
-      value: id,
-      label: `Curso ${id}`,
-    })),
+      .filter((id): id is string => id !== null),
   );
 
-  /** Course currently selected for CSV download; defaults to the first available course. */
+  /** CSAT KPIs on screen: the ones of the course picked, or the consolidated ones of the platform. */
+  readonly kpi = computed<CsatKpi | null>(() => {
+    const course = this.course();
+    return course === ''
+      ? this.service.kpi()
+      : (this.service.courseKpis().find(entry => entry.courseId === course) ?? null);
+  });
+
+  /** Course currently selected for CSV download; defaults to the picked course or the first available course. */
   readonly selectedCourseId = signal<string | null>(null);
 
-  /** Active course ID for CSV download. */
-  readonly activeCourseId = computed(() => this.selectedCourseId() ?? this.courses()[0] ?? null);
+  /** Active course ID for CSV download (HU22 / S3-26). */
+  readonly activeCourseId = computed(
+    () =>
+      (this.course() !== '' ? this.course() : null) ??
+      this.selectedCourseId() ??
+      this.courseIds()[0] ??
+      null,
+  );
 
   /** Initial 30-day default period (HU22 / SYS-05). */
   private readonly initialDateRange = defaultKpiDateRange();
@@ -174,14 +186,9 @@ export class KpiDashboardPageComponent {
     () => this.kpi()?.availableAfterCourseClose ?? false,
   );
 
-  /**
-   * Updates the selected course identifier.
-   *
-   * @param courseId selected course ID
-   */
-  onCourseChange(courseId: string): void {
-    const trimmed = courseId.trim();
-    this.selectedCourseId.set(trimmed.length > 0 ? trimmed : null);
+  constructor() {
+    // The picker names each course: ask for the names of the ones that have KPIs.
+    effect(() => this.courses.request(this.courseIds()));
   }
 
   /**

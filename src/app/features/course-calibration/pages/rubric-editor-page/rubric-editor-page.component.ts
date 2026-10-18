@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +32,7 @@ import {
   anchorsComplete,
   Dimension,
   DIMENSIONS,
+  failureAnswer,
   isNotFound,
   RubricAnchor,
   RubricAnchors,
@@ -322,7 +322,7 @@ export class RubricEditorPageComponent {
         error: (failure: unknown) => {
           this.publishing.set(false);
           this.confirmOpen.set(false);
-          if (failure instanceof HttpErrorResponse && failure.status === 409) {
+          if (failureAnswer(failure)?.status === 409) {
             this.notDraft.set(true);
             return;
           }
@@ -357,7 +357,7 @@ export class RubricEditorPageComponent {
           this.creatingNext.set(false);
           this.toast.error(
             this.i18n.t(
-              failure instanceof HttpErrorResponse && failure.status === 409
+              failureAnswer(failure)?.status === 409
                 ? 'courses.calibration.rubricEditor.errors.nextConflict'
                 : 'courses.calibration.rubricEditor.errors.generic',
             ),
@@ -400,7 +400,7 @@ export class RubricEditorPageComponent {
   }
 
   private handleSaveError(failure: unknown): void {
-    if (failure instanceof HttpErrorResponse && failure.status === 409) {
+    if (failureAnswer(failure)?.status === 409) {
       this.stale.set(true);
       return;
     }

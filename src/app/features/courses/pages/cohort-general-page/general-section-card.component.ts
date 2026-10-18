@@ -15,6 +15,7 @@ import {
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 
 import {
   SectionBlockedBy,
@@ -48,6 +49,7 @@ export interface SectionCardAction {
     GeneralSubsectionCardComponent,
     SectionResourcesContainerComponent,
     TPipe,
+    VisionColorPipe,
   ],
   templateUrl: './general-section-card.component.html',
   styleUrl: './general-section-card.component.css',

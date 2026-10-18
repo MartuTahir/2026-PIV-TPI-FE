@@ -84,12 +84,12 @@
               class="map-node-hit"
             >
               <title>{{ n.label }} · {{ kindLabel[n.kind] | t }}</title>
-              <circle [attr.r]="n.r" [attr.fill]="n.color" stroke="#ffffff" stroke-width="2.5" />
+              <circle [attr.r]="n.r" [style.fill]="n.color" stroke="#ffffff" stroke-width="2.5" />
               @if (n.visited) {
                 <circle
                   [attr.r]="n.r + 4"
                   fill="none"
-                  stroke="#22c55e"
+                  class="visited-ring"
                   stroke-width="2"
                   stroke-dasharray="4 3"
                 />
@@ -160,7 +160,12 @@
         <generic-title [level]="2" class="side-title">
           {{ emojiFor(s) }} {{ s.label }}
         </generic-title>
-        @if (s.kind === 'node' && s.available === false) {
+        @if (s.kind === 'node' && s.challengeUnavailable) {
+          <generic-badge tone="danger" size="sm">
+            {{ 'courseMap.challengeUnavailable' | t }}
+          </generic-badge>
+          <p class="side-text">{{ 'courseMap.challengeUnavailableHint' | t }}</p>
+        } @else if (s.kind === 'node' && s.available === false) {
           <generic-badge tone="gold" appearance="outline" size="sm">
             {{ 'courseMap.unavailable' | t }}
           </generic-badge>
@@ -261,6 +266,8 @@
       [initialUrl]="d.url"
       [initialChallengeId]="d.challengeId ?? ''"
       [initialIsMandatory]="d.isMandatory ?? true"
+      [initialAvailable]="d.available ?? true"
+      [challengeUnavailable]="d.challengeUnavailable ?? false"
       [initialIconKey]="d.iconKey"
       [initialContentId]="d.contentId"
       [initialDifficulty]="d.difficulty"

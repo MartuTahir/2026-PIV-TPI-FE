@@ -6,6 +6,7 @@ import { courseChatGuard } from './data-access/course-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
+import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 
 /**
@@ -187,6 +188,43 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.calibration.title',
           description: 'courses.routes.calibration.description',
+        },
+      },
+      {
+        path: 'settings/calibration/history',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-history-page/calibration-history-page.component').then(
+            m => m.CalibrationHistoryPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationHistory.title',
+          description: 'courses.routes.calibrationHistory.description',
+        },
+      },
+      {
+        path: 'settings/calibration/assignments',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-assignments-page/calibration-assignments-page.component').then(
+            m => m.CalibrationAssignmentsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationAssignments.title',
+          description: 'courses.routes.calibrationAssignments.description',
+        },
+      },
+      {
+        path: 'settings/calibration/runs/:runId',
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [pendingCorrectionsGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
+            m => m.CalibrationRunPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationRun.title',
+          description: 'courses.routes.calibrationRun.description',
         },
       },
       {

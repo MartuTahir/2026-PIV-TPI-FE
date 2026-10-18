@@ -27,6 +27,10 @@
   color: var(--tpi-text-secondary);
 }
 
+.course-filter {
+  max-width: 28rem;
+}
+
 .export-toolbar {
   display: flex;
   align-items: flex-start;

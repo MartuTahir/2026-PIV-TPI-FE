@@ -57,6 +57,8 @@ export interface ProviderChanges {
 }
 
 const NAME = 'displayName';
+/** Step 1 offers each OpenAI-compatible preset as its own card: `openai-compatible:groq`. */
+const PRESET_SEPARATOR = ':';
 /** An HTTPS URL with a host and no blanks anywhere (`https://host/path`). */
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
 
@@ -133,13 +135,26 @@ export class LlmProviderDrawerComponent {
   });
 
   readonly protocolOptions = computed<GenericOptionCard[]>(() =>
-    this.protocols()
+    // Own-protocol providers (Anthropic, Gemini) first: they are the ones people look for.
+    [...this.protocols()]
       .filter(protocol => !this.present().includes(protocol.key))
-      .map(protocol => ({
-        value: protocol.key,
-        title: protocol.displayName,
-        description: this.describe(protocol.key),
-      })),
+      .sort((a, b) => Number(a.key === OPENAI_COMPATIBLE) - Number(b.key === OPENAI_COMPATIBLE))
+      .flatMap<GenericOptionCard>(protocol =>
+        protocol.key === OPENAI_COMPATIBLE
+          ? OPENAI_COMPATIBLE_PRESETS.map(preset => ({
+              value: `${OPENAI_COMPATIBLE}${PRESET_SEPARATOR}${preset.key}`,
+              title: preset.name || protocol.displayName,
+              description: this.i18n.t(`admin.llm.providers.presets.${preset.key}`),
+              tag: preset.name ? protocol.displayName : undefined,
+            }))
+          : [
+              {
+                value: protocol.key,
+                title: protocol.displayName,
+                description: this.describe(protocol.key),
+              },
+            ],
+      ),
   );
 
   readonly presetOptions = computed<GenericSegmentedOption[]>(() =>
@@ -247,13 +262,14 @@ export class LlmProviderDrawerComponent {
 
   /** Step 1 → step 2. */
   continueWithProtocol(): void {
-    const key = this.pickedProtocol();
-    if (!key) {
+    const picked = this.pickedProtocol();
+    if (!picked) {
       return;
     }
+    const [key, presetKey] = picked.split(PRESET_SEPARATOR);
     this.protocolKey.set(key);
     if (key === OPENAI_COMPATIBLE) {
-      this.applyPreset(this.preset());
+      this.applyPreset(presetKey ?? this.preset());
     } else {
       const protocol = this.protocols().find(item => item.key === key);
       this.values.set({ [NAME]: protocol?.displayName ?? '' });

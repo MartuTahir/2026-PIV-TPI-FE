@@ -62,10 +62,6 @@
   "src/app/features/admin/slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component.css": {
     "font-size": 1
   },
-  "src/app/features/admin/slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component.css": {
-    "font-size": 3,
-    "font-family": 1
-  },
   "src/app/features/admin/slices/14-alerts/pages/alerts-page/alerts-page.component.css": {
     "font-size": 1
   },
@@ -177,12 +173,12 @@
     "font-size": 5
   },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.css": {
-    "color": 26,
+    "color": 25,
     "font-size": 11,
     "unknown-token": 5
   },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-letter-wheel/rosco-letter-wheel.component.css": {
-    "color": 40,
+    "color": 24,
     "unknown-token": 3,
     "font-size": 7
   },

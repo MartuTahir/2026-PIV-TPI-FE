@@ -2,7 +2,7 @@
   class="section-card"
   [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
   [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
-  [style.--section-accent]="section().settings.presentation.accentColor"
+  [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
 >
   @if (studentView() && isLocked(section())) {
     <div

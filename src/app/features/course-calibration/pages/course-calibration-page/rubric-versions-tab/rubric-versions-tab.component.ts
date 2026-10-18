@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,7 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { VersionState } from '../../../data-access/calibration.models';
+import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
 import { CourseRubricsService, IdempotencyKeys } from '../../../data-access/course-calibration-api';
 
 /** @param state a version state @returns the badge tone that goes with its text */
@@ -163,7 +162,7 @@ export class RubricVersionsTabComponent {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        const conflict = failure instanceof HttpErrorResponse && failure.status === 409;
+        const conflict = failureAnswer(failure)?.status === 409;
         this.error.set(
           this.i18n.t(conflict && conflictKey ? conflictKey : 'courses.calibration.errors.generic'),
         );

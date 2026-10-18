@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { TPipe } from '../../i18n';
+
 /** Section of the Economía hub. */
 export type EconomySection = 'wallet' | 'market' | 'inventory';
 
@@ -11,23 +13,23 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
  */
 @Component({
   selector: 'app-economy-nav',
-  imports: [RouterLink],
+  imports: [RouterLink, TPipe],
   template: `
-    <nav class="tpi-tabs" aria-label="Secciones de Economía">
+    <nav class="tpi-tabs" [attr.aria-label]="'accounting.nav.label' | t">
       <a
         class="tpi-tab"
         routerLink="/accounting"
         [queryParams]="params()"
         [attr.aria-current]="current() === 'wallet' ? 'page' : null"
       >
-        Billetera
+        {{ 'accounting.nav.wallet' | t }}
       </a>
       <a
         class="tpi-tab"
         routerLink="/marketplace"
         [attr.aria-current]="current() === 'market' ? 'page' : null"
       >
-        Mercado
+        {{ 'accounting.nav.market' | t }}
       </a>
       <a
         class="tpi-tab"
@@ -35,7 +37,7 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
         [queryParams]="params()"
         [attr.aria-current]="current() === 'inventory' ? 'page' : null"
       >
-        Inventario
+        {{ 'accounting.nav.inventory' | t }}
       </a>
     </nav>
   `,

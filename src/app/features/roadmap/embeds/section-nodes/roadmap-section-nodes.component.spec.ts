@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -519,6 +519,55 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(component.editing()).not.toBeNull();
     expect(availability).not.toHaveBeenCalled();
+  });
+
+  describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
+    /** Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED. */
+    function archiveFirstChallengeNode(): { fixture: Fixture; section: Section; node: Activity } {
+      const target = store()
+        .sections()
+        .flatMap(s => s.activities)
+        .find(a => a.type === 'practical-challenge');
+      if (!target) throw new Error('the seed has no practical node');
+      const port = TestBed.inject(RoadmapDataPort);
+      const original = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        original(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(s => ({
+              ...s,
+              activities: s.activities.map(a =>
+                a.id === target.id ? { ...a, available: false, challengeUnavailable: true } : a,
+              ),
+            })),
+          })),
+        ),
+      );
+      store().reload();
+      return firstNodeWhere(a => a.id === target.id);
+    }
+
+    it('flags the node so the teacher tells it apart from one turned off by hand', () => {
+      const { fixture, node } = archiveFirstChallengeNode();
+
+      expect(text(fixture)).toContain('Desafío dado de baja');
+      expect(fixture.componentInstance.detailsOf({ kind: 'node', node })).toContain(
+        'Desafío dado de baja: elegí otro',
+      );
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('.node-flag')).toHaveLength(1);
+    });
+
+    it('opens the editor knowing the challenge was archived', () => {
+      const { fixture, section, node } = archiveFirstChallengeNode();
+      const component = fixture.componentInstance;
+
+      component.editNode(section.id, node);
+
+      expect(component.editing()?.challengeUnavailable).toBe(true);
+      expect(component.editing()?.available).toBe(false);
+    });
   });
 
   it('shows the Motor retries read-only, and falls back to the catalogue if not the author', () => {

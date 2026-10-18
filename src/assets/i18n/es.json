@@ -113,6 +113,7 @@
     "allTypes": "Todos los tipos",
     "continue": "Continuar",
     "review": "Revisar respuestas",
+    "reviewPractical": "Revisar corrección",
     "actionNamed": "{{ action }}: {{ title }}, intento {{ number }}",
     "unknownTitle": "Desafío sin título disponible",
     "notAvailable": "No disponible",
@@ -171,6 +172,188 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "page": "Página"
+    }
+  },
+  "practicalReview": {
+    "title": "Revisión del intento",
+    "fallbackTitle": "Desafío práctico",
+    "back": "Volver a mis intentos",
+    "retry": "Reintentar",
+    "header": {
+      "attemptOf": "Intento {{ number }} de {{ total }}",
+      "attempt": "Intento {{ number }}",
+      "late": "Entrega tardía"
+    },
+    "timeline": {
+      "label": "Intentos de este desafío",
+      "attempt": "Intento {{ number }}",
+      "unnumbered": "Intento",
+      "score": "Nota",
+      "noScore": "Sin nota",
+      "current": "Estás viendo este intento"
+    },
+    "states": {
+      "loading": "Cargando la revisión del intento",
+      "ready": "Revisión del intento cargada",
+      "unavailable": {
+        "title": "Revisión no disponible",
+        "body": "No hay una revisión disponible para este intento."
+      },
+      "error": {
+        "title": "No pudimos cargar la revisión",
+        "body": "Hubo un problema al consultar el resultado. Probá de nuevo en unos instantes."
+      },
+      "notCorrected": {
+        "title": "Este intento todavía no tiene revisión",
+        "body": "La revisión aparece cuando el intento está corregido. Los intentos en curso o pendientes de corrección no se revisan."
+      },
+      "hidden": {
+        "title": "Disponible cuando cierre el desafío",
+        "body": "Este desafío muestra las notas y el detalle de la corrección una vez que cierra. Volvé a mirar después del cierre."
+      }
+    },
+    "metrics": {
+      "label": "Resumen del intento",
+      "counted": {
+        "label": "Nota que cuenta",
+        "hint": "La nota del desafío según el sistema académico."
+      },
+      "attempt": {
+        "label": "Nota del intento",
+        "hint": "Nota académica de este intento.",
+        "penalized": "Nota original {{ original }}, antes de la penalización por reintento."
+      },
+      "original": {
+        "label": "Nota original del intento",
+        "hint": "No pudimos obtener la nota con penalización por reintento. Esta es la nota sin penalización."
+      },
+      "verdict": {
+        "label": "Veredicto",
+        "hint": "Resultado académico del intento.",
+        "PASSED": "Aprobado",
+        "FAILED": "Desaprobado"
+      },
+      "quality": {
+        "label": "Calidad técnica",
+        "hint": "Medición técnica del corrector. No es la nota.",
+        "loading": "Cargando",
+        "none": "Sin calificar",
+        "noCompile": "El código no compiló, así que no hay calidad técnica.",
+        "error": "Un problema del entorno impidió calcularla.",
+        "pending": "La corrección técnica todavía no terminó."
+      },
+      "delivery": {
+        "label": "Entrega",
+        "onTime": "A tiempo",
+        "late": "Tardía",
+        "hint": "Respecto del plazo del desafío."
+      }
+    },
+    "progress": {
+      "used": "Intentos usados: {{ count }}.",
+      "left": "Intentos restantes: {{ count }}."
+    },
+    "technical": {
+      "title": "Feedback técnico",
+      "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",
+      "unavailable": "Feedback técnico no disponible",
+      "unavailableBody": "No hay feedback técnico para este intento.",
+      "failed": "No pudimos cargar el feedback técnico",
+      "failedBody": "La nota de arriba sigue siendo válida. Probá de nuevo en unos instantes.",
+      "pending": "La corrección técnica está pendiente",
+      "pendingBody": "Todavía no hay calidad técnica ni desglose por dimensión. Si el corrector ya detectó observaciones, aparecen abajo.",
+      "noCompile": "El código no compiló",
+      "noCompileBody": "Mientras no compile, no se calcula la calidad técnica. Los errores del compilador figuran en los hallazgos.",
+      "error": "No se pudo evaluar por un problema del entorno",
+      "errorBody": "No es un error tuyo: el intento no recibió calidad técnica.",
+      "evaluatedAt": "Corrección del {{ date }}. Es la corrección más reciente del intento.",
+      "legacy": "Este intento tiene feedback en texto, sin hallazgos estructurados.",
+      "noFeedback": "El corrector no dejó feedback detallado para este intento."
+    },
+    "dimension": {
+      "CORRECTNESS": "Correctitud",
+      "PERFORMANCE": "Rendimiento",
+      "COMPLEXITY": "Complejidad",
+      "STYLE": "Estilo",
+      "GENERAL": "General"
+    },
+    "dimensionState": {
+      "PENDING_SANDBOX": "Pendiente de ejecución",
+      "NOT_APPLICABLE": "No aplica",
+      "NOT_GRADED": "Sin calificar"
+    },
+    "breakdown": {
+      "title": "Desglose por dimensión",
+      "scope": "Cada dimensión tiene un puntaje parcial, un peso y un aporte a la calidad técnica.",
+      "partialScore": "{{ score }} de 100",
+      "score": "Puntaje parcial",
+      "weight": "Peso",
+      "contribution": "Aporte a la calidad"
+    },
+    "telemetry": {
+      "title": "Telemetría de la corrección",
+      "tests": "Casos de prueba pasados",
+      "testsValue": "{{ passed }} de {{ total }}",
+      "testsNote": "Los casos pasados son informativos: la calidad técnica se pondera por dimensión y no sale de este conteo.",
+      "avgTime": "Tiempo de ejecución promedio",
+      "avgRam": "Memoria promedio",
+      "timeouts": "Casos con tiempo agotado",
+      "milliseconds": "{{ value }} ms",
+      "kilobytes": "{{ value }} KB",
+      "megabytes": "{{ value }} MB",
+      "failedCases": "Casos que no pasaron ({{ count }})"
+    },
+    "severity": {
+      "ERROR": "Error",
+      "WARNING": "Advertencia",
+      "INFO": "Información"
+    },
+    "findings": {
+      "title": "Hallazgos",
+      "noText": "Observación sin descripción.",
+      "line": "línea {{ line }}"
+    },
+    "findingCodes": {
+      "PRACTICAL_FEEDBACK_ENVIRONMENT_ERROR": "Un problema del entorno impidió evaluar el intento. No es un error tuyo: el intento no fue calificado.",
+      "PRACTICAL_FEEDBACK_PENDING": "La evaluación de este intento todavía está en curso.",
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "Pasaste los {{ total }} casos de prueba.",
+      "PRACTICAL_FEEDBACK_CASE_FAILED": "No pasó el caso «{{ caseName }}».",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms."
+    },
+    "rubric": {
+      "title": "Cómo se evaluó este intento",
+      "mode": {
+        "preset": "Esquema predefinido",
+        "custom": "Rúbrica personalizada"
+      },
+      "base": "Base: {{ name }}",
+      "profile": "Perfil de evaluación",
+      "threshold": "Umbral de correctitud",
+      "weights": "Pesos por dimensión",
+      "styleChecks": "Criterios de estilo activos",
+      "styleChecksUnknown": "La corrección no informó los criterios de estilo.",
+      "styleChecksNone": "No hubo criterios de estilo activos.",
+      "unavailable": "Rúbrica no disponible para este intento."
+    },
+    "delivery": {
+      "title": "Tu entrega",
+      "submittedAt": "Entregado el",
+      "elapsed": "Tiempo entre creación del intento y entrega",
+      "version": "Versión entregada"
+    },
+    "code": {
+      "disclosure": "Ver el código que entregaste",
+      "title": "Código no disponible",
+      "loading": "Cargando el código entregado",
+      "file": "Archivo",
+      "readOnly": "Solo lectura: es el código congelado de tu entrega.",
+      "empty": "La entrega no tiene archivos para mostrar.",
+      "noSubmission": "Este intento no tiene una entrega guardada.",
+      "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
+      "serviceDown": "El lector de código no está disponible en este momento. Probá de nuevo en unos instantes.",
+      "notAvailable": "El código de esta entrega no está disponible.",
+      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles."
     }
   },
   "challengeForm": {
@@ -1821,7 +2004,10 @@
       "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
       "retry": "Reintentar",
       "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
-      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias",
+      "title": "Mis insignias",
+      "earnedCount": "Insignias obtenidas ({{ n }})",
+      "pendingCount": "Insignias pendientes ({{ n }})"
     },
     "criteria": {
       "MIN_XP": "XP mínimo acumulado",
@@ -1876,6 +2062,7 @@
       "experience": "Experiencia",
       "sober": "Sobrio",
       "colorblind": "Modo daltonismo",
+      "dyslexia": "Modo dislexia",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
@@ -2258,6 +2445,7 @@
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
       "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
+      "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
       "zoneButton": "Botón",
@@ -2267,6 +2455,7 @@
       "spectrum": "Espectro de color",
       "hue": "Tono del espectro",
       "hex": "Código hexadecimal de color",
+      "hexInvalid": "El código tiene que tener 6 caracteres hexadecimales (0-9, A-F).",
       "eyedropper": "Selector de color del sistema",
       "reset": "Restablecer",
       "save": "Guardar",
@@ -4493,6 +4682,18 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "courseCatalog": {
+      "unnamed": "Curso sin nombre",
+      "allPlatform": "Toda la plataforma",
+      "allCourses": "Todos los cursos",
+      "platformOnly": "Solo plataforma (global)",
+      "filterLabel": "Curso",
+      "search": "Buscar curso…",
+      "noResults": "Ningún curso coincide",
+      "none": "Sin cursos",
+      "noneHint": "Todavía no hay cursos para elegir.",
+      "required": "obligatorio"
+    },
     "legalTerms": {
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",
@@ -4854,11 +5055,7 @@
         "studentsTab": "Alumnos",
         "professorsTab": "Profesores",
         "courseFilter": {
-          "label": "Curso",
-          "placeholder": "Identificador del curso (UUID)",
-          "invalid": "Ingresá un identificador de curso válido (UUID).",
-          "clear": "Quitar curso",
-          "hint": "Dejalo vacío para ver todos los cursos."
+          "label": "Curso"
         },
         "emptyTitle": "No hay consumo de usuarios",
         "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
@@ -5021,7 +5218,7 @@
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
         "aiDomain": "{{ name }}",
-        "course": "Curso {{ name }}",
+        "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
         "userRole": "Cambiar rol"
       },
@@ -5058,19 +5255,12 @@
           "one": "1 cosa necesita tu atención",
           "many": "{{ count }} cosas necesitan tu atención"
         },
-        "updatedAt": "Actualizado {{ time }}",
         "stale": {
           "title": "Sin actualizar",
-          "body": "No se pudieron volver a leer algunos datos. Se muestran los de las {{ time }} y se reintenta en un minuto.",
-          "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
+          "body": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron."
         },
         "course": {
-          "label": "Curso",
-          "none": "Sin cursos",
-          "noneHint": "Todavía no hay cursos con alertas o encuestas para elegir.",
-          "search": "Buscar curso…",
-          "noResults": "Ningún curso coincide",
-          "option": "Curso {{ name }}"
+          "label": "Curso"
         },
         "stats": {
           "label": "Estado de la plataforma",
@@ -5140,7 +5330,9 @@
         "changes": {
           "title": "Últimos cambios",
           "link": "Ver auditoría",
-          "empty": "Todavía no hay cambios registrados."
+          "empty": "Todavía no hay cambios registrados.",
+          "parameterChanged": "Cambio de parámetro {{ key }}",
+          "parameterConfirmed": "Parámetro {{ key }} confirmado"
         },
         "riskChart": {
           "title": "Riesgo del curso",
@@ -5148,8 +5340,8 @@
           "medium": "Medio",
           "low": "Bajo",
           "link": "Ver panel docente",
-          "emptyTitle": "Sin cursos con datos",
-          "emptyDescription": "Todavía no hay cursos con encuestas ni alertas para mostrar."
+          "emptyTitle": "Elegí un curso",
+          "emptyDescription": "Elegí un curso arriba para ver el riesgo de sus alumnos."
         },
         "csatChart": {
           "title": "Satisfacción por curso",
@@ -5223,7 +5415,8 @@
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
           "copyTrace": "Copiar traza",
           "copyTraceOf": "Copiar traza {{ id }}",
-          "copied": "Copiado"
+          "copied": "Copiado",
+          "unnamedPerson": "Usuario sin nombre"
         },
         "filters": {
           "label": "Filtros de la auditoría",
@@ -5312,6 +5505,14 @@
           "anthropic": "Modelos Claude. URL fija: api.anthropic.com",
           "gemini": "Google AI Studio. URL fija: generativelanguage.googleapis.com",
           "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado."
+        },
+        "presets": {
+          "groq": "Inferencia rápida. Compatible con OpenAI.",
+          "openai": "GPT y embeddings de OpenAI.",
+          "openrouter": "Un solo acceso a muchos modelos.",
+          "deepseek": "Modelos DeepSeek.",
+          "mistral": "Modelos Mistral.",
+          "custom": "Ollama u otro servidor compatible. Pedís la URL base y la clave."
         },
         "card": {
           "actions": "Acciones",
@@ -5561,7 +5762,6 @@
       },
       "runs": {
         "title": "Corridas de calibración",
-        "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
         "operationFailed": "No se pudo completar la operación",
         "successTitle": "Calibración",
         "started": "Calibración iniciada. Se está ejecutando con el candidato a evaluador.",
@@ -5578,20 +5778,31 @@
         "showDetail": "Ver detalle",
         "detailTitle": "Detalle de la corrida",
         "dimensionsTitle": "Errores por dimensión",
-        "emptyDimensions": "Sin errores por dimensión.",
         "noDimensions": "La corrida no tiene errores por dimensión.",
-        "otherFieldsTitle": "Otros campos",
-        "emptyOtherFields": "Sin otros campos.",
         "noState": "Sin estado",
         "columns": {
           "state": "Estado",
           "mae": "MAE",
-          "date": "Fecha",
-          "id": "Id",
-          "dimension": "Dimensión",
-          "error": "Error",
-          "field": "Campo",
-          "value": "Valor"
+          "date": "Fecha"
+        },
+        "lede": "Comprobá si el modelo candidato a evaluador califica parecido a una persona: cada corrida lo compara con las notas de referencia del golden set institucional.",
+        "help": {
+          "title": "¿Cómo leer una corrida?",
+          "summary": "MAE más bajo es mejor",
+          "mae": "MAE: diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
+          "PASSED": "Aprobado: el modelo califica dentro del margen aceptado y puede usarse como evaluador.",
+          "FAILED": "Desaprobado: el modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
+          "ERROR": "Con error: la corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
+          "RUNNING": "En proceso: la calibración todavía se está ejecutando.",
+          "QUEUED": "En cola: espera su turno para ejecutarse."
+        },
+        "close": "Cerrar",
+        "failureTitle": "Por qué no terminó",
+        "facts": {
+          "mae": "MAE",
+          "maxError": "Mayor error individual",
+          "started": "Inicio",
+          "finished": "Fin"
         }
       }
     },
@@ -5660,6 +5871,86 @@
         "failed": "No pudimos enviar el recordatorio.",
         "close": "Cerrar el recordatorio",
         "cancel": "Cancelar"
+      }
+    },
+    "calibrationGovernance": {
+      "link": "Auditoría, borradores y verificación",
+      "title": "Gobierno de la calibración",
+      "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",
+      "tabs": {
+        "audit": "Auditoría",
+        "drafts": "Borradores",
+        "policy": "Verificación"
+      },
+      "reason": "Motivo de la consulta",
+      "reasonHint": "Queda registrado con el acceso. Entre {{ min }} y {{ max }} caracteres.",
+      "search": "Consultar",
+      "audit": {
+        "intro": "Eventos de la calibración de todos los cursos: quién hizo qué y cuándo, sin contenido de las conversaciones.",
+        "action": "Acción (opcional)",
+        "actionHint": "Por ejemplo golden_set.import_committed.",
+        "caption": "Eventos de auditoría de la calibración",
+        "noun": "eventos",
+        "emptyTitle": "Sin eventos",
+        "emptyBody": "No hay eventos de auditoría con ese filtro.",
+        "columns": {
+          "occurred": "Fecha",
+          "action": "Acción",
+          "course": "Curso",
+          "run": "Corrida",
+          "actor": "Rol",
+          "reasonCode": "Motivo",
+          "requestId": "Solicitud"
+        }
+      },
+      "drafts": {
+        "intro": "Borradores de calibración de todos los cursos, solo con sus datos mínimos.",
+        "caption": "Borradores de calibración",
+        "noun": "borradores",
+        "emptyTitle": "Sin borradores",
+        "emptyBody": "Ningún curso tiene borradores de calibración.",
+        "columns": {
+          "draft": "Borrador",
+          "course": "Curso",
+          "target": "Alcance",
+          "state": "Estado",
+          "revision": "Revisión",
+          "updated": "Actualizado"
+        }
+      },
+      "policy": {
+        "intro": "La verificación periódica vuelve a comprobar la calibración activa de un curso cada cierto tiempo.",
+        "course": "Curso (id de la cohorte)",
+        "courseHint": "El id de la cohorte, como figura en la dirección del curso.",
+        "courseInvalid": "Ingresá un id de cohorte válido.",
+        "load": "Ver política",
+        "state": "Estado",
+        "on": "Activa",
+        "off": "Apagada",
+        "nextDue": "Próxima verificación",
+        "lastRun": "Última verificación",
+        "updated": "Actualizada",
+        "enabled": "Verificar periódicamente",
+        "interval": "Cada cuántos segundos",
+        "intervalHint": "Entre {{ min }} y {{ max }} segundos (86400 es un día).",
+        "reason": "Motivo del cambio",
+        "reasonHint": "Obligatorio para apagarla.",
+        "save": "Guardar política",
+        "saving": "Guardando…",
+        "saved": "Se guardó la política de verificación.",
+        "errors": {
+          "interval": "El intervalo tiene que ser un número entero dentro del rango.",
+          "reasonRequired": "Para apagar la verificación hace falta un motivo.",
+          "reasonTooLong": "El motivo admite hasta 500 caracteres."
+        }
+      },
+      "errors": {
+        "badRequest": "La consulta no es válida: revisá el motivo y los filtros.",
+        "saveRejected": "Se rechazó el cambio: revisá el intervalo y el motivo, y que el curso siga existiendo.",
+        "forbidden": "No tenés permiso para ver esto.",
+        "notFound": "No se encontró: el curso todavía no tiene una política de verificación. Podés crear una guardándola.",
+        "conflict": "Otro cambio se guardó antes: volvé a cargar y probá de nuevo.",
+        "unavailable": "El servicio no respondió. Probá de nuevo en unos minutos."
       }
     }
   },
@@ -6167,6 +6458,14 @@
     "importFailed": "No se pudo enviar el padrón."
   },
   "accounting": {
+    "nav": {
+      "label": "Secciones de Economía",
+      "home": "Inicio",
+      "breadcrumb": "Ruta de Economía",
+      "wallet": "Billetera",
+      "market": "Mercado",
+      "inventory": "Inventario"
+    },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
@@ -6462,6 +6761,7 @@
     "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
+    "currentArchived": "Desafío dado de baja por el Motor",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar.",
     "toggle": "Desplegar lista de desafíos",
@@ -6681,6 +6981,7 @@
       "emptyDescription": "No se encontraron materias con el criterio ingresado."
     },
     "studentCard": {
+      "currentCohort": "Estás acá",
       "inProgress": "En curso",
       "active": "Activo",
       "archived": "Archivado",
@@ -7043,6 +7344,18 @@
       "calibration": {
         "title": "Calibración del evaluador",
         "description": "Calibrá el evaluador de IA del curso con su rúbrica y su Golden Set."
+      },
+      "calibrationHistory": {
+        "title": "Historial de calibración",
+        "description": "Todas las corridas de calibración del curso"
+      },
+      "calibrationRun": {
+        "title": "Detalle de la corrida",
+        "description": "Estado, resultados por caso y corrección de puntajes de una corrida"
+      },
+      "calibrationAssignments": {
+        "title": "Asignaciones de calibración",
+        "description": "Qué calibración corrige cada desafío y qué intentos esperan una"
       }
     },
     "archiveErrors": {
@@ -7232,6 +7545,7 @@
       "spectrumAria": "Selector de espectro de color",
       "hueAria": "Tono del color",
       "hexAria": "Código hexadecimal de color",
+      "hexInvalid": "El código tiene que tener 6 caracteres hexadecimales (0-9, A-F).",
       "eyedropper": "Cuentagotas del sistema",
       "clearAria": "Quitar color personalizado",
       "clear": "Sin color"
@@ -7310,7 +7624,7 @@
       "courseLinksAria": "Enlaces y canales del curso",
       "courseLinksTitle": "Enlaces y canales",
       "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
-      "saveOrderSuccess": "Se actualizó el orden de las unidades."
+      "myBadges": "🏅 Mis insignias"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -9161,6 +9475,226 @@
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
         "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva."
+      },
+      "history": {
+        "link": "Ver historial",
+        "back": "Volver a la calibración",
+        "title": "Historial de calibración",
+        "intro": "Todas las corridas del curso, de la más nueva a la más vieja.",
+        "refresh": "Actualizar",
+        "loadError": "No se pudo cargar el historial de corridas.",
+        "emptyTitle": "Todavía no hay corridas",
+        "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
+        "filterLabel": "Filtrar corridas por estado",
+        "filterHint": "El filtro se aplica a la página que estás viendo ({{ page }} de {{ pages }}, {{ total }} corridas en total).",
+        "noMatchTitle": "Sin resultados en esta página",
+        "noMatchBody": "Ninguna corrida de esta página tiene ese estado.",
+        "noMatchOtherPages": "Ninguna corrida de esta página tiene ese estado. El historial tiene {{ pages }} páginas: puede haber corridas así en las otras.",
+        "caption": "Corridas de calibración del curso",
+        "open": "Ver detalle",
+        "noun": "corridas",
+        "showing": "Mostrando",
+        "of": "de",
+        "nav": "Páginas del historial de",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "pageLabel": "Página",
+        "filters": {
+          "ALL": "Todas",
+          "QUEUED": "Encoladas",
+          "RUNNING": "Corriendo",
+          "PASSED": "Aprobadas",
+          "FAILED": "Fallidas"
+        },
+        "columns": {
+          "created": "Inicio",
+          "state": "Estado",
+          "mae": "MAE",
+          "maxError": "Mayor desvío",
+          "rubric": "Rúbrica",
+          "goldenSet": "Golden Set",
+          "detail": "Detalle"
+        }
+      },
+      "runDetail": {
+        "open": "Ver detalle",
+        "back": "Volver al historial",
+        "title": "Detalle de la corrida",
+        "intro": "El estado de la corrida y sus resultados caso por caso. Una corrida no se puede cancelar.",
+        "loadError": "No se pudo cargar la corrida",
+        "loadErrorBody": "Puede que no exista o que no tengas acceso a este curso.",
+        "progress": "Avance",
+        "following": "La página se actualiza sola hasta que la corrida termine.",
+        "created": "Inicio",
+        "finished": "Fin",
+        "steps": {
+          "finished": "Terminada"
+        },
+        "review": "Revisar",
+        "reviewHint": "Si un puntaje de referencia del Golden Set está mal, revisalo: las correcciones se publican juntas como una versión nueva.",
+        "reviewAction": "Revisar puntaje",
+        "corrections": "Correcciones al Golden Set ({{ count }})",
+        "correction": "Caso {{ n }} · {{ dimension }}:",
+        "removeCorrection": "Quitar",
+        "publishNote": "Al publicar se crea una versión nueva del Golden Set con estos cambios y sus motivos. La versión actual y las corridas anteriores no cambian. Después hay que calibrar de nuevo.",
+        "publish": "Publicar versión nueva",
+        "publishing": "Publicando…",
+        "published": "Se publicó la versión {{ version }} del Golden Set. Ya podés calibrar con ella.",
+        "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo.",
+        "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo.",
+        "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
+        "publishUnconfirmed": "No se pudo confirmar si la versión {{ version }} se publicó. Revisá la pestaña Golden Set antes de volver a intentar.",
+        "discardPending": "Descartar las {{ count }} correcciones",
+        "newerVersion": "Este Golden Set ya tiene la versión {{ version }}, más nueva que la que usó esta corrida. Las correcciones se hacen sobre la última versión: calibrá con ella o editala desde la pestaña Golden Set.",
+        "newerDraft": "Este Golden Set ya tiene un borrador (versión {{ version }}). Publicalo o eliminalo desde la pestaña Golden Set antes de corregir puntajes desde una corrida.",
+        "leave": {
+          "title": "¿Salir sin publicar las correcciones?",
+          "body": "Tenés {{ count }} correcciones sin publicar. Si salís, se pierden.",
+          "stay": "Quedarme",
+          "confirm": "Salir y descartar"
+        }
+      },
+      "review": {
+        "title": "Caso {{ n }} · {{ dimension }}",
+        "human": "Puntaje del docente",
+        "model": "Puntaje del modelo",
+        "transcript": "Conversación",
+        "noTranscript": "No se pudo cargar la conversación de este caso.",
+        "role": {
+          "STUDENT": "Alumno",
+          "TUTOR": "Tutor"
+        },
+        "anchors": "Anclas de la rúbrica",
+        "level": {
+          "low": "Bajo",
+          "medium": "Medio",
+          "high": "Alto"
+        },
+        "newScore": "Puntaje de referencia nuevo",
+        "newScoreHint": "Un número entero de 0 a 100.",
+        "dropsPending": "Es el puntaje original: al confirmar se quita la corrección pendiente.",
+        "drop": "Quitar corrección",
+        "scoreInvalid": "Ingresá un número entero de 0 a 100.",
+        "reason": "Motivo del cambio",
+        "reasonHint": "Queda guardado con la versión nueva. Mínimo {{ min }} caracteres.",
+        "cancel": "Cancelar",
+        "add": "Agregar corrección"
+      },
+      "assignments": {
+        "link": "Asignaciones y pendientes",
+        "title": "Asignaciones y evaluaciones pendientes",
+        "intro": "Qué corrida de calibración corrige cada desafío del curso y qué intentos esperan una calibración para corregirse. Cambian cuando se activa una calibración.",
+        "heading": "Calibración de cada desafío",
+        "caption": "Corrida de calibración que corrige cada desafío",
+        "loadError": "No se pudieron cargar las asignaciones.",
+        "emptyTitle": "Sin asignaciones",
+        "emptyBody": "Cuando actives una calibración, los desafíos quedan asignados a ella.",
+        "lockedAt": "Fija desde {{ date }}",
+        "notLocked": "Todavía no fija",
+        "stats": {
+          "challenges": "Desafíos asignados",
+          "locked": "Con calibración fija"
+        },
+        "columns": {
+          "challenge": "Desafío",
+          "run": "Corrida",
+          "locked": "Estado"
+        }
+      },
+      "pending": {
+        "heading": "Evaluaciones pendientes",
+        "intro": "Intentos entregados que esperan una calibración activa para que la IA los corrija.",
+        "caption": "Intentos que esperan una calibración",
+        "loadError": "No se pudieron cargar las evaluaciones pendientes.",
+        "emptyTitle": "No hay evaluaciones pendientes",
+        "emptyBody": "Ningún intento está esperando una calibración.",
+        "stats": {
+          "waiting": "Intentos en espera"
+        },
+        "columns": {
+          "attempt": "Intento",
+          "state": "Estado",
+          "reason": "Motivo",
+          "queued": "En espera desde",
+          "wait": "Espera"
+        },
+        "wait": {
+          "lessThanMinute": "menos de un minuto",
+          "minutes": "{{ n }} min",
+          "hours": "{{ n }} h",
+          "days": "{{ n }} días"
+        }
+      },
+      "import": {
+        "open": "Importar casos",
+        "title": "Importar casos al Golden Set",
+        "subtitle": "Entran hasta {{ room }} casos más en este borrador.",
+        "format": "Formato",
+        "pickFile": "Elegir archivo",
+        "template": "Usar plantilla CSV",
+        "csvHelp": "Columnas: author, statement, transcript y las cinco dimensiones (AUTONOMY, CLARITY, PROGRESSION, COMPLIANCE, EFFICIENCY) con puntajes enteros de 0 a 100. En transcript va un mensaje por línea, empezando con STUDENT: o TUTOR:.",
+        "jsonHelp": "Una lista de casos con author, challengeContext.statement, transcript (role STUDENT o TUTOR y content) y reference_scores con las cinco dimensiones.",
+        "text": "Contenido a importar",
+        "check": "Revisar filas",
+        "noRows": "No se encontraron filas para importar.",
+        "withIssues": "{{ count }} fila(s) tienen problemas: corregilas y volvé a revisar.",
+        "tooMany": "Son {{ count }} casos y entran {{ room }} en este borrador.",
+        "allOk": "Las {{ count }} filas están listas para importar.",
+        "caption": "Filas a importar",
+        "rowOk": "Lista",
+        "issues": {
+          "transcript": "La conversación necesita mensajes de STUDENT o TUTOR con texto",
+          "context-or-author": "Faltan el enunciado o el autor",
+          "referenceScores": "Cada dimensión necesita un puntaje entero de 0 a 100",
+          "invalid-row": "No se pudo leer la fila"
+        },
+        "columns": {
+          "number": "Fila",
+          "author": "Autor",
+          "statement": "Enunciado",
+          "messages": "Mensajes",
+          "result": "Resultado"
+        },
+        "readError": "No se pudo leer el archivo.",
+        "rejected": "El servicio rechazó el lote al validarlo. No se agregó ningún caso.",
+        "failed": "No se pudo importar el lote. No se agregó ningún caso: podés intentarlo de nuevo.",
+        "import": "Importar",
+        "importing": "Importando…",
+        "cancel": "Cancelar",
+        "done": "Se importaron {{ count }} caso(s) al Golden Set."
+      },
+      "context": {
+        "skills": {
+          "title": "Skills del Evaluador",
+          "intro": "Instrucciones extra que el Evaluador suma a la rúbrica. La calibración usa las skills guardadas del curso.",
+          "loadError": "No se pudieron cargar las skills del curso. Podés iniciar igual: se usan las que ya tenga guardadas.",
+          "empty": "No hay skills disponibles",
+          "emptyBody": "El Evaluador corrige solo con la rúbrica.",
+          "unsaved": "Cambiaste la selección: guardala para que la próxima calibración la use.",
+          "save": "Guardar skills del curso",
+          "saving": "Guardando…",
+          "discard": "Descartar cambios",
+          "saved": "Skills del curso guardadas",
+          "unknown": "Alguna de las skills elegidas ya no existe. Se recargó la lista: revisá la selección."
+        },
+        "estimate": {
+          "title": "Contexto estimado",
+          "tone": {
+            "success": "Dentro del límite",
+            "warning": "Cerca del límite",
+            "danger": "Supera el límite"
+          },
+          "total": "{{ total }} de {{ limit }} tokens",
+          "tokens": "{{ tokens }} tokens",
+          "cases": "Casos del Golden Set",
+          "skill": "Skill: {{ name }}",
+          "approximate": "Cuenta aproximada (unos 4 caracteres por token): el número exacto depende del modelo del Evaluador.",
+          "warning": "Queda poco margen. Si la corrida falla por contexto, sacá alguna skill.",
+          "exceeded": "Con esta selección el contexto supera el límite. Sacá skills o usá un Golden Set con casos más cortos antes de iniciar.",
+          "loading": "Estimando el contexto…",
+          "error": "No se pudo estimar el contexto. Podés iniciar igual: el servidor lo controla al correr.",
+          "retry": "Estimar de nuevo"
+        }
       }
     },
     "groupEdit": {
@@ -9485,7 +10019,7 @@
     "evaluation": {
       "grade": "Nota: {{ grade }}",
       "unavailableTitle": "No pudimos obtener el resultado",
-      "unavailableBody": "La evaluación todavía no está disponible. Volvé a intentarlo en unos minutos.",
+      "unavailableBody": "No pudimos obtener el resultado ahora. Podés consultar más tarde.",
       "resultTitle": "Resultado de la entrega",
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",
@@ -10548,6 +11082,7 @@
     "downloadNamed": "Descargar material: {{ title }}"
   },
   "unitNodeList": {
+    "here": "Estás acá",
     "listNamed": "Nodos de {{ name }}",
     "list": "Nodos de la unidad",
     "reason": "Motivo: {{ reason }}",
@@ -10674,6 +11209,8 @@
     "zoomOut": "Alejar",
     "reset": "Restablecer",
     "unavailable": "No disponible",
+    "challengeUnavailable": "Desafío dado de baja",
+    "challengeUnavailableHint": "El Motor dio de baja el desafío de este nodo y los alumnos ya no lo pueden hacer. Editalo, elegí otro desafío y volvé a marcarlo como disponible.",
     "nodesCount": "{{ n }} nodos",
     "visitedCount": "{{ n }} visitados",
     "edit": "Editar",
@@ -10734,6 +11271,9 @@
     "icon": "Ícono",
     "livesPolicy": "Política de vidas",
     "available": "Disponible",
+    "challengeArchivedTitle": "El Motor dio de baja este desafío",
+    "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
+    "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
     "retries": "Reintentos (Motor): {{ n }} · solo lectura",
     "cancel": "Cancelar",
     "save": "Guardar",
@@ -10777,6 +11317,7 @@
   },
   "courseBuilder": {
     "unavailable": "No disponible",
+    "challengeUnavailable": "Desafío dado de baja: elegí otro",
     "available": "Disponible",
     "mandatory": "Obligatoria",
     "optional": "Opcional",
@@ -10810,6 +11351,7 @@
     "editAria": "Editar el nodo {{ name }}",
     "rulesAria": "Reglas del nodo {{ name }}",
     "removeAria": "Quitar el nodo {{ name }}",
+    "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
     "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
@@ -10849,6 +11391,11 @@
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
+    "controlsAria": "Controles del diorama",
+    "atmosphereAria": "Iluminación del archipiélago",
+    "day": "Día",
+    "sunset": "Ocaso",
+    "night": "Noche",
     "biome": {
       "desert": "Desierto",
       "snow": "Nieve",
@@ -10866,19 +11413,6 @@
       "all": "Para entrar completá las unidades: {{ names }}",
       "any": "Para entrar completá alguna de estas unidades: {{ names }}",
       "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades."
-    },
-    "controlsAria": "Controles del diorama",
-    "atmosphereAria": "Iluminación del archipiélago",
-    "day": "Día",
-    "sunset": "Ocaso",
-    "night": "Noche",
-    "resetZoom": "100%",
-    "resetZoomTitle": "Restablecer zoom de cámara",
-    "banner": {
-      "island": "ISLA {{ index }}: {{ title }}",
-      "locked": "🔒 BLOQUEADA",
-      "completed": "★ ★ ★ SUPERADA",
-      "inProgress": "⚔️ EN TRAVESÍA"
     }
   },
   "roadmapStore": {
@@ -11847,7 +12381,24 @@
     },
     "rankingNoteTitle": "El ranking es de todo el curso",
     "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de todo el curso, sin importar la comisión.",
-    "rankingLink": "Ver el ranking del curso"
+    "rankingLink": "Ver el ranking del curso",
+    "comparison": {
+      "title": "Comparar comisiones",
+      "tableLabel": "Comparación de avance entre comisiones",
+      "rowError": "No se pudo cargar",
+      "viewDetail": "Ver detalle",
+      "selectGroup": "Ver detalle de {{ group }}",
+      "progressLabel": "{{ percent }}% de avance promedio",
+      "xpNote": "La XP corresponde a toda la cohorte. Un alumno que pertenezca a más de una comisión suma en ambas.",
+      "columns": {
+        "group": "Comisión",
+        "students": "Alumnos",
+        "averageProgress": "Avance promedio",
+        "averageXp": "XP promedio",
+        "withoutProgress": "Sin avance",
+        "actions": "Acción"
+      }
+    }
   },
   "mentorEditor": {
     "title": "Personaje guía",

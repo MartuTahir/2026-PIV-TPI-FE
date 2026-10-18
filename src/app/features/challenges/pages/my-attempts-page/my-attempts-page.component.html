@@ -113,6 +113,9 @@
               <a
                 genericButton
                 [routerLink]="row.actionUrl"
+                [queryParams]="
+                  row.actionChallengeId ? { challengeId: row.actionChallengeId } : null
+                "
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="row.actionLabel"
@@ -164,6 +167,9 @@
                   <a
                     genericButton
                     [routerLink]="row['actionUrl']?.toString()"
+                    [queryParams]="
+                      row['actionChallengeId'] ? { challengeId: row['actionChallengeId'] } : null
+                    "
                     variant="secondary"
                     size="sm"
                     [attr.aria-label]="row['actionLabel']"
