@@ -4,9 +4,12 @@
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
   (closed)="cancelled.emit()"
 >
+  <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
   <generic-input
     [label]="'entityEditor.title' | t"
     [placeholder]="'entityEditor.titlePlaceholder' | t"
+    [required]="true"
+    [maxlength]="nameMaxLength()"
     [error]="titleError()"
     [(value)]="title"
   />

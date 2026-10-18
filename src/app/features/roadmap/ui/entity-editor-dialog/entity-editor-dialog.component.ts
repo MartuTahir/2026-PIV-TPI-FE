@@ -294,9 +294,19 @@ export class EntityEditorDialogComponent {
   });
 
   /**
+   * Native `maxlength` of the kit input for unit and node names, so the field never takes more
+   * than the backend accepts; other kinds keep no limit.
+   */
+  readonly nameMaxLength = computed(() =>
+    this.kind() === 'section' || this.kind() === 'node' ? NAME_MAX_LENGTH : undefined,
+  );
+
+  /**
    * The backend accepts unit and node names of 3 to 80 characters (`GraphValidation`); the field
-   * says so before saving instead of letting the request fail with a 400. Empty is not flagged
-   * here: saving is just not offered yet.
+   * says so before saving instead of letting the request fail with a 400. The kit input has no
+   * `minlength` (ui-kit#161), so the minimum is checked here and shown through its `error` (the
+   * maximum is already enforced by its `maxlength`). Empty is not flagged: saving is just not
+   * offered yet.
    */
   readonly titleError = computed(() => {
     const kind = this.kind();
