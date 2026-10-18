@@ -8918,11 +8918,10 @@
     "loadFailedTitle": "No se pudo cargar el desafío",
     "loadFailedBody": "Ocurrió un problema temporal. Volvé a intentarlo.",
     "statement": "Consigna",
-    "statementFailedTitle": "No se pudo guardar la consigna",
-    "statementSaved": "Consigna guardada.",
     "statementPlaceholder": "Escribí la consigna que va a ver el alumno.",
+    "statementHint": "Se guarda junto con el resto del contenido al apretar \"Guardar contenido\".",
+    "statementRequired": "Escribí la consigna antes de guardar: es lo primero que lee el alumno.",
     "saving": "Guardando...",
-    "saveStatement": "Guardar consigna",
     "codeAndTests": "Código base y tests",
     "projectTitle": "Proyecto Maven",
     "projectStructureAria": "Estructura requerida del proyecto",
@@ -8971,7 +8970,7 @@
       "TIMED_HACKATHON": "Hackathon cronometrado",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
       "CODE_COMPLETION": "Completar código",
-      "BUG_HUNTING": "Búsqueda de bugs",
+      "BUG_HUNTING": "Encontrar el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
       "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
     },
@@ -9000,8 +8999,11 @@
       "publicTest": "un test público",
       "privateTests": "los tests privados",
       "publicTestsOptional": "los tests públicos (opcionales)",
-      "hiddenTests": "los tests privados obligatorios"
-    }
+      "hiddenTests": "los tests privados obligatorios",
+      "answerKey": "la clave de corrección",
+      "answerKeyProblem": "la clave de corrección ({{ problem }})"
+    },
+    "comingSoon": "(próximamente)"
   },
   "arcadeWalkway": {
     "true": "Verdadero",
@@ -10874,6 +10876,117 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "codeLines": {
+    "line": "Línea {{ line }}",
+    "lineInRange": "Línea {{ line }}, marcada en el bug {{ range }}",
+    "lineStart": "Línea {{ line }}, inicio del rango",
+    "rangeTag": "Bug {{ range }}",
+    "startTag": "Inicio"
+  },
+  "inlineAuthoring": {
+    "codeTitle": "Código que lee el alumno",
+    "codeHintBugs": "Escribí el código con los bugs. Después marcá cada bug en el mismo editor: tocá el número de su primera línea y después el de la última; si ocupa una sola línea, tocalo dos veces. Con teclado: seleccioná las líneas y apretá Alt+M.",
+    "markBug": "Marcar como bug",
+    "codeHintBlanks": "Escribí el código completo y correcto. Después seleccioná lo que tiene que completar el alumno y elegí «Marcar como hueco» (o apretá Alt+M).",
+    "markBlank": "Marcar como hueco",
+    "removeBlank": "Quitar hueco",
+    "bugsTitle": "Bugs",
+    "noBugs": "Todavía no marcaste ningún bug.",
+    "bugDescription": "Bug {{ n }} (líneas {{ lines }}): descripción",
+    "remove": "Quitar",
+    "answerMode": "Cómo responde el alumno",
+    "modeOptions": "Elige entre opciones",
+    "modeWritten": "Escribe la respuesta",
+    "scoringMode": "Cómo se califica",
+    "allOrNothing": "Todo o nada: 100 si acierta todos los huecos, 0 si no",
+    "proportional": "Proporcional a los huecos correctos",
+    "noBlanks": "Todavía no hay huecos: seleccioná una parte del código y elegí «Marcar como hueco».",
+    "blankLegend": "Hueco {{ n }}",
+    "option": "Opción {{ n }}",
+    "addOption": "Agregar opción",
+    "correct": "Opción correcta",
+    "writtenHint": "La respuesta escrita se compara con la correcta y con las alternativas aceptadas, sin importar los espacios de más (i<n vale como i < n). Mayúsculas y minúsculas cuentan.",
+    "expectedAnswer": "Respuesta correcta",
+    "acceptedAnswer": "Otra respuesta aceptada {{ n }}",
+    "addAccepted": "Agregar otra respuesta aceptada",
+    "handWrittenTitle": "La clave se editó a mano",
+    "handWrittenBody": "La clave de corrección del repositorio no está en el formato del editor. Editala directamente en la rama tests del repositorio.",
+    "problems": {
+      "noBugs": "Marcá al menos un bug.",
+      "bugOutside": "Hay un bug fuera de las líneas del código.",
+      "noBlanks": "Agregá al menos un hueco al código.",
+      "blankOptions": "Cada hueco necesita al menos 2 opciones distintas y una opción correcta.",
+      "blankAnswer": "Cada hueco necesita su respuesta correcta.",
+      "bugOverlap": "Hay bugs que comparten l?neas. Ajust? sus rangos antes de guardar.",
+      "duplicateBlank": "Hay huecos con el mismo identificador. Cada marcador debe tener uno distinto."
+    }
+  },
+  "inlineAttempt": {
+    "loading": "Cargando el desafío…",
+    "loadFailedTitle": "No se pudo cargar el intento",
+    "loadFailedBody": "Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "kind": {
+      "BUG_HUNTING": "Encontrar el bug",
+      "CODE_COMPLETION": "Completar código"
+    },
+    "timeLeft": "Tiempo restante:",
+    "statement": "Consigna",
+    "bugs": {
+      "title": "¿Dónde está el bug?",
+      "hint": "Tocá el número de la primera línea del bug y después el de la última. Si es una sola línea, tocala dos veces. Marcá cada bug por separado.",
+      "codeLabel": "Código del desafío",
+      "pending": "Empezaste un rango en la línea {{ line }}: tocá la última línea del bug.",
+      "cancelPending": "Cancelar",
+      "marked": "Bugs marcados",
+      "none": "Todavía no marcaste ningún bug.",
+      "range": "Bug {{ n }}: líneas {{ lines }}",
+      "remove": "Quitar"
+    },
+    "blanks": {
+      "title": "Completá el código",
+      "hint": "Elegí la opción de cada hueco directamente en el código.",
+      "label": "Hueco {{ n }}",
+      "choose": "Elegí una opción",
+      "hintWritten": "Escribí directamente en cada hueco del código."
+    },
+    "result": {
+      "title": "Resultado",
+      "quality": "Nota: {{ quality }} de 100",
+      "bugsFound": "Encontraste exactamente los bugs.",
+      "bugsMissed": "Las líneas que marcaste no coinciden con los bugs.",
+      "blankRight": "Hueco {{ n }}: correcto",
+      "blankWrong": "Hueco {{ n }}: incorrecto",
+      "loading": "Cargando el resultado…",
+      "failed": "No se pudo cargar el resultado."
+    },
+    "submit": {
+      "title": "Entrega",
+      "action": "Entregar",
+      "confirm": "¿Entregás tu respuesta? Después no vas a poder cambiarla.",
+      "cancel": "Seguir editando",
+      "confirmAction": "Sí, entregar",
+      "submitting": "Entregando…",
+      "failedTitle": "No se pudo entregar",
+      "failedBody": "Probá de nuevo en unos segundos.",
+      "alreadySubmitted": "Este intento ya fue entregado.",
+      "saveFailed": "No se pudo guardar tu ?ltima respuesta. Conservamos tus cambios: volv? a entregar para reintentar."
+    },
+    "save": {
+      "idle": "Tu respuesta se guarda sola mientras trabajás.",
+      "pending": "Cambios sin guardar…",
+      "saving": "Guardando…",
+      "saved": "Respuesta guardada.",
+      "error": "No se pudo guardar. Vamos a reintentar con tu próximo cambio.",
+      "conflict": "Tu respuesta cambió en otra pestaña.",
+      "closed": "El intento ya no acepta cambios."
+    },
+    "conflictTitle": "Hay una versión más nueva",
+    "conflictBody": "Guardaste esta respuesta desde otra pestaña. Recargá para seguir con la última versión.",
+    "reload": "Recargar",
+    "timeUpTitle": "Se terminó el tiempo",
+    "timeUpBody": "Se va a entregar lo último que se guardó."
   },
   "notifications": {
     "categories": {
