@@ -224,7 +224,8 @@
 
 /* The box of a machine is narrower and taller, so the scene shows behind it on both sides and the
  * machine can be drawn bigger: what the student types has to be readable. The scale of the
- * machines grows with the height of the scene. */
+ * machines grows with the height of the scene, and each step also needs the width where the
+ * 336 px typewriter, zoomed, still fits in the box (76 % of the scene, less its padding). */
 .machine-dialog {
   left: 12%;
   right: 12%;
@@ -237,7 +238,7 @@
   --parch-room: 92cqh;
 }
 
-@container (min-height: 560px) {
+@container (min-height: 560px) and (min-width: 580px) {
   .machine-dialog {
     --tw-zoom: 1.2;
     --calc-zoom: 1;
@@ -245,7 +246,7 @@
   }
 }
 
-@container (min-height: 640px) {
+@container (min-height: 640px) and (min-width: 710px) {
   .machine-dialog {
     --tw-zoom: 1.5;
     --calc-zoom: 1.25;
@@ -253,7 +254,7 @@
   }
 }
 
-@container (min-height: 720px) {
+@container (min-height: 720px) and (min-width: 840px) {
   .machine-dialog {
     --tw-zoom: 1.8;
     --calc-zoom: 1.45;
@@ -261,7 +262,7 @@
   }
 }
 
-@container (min-height: 800px) {
+@container (min-height: 800px) and (min-width: 930px) {
   .machine-dialog {
     --tw-zoom: 2;
     --calc-zoom: 1.7;
@@ -269,7 +270,7 @@
   }
 }
 
-@container (min-height: 900px) {
+@container (min-height: 900px) and (min-width: 1060px) {
   .machine-dialog {
     --tw-zoom: 2.3;
     --calc-zoom: 1.95;
@@ -277,7 +278,7 @@
   }
 }
 
-@container (min-height: 1000px) {
+@container (min-height: 1000px) and (min-width: 1200px) {
   .machine-dialog {
     --tw-zoom: 2.6;
     --calc-zoom: 2.2;
