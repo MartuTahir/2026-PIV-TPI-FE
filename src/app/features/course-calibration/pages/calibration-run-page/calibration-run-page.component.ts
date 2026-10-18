@@ -178,7 +178,8 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
       this.hasNumbers() &&
       !!this.current()?.golden_set_version_id &&
       !!this.goldenSet.value() &&
-      !!this.goldenSetVersions.value() &&
+      // A version list that could not be read does not block corrections: the backend still checks.
+      (!!this.goldenSetVersions.value() || !!this.goldenSetVersions.error()) &&
       !this.newerVersion(),
   );
 
@@ -407,7 +408,13 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   publish(): void {
     const courseId = this.courseId();
     const versionId = this.current()?.golden_set_version_id;
-    if (!courseId || !versionId || this.pending().length === 0 || this.publishing()) {
+    if (
+      !courseId ||
+      !versionId ||
+      this.pending().length === 0 ||
+      this.publishing() ||
+      this.newerVersion()
+    ) {
       return;
     }
     this.publishing.set(true);

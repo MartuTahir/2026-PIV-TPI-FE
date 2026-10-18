@@ -334,6 +334,31 @@ describe('CalibrationRunPageComponent', () => {
     expect(element.textContent).toContain('courses.calibration.runDetail.newerDraft');
   });
 
+  it('still offers corrections when the version list could not be read', () => {
+    render(FINISHED);
+    versionsResource.value.set(undefined);
+    versionsResource.error.set(new HttpErrorResponse({ status: 503 }));
+
+    expect(page.canReview()).toBe(true);
+  });
+
+  it('does not publish once a newer version shows up', () => {
+    render(FINISHED);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+    versionsResource.value.set({ items: [LATEST, { ...LATEST, id: 'gs2', version: 2 }] });
+
+    page.publish();
+
+    expect(corrections.publishCorrections).not.toHaveBeenCalled();
+  });
+
   it('ignores newer versions of another Golden Set', () => {
     versions = [LATEST, { ...LATEST, id: 'other', family_id: 'f2', version: 5 }];
     render(FINISHED);

@@ -154,7 +154,12 @@
           <generic-callout tone="danger" [live]="true">{{ problem }}</generic-callout>
         }
         <div class="actions">
-          <generic-button variant="primary" size="sm" [disabled]="publishing()" (click)="publish()">
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="publishing() || !!newerVersion()"
+            (click)="publish()"
+          >
             {{
               (publishing()
                 ? 'courses.calibration.runDetail.publishing'
