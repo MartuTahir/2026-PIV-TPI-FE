@@ -5476,6 +5476,13 @@
     },
     "page": {
       "title": "Ranking",
+      "course": {
+        "label": "Curso"
+      },
+      "group": {
+        "label": "Comisión",
+        "all": "Todo el curso"
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {
@@ -6260,6 +6267,7 @@
       "viewCourse": "Ver curso",
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
+      "rankingAria": "Ver el ranking de {{ name }}",
       "readOnly": "Solo lectura",
       "periodAria": "Período de cursada",
       "period": "Período",
