@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { PresentationMode } from './content-catalog.models';
 import { GradeScale } from './grade-scale';
 
@@ -32,6 +34,8 @@ export interface StudentDraft {
  */
 export interface StudentContent {
   contentId: string;
+  /** The challenge the attempt belongs to, to ask roadmap for its world. Missing from an older backend. */
+  challengeId?: string | null;
   questions: StudentQuestion[];
   draft: StudentDraft | null;
   /** HU74: how to show the attempt. Missing from an older backend, which means `CLASSIC`. */
@@ -42,6 +46,36 @@ export interface StudentContent {
   levelKind?: 'WALKWAY' | 'TOWER';
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
+  /**
+   * When the attempt closes (ISO-8601 UTC), the deadline the engine sent on opening (HU102).
+   * Absent or null means no limit.
+   */
+  closesAt?: string | null;
+  /** The backend's clock when it built this view, so the countdown does not trust the computer's. */
+  serverTime?: string;
+  /** HU102: what the engine does when the time is up; absent or null when it did not say. */
+  onTimeLimit?: 'SUBMIT' | 'MARK_LATE' | 'CLOSE' | null;
+}
+
+/**
+ * The `code` of the backend's 409 when the attempt's deadline already passed (HU102). Past it the
+ * draft is not written any more, and what was saved before it is what counts.
+ */
+export const DEADLINE_PASSED_CODE = 'THEORY_ATTEMPT_DEADLINE_PASSED';
+
+/**
+ * Whether a failed call was rejected because the attempt's deadline passed.
+ * @param error the failed call
+ * @returns true for the backend's deadline 409
+ */
+export function isDeadlinePassed(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) return false;
+  const body: unknown = error.error;
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    (body as { code?: unknown }).code === DEADLINE_PASSED_CODE
+  );
 }
 
 /** Body of `PUT /attempts/{attemptId}/draft` (`SaveDraftRequest`). */
@@ -65,9 +99,30 @@ export interface DraftSaved {
  * - `NO_ANSWERS`: submitted without any answer, so there is nothing to grade.
  * - `CORRECTION_EXPIRED` (HU82): the professor did not grade it in time and the
  *   engine closed the attempt without a grade.
+ * - `CLOSED_BY_ENGINE` (HU102): the time ran out with `onTimeLimit` CLOSE and the engine
+ *   closed the attempt without a submission. There is no grade and no submission.
+ * - `LATE_REJECTED` (HU102): the student submitted late and the engine rejected it.
  */
 export type AttemptResultStatus =
-  'OPEN' | 'DEADLINE_PASSED' | 'UNDER_REVIEW' | 'GRADED' | 'NO_ANSWERS' | 'CORRECTION_EXPIRED';
+  | 'OPEN'
+  | 'DEADLINE_PASSED'
+  | 'UNDER_REVIEW'
+  | 'GRADED'
+  | 'NO_ANSWERS'
+  | 'CORRECTION_EXPIRED'
+  | 'CLOSED_BY_ENGINE'
+  | 'LATE_REJECTED';
+
+/**
+ * HU102: whether the engine itself closes the attempt when the time is up, so the page must not
+ * submit at zero (the backend would reject it): SUBMIT hands in what was saved, CLOSE closes it
+ * without a submission. MARK_LATE, or no action at all, leaves the submission to the student.
+ * @param onTimeLimit what the engine does when the time is up
+ * @returns true for SUBMIT and CLOSE
+ */
+export function engineClosesAtTimeUp(onTimeLimit: StudentContent['onTimeLimit']): boolean {
+  return onTimeLimit === 'SUBMIT' || onTimeLimit === 'CLOSE';
+}
 
 /**
  * What the student got in one graded question (`AttemptResultItem`). It

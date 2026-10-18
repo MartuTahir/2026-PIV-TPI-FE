@@ -56,6 +56,8 @@ export interface BackendNodeResponse {
   livesPolicy?: BackendLivesPolicy;
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteNodeIds?: string[];
+  /** The rule as a tree (HU-59); absent when the node has no rules, a flat rule is a one-level group. */
+  rule?: BackendRuleNode | null;
   /** Visible but not startable when false (T-01.4). Absent means available. */
   available?: boolean;
   /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
@@ -169,10 +171,31 @@ export interface BackendPrerequisiteModeRequest {
   mode: PrerequisiteMode;
 }
 
-/** Body for `PATCH /nodes/{nodeId}/rules` (HU-13). */
+/** A node required by a rule tree (`element_id` on the wire). */
+export interface BackendRuleLeaf {
+  elementId: string;
+}
+
+/** Operands combined with `AND` / `OR`; operands may be groups. */
+export interface BackendRuleGroup {
+  op: PrerequisiteMode;
+  operands: BackendRuleNode[];
+}
+
+export type BackendRuleNode = BackendRuleLeaf | BackendRuleGroup;
+
+/** Body for `PATCH /nodes/{nodeId}/rules` (HU-13), flat form. */
 export interface BackendRulesRequest {
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+}
+
+/**
+ * Body for `PATCH /nodes/{nodeId}/rules` with a rule tree (HU-59). An empty root clears the rules.
+ * Only sent for nested rules: a flat rule keeps the flat body.
+ */
+export interface BackendRuleTreeRequest {
+  rule: BackendRuleGroup;
 }
 
 /** Body of `PATCH /sections/{sectionId}/rules` (unit rules), as `prerequisite_section_ids` on the wire. */
@@ -185,6 +208,7 @@ export interface BackendSectionRulesRequest {
 export interface BackendRulesResponse {
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+  rule?: BackendRuleNode | null;
 }
 
 /** Node status as the backend names it (only these three; no `failed` — see `NodeStatus`, FE model). */
@@ -196,7 +220,8 @@ export interface BackendNodeProgressView {
   status: BackendNodeStatus;
   /**
    * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
-   * `content_not_read`, `prerequisite_pending`, `no_lives` or `node_unavailable`. Null or omitted for
+   * `content_not_read`, `prerequisite_pending`, `no_lives`, `challenge_unavailable` (the Motor
+   * archived the challenge, T-32.1) or `node_unavailable`. Null or omitted for
    * enabled/completed nodes. Typed as `string` on purpose: the backend may add reasons (HU-44/45)
    * before the front knows them.
    */

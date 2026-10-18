@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -40,6 +41,8 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+
 import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
@@ -56,6 +59,7 @@ import {
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
 import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
@@ -116,6 +120,7 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     GenericTableCell,
     GenericTitle,
     GenericViewToggle,
+    HelpHintComponent,
     RouterLink,
   ],
   templateUrl: './challenge-marketplace-page.component.html',
@@ -123,6 +128,8 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeMarketplacePageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -169,8 +176,16 @@ export class ChallengeMarketplacePageComponent {
       '',
   );
 
-  /** Last page that loaded, so a refresh never blanks the list or the pager. */
-  readonly snapshot = signal<MarketplacePage | undefined>(undefined);
+  readonly filterCriteria = computed(() => ({
+    title: this.appliedTitle(),
+    difficulty: this.difficulty(),
+  }));
+
+  /** Last page that loaded, so a refresh never blanks the list or the pager. Resets on filter changes. */
+  readonly snapshot = linkedSignal({
+    source: this.filterCriteria,
+    computation: (): MarketplacePage | undefined => undefined,
+  });
   readonly items = computed(() => this.snapshot()?.content ?? []);
   readonly hasFilters = computed(() => this.appliedTitle() !== '' || this.difficulty() !== 'ALL');
 
@@ -281,19 +296,14 @@ export class ChallengeMarketplacePageComponent {
     this.page.set(0);
   }
 
-  /** Moves to another server page; ignores out-of-range pages and clicks while loading. */
+  /** Moves to another server page; ignores out-of-range pages. */
   changePage(page: number): void {
     const snapshot = this.snapshot();
-    if (
-      !snapshot ||
-      this.resource.isLoading() ||
-      !Number.isInteger(page) ||
-      page < 0 ||
-      page >= snapshot.totalPages
-    ) {
+    if (!snapshot || !Number.isInteger(page) || page < 0 || page >= snapshot.totalPages) {
       return;
     }
     this.page.set(page);
+    this.heading()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */

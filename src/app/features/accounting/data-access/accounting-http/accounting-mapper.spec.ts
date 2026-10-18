@@ -50,7 +50,7 @@ describe('backendItemsToAccountingItems', () => {
       {
         id: 'cat-shield:2',
         name: 'Escudo',
-        icon: 'lock',
+        art: { kind: 'shield', tier: 2 },
         kind: 'SHIELD',
         effect: 'ABSORB_FAILURE',
         scope: 'ALL',
@@ -92,12 +92,12 @@ describe('backendItemsToAccountingItems', () => {
     expect(item.scope).toBe('OTHER');
   });
 
-  it('groups by type and name when the catalog id is missing, with a default icon', () => {
+  it('groups by type and name when the catalog id is missing, with a default sprite', () => {
     const items = backendItemsToAccountingItems([
       instance('i-1', { catalogItemId: undefined, itemType: 'MYSTERY', itemName: 'Misterio' }),
     ]);
 
-    expect(items.map(i => [i.id, i.icon])).toEqual([['MYSTERY:Misterio:2', 'scroll']]);
+    expect(items.map(i => [i.id, i.art.kind])).toEqual([['MYSTERY:Misterio:2', 'chest']]);
   });
 });
 

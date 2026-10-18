@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
 
+import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { TeacherPanelStudentDetailComponent } from './student-detail.component';
 
@@ -44,6 +45,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherPanelStudentDetailComponent],
+      providers: [
+        provideFakeI18n({
+          'admin.teacherPanel.notice.open': 'Enviar recordatorio',
+        }),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(TeacherPanelStudentDetailComponent);
     closedTimes = 0;
@@ -382,5 +388,26 @@ describe('TeacherPanelStudentDetailComponent', () => {
         `${item.querySelector('dt')?.textContent?.trim()}: ${item.querySelector('dd')?.textContent?.trim()}`,
     );
     expect(activity).toEqual(['Legajo: 100001', 'Última actividad: Sin actividad']);
+  });
+
+  it('remind_whenButtonClicked_emitsStudent', () => {
+    // GIVEN
+    let remindedStudent: StudentRowView | null = null;
+    fixture.componentInstance.remind.subscribe(row => (remindedStudent = row));
+    const currentStudent = student();
+    show(currentStudent);
+    const button = Array.from(dialog()?.querySelectorAll('button') ?? []).find(
+      btn =>
+        btn.textContent?.includes('Enviar recordatorio') ||
+        btn.textContent?.includes('admin.teacherPanel.notice.open'),
+    );
+    expect(button).toBeTruthy();
+
+    // WHEN
+    button?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(remindedStudent).toEqual(currentStudent);
   });
 });

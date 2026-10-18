@@ -1,13 +1,23 @@
+import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
@@ -20,10 +30,98 @@ import { RubricAuthoringService } from '../../data-access/rubric-authoring.servi
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
+import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import {
+  AutoGradingProfilesStatus,
+  AutoGradingStore,
+} from '../../auto-grading/data-access/auto-grading.store';
+import { GradingProfile } from '../../auto-grading/data-access/auto-grading.models';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent', () => {
+  const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
+  const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
+  const RETURN_URL = '/courses/12/sections/34';
+  const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
   const toast = { info: vi.fn() };
+  const canConfigureAutoGrading = signal(true);
+  const permissionsStub = {
+    can: vi.fn((cap: string) =>
+      cap === 'configureAutoGrading' ? canConfigureAutoGrading() : true,
+    ),
+  };
+
+  const autoGradingProfilesSignal = signal<GradingProfile[]>([
+    {
+      id: 'java21-junit',
+      displayName: 'Java 21 + JUnit 5',
+      image: 'ghcr.io/example/java21-runner@sha256:1234',
+      desktopToolchainImage: null,
+      cardTypes: [],
+      limits: {
+        defaultTimeoutSec: 120,
+        maxTimeoutSec: 120,
+        timeoutOptionsSec: [30, 60, 120],
+        defaultMemoryMb: 1024,
+        maxMemoryMb: 1024,
+        memoryOptionsMb: [256, 512, 1024],
+      },
+    },
+    {
+      id: 'python3-pytest',
+      displayName: 'Python 3 + PyTest',
+      image: 'ghcr.io/example/python3-runner@sha256:5678',
+      desktopToolchainImage: null,
+      cardTypes: [],
+      limits: {
+        defaultTimeoutSec: 30,
+        maxTimeoutSec: 60,
+        timeoutOptionsSec: [10, 30, 60],
+        defaultMemoryMb: 256,
+        maxMemoryMb: 512,
+        memoryOptionsMb: [256, 512],
+      },
+    },
+  ]);
+  const autoGradingStatusSignal = signal<AutoGradingProfilesStatus>('loaded');
+  const autoGradingSelectedProfileIdSignal = signal<string | null>('java21-junit');
+  const autoGradingTimeoutSecSignal = signal<number | null>(120);
+  const autoGradingMemoryMbSignal = signal<number | null>(1024);
+
+  const autoGradingStoreMock = {
+    profiles: autoGradingProfilesSignal,
+    profilesStatus: autoGradingStatusSignal,
+    selectedProfileId: autoGradingSelectedProfileIdSignal,
+    imageOfSelectedProfile: signal('ghcr.io/example/java21-runner@sha256:1234'),
+    timeoutSec: autoGradingTimeoutSecSignal,
+    memoryMb: autoGradingMemoryMbSignal,
+    timeoutOptions: signal([30, 60, 120]),
+    memoryOptions: signal([256, 512, 1024]),
+    yamlInvalid: signal(false),
+    loadProfiles: vi.fn(),
+    applyGradingYaml: vi.fn((yaml: string | null) => {
+      if (yaml?.includes('python3-pytest')) {
+        autoGradingSelectedProfileIdSignal.set('python3-pytest');
+        autoGradingTimeoutSecSignal.set(30);
+        autoGradingMemoryMbSignal.set(256);
+      }
+    }),
+    selectProfile: vi.fn((id: string) => {
+      autoGradingSelectedProfileIdSignal.set(id);
+      if (id === 'python3-pytest') {
+        autoGradingTimeoutSecSignal.set(30);
+        autoGradingMemoryMbSignal.set(256);
+      }
+    }),
+    setTimeoutSec: vi.fn((sec: number) => {
+      autoGradingTimeoutSecSignal.set(sec);
+    }),
+    setMemoryMb: vi.fn((mb: number) => {
+      autoGradingMemoryMbSignal.set(mb);
+    }),
+    reset: vi.fn(),
+  };
+
   const resource = (): {
     isLoading: () => boolean;
     error: () => unknown;
@@ -93,6 +191,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   beforeEach(() => {
+    params.next(convertToParamMap({}));
     toast.info.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
@@ -120,6 +219,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         removeListener: vi.fn(),
       })),
     });
+    canConfigureAutoGrading.set(true);
+    autoGradingSelectedProfileIdSignal.set('java21-junit');
+    autoGradingTimeoutSecSignal.set(120);
+    autoGradingMemoryMbSignal.set(1024);
+    autoGradingStatusSignal.set('loaded');
+
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
@@ -127,8 +232,19 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
         { provide: DRAFT_STORAGE, useValue: storage },
+        { provide: PermissionsService, useValue: permissionsStub },
+        { provide: AutoGradingStore, useValue: autoGradingStoreMock },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: params.getValue() },
+            queryParamMap: params.asObservable(),
+          },
+        },
       ],
     });
   });
@@ -281,6 +397,126 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
   });
 
+  it('sends an inline challenge to its answer key editor on the setup page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => ({ ...challenge, type: 'BUG_HUNTING' });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      replaceUrl: true,
+    });
+  });
+
+  it('preserves the course context when redirecting an inline challenge', () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      }),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => ({ ...challenge, type: 'BUG_HUNTING' });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      replaceUrl: true,
+      queryParams: {
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      },
+    });
+  });
+
+  it('keeps a workspace challenge in the editor', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'README.md', content: '# Suma' }]);
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('redirects to setup with the authoring context so it is not lost', () => {
+    api.challenge.error = (): unknown =>
+      new ApiError(
+        {
+          type: '/problems/challenge-not-found',
+          title: 'Challenge not found',
+          status: 404,
+          detail: 'The challenge has not been prepared.',
+          instance: '/practical-challenge/challenges/challenge-1',
+          requestId: 'request-1',
+        },
+        'challenge-not-found',
+      );
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      }),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      },
+    });
+  });
+
+  it('keeps the discard action in the editor even when the entry carried a return URL', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.cancelChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+  });
+
+  it('uses matching back destinations and labels for course and standalone entries', async () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    await fixture.whenStable();
+    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      '.challenge-heading a',
+    );
+
+    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.textContent?.trim()).toBe('Regresar');
+
+    params.next(convertToParamMap({ returnUrl: '/courses/12/sections/34?tab=alumnos' }));
+    await fixture.whenStable();
+
+    expect(back?.getAttribute('href')).toBe('/courses/12/sections/34?tab=alumnos');
+    expect(back?.textContent?.trim()).toBe('Volver al curso');
+  });
+
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     const files = [
@@ -349,6 +585,49 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector('.sr-status')?.textContent).toContain(
       'No se pudieron guardar los cambios',
     );
+  });
+
+  it('stays in the editor after successive saves when a return URL is present', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    for (const content of ['class Main { int x; }', 'class Main { int x; int y; }']) {
+      fixture.componentInstance.editContent(content);
+      fixture.componentInstance.save();
+
+      expect(api.syncTemplate).toHaveBeenCalledWith([{ path: 'Main.java', content }], []);
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    }
+  });
+
+  it('does not return on a failed save', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.save();
+
+    expect(fixture.componentInstance.saveError()).toBeTruthy();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('keeps the editor when the entry was standalone', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.save();
+
+    expect(api.syncTemplate).toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('provides a named keyboard-operable tree and exposes the creation toolbar', () => {
@@ -645,5 +924,163 @@ describe('TemplateAuthoringV2PageComponent', () => {
       { name: 'main/java', content: [{ name: 'Helper.java' }] },
       { name: 'Root.java' },
     ]);
+  });
+
+  it('includes execution tab only when configureAutoGrading permission is granted', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    const tabIdsWithout = fixture.componentInstance.tabItems().map(tab => tab.id);
+    expect(tabIdsWithout).toEqual(['content', 'rubric']);
+
+    canConfigureAutoGrading.set(true);
+    const tabIdsWith = fixture.componentInstance.tabItems().map(tab => tab.id);
+    expect(tabIdsWith).toEqual(['content', 'execution', 'rubric']);
+  });
+
+  it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
+    const contentPanel = host.querySelector<HTMLElement>(
+      '.tab-panel:not(.rubric-panel):not(.execution-panel)',
+    )!;
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    expect(actions.hidden).toBe(false);
+    expect(contentPanel.hidden).toBe(true);
+    expect(host.querySelector('app-auto-grading-page')).not.toBeNull();
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+  });
+
+  it('shows a callout in the execution tab when tests/grading.yml does not exist and does not create files', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const initialFiles = [{ path: 'Main.java', content: 'class Main {}' }];
+    render(initialFiles);
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const executionPanel = host.querySelector<HTMLElement>('.execution-panel')!;
+    expect(executionPanel).not.toBeNull();
+    expect(executionPanel.querySelector('generic-callout')).not.toBeNull();
+    expect(executionPanel.querySelector('app-auto-grading-page')).toBeNull();
+    expect(fixture.componentInstance.draftFiles()).toEqual(initialFiles);
+  });
+
+  it('editing profile and limits through the execution tab patches tests/grading.yml without losing suites or other yaml contents', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const initialYaml = [
+      'schemaVersion: 1',
+      'profile: java21-junit',
+      'limits:',
+      '  timeoutSec: 120',
+      '  memoryMb: 1024',
+      'suites:',
+      '  - id: suite-1',
+      '    name: Public Suites',
+    ].join('\n');
+    render([
+      { path: 'tests/grading.yml', content: initialYaml },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    const autoGrading = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      .componentInstance as AutoGradingPageComponent;
+
+    autoGrading.onProfileChange('python3-pytest');
+    autoGrading.onTimeoutChange(30);
+    autoGrading.onMemoryChange(256);
+    fixture.detectChanges();
+
+    const gradingDraft = fixture.componentInstance
+      .draftFiles()
+      .find(file => file.path === 'tests/grading.yml');
+
+    expect(gradingDraft).toBeDefined();
+    expect(gradingDraft?.content).toContain('profile: python3-pytest');
+    expect(gradingDraft?.content).toContain('timeoutSec: 30');
+    expect(gradingDraft?.content).toContain('memoryMb: 256');
+    expect(gradingDraft?.content).toContain('suites:');
+    expect(gradingDraft?.content).toContain('- id: suite-1');
+    expect(gradingDraft?.content).toContain('name: Public Suites');
+    expect(fixture.componentInstance.isDirty()).toBe(true);
+
+    fixture.componentInstance.save();
+    expect(api.syncTemplate).toHaveBeenCalledWith(
+      [
+        { path: 'tests/grading.yml', content: gradingDraft!.content },
+        { path: 'Main.java', content: 'class Main {}' },
+      ],
+      [],
+    );
+  });
+
+  it('allows selecting execution tab only when configureAutoGrading permission is granted', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+
+    fixture.componentInstance.selectTab('execution');
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+
+    canConfigureAutoGrading.set(true);
+    fixture.componentInstance.selectTab('execution');
+    expect(fixture.componentInstance.activeTab()).toBe('execution');
+  });
+
+  it('does not render execution panel in DOM when configureAutoGrading permission is missing', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.execution-panel')).toBeNull();
+    expect(host.querySelector('app-auto-grading-page')).toBeNull();
+  });
+
+  it('preserves the execution panel and AutoGradingPageComponent instance across tab switches without destroying it', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit\n' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const initialInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      ?.componentInstance as AutoGradingPageComponent | undefined;
+    expect(initialInstance).toBeDefined();
+
+    const executionPanel = host.querySelector<HTMLElement>('.execution-panel')!;
+    expect(executionPanel.hidden).toBe(true);
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+    expect(executionPanel.hidden).toBe(false);
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+    expect(executionPanel.hidden).toBe(true);
+
+    const afterSwitchInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      ?.componentInstance as AutoGradingPageComponent | undefined;
+    expect(afterSwitchInstance).toBe(initialInstance);
   });
 });

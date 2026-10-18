@@ -26,7 +26,7 @@
   </header>
 
   @if ((versionsResource.isLoading() || catalogResource.isLoading()) && !resolvedChallenge()) {
-    <generic-spinner [label]="'challengeForm.loading' | t" />
+    <generic-skeleton variant="card" />
   } @else if (!resolvedChallenge()) {
     <generic-empty-state
       [title]="'challengeForm.loadError' | t"
@@ -137,33 +137,21 @@
           </div>
           <generic-input
             type="datetime-local"
-            [label]="'challengeForm.fields.deadline' | t"
-            [hint]="'challengeForm.fields.deadlineHint' | t"
-            [required]="true"
-            [(value)]="deadline"
-            [error]="isArchived() ? '' : deadlineError()"
-            [disabled]="fieldsLocked()"
-          />
-          <generic-input
-            type="datetime-local"
             [label]="'challengeForm.fields.opensAt' | t"
             [hint]="'challengeForm.fields.opensAtHint' | t"
             [(value)]="opensAt"
             [error]="isArchived() ? '' : opensAtError()"
             [disabled]="fieldsLocked() || openingUnknown()"
           />
-        </div>
-        <div class="field-with-help">
-          <generic-checkbox
-            [label]="'challengeForm.fields.mandatory' | t"
-            [description]="'challengeForm.fields.mandatoryHint' | t"
-            [checked]="mandatory()"
-            (checkedChange)="mandatory.set($event)"
+          <generic-input
+            type="datetime-local"
+            [label]="'challengeForm.fields.deadline' | t"
+            [hint]="'challengeForm.fields.deadlineHint' | t"
+            [(value)]="deadline"
+            [error]="isArchived() ? '' : deadlineError()"
             [disabled]="fieldsLocked()"
           />
-          <app-field-help class="field-help-slot" field="mandatory" />
         </div>
-
         <div class="advanced-toggle-block">
           <generic-checkbox
             [label]="'challengeForm.advancedSettings.switchLabel' | t"
@@ -274,6 +262,7 @@
               </generic-button>
             </div>
           } @else {
+            <!-- ui-review: UI-035 publish-section and page-actions are separate action zones -->
             <generic-button
               type="button"
               variant="primary"

@@ -16,8 +16,16 @@
   "
   (keydown)="onKeyDown($event)"
   (keyup)="onKeyUp($event)"
+  (scroll)="keepUnscrolled($event)"
   (blur)="direction.set(0); climb.set(0)"
 >
+  <!-- The page puts its own control here (the switch to the classic view), over the scene. -->
+  <div class="scene-corner">
+    <ng-content select="[sceneCorner]" />
+  </div>
+  <div class="scene-corner end">
+    <ng-content select="[sceneCornerEnd]" />
+  </div>
   <!-- Parallax: the ground moves with the world, the trees slower the farther they are. -->
   @for (layer of art().layers; track layer.image) {
     <div
@@ -441,6 +449,7 @@
       "
       tabindex="-1"
       (keydown.escape)="closeMachine()"
+      (keydown)="$event.stopPropagation()"
     >
       <img class="dialog-portrait" [src]="character(machine.index).portrait" alt="" />
       <div class="dialog-body">

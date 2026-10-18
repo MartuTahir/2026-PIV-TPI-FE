@@ -4,15 +4,17 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
+import { GenericSegmented, GenericSelect } from '@2026-p4-fe/ui';
 
 import { ACCOUNTING_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import type { AccountingHistoryQuery } from '../../data-access/accounting-http/accounting-api.service';
 import type {
   BackendCoinsMovement,
+  BackendEquipSelection,
   BackendHistoryPage,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
@@ -83,6 +85,8 @@ interface Options {
   /** State of the coins ledger request. */
   coinsState?: State;
   courses?: CourseAccounting[];
+  /** Answer of the equipment save; it succeeds with nothing rejected when unset. */
+  equipAnswer?: Observable<BackendEquipSelection>;
 }
 
 /** Queries the page asked the movements ledgers for, read lazily like the resources do. */
@@ -104,6 +108,8 @@ interface Opened {
   summary: EquipSummaryRef;
   /** Course the purchases in progress are asked for; `undefined` while they are not asked. */
   purchasesCourse: () => string | undefined;
+  /** The equipment saves the page sent. */
+  equip: ReturnType<typeof vi.fn<(courseId: string, ids: string[]) => unknown>>;
 }
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
@@ -134,6 +140,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       isLoading: signal(false),
       error: signal(undefined),
       reload: vi.fn<() => void>(),
+      applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
     };
     return summary;
   };
@@ -143,11 +150,16 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
       reload: vi.fn<() => void>(),
+      applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
+      reloadItems: vi.fn<() => void>(),
     };
     return accounting;
   };
   const coins = stubResource(options.coins ?? movementsPage([], 0), options.coinsState);
   const lives = stubResource(options.lives ?? movementsPage([], 0));
+  const equip = vi.fn<(courseId: string, ids: string[]) => unknown>(
+    () => options.equipAnswer ?? of({ equipped: [], unequipped: [], rejected: [] }),
+  );
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
@@ -177,6 +189,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
             asked.lives = query;
             return lives;
           },
+          replaceMyEquipment: equip,
         },
       },
     ],
@@ -195,6 +208,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     summaryCourse: () => summaryAsked[0]?.(),
     summary,
     purchasesCourse: () => purchasesAsked[0]?.(),
+    equip,
   };
 }
 
@@ -230,12 +244,12 @@ describe('AccountingPageComponent', () => {
       expect(crumb(host)).toContain(first.courseName);
     });
 
-    it('writes the course to the URL when the student picks another tab', async () => {
+    it('writes the course to the URL when the student picks another course', async () => {
       const { host, harness } = await open('/accounting');
 
       harness.fixture.debugElement
-        .query(By.directive(GenericTabs))
-        .triggerEventHandler('tabChange', { id: third.courseId, label: third.courseName });
+        .query(By.directive(GenericSegmented))
+        .triggerEventHandler('valueChange', third.courseId);
       await settle(harness);
 
       expect(TestBed.inject(Router).url).toContain(`course=${third.courseId}`);
@@ -280,7 +294,7 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
       expect(resourceSelect().value()).toBe('lives');
 
-      // A URL change that does not go through the course tabs, like the back button does.
+      // A URL change that does not go through the course switch, like the back button does.
       await TestBed.inject(Router).navigateByUrl(`/accounting?course=${second.courseId}`);
       await settle(harness);
 
@@ -355,13 +369,82 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-wallet-movements')).toBeNull();
     });
 
-    it('does not promise a tap-to-equip the inventory does not have', async () => {
-      const { host } = await open('/accounting/inventory');
+    it('saves the backpack and updates only the items, without reloading the course', async () => {
+      const { harness, equip, accounting, summary } = await open('/accounting/inventory', {
+        equipAnswer: of({ equipped: ['i-1', 'i-2'], unequipped: [], rejected: [] }),
+      });
 
-      expect(host.querySelector('generic-subtitle')?.textContent).not.toContain('Tocá');
-      expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain(
-        'todavía no está disponible',
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', ['i-1', 'i-2']);
+      harness.detectChanges();
+
+      expect(equip).toHaveBeenCalledWith(first.courseId, ['i-1', 'i-2']);
+      expect(accounting.applyEquipped).toHaveBeenCalledWith(['i-1', 'i-2']);
+      expect(summary.applyEquipped).toHaveBeenCalledWith(['i-1', 'i-2']);
+      expect(accounting.reload).not.toHaveBeenCalled();
+      expect(summary.reload).not.toHaveBeenCalled();
+      expect(harness.routeNativeElement?.querySelector('app-economy-inventory')).not.toBeNull();
+    });
+
+    it('says which items could not be equipped and when the save fails', async () => {
+      const rejected = await open('/accounting/inventory', {
+        equipAnswer: of({
+          equipped: [],
+          unequipped: [],
+          rejected: [
+            {
+              itemInstanceId: 'i-1',
+              reason: 'ITEM_NOT_AVAILABLE',
+              code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
+            },
+          ],
+        }),
+      });
+      rejected.harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', ['i-1']);
+      rejected.harness.detectChanges();
+
+      expect(rejected.host.querySelector('[role="alert"]')?.textContent).toContain(
+        'reservados para un desafío',
       );
+    });
+
+    it('says the account is busy when the save meets another operation', async () => {
+      const { host, harness } = await open('/accounting/inventory', {
+        equipAnswer: throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 503,
+              error: { code: 'ACCOUNTING_ACCOUNT_BUSY', params: { retryAfterSeconds: 1 } },
+            }),
+        ),
+      });
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', []);
+      harness.detectChanges();
+
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        'ocupada con otra operación',
+      );
+    });
+
+    it('explains a failed save and reloads the equipment the student has', async () => {
+      const { host, harness, accounting } = await open('/accounting/inventory', {
+        equipAnswer: throwError(() => new HttpErrorResponse({ status: 503 })),
+      });
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', []);
+      harness.detectChanges();
+
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        'No pudimos guardar tu equipamiento',
+      );
+      expect(accounting.reloadItems).toHaveBeenCalledTimes(1);
+      expect(accounting.reload).not.toHaveBeenCalled();
     });
 
     it('shows the equipment summary of the picked course in the inventory', async () => {
@@ -407,16 +490,16 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('generic-tabs')).toBeNull();
+      expect(host.querySelector('generic-segmented')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(enrollments.reload).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the course tabs while the picked course loads', async () => {
+    it('keeps the course switch while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
-      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-segmented')).not.toBeNull();
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
     });
@@ -425,7 +508,7 @@ describe('AccountingPageComponent', () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
-      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-segmented')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 
@@ -443,12 +526,21 @@ describe('AccountingPageComponent', () => {
       expect(summary.reload).toHaveBeenCalledTimes(1);
     });
 
-    it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND', async () => {
-      const { host, accounting } = await open('/accounting', {
+    it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND, without a retry', async () => {
+      const { host } = await open('/accounting', {
         accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_FOUND') },
       });
 
       expect(host.textContent).toContain('Todavía no tenés cuenta en este curso');
+      expect(button(host, 'Reintentar')).toBeFalsy();
+    });
+
+    it('offers a retry while the account is being created', async () => {
+      const { host, accounting } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_YET_PROVISIONED') },
+      });
+
+      expect(host.textContent).toContain('Tu cuenta se está creando');
       button(host, 'Reintentar')?.click();
       expect(accounting.reload).toHaveBeenCalledTimes(1);
     });
@@ -467,7 +559,7 @@ describe('AccountingPageComponent', () => {
         accounting: { error: true, failure: apiError(403, 'ACCESS_FORBIDDEN') },
       });
 
-      expect(host.textContent).toContain('solo para los alumnos del curso');
+      expect(host.textContent).toContain('No tenés permisos para realizar esta acción.');
       expect(button(host, 'Reintentar')).toBeUndefined();
     });
 

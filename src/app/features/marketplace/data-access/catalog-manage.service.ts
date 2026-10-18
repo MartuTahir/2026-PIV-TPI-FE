@@ -49,7 +49,9 @@ interface RawManageOffer {
   limitedStock: boolean;
   active: boolean;
   publicationExpiresAt?: string | null;
-  itemValidityDays?: number | null;
+  publicationDurationMinutes?: number | null;
+  publicationRemainingMinutes?: number | null;
+  publicationExpiredAt?: string | null;
   configuration: RawManageOfferConfiguration;
   updatedAt?: string;
 }
@@ -97,7 +99,9 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     availableStock: raw.availableStock ?? undefined,
     active: raw.active,
     publicationExpiresAt: raw.publicationExpiresAt ?? undefined,
-    itemValidityDays: raw.itemValidityDays ?? undefined,
+    publicationDurationMinutes: raw.publicationDurationMinutes ?? undefined,
+    publicationRemainingMinutes: raw.publicationRemainingMinutes ?? undefined,
+    publicationExpiredAt: raw.publicationExpiredAt ?? undefined,
     configuration: mapConfiguration(raw.configuration, raw.itemType),
     effectSummary: raw.configuration.effectSummary,
     updatedAt: raw.updatedAt,

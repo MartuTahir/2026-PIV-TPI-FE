@@ -22,7 +22,7 @@ export class CsvImportService {
    */
   addRosterEntry(cohortId: string, institutionalEmail: string): Observable<void> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     const endpoint = ADD_ROSTER_ENTRY_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const body: AddRosterEntryRequest = { institutionalEmail };

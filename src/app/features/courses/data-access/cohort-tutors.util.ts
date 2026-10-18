@@ -1,3 +1,5 @@
+import { CohortParticipant } from './cohort-participant.models';
+
 /**
  * Deduplicated helper for teaching staff and current-user identification
  * across Course Cohort components.
@@ -89,4 +91,76 @@ export function extractTutorsList(
       const isCurrentUser = isTutorCurrentUser({ name: str }, currentUser);
       return { id: str, name: str, isCurrentUser };
     });
+}
+
+/** Teaching staff entry as stored in the cohort settings. */
+export interface TutorEntry {
+  readonly id?: string;
+  readonly name: string;
+  readonly email?: string;
+  readonly role?: string;
+}
+
+function firstFilled(...values: (string | null | undefined)[]): string | undefined {
+  return values.map(value => value?.trim()).find(value => value !== undefined && value !== '');
+}
+
+/** Maps a professor of the participants endpoint onto a staff entry, without blank fields. */
+export function participantToTutorEntry(participant: CohortParticipant): TutorEntry {
+  const composed = `${participant.firstName ?? ''} ${participant.lastName ?? ''}`;
+  const name = firstFilled(participant.fullName, composed, participant.email) ?? 'Profesor';
+  const id = firstFilled(participant.userId, participant.id);
+  return {
+    ...(id ? { id } : {}),
+    name,
+    ...(participant.email ? { email: participant.email } : {}),
+    role: participant.role,
+  };
+}
+
+/** Professors of a cohort as the participants endpoint reports them. */
+export interface CohortTeachingStaff {
+  readonly active: readonly TutorEntry[];
+  readonly withdrawn: readonly TutorEntry[];
+}
+
+function sameTutor(left: TutorEntry, right: TutorEntry): boolean {
+  if (left.id !== undefined && right.id !== undefined) {
+    return left.id === right.id;
+  }
+  const leftEmail = left.email?.toLowerCase().trim();
+  return leftEmail !== undefined && leftEmail === right.email?.toLowerCase().trim();
+}
+
+/**
+ * Joins the staff saved in the settings when the cohort was created with the
+ * staff the cohort has now, so professors assigned later are listed too and
+ * withdrawn ones are dropped. A professor in both lists keeps its place.
+ */
+export function mergeTutorEntries(
+  fromSettings: readonly TutorEntry[],
+  staff: CohortTeachingStaff,
+): TutorEntry[] {
+  const kept = fromSettings.filter(
+    saved =>
+      staff.active.some(entry => sameTutor(saved, entry)) ||
+      !staff.withdrawn.some(entry => sameTutor(saved, entry)),
+  );
+  const merged = kept.map(saved => {
+    const current = staff.active.find(entry => sameTutor(saved, entry));
+    return current ? { ...saved, ...current } : saved;
+  });
+  const added = staff.active.filter(entry => !kept.some(saved => sameTutor(saved, entry)));
+  return [...merged, ...added];
+}
+
+/** Teaching team of a cohort: its saved settings completed with the current staff. */
+export function cohortTeachingTeam(
+  settings: Record<string, unknown> | null | undefined,
+  staff: CohortTeachingStaff,
+): TutorEntry[] {
+  const saved = extractTutorsList(settings, null).map(
+    ({ isCurrentUser: _isCurrentUser, ...entry }) => entry,
+  );
+  return mergeTutorEntries(saved, staff);
 }

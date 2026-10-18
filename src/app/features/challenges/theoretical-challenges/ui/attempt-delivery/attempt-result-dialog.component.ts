@@ -9,7 +9,7 @@ import { AttemptResult, AttemptResultStatus } from '../../data-access/student-at
 import { outcomeOf } from '../attempt-result/attempt-result.component';
 
 /** What the dialog tells: the grade, or why there is none yet. */
-export type ResultKind = 'graded' | 'pending' | 'noAnswers' | 'expired';
+export type ResultKind = 'graded' | 'pending' | 'noAnswers' | 'expired' | 'closed' | 'rejected';
 
 /**
  * Which story a result tells. Only a graded attempt has a grade: one with questions a professor
@@ -25,6 +25,10 @@ export const resultKindOf = (status: AttemptResultStatus): ResultKind => {
       return 'noAnswers';
     case 'CORRECTION_EXPIRED':
       return 'expired';
+    case 'CLOSED_BY_ENGINE':
+      return 'closed';
+    case 'LATE_REJECTED':
+      return 'rejected';
     default:
       return 'pending';
   }
@@ -77,6 +81,14 @@ export const resultKindOf = (status: AttemptResultStatus): ResultKind => {
           @case ('expired') {
             <p class="headline">{{ 'theoretical.attempt.result.expiredTitle' | t }}</p>
             <p>{{ 'theoretical.attempt.result.expiredText' | t }}</p>
+          }
+          @case ('closed') {
+            <p class="headline">{{ 'theoretical.attempt.result.closedTitle' | t }}</p>
+            <p>{{ 'theoretical.attempt.result.closedText' | t }}</p>
+          }
+          @case ('rejected') {
+            <p class="headline">{{ 'theoretical.attempt.result.rejectedTitle' | t }}</p>
+            <p>{{ 'theoretical.attempt.result.rejectedText' | t }}</p>
           }
         }
       </div>

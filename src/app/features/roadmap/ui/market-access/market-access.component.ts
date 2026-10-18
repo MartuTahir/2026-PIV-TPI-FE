@@ -84,7 +84,7 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
     .market-access-head {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .market-access-title {
       font-size: 0.75rem;
@@ -108,7 +108,7 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       color: var(--tpi-warning, var(--color-accent));
     }
     .market-access-cta {
-      margin-left: 0.5rem;
+      margin-left: var(--space-2);
     }
     @media (min-width: 640px) {
       .market-access-title {

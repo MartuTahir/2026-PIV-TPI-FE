@@ -7,7 +7,9 @@ import {
   effect,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -40,10 +42,15 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
-import { Challenge, UpdateChallengeRequest } from '../../types/challenge-response';
+import {
+  Challenge,
+  ChallengeResponse,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
 import { isSharingRefusal } from '../../types/challenge-marketplace';
 import {
   challengeErrorMessage,
@@ -60,6 +67,7 @@ import {
 } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 
@@ -97,6 +105,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     GenericPagination,
     GenericSwitch,
     GenericViewToggle,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './challenge-list-page.component.html',
@@ -112,6 +121,8 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
  * is remembered per screen.
  */
 export class ChallengeListPageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly marketplace = inject(ChallengeMarketplaceService);
@@ -199,12 +210,48 @@ export class ChallengeListPageComponent {
   readonly publishingChallengeId = signal<string | null>(null);
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
 
+  /** Filter criteria that determine result composition. Page is intentionally excluded so page changes don't discard snapshot. */
+  readonly filterCriteria = computed(
+    () => {
+      const { status, type, difficulty, mandatoryOnly } = this.activeFilters();
+      return {
+        search: this.appliedSearch(),
+        status,
+        type,
+        difficulty,
+        mandatoryOnly,
+        material: this.material(),
+      };
+    },
+    {
+      equal: (a, b) =>
+        a.search === b.search &&
+        a.status === b.status &&
+        a.type === b.type &&
+        a.difficulty === b.difficulty &&
+        a.mandatoryOnly === b.mandatoryOnly &&
+        a.material === b.material,
+    },
+  );
+
+  /** Page number, automatically reset to 0 whenever any search or filter criterion changes. */
+  readonly page = linkedSignal({
+    source: this.filterCriteria,
+    computation: () => 0,
+  });
+
+  /** Last successful catalog page snapshot, kept mounted during page navigation. Resets on filter changes. */
+  readonly snapshot = linkedSignal({
+    source: this.filterCriteria,
+    computation: (): ChallengeResponse | undefined => undefined,
+  });
+
   private readonly serverFilters = computed(
     () => {
-      const { page, size, status, type, difficulty, mandatoryOnly } = this.activeFilters();
+      const { size, status, type, difficulty, mandatoryOnly } = this.activeFilters();
       const isSearching = this.appliedSearch().length > 0;
       return {
-        page: isSearching ? 0 : page,
+        page: isSearching ? 0 : this.page(),
         size: isSearching ? CATALOG_SEARCH_SIZE : size,
         status,
         type,
@@ -232,19 +279,32 @@ export class ChallengeListPageComponent {
     () => this.appliedSearch().length > 0,
   );
   readonly isSearchLoading = computed(
-    () =>
-      this.appliedSearch().length > 0 &&
-      this.itemsResource.isLoading() &&
-      this.itemsResource.value()?.size !== CATALOG_SEARCH_SIZE,
+    () => this.appliedSearch().length > 0 && this.itemsResource.isLoading(),
   );
 
   constructor() {
+    effect(() => {
+      const p = this.page();
+      untracked(() => {
+        if (this.activeFilters().page !== p) {
+          this.activeFilters.update(c => ({ ...c, page: p }));
+        }
+      });
+    });
+
+    effect(() => {
+      const current = this.itemsResource.value();
+      if (current && !this.itemsResource.error()) {
+        this.snapshot.set(current);
+      }
+    });
+
     effect(() => {
       if (this.itemsResource.isLoading() || this.itemsResource.error()) {
         return;
       }
       const current = this.itemsResource.value();
-      const page = this.activeFilters().page;
+      const page = this.page();
       const totalPages = this.paginationInfo().totalPages;
       if (current && totalPages > 0 && page >= totalPages) {
         this.setPage(totalPages - 1);
@@ -386,7 +446,6 @@ export class ChallengeListPageComponent {
     this.activeFilters.update(current => ({
       ...current,
       status: status as ChallengeFilters['status'],
-      page: 0,
     }));
   }
 
@@ -396,7 +455,6 @@ export class ChallengeListPageComponent {
     this.activeFilters.update(current => ({
       ...current,
       type: type as ChallengeFilters['type'],
-      page: 0,
     }));
   }
 
@@ -406,7 +464,6 @@ export class ChallengeListPageComponent {
     this.activeFilters.update(current => ({
       ...current,
       difficulty: difficulty as ChallengeFilters['difficulty'],
-      page: 0,
     }));
   }
 
@@ -414,21 +471,27 @@ export class ChallengeListPageComponent {
     if (this.material() === material) return;
     this.clearSelection();
     this.material.set(material);
-    this.activeFilters.update(current => ({ ...current, page: 0 }));
   }
 
   setPage(page: number): void {
     if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages) {
       this.clearSelection();
+      this.page.set(page);
       this.activeFilters.update(current => ({ ...current, page }));
       this.focusCatalogTop();
     }
   }
 
-  /** Any criterion change restarts from the first page, so results never strand on an empty page. */
   updateFilters(partial: Partial<ChallengeFilters>): void {
     this.clearSelection();
-    this.activeFilters.update(current => ({ ...current, ...partial, page: partial.page ?? 0 }));
+    if (partial.page !== undefined) {
+      this.page.set(partial.page);
+    }
+    this.activeFilters.update(current => ({
+      ...current,
+      ...partial,
+      page: partial.page ?? this.page(),
+    }));
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */
@@ -588,7 +651,8 @@ export class ChallengeListPageComponent {
               const targetPage = Math.floor(
                 (page * CATALOG_RESTORE_PAGE_SIZE + index) / filters.size,
               );
-              if (targetPage !== this.activeFilters().page) {
+              if (targetPage !== this.page()) {
+                this.page.set(targetPage);
                 this.activeFilters.update(current => ({ ...current, page: targetPage }));
               } else if (!this.currentChallenges().some(item => item.id === challengeId)) {
                 // The row belongs to this page but is not in the loaded list (it changed since): stop looking.
@@ -713,7 +777,8 @@ export class ChallengeListPageComponent {
   /** Challenges returned by Motor that match the title query. */
   private readonly matchingChallenges = computed<Challenge[]>(() => {
     if (this.itemsResource.error()) return [];
-    const challenges = this.itemsResource.value()?.content ?? [];
+    const response = this.itemsResource.value() ?? this.snapshot();
+    const challenges = response?.content ?? [];
     const search = normalizeChallengeTitle(this.appliedSearch());
     return search
       ? challenges.filter(challenge => normalizeChallengeTitle(challenge.title).includes(search))
@@ -723,17 +788,28 @@ export class ChallengeListPageComponent {
   readonly currentChallenges = computed<Challenge[]>(() => {
     const challenges = this.matchingChallenges();
     if (!this.appliedSearch()) return challenges;
-    const { page, size } = this.activeFilters();
+    const page = this.page();
+    const size = this.activeFilters().size;
     return challenges.slice(page * size, (page + 1) * size);
+  });
+
+  /** Active page size, matching the active server request or local search view. */
+  readonly pageSize = computed(() => {
+    const response = this.itemsResource.value() ?? this.snapshot();
+    return this.appliedSearch()
+      ? this.activeFilters().size
+      : (response?.size ?? this.activeFilters().size);
   });
 
   /** Server pagination normally; local result pagination while title search is active. */
   readonly paginationInfo = computed(() => {
-    const response = this.itemsResource.error() ? undefined : this.itemsResource.value();
+    const response = this.itemsResource.error()
+      ? undefined
+      : (this.itemsResource.value() ?? this.snapshot());
     if (this.appliedSearch()) {
       const totalElements = this.matchingChallenges().length;
       return {
-        page: this.activeFilters().page,
+        page: this.page(),
         totalElements,
         totalPages: Math.ceil(totalElements / this.activeFilters().size),
       };
@@ -751,9 +827,7 @@ export class ChallengeListPageComponent {
   /** Range behind the pager for either server pages or locally filtered titles. */
   readonly resultSummary = computed(() => {
     const info = this.paginationInfo();
-    const size = this.appliedSearch()
-      ? this.activeFilters().size
-      : (this.itemsResource.value()?.size ?? this.activeFilters().size);
+    const size = this.pageSize();
     const count = this.currentChallenges().length;
     return { from: info.page * size + 1, to: info.page * size + count, total: info.totalElements };
   });
@@ -827,12 +901,12 @@ export class ChallengeListPageComponent {
     const archivedChallengeLeavesCurrentTab =
       filters.status === 'DRAFT' || filters.status === 'PUBLISHED';
     const shouldStepBack =
-      archivedChallengeLeavesCurrentTab &&
-      this.currentChallenges().length === 1 &&
-      filters.page > 0;
+      archivedChallengeLeavesCurrentTab && this.currentChallenges().length === 1 && this.page() > 0;
 
     if (shouldStepBack) {
-      this.activeFilters.update(current => ({ ...current, page: current.page - 1 }));
+      const prev = this.page() - 1;
+      this.page.set(prev);
+      this.activeFilters.update(current => ({ ...current, page: prev }));
       return;
     }
 

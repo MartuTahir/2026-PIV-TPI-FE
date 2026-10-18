@@ -5,15 +5,19 @@
     (itemClick)="onBreadcrumbClick($event)"
   />
   <header>
-    <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
-      {{ 'challengeMarketplace.title' | t }}
-    </generic-title>
+    <div class="title-row">
+      <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
+        {{ 'challengeMarketplace.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.marketplace" />
+    </div>
     <p class="intro">{{ 'challengeMarketplace.description' | t }}</p>
   </header>
 
   <div class="data" [attr.aria-busy]="resource.isLoading()">
     <div class="toolbar">
       <div class="filters" role="search" [attr.aria-label]="'challengeMarketplace.filters' | t">
+        <!-- ui-kit#114: GenericSearchField needs an optional visible label matching GenericSelect. -->
         <generic-search-field
           class="search"
           [value]="query()"
@@ -31,6 +35,7 @@
           (valueChange)="onDifficultyChange($event)"
         />
       </div>
+      <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search/select. -->
       <generic-view-toggle
         class="view-toggle"
         [mode]="viewMode()"
@@ -41,13 +46,13 @@
         [listLabel]="'challengeMarketplace.view.list' | t"
         [listTitle]="'challengeMarketplace.view.list' | t"
       />
-      <p class="note">{{ 'challengeMarketplace.authorNote' | t }}</p>
-      <div class="refresh-status" aria-hidden="true">
-        @if (resource.isLoading() && snapshot()) {
-          <generic-spinner size="sm" [label]="'challengeMarketplace.loading' | t" />
-        }
-      </div>
     </div>
+    <p class="note">{{ 'challengeMarketplace.authorNote' | t }}</p>
+    @if (resource.isLoading() && snapshot()) {
+      <div class="refresh-status" aria-hidden="true">
+        <generic-spinner size="sm" />
+      </div>
+    }
 
     <div class="announcement" role="status" aria-live="polite">
       @if (resource.isLoading()) {
@@ -57,7 +62,13 @@
       }
     </div>
 
-    <div class="copy-status" role="status" aria-live="polite" aria-atomic="true">
+    <div
+      class="copy-status"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      [hidden]="!copyState()"
+    >
       @if (copyState(); as copy) {
         @switch (copy.phase) {
           @case ('requesting') {
@@ -87,6 +98,12 @@
       }
     </div>
 
+    <div class="visually-hidden" role="status" aria-live="polite">
+      @if (resource.isLoading()) {
+        {{ 'challengeMarketplace.loading' | t }}
+      }
+    </div>
+
     @if (resource.isLoading() && !snapshot()) {
       <div
         class="loading"
@@ -110,7 +127,11 @@
     } @else if (snapshot(); as response) {
       @if (items().length) {
         @if (viewMode() === 'cards') {
-          <ul class="cards" [attr.aria-label]="'challengeMarketplace.listLabel' | t">
+          <ul
+            class="cards"
+            [inert]="resource.isLoading()"
+            [attr.aria-label]="'challengeMarketplace.listLabel' | t"
+          >
             @for (item of items(); track item.id) {
               <li>
                 <app-challenge-marketplace-card
@@ -130,15 +151,18 @@
             class="table-scroll"
             role="region"
             tabindex="0"
+            [inert]="resource.isLoading()"
             [attr.aria-label]="'challengeMarketplace.listLabel' | t"
           >
             <generic-table
+              [caption]="'challengeMarketplace.title' | t"
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
             >
               <ng-template genericTableCell="challenge" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 <div class="challenge-title">{{ item.title }}</div>
                 <div class="challenge-meta">
@@ -149,13 +173,16 @@
                 <span class="author">{{ itemFor(value).authorId }}</span>
               </ng-template>
               <ng-template genericTableCell="sharedAt" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 <time [attr.datetime]="item.sharedAt">{{ sharedAtText(item.sharedAt) }}</time>
               </ng-template>
               <ng-template genericTableCell="version" let-value>
                 {{ itemFor(value).sourceVersion }}
               </ng-template>
+              <!-- ui-review: custom actions cell displays dynamic inline copy spinner and status per challenge -->
               <ng-template genericTableCell="actions" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 @let copying =
                   phaseFor(item.id) === 'requesting' || phaseFor(item.id) === 'pending';
@@ -224,6 +251,7 @@
       @if (response.totalElements > 0 && response.content.length > 0) {
         <div class="pagination">
           <generic-pagination
+            class="pager"
             [page]="response.page"
             (pageChange)="changePage($event)"
             [pageSize]="response.size"

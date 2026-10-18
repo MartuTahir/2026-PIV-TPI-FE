@@ -1,0 +1,282 @@
+<div class="inventory" cdkDropListGroup>
+  <section class="suitcase" [attr.aria-label]="backpackLabel()">
+    <span class="handle" aria-hidden="true"></span>
+    <div class="suitcase-body">
+      <header class="pack-head">
+        <app-accounting-backpack
+          class="pack-art"
+          [backpack]="course().backpack"
+          [label]="backpackLabel()"
+        />
+        <div>
+          <div class="title-row">
+            <h2 class="title">{{ backpackLabel() }}</h2>
+            <app-help-hint [topic]="help.items" />
+          </div>
+          <p class="meta">{{ equippedLabel() }}</p>
+          <span class="slot-meter" aria-hidden="true">
+            @for (n of [0, 1, 2, 3, 4, 5, 6, 7, 8]; track n) {
+              <i [class.on]="n < placedCount()"></i>
+            }
+          </span>
+        </div>
+      </header>
+
+      <div class="compartments">
+        @for (row of rows(); track row.row) {
+          <div class="compartment" [class.equipped]="row.filled">
+            <div class="comp-label">
+              <generic-badge
+                [tone]="row.section.tone"
+                [appearance]="row.section.appearance"
+                size="sm"
+              >
+                {{ row.section.labelKey | t }}
+              </generic-badge>
+              <small>
+                {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
+              </small>
+            </div>
+            <div class="slots">
+              @for (cell of row.cells; track $index) {
+                <div
+                  class="drop"
+                  cdkDropList
+                  cdkDropListSortingDisabled
+                  [cdkDropListData]="{ row: row.row, index: $index }"
+                  [cdkDropListEnterPredicate]="canEnterSlot"
+                  (cdkDropListDropped)="dropOnSlot($event)"
+                >
+                  @if (cell.item && cell.id) {
+                    <!-- ui-kit: generic-item-slot "filled" always draws a remove button;
+                         this slot uses its kit classes without it, removal is "Quitar" or a drag. -->
+                    <div
+                      class="tpi-slot tpi-filled"
+                      role="group"
+                      [attr.aria-label]="slotLabel(row.row, cell.item)"
+                    >
+                      <div
+                        class="drag"
+                        cdkDrag
+                        [cdkDragData]="{
+                          from: 'slot',
+                          instanceId: cell.id,
+                          scope: cell.item.scope,
+                        }"
+                        [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+                        [cdkDragDisabled]="saving()"
+                        (cdkDragStarted)="dragStarted(cell.item.scope)"
+                        (cdkDragEnded)="dragEnded()"
+                      >
+                        <app-accounting-item-slot
+                          [item]="cell.item"
+                          [selected]="isPicked({ from: 'slot', instanceId: cell.id })"
+                          (picked)="pickFromSlot(cell.id)"
+                        />
+                      </div>
+                    </div>
+                  } @else {
+                    <generic-item-slot
+                      [state]="slotState(row.row)"
+                      [label]="slotLabel(row.row, null)"
+                      (placed)="placePicked(row.row, $index)"
+                    />
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (course().reservedItems.length > 0) {
+        <div class="reserved" [attr.aria-label]="'accounting.inventory.reservedTitle' | t">
+          <p class="subhead">{{ 'accounting.inventory.reservedTitle' | t }}</p>
+          <p class="meta">{{ 'accounting.inventory.reservedHint' | t }}</p>
+          <div class="reserved-items">
+            @for (item of course().reservedItems; track item.id) {
+              <app-accounting-item-slot [item]="item" [quantity]="item.quantity" />
+            }
+          </div>
+        </div>
+      }
+
+      <p class="hint">
+        <generic-icon name="bag" [size]="16" />
+        <span>{{ 'accounting.inventory.dragHint' | t }}</span>
+      </p>
+    </div>
+  </section>
+
+  <div class="catalog">
+    <div class="info" aria-live="polite">
+      @if (selected(); as current) {
+        <span class="info-art" aria-hidden="true">
+          <generic-item-icon
+            [kind]="current.item.art.kind"
+            [tier]="current.item.art.tier"
+            [size]="30"
+          />
+        </span>
+        <span class="info-text">
+          <b>{{ current.item.name }}</b>
+          <span class="muted">
+            {{ sectionOf(current.item).labelKey | t }} ·
+            {{ sectionOf(current.item).descriptionKey | t }}
+            @if (current.from === 'pool') {
+              · {{ 'accounting.inventory.freeUnits' | t: { count: current.free } }}
+            } @else {
+              · {{ 'accounting.inventory.inBackpack' | t }}
+            }
+          </span>
+          @if (current.item.description) {
+            <span>{{ current.item.description }}</span>
+          }
+          @if (usesOf(current.item); as uses) {
+            <span class="muted">{{ 'accounting.inventory.uses' | t: uses }}</span>
+          }
+          @if (current.from === 'pool' && !current.slot) {
+            <span class="muted">
+              {{
+                (isEquippable(current.item.scope)
+                  ? 'accounting.inventory.noFreeSlot'
+                  : 'accounting.inventory.notEquippable'
+                ) | t
+              }}
+            </span>
+          }
+        </span>
+        @if (current.from === 'pool') {
+          <generic-button
+            class="info-action"
+            variant="primary"
+            size="sm"
+            [disabled]="saving() || !current.slot"
+            (click)="equipPicked()"
+          >
+            {{ 'accounting.inventory.equip' | t }}
+          </generic-button>
+        } @else {
+          <generic-button
+            class="info-action"
+            variant="ghost"
+            size="sm"
+            [destructive]="true"
+            [disabled]="saving()"
+            (click)="removePicked()"
+          >
+            {{ 'accounting.inventory.remove' | t }}
+          </generic-button>
+        }
+      } @else {
+        <span class="info-art" aria-hidden="true">
+          <generic-icon name="bag" [size]="20" />
+        </span>
+        <span class="info-text muted">{{ 'accounting.panel.detailHint' | t }}</span>
+      }
+    </div>
+
+    @if (saving()) {
+      <p class="status" role="status">{{ 'accounting.inventory.saving' | t }}</p>
+    } @else if (saveError(); as error) {
+      <p class="status error" role="alert">{{ error | t }}</p>
+    }
+
+    <div class="groups">
+      @for (group of groups(); track group.section.scope) {
+        <section class="group" [attr.aria-labelledby]="'pool-' + group.section.scope">
+          <div class="group-head">
+            <generic-badge
+              [id]="'pool-' + group.section.scope"
+              [tone]="group.section.tone"
+              [appearance]="group.section.appearance"
+              size="sm"
+            >
+              {{ group.section.labelKey | t }}
+            </generic-badge>
+            <span class="muted">{{ 'accounting.panel.items' | t: { count: group.units } }}</span>
+          </div>
+          <p class="muted">{{ group.section.descriptionKey | t }}</p>
+          <generic-search-field
+            size="sm"
+            [label]="'accounting.inventory.searchIn' | t: { scope: (group.section.labelKey | t) }"
+            [placeholder]="'accounting.inventory.search' | t"
+            [clearLabel]="'accounting.movements.clearSearch' | t"
+            [value]="group.query"
+            (valueChange)="search(group.section.scope, $event)"
+          />
+          <div
+            class="pool"
+            cdkDropList
+            cdkDropListSortingDisabled
+            [cdkDropListData]="group.section.scope"
+            [cdkDropListEnterPredicate]="canEnterPool"
+            (cdkDropListDropped)="dropOnPool($event)"
+          >
+            @for (entry of group.entries; track entry.item.id) {
+              <div
+                class="drag"
+                cdkDrag
+                [cdkDragData]="{ from: 'pool', itemId: entry.item.id, scope: entry.item.scope }"
+                [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+                [cdkDragDisabled]="saving() || !isEquippable(entry.item.scope)"
+                (cdkDragStarted)="dragStarted(entry.item.scope)"
+                (cdkDragEnded)="dragEnded()"
+              >
+                <app-accounting-item-slot
+                  [item]="entry.item"
+                  [quantity]="entry.free.length"
+                  [selected]="isPicked({ from: 'pool', itemId: entry.item.id })"
+                  (picked)="pickFromPool(entry.item)"
+                />
+              </div>
+            } @empty {
+              <p class="muted empty">
+                @if (group.query) {
+                  {{ 'accounting.inventory.noMatch' | t: { query: group.query } }}
+                } @else {
+                  {{ 'accounting.inventory.poolEmpty' | t }}
+                }
+              </p>
+            }
+          </div>
+          @if (group.pageCount > 1) {
+            <!-- Compact previous/next per scope inside the narrow inventory column. -->
+            <!-- ui-review: generic-pagination adds a summary and page-size select that do not fit -->
+            <div class="pager">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'accounting.inventory.previousPage' | t: { scope: (group.section.labelKey | t) }
+                "
+                [disabled]="group.page === 0"
+                (click)="turnPage(group.section.scope, group.page - 1)"
+              >
+                <generic-icon class="left" name="chevron" [size]="14" />
+              </generic-button>
+              <span class="page" aria-live="polite">
+                {{
+                  'accounting.inventory.page' | t: { page: group.page + 1, total: group.pageCount }
+                }}
+              </span>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'accounting.inventory.nextPage' | t: { scope: (group.section.labelKey | t) }
+                "
+                [disabled]="group.page >= group.pageCount - 1"
+                (click)="turnPage(group.section.scope, group.page + 1)"
+              >
+                <generic-icon class="right" name="chevron" [size]="14" />
+              </generic-button>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  </div>
+</div>
