@@ -1,27 +1,42 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
+  Injector,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
+  GenericBadge,
   GenericCallout,
-  GenericCard,
-  GenericCheckbox,
+  GenericDrawer,
   GenericEmptyState,
-  GenericInput,
+  GenericMenuItem,
   GenericSpinner,
-  GenericTextarea,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
+import { ParameterValueComponent } from '../../../admin/slices/01-parameters-catalog/ui/parameter-value/parameter-value.component';
+import {
+  ParameterValueDraft,
+  ParameterValueSource,
+  createParameterValueDraft,
+} from '../../../admin/slices/02-parameter-mutation/data-access/parameter-value-draft';
+import { ParameterValueEditorComponent } from '../../../admin/slices/02-parameter-mutation/ui/parameter-value-editor/parameter-value-editor.component';
 import {
   CohortParameterState,
   CohortParametersConfiguration,
@@ -31,25 +46,23 @@ import {
   CourseParameterKey,
 } from '../../data-access/cohort-parameters.models';
 
-interface ParameterField {
-  readonly key: string;
-  readonly value: unknown;
-}
-
-/** Backoffice-like editor for the effective parameters of one cohort. */
+/** Backoffice-like table and drawer editor for a cohort's effective parameters. */
 @Component({
   selector: 'app-cohort-parameters-editor',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
+    GenericBadge,
     GenericCallout,
-    GenericCard,
-    GenericCheckbox,
+    GenericDrawer,
     GenericEmptyState,
-    GenericInput,
     GenericSpinner,
-    GenericTextarea,
+    GenericTable,
+    GenericTableCell,
+    RowActionsMenuComponent,
+    OverlayFocusDirective,
+    ParameterValueComponent,
+    ParameterValueEditorComponent,
     TPipe,
   ],
   template: `
@@ -78,147 +91,133 @@ interface ParameterField {
           </generic-button>
         </generic-empty-state>
       } @else if (configuration(); as current) {
-        <div class="parameters-layout">
-          <div
-            class="parameter-list"
-            role="list"
-            [attr.aria-label]="'courses.parameters.listLabel' | t"
-          >
-            @for (key of keys; track key) {
-              @if (current.parameters[key]; as parameter) {
-                <generic-card padding="sm" [class.selected]="selectedKey() === key">
-                  <div class="parameter-row" role="listitem">
-                    <div class="parameter-copy">
-                      <div class="parameter-heading">
-                        <strong>{{ metadata[key].name | t }}</strong>
-                        <span class="parameter-key">{{ key }}</span>
-                      </div>
-                      <p>{{ metadata[key].description | t }}</p>
-                      <div class="parameter-meta">
-                        <generic-badge
-                          [tone]="parameter.overridden ? 'gold' : 'neutral'"
-                          appearance="solid"
-                          size="sm"
-                        >
-                          {{
-                            (parameter.overridden
-                              ? 'courses.parameters.overridden'
-                              : 'courses.parameters.default'
-                            ) | t
-                          }}
-                        </generic-badge>
-                        <span>{{ displayValue(parameter.value) }}</span>
-                      </div>
-                    </div>
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      [disabled]="saving()"
-                      (click)="select(key)"
-                    >
-                      {{ 'courses.parameters.edit' | t }}
-                    </generic-button>
-                  </div>
-                </generic-card>
-              }
-            }
-          </div>
+        <generic-table
+          [columns]="columns()"
+          [rows]="rows(current)"
+          [searchable]="true"
+          [searchPlaceholder]="'courses.parameters.searchPlaceholder' | t"
+          [emptyMessage]="'courses.parameters.empty' | t"
+          [pageSize]="8"
+          [attr.aria-label]="'courses.parameters.tableLabel' | t"
+        >
+          <ng-template genericTableCell="key" let-row>
+            <span class="parameter-key">{{ row.key }}</span>
+          </ng-template>
 
-          @if (selectedKey(); as key) {
-            @if (selectedParameter(); as parameter) {
-              <generic-card padding="md" class="editor-panel">
-                <div class="editor-header">
-                  <div>
-                    <h3>{{ metadata[key].name | t }}</h3>
-                    <p>{{ 'courses.parameters.editorHint' | t }}</p>
-                  </div>
-                  <span class="parameter-key">{{ key }}</span>
-                </div>
+          <ng-template genericTableCell="name" let-row>
+            <div class="parameter-title">
+              <strong>{{ row.name }}</strong>
+              <span class="parameter-description">{{ row.description }}</span>
+            </div>
+          </ng-template>
 
-                <div class="current-value" aria-live="polite">
-                  <span class="field-caption">{{ 'courses.parameters.currentValue' | t }}</span>
-                  <code>{{ displayValue(parameter.value) }}</code>
-                </div>
+          <ng-template genericTableCell="value" let-row>
+            <div class="value-cell">
+              <generic-badge
+                [tone]="row.overridden ? 'gold' : 'neutral'"
+                appearance="solid"
+                size="sm"
+              >
+                {{
+                  (row.overridden ? 'courses.parameters.overridden' : 'courses.parameters.default')
+                    | t
+                }}
+              </generic-badge>
+              <app-parameter-value [value]="valueOf(current, row.key)" [parameterKey]="row.key" />
+            </div>
+          </ng-template>
 
-                @if (isBoolean(parameter.value)) {
-                  <generic-checkbox
-                    [label]="'courses.parameters.booleanLabel' | t"
-                    [checked]="booleanDraft()"
-                    (checkedChange)="setBoolean($event)"
-                    [disabled]="saving() || readOnly()"
-                  />
-                } @else if (isObject(parameter.value)) {
-                  <div class="object-fields">
-                    @for (field of fields(); track field.key) {
-                      <generic-input
-                        [label]="fieldLabel(key, field.key)"
-                        [type]="isNumber(field.value) ? 'number' : 'text'"
-                        [value]="fieldText(field.key)"
-                        (valueChange)="setObjectField(field.key, $event)"
-                        [disabled]="saving() || readOnly()"
-                      />
-                    }
-                  </div>
-                } @else if (isSimpleValue(parameter.value)) {
-                  <generic-input
-                    [label]="'courses.parameters.newValue' | t"
-                    [type]="isNumber(parameter.value) ? 'number' : 'text'"
-                    [value]="draftText()"
-                    (valueChange)="setSimple($event)"
-                    [disabled]="saving() || readOnly()"
-                  />
-                } @else {
-                  <generic-textarea
-                    [label]="'courses.parameters.jsonValue' | t"
-                    [hint]="'courses.parameters.jsonHint' | t"
-                    [rows]="5"
-                    [value]="draftText()"
-                    (valueChange)="draftText.set($event)"
-                    [disabled]="saving() || readOnly()"
-                  />
-                }
-
-                @if (validationError()) {
-                  <generic-callout tone="danger" [title]="'courses.parameters.invalidTitle' | t">
-                    <p>{{ validationError() }}</p>
-                  </generic-callout>
-                }
-
-                <div class="editor-actions">
-                  <generic-button variant="ghost" [disabled]="saving()" (click)="closeEditor()">
-                    {{ 'courses.common.cancel' | t }}
-                  </generic-button>
-                  @if (parameter.overridden) {
-                    <generic-button
-                      variant="danger"
-                      [disabled]="saving() || readOnly()"
-                      (click)="restoreRequested.emit(key)"
-                    >
-                      {{ 'courses.parameters.restore' | t }}
-                    </generic-button>
-                  }
-                  <generic-button
-                    variant="primary"
-                    [disabled]="saving() || readOnly()"
-                    (click)="saveCurrent()"
-                  >
-                    @if (saving()) {
-                      {{ 'courses.parameters.saving' | t }}
-                    } @else {
-                      {{ 'courses.parameters.save' | t }}
-                    }
-                  </generic-button>
-                </div>
-              </generic-card>
-            }
-          } @else {
-            <generic-card padding="md" class="editor-placeholder">
-              <p>{{ 'courses.parameters.selectHint' | t }}</p>
-            </generic-card>
-          }
-        </div>
+          <ng-template genericTableCell="actions" let-row>
+            <app-row-actions-menu
+              [label]="'courses.parameters.actionsFor' | t: { key: row.key }"
+              [items]="rowActions()"
+              [disabled]="saving() || readOnly()"
+              (itemSelect)="runRowAction(row.key, $event.id)"
+            />
+          </ng-template>
+        </generic-table>
       }
     </section>
+
+    @if (selectedKey(); as key) {
+      @if (selectedParameter(); as parameter) {
+        <generic-drawer
+          [open]="true"
+          side="right"
+          size="lg"
+          [title]="'courses.parameters.editTitle' | t"
+          [subtitle]="key"
+          [closeLabel]="'courses.common.close' | t"
+          [dismissable]="!saving()"
+          (closed)="closeEditor()"
+        >
+          <div class="drawer-content">
+            @if (saveError()) {
+              <generic-callout tone="danger" [title]="'courses.parameters.saveErrorTitle' | t">
+                <p>{{ saveError() }}</p>
+              </generic-callout>
+            }
+
+            <generic-callout tone="warning" [title]="'courses.parameters.nonRetroactiveTitle' | t">
+              <p>{{ 'courses.parameters.nonRetroactiveDescription' | t }}</p>
+            </generic-callout>
+
+            <section class="value-section" aria-labelledby="current-value-title">
+              <div class="value-section-heading">
+                <h3 id="current-value-title">
+                  {{
+                    'courses.parameters.currentValueVersion'
+                      | t: { version: parameter.globalVersion }
+                  }}
+                </h3>
+                <generic-badge
+                  [tone]="parameter.overridden ? 'gold' : 'neutral'"
+                  appearance="solid"
+                  size="sm"
+                >
+                  {{
+                    (parameter.overridden
+                      ? 'courses.parameters.overridden'
+                      : 'courses.parameters.default'
+                    ) | t
+                  }}
+                </generic-badge>
+              </div>
+              <div class="current-value-card">
+                <app-parameter-value [value]="parameter.value" [parameterKey]="key" />
+              </div>
+            </section>
+
+            <section class="value-section" aria-labelledby="new-value-title">
+              <h3 id="new-value-title">{{ 'courses.parameters.newValue' | t }}</h3>
+              <app-parameter-value-editor [draft]="valueDraft" [locked]="saving() || readOnly()" />
+            </section>
+          </div>
+
+          <div footer class="drawer-actions">
+            <generic-button variant="ghost" [disabled]="saving()" (click)="closeEditor()">
+              {{ 'courses.common.cancel' | t }}
+            </generic-button>
+            @if (parameter.overridden) {
+              <generic-button
+                variant="danger"
+                [disabled]="saving() || readOnly()"
+                (click)="restoreRequested.emit(key)"
+              >
+                {{ 'courses.parameters.restore' | t }}
+              </generic-button>
+            }
+            <generic-button
+              variant="primary"
+              [disabled]="saving() || readOnly()"
+              (click)="saveCurrent()"
+            >
+              {{ saving() ? ('courses.parameters.saving' | t) : ('courses.parameters.save' | t) }}
+            </generic-button>
+          </div>
+        </generic-drawer>
+      }
+    }
   `,
   styles: `
     :host {
@@ -228,17 +227,11 @@ interface ParameterField {
       display: grid;
       gap: 1rem;
     }
-    .section-header,
-    .parameter-row,
-    .editor-header,
-    .editor-actions {
+    .section-header {
       display: flex;
-      gap: 1rem;
       align-items: center;
-    }
-    .section-header,
-    .editor-header {
       justify-content: space-between;
+      gap: 1rem;
     }
     h2,
     h3,
@@ -251,12 +244,11 @@ interface ParameterField {
     }
     h3 {
       color: var(--tpi-text);
-      font-size: var(--fs-lg);
+      font-size: var(--fs-sm);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
-    .section-header p,
-    .editor-header p,
-    .parameter-copy p,
-    .editor-placeholder p {
+    .section-header p {
       color: var(--tpi-text-secondary);
       font-size: var(--fs-sm);
     }
@@ -266,91 +258,76 @@ interface ParameterField {
       font-size: var(--fs-xs);
       font-family: var(--font-mono);
     }
-    .parameters-layout {
+    .parameter-key {
+      white-space: nowrap;
+    }
+    .parameter-title {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(20rem, 0.8fr);
-      gap: 1rem;
-      align-items: start;
-    }
-    .parameter-list {
-      display: grid;
-      gap: 0.6rem;
-    }
-    .parameter-row {
-      justify-content: space-between;
-      align-items: flex-start;
-    }
-    .parameter-copy {
+      gap: 0.2rem;
       min-width: 0;
-      display: grid;
-      gap: 0.35rem;
     }
-    .parameter-heading,
-    .parameter-meta {
-      display: flex;
-      gap: 0.6rem;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .parameter-heading strong {
+    .parameter-title strong {
       color: var(--tpi-text);
-      font-size: var(--fs-md);
     }
-    .parameter-meta {
+    .parameter-description {
+      overflow: hidden;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-xs);
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .editor-panel {
+    .value-cell {
+      display: grid;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+    .value-section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      color: var(--tpi-text-secondary);
+      padding: 2rem;
+    }
+    .drawer-content {
       display: grid;
       gap: 1rem;
-      position: sticky;
-      top: 1rem;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0.25rem;
     }
-    .current-value {
+    .value-section {
       display: grid;
-      gap: 0.35rem;
+      gap: 0.5rem;
+    }
+    .current-value-card {
       padding: 0.75rem;
       border: 1px solid var(--tpi-border);
       border-radius: 0.5rem;
       background: var(--tpi-bg);
     }
-    .field-caption {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-xs);
-    }
-    code {
-      color: var(--tpi-text);
-      font-family: var(--font-mono);
-      overflow-wrap: anywhere;
-    }
-    .object-fields {
-      display: grid;
-      gap: 0.75rem;
-    }
-    .editor-actions {
+    .drawer-actions {
+      display: flex;
       justify-content: flex-end;
       flex-wrap: wrap;
+      gap: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--tpi-border);
     }
-    .loading {
-      display: flex;
-      gap: 0.6rem;
-      align-items: center;
-      color: var(--tpi-text-secondary);
-    }
-    @media (max-width: 60rem) {
-      .parameters-layout {
-        grid-template-columns: 1fr;
-      }
-      .editor-panel {
-        position: static;
-      }
-    }
-    @media (max-width: 35rem) {
-      .parameter-row {
+    @media (max-width: 40rem) {
+      .section-header {
+        align-items: flex-start;
         flex-direction: column;
       }
-      .parameter-row generic-button {
-        align-self: flex-start;
+      .drawer-actions {
+        flex-direction: column-reverse;
       }
     }
   `,
@@ -358,6 +335,9 @@ interface ParameterField {
 })
 export class CohortParametersEditorComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+
   readonly configuration = input<CohortParametersConfiguration>();
   readonly loading = input(false);
   readonly error = input<string | null>(null);
@@ -370,138 +350,126 @@ export class CohortParametersEditorComponent {
   readonly keys = COURSE_PARAMETER_KEYS;
   readonly metadata = COURSE_PARAMETER_METADATA;
   readonly selectedKey = signal<CourseParameterKey | null>(null);
-  readonly draftText = signal('');
-  readonly validationError = signal('');
-  private readonly draftValue = signal<unknown>(undefined);
+  readonly saveError = signal('');
+  readonly rowActions = computed<readonly GenericMenuItem[]>(() => [
+    { id: 'edit', label: this.i18n.t('courses.parameters.edit') },
+  ]);
+  private readonly showDraftErrors = signal(false);
+  private readonly editSource = computed<ParameterValueSource>(() => {
+    const key = this.selectedKey();
+    const parameter = key ? this.configuration()?.parameters[key] : undefined;
+    return { key: key ?? '', value: parameter?.value };
+  });
+  readonly valueDraft: ParameterValueDraft = createParameterValueDraft(
+    this.editSource,
+    this.showDraftErrors,
+  );
+  private rowActionOpener: HTMLElement | null = null;
+  private readonly restoreFocusWhenDrawerCloses = effect(() => {
+    if (this.selectedKey() === null) {
+      untracked(() => this.restoreRowActionFocus());
+    }
+  });
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'key', header: this.i18n.t('courses.parameters.tableKey'), width: '6rem' },
+      { key: 'name', header: this.i18n.t('courses.parameters.tableParameter'), width: '42%' },
+      { key: 'value', header: this.i18n.t('courses.parameters.tableValue'), width: '46%' },
+      { key: 'actions', header: this.i18n.t('courses.parameters.tableActions'), align: 'right' },
+    ];
+  });
 
   readonly selectedParameter = computed<CohortParameterState | undefined>(() => {
     const key = this.selectedKey();
     return key ? this.configuration()?.parameters[key] : undefined;
   });
-  readonly fields = computed<ParameterField[]>(() => {
-    const value = this.draftValue();
-    return isRecord(value)
-      ? Object.entries(value).map(([key, fieldValue]) => ({ key, value: fieldValue }))
-      : [];
-  });
-  readonly booleanDraft = computed(() => this.draftValue() === true);
 
   constructor() {
     effect(() => {
-      const configuration = this.configuration();
-      const key = this.selectedKey();
-      if (!configuration || !key) return;
-      const parameter = configuration.parameters[key];
-      if (parameter) {
-        this.draftValue.set(cloneValue(parameter.value));
-        this.draftText.set(toEditorText(parameter.value));
-        this.validationError.set('');
-      }
+      this.configuration();
+      this.selectedKey();
+      this.showDraftErrors.set(false);
+      this.saveError.set('');
     });
   }
 
-  select(key: CourseParameterKey): void {
-    const parameter = this.configuration()?.parameters[key];
-    if (!parameter) return;
-    this.selectedKey.set(key);
-    this.draftValue.set(cloneValue(parameter.value));
-    this.draftText.set(toEditorText(parameter.value));
-    this.validationError.set('');
+  rows(configuration: CohortParametersConfiguration): GenericTableRow[] {
+    return this.keys.flatMap(key => {
+      const parameter = configuration.parameters[key];
+      const metadata = this.metadata[key];
+      return parameter && metadata
+        ? [
+            {
+              key,
+              name: this.i18n.t(metadata.name),
+              description: this.i18n.t(metadata.description),
+              overridden: parameter.overridden,
+            },
+          ]
+        : [];
+    });
+  }
+
+  valueOf(
+    configuration: CohortParametersConfiguration,
+    key: string | number | boolean | null,
+  ): unknown {
+    return typeof key === 'string' && this.isCourseParameterKey(key)
+      ? configuration.parameters[key]?.value
+      : undefined;
+  }
+
+  select(key: string | number | boolean | null): void {
+    const parameterKey = String(key);
+    if (!this.isCourseParameterKey(parameterKey) || this.readOnly()) return;
+    this.selectedKey.set(parameterKey);
+    this.showDraftErrors.set(false);
+    this.saveError.set('');
+  }
+
+  runRowAction(key: string | number | boolean | null, action: string): void {
+    if (action === 'edit') {
+      const parameterKey = String(key);
+      if (!this.isCourseParameterKey(parameterKey) || this.readOnly()) return;
+      this.rowActionOpener =
+        this.document.activeElement
+          ?.closest('app-row-actions-menu')
+          ?.querySelector<HTMLElement>('button.kebab') ?? null;
+      this.select(key);
+    }
+  }
+
+  private restoreRowActionFocus(): void {
+    const opener = this.rowActionOpener;
+    this.rowActionOpener = null;
+    if (!opener) return;
+    afterNextRender(
+      () => {
+        if (this.selectedKey() === null && opener.isConnected) {
+          opener.focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   closeEditor(): void {
-    this.selectedKey.set(null);
-  }
-
-  setBoolean(value: boolean): void {
-    this.draftValue.set(value);
-  }
-
-  setSimple(value: string): void {
-    const original = this.selectedParameter()?.value;
-    this.draftText.set(value);
-    this.draftValue.set(isNumber(original) ? Number(value) : value);
-  }
-
-  fieldText(key: string): string {
-    const draft = this.draftValue();
-    const value = isRecord(draft) ? draft[key] : undefined;
-    return value === undefined ? '' : toDisplayText(value);
-  }
-
-  fieldLabel(parameterKey: CourseParameterKey, fieldKey: string): string {
-    return `${this.i18nLabel(parameterKey, fieldKey)} (${fieldKey})`;
-  }
-
-  setObjectField(key: string, value: string): void {
-    const current = this.draftValue();
-    const original = this.selectedParameter()?.value;
-    if (!isRecord(current) || !isRecord(original)) return;
-    this.draftValue.set({ ...current, [key]: isNumber(original[key]) ? Number(value) : value });
+    if (!this.saving()) this.selectedKey.set(null);
   }
 
   saveCurrent(): void {
     const key = this.selectedKey();
     const parameter = this.selectedParameter();
-    if (!key || !parameter) return;
-    let value = this.draftValue();
-    if (!isSimpleValue(parameter.value) && !isRecord(parameter.value)) {
-      try {
-        value = JSON.parse(this.draftText()) as unknown;
-      } catch {
-        this.validationError.set(this.i18n.t('courses.parameters.invalidJson'));
-        return;
-      }
-    }
-    if (isRecord(parameter.value) && !isRecord(value)) return;
-    this.validationError.set('');
-    this.saveRequested.emit({ parameters: { [key]: value } });
+    if (!key || !parameter || this.readOnly()) return;
+    this.showDraftErrors.set(true);
+    if (this.valueDraft.valueError() || this.valueDraft.extrasError()) return;
+    this.saveError.set('');
+    this.saveRequested.emit({ parameters: { [key]: this.valueDraft.finalValue() } });
   }
 
-  displayValue(value: unknown): string {
-    return toDisplayText(value);
+  private isCourseParameterKey(value: string): value is CourseParameterKey {
+    return (this.keys as readonly string[]).includes(value);
   }
-  isBoolean(value: unknown): value is boolean {
-    return typeof value === 'boolean';
-  }
-  isObject(value: unknown): boolean {
-    return isRecord(value);
-  }
-  isNumber(value: unknown): value is number {
-    return typeof value === 'number';
-  }
-  isSimpleValue(value: unknown): value is number | string {
-    return isNumber(value) || typeof value === 'string';
-  }
-
-  private i18nLabel(parameterKey: string, fieldKey: string): string {
-    const translated = this.i18n.t(`courses.parameters.fields.${fieldKey}`);
-    return translated.startsWith('courses.parameters.fields.')
-      ? `${parameterKey} ${fieldKey}`
-      : translated;
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-function isNumber(value: unknown): value is number {
-  return typeof value === 'number';
-}
-function cloneValue(value: unknown): unknown {
-  if (value === undefined || value === null || typeof value !== 'object') return value;
-  return JSON.parse(JSON.stringify(value)) as unknown;
-}
-function toEditorText(value: unknown): string {
-  return typeof value === 'string'
-    ? value
-    : isSimpleValue(value)
-      ? String(value)
-      : JSON.stringify(value, null, 2);
-}
-function toDisplayText(value: unknown): string {
-  return typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value);
-}
-function isSimpleValue(value: unknown): value is number | string {
-  return isNumber(value) || typeof value === 'string';
 }

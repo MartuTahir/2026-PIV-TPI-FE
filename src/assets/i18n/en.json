@@ -3435,8 +3435,8 @@
       "publishFailedTitle": "We could not publish the offer",
       "readOnlyTitle": "Read-only",
       "parameters": {
-        "title": "Cohort parameters",
-        "subtitle": "Effective Courses values and cohort overrides.",
+        "title": "Course parameters",
+        "subtitle": "Current course values and personalized settings.",
         "revision": "Revision {{ revision }}",
         "loading": "Loading parameters...",
         "errorTitle": "We couldn't load the parameters",
@@ -6592,13 +6592,27 @@
   },
   "courses": {
     "parameters": {
-      "title": "Cohort parameters",
-      "subtitle": "Effective Courses values and overrides for this cohort.",
+      "title": "Course parameters",
+      "subtitle": "Current course values and personalized settings.",
       "revision": "Revision {{ revision }}",
       "loading": "Loading parameters...",
       "errorTitle": "We couldn't load the parameters",
       "retry": "Retry",
       "listLabel": "Configurable parameters",
+      "tableLabel": "Cohort parameters table",
+      "tableKey": "Key",
+      "tableParameter": "Parameter",
+      "tableValue": "Current value",
+      "tableActions": "Actions",
+      "actionsFor": "Actions for {{ key }}",
+      "searchPlaceholder": "Search by key, name or description",
+      "empty": "No parameter matches the search.",
+      "editAria": "Edit {{ name }}",
+      "editTitle": "Edit parameter",
+      "saveErrorTitle": "The change could not be saved",
+      "nonRetroactiveTitle": "This change is not retroactive",
+      "nonRetroactiveDescription": "The change takes effect when saved and does not affect historical records.",
+      "currentValueVersion": "Current value (v{{ version }})",
       "default": "Global default",
       "overridden": "Custom",
       "edit": "Edit",
@@ -7214,6 +7228,11 @@
     },
     "settings": {
       "title": "Course settings",
+      "tabsAria": "Cohort settings sections",
+      "tabs": {
+        "configuration": "Configuration",
+        "parameters": "Parameters"
+      },
       "intro": "Customize how this course is identified and run: name, descriptions, color, modality, course dates, enrollment period and student capacity.",
       "status": {
         "ACTIVE": "Active",
@@ -11882,8 +11901,8 @@
     "deleted": "Item deleted: {{ path }}. Pending save."
   },
   "coursesParameters": {
-    "title": "Cohort parameters",
-    "subtitle": "Effective Courses values and overrides for this cohort.",
+    "title": "Course parameters",
+    "subtitle": "Current course values and personalized settings.",
     "revision": "Revision {{ revision }}",
     "loading": "Loading parameters...",
     "errorTitle": "We couldn't load the parameters",
@@ -12468,8 +12487,6 @@
       "notFound": "The challenge or course was not found",
       "serviceUnavailable": "The service is currently unavailable. Please try again later.",
       "generic": "An error occurred while loading student attempts."
-    }
-  }
     }
   }
 }

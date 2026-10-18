@@ -20,6 +20,8 @@ import {
   GenericModal,
   GenericSpinner,
   GenericSwitch,
+  GenericTabItem,
+  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -55,6 +57,8 @@ import {
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
+
+type CohortSettingsTab = 'configuration' | 'parameters';
 
 /** Backend activation messages mapped to i18n keys. */
 const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -152,6 +156,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     GenericModal,
     GenericSpinner,
     GenericSwitch,
+    GenericTabs,
     TPipe,
   ],
   template: `
@@ -244,163 +249,179 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
         </generic-callout>
       }
 
+      <nav class="settings-tabs" [attr.aria-label]="'courses.settings.tabsAria' | t">
+        <generic-tabs
+          [tabs]="settingsTabs()"
+          [activeId]="activeTab()"
+          (activeIdChange)="setActiveTab($event)"
+        />
+      </nav>
+
       @if (cohort(); as current) {
-        <div class="settings-content-grid">
-          <!-- Columna principal (izquierda): Formulario de ajustes + Grupos Externos -->
-          <div class="settings-form-column">
-            <app-cohort-settings-form
-              [settings]="settings()"
-              [initialStartDate]="current.startDate"
-              [initialEndDate]="current.endDate"
-              [courseBaseName]="current.courseBaseName"
-              [readOnly]="readOnlyReason() !== ''"
-              [submitting]="isSaving()"
-              (saved)="save($event)"
-            />
-            <app-cohort-parameters-editor
-              [configuration]="parametersConfiguration()"
-              [loading]="parametersResource.isLoading()"
-              [error]="parametersError()"
-              [readOnly]="readOnlyReason() !== ''"
-              [saving]="isSavingParameters()"
-              (saveRequested)="saveParameters($event)"
-              (restoreRequested)="restoreParameter($event)"
-              (retryRequested)="parametersResource.reload()"
-            />
-            <app-external-groups-panel
-              [courseId]="current.id"
-              [canConfigure]="readOnlyReason() === ''"
-            />
-          </div>
+        @if (activeTab() === 'parameters') {
+          <app-cohort-parameters-editor
+            [configuration]="parametersConfiguration()"
+            [loading]="parametersResource.isLoading()"
+            [error]="parametersError()"
+            [readOnly]="readOnlyReason() !== ''"
+            [saving]="isSavingParameters()"
+            (saveRequested)="saveParameters($event)"
+            (restoreRequested)="restoreParameter($event)"
+            (retryRequested)="parametersResource.reload()"
+          />
+        } @else {
+          <div class="settings-content-grid">
+            <!-- Columna principal (izquierda): Formulario de ajustes + Grupos Externos -->
+            <div class="settings-form-column">
+              <app-cohort-settings-form
+                [settings]="settings()"
+                [initialStartDate]="current.startDate"
+                [initialEndDate]="current.endDate"
+                [courseBaseName]="current.courseBaseName"
+                [readOnly]="readOnlyReason() !== ''"
+                [submitting]="isSaving()"
+                (saved)="save($event)"
+              />
+              <app-external-groups-panel
+                [courseId]="current.id"
+                [canConfigure]="readOnlyReason() === ''"
+              />
+            </div>
 
-          <!-- Columna lateral (derecha): Acciones, IA, Activación, Archivo -->
-          <div class="settings-side-column">
-            <!-- Acciones rápidas (Clonar curso y Dar de baja borrador) -->
-            <article class="side-card actions-card">
-              <div class="card-title">
-                <generic-icon name="sliders" [size]="20" />
-                <h3>{{ 'courses.settings.actionsTitle' | t }}</h3>
-              </div>
-              <p class="card-desc">{{ 'courses.settings.actionsDesc' | t }}</p>
+            <!-- Columna lateral (derecha): Acciones, IA, Activación, Archivo -->
+            <div class="settings-side-column">
+              <!-- Acciones rápidas (Clonar curso y Dar de baja borrador) -->
+              <article class="side-card actions-card">
+                <div class="card-title">
+                  <generic-icon name="sliders" [size]="20" />
+                  <h3>{{ 'courses.settings.actionsTitle' | t }}</h3>
+                </div>
+                <p class="card-desc">{{ 'courses.settings.actionsDesc' | t }}</p>
 
-              <div class="actions-group">
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="isCloning()"
-                  (click)="openCloneModal()"
-                >
-                  {{ 'courses.settings.clone' | t }}
-                </generic-button>
-
-                @if (cohort()?.status !== 'ARCHIVED' && facade.canWrite()) {
+                <div class="actions-group">
                   <generic-button
-                    variant="danger"
+                    variant="secondary"
                     size="sm"
-                    [disabled]="isDeleting()"
-                    (click)="openDeleteModal()"
+                    [disabled]="isCloning()"
+                    (click)="openCloneModal()"
                   >
-                    {{ 'courses.settings.delete' | t }}
+                    {{ 'courses.settings.clone' | t }}
                   </generic-button>
-                }
-              </div>
-            </article>
 
-            <!-- Tarjeta Activación -->
-            <article class="side-card activation-card">
-              <div class="card-title">
-                <generic-icon name="check" [size]="20" />
-                <h3>{{ 'courses.settings.activationTitle' | t }}</h3>
-              </div>
-              <p class="card-desc activation-copy">
-                {{
-                  'courses.settings.activationCopy'
-                    | t
-                      : {
-                          ai:
-                            (aiEnabled()
-                              ? 'courses.settings.activationWithAi'
-                              : 'courses.settings.activationWithoutAi'
-                            ) | t,
-                        }
-                }}
-              </p>
+                  @if (cohort()?.status !== 'ARCHIVED' && facade.canWrite()) {
+                    <generic-button
+                      variant="danger"
+                      size="sm"
+                      [disabled]="isDeleting()"
+                      (click)="openDeleteModal()"
+                    >
+                      {{ 'courses.settings.delete' | t }}
+                    </generic-button>
+                  }
+                </div>
+              </article>
 
-              <ul class="requirements" [attr.aria-label]="'courses.settings.requirementsAria' | t">
-                <li>{{ 'courses.settings.requirements.draft' | t }}</li>
-                <li>{{ 'courses.settings.requirements.roster' | t }}</li>
-                @if (aiEnabled()) {
-                  <li>
-                    {{ 'courses.settings.requirements.calibration' | t }}
-                    <a class="ai-link" routerLink="calibration">
-                      {{ 'courses.calibration.settingsLink' | t }}
-                    </a>
-                  </li>
-                }
-              </ul>
+              <!-- Tarjeta Activación -->
+              <article class="side-card activation-card">
+                <div class="card-title">
+                  <generic-icon name="check" [size]="20" />
+                  <h3>{{ 'courses.settings.activationTitle' | t }}</h3>
+                </div>
+                <p class="card-desc activation-copy">
+                  {{
+                    'courses.settings.activationCopy'
+                      | t
+                        : {
+                            ai:
+                              (aiEnabled()
+                                ? 'courses.settings.activationWithAi'
+                                : 'courses.settings.activationWithoutAi'
+                              ) | t,
+                          }
+                  }}
+                </p>
 
-              <div class="card-footer-action">
-                <generic-button
-                  variant="green"
-                  size="sm"
-                  [disabled]="activationDisabled()"
-                  [attr.aria-label]="'courses.settings.activate' | t"
-                  (click)="openConfirmation()"
+                <ul
+                  class="requirements"
+                  [attr.aria-label]="'courses.settings.requirementsAria' | t"
                 >
-                  {{ 'courses.settings.activate' | t }}
-                </generic-button>
+                  <li>{{ 'courses.settings.requirements.draft' | t }}</li>
+                  <li>{{ 'courses.settings.requirements.roster' | t }}</li>
+                  @if (aiEnabled()) {
+                    <li>
+                      {{ 'courses.settings.requirements.calibration' | t }}
+                      <a class="ai-link" routerLink="calibration">
+                        {{ 'courses.calibration.settingsLink' | t }}
+                      </a>
+                    </li>
+                  }
+                </ul>
 
-                @if (!canActivate()) {
-                  <span class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</span>
-                } @else if (!isDraft()) {
-                  <span class="action-hint">{{ 'courses.settings.notDraft' | t }}</span>
-                }
-              </div>
-            </article>
+                <div class="card-footer-action">
+                  <generic-button
+                    variant="green"
+                    size="sm"
+                    [disabled]="activationDisabled()"
+                    [attr.aria-label]="'courses.settings.activate' | t"
+                    (click)="openConfirmation()"
+                  >
+                    {{ 'courses.settings.activate' | t }}
+                  </generic-button>
 
-            <!-- Tarjeta Inteligencia Artificial -->
-            <article class="side-card ai-card">
-              <div class="card-title">
-                <generic-icon name="star" [size]="20" [label]="'courses.settings.aiTitle' | t" />
-                <h3>{{ 'courses.settings.aiTitle' | t }}</h3>
-              </div>
-              <p class="card-desc">{{ 'courses.settings.aiDesc' | t }}</p>
+                  @if (!canActivate()) {
+                    <span class="action-hint">
+                      {{ 'courses.settings.activateNoPermission' | t }}
+                    </span>
+                  } @else if (!isDraft()) {
+                    <span class="action-hint">{{ 'courses.settings.notDraft' | t }}</span>
+                  }
+                </div>
+              </article>
 
-              <div class="card-footer-action">
-                <generic-switch
-                  [label]="'courses.settings.aiSwitch' | t"
-                  [(checked)]="aiSwitch"
-                  [disabled]="
-                    readOnlyReason() !== '' ||
-                    isSavingAi() ||
-                    (aiBlockedReason() !== '' && !aiSwitch())
-                  "
-                  (checkedChange)="toggleAi($event)"
-                />
+              <!-- Tarjeta Inteligencia Artificial -->
+              <article class="side-card ai-card">
+                <div class="card-title">
+                  <generic-icon name="star" [size]="20" [label]="'courses.settings.aiTitle' | t" />
+                  <h3>{{ 'courses.settings.aiTitle' | t }}</h3>
+                </div>
+                <p class="card-desc">{{ 'courses.settings.aiDesc' | t }}</p>
 
-                @if (aiBlockedReason()) {
-                  <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
-                }
-              </div>
-              <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
-              <a class="ai-link" routerLink="calibration">
-                {{ 'courses.calibration.settingsLink' | t }} →
-              </a>
-            </article>
+                <div class="card-footer-action">
+                  <generic-switch
+                    [label]="'courses.settings.aiSwitch' | t"
+                    [(checked)]="aiSwitch"
+                    [disabled]="
+                      readOnlyReason() !== '' ||
+                      isSavingAi() ||
+                      (aiBlockedReason() !== '' && !aiSwitch())
+                    "
+                    (checkedChange)="toggleAi($event)"
+                  />
 
-            <!-- Tarjeta Archivo -->
-            <app-cohort-archive-card
-              [status]="current.status"
-              [cohortName]="cohortName()"
-              [endDate]="current.endDate"
-              [endsInFuture]="endsInFuture()"
-              [canWrite]="facade.canWrite()"
-              [archiving]="isArchiving()"
-              [(confirmationOpen)]="isArchiveConfirmationOpen"
-              (archive)="archiveCohort()"
-            />
+                  @if (aiBlockedReason()) {
+                    <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
+                  }
+                </div>
+                <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
+                <a class="ai-link" routerLink="calibration">
+                  {{ 'courses.calibration.settingsLink' | t }} →
+                </a>
+              </article>
+
+              <!-- Tarjeta Archivo -->
+              <app-cohort-archive-card
+                [status]="current.status"
+                [cohortName]="cohortName()"
+                [endDate]="current.endDate"
+                [endsInFuture]="endsInFuture()"
+                [canWrite]="facade.canWrite()"
+                [archiving]="isArchiving()"
+                [(confirmationOpen)]="isArchiveConfirmationOpen"
+                (archive)="archiveCohort()"
+              />
+            </div>
           </div>
-        </div>
+        }
       }
 
       <generic-modal
@@ -660,6 +681,14 @@ export class CohortSettingsPageComponent {
 
   readonly cohort = this.facade.cohort;
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
+  readonly activeTab = signal<CohortSettingsTab>('configuration');
+  readonly settingsTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'configuration', label: this.i18n.t('courses.settings.tabs.configuration') },
+      { id: 'parameters', label: this.i18n.t('courses.settings.tabs.parameters') },
+    ];
+  });
 
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
@@ -781,6 +810,12 @@ export class CohortSettingsPageComponent {
         this.parametersConfiguration.set(configuration);
       }
     });
+  }
+
+  setActiveTab(tab: string): void {
+    if (tab === 'configuration' || tab === 'parameters') {
+      this.activeTab.set(tab);
+    }
   }
 
   openConfirmation(): void {

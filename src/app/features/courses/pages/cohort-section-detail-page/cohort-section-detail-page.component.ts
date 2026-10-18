@@ -133,7 +133,7 @@ import {
             </header>
 
             <div
-              class="section-description"
+              class="section-description rich-content"
               [innerHTML]="
                 current.description ||
                 current.settings.content.html ||
@@ -163,7 +163,7 @@ import {
                     >
                       @if (subsection.description) {
                         <div
-                          class="subsection-description"
+                          class="subsection-description rich-content"
                           [innerHTML]="subsection.description"
                         ></div>
                       }
@@ -309,6 +309,59 @@ import {
     .subsection-description {
       color: var(--text-primary);
       line-height: 1.6;
+    }
+
+    .rich-content :where(p, ul, ol, pre, blockquote, table) {
+      margin: 0 0 0.75rem;
+    }
+
+    .rich-content :where(h1, h2, h3, h4, h5, h6) {
+      margin: 0 0 0.5rem;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .rich-content :where(ul, ol) {
+      padding-inline-start: 1.5rem;
+    }
+
+    .rich-content :where(a) {
+      color: var(--tpi-primary);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+
+    .rich-content :where(button) {
+      padding: 0.45rem 0.75rem;
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.375rem;
+    }
+
+    .rich-content :where(pre) {
+      max-width: 100%;
+      overflow-x: auto;
+      padding: 0.75rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.375rem;
+    }
+
+    .rich-content :where(table) {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .rich-content :where(th, td) {
+      padding: 0.5rem;
+      text-align: start;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .rich-content :where(th) {
+      color: var(--text-primary);
+      background: var(--bg-surface);
     }
 
     .locked-message {

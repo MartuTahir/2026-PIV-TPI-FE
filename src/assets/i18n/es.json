@@ -3435,17 +3435,17 @@
       "publishFailedTitle": "No pudimos publicar la oferta",
       "readOnlyTitle": "Solo lectura",
       "parameters": {
-        "title": "Parámetros de la cohorte",
-        "subtitle": "Consultá los valores efectivos recibidos desde Courses y ajustá solo los overrides de esta cohorte.",
+        "title": "Parámetros del curso",
+        "subtitle": "Consultá los valores actuales del curso y sus ajustes personalizados.",
         "revision": "Revisión {{ revision }}",
         "loading": "Cargando parámetros...",
         "errorTitle": "No pudimos cargar los parámetros",
         "retry": "Reintentar",
-        "listLabel": "Parámetros configurables de la cohorte",
+        "listLabel": "Parámetros configurables del curso",
         "default": "Default global",
         "overridden": "Personalizado",
         "edit": "Editar",
-        "editorHint": "El cambio se aplica solo a esta cohorte.",
+        "editorHint": "El cambio se aplica solo a este curso.",
         "currentValue": "Valor efectivo actual",
         "newValue": "Nuevo valor",
         "booleanLabel": "Valor habilitado",
@@ -3460,7 +3460,7 @@
         "errors": {
           "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
           "invalid": "El backend rechazó uno de los valores. Revisá el formato e intentá de nuevo.",
-          "forbidden": "No tenés permisos para modificar los parámetros de esta cohorte.",
+          "forbidden": "No tenés permisos para modificar los parámetros de este curso.",
           "conflict": "La configuración cambió mientras la editabas. Actualizamos los valores; revisá tus cambios y guardá de nuevo.",
           "revisionRequired": "La configuración necesita una lectura actualizada. Recargamos los valores; revisá y reintentá.",
           "unavailable": "Los defaults globales no están disponibles en este momento. Reintentá en unos minutos."
@@ -6605,17 +6605,31 @@
   },
   "courses": {
     "parameters": {
-      "title": "Par\u00e1metros de la cohorte",
-      "subtitle": "Valores efectivos de Courses y overrides de esta cohorte.",
+      "title": "Par\u00e1metros del curso",
+      "subtitle": "Valores actuales del curso y ajustes personalizados.",
       "revision": "Revisi\u00f3n {{ revision }}",
       "loading": "Cargando par\u00e1metros...",
       "errorTitle": "No pudimos cargar los par\u00e1metros",
       "retry": "Reintentar",
       "listLabel": "Par\u00e1metros configurables",
+      "tableLabel": "Tabla de par\u00e1metros del curso",
+      "tableKey": "Clave",
+      "tableParameter": "Par\u00e1metro",
+      "tableValue": "Valor vigente",
+      "tableActions": "Acciones",
+      "actionsFor": "Acciones de {{ key }}",
+      "searchPlaceholder": "Buscar por clave, nombre o descripci\u00f3n",
+      "empty": "Ning\u00fan par\u00e1metro coincide con la b\u00fasqueda.",
+      "editAria": "Editar {{ name }}",
+      "editTitle": "Modificar par\u00e1metro",
+      "saveErrorTitle": "No se pudo guardar el cambio",
+      "nonRetroactiveTitle": "Este cambio no es retroactivo",
+      "nonRetroactiveDescription": "La modificaci\u00f3n entra en vigencia al guardarse y no afecta registros hist\u00f3ricos.",
+      "currentValueVersion": "Valor vigente actual (v{{ version }})",
       "default": "Default global",
       "overridden": "Personalizado",
       "edit": "Editar",
-      "editorHint": "El cambio se aplica solo a esta cohorte.",
+      "editorHint": "El cambio se aplica solo a este curso.",
       "currentValue": "Valor efectivo actual",
       "newValue": "Nuevo valor",
       "booleanLabel": "Valor habilitado",
@@ -6672,7 +6686,7 @@
           "name": "Ajuste por IA",
           "description": "Ajuste de la evaluaci\u00f3n asistida."
         },
-        "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por Courses." },
+        "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por el curso." },
         "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
         "PAR12": {
           "name": "Vidas iniciales y m\u00e1ximo",
@@ -7245,6 +7259,11 @@
     },
     "settings": {
       "title": "Configuración del curso",
+      "tabsAria": "Secciones de configuración de la cohorte",
+      "tabs": {
+        "configuration": "Configuración",
+        "parameters": "Parámetros"
+      },
       "intro": "Personalizá cómo se identifica este curso y cómo se cursa: nombre, descripciones, color, modalidad, fechas de cursada, período de inscripción y cupo de alumnos.",
       "status": {
         "ACTIVE": "Activo",
@@ -11913,8 +11932,8 @@
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
   },
   "coursesParameters": {
-    "title": "Parámetros de la cohorte",
-    "subtitle": "Valores efectivos de Courses y overrides de esta cohorte.",
+    "title": "Parámetros del curso",
+    "subtitle": "Valores actuales del curso y ajustes personalizados.",
     "revision": "Revisión {{ revision }}",
     "loading": "Cargando parámetros...",
     "errorTitle": "No pudimos cargar los parámetros",
@@ -11923,7 +11942,7 @@
     "default": "Default global",
     "overridden": "Personalizado",
     "edit": "Editar",
-    "editorHint": "El cambio se aplica solo a esta cohorte.",
+    "editorHint": "El cambio se aplica solo a este curso.",
     "currentValue": "Valor efectivo actual",
     "newValue": "Nuevo valor",
     "booleanLabel": "Valor habilitado",
@@ -11977,7 +11996,7 @@
         "description": "Margen de variación por calidad."
       },
       "PAR05": { "name": "Ajuste por IA", "description": "Ajuste de la evaluación asistida." },
-      "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por Courses." },
+      "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por el curso." },
       "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
       "PAR12": {
         "name": "Vidas iniciales y máximo",
@@ -12515,6 +12534,5 @@
       "serviceUnavailable": "El servicio no está disponible en este momento. Intente más tarde.",
       "generic": "Ocurrió un error al cargar los intentos de los alumnos."
     }
-  }
   }
 }

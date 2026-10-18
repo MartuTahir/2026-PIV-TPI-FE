@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -11,6 +11,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
+import { CohortParametersConfiguration } from '../../data-access/cohort-parameters.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
@@ -45,6 +46,17 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  getCohortParametersResource = vi.fn(
+    (
+      _cohortId: () => string | null | undefined,
+    ): HttpResourceRef<CohortParametersConfiguration | undefined> =>
+      ({
+        value: signal<CohortParametersConfiguration | undefined>(undefined),
+        isLoading: signal(false),
+        error: signal<unknown>(null),
+        reload: vi.fn<() => void>(),
+      }) as unknown as HttpResourceRef<CohortParametersConfiguration | undefined>,
+  );
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -146,6 +158,26 @@ describe('CohortSettingsPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.activation-card')).toBeTruthy();
     expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
+  });
+
+  it('shows the parameters editor in its own tab next to configuration', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.settings-tabs generic-tabs')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+
+    component.setActiveTab('parameters');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeNull();
+    expect(text()).toContain('Parámetros del curso');
+
+    component.setActiveTab('configuration');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
   });
 
   it('saves the changes and reflects them in the cohort context', () => {

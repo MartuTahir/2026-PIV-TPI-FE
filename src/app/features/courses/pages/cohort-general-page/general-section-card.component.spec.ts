@@ -303,6 +303,26 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-meta')).toBeNull();
   });
 
+  it('renders section HTML content as markup regardless of API format casing', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: {
+          ...SECTION.settings.content,
+          format: 'html' as unknown as 'HTML',
+          html: '<p>Texto destacado</p><ul><li>Primer punto</li></ul>',
+        },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-content p')?.textContent).toBe('Texto destacado');
+    expect(host().querySelector('.section-content ul li')?.textContent).toBe('Primer punto');
+    expect(host().querySelector('.section-content')?.textContent).not.toContain('<p>');
+  });
+
   it('emits the picked entry together with the section it belongs to', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);

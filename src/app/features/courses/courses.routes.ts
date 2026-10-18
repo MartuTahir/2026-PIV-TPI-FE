@@ -239,6 +239,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'settings',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(
             m => m.CohortSettingsPageComponent,

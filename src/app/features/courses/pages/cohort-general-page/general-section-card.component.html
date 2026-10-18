@@ -186,7 +186,7 @@
         >
           <div class="section-body">
             @if (section().settings.content.html) {
-              @if (section().settings.content.format === 'HTML') {
+              @if (section().settings.content.format.toUpperCase() === 'HTML') {
                 <div
                   class="section-content rich-content"
                   [innerHTML]="section().settings.content.html"
