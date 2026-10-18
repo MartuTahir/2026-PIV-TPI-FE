@@ -6185,6 +6185,12 @@
     "importFailed": "The roster could not be submitted."
   },
   "accounting": {
+    "nav": {
+      "label": "Economy sections",
+      "wallet": "Wallet",
+      "market": "Market",
+      "inventory": "Inventory"
+    },
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",

@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import en from '../../../../assets/i18n/en.json';
+import { I18nPort } from '../../i18n';
+import { FakeI18nPort, provideSpanishI18n } from '../../i18n/i18n-testing';
 import { EconomyNavComponent } from './economy-nav.component';
 
 describe('EconomyNavComponent', () => {
@@ -17,7 +20,7 @@ describe('EconomyNavComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EconomyNavComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyNavComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -52,4 +55,35 @@ describe('EconomyNavComponent', () => {
     expect(hrefOf('Inventario')).toBe('/accounting/inventory?course=course-node-api');
     expect(hrefOf('Mercado')).toBe('/marketplace');
   });
+
+  it('names the nav and its sections in the language the student picked', () => {
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Secciones de Economía');
+
+    const english = new FakeI18nPort(flatten(en));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [EconomyNavComponent],
+      providers: [provideRouter([]), { provide: I18nPort, useValue: english }],
+    });
+    fixture = TestBed.createComponent(EconomyNavComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('current', 'wallet');
+    fixture.detectChanges();
+
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Economy sections');
+    expect(links().map(link => link.textContent?.trim())).toEqual([
+      'Wallet',
+      'Market',
+      'Inventory',
+    ]);
+  });
 });
+
+/** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.nav.wallet`. */
+function flatten(node: unknown, prefix = ''): Record<string, string> {
+  if (typeof node !== 'object' || node === null) return { [prefix]: String(node) };
+  return Object.entries(node).reduce<Record<string, string>>(
+    (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
+    {},
+  );
+}

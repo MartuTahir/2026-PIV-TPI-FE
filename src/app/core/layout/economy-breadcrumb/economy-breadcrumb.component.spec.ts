@@ -6,6 +6,7 @@ import type { MockInstance } from 'vitest';
 
 import { GenericBreadcrumb } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { EconomyBreadcrumbComponent } from './economy-breadcrumb.component';
 
 describe('EconomyBreadcrumbComponent', () => {
@@ -19,7 +20,7 @@ describe('EconomyBreadcrumbComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EconomyBreadcrumbComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(EconomyBreadcrumbComponent);
