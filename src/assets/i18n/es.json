@@ -1821,7 +1821,10 @@
       "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
       "retry": "Reintentar",
       "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
-      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias",
+      "title": "Mis insignias",
+      "earnedCount": "Insignias obtenidas ({{ n }})",
+      "pendingCount": "Insignias pendientes ({{ n }})"
     },
     "criteria": {
       "MIN_XP": "XP mínimo acumulado",
@@ -7336,7 +7339,7 @@
       "courseLinksAria": "Enlaces y canales del curso",
       "courseLinksTitle": "Enlaces y canales",
       "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
-      "saveOrderSuccess": "Se actualizó el orden de las unidades."
+      "myBadges": "🏅 Mis insignias"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",

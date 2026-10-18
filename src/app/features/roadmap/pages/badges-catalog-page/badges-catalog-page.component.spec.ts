@@ -54,7 +54,10 @@ describe('BadgesCatalogPageComponent', () => {
     valueCriterion: 100,
   };
 
-  async function setup(initialBadges = [SAMPLE_BADGE]): Promise<void> {
+  async function setup(
+    initialBadges = [SAMPLE_BADGE],
+    role: 'TEACHER' | 'STUDENT' = 'TEACHER',
+  ): Promise<void> {
     badgesDataMock = {
       getCatalog: vi.fn(() => of(initialBadges)),
       create: vi.fn(() => of(SAMPLE_BADGE)),
@@ -62,7 +65,7 @@ describe('BadgesCatalogPageComponent', () => {
     };
 
     const roleServiceMock = {
-      role: signal<'TEACHER' | 'STUDENT'>('TEACHER'),
+      role: signal<'TEACHER' | 'STUDENT'>(role),
     };
 
     storeCourseCohortIdSpy = vi.fn(() => 'fallback-should-not-be-called');
@@ -89,6 +92,30 @@ describe('BadgesCatalogPageComponent', () => {
 
     harness = await RouterTestingHarness.create();
   }
+
+  describe('as a student («Mis insignias»)', () => {
+    it('shows their own badges instead of the catalog, which it never asks for', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const page = harness.routeNativeElement!;
+
+      expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
+      expect(page.querySelector('app-student-badges')).not.toBeNull();
+      expect(page.textContent).toContain('Mis insignias');
+      expect(page.textContent).not.toContain('Pionero');
+    });
+
+    it('the professor still sees the catalog', async () => {
+      await setup([SAMPLE_BADGE], 'TEACHER');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const page = harness.routeNativeElement!;
+
+      expect(page.querySelector('app-student-badges')).toBeNull();
+      expect(page.textContent).toContain('Pionero');
+    });
+  });
 
   it('loads catalog reading course from real route badges/:id on init', async () => {
     await setup();

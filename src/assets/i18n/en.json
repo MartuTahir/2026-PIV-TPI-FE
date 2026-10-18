@@ -1821,7 +1821,10 @@
       "errorDescription": "An error occurred while loading course badges.",
       "retry": "Retry",
       "otherStudentsUnavailable": "Other students' badges are not available yet",
-      "openFromCourse": "Open the ranking from one of your courses to see your badges"
+      "openFromCourse": "Open the ranking from one of your courses to see your badges",
+      "title": "My badges",
+      "earnedCount": "Earned badges ({{ n }})",
+      "pendingCount": "Pending badges ({{ n }})"
     },
     "criteria": {
       "MIN_XP": "Minimum accumulated XP",
@@ -7336,7 +7339,7 @@
       "courseLinksAria": "Course links and channels",
       "courseLinksTitle": "Links & Channels",
       "dragHint": "Drag a unit to change its order in the course.",
-      "saveOrderSuccess": "Unit order updated."
+      "myBadges": "🏅 My badges"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",
