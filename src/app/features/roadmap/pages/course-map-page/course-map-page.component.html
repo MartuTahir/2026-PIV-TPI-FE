@@ -157,7 +157,7 @@
           <generic-button variant="ghost" size="sm" (click)="select('')">✕</generic-button>
         </div>
 
-        <generic-title [level]="3" class="side-title">
+        <generic-title [level]="2" class="side-title">
           {{ emojiFor(s) }} {{ s.label }}
         </generic-title>
         @if (s.kind === 'node' && s.available === false) {
@@ -208,7 +208,7 @@
           }
         </div>
       } @else {
-        <generic-title [level]="3" class="side-heading">
+        <generic-title [level]="2" class="side-heading">
           {{ 'courseMap.mapView' | t }}
         </generic-title>
         <p class="side-text">{{ 'courseMap.mapHint' | t }}</p>

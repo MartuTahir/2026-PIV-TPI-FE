@@ -12,6 +12,11 @@
   </generic-empty-state>
 } @else {
   <div class="hex rm-dark" data-theme="dark">
+    <!-- The page heading: the HUD shows the unit name in its own style, so the h1 is for screen
+         readers; each HUD panel is a level 2 heading below it. -->
+    <div class="visually-hidden">
+      <generic-title [level]="1">{{ title() || ('hexWorld.pageHeading' | t) }}</generic-title>
+    </div>
     <canvas #cv class="hex-canvas"></canvas>
 
     <!-- HUD in three groups: where I am, how I am doing, what I can do. -->
@@ -128,7 +133,7 @@
          challenge to its tower and, on the moon, either one to the character that has it. -->
     @if (contentsOpen()) {
       <aside class="hud-panel hud-panel-contents" [attr.aria-label]="'hexWorld.contents' | t">
-        <generic-title [level]="3" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
+        <generic-title [level]="2" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
         @if (unitContent.isLoading()) {
           <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
         } @else if (unitContent.error()) {
@@ -187,7 +192,7 @@
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
           <p class="hud-icon hud-icon-bounce">🏆</p>
-          <generic-title [level]="3" class="hud-title">
+          <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.completed' | t }}
           </generic-title>
           <p class="hud-text">
@@ -207,7 +212,7 @@
           </a>
         } @else {
           <p class="hud-icon">🔒</p>
-          <generic-title [level]="3" class="hud-title">
+          <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.castleWaits' | t }}
           </generic-title>
           <p class="hud-text">{{ 'hexWorld.castleHint' | t }}</p>
@@ -216,7 +221,7 @@
     } @else if (reading()) {
       <aside class="hud-panel hud-panel-reading" aria-live="polite">
         <p class="hud-icon">{{ emoji(reading()!.type) }}</p>
-        <generic-title [level]="3" class="hud-title">{{ reading()!.title }}</generic-title>
+        <generic-title [level]="2" class="hud-title">{{ reading()!.title }}</generic-title>
         @if (textReading(reading()!)) {
           <div class="hud-reading">
             {{ textReading(reading()!) }}
@@ -244,7 +249,7 @@
         <p class="hud-icon">
           <app-icon-3d [iconKey]="towerIcon(challenge()!.moduleId)" [size]="40" />
         </p>
-        <generic-title [level]="3" class="hud-title">
+        <generic-title [level]="2" class="hud-title">
           {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
         </generic-title>
         @if (isStudentSession()) {
@@ -289,7 +294,7 @@
           <!-- A teacher preview reads nothing: it shows the roadmap data read-only. -->
           @if (!isStudentSession()) {
             @if (annexActivity(); as a) {
-              <generic-title [level]="3" class="hud-title">{{ a.name }}</generic-title>
+              <generic-title [level]="2" class="hud-title">{{ a.name }}</generic-title>
               <p class="hud-text">{{ a.description }}</p>
             }
             <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
@@ -314,7 +319,7 @@
             }
           }
         } @else {
-          <generic-title [level]="3" class="hud-title">{{ annex.title }}</generic-title>
+          <generic-title [level]="2" class="hud-title">{{ annex.title }}</generic-title>
           @if (!isStudentSession()) {
             <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
           } @else if (isVisited(annex.attachmentId)) {
@@ -352,7 +357,7 @@
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
           }
         </p>
-        <generic-title [level]="3" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
         @if (!towerPassed(nearTower()!.moduleId)) {
           @if (!isStudentSession()) {
             <generic-button

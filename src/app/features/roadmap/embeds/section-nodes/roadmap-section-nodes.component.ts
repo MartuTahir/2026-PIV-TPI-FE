@@ -339,8 +339,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     .nodes-heading {
       display: block;
       margin: 0 0 0.6rem;
-      color: var(--tpi-text);
-      font-size: var(--fs-ui);
     }
     .drag-hint {
       margin: -0.35rem 0 0.6rem;
