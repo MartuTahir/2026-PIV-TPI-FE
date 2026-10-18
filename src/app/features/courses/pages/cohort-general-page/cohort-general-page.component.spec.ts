@@ -623,6 +623,32 @@ describe('CohortGeneralPageComponent', () => {
     expect(component.sectionSuccess()).toContain('subsección');
   });
 
+  it('allows creating subsections under subsections up to depth 5 and stops at depth 5', () => {
+    const component = fixture.componentInstance;
+    const root = sectionsService.section;
+    const sub1: SectionResponse = { ...root, id: 'sub-1', parentSectionId: root.id };
+    const sub2: SectionResponse = { ...root, id: 'sub-2', parentSectionId: 'sub-1' };
+    const sub3: SectionResponse = { ...root, id: 'sub-3', parentSectionId: 'sub-2' };
+    const sub4: SectionResponse = { ...root, id: 'sub-4', parentSectionId: 'sub-3' };
+
+    sectionsService.sectionItems.set([root, sub1, sub2, sub3, sub4]);
+    fixture.detectChanges();
+
+    expect(component.getSectionDepth(root)).toBe(1);
+    expect(component.getSectionDepth(sub1)).toBe(2);
+    expect(component.getSectionDepth(sub3)).toBe(4);
+    expect(component.getSectionDepth(sub4)).toBe(5);
+
+    component.openCreateSubsection(sub3);
+    expect(component.isCreateSectionOpen()).toBe(true);
+    expect(component.subsectionParent()).toBe(sub3);
+
+    component.closeCreateSection();
+
+    component.openCreateSubsection(sub4);
+    expect(component.isCreateSectionOpen()).toBe(false);
+  });
+
   it('opens the resources tab for a subsection', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);

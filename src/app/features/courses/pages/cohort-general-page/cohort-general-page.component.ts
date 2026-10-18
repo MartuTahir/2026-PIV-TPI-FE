@@ -672,11 +672,9 @@ export class CohortGeneralPageComponent {
 
     effect(() => {
       const allSections = this.allSections();
-      const rootIds = new Set(
-        allSections.filter(section => !section.parentSectionId).map(section => section.id),
-      );
+      const allSectionIds = new Set(allSections.map(section => section.id));
       const orphanIds = allSections
-        .filter(section => section.parentSectionId && !rootIds.has(section.parentSectionId))
+        .filter(section => section.parentSectionId && !allSectionIds.has(section.parentSectionId))
         .map(section => section.id);
       if (orphanIds.length > 0) {
         this.logger.warn('Course subsections were omitted because their parent was not loaded', {

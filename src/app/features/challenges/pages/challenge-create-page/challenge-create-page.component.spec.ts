@@ -300,6 +300,24 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('nav')).not.toBeNull();
     expect(root.querySelector('[role="tablist"]')).toBeNull();
   });
+
+  it('places contextual help buttons beside the page, basic information, and advanced settings titles and never inside headings', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+
+    const triggers = [
+      ...root.querySelectorAll<HTMLButtonElement>('.title-row app-help-hint button'),
+    ];
+    expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Formulario de creación del desafío',
+      'Ayuda: Información básica',
+      'Ayuda: Configuración avanzada',
+    ]);
+    for (const trigger of triggers) {
+      expect(trigger.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+    }
+  });
   it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
     fillRequired('Programming');
     fixture.detectChanges();

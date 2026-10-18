@@ -1208,6 +1208,7 @@
     "xpValue": "{{ value }}× XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
+    "minutesValue": "{{ count }} min",
     "details": "More information",
     "detailsTab": "Details",
     "sidePanelSection": "Side panel section",
@@ -1799,6 +1800,10 @@
       "width": "{{ percent }}% of the window width"
     },
     "language": "Language",
+    "languages": {
+      "es": "SPANISH",
+      "en": "ENGLISH"
+    },
     "items": {
       "dashboard": "Dashboard",
       "courses": "Courses",
@@ -2251,6 +2256,10 @@
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
       "listLabel": "Active sessions",
+      "device": "Device",
+      "actions": "Actions",
+      "othersTitle": "Other sessions",
+      "othersEmpty": "You have no other open sessions.",
       "current": "Current session",
       "close": "Close",
       "location": "Location",
@@ -2329,6 +2338,7 @@
       }
     },
     "photo": {
+      "add": "Add photo",
       "change": "Change photo",
       "uploading": "Uploading…",
       "remove": "Remove photo",
@@ -2992,7 +3002,9 @@
         "EXPIRED": "Expired"
       },
       "availableUntil": "Available until {{ date }}",
-      "previewTitle": "How students see it",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "previewTitle": "Local item preview",
       "previewSub": "It updates as you fill in the form.",
       "previewEmpty": "Choose an item type to see the card.",
       "rowPrice": "Price",
@@ -3065,16 +3077,14 @@
       "pricingTitle": "Price and availability",
       "pricingSub": "Leave empty whatever you do not want to limit.",
       "priceLabel": "Price in coins",
-      "priceHelp": "Between 1 and 999,999 coins. Enter the value without periods or commas",
+      "priceHelp": "1 to 999,999 coins, without separators.",
       "priceMaxReached": "You reached the maximum of 999,999 coins",
       "pricePending": "Price pending",
       "unitsLabel": "Units for sale",
       "noLimit": "No limit",
       "optional": "Optional",
-      "publicationDaysLabel": "Publication visible for (days)",
-      "noEndDate": "No end date",
       "activeLabel": "Publish it as active",
-      "activeHint": "If you turn it off, it is saved but does not appear in the shop.",
+      "activeHint": "Active: the duration starts when published. Inactive: it starts when activated and pauses while inactive.",
       "publishedUntil": "Published until {{ date }}.",
       "protectedStockTitle": "Minimum stock protected",
       "soldOne": "{{ n }} unit already sold",
@@ -3139,8 +3149,6 @@
         "stockDigitsOnly": "The stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
         "stockMaxDigits": "The stock accepts up to {{ digits }} digits (max {{ max }}).",
         "stockPasteRejected": "Paste rejected: the stock accepts digits only, up to {{ digits }} digits (max {{ max }}).",
-        "publicationInvalid": "The duration must be a whole, positive number of days.",
-        "publicationMax": "The duration can be up to {{ max }} days.",
         "chargesRequired": "The charges are required.",
         "chargesInvalid": "The charges must be a whole number of at least {{ min }}.",
         "whereRequired": "Choose where it applies.",
@@ -3157,7 +3165,72 @@
         "livesInvalid": "The lives must be a positive whole number."
       },
       "perExamAttemptsOne": "By exam ({{ n }} attempt)",
-      "perExamAttemptsMany": "By exam ({{ n }} attempts)"
+      "perExamAttemptsMany": "By exam ({{ n }} attempts)",
+      "duration": {
+        "title": "Publication duration",
+        "days": "Days",
+        "hours": "Hours",
+        "minutes": "Minutes",
+        "keepCompact": "No, keep the balance · {{ balance }} ({{ expiry }})",
+        "restartCompact": "Yes, restart at {{ duration }} (would expire {{ date }})",
+        "restartPausedCompact": "Yes, restart at {{ duration }} (from activation)",
+        "units": "{{ days }} d {{ hours }} h {{ minutes }} min",
+        "cohortEnd": "Cohort ends {{ date }} · {{ remaining }} left",
+        "loading": "Loading the cohort end…",
+        "cohortDateMissingTitle": "The cohort end date is unavailable",
+        "cohortDateMissing": "No cohort end date is available. The offer cannot be saved until this information is restored.",
+        "previewUntilCohort": "No own expiry: available until the cohort ends.",
+        "checkFields": "Correct the days, hours or minutes to continue.",
+        "previewActive": "Own duration: {{ duration }}. If published now it expires on {{ date }} (Buenos Aires time).",
+        "previewInactive": "Own duration: {{ duration }}. The duration starts counting only when you activate it.",
+        "restartQuestion": "Restart the duration when saving?",
+        "fromSave": "Starts when you save; expires on {{ date }} (Buenos Aires time).",
+        "fromActivation": "Starts when you activate it.",
+        "changedTitle": "Duration change",
+        "changedUntilCohort": "The own duration is removed. The current balance ({{ balance }}) is discarded. Available until the cohort ends: {{ date }} (Buenos Aires time).",
+        "changed": "The duration will restart at {{ duration }}. The current balance ({{ balance }}) is discarded. {{ timing }}",
+        "pausedTitle": "Publication paused",
+        "paused": "Paused · balance {{ balance }}. The duration does not count while inactive. Reactivating continues with that balance.",
+        "range": "Accepts values from 0 to {{ max }}.",
+        "emptyValue": "empty",
+        "rejectedValue": "{{ field }}: {{ reason }} The previous value was kept ({{ previous }}).",
+        "overCutoffInsertion": "The duration would exceed the cohort time remaining ({{ remaining }}).",
+        "wholeNumbers": "Enter only non-negative whole numbers. Hours: 0–23; minutes: 0–59.",
+        "overCutoff": "The duration exceeds the time left in the cohort. Review days, hours and minutes; the server confirms the limit when saving.",
+        "reviewTitle": "Review duration",
+        "unavailableTitle": "The cohort is about to end",
+        "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured."
+      },
+      "icon": {
+        "label": "Icon",
+        "changeAria": "Change icon (current: {{ name }})",
+        "modalTitle": "Choose the icon",
+        "modalSub": "Local icon preview; it is not saved or shown in the shop yet.",
+        "variants": {
+          "classic": "Classic",
+          "ruby": "Ruby",
+          "rose": "Rose",
+          "amber": "Amber",
+          "gold": "Gold",
+          "emerald": "Emerald",
+          "turquoise": "Turquoise",
+          "sapphire": "Sapphire",
+          "amethyst": "Amethyst",
+          "frost": "Frost",
+          "obsidian": "Obsidian",
+          "neon": "Neon",
+          "silver": "Silver",
+          "oak": "Oak",
+          "iron": "Iron",
+          "pirate": "Pirate",
+          "ebony": "Ebony and silver",
+          "crystal": "Crystal",
+          "arcane": "Arcane",
+          "dragon": "Dragon",
+          "lava": "Lava",
+          "royal": "Royal"
+        }
+      }
     },
     "errors": {
       "cancel": {
@@ -3294,7 +3367,6 @@
       "publishFallback": "We could not publish the offer.",
       "inCohort": " of {{ name }}",
       "savedUnpublished": "\"{{ name }}\" was saved in the storefront{{ cohort }}, unpublished.",
-      "pauseFailed": "We published \"{{ name }}\", but could not pause it. Pause it from the catalog.",
       "published": "\"{{ name }}\" is now in the storefront{{ cohort }}.",
       "editTitle": "Edit offer",
       "editSubtitle": "Changes show up in the shop of {{ name }} as soon as you save.",
@@ -5476,6 +5548,13 @@
     },
     "page": {
       "title": "Ranking",
+      "course": {
+        "label": "Course"
+      },
+      "group": {
+        "label": "Group",
+        "all": "Whole course"
+      },
       "loading": "Loading the ranking...",
       "error": {
         "forbidden": {
@@ -5837,13 +5916,8 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
     },
     "errors": {
-      "session-expired": {
-        "title": "Your session expired",
-        "description": "Sign in again to see your economy."
-      },
-      "forbidden": {
-        "title": "You cannot see this economy",
-        "description": "This section is only for the students of the course."
+      "general": {
+        "title": "We could not load your economy"
       },
       "no-account": {
         "title": "You have no account in this course yet",
@@ -5861,10 +5935,6 @@
         "title": "Another operation is in progress",
         "description": "Your account is busy with another operation. Try again in a few seconds.",
         "wait": "Your account is busy with another operation. Try again in {{ seconds }} seconds."
-      },
-      "unavailable": {
-        "title": "The service is not available",
-        "description": "We could not reach the server. Try again in a few seconds."
       },
       "client-error": {
         "title": "We could not load your economy",
@@ -6260,6 +6330,7 @@
       "viewCourse": "View course",
       "roadmap": "Adventure Mode",
       "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
+      "rankingAria": "View the {{ name }} ranking",
       "readOnly": "Read only",
       "periodAria": "Course period",
       "period": "Period",
@@ -9022,38 +9093,37 @@
   "arcadeAssets": {
     "scene": {
       "MEADOW": "Meadow",
-      "MEDIEVAL": "Medieval",
       "CYBERPUNK": "Cyberpunk city",
       "CEMETERY": "Cemetery",
       "SNOW": "Snow",
       "LAVA": "Inferno",
       "SPACE": "Space",
-      "WILD_WEST": "Wild West",
       "PIRATE_ISLAND": "Pirate island",
       "JAPAN": "Japan",
-      "ZOMBIE_APOCALYPSE": "Zombie apocalypse",
-      "PYRAMIDS": "Pyramids"
+      "ZOMBIE": "Zombie apocalypse",
+      "DESERT": "Desert"
     },
     "pet": {
+      "DRONE": "Drone",
       "CHICKEN": "Chicken",
-      "FOX": "Fox",
-      "DEMON": "Demon",
-      "FLYING_DEMON": "Flying demon",
+      "ROBOT": "Robot",
+      "ROBOT_V2": "Robot v2",
       "PENGUIN": "Penguin",
-      "SNOWMAN": "Snowman",
-      "YETI": "Yeti",
-      "CACTUS_MAN": "Cactus man",
-      "ALIEN": "Alien",
-      "FLYING_ALIEN": "Flying alien",
+      "FOX": "Fox",
       "BAT": "Bat",
       "GHOST": "Ghost",
-      "NINJA": "Ninja",
-      "ZOMBIE": "Zombie",
-      "MUMMY": "Mummy",
-      "CAT": "Cat",
-      "DRAGON": "Dragon",
+      "DEMON": "Flying demon",
+      "DEMON_WALK": "Demon",
+      "ALIEN": "Alien",
+      "UFO": "UFO",
       "OWL": "Owl",
-      "DRONE": "Drone"
+      "ALPAKING": "Flying alien",
+      "DRAGON": "Dragon",
+      "CACTORO": "Cactus man",
+      "NINJA": "Ninja",
+      "SNOWMAN": "Snowman",
+      "YETI": "Yeti",
+      "ZOMBIE": "Zombie"
     },
     "mechanic": {
       "DOORS": {
@@ -9715,7 +9785,7 @@
     "optional": "Optional"
   },
   "nodeWizard": {
-    "title": "🧩 Node assistant",
+    "title": "Node assistant",
     "subtitle": "Unit, type, detail and review before saving",
     "step": {
       "kind": "1. What to create",
@@ -9728,8 +9798,8 @@
     "kindQuestion": "What do you want to create?",
     "kindLabel": "Create",
     "kind": {
-      "node": "🧩 A node",
-      "section": "🗂️ A unit"
+      "node": "A node",
+      "section": "A unit"
     },
     "kindDesc": {
       "node": "A content or challenge inside a unit.",
@@ -9749,14 +9819,14 @@
     "sectionRulesHint": "Units the student must complete before starting this one.",
     "sectionBiome": "Biome",
     "sectionXp": "Unit XP",
-    "createSection": "✓ Create unit",
+    "createSection": "Create unit",
     "back": "← Back",
     "type": {
-      "theory": "📄 Reading",
-      "theoretical-challenge": "✏️ Theoretical challenge",
-      "practical-challenge": "🧪 Practical challenge",
-      "boss": "👹 Boss",
-      "milestone": "🏁 Milestone"
+      "theory": "Reading",
+      "theoretical-challenge": "Theoretical challenge",
+      "practical-challenge": "Practical challenge",
+      "boss": "Boss",
+      "milestone": "Milestone"
     },
     "typeDesc": {
       "theory": "Reading material with an external link, with no assessment or XP.",
@@ -9812,7 +9882,7 @@
     "missingTitle": "Something is missing",
     "missingBody": "Go back to the detail: the name (3 to 80) and the challenge are required.",
     "backDetail": "← Detail",
-    "create": "✓ Create node",
+    "create": "Create node",
     "position": "Position in the unit",
     "positionStart": "At the start",
     "positionAfter": "After “{{ name }}”",
@@ -9826,16 +9896,16 @@
     "zoomOut": "Zoom out",
     "reset": "Reset",
     "unavailable": "Not available",
-    "nodesCount": "🎯 {{ n }} nodes",
-    "visitedCount": "⭐ {{ n }} visited",
-    "edit": "✏️ Edit",
-    "delete": "🗑 Delete",
+    "nodesCount": "{{ n }} nodes",
+    "visitedCount": "{{ n }} visited",
+    "edit": "Edit",
+    "delete": "Delete",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",
     "newNodeHere": "+ Node in this unit",
     "expandBranch": "Expand branch",
     "collapseBranch": "Collapse branch",
-    "mapView": "🗺 Map view",
+    "mapView": "Map view",
     "mapHint": "Select any node to see its properties and manage it in real time.",
     "summary": "{{ nodes }} nodes · {{ edges }} branches",
     "notFound": "Subject not found",
@@ -9896,9 +9966,9 @@
   "courseEditor": {
     "backToCourse": "← Back to the subject",
     "newCourse": "New course",
-    "unitsBadge": "🌍 {{ n }} units",
-    "nodesBadge": "🎯 {{ n }} nodes",
-    "prereqBadge": "🔗 {{ n }} prerequisites",
+    "unitsBadge": "{{ n }} units",
+    "nodesBadge": "{{ n }} nodes",
+    "prereqBadge": "{{ n }} prerequisites",
     "syncing": "Updating the units from Subjects…",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
@@ -9922,7 +9992,7 @@
     "moveUp": "Move node up",
     "moveDown": "Move node down",
     "edit": "Edit",
-    "rules": "🔗 Rules",
+    "rules": "Rules",
     "noNodes": "There are no nodes in this unit yet.",
     "wizard": "Assistant",
     "noMaterial": "No material",
@@ -9945,7 +10015,7 @@
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
-    "unitRules": "🔒 Unit rules",
+    "unitRules": "Unit rules",
     "unitRulesAria": "Rules of the unit {{ name }}",
     "dragHint": "Drag a node to change its order in the unit."
   },
@@ -10063,7 +10133,7 @@
     "modeAll": "All the ticked ones",
     "modeAny": "Any of the ticked ones",
     "cancel": "Cancel",
-    "save": "✓ Save rules",
+    "save": "Save rules",
     "step": {
       "prerequisites": "1. Prerequisites",
       "mode": "2. Mode",
@@ -10096,7 +10166,7 @@
       "or": "or"
     },
     "node": {
-      "titleFor": "🔗 Rules of «{{ name }}»",
+      "titleFor": "Rules of «{{ name }}»",
       "subtitle": "Which nodes of this unit the student has to complete before entering this one.",
       "question": "Which nodes of the unit have to be completed before?",
       "firstTitle": "It is the first node of its unit",
@@ -10109,7 +10179,7 @@
       "requiresTree": "Requires: {{ rule }}"
     },
     "unit": {
-      "titleFor": "🔒 Rules of the unit «{{ name }}»",
+      "titleFor": "Rules of the unit «{{ name }}»",
       "subtitle": "Which units the student has to complete (all their mandatory nodes) before entering this one.",
       "question": "Which units have to be completed before?",
       "firstTitle": "It is the first unit",
@@ -10162,7 +10232,7 @@
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
-    "heading": "🎮 Roadmap — course builder",
+    "heading": "Roadmap — course builder",
     "lead": "Pick a subject to edit its nodes and their order.",
     "loading": "Loading subjects...",
     "errorTitle": "The subjects could not be loaded",
@@ -10172,8 +10242,8 @@
     "unitMany": "{{ n }} units",
     "nodeOne": "{{ n }} node",
     "nodeMany": "{{ n }} nodes",
-    "edit": "🧩 Edit roadmap",
-    "badges": "🏅 Badges",
+    "edit": "Edit roadmap",
+    "badges": "Badges",
     "emptyTitle": "You have no subjects yet",
     "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
@@ -10994,6 +11064,52 @@
     "errors": {
       "move": "We could not process your move. Please try again.",
       "reset": "We could not restart the level. Please try again."
+    }
+  },
+  "challenges": {
+    "help": {
+      "catalog": {
+        "title": "Challenge catalog",
+        "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
+        "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
+        "step3": "From each row's actions you can edit it, check its version history, view attempts by cohort, or share it in the shared catalog depending on its type and status."
+      },
+      "challengeForm": {
+        "title": "Challenge creation form",
+        "step1": "This form defines the general rules, dates, and grading parameters of a theoretical or practical challenge.",
+        "step2": "When created it is saved as a draft, and if you later edit an existing challenge, each confirmed change creates a new version.",
+        "step3": "When a challenge is archived or opened in view mode, the form remains read-only."
+      },
+      "basicInformation": {
+        "title": "Basic information",
+        "step1": "Basic information groups the required fields to identify the challenge and set its main passing conditions.",
+        "step2": "The challenge type is chosen upon creation and cannot be changed once saved or when fixed by a course.",
+        "step3": "Here you also set the window between the optional opening date and the required deadline, and whether it is mandatory to pass the course."
+      },
+      "advancedSettings": {
+        "title": "Advanced settings",
+        "step1": "Advanced settings let you customize the time per attempt, grading, rewards, item usage, AI assistance, and results visibility.",
+        "step2": "All of these sections are optional: as long as you do not change them, the challenge uses the platform's standard values.",
+        "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard."
+      },
+      "myAttempts": {
+        "title": "My attempts",
+        "step1": "My attempts is the history of the attempts you started in the theoretical and practical challenges of your courses.",
+        "step2": "Each attempt shows its status as well as both the original score and the effective score, which is the score that counts after penalties apply.",
+        "step3": "You can continue any theoretical or practical challenge that is still open and, on completed theoretical ones, review your answers."
+      },
+      "marketplace": {
+        "title": "Shared catalog",
+        "step1": "The shared catalog gathers the challenges that other professors published for reuse on the platform, identifying their type and difficulty.",
+        "step2": "Each publication shows the version frozen when it was shared and lets you preview its settings and content as applicable.",
+        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original."
+      },
+      "marketplacePreviewQuestions": {
+        "title": "Questions",
+        "step1": "These are the student-visible questions in the shared version of the challenge, with their type, points, and options.",
+        "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
+        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished."
+      }
     }
   },
   "autoGrading": {

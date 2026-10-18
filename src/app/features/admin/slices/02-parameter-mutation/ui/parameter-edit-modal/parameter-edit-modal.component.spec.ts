@@ -206,7 +206,7 @@ describe('ParameterEditModalComponent', () => {
 
   it('emits the chosen option of PAR-15 as plain text', () => {
     openParameter({ key: 'PAR-15', value: 'mensual', version: 1 });
-    const select = host.querySelector<HTMLSelectElement>('#par15-select');
+    const select = host.querySelector<HTMLSelectElement>('generic-select select');
     if (!select) throw new Error('PAR-15 select not rendered');
     select.value = 'anual';
     select.dispatchEvent(new Event('change'));

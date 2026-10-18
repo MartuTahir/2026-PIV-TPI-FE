@@ -13,8 +13,8 @@ import {
   ApiError,
   ErrorTypeSlug,
   ProblemDetails,
-  errorMessageKey,
   problemTypeSlug,
+  translatedAgreedMessage,
 } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from '../auth/auth.service';
@@ -107,16 +107,6 @@ function isProblemDetails(value: unknown): value is ProblemDetails {
 }
 
 /**
- * Agreed user-facing message in the active language. Falls back to the message
- * `ApiError` already carries (the Spanish map or the backend detail) when the
- * slug has no dictionary entry.
- */
-function localizedMessage(i18n: I18nPort, apiError: ApiError): string {
-  const key = apiError.slug ? errorMessageKey(apiError.slug) : null;
-  return key && i18n.has(key) ? i18n.t(key) : apiError.message;
-}
-
-/**
  * Branches on the ProblemDetails `type`, never on the HTTP status alone —
  * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
  * means one of three independent gates (account/password/onboarding).
@@ -125,7 +115,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
   const toast = inject(ToastService);
-  const i18n = inject(I18nPort);
+  // Optional: without the i18n layer the agreed messages stay in Spanish.
+  const i18n = inject(I18nPort, { optional: true });
 
   const handleHttpError = (
     error: unknown,
@@ -136,7 +127,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
     const problem = error.error;
     const slug = problemTypeSlug(problem);
-    const apiError = new ApiError(problem, slug);
+    const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
 
     switch (slug) {
       case 'session-closed':
@@ -183,7 +174,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       case 'service-unavailable': {
         if (currentReq.context.get(RETRIED_503)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
-            toast.error(localizedMessage(i18n, apiError));
+            toast.error(apiError.message);
           }
           return throwError(() => apiError);
         }
@@ -202,7 +193,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       default:
         if (!(slug && INLINE_HANDLED.has(slug)) && !currentReq.context.get(SKIP_ERROR_TOAST)) {
-          toast.error(localizedMessage(i18n, apiError));
+          toast.error(apiError.message);
         }
         return throwError(() => apiError);
     }

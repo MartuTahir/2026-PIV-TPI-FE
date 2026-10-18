@@ -559,7 +559,7 @@ describe('AccountingPageComponent', () => {
         accounting: { error: true, failure: apiError(403, 'ACCESS_FORBIDDEN') },
       });
 
-      expect(host.textContent).toContain('solo para los alumnos del curso');
+      expect(host.textContent).toContain('No tenés permisos para realizar esta acción.');
       expect(button(host, 'Reintentar')).toBeUndefined();
     });
 

@@ -902,6 +902,10 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
     }
     this.scene = null;
     this.camera = null;
+
+    // The saves are debounced: send the last one now so the world, which reads the backend on every
+    // entry, does not show the previous avatar.
+    this.avatarModular.flush();
   }
 
   @HostListener('document:keydown.escape')

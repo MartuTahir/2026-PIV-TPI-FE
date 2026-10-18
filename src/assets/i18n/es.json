@@ -1208,6 +1208,7 @@
     "xpValue": "{{ value }}× XP",
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
+    "minutesValue": "{{ count }} min",
     "details": "Más información",
     "detailsTab": "Detalles",
     "sidePanelSection": "Sección del panel",
@@ -1799,6 +1800,10 @@
       "width": "{{ percent }} % del ancho de la ventana"
     },
     "language": "Idioma",
+    "languages": {
+      "es": "ESPAÑOL",
+      "en": "INGLÉS"
+    },
     "items": {
       "dashboard": "Inicio",
       "courses": "Cursos",
@@ -2251,6 +2256,10 @@
       "emptyTitle": "No hay sesiones activas",
       "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
       "listLabel": "Sesiones activas",
+      "device": "Dispositivo",
+      "actions": "Acciones",
+      "othersTitle": "Otras sesiones",
+      "othersEmpty": "No tenés otras sesiones abiertas.",
       "current": "Sesión actual",
       "close": "Cerrar",
       "location": "Ubicación",
@@ -2329,6 +2338,7 @@
       }
     },
     "photo": {
+      "add": "Agregar foto",
       "change": "Cambiar foto",
       "uploading": "Subiendo…",
       "remove": "Quitar foto",
@@ -2992,7 +3002,9 @@
         "EXPIRED": "Vencida"
       },
       "availableUntil": "Disponible hasta {{ date }}",
-      "previewTitle": "Así la ve el alumno",
+      "showMore": "Mostrar más",
+      "showLess": "Mostrar menos",
+      "previewTitle": "Vista previa local del ítem",
       "previewSub": "Se actualiza mientras completás el formulario.",
       "previewEmpty": "Elegí un tipo de ítem para ver la tarjeta.",
       "rowPrice": "Precio",
@@ -3065,16 +3077,14 @@
       "pricingTitle": "Precio y disponibilidad",
       "pricingSub": "Dejá vacío lo que no quieras limitar.",
       "priceLabel": "Precio en monedas",
-      "priceHelp": "Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas",
+      "priceHelp": "1 a 999.999 monedas, sin puntos ni comas.",
       "priceMaxReached": "Llegaste al máximo de 999.999 monedas",
       "pricePending": "Precio pendiente",
       "unitsLabel": "Unidades a la venta",
       "noLimit": "Sin límite",
       "optional": "Opcional",
-      "publicationDaysLabel": "Publicación visible por (días)",
-      "noEndDate": "Sin fecha de fin",
       "activeLabel": "Publicarla activa",
-      "activeHint": "Si la apagás, queda guardada pero no aparece en la tienda.",
+      "activeHint": "Activa: el plazo empieza al publicar. Inactiva: empieza a correr cuando la actives y se pausa mientras esté inactiva.",
       "publishedUntil": "Publicada hasta el {{ date }}.",
       "protectedStockTitle": "Stock mínimo protegido",
       "soldOne": "{{ n }} unidad ya vendida",
@@ -3139,8 +3149,6 @@
         "stockDigitsOnly": "El stock admite solo dígitos, hasta {{ digits }} cifras (máximo {{ max }}).",
         "stockMaxDigits": "El stock admite hasta {{ digits }} cifras (máximo {{ max }}).",
         "stockPasteRejected": "Se rechazó el pegado: el stock admite solo dígitos, hasta {{ digits }} cifras (máximo {{ max }}).",
-        "publicationInvalid": "La duración tiene que ser una cantidad entera y positiva de días.",
-        "publicationMax": "La duración puede ser de hasta {{ max }} días.",
         "chargesRequired": "Las cargas son obligatorias.",
         "chargesInvalid": "Las cargas tienen que ser un número entero de al menos {{ min }}.",
         "whereRequired": "Elegí dónde aplica.",
@@ -3157,7 +3165,72 @@
         "livesInvalid": "Las vidas tienen que ser un número entero positivo."
       },
       "perExamAttemptsOne": "Por examen ({{ n }} intento)",
-      "perExamAttemptsMany": "Por examen ({{ n }} intentos)"
+      "perExamAttemptsMany": "Por examen ({{ n }} intentos)",
+      "duration": {
+        "title": "Duración de la publicación",
+        "days": "Días",
+        "hours": "Horas",
+        "minutes": "Minutos",
+        "keepCompact": "No, conservar el saldo · {{ balance }} ({{ expiry }})",
+        "restartCompact": "Sí, reiniciar a {{ duration }} (vencería {{ date }})",
+        "restartPausedCompact": "Sí, reiniciar a {{ duration }} (desde que la actives)",
+        "units": "{{ days }} d {{ hours }} h {{ minutes }} min",
+        "cohortEnd": "Cohorte termina {{ date }} · quedan {{ remaining }}",
+        "loading": "Cargando el fin de la cohorte…",
+        "cohortDateMissingTitle": "No se pudo determinar el fin de la cohorte",
+        "cohortDateMissing": "No hay una fecha de fin de cohorte disponible. No se puede guardar la publicación hasta recuperar ese dato.",
+        "previewUntilCohort": "Sin vencimiento propio: disponible hasta el fin de la cohorte.",
+        "checkFields": "Corregí los días, las horas o los minutos para continuar.",
+        "previewActive": "Plazo propio: {{ duration }}. Si la publicás ahora vence el {{ date }} (hora de Buenos Aires).",
+        "previewInactive": "Plazo propio: {{ duration }}. El plazo empieza a correr solo cuando la actives.",
+        "restartQuestion": "¿Reiniciar el plazo al guardar?",
+        "fromSave": "Corre desde que guardes; vence el {{ date }} (hora de Buenos Aires).",
+        "fromActivation": "Correrá desde que la actives.",
+        "changedTitle": "Cambio de plazo",
+        "changedUntilCohort": "Se elimina el plazo propio. Se descarta el saldo actual ({{ balance }}). Disponible hasta el fin de la cohorte: {{ date }} (hora de Buenos Aires).",
+        "changed": "El plazo se reiniciará con {{ duration }}. Se descarta el saldo actual ({{ balance }}). {{ timing }}",
+        "pausedTitle": "Publicación pausada",
+        "paused": "Pausada · saldo {{ balance }}. El plazo no corre mientras esté inactiva. Al reactivarla continúa con ese saldo.",
+        "range": "Admite de 0 a {{ max }}.",
+        "emptyValue": "vacío",
+        "rejectedValue": "{{ field }}: {{ reason }} Se mantuvo el valor anterior ({{ previous }}).",
+        "overCutoffInsertion": "El plazo superaría el tiempo restante de la cohorte ({{ remaining }}).",
+        "wholeNumbers": "Ingresá solo números enteros no negativos. Horas: 0–23; minutos: 0–59.",
+        "overCutoff": "El plazo supera el tiempo restante de la cohorte. Revisá los días, las horas y los minutos; el servidor confirma el límite al guardar.",
+        "reviewTitle": "Revisá la duración",
+        "unavailableTitle": "La cohorte está por finalizar",
+        "unavailable": "Queda menos de un minuto de cohorte. Ya no se puede configurar una publicación."
+      },
+      "icon": {
+        "label": "Ícono",
+        "changeAria": "Cambiar ícono (actual: {{ name }})",
+        "modalTitle": "Elegí el ícono",
+        "modalSub": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "variants": {
+          "classic": "Clásico",
+          "ruby": "Rubí",
+          "rose": "Rosa",
+          "amber": "Ámbar",
+          "gold": "Oro",
+          "emerald": "Esmeralda",
+          "turquoise": "Turquesa",
+          "sapphire": "Zafiro",
+          "amethyst": "Amatista",
+          "frost": "Escarcha",
+          "obsidian": "Obsidiana",
+          "neon": "Neón",
+          "silver": "Plata",
+          "oak": "Roble",
+          "iron": "Hierro",
+          "pirate": "Pirata",
+          "ebony": "Ébano y plata",
+          "crystal": "Cristal",
+          "arcane": "Arcano",
+          "dragon": "Dragón",
+          "lava": "Lava",
+          "royal": "Real"
+        }
+      }
     },
     "errors": {
       "cancel": {
@@ -3294,7 +3367,6 @@
       "publishFallback": "No pudimos publicar la oferta.",
       "inCohort": " de {{ name }}",
       "savedUnpublished": "\"{{ name }}\" quedó guardada en la vitrina{{ cohort }}, sin publicar.",
-      "pauseFailed": "Publicamos \"{{ name }}\", pero no pudimos pausarla. Pausala desde el catálogo.",
       "published": "\"{{ name }}\" ya está en la vitrina{{ cohort }}.",
       "editTitle": "Editar oferta",
       "editSubtitle": "Los cambios se ven en la tienda de {{ name }} apenas guardás.",
@@ -5476,6 +5548,13 @@
     },
     "page": {
       "title": "Ranking",
+      "course": {
+        "label": "Curso"
+      },
+      "group": {
+        "label": "Comisión",
+        "all": "Todo el curso"
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {
@@ -5837,13 +5916,8 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
     },
     "errors": {
-      "session-expired": {
-        "title": "Tu sesión venció",
-        "description": "Volvé a iniciar sesión para ver tu economía."
-      },
-      "forbidden": {
-        "title": "No podés ver esta economía",
-        "description": "Esta sección es solo para los alumnos del curso."
+      "general": {
+        "title": "No pudimos cargar tu economía"
       },
       "no-account": {
         "title": "Todavía no tenés cuenta en este curso",
@@ -5861,10 +5935,6 @@
         "title": "Hay otra operación en curso",
         "description": "Tu cuenta está ocupada con otra operación. Probá de nuevo en unos segundos.",
         "wait": "Tu cuenta está ocupada con otra operación. Probá de nuevo en {{ seconds }} segundos."
-      },
-      "unavailable": {
-        "title": "El servicio no está disponible",
-        "description": "No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos."
       },
       "client-error": {
         "title": "No pudimos cargar tu economía",
@@ -6260,6 +6330,7 @@
       "viewCourse": "Ver curso",
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
+      "rankingAria": "Ver el ranking de {{ name }}",
       "readOnly": "Solo lectura",
       "periodAria": "Período de cursada",
       "period": "Período",
@@ -9022,38 +9093,37 @@
   "arcadeAssets": {
     "scene": {
       "MEADOW": "Pradera",
-      "MEDIEVAL": "Medieval",
       "CYBERPUNK": "Ciudad cyberpunk",
       "CEMETERY": "Cementerio",
       "SNOW": "Nieve",
       "LAVA": "Infierno",
       "SPACE": "Espacio",
-      "WILD_WEST": "Lejano Oeste",
       "PIRATE_ISLAND": "Isla pirata",
       "JAPAN": "Japón",
-      "ZOMBIE_APOCALYPSE": "Apocalipsis zombie",
-      "PYRAMIDS": "Pirámides"
+      "ZOMBIE": "Apocalipsis zombie",
+      "DESERT": "Desierto"
     },
     "pet": {
+      "DRONE": "Dron",
       "CHICKEN": "Gallina",
-      "FOX": "Zorro",
-      "DEMON": "Demonio",
-      "FLYING_DEMON": "Demonio volador",
+      "ROBOT": "Robot",
+      "ROBOT_V2": "Robot v2",
       "PENGUIN": "Pingüino",
-      "SNOWMAN": "Hombre de nieve",
-      "YETI": "Yeti",
-      "CACTUS_MAN": "Hombre cactus",
-      "ALIEN": "Alien",
-      "FLYING_ALIEN": "Alien volador",
+      "FOX": "Zorro",
       "BAT": "Murciélago",
       "GHOST": "Fantasma",
-      "NINJA": "Ninja",
-      "ZOMBIE": "Zombie",
-      "MUMMY": "Momia",
-      "CAT": "Gato",
-      "DRAGON": "Dragón",
+      "DEMON": "Demonio volador",
+      "DEMON_WALK": "Demonio",
+      "ALIEN": "Alien",
+      "UFO": "OVNI",
       "OWL": "Búho",
-      "DRONE": "Dron"
+      "ALPAKING": "Alien volador",
+      "DRAGON": "Dragón",
+      "CACTORO": "Hombre cactus",
+      "NINJA": "Ninja",
+      "SNOWMAN": "Hombre de nieve",
+      "YETI": "Yeti",
+      "ZOMBIE": "Zombie"
     },
     "mechanic": {
       "DOORS": {
@@ -9715,7 +9785,7 @@
     "optional": "Opcional"
   },
   "nodeWizard": {
-    "title": "🧩 Asistente de nodo",
+    "title": "Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
       "kind": "1. Qué crear",
@@ -9728,8 +9798,8 @@
     "kindQuestion": "¿Qué querés crear?",
     "kindLabel": "Crear",
     "kind": {
-      "node": "🧩 Un nodo",
-      "section": "🗂️ Una unidad"
+      "node": "Un nodo",
+      "section": "Una unidad"
     },
     "kindDesc": {
       "node": "Un contenido o desafío dentro de una unidad.",
@@ -9749,14 +9819,14 @@
     "sectionRulesHint": "Unidades que el alumno debe completar antes de empezar esta.",
     "sectionBiome": "Bioma",
     "sectionXp": "XP de la unidad",
-    "createSection": "✓ Crear unidad",
+    "createSection": "Crear unidad",
     "back": "← Volver",
     "type": {
-      "theory": "📄 Lectura",
-      "theoretical-challenge": "✏️ Desafío teórico",
-      "practical-challenge": "🧪 Desafío práctico",
-      "boss": "👹 Jefe",
-      "milestone": "🏁 Hito"
+      "theory": "Lectura",
+      "theoretical-challenge": "Desafío teórico",
+      "practical-challenge": "Desafío práctico",
+      "boss": "Jefe",
+      "milestone": "Hito"
     },
     "typeDesc": {
       "theory": "Material de lectura con enlace externo, sin evaluación ni XP.",
@@ -9812,7 +9882,7 @@
     "missingTitle": "Falta algo",
     "missingBody": "Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.",
     "backDetail": "← Detalle",
-    "create": "✓ Crear nodo",
+    "create": "Crear nodo",
     "position": "Ubicación en la unidad",
     "positionStart": "Al inicio",
     "positionAfter": "Después de «{{ name }}»",
@@ -9826,16 +9896,16 @@
     "zoomOut": "Alejar",
     "reset": "Restablecer",
     "unavailable": "No disponible",
-    "nodesCount": "🎯 {{ n }} nodos",
-    "visitedCount": "⭐ {{ n }} visitados",
-    "edit": "✏️ Editar",
-    "delete": "🗑 Borrar",
+    "nodesCount": "{{ n }} nodos",
+    "visitedCount": "{{ n }} visitados",
+    "edit": "Editar",
+    "delete": "Borrar",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
     "newNodeHere": "+ Nodo en esta unidad",
     "expandBranch": "Expandir rama",
     "collapseBranch": "Colapsar rama",
-    "mapView": "🗺 Vista de Mapa",
+    "mapView": "Vista de Mapa",
     "mapHint": "Selecciona cualquier nodo para ver sus propiedades y gestionarlo en tiempo real.",
     "summary": "{{ nodes }} nodos · {{ edges }} ramas",
     "notFound": "Asignatura no encontrada",
@@ -9896,9 +9966,9 @@
   "courseEditor": {
     "backToCourse": "← Volver a la materia",
     "newCourse": "Curso nuevo",
-    "unitsBadge": "🌍 {{ n }} unidades",
-    "nodesBadge": "🎯 {{ n }} nodos",
-    "prereqBadge": "🔗 {{ n }} prerrequisitos",
+    "unitsBadge": "{{ n }} unidades",
+    "nodesBadge": "{{ n }} nodos",
+    "prereqBadge": "{{ n }} prerrequisitos",
     "syncing": "Actualizando las unidades desde Materias…",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
@@ -9922,7 +9992,7 @@
     "moveUp": "Subir nodo",
     "moveDown": "Bajar nodo",
     "edit": "Editar",
-    "rules": "🔗 Reglas",
+    "rules": "Reglas",
     "noNodes": "Todavía no hay nodos en esta unidad.",
     "wizard": "Asistente",
     "noMaterial": "Sin material",
@@ -9945,7 +10015,7 @@
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
-    "unitRules": "🔒 Reglas de la unidad",
+    "unitRules": "Reglas de la unidad",
     "unitRulesAria": "Reglas de la unidad {{ name }}",
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
   },
@@ -10063,7 +10133,7 @@
     "modeAll": "Todos los marcados",
     "modeAny": "Cualquiera de los marcados",
     "cancel": "Cancelar",
-    "save": "✓ Guardar reglas",
+    "save": "Guardar reglas",
     "step": {
       "prerequisites": "1. Prerrequisitos",
       "mode": "2. Modo",
@@ -10096,7 +10166,7 @@
       "or": "o"
     },
     "node": {
-      "titleFor": "🔗 Reglas de «{{ name }}»",
+      "titleFor": "Reglas de «{{ name }}»",
       "subtitle": "Qué nodos de esta unidad tiene que completar el alumno antes de entrar a este.",
       "question": "¿Qué nodos de la unidad tiene que completar antes?",
       "firstTitle": "Es el primer nodo de la unidad",
@@ -10109,7 +10179,7 @@
       "requiresTree": "Requiere: {{ rule }}"
     },
     "unit": {
-      "titleFor": "🔒 Reglas de la unidad «{{ name }}»",
+      "titleFor": "Reglas de la unidad «{{ name }}»",
       "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
       "question": "¿Qué unidades tiene que completar antes?",
       "firstTitle": "Es la primera unidad",
@@ -10162,7 +10232,7 @@
   },
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
-    "heading": "🎮 Roadmap — constructor de cursos",
+    "heading": "Roadmap — constructor de cursos",
     "lead": "Elegí una asignatura para editar sus nodos y su orden.",
     "loading": "Cargando asignaturas...",
     "errorTitle": "No se pudieron cargar las asignaturas",
@@ -10172,8 +10242,8 @@
     "unitMany": "{{ n }} unidades",
     "nodeOne": "{{ n }} nodo",
     "nodeMany": "{{ n }} nodos",
-    "edit": "🧩 Editar roadmap",
-    "badges": "🏅 Insignias",
+    "edit": "Editar roadmap",
+    "badges": "Insignias",
     "emptyTitle": "Aún no tenés asignaturas",
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
@@ -10994,6 +11064,52 @@
     "errors": {
       "move": "No pudimos procesar tu movimiento. Probá de nuevo.",
       "reset": "No pudimos reiniciar el nivel. Probá de nuevo."
+    }
+  },
+  "challenges": {
+    "help": {
+      "catalog": {
+        "title": "Catálogo de desafíos",
+        "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
+        "step2": "Un desafío empieza como borrador, necesita tener su contenido confirmado para publicarse y, si se elimina tras publicarse, pasa a archivado.",
+        "step3": "Desde las acciones de cada fila podés editarlo, consultar su historial de versiones, ver los intentos por cohorte o compartirlo en el catálogo compartido según su tipo y estado."
+      },
+      "challengeForm": {
+        "title": "Formulario de creación del desafío",
+        "step1": "Este formulario define las reglas generales, las fechas y los parámetros de evaluación de un desafío teórico o práctico.",
+        "step2": "Al crearlo se guarda como borrador y, si luego editás un desafío existente, cada cambio confirmado genera una nueva versión.",
+        "step3": "Cuando un desafío está archivado o se abre en modo consulta, el formulario queda en solo lectura."
+      },
+      "basicInformation": {
+        "title": "Información básica",
+        "step1": "La información básica agrupa los datos obligatorios para identificar el desafío y fijar sus condiciones principales de aprobación.",
+        "step2": "El tipo de desafío se elige al crearlo y no puede cambiarse una vez guardado o cuando viene fijado desde un curso.",
+        "step3": "También definís acá la ventana entre la fecha de apertura opcional y la fecha límite obligatoria, y si es obligatorio para aprobar el curso."
+      },
+      "advancedSettings": {
+        "title": "Configuración avanzada",
+        "step1": "La configuración avanzada permite personalizar el tiempo por intento, la calificación, las recompensas, el uso de ítems, la asistencia de IA y la visibilidad de resultados.",
+        "step2": "Todos estos bloques son opcionales: mientras no los modifiques, el desafío aplica los valores estándar de la plataforma.",
+        "step3": "Podés restablecer cualquier bloque a sus valores estándar de forma individual o desactivar el modo avanzado para volver todo al estándar."
+      },
+      "myAttempts": {
+        "title": "Mis intentos",
+        "step1": "Mis intentos es el historial de las resoluciones que iniciaste en los desafíos teóricos y prácticos de tus cursos.",
+        "step2": "Cada intento muestra su estado y tanto la nota original como la nota efectiva, que es el puntaje que cuenta después de aplicar penalizaciones.",
+        "step3": "Podés continuar cualquier desafío teórico o práctico que siga abierto y, en los teóricos finalizados, revisar tus respuestas."
+      },
+      "marketplace": {
+        "title": "Catálogo compartido",
+        "step1": "El catálogo compartido reúne los desafíos que otros profesores publicaron para reutilizar en la plataforma, identificando su tipo y dificultad.",
+        "step2": "Cada publicación muestra la versión congelada al momento de compartirse y permite abrir su vista previa de configuración y contenido según corresponda.",
+        "step3": "Al copiar un desafío se crea un borrador independiente en tu propio catálogo para que lo edites sin afectar el original."
+      },
+      "marketplacePreviewQuestions": {
+        "title": "Preguntas",
+        "step1": "Son las preguntas visibles para el alumno en la versión compartida del desafío, con su tipo, puntaje y opciones.",
+        "step2": "La vista previa muestra solo el enunciado y las opciones de respuesta, sin exponer las respuestas correctas.",
+        "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío."
+      }
     }
   },
   "autoGrading": {
