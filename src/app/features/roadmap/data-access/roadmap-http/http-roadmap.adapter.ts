@@ -84,12 +84,14 @@ const COURSES_API_PREFIX = '/course';
 export class RoadmapApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly traceId?: string;
 
-  constructor(operation: string, status: number, code: string, message: string) {
+  constructor(operation: string, status: number, code: string, message: string, traceId?: string) {
     super(`Roadmap ${operation} failed: ${message}`);
     this.name = 'RoadmapApiError';
     this.status = status;
     this.code = code;
+    this.traceId = traceId;
   }
 }
 
@@ -98,7 +100,7 @@ const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
 
 function problemBody(
   error: unknown,
-): { type?: unknown; title?: unknown; detail?: unknown } | undefined {
+): { type?: unknown; title?: unknown; detail?: unknown; trace_id?: unknown } | undefined {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
@@ -124,8 +126,9 @@ function toRoadmapApiError(
       : rawType || 'unknown');
   const detail = typeof body?.detail === 'string' ? body.detail : undefined;
   const title = typeof body?.title === 'string' ? body.title : undefined;
+  const traceId = typeof body?.trace_id === 'string' ? body.trace_id : undefined;
   const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
-  return new RoadmapApiError(operation, status, code, message);
+  return new RoadmapApiError(operation, status, code, message, traceId);
 }
 
 /**

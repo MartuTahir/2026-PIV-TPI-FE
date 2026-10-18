@@ -27,6 +27,7 @@ import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 /**
  * Graph state shared between the editor (PROFESOR) and the map (ALUMNO): when adding
@@ -53,6 +54,20 @@ function statusOf(err: unknown): number | undefined {
     'status' in err &&
     typeof err.status === 'number'
     ? err.status
+    : undefined;
+}
+
+/**
+ * The `trace_id` the backend stamps on a rejected request. It is read structurally (like the
+ * status) so the store does not depend on the HTTP adapter, and it is the only handle support
+ * has to correlate a sync failure with the backend logs.
+ */
+function traceIdOf(err: unknown): string | undefined {
+  return typeof err === 'object' &&
+    err !== null &&
+    'traceId' in err &&
+    typeof err.traceId === 'string'
+    ? err.traceId
     : undefined;
 }
 
@@ -85,6 +100,15 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
         status: 'error',
         message: i18n.t('roadmapStore.syncDown'),
         retryable: true,
+      };
+    // Courses answered the units with an inconsistency the backend rejects (invalid or duplicated
+    // position). Asking again would fail the same way, so the teacher is told to have the subject
+    // reviewed instead of being offered a retry that cannot work.
+    case 400:
+      return {
+        status: 'error',
+        message: i18n.t('roadmapStore.syncInconsistent'),
+        retryable: false,
       };
     default:
       return {
@@ -133,6 +157,7 @@ export class RoadmapStore {
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
+  private readonly logger = inject(LoggerService);
 
   /** Real id of the logged-in student, or undefined if no session is active. */
   private get studentId(): string | undefined {
@@ -349,6 +374,14 @@ export class RoadmapStore {
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
+        const traceId = traceIdOf(err);
+        if (traceId) {
+          this.logger.error('Courses unit sync was rejected with a trace id', {
+            courseCohortId,
+            status: statusOf(err),
+            traceId,
+          });
+        }
         this._sectionSync.set(
           options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
         );

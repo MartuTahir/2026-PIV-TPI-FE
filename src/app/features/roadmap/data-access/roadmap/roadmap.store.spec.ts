@@ -10,6 +10,7 @@ import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { SyncChannelService } from './sync-channel.service';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -429,13 +430,49 @@ describe('RoadmapStore', () => {
       expect(store.sectionSync()).toEqual({ status: 'idle' });
     });
 
-    it.each([409, 404, 403])('does not offer a retry on a %i, which would fail again', status => {
+    it.each([409, 404, 403, 400])(
+      'does not offer a retry on a %i, which would fail again',
+      status => {
+        store.open(COURSE_SEED_ID);
+        failWith(status);
+
+        store.syncSections();
+
+        expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+      },
+    );
+
+    it('explains an inconsistent answer from Courses without jargon and without a retry (400)', () => {
       store.open(COURSE_SEED_ID);
-      failWith(status);
+      failWith(400);
 
       store.syncSections();
 
-      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.retryable).toBe(false);
+      expect(state.message).toContain('inconsistente');
+    });
+
+    it('logs the backend trace id of a rejected sync, to correlate it with support', () => {
+      store.open(COURSE_SEED_ID);
+      const logger = TestBed.inject(LoggerService);
+      const logError = vi.spyOn(logger, 'error');
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('sync failed'), {
+            status: 400,
+            traceId: '9f5c0b7527da15548cc678675730acd1',
+          }),
+        ),
+      );
+
+      store.syncSections();
+
+      expect(logError).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ traceId: '9f5c0b7527da15548cc678675730acd1' }),
+      );
     });
 
     it('a quiet sync says nothing on success and takes a 404 as nothing to sync', () => {
@@ -460,6 +497,15 @@ describe('RoadmapStore', () => {
       store.syncSections({ quiet: true });
 
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: true });
+    });
+
+    it('a quiet sync still shows an inconsistent answer from Courses, without a retry', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(400);
+
+      store.syncSections({ quiet: true });
+
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
     });
 
     it('forgets a failed sync when another course is opened', () => {

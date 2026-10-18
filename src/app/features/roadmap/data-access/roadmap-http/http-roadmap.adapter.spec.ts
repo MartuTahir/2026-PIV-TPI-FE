@@ -311,6 +311,27 @@ describe('HttpRoadmapAdapter', () => {
     expect((failure as RoadmapApiError).status).toBe(503);
   });
 
+  it('carries the backend trace_id of a rejected sync, to correlate it with support', () => {
+    httpService.post = <T>(): Observable<T> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              title: 'Invalid catalog',
+              detail:
+                'Courses devolvió la unidad Unidad II en la posición 1, que está inválida o repetida.',
+              trace_id: '9f5c0b7527da15548cc678675730acd1',
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.traceId).toBe('9f5c0b7527da15548cc678675730acd1');
+  });
+
   it('saves rules through PATCH /rules with mode and ids', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
