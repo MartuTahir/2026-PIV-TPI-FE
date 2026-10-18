@@ -457,6 +457,31 @@ describe('PracticalAttemptPageComponent', () => {
     expect(fixture.componentInstance.result()?.attemptId).toBe('attempt-2');
   });
 
+  it('flushes pending edits before the client countdown locks the attempt', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.pickLine(2);
+    fixture.componentInstance.pickLine(2);
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    const save = http.expectOne(`${BASE}/answer`);
+    expect(save.request.body).toEqual({
+      revision: 0,
+      bug_ranges: [{ from: 2, to: 2 }],
+      blanks: {},
+    });
+    expect(fixture.componentInstance.locked()).toBe(true);
+    save.flush({ revision: 1, saved_at: new Date().toISOString() });
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/answer`);
+    http.expectNone(`${BASE}/answer/submit`);
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
   it('polls for the server deadline freeze and displays the grade without reloading the page', async () => {
     await load(bugHunting());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -493,6 +518,35 @@ describe('PracticalAttemptPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Nota: 100 de 100');
+  });
+
+  it('stops automatic polling after an intermediate error and allows manual recovery', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentInstance.onTimeUp();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush({}, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.resultUnavailable()).toBe(true);
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS * MAX_RESULT_POLLS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
+    buttonWithText('Reintentar').click();
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/inline/result`).flush(graded());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(fixture.componentInstance.resultUnavailable()).toBe(false);
+    vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    http.expectNone(`${BASE}/inline/result`);
   });
 
   it('bounds result polling and lets the student retry after the backend takes longer', async () => {

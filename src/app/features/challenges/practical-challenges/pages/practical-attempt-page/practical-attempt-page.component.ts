@@ -51,6 +51,7 @@ export const AUTOSAVE_DELAY_MS = 1500;
 
 /** Poll at most thirty seconds for the backend deadline job, then offer a manual retry. */
 export const RESULT_POLL_INTERVAL_MS = 2000;
+/** Maximum automatic retries after the initial result read. */
 export const MAX_RESULT_POLLS = 15;
 
 /** Where the autosave of the answer stands. */
@@ -469,6 +470,7 @@ export class PracticalAttemptPageComponent {
     });
     effect(onCleanup => {
       this.attemptId();
+      // Undefined resource params leave the previous HTTP read running in Angular 22.
       onCleanup(() => this.resultResource.set(undefined));
       untracked(() => {
         this.attemptRequests.unsubscribe();
@@ -641,8 +643,8 @@ export class PracticalAttemptPageComponent {
   }
 
   onTimeUp(): void {
-    clearTimeout(this.saveTimer);
-    this.saveTimer = undefined;
+    // Let the server deadline decide whether the last debounced edits are accepted.
+    if (this.saveTimer !== undefined) this.flushSave();
     this.timeUp.set(true);
     this.pendingStart.set(null);
   }
