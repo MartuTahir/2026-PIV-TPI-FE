@@ -15,7 +15,7 @@ import { TokenStoreService } from './core/services/token-store.service';
 async function navigateAs(
   authenticated: boolean,
   url: string,
-  gates: { onboardingPending?: boolean } = {},
+  gates: { onboardingPending?: boolean; termsReacceptanceRequired?: boolean } = {},
 ): Promise<string> {
   TestBed.configureTestingModule({
     providers: [
@@ -32,6 +32,7 @@ async function navigateAs(
           accountStatus: (): string | null => (authenticated ? 'ACTIVE' : null),
           mustChangePassword: (): boolean => false,
           onboardingPending: (): boolean => gates.onboardingPending ?? false,
+          termsReacceptanceRequired: (): boolean => gates.termsReacceptanceRequired ?? false,
           claims: (): Record<string, unknown> | null =>
             authenticated ? { onb: gates.onboardingPending ?? false } : null,
         },
@@ -52,7 +53,7 @@ const AUTH_SCREENS = [
   '/resend-activation',
 ];
 const EMAIL_LINKS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
-const GATE_SCREENS = ['/account-pending', '/change-password'];
+const GATE_SCREENS = ['/account-pending', '/change-password', '/accept-terms'];
 const GITHUB_RETURNS = [
   '/onboarding/github/callback?code=c&state=s',
   '/vinculacion/callback?code=c&state=s',
@@ -115,6 +116,12 @@ describe('app routes', () => {
         expect(await navigateAs(true, url, { onboardingPending: true })).toBe(url);
       });
     }
+
+    it('is sent to /accept-terms when the active version blocks it', async () => {
+      expect(await navigateAs(true, '/dashboard', { termsReacceptanceRequired: true })).toBe(
+        '/accept-terms',
+      );
+    });
 
     it('cannot re-enter the onboarding flow once the backend closed it', async () => {
       expect(await navigateAs(true, '/onboarding/github', { onboardingPending: false })).toBe(

@@ -17,6 +17,7 @@ import {
   translatedAgreedMessage,
 } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
+import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
@@ -113,6 +114,7 @@ function isProblemDetails(value: unknown): value is ProblemDetails {
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
+  const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
   const toast = inject(ToastService);
   // Optional: without the i18n layer the agreed messages stay in Spanish.
@@ -168,6 +170,17 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           !router.url.startsWith('/vinculacion/callback')
         ) {
           void router.navigateByUrl('/onboarding');
+        }
+        return throwError(() => apiError);
+
+      case 'terms-pending':
+        // Scenario 6: the active version's enforcementDate crosses while the session is
+        // already open — the next request just starts failing, with no event to wait for.
+        // The claim is still `false` from the last /me, so gatesGuard would let Back or any
+        // link leave /accept-terms and the next request would bounce the user right back.
+        tokenStore.patchClaims({ termsReacceptanceRequired: true });
+        if (router.url !== '/accept-terms') {
+          void router.navigateByUrl('/accept-terms');
         }
         return throwError(() => apiError);
 

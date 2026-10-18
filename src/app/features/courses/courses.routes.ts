@@ -178,6 +178,54 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'settings/calibration',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/course-calibration-page/course-calibration-page.component').then(
+            m => m.CourseCalibrationPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibration.title',
+          description: 'courses.routes.calibration.description',
+        },
+      },
+      {
+        path: 'settings/calibration/rubrics/:versionId',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/rubric-editor-page/rubric-editor-page.component').then(
+            m => m.RubricEditorPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationRubric.title',
+          description: 'courses.routes.calibrationRubric.description',
+        },
+      },
+      {
+        path: 'settings/calibration/golden-sets/:versionId',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/golden-set-editor-page/golden-set-editor-page.component').then(
+            m => m.GoldenSetEditorPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationGoldenSet.title',
+          description: 'courses.routes.calibrationGoldenSet.description',
+        },
+      },
+      {
+        path: 'settings/calibration/golden-sets/:versionId/cases/:caseId',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/golden-set-case-page/golden-set-case-page.component').then(
+            m => m.GoldenSetCasePageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationCase.title',
+          description: 'courses.routes.calibrationCase.description',
+        },
+      },
+      {
         path: 'settings/ai',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>

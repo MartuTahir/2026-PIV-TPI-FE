@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { environment } from '../../../../environments/environment';
 import { DEV_GOD_MODE_ENABLED, DevMockBankService } from './dev-mock-bank.service';
 
 const BALANCE_URL = '/api/market/dev/mock-bank/balance';
@@ -25,8 +26,10 @@ describe('DevMockBankService', () => {
 
   afterEach(() => http.verify());
 
-  it('is enabled outside production builds', () => {
-    expect(TestBed.inject(DEV_GOD_MODE_ENABLED)).toBe(true);
+  it('follows the development-only environment flag', () => {
+    expect(TestBed.inject(DEV_GOD_MODE_ENABLED)).toBe(
+      environment.godMode && !environment.production,
+    );
   });
 
   it('stays idle without a course id', () => {
