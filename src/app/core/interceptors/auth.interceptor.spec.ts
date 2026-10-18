@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
 import { ToastService } from '../services/toast.service';
+import { TokenStoreService } from '../services/token-store.service';
 import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
 
 describe('authInterceptor', () => {
@@ -18,6 +19,7 @@ describe('authInterceptor', () => {
     url: string;
   };
   let toastSpy: { error: ReturnType<typeof vi.fn> };
+  let tokenStoreSpy: { patchClaims: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     authServiceSpy = {
@@ -31,6 +33,9 @@ describe('authInterceptor', () => {
     toastSpy = {
       error: vi.fn(),
     };
+    tokenStoreSpy = {
+      patchClaims: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -39,6 +44,7 @@ describe('authInterceptor', () => {
         { provide: AuthService, useValue: authServiceSpy },
         { provide: Router, useValue: routerSpy },
         { provide: ToastService, useValue: toastSpy },
+        { provide: TokenStoreService, useValue: tokenStoreSpy },
       ],
     });
 
@@ -192,6 +198,25 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/accept-terms');
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('terms-pending');
+    });
+
+    it('flags the claim before navigating, so gatesGuard keeps the user on /accept-terms', () => {
+      routerSpy.url = '/dashboard';
+
+      httpClient.get('/api/notifications/unread-count').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/terms-pending',
+          status: 403,
+          title: 'Terms Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(tokenStoreSpy.patchClaims).toHaveBeenCalledExactlyOnceWith({
+        termsReacceptanceRequired: true,
+      });
+      expect(tokenStoreSpy.patchClaims).toHaveBeenCalledBefore(routerSpy.navigateByUrl);
     });
 
     it('does not navigate again when already on /accept-terms', () => {
