@@ -2,13 +2,20 @@ import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_SYSTEM_SETTINGS } from '../../../../../core/config/system-settings';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SUPPORTED_NUMBER_LOCALES,
+  toSystemSettings,
+} from '../../../../../core/config/system-settings';
 
 import {
   changedSettings,
+  DATE_TIME_FORMATS,
   dirtyFields,
   formatDatePreview,
   formatNumberPreview,
+  NUMBER_LOCALES,
+  NUMBER_LOCALE_NAME_KEYS,
   ReportLimitsDraft,
   isDirty,
   toDraft,
@@ -26,6 +33,18 @@ const limits = (minDays: string, defaultDays: string, maxDays: string): ReportLi
 });
 
 describe('system settings form', () => {
+  it('offers only the number locales the front can format, each with a name', () => {
+    expect(NUMBER_LOCALES).toEqual(SUPPORTED_NUMBER_LOCALES);
+    expect(Object.keys(NUMBER_LOCALE_NAME_KEYS).sort()).toEqual([...NUMBER_LOCALES].sort());
+  });
+
+  it('offers only date formats the front keeps once saved', () => {
+    for (const pattern of DATE_TIME_FORMATS) {
+      const saved = toSystemSettings([{ key: 'SYS-03', value: pattern, version: 1 }]);
+      expect(saved.dateTimeFormat).toBe(pattern);
+    }
+  });
+
   it('starts the draft from the saved settings, with the limits as text', () => {
     expect(toDraft(DEFAULT_SYSTEM_SETTINGS)).toEqual({
       language: 'es',
