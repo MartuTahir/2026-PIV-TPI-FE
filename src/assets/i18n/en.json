@@ -5031,7 +5031,7 @@
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Golden set cases",
         "aiDomain": "{{ name }}",
-        "course": "Course {{ name }}",
+        "course": "{{ name }}",
         "userCreate": "New administrator",
         "userRole": "Change role"
       },
