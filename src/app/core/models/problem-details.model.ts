@@ -9,6 +9,8 @@ export interface ProblemDetails {
   retryAfterSeconds?: number;
   /** Role the account already has. Present on `already-registered-other-role`. */
   currentRole?: string;
+  /** Roadmap gate reason the Motor forwards on `student-not-eligible` (e.g. `no_lives`). */
+  reason?: string;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
@@ -85,7 +87,12 @@ export type ErrorTypeSlug =
   | 'provider-invalid-identity'
   | 'invalid-avatar'
   | 'avatar-not-uploaded'
-  | 'storage-unavailable';
+  | 'storage-unavailable'
+  | 'invalid-password'
+  | 'totp-already-active'
+  | 'totp-not-active'
+  | 'totp-setup-required'
+  | 'totp-setup-conflict';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
@@ -124,7 +131,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
-  'duplicate-roster-entry': 'Ese mail ya está en el padrón de la cohorte.',
+  'duplicate-roster-entry': 'Ese mail ya está en el padrón del curso.',
   'duplicate-legajo': 'Ya existe una cuenta con ese legajo. Revisá el número ingresado.',
   'invalid-invitation': 'La invitación no es válida o ya venció. Pedí un enlace nuevo.',
   'invitation-locked':

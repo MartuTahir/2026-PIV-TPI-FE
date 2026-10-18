@@ -15,6 +15,7 @@ import {
   NewSection,
   NodeDetail,
   NodeRules,
+  RuleGroup,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -23,7 +24,9 @@ import {
   SectionReadingProgress,
   Student,
   StudentLevel,
+  sortOrderOf,
 } from '../roadmap/roadmap.models';
+import { isNestedRule, ruleLeaves } from '../../domain/rule-tree';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
   BackendAvailabilityRequest,
@@ -57,6 +60,7 @@ import {
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  toBackendRuleTreeBody,
   toBackendSectionRulesBody,
   fromBackendBiome,
   toBackendSectionBody,
@@ -183,7 +187,11 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
-  override addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
+  override addSection(
+    courseCohortId: string,
+    dto: NewSection,
+    sortOrder?: number,
+  ): Observable<Section> {
     return this.getRoadmap(courseCohortId).pipe(
       // The backend creates the roadmap on the first section (GraphService.createSection):
       // a course with none yet 404s here, and that means 0 existing sections, not a failure.
@@ -195,7 +203,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap(roadmap =>
         this.http.post<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
-          toBackendSectionBody(dto.name, roadmap.sections.length + 1, dto.biome),
+          toBackendSectionBody(dto.name, sortOrder ?? roadmap.sections.length + 1, dto.biome),
         ),
       ),
       // POST /sections returns the created section itself, not the whole roadmap.
@@ -289,6 +297,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     courseCohortId: string,
     sectionId: string,
     dto: NewActivity,
+    sortOrder?: number,
   ): Observable<Activity> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
@@ -300,7 +309,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         return this.http.post<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes`,
-          toBackendNodeBody(dto, section.activities.length + 1),
+          toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
         );
       }),
       // POST /nodes returns the created node itself, not the whole roadmap.
@@ -428,6 +437,51 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
+   * Moves a node next to another one of its unit, before or after it (PATCH /nodes/{id} with
+   * `sort_order`). The backend shifts the siblings; the target node's own `sort_order` is used, so
+   * it works even when it has gaps after a delete.
+   */
+  override reorderActivity(
+    courseCohortId: string,
+    _sectionId: string,
+    activityId: string,
+    targetActivityId: string,
+    before: boolean,
+  ): Observable<void> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
+        const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
+        const dragged = activities[draggedIndex];
+        const target = activities[targetIndex];
+        if (!dragged || !target) {
+          return throwError(
+            () => new RoadmapApiError('reorderActivity', 404, 'node.not-found', activityId),
+          );
+        }
+        const from = sortOrderOf(dragged, draggedIndex);
+        const targetOrder = sortOrderOf(target, targetIndex);
+        const to = before
+          ? from > targetOrder
+            ? targetOrder
+            : targetOrder - 1
+          : from > targetOrder
+            ? targetOrder + 1
+            : targetOrder;
+        if (to === from || to < 1) return of(undefined);
+        return this.http
+          .patch<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+            toBackendNodePatchBody({ sortOrder: to }),
+          )
+          .pipe(map((): void => undefined));
+      }),
+      this.fail('reorderActivity'),
+    );
+  }
+
+  /**
    * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
    */
   override updateAvailability(
@@ -523,6 +577,18 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('addConnection', 404, 'node.not-found', nodeDestinationId),
           );
         }
+        if (destination.rule && isNestedRule(destination.rule)) {
+          // Adding an edge rewrites the rules as a flat list, which would drop the groups.
+          return throwError(
+            () =>
+              new RoadmapApiError(
+                'addConnection',
+                409,
+                'node.rule-combined',
+                `${nodeDestinationId} has combined rules: edit them in the rules editor`,
+              ),
+          );
+        }
         const origins = roadmap.connections
           .filter((connection: Connection) => connection.nodeDestinationId === nodeDestinationId)
           .map((connection: Connection) => connection.nodeOriginId);
@@ -563,6 +629,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         if (!destination) {
           return throwError(
             () => new RoadmapApiError('removeConnection', 404, 'node.not-found', nodeDestinationId),
+          );
+        }
+        if (destination.rule && isNestedRule(destination.rule)) {
+          return throwError(
+            () =>
+              new RoadmapApiError(
+                'removeConnection',
+                409,
+                'node.rule-combined',
+                `${nodeDestinationId} has combined rules: edit them in the rules editor`,
+              ),
           );
         }
         const remaining = roadmap.connections
@@ -616,6 +693,26 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendRulesToNodeRules(nodeId, response.data, prerequisiteNodeIds),
         ),
         this.fail('updateRules'),
+      );
+  }
+
+  /** Rule tree (PATCH /nodes/{nodeId}/rules with `{ rule }`): nested AND / OR groups of nodes. */
+  override updateRuleTree(
+    courseCohortId: string,
+    nodeId: string,
+    rule: RuleGroup,
+  ): Observable<NodeRules> {
+    void courseCohortId;
+    return this.http
+      .patch<ApiResponse<BackendRulesResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
+        toBackendRuleTreeBody(rule),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendRulesResponse>) =>
+          backendRulesToNodeRules(nodeId, response.data, ruleLeaves(rule)),
+        ),
+        this.fail('updateRuleTree'),
       );
   }
 

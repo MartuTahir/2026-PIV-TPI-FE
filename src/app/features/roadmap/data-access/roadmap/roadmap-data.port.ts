@@ -9,6 +9,7 @@ import {
   NewSection,
   NodeDetail,
   NodeRules,
+  RuleGroup,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -41,7 +42,11 @@ export abstract class RoadmapDataPort {
    * changed), 409 when the course is archived and 404 when the sync is turned off.
    */
   abstract syncSections(courseCohortId: string): Observable<Roadmap>;
-  abstract addSection(courseCohortId: string, dto: NewSection): Observable<Section>;
+  abstract addSection(
+    courseCohortId: string,
+    dto: NewSection,
+    sortOrder?: number,
+  ): Observable<Section>;
   abstract updateSection(
     courseCohortId: string,
     sectionId: string,
@@ -60,6 +65,8 @@ export abstract class RoadmapDataPort {
     courseCohortId: string,
     sectionId: string,
     dto: NewActivity,
+    /** 1-based position inside the unit; the backend shifts the following nodes. Absent appends. */
+    sortOrder?: number,
   ): Observable<Activity>;
   abstract updateActivity(
     courseCohortId: string,
@@ -78,6 +85,19 @@ export abstract class RoadmapDataPort {
     sectionId: string,
     activityId: string,
     direction: 'up' | 'down',
+  ): Observable<void>;
+
+  /**
+   * Moves an activity next to another one in its unit, before or after it (mirrors PATCH
+   * /nodes/{id} with `sort_order`). The backend shifts the siblings; the target node's own order is
+   * used, so it works even when `sort_order` has gaps after a delete.
+   */
+  abstract reorderActivity(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    targetActivityId: string,
+    before: boolean,
   ): Observable<void>;
 
   /**
@@ -140,6 +160,19 @@ export abstract class RoadmapDataPort {
     nodeId: string,
     mode: PrerequisiteMode,
     prerequisiteNodeIds: string[],
+  ): Observable<NodeRules>;
+
+  /**
+   * Replaces the rules of a node with a rule tree (HU-59) — mirrors PATCH /nodes/{nodeId}/rules
+   * with `{ rule }`: groups of nodes combined with AND / OR. Only for nested rules; a flat rule
+   * keeps using {@link updateRules}. An empty root clears the rules. Fails with 400 for an empty
+   * nested group, a node repeated in one group, too much nesting or a node of another roadmap,
+   * and with 409 if it would close a cycle.
+   */
+  abstract updateRuleTree(
+    courseCohortId: string,
+    nodeId: string,
+    rule: RuleGroup,
   ): Observable<NodeRules>;
 
   /** Course-cohorts that have a roadmap. In production they come from Courses (Topic 02). */

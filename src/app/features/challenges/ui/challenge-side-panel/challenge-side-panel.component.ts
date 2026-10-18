@@ -83,6 +83,8 @@ export class ChallengeSidePanelComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly challenge = input.required<Challenge>();
+  readonly drawerMode = input(false);
+  readonly readOnlyView = input(false);
   readonly activeTab = model<'details' | 'history'>('details');
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
@@ -124,12 +126,28 @@ export class ChallengeSidePanelComponent {
   readonly retries = signal('');
   readonly approvalThreshold = signal('');
   readonly deadline = signal('');
-  readonly mandatory = signal(true);
   /** What the advanced settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+    settingsContext(this.retries(), this.approvalThreshold()),
   );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
+  readonly previewVersion = computed(() => {
+    const currentVersion = this.challenge().currentVersion;
+    return (
+      this.versions()?.find(version => version.versionNumber === currentVersion) ??
+      this.sortedVersions()[0]
+    );
+  });
+  readonly previewSettings = computed(() =>
+    resolveChallengeSettings(this.previewVersion()?.settings ?? this.challenge().settings),
+  );
+  readonly previewSettingsContext = computed(() => {
+    const version = this.previewVersion();
+    return settingsContext(
+      String(version?.retries ?? this.challenge().retries),
+      String(version?.approvalThreshold ?? this.challenge().approvalThreshold),
+    );
+  });
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
   /** Due date the form was filled from, as the engine sent it; keeping it is always allowed. */
   private readonly loadedDueDate = signal<string | null>(null);
@@ -176,7 +194,7 @@ export class ChallengeSidePanelComponent {
       : this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
   });
 
-  /** The engine refuses an edit without a due date, or with a new one that already passed. */
+  /** The engine refuses only a new or moved due date that already passed (G09-HU39). */
   readonly deadlineError = computed(() => {
     const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
     return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
@@ -221,7 +239,6 @@ export class ChallengeSidePanelComponent {
     this.approvalThreshold.set(String(item.approvalThreshold));
     this.deadline.set(toDateTimeLocal(item.dueDate));
     this.loadedDueDate.set(item.dueDate ?? null);
-    this.mandatory.set(item.mandatory);
     this.settings.set(resolveChallengeSettings(item.settings));
     this.baseVersion = item.currentVersion;
   }
@@ -240,7 +257,6 @@ export class ChallengeSidePanelComponent {
       title: this.title().trim(),
       description: this.description().trim(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),

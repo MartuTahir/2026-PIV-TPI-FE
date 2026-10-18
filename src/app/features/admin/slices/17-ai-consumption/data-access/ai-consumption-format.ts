@@ -43,6 +43,13 @@ export function moneyOf(amount: DecimalUsd, locale: string): string {
  * @returns the label to show.
  */
 export function courseLabelOf(id: string, names?: ReadonlyMap<string, string>): string {
-  const name = names?.get(id);
-  return name ?? abbreviateUuid(id, CONSUMPTION_UUID_VISIBLE);
+  if (!id) {
+    return '';
+  }
+  const trimmed = id.trim();
+  if (trimmed === '') {
+    return '';
+  }
+  const name = names?.get(trimmed);
+  return name ?? abbreviateUuid(trimmed, CONSUMPTION_UUID_VISIBLE);
 }

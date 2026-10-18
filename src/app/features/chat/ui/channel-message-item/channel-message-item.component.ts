@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
+import { mentionSegments } from '../../data-access/chat-mentions.logic';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,32 +21,48 @@ export interface CourseChannelMessage {
   readonly authorName?: string | null;
   /** Accent of the course, applied to a teacher's bubble. */
   readonly courseAccent?: string | null;
-  readonly status: 'SENDING' | 'DELIVERED' | 'BLOCKED' | 'FAILED';
+  readonly status: LocalMessageDeliveryStatus;
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
   readonly appealPending?: boolean;
+  /** Names of the people the message mentions, marked in the text (HU3/16). */
+  readonly mentions?: readonly string[];
+  /** The message a mention notification opened the room on. */
+  readonly highlighted?: boolean;
 }
 
 /**
  * One chat bubble. A blocked send replaces the original text with the red notice
  * and offers the appeal. A teacher's bubble takes the course colour.
+ *
+ * Mentions (HU3/16): each `@Name` is a focusable mark announced as "mención a {name}" and
+ * styled with weight and an underline, not only colour. The message a notification opened
+ * the room on carries a thick outline and a text badge, and can take the focus.
  */
 @Component({
   selector: 'app-channel-message-item',
   standalone: true,
-  imports: [TPipe, GenericButton, InstitutionalMessageBadgeComponent],
+  imports: [TPipe, GenericBadge, GenericButton, InstitutionalMessageBadgeComponent],
   template: `
     <article
       class="message"
+      tabindex="-1"
       [class.message--me]="message().from === 'me'"
       [class.message--professor]="isTeacher()"
       [class.message--blocked]="isBlocked()"
+      [class.message--highlighted]="message().highlighted"
+      [class.message--pending]="isPending()"
       [style.--course-accent]="message().courseAccent || '#f59e0b'"
     >
       <div class="message__meta">
         <span class="message__name">{{ heading() }}</span>
         @if (showInstitutional()) {
           <app-institutional-message-badge />
+        }
+        @if (message().highlighted) {
+          <generic-badge tone="gold" appearance="soft" size="sm">
+            {{ 'chat.mentions.highlighted' | t }}
+          </generic-badge>
         }
       </div>
       @if (isBlocked()) {
@@ -58,9 +77,32 @@ export interface CourseChannelMessage {
           }
         }
       } @else {
-        <p class="message__text">{{ message().text }}</p>
+        <p class="message__text">
+          @for (segment of segments(); track $index) {
+            @if (segment.mention; as name) {
+              <mark class="message__mention" tabindex="0">
+                <span class="message__sr-only">
+                  {{ 'chat.mentions.mentionOf' | t: { name: name } }}
+                </span>
+                <span aria-hidden="true">{{ segment.text }}</span>
+              </mark>
+            } @else {
+              <!-- Wrapped so the template's line breaks do not add spaces around the text. -->
+              <span>{{ segment.text }}</span>
+            }
+          }
+        </p>
         @if (message().status === 'SENDING') {
           <span class="message__status" role="status">{{ 'chat.courseChannel.sending' | t }}</span>
+        } @else if (isPending()) {
+          <span
+            class="message__status"
+            role="status"
+            [attr.title]="'chat.channel.pendingReviewTooltip' | t"
+          >
+            <span aria-hidden="true">🕒</span>
+            {{ 'chat.channel.statusPendingReview' | t }}
+          </span>
         }
       }
     </article>
@@ -139,14 +181,69 @@ export interface CourseChannelMessage {
       font-weight: 600;
     }
 
+    .message--pending .message__text {
+      opacity: 0.75;
+    }
+
+    .message--pending .message__status {
+      opacity: 1;
+    }
+
     .message__status {
       font-size: 0.75rem;
       opacity: 0.8;
     }
+
+    /* A mention reads as one: bold and underlined, in the bubble's own text colour. */
+    .message__mention {
+      border-radius: var(--radius-control);
+      background: transparent;
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    .message__mention:focus-visible,
+    .message:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
+
+    .message--highlighted {
+      outline: 3px solid var(--tpi-warning);
+      outline-offset: 2px;
+    }
+
+    .message__sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    /* Inside the chat panel: smaller text, tighter bubble and no glow, as in the panel mock. */
+    :host(.message-compact) .message {
+      gap: var(--space-1);
+      max-width: 88%;
+      padding: var(--space-2) var(--space-3);
+      box-shadow: none;
+    }
+
+    :host(.message-compact) .message__text {
+      font-size: var(--fs-ui);
+      line-height: 1.35;
+    }
   `,
+  host: { '[class.message-compact]': 'compact' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelMessageItemComponent {
+  /** True when the message is shown inside the chat panel (see `CHAT_COMPACT_LAYOUT`). */
+  protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
   readonly message = input.required<CourseChannelMessage>();
   /** When true, teacher messages also carry the institutional badge (HU3/4). */
   readonly institutional = input(false);
@@ -161,11 +258,17 @@ export class ChannelMessageItemComponent {
     () => this.message().status === 'BLOCKED' && this.message().from === 'me',
   );
 
+  readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
+
   readonly canAppeal = computed(
     () => this.isBlocked() && SERVER_MESSAGE_ID.test(this.message().id),
   );
 
   readonly showInstitutional = computed(() => this.institutional() && this.isTeacher());
+
+  readonly segments = computed(() =>
+    mentionSegments(this.message().text, this.message().mentions ?? []),
+  );
 
   readonly heading = computed(() => {
     const name = this.message().authorName?.trim();

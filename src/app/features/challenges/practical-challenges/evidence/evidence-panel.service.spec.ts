@@ -149,6 +149,76 @@ describe('EvidencePanelService', () => {
     request.flush({ items: [], next_cursor: null });
   });
 
+  it('sends exact server-side chart bounds and provenance before any page limit', () => {
+    selectAttempt();
+    service.setTimelineQuery({
+      type: 'FILE_CHANGED',
+      fromTs: '2026-10-01T10:00:00Z',
+      toTs: '2026-10-01T10:01:00Z',
+      stream: 'CLIENT',
+      origin: 'AGENT',
+      eventId: 'event-1',
+      sessionId: 'session-1',
+    });
+    TestBed.tick();
+    const request = http.expectOne(req => req.url.endsWith('/evidence/timeline'));
+    expect(
+      Object.fromEntries(
+        request.request.params.keys().map(key => [key, request.request.params.get(key)]),
+      ),
+    ).toEqual({
+      include_registrations: 'true',
+      type: 'FILE_CHANGED',
+      from_ts: '2026-10-01T10:00:00Z',
+      to_ts: '2026-10-01T10:01:00Z',
+      stream: 'CLIENT',
+      origin: 'AGENT',
+      event_id: 'event-1',
+      session_id: 'session-1',
+      limit: '100',
+    });
+    request.flush({ items: [], next_cursor: null });
+  });
+
+  it('reads tutor metadata separately and retrieves literal text only on explicit detail selection', async () => {
+    selectAttempt();
+    service.setTimelineQuery({
+      type: 'TUTOR_INTERACTION',
+      fromTs: '2026-10-01T10:00:00Z',
+      toTs: '2026-10-01T10:01:00Z',
+      origin: 'TUTOR',
+      stream: 'STORE',
+      outcome: 'COMPLETED',
+    });
+    TestBed.tick();
+    const request = http.expectOne(req => req.url.endsWith('/evidence/tutor-interactions'));
+    expect(request.request.params.get('metadata_only')).toBe('true');
+    expect(request.request.params.get('outcome')).toBe('COMPLETED');
+    expect(request.request.params.has('type')).toBe(false);
+    expect(request.request.params.has('origin')).toBe(false);
+    request.flush({
+      items: [{ id: 'tutor-1', created_at: '2026-10-01T10:00:30Z', outcome: 'COMPLETED' }],
+      next_cursor: null,
+    });
+    await settle();
+    const item = service.timelinePageValue?.items[0];
+    expect(item?.eventId).toBe('tutor-1');
+    expect(item?.recordKind).toBe('TUTOR_INTERACTION');
+    expect(item?.confidence).toBeNull();
+    expect(item?.source).toBe('TUTOR');
+    http.expectNone(req => req.url.endsWith('/tutor-interactions/tutor-1'));
+    service.selectDetailEvent('intento-1', 'tutor-1', true);
+    TestBed.tick();
+    http
+      .expectOne(req => req.url.endsWith('/tutor-interactions/tutor-1'))
+      .flush({ question: 'Original question\nline 2', response: 'Original answer' });
+    await settle();
+    expect(service.payloadValue).toEqual({
+      question: 'Original question\nline 2',
+      response: 'Original answer',
+    });
+  });
+
   it('applies the default limit when none is asked', () => {
     selectAttempt();
     service.setTimelineQuery({});

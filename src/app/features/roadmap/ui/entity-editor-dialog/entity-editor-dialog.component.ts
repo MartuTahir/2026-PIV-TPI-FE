@@ -5,9 +5,11 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericInput,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -24,7 +26,9 @@ import type {
   LivesPolicy,
   MaterialChoices,
   NodeType,
+  PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
+import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import {
   ATTACHMENT_TYPE_LABEL,
@@ -49,6 +53,25 @@ const ICON_KEYS: readonly IconKey[] = [
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
 
+/** Biomes a section can be set to, in the editor's order (T-41.2). */
+const BIOME_VALUES: readonly Biome[] = [
+  'meadow',
+  'desert',
+  'snow',
+  'lava',
+  'space',
+  'japan',
+  'zombie',
+  'cyberpunk',
+  'cemetery',
+  'pirate',
+];
+
+/** Unknown biome value -> meadow, so an unrecognized option never leaks into the model. */
+function normalizeBiome(value: string): Biome {
+  return (BIOME_VALUES as readonly string[]).includes(value) ? (value as Biome) : 'meadow';
+}
+
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 export interface EditorResult {
@@ -70,6 +93,10 @@ export interface EditorResult {
   // Courses material chosen for a reading node (HU-04, T-04.3): null unlinks it. Absent means
   // keep the current one — the materials could not be listed, so nothing was chosen.
   contentId?: string | null;
+  // Rule of the node, edited inside this dialog: what has to be completed before it. Absent means
+  // keep the current rule.
+  ruleIds?: string[];
+  ruleMode?: PrerequisiteMode;
 }
 
 @Component({
@@ -81,8 +108,10 @@ export interface EditorResult {
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericInput,
     GenericSelect,
     GenericSpinner,
+    GenericTextarea,
     Icon3dComponent,
     TPipe,
   ],
@@ -115,6 +144,18 @@ export class EntityEditorDialogComponent {
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
 
+  /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
+  readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
+  /** Saved prerequisites of the node, the starting point of the rule section. */
+  readonly initialRuleIds = input<readonly string[]>([]);
+  /** Saved mode of the rule, the starting point of the rule section. */
+  readonly initialRuleMode = input<PrerequisiteMode>('AND');
+  /**
+   * The node has a rule with groups (HU-59): the checkboxes here cannot say it, so the rule is
+   * left alone and the teacher is sent to the rules editor.
+   */
+  readonly rulesCombined = input(false);
+
   readonly saveResult = output<EditorResult>();
   readonly cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
@@ -137,6 +178,9 @@ export class EntityEditorDialogComponent {
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
+  /** Rule of the node: what has to be completed before it (edited in this same dialog). */
+  readonly ruleIds = signal<string[]>([]);
+  readonly ruleMode = signal<PrerequisiteMode>('AND');
 
   /**
    * Options of the material selector: none, the files of the unit and, when the linked material
@@ -225,6 +269,8 @@ export class EntityEditorDialogComponent {
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
+      this.ruleIds.set([...this.initialRuleIds()]);
+      this.ruleMode.set(this.initialRuleMode());
     });
   }
 
@@ -247,38 +293,79 @@ export class EntityEditorDialogComponent {
     return this.isChallengeType();
   }
 
-  inputValue(e: Event): string {
-    return (
-      (e.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null)?.value ?? ''
+  /** Biomes a section can choose, in the editor's order (T-41.2). */
+  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return BIOME_VALUES.map(biome => ({
+      value: biome,
+      label: this.i18n.t(`entityEditor.biomes.${biome}`),
+    }));
+  });
+
+  /** Attachment types of a document/module/attachment. */
+  readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.types.map(type => ({
+      value: type,
+      label: `${this.iconOf(type)} ${this.i18n.t(this.typeLabel[type])}`,
+    }));
+  });
+
+  /** Node types the dialog can set. */
+  readonly nodeTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.nodeTypes.map(type => ({
+      value: type,
+      label: this.i18n.t(this.nodeTypeLabel[type]),
+    }));
+  });
+
+  /** Lives policies of a challenge node. */
+  readonly livesPolicyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.livesPolicies.map(policy => ({
+      value: policy,
+      label: this.i18n.t(this.livesPolicyLabel[policy]),
+    }));
+  });
+
+  // `GenericSelect` binds a string; these bridges keep the unions in the signals and validate.
+  get biomeValue(): string {
+    return this.biome();
+  }
+  set biomeValue(value: string) {
+    this.biome.set(normalizeBiome(value));
+  }
+
+  get typeValue(): string {
+    return this.type();
+  }
+  set typeValue(value: string) {
+    this.type.set(
+      this.types.includes(value as AttachmentType) ? (value as AttachmentType) : 'document',
     );
   }
 
-  inputType(e: Event): AttachmentType {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    return (this.types.includes(val as AttachmentType) ? val : 'document') as AttachmentType;
+  get nodeTypeValue(): string {
+    return this.nodeType();
   }
-  inputBiome(e: Event): Biome {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    if (val === 'desert') return 'desert';
-    if (val === 'snow') return 'snow';
-    if (val === 'lava') return 'lava';
-    if (val === 'space') return 'space';
-    if (val === 'japan') return 'japan';
-    if (val === 'zombie') return 'zombie';
-    if (val === 'cyberpunk') return 'cyberpunk';
-    if (val === 'cemetery') return 'cemetery';
-    if (val === 'pirate') return 'pirate';
-    return 'meadow';
+  set nodeTypeValue(value: string) {
+    const type = this.nodeTypes.includes(value as NodeType) ? (value as NodeType) : 'theory';
+    if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
-  inputNodeType(e: Event): NodeType {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    return (this.nodeTypes.includes(val as NodeType) ? val : 'theory') as NodeType;
+  get livesPolicyValue(): string {
+    return this.livesPolicy();
+  }
+  set livesPolicyValue(value: string) {
+    this.livesPolicy.set(
+      this.livesPolicies.includes(value as LivesPolicy) ? (value as LivesPolicy) : 'STANDARD',
+    );
   }
 
-  inputLivesPolicy(e: Event): LivesPolicy {
-    const val = (e.target as HTMLSelectElement | null)?.value;
-    return (this.livesPolicies.includes(val as LivesPolicy) ? val : 'STANDARD') as LivesPolicy;
+  /** Value of the native color input (no `Generic*` colour picker exists yet). */
+  inputValue(e: Event): string {
+    return (e.target as HTMLInputElement | null)?.value ?? '';
   }
 
   iconOf(t: AttachmentType): string {
@@ -298,6 +385,41 @@ export class EntityEditorDialogComponent {
     }
   }
 
+  /** Whether the rule section applies: an existing node with something it can require. */
+  readonly showRules = computed(
+    () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
+  );
+
+  /** All/any only means something with two or more prerequisites. */
+  readonly ruleModeApplies = computed(() => this.ruleIds().length >= 2);
+
+  readonly ruleModeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'AND', label: this.i18n.t('rulesWizard.modeAll') },
+      { value: 'OR', label: this.i18n.t('rulesWizard.modeAny') },
+    ];
+  });
+
+  /** String bridge of the mode selector with the union. */
+  get ruleModeValue(): string {
+    return this.ruleMode();
+  }
+  set ruleModeValue(value: string | undefined) {
+    if (value === 'AND' || value === 'OR') this.ruleMode.set(value);
+  }
+
+  /** Whether a candidate is ticked as a prerequisite of the node. */
+  ruleSelected(id: string): boolean {
+    return this.ruleIds().includes(id);
+  }
+
+  /** Ticks or unticks a prerequisite candidate. */
+  toggleRule(id: string, checked: boolean): void {
+    const current = this.ruleIds();
+    this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
+  }
+
   save(): void {
     this.saveResult.emit({
       title: this.title().trim(),
@@ -314,6 +436,13 @@ export class EntityEditorDialogComponent {
       iconKey: this.iconKey(),
       // Without the list nothing was chosen: keep the current material instead of unlinking it.
       contentId: this.materials().status === 'ready' ? this.contentId() || null : undefined,
+      ruleIds: this.showRules() && !this.rulesCombined() ? this.ruleIds() : undefined,
+      ruleMode:
+        this.showRules() && !this.rulesCombined()
+          ? this.ruleModeApplies()
+            ? this.ruleMode()
+            : 'AND'
+          : undefined,
     });
   }
 }

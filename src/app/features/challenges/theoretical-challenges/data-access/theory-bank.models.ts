@@ -15,6 +15,8 @@ export const THEORY_ITEM_TYPES = [
   'NUMERIC',
   'MISSING_WORD',
   'RANDOM_MATCHING',
+  'DRAG_AND_DROP_MARKERS',
+  'DRAG_AND_DROP_IMAGE',
   'OPEN_ANSWER',
   'CLOZE',
   'CALCULATED',
@@ -79,8 +81,8 @@ export interface TheoryItem extends TheoryItemBase {
   criterion: unknown;
 }
 
-/** Questions per page the bank asks for; the service accepts 1 to 50. */
-export const BANK_PAGE_SIZE = 10;
+/** Questions per page of the bank in the composer: five fit the drawer without scrolling (1 to 50). */
+export const BANK_PAGE_SIZE = 5;
 
 /** Questions per page of the bank page: eight rows fit the screen without scrolling. */
 export const BANK_LIST_PAGE_SIZE = 8;

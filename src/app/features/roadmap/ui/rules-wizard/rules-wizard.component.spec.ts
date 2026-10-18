@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import type { PrerequisiteMode } from '../../data-access/roadmap/roadmap.models';
+import type { PrerequisiteMode, RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import {
   describeRule,
@@ -31,6 +31,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       subject?: string;
       selected?: string[];
       mode?: PrerequisiteMode;
+      rule?: RuleGroup;
     } = {},
   ): RulesWizardComponent {
     fixture = TestBed.createComponent(RulesWizardComponent);
@@ -39,6 +40,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
     fixture.componentRef.setInput('candidates', candidates);
     fixture.componentRef.setInput('selected', options.selected ?? []);
     fixture.componentRef.setInput('mode', options.mode ?? 'AND');
+    fixture.componentRef.setInput('rule', options.rule);
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -177,6 +179,270 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
     component.toggle('a', true);
     fixture.detectChanges();
     expect(text()).toContain('Requiere: Nodo a');
+  });
+
+  describe('groups of the rule (HU-59, A y (B o C))', () => {
+    /** Native button of the wizard by its visible text. */
+    function button(label: string): HTMLButtonElement {
+      const found = Array.from(root().querySelectorAll<HTMLButtonElement>('button')).find(item =>
+        (item.textContent ?? '').includes(label),
+      );
+      if (!found) throw new Error(`No button "${label}"`);
+      return found;
+    }
+
+    function click(label: string): void {
+      button(label).click();
+      fixture.detectChanges();
+    }
+
+    /** Builds A y (B o C) the way the teacher does: tick A, add a group, tick B and C in it. */
+    function buildCombined(component: RulesWizardComponent): void {
+      component.toggle('a', true);
+      component.addGroup();
+      component.toggleInGroup(1, 'b', true);
+      component.toggleInGroup(1, 'c', true);
+      component.setGroupMode(1, 'OR');
+      fixture.detectChanges();
+    }
+
+    it('builds A y (B o C) without typing anything and saves it as a tree', () => {
+      const component = open();
+      const results = emitted(component);
+
+      buildCombined(component);
+      expect(text()).toContain('Requiere: Nodo a y (Nodo b o Nodo c)');
+      component.next();
+      fixture.detectChanges();
+      expect(component.activeStep()).toBe('mode');
+      component.next();
+      fixture.detectChanges();
+      expect(component.activeStep()).toBe('review');
+      expect(text()).toContain('Requiere: Nodo a y (Nodo b o Nodo c)');
+      component.save();
+
+      expect(results).toEqual([
+        {
+          mode: 'AND',
+          prerequisiteIds: ['a', 'b', 'c'],
+          rule: {
+            op: 'AND',
+            operands: [
+              { elementId: 'a' },
+              { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+            ],
+          },
+        },
+      ]);
+    });
+
+    it('works with the buttons and checkboxes of the page, one tab stop each', () => {
+      const component = open();
+
+      click('Agregar grupo');
+      const group = root().querySelector('section.group');
+      const title = group?.querySelector('h4');
+      const boxes = group?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+
+      expect(component.groupDrafts().length).toBe(1);
+      // Named by its title, with its own labelled set of checkboxes.
+      expect(group?.getAttribute('aria-labelledby')).toBe(title?.id);
+      expect(title?.textContent).toContain('Grupo 1');
+      expect(group?.querySelector('legend')?.textContent).toContain('Nodos del grupo 1');
+      expect(boxes?.length).toBe(3);
+      // Nothing is a div with a click handler: the two group actions are native buttons.
+      expect(button('Agregar grupo').tagName).toBe('BUTTON');
+      expect(button('Quitar grupo 1').tagName).toBe('BUTTON');
+      // The title is only a focus target, never a tab stop.
+      expect(title?.getAttribute('tabindex')).toBe('-1');
+      boxes?.[1].click();
+      fixture.detectChanges();
+      expect(component.groupDrafts()[0].ids).toEqual(['b']);
+    });
+
+    it('moves the focus to the new group and announces it', async () => {
+      const component = open();
+
+      click('Agregar grupo');
+      await fixture.whenStable();
+
+      expect(document.activeElement?.id).toBe('rule-group-title-1');
+      expect(text()).toContain('Grupo 1 agregado. Marcá sus nodos.');
+      expect(component.groupDrafts().length).toBe(1);
+    });
+
+    it('removes a group, announces it and gives the focus back to «Agregar grupo»', async () => {
+      const component = open();
+      buildCombined(component);
+
+      click('Quitar grupo 1');
+      await fixture.whenStable();
+
+      expect(component.groupDrafts()).toEqual([]);
+      expect(root().querySelector('section.group')).toBeNull();
+      expect(text()).toContain('Grupo 1 quitado.');
+      expect(text()).toContain('Requiere: Nodo a');
+      expect(document.activeElement).toBe(button('Agregar grupo'));
+    });
+
+    it('numbers the groups again after removing the first one', () => {
+      const component = open();
+      component.addGroup();
+      component.addGroup();
+      fixture.detectChanges();
+
+      component.removeGroup(1);
+      fixture.detectChanges();
+
+      expect(component.groupDrafts().map(group => group.id)).toEqual([2]);
+      expect(root().querySelector('section.group h4')?.textContent).toContain('Grupo 1');
+    });
+
+    it('asks «todos / cualquiera» for the rule and for each group with two or more nodes', () => {
+      const component = open();
+      buildCombined(component);
+      component.next();
+      fixture.detectChanges();
+
+      const radios = Array.from(root().querySelectorAll('generic-radio-group'));
+
+      expect(radios.length).toBe(2);
+      expect(text()).toContain('¿Cómo se combinan los nodos marcados y los grupos?');
+      expect(text()).toContain('¿Cómo se combinan los nodos del grupo 1?');
+      component.setGroupMode(1, 'AND');
+      component.modeValue = 'OR';
+      fixture.detectChanges();
+      expect(text()).toContain('Requiere: Nodo a o (Nodo b y Nodo c)');
+    });
+
+    it('does not ask «todos / cualquiera» of a group with a single node', () => {
+      const component = open();
+      component.toggle('a', true);
+      component.addGroup();
+      component.toggleInGroup(1, 'b', true);
+      component.next();
+      fixture.detectChanges();
+
+      expect(component.activeStep()).toBe('mode');
+      expect(root().querySelectorAll('generic-radio-group').length).toBe(1);
+    });
+
+    it('does not go on with an empty group: says which one and focuses it', async () => {
+      const component = open();
+      const results = emitted(component);
+      component.toggle('a', true);
+      component.addGroup();
+      component.addGroup();
+      component.toggleInGroup(2, 'b', true);
+      fixture.detectChanges();
+
+      click('Siguiente');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.activeStep()).toBe('prerequisites');
+      expect(text()).toContain('El grupo 1 está vacío: marcá al menos un nodo o quitalo.');
+      expect(text()).not.toContain('El grupo 2 está vacío');
+      expect(document.activeElement?.id).toBe('rule-group-title-1');
+      component.onStepClick(2);
+      component.save();
+      expect(component.activeStep()).toBe('prerequisites');
+      expect(results).toEqual([]);
+    });
+
+    it('lets the teacher fix it by ticking a node or removing the group', () => {
+      const component = open();
+      const results = emitted(component);
+      component.toggle('a', true);
+      component.addGroup();
+      component.next();
+      fixture.detectChanges();
+      expect(text()).toContain('El grupo 1 está vacío');
+
+      component.removeGroup(1);
+      fixture.detectChanges();
+      expect(text()).not.toContain('El grupo 1 está vacío');
+      component.save();
+
+      expect(results).toEqual([{ mode: 'AND', prerequisiteIds: ['a'] }]);
+    });
+
+    it('saves a rule without groups in the flat shape, as always', () => {
+      const component = open();
+      const results = emitted(component);
+
+      component.toggle('a', true);
+      component.toggle('b', true);
+      component.modeValue = 'OR';
+      component.save();
+
+      expect(results).toEqual([{ mode: 'OR', prerequisiteIds: ['a', 'b'] }]);
+    });
+
+    it('starts from a saved rule with groups', () => {
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: 'a' },
+          { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+        ],
+      };
+      const component = open(CANDIDATES, { rule, selected: ['a', 'b', 'c'], mode: 'AND' });
+
+      expect(component.selectedIds()).toEqual(['a']);
+      expect(component.groupDrafts()).toEqual([{ id: 1, op: 'OR', ids: ['b', 'c'] }]);
+      expect(text()).toContain('Grupo 1');
+      expect(text()).toContain('Requiere: Nodo a y (Nodo b o Nodo c)');
+      const results = emitted(component);
+      component.save();
+      expect(results[0].rule).toEqual(rule);
+    });
+
+    it('shows a saved rule with more levels but never rewrites it', () => {
+      const deep: RuleGroup = {
+        op: 'AND',
+        operands: [
+          {
+            op: 'OR',
+            operands: [{ elementId: 'a' }, { op: 'AND', operands: [{ elementId: 'b' }] }],
+          },
+        ],
+      };
+      const component = open(CANDIDATES, { rule: deep });
+      const results = emitted(component);
+
+      expect(text()).toContain('Esta regla tiene más niveles de grupos');
+      expect(root().querySelector('generic-stepper')).toBeNull();
+      expect(root().querySelector('generic-checkbox')).toBeNull();
+      component.save();
+      expect(results).toEqual([]);
+    });
+
+    it('keeps the course order inside the root and inside the groups', () => {
+      const component = open();
+      const results = emitted(component);
+
+      component.toggle('c', true);
+      component.toggle('a', true);
+      component.addGroup();
+      component.toggleInGroup(1, 'c', true);
+      component.toggleInGroup(1, 'b', true);
+      component.save();
+
+      expect(results[0].rule?.operands).toEqual([
+        { elementId: 'a' },
+        { elementId: 'c' },
+        { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+      ]);
+    });
+
+    it('offers no groups for a unit rule, nor with fewer than two candidates', () => {
+      open(CANDIDATES, { kind: 'unit', subject: 'Unidad 3' });
+      expect(text()).not.toContain('Agregar grupo');
+
+      open([candidate('a')]);
+      expect(text()).not.toContain('Agregar grupo');
+    });
   });
 });
 

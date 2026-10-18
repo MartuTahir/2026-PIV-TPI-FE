@@ -12,7 +12,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
@@ -24,6 +25,8 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -49,11 +52,18 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 
+type AuthoringTab = 'content' | 'rubric' | 'execution';
+
+const GRADING_YAML_PATH = 'tests/grading.yml';
 const MAIN_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
 const PUBLIC_TESTS_PATH = 'src/test/java/ar/edu/utn/visible/';
 const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
@@ -74,7 +84,10 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericInput,
     GenericModal,
     GenericSelect,
+    GenericTabs,
     OverlayFocusDirective,
+    RubricAuthoringTabComponent,
+    AutoGradingPageComponent,
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
@@ -91,13 +104,13 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
       >
         <header class="challenge-header">
           <div class="challenge-heading">
-            <a genericButton variant="ghost" size="sm" routerLink="/challenges">
+            <a genericButton variant="ghost" size="sm" [routerLink]="backTarget()">
               <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
-              {{ 'practicalAuthoringV2.backToChallenges' | t }}
+              {{ backLabelKey() | t }}
             </a>
             <h1>{{ challengeTitle() }}</h1>
           </div>
-          <div class="challenge-actions">
+          <div class="challenge-actions" [hidden]="activeTab() === 'rubric'">
             <span class="status" [class.status-dirty]="isDirty()">
               <span class="status-dot" aria-hidden="true"></span>
               {{
@@ -127,192 +140,244 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </generic-button>
           </div>
         </header>
-        @if (saveError(); as error) {
-          <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
-            <p>{{ error }}</p>
-          </generic-callout>
-        }
-        @if (service.challenge.isLoading() || filesResource.isLoading()) {
-          <section class="state state-loading" aria-live="polite">
-            <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
-            <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
-          </section>
-        } @else if (service.challenge.error() || filesResource.error()) {
-          <generic-callout class="state" tone="red" [title]="'practicalAuthoringV2.loadError' | t">
-            <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
-            <generic-button variant="secondary" size="sm" (click)="service.reload()">
-              {{ 'practicalAuthoringV2.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else if (!filesResource.hasValue()) {
-          <section class="state state-loading" aria-live="polite">
-            <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
-            <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
-          </section>
-        } @else if (filesResource.hasValue()) {
-          <section
-            class="editor-layout"
-            #editorLayout
-            [style.grid-template-columns]="explorerCollapsed() ? 'minmax(0, 1fr)' : null"
-            [style.--explorer-width.px]="explorerWidth()"
-            [attr.aria-label]="'practicalAuthoringV2.workspace' | t"
-          >
-            <aside
-              id="authoring-explorer"
-              class="explorer"
-              #explorer
-              [style.display]="explorerCollapsed() ? 'none' : null"
-              tabindex="0"
-              (contextmenu)="openContextMenu($event)"
-              (keydown)="onExplorerKeydown($event)"
-              [attr.aria-label]="'practicalAuthoringV2.explorer' | t"
-            >
-              <div class="panel-heading">
-                <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
-                <div class="explorer-actions">
-                  <button
-                    genericIconButton
-                    size="sm"
-                    type="button"
-                    [disabled]="saving()"
-                    [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
-                    [title]="'practicalAuthoringV2.newFile' | t"
-                    (click)="beginCreation('file')"
-                  >
-                    <i class="codicon codicon-new-file" aria-hidden="true"></i>
-                  </button>
-                  <button
-                    genericIconButton
-                    size="sm"
-                    type="button"
-                    [disabled]="saving()"
-                    [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
-                    [title]="'practicalAuthoringV2.newFolder' | t"
-                    (click)="beginCreation('folder')"
-                  >
-                    <i class="codicon codicon-new-folder" aria-hidden="true"></i>
-                  </button>
-                  <button
-                    genericIconButton
-                    size="sm"
-                    type="button"
-                    [disabled]="saving()"
-                    [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
-                    [title]="'practicalAuthoringV2.fromTemplate' | t"
-                    (click)="beginCreation('template')"
-                  >
-                    <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
-                  </button>
-                  <button
-                    genericIconButton
-                    size="sm"
-                    type="button"
-                    [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
-                    [title]="'practicalAuthoringV2.collapseExplorer' | t"
-                    aria-controls="authoring-explorer"
-                    aria-expanded="true"
-                    (click)="toggleExplorer()"
-                  >
-                    <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
-                  </button>
-                </div>
-              </div>
-              @if (draftFiles().length === 0) {
-                <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
-              }
-              <div class="tree-wrap">
-                @if (creationMode() || renameTarget()) {
-                  @let mode = creationMode();
-                  @let target = renameTarget();
-                  <form
-                    class="creation-form"
-                    #creationForm
-                    (submit)="submitEntry($event)"
-                    (keydown.escape)="cancelEntryForm()"
-                  >
-                    @if (mode === 'template') {
-                      <generic-select
-                        [label]="'practicalAuthoringV2.templateLabel' | t"
-                        [options]="templateOptions()"
-                        [value]="templateKind()"
-                        (valueChange)="chooseTemplate($event)"
-                      />
-                    }
-                    <generic-input
-                      [label]="
-                        (target
-                          ? target.isFolder
-                            ? 'practicalAuthoringV2.renameFolderName'
-                            : 'practicalAuthoringV2.renameFileName'
-                          : mode === 'folder'
-                            ? 'practicalAuthoringV2.folderName'
-                            : 'practicalAuthoringV2.fileName'
-                        ) | t
-                      "
-                      [required]="true"
-                      [value]="newName()"
-                      [error]="creationError()"
-                      (valueChange)="newName.set($event); creationError.set('')"
-                    />
-                    <div class="creation-actions">
-                      <generic-button type="submit" variant="secondary" size="sm" [block]="true">
-                        {{
-                          (target ? 'practicalAuthoringV2.rename' : 'practicalAuthoringV2.create')
-                            | t
-                        }}
-                      </generic-button>
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [block]="true"
-                        (click)="cancelEntryForm()"
-                      >
-                        {{ 'practicalAuthoringV2.cancel' | t }}
-                      </generic-button>
-                    </div>
-                  </form>
-                }
-                <app-authoring-worktree
-                  [tree]="worktree()"
-                  [selectedPath]="selectedPath()"
-                  [theme]="treeTheme()"
-                  (selected)="onTreeSelection($event)"
-                  (contextRequested)="openTreeContextMenu($event)"
-                />
-              </div>
-            </aside>
-            <div
-              class="explorer-resizer"
-              role="separator"
-              tabindex="0"
-              aria-orientation="vertical"
-              aria-controls="authoring-explorer"
-              [attr.aria-label]="'practicalAuthoringV2.resizeExplorer' | t"
-              [attr.aria-valuemin]="224"
-              [attr.aria-valuemax]="explorerMaximumWidth()"
-              [attr.aria-valuenow]="explorerWidth()"
-              [style.display]="explorerCollapsed() ? 'none' : null"
-              (pointerdown)="startExplorerResize($event, editorLayout)"
-              (keydown)="resizeExplorerWithKeyboard($event)"
-            ></div>
-            <section class="editor" [attr.aria-label]="'practicalAuthoringV2.codeEditor' | t">
-              <app-authoring-open-files
-                [files]="openFiles()"
-                [selectedPath]="selectedPath()"
-                [modifiedPaths]="dirtyPaths()"
-                [explorerCollapsed]="explorerCollapsed()"
-                (selected)="selectFile($event)"
-                (closed)="closeFile($event)"
-                (explorerToggled)="toggleExplorer()"
-              />
-              <app-monaco-editor
-                class="code-editor"
-                [value]="selectedFile()?.content ?? ''"
-                [language]="languageForPath(selectedPath() ?? '')"
-                [readOnly]="!selectedFile() || saving()"
-                (valueChange)="editContent($event)"
-              />
+        <generic-tabs
+          #authoringTabs
+          class="authoring-tabs"
+          idPrefix="template-authoring-tabs"
+          [tabs]="tabItems()"
+          [activeId]="activeTab()"
+          [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
+          (tabChange)="selectTab($event.id)"
+        />
+        <div
+          class="tab-panel"
+          role="tabpanel"
+          [hidden]="activeTab() !== 'content'"
+          [id]="authoringTabs.panelId('content')"
+          [attr.aria-labelledby]="authoringTabs.tabId('content')"
+        >
+          @if (saveError(); as error) {
+            <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
+              <p>{{ error }}</p>
+            </generic-callout>
+          }
+          @if (service.challenge.isLoading() || filesResource.isLoading()) {
+            <section class="state state-loading" aria-live="polite">
+              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
+              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
             </section>
+          } @else if (service.challenge.error() || filesResource.error()) {
+            <generic-callout
+              class="state"
+              tone="red"
+              [title]="'practicalAuthoringV2.loadError' | t"
+            >
+              <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
+              <generic-button variant="secondary" size="sm" (click)="service.reload()">
+                {{ 'practicalAuthoringV2.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (!filesResource.hasValue()) {
+            <section class="state state-loading" aria-live="polite">
+              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
+              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
+            </section>
+          } @else if (filesResource.hasValue()) {
+            <section
+              class="editor-layout"
+              #editorLayout
+              [style.grid-template-columns]="explorerCollapsed() ? 'minmax(0, 1fr)' : null"
+              [style.--explorer-width.px]="explorerWidth()"
+              [attr.aria-label]="'practicalAuthoringV2.workspace' | t"
+            >
+              <aside
+                id="authoring-explorer"
+                class="explorer"
+                #explorer
+                [style.display]="explorerCollapsed() ? 'none' : null"
+                tabindex="0"
+                (contextmenu)="openContextMenu($event)"
+                (keydown)="onExplorerKeydown($event)"
+                [attr.aria-label]="'practicalAuthoringV2.explorer' | t"
+              >
+                <div class="panel-heading">
+                  <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
+                  <div class="explorer-actions">
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
+                      [title]="'practicalAuthoringV2.newFile' | t"
+                      (click)="beginCreation('file')"
+                    >
+                      <i class="codicon codicon-new-file" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
+                      [title]="'practicalAuthoringV2.newFolder' | t"
+                      (click)="beginCreation('folder')"
+                    >
+                      <i class="codicon codicon-new-folder" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
+                      [title]="'practicalAuthoringV2.fromTemplate' | t"
+                      (click)="beginCreation('template')"
+                    >
+                      <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
+                      [title]="'practicalAuthoringV2.collapseExplorer' | t"
+                      aria-controls="authoring-explorer"
+                      aria-expanded="true"
+                      (click)="toggleExplorer()"
+                    >
+                      <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+                @if (draftFiles().length === 0) {
+                  <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
+                }
+                <div class="tree-wrap">
+                  @if (creationMode() || renameTarget()) {
+                    @let mode = creationMode();
+                    @let target = renameTarget();
+                    <form
+                      class="creation-form"
+                      #creationForm
+                      (submit)="submitEntry($event)"
+                      (keydown.escape)="cancelEntryForm()"
+                    >
+                      @if (mode === 'template') {
+                        <generic-select
+                          [label]="'practicalAuthoringV2.templateLabel' | t"
+                          [options]="templateOptions()"
+                          [value]="templateKind()"
+                          (valueChange)="chooseTemplate($event)"
+                        />
+                      }
+                      <generic-input
+                        [label]="
+                          (target
+                            ? target.isFolder
+                              ? 'practicalAuthoringV2.renameFolderName'
+                              : 'practicalAuthoringV2.renameFileName'
+                            : mode === 'folder'
+                              ? 'practicalAuthoringV2.folderName'
+                              : 'practicalAuthoringV2.fileName'
+                          ) | t
+                        "
+                        [required]="true"
+                        [value]="newName()"
+                        [error]="creationError()"
+                        (valueChange)="newName.set($event); creationError.set('')"
+                      />
+                      <div class="creation-actions">
+                        <generic-button type="submit" variant="secondary" size="sm" [block]="true">
+                          {{
+                            (target ? 'practicalAuthoringV2.rename' : 'practicalAuthoringV2.create')
+                              | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [block]="true"
+                          (click)="cancelEntryForm()"
+                        >
+                          {{ 'practicalAuthoringV2.cancel' | t }}
+                        </generic-button>
+                      </div>
+                    </form>
+                  }
+                  <app-authoring-worktree
+                    [tree]="worktree()"
+                    [selectedPath]="selectedPath()"
+                    [theme]="treeTheme()"
+                    (selected)="onTreeSelection($event)"
+                    (contextRequested)="openTreeContextMenu($event)"
+                  />
+                </div>
+              </aside>
+              <div
+                class="explorer-resizer"
+                role="separator"
+                tabindex="0"
+                aria-orientation="vertical"
+                aria-controls="authoring-explorer"
+                [attr.aria-label]="'practicalAuthoringV2.resizeExplorer' | t"
+                [attr.aria-valuemin]="224"
+                [attr.aria-valuemax]="explorerMaximumWidth()"
+                [attr.aria-valuenow]="explorerWidth()"
+                [style.display]="explorerCollapsed() ? 'none' : null"
+                (pointerdown)="startExplorerResize($event, editorLayout)"
+                (keydown)="resizeExplorerWithKeyboard($event)"
+              ></div>
+              <section class="editor" [attr.aria-label]="'practicalAuthoringV2.codeEditor' | t">
+                <app-authoring-open-files
+                  [files]="openFiles()"
+                  [selectedPath]="selectedPath()"
+                  [modifiedPaths]="dirtyPaths()"
+                  [explorerCollapsed]="explorerCollapsed()"
+                  (selected)="selectFile($event)"
+                  (closed)="closeFile($event)"
+                  (explorerToggled)="toggleExplorer()"
+                />
+                <app-monaco-editor
+                  class="code-editor"
+                  [value]="selectedFile()?.content ?? ''"
+                  [language]="languageForPath(selectedPath() ?? '')"
+                  [readOnly]="!selectedFile() || saving()"
+                  (valueChange)="editContent($event)"
+                />
+              </section>
+            </section>
+          }
+        </div>
+        @if (permissions.can('configureAutoGrading')) {
+          <section
+            class="tab-panel execution-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'execution'"
+            [id]="authoringTabs.panelId('execution')"
+            [attr.aria-labelledby]="authoringTabs.tabId('execution')"
+          >
+            @if (gradingFile(); as file) {
+              <app-auto-grading-page
+                [challengeId]="challengeId()"
+                [gradingYaml]="file.content"
+                (gradingYamlChange)="editContent($event, file.path)"
+              />
+            } @else {
+              <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
+                <p>{{ 'autoGrading.missingFileDescription' | t }}</p>
+              </generic-callout>
+            }
+          </section>
+        }
+        @if (activeTab() === 'rubric') {
+          <section
+            class="tab-panel rubric-panel"
+            role="tabpanel"
+            [id]="authoringTabs.panelId('rubric')"
+            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
+          >
+            <app-rubric-authoring-tab [challengeId]="challengeId()" />
           </section>
         }
         @if (contextPoint(); as point) {
@@ -365,14 +430,49 @@ export class TemplateAuthoringV2PageComponent {
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
+  readonly permissions = inject(PermissionsService);
+
+  /** Query parameters of the entry URL, kept so context survives back and recovery. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** Course context carried by the entry link (`origin=course`). */
+  private readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  /** Back destination: the safe course return URL, or the catalog standalone. */
+  readonly backTarget = computed<readonly string[] | UrlTree>(() => {
+    const returnUrl = this.authoringContext().returnUrl;
+    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+  });
+  readonly backLabelKey = computed(() =>
+    this.authoringContext().returnUrl
+      ? 'challengeForm.backToCourse'
+      : 'practicalAuthoringV2.backToChallenges',
+  );
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
   private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
   readonly service = inject(ChallengeAuthoringService);
   readonly filesResource = this.service.templateFiles;
+  readonly activeTab = signal<AuthoringTab>('content');
+  readonly tabItems = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const tabs: GenericTabItem[] = [
+      { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
+    ];
+    if (this.permissions.can('configureAutoGrading')) {
+      tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
+    }
+    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    return tabs;
+  });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
   readonly selectedFolder = signal('');
@@ -473,6 +573,9 @@ export class TemplateAuthoringV2PageComponent {
   readonly selectedFile = computed(() =>
     this.draftFiles().find(file => file.path === this.selectedPath()),
   );
+  readonly gradingFile = computed(() =>
+    this.draftFiles().find(file => file.path === GRADING_YAML_PATH),
+  );
   isDirty(path?: string): boolean {
     const baseline = this.baseline();
     const draft = this.draftFiles();
@@ -562,10 +665,23 @@ export class TemplateAuthoringV2PageComponent {
       }
       this.redirectedChallengeId = id;
       this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
-      void this.router.navigate(['/challenges/practical/setup', id]).catch(() => undefined);
+      const context = this.authoringContext();
+      const navigation = Object.keys(context).length
+        ? this.router.navigate(['/challenges/practical/setup', id], {
+            queryParams: { ...context },
+          })
+        : this.router.navigate(['/challenges/practical/setup', id]);
+      void navigation.catch(() => undefined);
     });
   }
 
+  selectTab(id: string): void {
+    if (id === 'content' || id === 'rubric') {
+      this.activeTab.set(id);
+    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+      this.activeTab.set(id);
+    }
+  }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;
     this.selectedPath.set(path);

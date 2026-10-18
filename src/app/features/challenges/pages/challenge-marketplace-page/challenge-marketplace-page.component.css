@@ -5,18 +5,18 @@
 
 .marketplace {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--space-3);
   color: var(--tpi-text);
 }
 
 .intro {
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-secondary);
 }
 
 .data {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -24,14 +24,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
 }
 
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.75rem 1rem;
+  gap: var(--space-3) var(--space-4);
   min-width: 0;
 }
 
@@ -50,21 +50,15 @@
   justify-self: end;
 }
 
-.note,
-.refresh-status {
-  grid-column: 1 / -1;
-}
-
 .note {
   color: var(--text-secondary);
-  font-size: var(--fs-small);
+  font-size: var(--fs-body);
   margin: 0;
 }
 
 .refresh-status {
   display: flex;
   align-items: center;
-  min-height: 14px;
 }
 
 .cards {
@@ -74,6 +68,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  transition: opacity 0.15s ease-in-out;
 }
 
 .loading {
@@ -87,12 +82,26 @@
 
 .table-scroll {
   overflow-x: auto;
+  transition: opacity 0.15s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cards,
+  .table-scroll {
+    transition: none;
+  }
 }
 
 generic-title:focus-visible,
 .table-scroll:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: -2px;
+}
+
+.data[aria-busy='true'] .cards,
+.data[aria-busy='true'] .table-scroll {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 generic-table {
@@ -126,14 +135,18 @@ generic-table {
 }
 
 .pagination {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
+  display: block;
+  width: 100%;
   padding-block: 1rem;
 }
 
+.pager {
+  display: block;
+  width: 100%;
+}
+
 .copy-status {
-  margin-bottom: 1rem;
+  min-width: 0;
 }
 
 .announcement {

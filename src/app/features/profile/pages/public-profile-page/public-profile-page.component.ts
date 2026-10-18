@@ -19,6 +19,7 @@ import {
   GenericCard,
   GenericSpinner,
   GenericTitle,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -54,6 +55,7 @@ function formatDateTime(value: string | null | undefined): string | null {
   selector: 'app-public-profile-page',
   standalone: true,
   imports: [
+    GenericIcon,
     GenericAvatar,
     GenericBadge,
     GenericBreadcrumb,
@@ -75,27 +77,32 @@ export class PublicProfilePageComponent {
   readonly id = input.required<string>();
 
   protected readonly avatarError = signal(false);
+  protected readonly bannerError = signal(false);
 
   protected readonly profile = toSignal(
     toObservable(this.id).pipe(
       switchMap(id => {
         this.avatarError.set(false);
+        this.bannerError.set(false);
         const publicReq = this.profileService.getPublicProfile(id).pipe(catchError(() => of(null)));
+        const bannerReq = this.profileService
+          .getPublicProfileBanner(id)
+          .pipe(catchError(() => of(null)));
         const adminReq = this.adminUsersService
           ? this.adminUsersService.listUsers().pipe(catchError(() => of([])))
           : of([]);
 
-        return forkJoin({ publicProfile: publicReq, adminUsers: adminReq }).pipe(
-          map(({ publicProfile, adminUsers }) => {
+        return forkJoin({ publicProfile: publicReq, banner: bannerReq, adminUsers: adminReq }).pipe(
+          map(({ publicProfile, banner, adminUsers }) => {
             if (!publicProfile) return null;
             const adminUser = adminUsers.find(u => u.id === id);
-            if (!adminUser) return publicProfile;
             return {
               ...publicProfile,
-              role: publicProfile.role ?? adminUser.role,
-              createdAt: publicProfile.createdAt ?? adminUser.createdAt,
-              legajo: publicProfile.legajo ?? adminUser.legajo,
-              accountStatus: publicProfile.accountStatus ?? adminUser.accountStatus,
+              bannerUrl: banner?.bannerUrl ?? null,
+              role: publicProfile.role ?? adminUser?.role,
+              createdAt: publicProfile.createdAt ?? adminUser?.createdAt,
+              legajo: publicProfile.legajo ?? adminUser?.legajo ?? null,
+              accountStatus: publicProfile.accountStatus ?? adminUser?.accountStatus ?? null,
             };
           }),
           catchError(() => of(null)),

@@ -1,20 +1,26 @@
-import { ApplicationRef, type WritableSignal } from '@angular/core';
+import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { RankingDataPort } from '../../data-access/ranking-data.port';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, type I18nParams } from '../../../../core/i18n';
+import {
+  FakeI18nPort,
+  provideSpanishI18n,
+  spanishSubset,
+} from '../../../../core/i18n/i18n-testing';
+import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
   RankingRow,
   StaffRankingView,
   StudentRankingView,
 } from '../../data-access/ranking.models';
-import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 import { RankingPageComponent } from './ranking-page.component';
 
 /** The ranking of one course, as `/ranking/:courseId` opens it. */
@@ -63,6 +69,45 @@ function create(view: StaffRankingView | null): HTMLElement {
   return fixture.nativeElement as HTMLElement;
 }
 
+function staffOf(n: number): StaffRankingView {
+  return {
+    role: 'TEACHER',
+    rows: Array.from({ length: n }, (_, i) => row(i + 1)),
+    cutoffs: null,
+    totalEnrolled: n,
+  };
+}
+
+/** Real Spanish texts tagged with the active language, to see a text translated again. */
+class TaggedI18n extends FakeI18nPort {
+  constructor() {
+    super(spanishSubset('ranking'));
+  }
+
+  override t(key: string, params?: I18nParams): string {
+    return `[${this.lang()}] ${super.t(key, params)}`;
+  }
+}
+
+/** The page after the ranking request failed with `error`. */
+function fail(error: unknown): HTMLElement {
+  TestBed.configureTestingModule({
+    imports: [RankingPageComponent],
+    providers: [
+      provideRouter([]),
+      provideSpanishI18n(),
+      IN_COURSE,
+      {
+        provide: RankingDataPort,
+        useValue: { getRanking: (): Observable<never> => throwError(() => error) },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(RankingPageComponent);
+  fixture.detectChanges();
+  return fixture.nativeElement as HTMLElement;
+}
+
 /** Protected members the specs need to drive. */
 function internals(c: RankingPageComponent): {
   page: WritableSignal<number>;
@@ -75,7 +120,7 @@ function internals(c: RankingPageComponent): {
 describe('RankingPageComponent', () => {
   it('shows staff names, zone headers and the status of each row', () => {
     const rows = [row(1, { zone: 'p90' }), row(2), row(3, { zone: 'p10', mandatoryPassedPct: 50 })];
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 3 });
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
     const text = el.textContent ?? '';
 
     expect(text).toContain('Ana N1');
@@ -84,15 +129,104 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(3);
   });
 
-  it('explains the percentile with a keyboard-reachable tooltip on its column header', () => {
-    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 });
-    const tip = el.querySelector('th generic-tooltip');
-    const trigger = tip?.querySelector('[tabindex="0"]');
-
-    expect(trigger?.textContent?.trim()).toBe('Percentil');
-    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  it('draws a profile photo only once it loads, and the initials for a broken one', async () => {
+    // Fake image loader: urls with "ok" load, the rest fail (an expired presigned url).
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(url: string) {
+        queueMicrotask(() => (url.includes('ok') ? this.onload?.() : this.onerror?.()));
+      }
+    }
+    vi.stubGlobal('Image', FakeImage);
+    const rows = [
+      row(1, { photoUrl: 'https://cdn.test/ok.png' }),
+      row(2, { photoUrl: 'https://cdn.test/expired.png' }),
+    ];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
+    await Promise.resolve();
     TestBed.inject(ApplicationRef).tick();
-    expect(el.textContent).toContain(PERCENTILE_HELP);
+
+    const avatars = [...el.querySelectorAll('tbody tr:not(.zone) generic-avatar')];
+    expect(avatars[0].querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/ok.png');
+    expect(avatars[1].querySelector('img')).toBeNull();
+    expect(avatars[1].querySelector('.tpi-initials')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the staff columns (file number, mandatory, lost lives) and no percentile', () => {
+    const el = create({
+      role: 'TEACHER',
+      rows: [row(1, { fileNumber: '4321', mandatoryPassedPct: 75, lostLives: 2 })],
+      cutoffs: null,
+      totalEnrolled: 30,
+    });
+    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+
+    expect(headers).toEqual([
+      '#',
+      'Alumno',
+      'Legajo',
+      'Nivel',
+      'XP',
+      'Insignias',
+      'Obligatorios',
+      'Vidas perdidas',
+      'Estado',
+    ]);
+    const cells = [...el.querySelectorAll('tbody tr:not(.zone) td')].map(td =>
+      td.textContent?.trim(),
+    );
+    expect(cells).toContain('4321');
+    expect(cells).toContain('75 %');
+    expect(cells).toContain('2');
+    expect(el.textContent).not.toContain('Percentil');
+  });
+
+  it('shows the student the badges column and the XP missing to the position above', () => {
+    const anon = (i: number, over: Partial<RankingRow> = {}): RankingAnonRow => {
+      const { studentId, name, lastName, fileNumber, ...rest } = row(i, over);
+      void [studentId, name, lastName, fileNumber];
+      return { ...rest, pseudonym: `Estudiante #0${i}` };
+    };
+    const me = row(2, { xpTotal: 700, badges: 4 });
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me,
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [anon(1, { xpTotal: 900 }), me],
+      totalEnrolled: 30,
+    };
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+
+    expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Estado']);
+    expect(el.textContent).toContain('Te faltan 200 XP para el puesto 1');
+    // The own-position card explains how the promotion is calculated, behind a disclosure.
+    const help = el.querySelector('generic-disclosure.how-promo details');
+    expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
+    expect(help?.textContent).toContain('No haber perdido ninguna vida');
+    expect(help?.querySelectorAll('li').length).toBe(3);
+    // No stray status icon (the "?") beside the card: the tone already tells the zone.
+    const icon = el.querySelector('generic-callout.me-callout generic-status-icon');
+    expect(icon ? getComputedStyle(icon).display : 'none').toBe('none');
+    expect(el.textContent).not.toContain('Percentil');
   });
 
   it('shows under the name which criterion settled each XP tie (HU-25)', () => {
@@ -190,10 +324,25 @@ describe('RankingPageComponent', () => {
     expect(bodyRows[2].querySelector('.tiebreak')).toBeNull();
   });
 
-  it('explains the tiebreak order below the table', () => {
-    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 });
+  it('explains promotion and the tiebreak order to staff too, in the help disclosure', () => {
+    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 30 });
+    const help = el.querySelector('generic-disclosure.how-promo details');
 
-    expect(el.textContent).toContain('más insignias, menos vidas perdidas y más ejercicios');
+    expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
+    expect(help?.textContent).toContain('más insignias, menos vidas perdidas y más ejercicios');
+    // The old notes below the table repeated the help: they are gone.
+    expect(el.querySelector('p.foot')).toBeNull();
+  });
+
+  it('shows no zones, no state column and says why, with fewer than 10 enrolled', () => {
+    const rows = [row(1), row(2), row(3)];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
+    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+
+    expect(el.querySelectorAll('tr.zone').length).toBe(0);
+    expect(headers).not.toContain('Estado');
+    expect(el.textContent).not.toContain('Regulares');
+    expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
   it('paginates by 10 rows', () => {
@@ -239,15 +388,114 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.zone)')).toHaveLength(3);
   });
 
-  it('shows the error state when the fetch fails', () => {
-    const el = create(null);
+  it.each([
+    ['forbidden', 'No tenés acceso a este ranking', 'Solo pueden verlo', false],
+    ['notFound', 'No encontramos este curso', 'Revisá el enlace', false],
+    [
+      'unavailable',
+      'El ranking no está disponible ahora',
+      'Uno de los servicios no responde',
+      true,
+    ],
+    ['network', 'No pudimos traer el ranking', 'Revisá tu conexión', true],
+    ['unknown', 'No pudimos traer el ranking', 'Algo salió mal', true],
+  ] as const)('explains a %s failure and offers a way out (T-45.7)', (kind, title, body, retry) => {
+    const state = fail(new RankingLoadError(kind)).querySelector('generic-empty-state');
 
-    expect(el.textContent).toContain('No pudimos traer el ranking');
+    expect(state?.textContent).toContain(title);
+    expect(state?.textContent).toContain(body);
+    expect(state?.querySelector('generic-button') !== null).toBe(retry);
+    // Without a retry, the way out is the course picker.
+    expect(state?.querySelector('a[href="/ranking"]') !== null).toBe(!retry);
+  });
+
+  it('shows an error that is not a ranking failure as unknown', () => {
+    expect(fail(new Error('boom')).textContent).toContain('Algo salió mal');
+  });
+
+  describe('data notice (T-45.7)', () => {
+    // Fixed "now" in local time, so "today" does not depend on when the suite runs.
+    const NOW = new Date(2026, 9, 16, 12, 0);
+
+    function notice(el: HTMLElement): string {
+      return el.querySelector('generic-callout.data-notice')?.textContent ?? '';
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('shows none for a fresh ranking', () => {
+      const el = create({ ...staffOf(1), dataStatus: 'FRESH', generatedAt: NOW.toISOString() });
+
+      expect(el.querySelector('generic-callout.data-notice')).toBeNull();
+    });
+
+    it('warns that some data is missing when the ranking is degraded', () => {
+      expect(notice(create({ ...staffOf(1), dataStatus: 'DEGRADED' }))).toContain(
+        'Faltan algunos datos',
+      );
+    });
+
+    it('translates the degraded notice again when the language changes', async () => {
+      const i18n = new TaggedI18n();
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: I18nPort, useValue: i18n },
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: {
+              getRanking: (): Observable<StaffRankingView> =>
+                of({ ...staffOf(1), dataStatus: 'DEGRADED' }),
+            },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(notice(el)).toContain('[es] Faltan algunos datos');
+
+      await i18n.setLang('en');
+      fixture.detectChanges();
+
+      expect(notice(el)).toContain('[en]');
+    });
+
+    it('tells the time of a stale ranking saved today', () => {
+      const generatedAt = new Date(2026, 9, 16, 1, 15).toISOString();
+
+      expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+        'Datos guardados: 01:15.',
+      );
+    });
+
+    it('tells the date and time of a stale ranking saved another day', () => {
+      const generatedAt = new Date(2026, 9, 14, 20, 5).toISOString();
+
+      expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+        'Datos guardados: 14/10/2026 20:05.',
+      );
+    });
+
+    it.each([undefined, 'not-a-date'])(
+      'still warns about a stale ranking whose time is %s',
+      generatedAt => {
+        expect(notice(create({ ...staffOf(1), dataStatus: 'STALE', generatedAt }))).toContain(
+          'Se muestran datos guardados',
+        );
+      },
+    );
   });
 
   it('groups rows by zone so each header shows once', () => {
     const rows = [row(1, { zone: 'p90' }), row(2, { lostLives: 1, zone: 'p90' }), row(3)];
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 3 });
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
 
     expect(el.querySelectorAll('tr.zone').length).toBe(2);
   });
@@ -411,5 +659,81 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 
     expect(el.textContent).toContain('Todavía no estás en ningún curso');
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
+  function createWithDetail(view: StaffRankingView): {
+    el: HTMLElement;
+    detectChanges: () => void;
+  } {
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<StaffRankingView> => of(view),
+            getCurrentLives: (): Observable<number> => of(2),
+          },
+        },
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
+        {
+          provide: BadgesDataPort,
+          useValue: {
+            getStudentBadges: (): Observable<{ earned: never[]; pending: never[] }> =>
+              of({ earned: [], pending: [] }),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    return {
+      el: fixture.nativeElement as HTMLElement,
+      detectChanges: () => fixture.detectChanges(),
+    };
+  }
+
+  it('opens the detail of a row in a side drawer from its name, and closes it', () => {
+    const rows = [row(1, { fileNumber: '4321', completedExercises: 7 }), row(2)];
+    const { el, detectChanges } = createWithDetail({
+      role: 'TEACHER',
+      rows,
+      cutoffs: null,
+      totalEnrolled: 2,
+    });
+    expect(el.querySelector('app-ranking-detail')).toBeNull();
+
+    const open = el.querySelector<HTMLButtonElement>('tbody .who-open');
+    expect(open?.getAttribute('aria-label')).toBe('Ver detalle de Ana N1');
+    open!.click();
+    detectChanges();
+
+    const drawer = el.querySelector('generic-drawer [role="dialog"]');
+    expect(drawer?.getAttribute('aria-label')).toBe('Detalle del ranking');
+    const detail = el.querySelector('app-ranking-detail');
+    expect(detail?.textContent).toContain('Ana N1');
+    expect(detail?.textContent).toContain('Legajo 4321');
+    expect(detail?.textContent).toContain('Cierre del curso');
+    expect(detail?.querySelectorAll('generic-stat').length).toBeGreaterThan(4);
+    expect(detail?.textContent).toContain('Primer puesto');
+    // Lives come from the student's progress, next to the next position: 2 of 3.
+    const lives = [...(detail?.querySelectorAll('generic-stat') ?? [])].find(s =>
+      s.textContent?.includes('Vidas'),
+    );
+    expect(lives?.textContent?.replace(/s+/g, ' ')).toContain('2 / 3');
+    // The promotion conditions replace the percentile: each one says if it is met.
+    expect(detail?.textContent).toContain('Condiciones de promoción');
+    expect(detail?.textContent).toContain('Aprobar todos los obligatorios');
+    expect(detail?.querySelectorAll('.rk-detail-checklist li').length).toBe(3);
+    expect(detail?.textContent).not.toContain('Percentil');
+
+    el.querySelector<HTMLButtonElement>('button[aria-label="Cerrar detalle"]')!.click();
+    detectChanges();
+    expect(el.querySelector('app-ranking-detail')).toBeNull();
   });
 });

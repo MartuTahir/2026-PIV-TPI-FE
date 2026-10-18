@@ -90,7 +90,7 @@ export interface ProfessorOption {
           </generic-callout>
         }
 
-        <!-- PASO 0: Curso Base y Docentes Asignados (o Selección de Cohorte Origen) -->
+        <!-- STEP 0: base course and assigned professors (or clone-origin course selection) -->
         @if (currentStep() === 0) {
           <div class="step-content">
             @if (!initialCohort() && existingCohorts().length > 0) {
@@ -114,7 +114,7 @@ export interface ProfessorOption {
               </div>
             }
             @if (creationMode() === 'CLONE') {
-              <!-- Searchable Dropdown de Cohorte Origen -->
+              <!-- Searchable dropdown of the clone-origin course -->
               <div class="search-box">
                 <label class="field-label" for="origin-search-input">
                   {{ 'courses.cohortForm.originLabel' | t }}
@@ -806,7 +806,7 @@ export interface ProfessorOption {
               }
             </div>
 
-            <!-- Resumen de cohorte a crear -->
+            <!-- Summary of the course to create -->
             <div class="card-box">
               <h3 class="summary-title">{{ 'courses.cohortForm.summaryTitle' | t }}</h3>
               <div class="grid-gap">
@@ -1305,6 +1305,7 @@ export class CourseCohortFormModalComponent {
   readonly isOriginDropdownOpen = signal(false);
   readonly cohortName = signal('');
   private cloneNameInitialized = false;
+  private autoAssignedProfessor = false;
   readonly inheritSettings = signal(true);
   readonly settingsInheritanceMode = signal<'ALL' | 'CUSTOM'>('ALL');
   readonly inheritModality = signal(true);
@@ -1664,6 +1665,18 @@ export class CourseCohortFormModalComponent {
           const single = this.courseBases()[0];
           this.courseBaseId.set(single.id);
           this.courseBaseSearch.set(single.name);
+        }
+
+        if (!this.autoAssignedProfessor) {
+          const user = this.authService?.currentUser();
+          if (user) {
+            const isProfessor =
+              user.role === 'teacher' || user.role?.toUpperCase().includes('PROFESSOR');
+            if (isProfessor && this.assignedProfessors().length === 0) {
+              this.addSelfAsProfessor();
+            }
+            this.autoAssignedProfessor = true;
+          }
         }
       }
     });

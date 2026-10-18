@@ -1,5 +1,7 @@
+import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -32,6 +34,7 @@ describe('RegisterPageComponent', () => {
       imports: [RegisterPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: AuthService, useValue: { terms: (): Observable<null> => of(null) } },
       ],
     });
@@ -54,4 +57,18 @@ describe('RegisterPageComponent', () => {
       expect(visibleInputs().every(input => input.hasAttribute('autocomplete'))).toBe(true);
     },
   );
+
+  it('switches role and clears the error when the tabs emit a change', () => {
+    const state = fixture.componentInstance as unknown as {
+      errorMessage: WritableSignal<string | null>;
+      tab: WritableSignal<string>;
+    };
+    state.errorMessage.set('previous error');
+
+    fixture.componentInstance.onTabChange({ id: 'professor', label: 'Profesor' });
+    fixture.detectChanges();
+
+    expect(state.tab()).toBe('professor');
+    expect(state.errorMessage()).toBeNull();
+  });
 });

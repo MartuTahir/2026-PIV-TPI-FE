@@ -21,6 +21,7 @@ import type {
   CourseMaterials,
   NodeDetail,
   Progress,
+  RuleGroup,
   StudentLevel,
 } from '../roadmap/roadmap.models';
 
@@ -319,6 +320,99 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
 
+  it('saves a rule with groups through PATCH /rules with { rule } and reads the tree back', () => {
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: 'n-1' },
+        { op: 'OR', operands: [{ elementId: 'n-3' }, { elementId: 'n-4' }] },
+      ],
+    };
+    httpService.patchHandler = (): Observable<never> =>
+      of(
+        wrap({ nodeId: 'n-5', mode: 'AND', prerequisiteNodeIds: ['n-1', 'n-3', 'n-4'], rule }),
+      ) as Observable<never>;
+    let saved: unknown;
+    adapter.updateRuleTree('c-1', 'n-5', rule).subscribe(rules => (saved = rules));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-5/rules');
+    expect(httpService.lastBody).toEqual({ rule });
+    expect(saved).toEqual({
+      nodeId: 'n-5',
+      mode: 'AND',
+      prerequisiteNodeIds: ['n-1', 'n-3', 'n-4'],
+      rule,
+    });
+  });
+
+  it('surfaces the 400 of a rule tree the backend rejects', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              type: 'https://tpi.utn.frc/errors/node.rule-invalid',
+              title: 'Invalid rule',
+              detail: 'Empty group',
+              status: 400,
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .updateRuleTree('c-1', 'n-5', { op: 'AND', operands: [{ op: 'OR', operands: [] }] })
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('node.rule-invalid');
+  });
+
+  it('does not rewrite the groups of a node when an edge is added or removed', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      of(
+        wrap({
+          ...ROADMAP,
+          sections: [
+            {
+              ...ROADMAP.sections[0],
+              nodes: [
+                ...ROADMAP.sections[0].nodes,
+                {
+                  id: 'n-3',
+                  type: 'EXAM',
+                  name: 'Combined',
+                  sortOrder: 3,
+                  mandatory: true,
+                  prerequisiteNodeIds: ['n-1', 'n-2'],
+                  rule: {
+                    op: 'AND',
+                    operands: [
+                      { elementId: 'n-1' },
+                      { op: 'OR', operands: [{ elementId: 'n-2' }, { elementId: 'n-1' }] },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    const failures: RoadmapApiError[] = [];
+    adapter
+      .addConnection('c-1', 'n-2', 'n-3')
+      .subscribe({ error: (error: RoadmapApiError) => failures.push(error) });
+    adapter
+      .removeConnection('c-1', 'n-1->n-3')
+      .subscribe({ error: (error: RoadmapApiError) => failures.push(error) });
+
+    expect(failures.map(failure => [failure.status, failure.code])).toEqual([
+      [409, 'node.rule-combined'],
+      [409, 'node.rule-combined'],
+    ]);
+    expect(httpService.patchEndpoints).toEqual([]);
+  });
+
   it('saves unit rules through PATCH /sections/{id}/rules with mode and unit ids', () => {
     let done = false;
     adapter.updateSectionRules('c-1', 's-2', 'AND', ['s-1']).subscribe(() => (done = true));
@@ -541,6 +635,18 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
     expect(httpService.lastBody).toEqual({ sortOrder: 1 });
+  });
+
+  it('reorders a node before/after another by their own sortOrder', () => {
+    // n-1 is sortOrder 1 and n-2 is 2: dropping n-2 before n-1 targets order 1.
+    adapter.reorderActivity('c-1', 's-1', 'n-2', 'n-1', true).subscribe();
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
+    expect(httpService.lastBody).toEqual({ sortOrder: 1 });
+
+    // Dropping n-1 after n-2 targets order 2.
+    adapter.reorderActivity('c-1', 's-1', 'n-1', 'n-2', false).subscribe();
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-1');
+    expect(httpService.lastBody).toEqual({ sortOrder: 2 });
   });
 
   it('rejects moving the first activity up without calling the backend', () => {

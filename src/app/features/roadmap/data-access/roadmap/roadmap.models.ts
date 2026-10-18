@@ -100,10 +100,16 @@ export interface Activity {
   // adapter assigns it a non-overlapping default on creation; the teacher relocates it by dragging.
   positionX: number;
   positionY: number;
+  // Order of the node inside its unit as the backend keeps it (1-based, may have gaps after a
+  // delete). Absent on sections saved before this field: read it through `sortOrderOf()`.
+  sortOrder?: number;
   // How the node combines its prerequisites (HU-13): 'AND' needs all of them, 'OR' any one.
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
   prerequisiteMode?: PrerequisiteMode;
+  // The same rule as a tree (HU-59), as the backend reads it: a flat rule comes as a one-level
+  // group. Absent when the node has no rules.
+  rule?: RuleGroup;
   // Lives policy (mirror of the backend's `livesPolicy`, T-15.4). Absent means STANDARD.
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
@@ -174,11 +180,32 @@ export function prerequisiteModeOf(node: Pick<Activity, 'prerequisiteMode'>): Pr
   return node.prerequisiteMode ?? 'AND';
 }
 
+/** Order of a node: its `sortOrder` when known, else its 1-based position in the list. */
+export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): number {
+  return node.sortOrder ?? index + 1;
+}
+
+/** A node a rule requires: a leaf of the rule tree (HU-59). */
+export interface RuleLeaf {
+  elementId: string;
+}
+
+/** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
+export interface RuleGroup {
+  op: PrerequisiteMode;
+  operands: RuleNode[];
+}
+
+/** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
+export type RuleNode = RuleLeaf | RuleGroup;
+
 /** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
 export interface NodeRules {
   nodeId: string;
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+  /** The rule as a tree; absent when the backend did not send it. */
+  rule?: RuleGroup;
 }
 
 /** A course-cohort that has a roadmap, as listed for the teacher and the student. */
@@ -252,6 +279,8 @@ export interface NewSection {
   name: string;
   xpThreshold: number;
   biome?: Biome;
+  /** Visible description of the unit; the backend does not store it yet (kept in the form). */
+  description?: string;
 }
 
 /** Prerequisite: `nodeDestinationId` cannot be entered without completing `nodeOriginId`. */
@@ -273,6 +302,10 @@ export type NodeBlockReason =
   | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'node_unavailable'
+  // Accounting or Courses did not answer and there is no fresh data (HT-31, T-31.1).
+  | 'origin_unavailable'
+  // The Motor archived the node's challenge (HT-32, T-32.1).
+  | 'challenge_unavailable'
   | 'unknown';
 
 export interface NodeProgress {

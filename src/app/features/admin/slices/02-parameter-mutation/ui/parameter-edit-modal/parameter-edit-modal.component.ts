@@ -9,18 +9,22 @@ import {
   input,
   linkedSignal,
   output,
+  viewChild,
 } from '@angular/core';
-import { disabled, form, FormField, maxLength, validate } from '@angular/forms/signals';
+import { disabled, form, FormField, maxLength } from '@angular/forms/signals';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericIconButton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { requiredText } from '../../../../utils/signal-form-rules';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
+
 import {
   humanizeEntryKey,
   ownValue,
@@ -35,7 +39,6 @@ import {
 } from '../../data-access/parameter-change-review';
 import {
   ParameterToEdit,
-  REASON_MIN_LENGTH,
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
 import {
@@ -50,8 +53,8 @@ import { ParameterConfirmDialogComponent } from '../parameter-confirm-dialog/par
 const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-09']);
 
 /**
- * Longest reason the panel accepts. It is a limit of this form only: the backend asks for at
- * least `REASON_MIN_LENGTH` characters and stores the reason as `TEXT`, with no maximum.
+ * Longest reason the panel accepts. It is a limit of this form only: the reason is optional
+ * and stored as `TEXT` in the backend, with no maximum.
  */
 const REASON_MAX_LENGTH = 500;
 
@@ -60,14 +63,10 @@ interface ReasonFormModel {
   reason: string;
 }
 
-/**
- * The question the panel is asking the admin; `null` when it is not asking anything.
- * `then` is what the admin wanted to do when the discard question came up (open another
- * parameter); without it, discarding just closes the panel.
- */
+/** The question the panel is asking the admin; `null` when it is not asking anything. */
 type PendingDialog =
   | { readonly kind: 'low-xp'; readonly items: readonly LowXpDifficulty[] }
-  | { readonly kind: 'discard'; readonly then?: () => void };
+  | { readonly kind: 'discard' };
 
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
@@ -103,35 +102,26 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDrawer,
     GenericIconButton,
     GenericTextarea,
+    OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
+    TPipe,
   ],
-  host: {
-    '(document:keydown.escape)': 'onEscape($event)',
-  },
   template: `
-    <div class="edit-panel" role="region" aria-label="Modificar parámetro">
-      <header class="panel-header">
-        <div class="title-group">
-          <h3 class="panel-title">Modificar parámetro</h3>
-          <span class="panel-subtitle">{{ parameter().key }}</span>
-        </div>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          aria-label="Cerrar panel de edición"
-          [disabled]="isLocked()"
-          (click)="requestClose()"
-        >
-          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </header>
-
+    <!-- The page renders this component only while a parameter is open, so the drawer stays open. -->
+    <generic-drawer
+      [open]="true"
+      side="right"
+      size="lg"
+      [title]="'admin.backoffice.parameters.edit.title' | t"
+      [subtitle]="parameter().key"
+      [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
+      [dismissable]="!submitting()"
+      (closed)="onDismiss()"
+    >
       <form class="form" (submit)="submit($event)" novalidate>
         <!-- While a question is open, the fields are inert: the admin answers it first. -->
         <div class="form-body" [attr.inert]="dialog() ? '' : null">
@@ -327,12 +317,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             @if (extrasError()) {
               <div class="field-error-msg">{{ extrasError() }}</div>
             }
-
-            @if (showPendingNotice()) {
-              <generic-callout tone="info" title="Cambio sin guardar">
-                <p>Indicá el motivo y presioná “Guardar cambio” para aplicarlo.</p>
-              </generic-callout>
-            }
           </div>
 
           <!-- Reason of the change -->
@@ -341,7 +325,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             [hint]="reasonHint"
             placeholder="Explicá por qué se modifica este parámetro"
             [rows]="2"
-            [showCount]="true"
             [error]="reasonError()"
             [formField]="reasonForm.reason"
           />
@@ -392,53 +375,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           </generic-button>
         </div>
       </form>
-    </div>
+    </generic-drawer>
   `,
   styles: `
-    :host {
-      display: block;
-      height: 100%;
-    }
-
-    /* Header and actions stay in place; only the form body scrolls when the panel is short. */
-    .edit-panel {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      overflow: hidden;
-      /* Same frame as the table next to it, so both edges line up. */
-      background: var(--bg-surface);
-      border: var(--border-width, 1px) solid var(--border-subtle);
-      border-radius: var(--radius-card, 8px);
-      font-family: var(--font-arcade), sans-serif;
-    }
-
-    .panel-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex: none;
-      padding: 1rem 1.25rem 0.625rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-
-    .panel-title {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: var(--tpi-text);
-      line-height: 1.25;
-    }
-
-    .panel-subtitle {
-      display: inline-block;
-      margin-top: 0.25rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary);
-    }
-
+    /* The actions stay in place; only the form body scrolls when the drawer is short. */
     .form {
       display: flex;
       flex: 1;
@@ -457,7 +397,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       flex: 1;
       gap: 0.9rem;
       min-height: 0;
-      padding: 0.9rem 1.25rem;
+      /* The drawer body already pads the sides; this only keeps the focus rings from being cut. */
+      padding: 0.25rem;
       overflow-y: auto;
       align-content: start;
     }
@@ -509,6 +450,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
+      min-height: 1.75rem;
     }
 
     .level-curve-hint {
@@ -527,6 +469,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .input-with-unit {
       display: flex;
       align-items: center;
+      min-height: 2.25rem;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
@@ -545,9 +488,14 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       gap: 0.5rem;
       align-items: center;
+      margin-top: 0.25rem;
     }
 
     .extra-name-fixed {
+      display: flex;
+      align-items: center;
+      min-height: 2.25rem;
+      padding: 0 0.25rem;
       font-size: 0.8rem;
       font-weight: 600;
       color: var(--text-primary);
@@ -555,6 +503,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 
     .add-option {
       justify-self: start;
+      margin-top: 0.25rem;
     }
 
     [genericIconButton]:disabled {
@@ -575,9 +524,18 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     }
 
     .field-input.text-field {
+      min-height: 2.25rem;
+      box-sizing: border-box;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
+      transition: border-color 0.15s ease;
+    }
+
+    .field-input.text-field:focus-visible {
+      border-color: var(--border-highlight);
+      outline: 3px solid var(--focus-glow);
+      outline-offset: 2px;
     }
 
     .unit-badge,
@@ -591,6 +549,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     }
 
     .field-select {
+      min-height: 2.25rem;
+      box-sizing: border-box;
       background: var(--bg-surface-alt);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
@@ -623,7 +583,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       justify-content: flex-end;
       flex: none;
       gap: 0.75rem;
-      padding: 0.75rem 1.25rem;
+      padding-top: 0.75rem;
       border-top: 1px solid var(--tpi-border);
     }
 
@@ -649,6 +609,7 @@ export class ParameterEditModalComponent {
   readonly cancelled = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly drawer = viewChild.required(GenericDrawer);
   private readonly injector = inject(Injector);
 
   // The form state is linked to the parameter: when the container reuses this
@@ -665,17 +626,11 @@ export class ParameterEditModalComponent {
     computation: () => ({ reason: '' }),
   });
   /**
-   * Signal form of the change. The reason is mandatory and trimmed before it is measured, so
-   * "   " or a few spaces around a short text never count. `formField` carries the rules to the
-   * textarea (required mark, length limit and disabled state), so the template does not repeat them.
+   * Signal form of the change. The reason is optional; if provided it is capped at `REASON_MAX_LENGTH`.
+   * `formField` carries the rules to the textarea (length limit and disabled state).
    */
   readonly reasonForm = form(this.reasonModel, path => {
     disabled(path.reason, () => this.isLocked());
-    requiredText(path.reason);
-    validate(path.reason, ({ value }) => {
-      const length = value().trim().length;
-      return length > 0 && length < REASON_MIN_LENGTH ? { kind: 'minLength' } : null;
-    });
     maxLength(path.reason, REASON_MAX_LENGTH);
   });
   /** Reason for the change, as typed. */
@@ -920,15 +875,15 @@ export class ParameterEditModalComponent {
     return '';
   });
 
-  /** Shown under the reason field so the admin knows why saving is disabled. */
-  readonly reasonHint = `Mínimo ${REASON_MIN_LENGTH} caracteres.`;
+  /** Shown under the reason field explaining it is optional. */
+  readonly reasonHint = 'Opcional.';
 
-  /** Saving unlocks once the reason is long enough; the value is checked on submit. */
   /** Fields and buttons are locked while saving or while a question is open in the panel. */
   readonly isLocked = computed(() => this.submitting() || this.dialog() !== null);
 
   readonly canSubmit = computed(() => {
     if (this.isLocked()) return false;
+    if (!this.hasUnsavedWork()) return false;
     if (!this.isReasonValid()) return false;
     if (
       this.isLevelCurve() &&
@@ -941,39 +896,23 @@ export class ParameterEditModalComponent {
   });
 
   readonly reasonError = computed(() => {
-    if (!this.hasSubmitted()) return '';
     const kinds = this.reasonForm
       .reason()
       .errors()
       .map(error => error.kind);
-    if (kinds.includes('required') || kinds.includes('blank')) {
-      return 'El motivo es obligatorio.';
+    if (kinds.includes('maxLength')) {
+      return `El motivo no puede superar los ${REASON_MAX_LENGTH} caracteres.`;
     }
-    return kinds.includes('minLength')
-      ? `El motivo debe tener al menos ${REASON_MIN_LENGTH} caracteres.`
-      : '';
+    return '';
   });
 
-  /** Whether the reason is written and long enough, which is what unlocks Guardar cambio. */
-  // Read from the text, not from the field's validity: a locked field is always valid, so the
-  // answer would change as soon as a question opens.
-  private readonly isReasonValid = computed(() => this.reason().trim().length >= REASON_MIN_LENGTH);
-
-  /** The admin changed the value, whether by editing, adding or removing an option. */
-  private readonly hasValueChanged = computed(() =>
-    hasUnsavedChanges(this.parameter().value, this.finalValue(), ''),
-  );
+  /** Whether the reason is within allowed limits (optional, max length). */
+  private readonly isReasonValid = computed(() => this.reason().length <= REASON_MAX_LENGTH);
 
   /** Closing the panel now would lose a changed value or a reason already typed. */
   private readonly hasUnsavedWork = computed(() =>
     hasUnsavedChanges(this.parameter().value, this.finalValue(), this.reason()),
   );
-
-  /**
-   * Reminds the admin that a change is only applied with its reason and Guardar cambio. Removing
-   * an option shows no result by itself, so without this the admin may think it was already saved.
-   */
-  readonly showPendingNotice = computed(() => this.hasValueChanged() && !this.isReasonValid());
 
   /** One sentence per added difficulty, naming every base difficulty that grants more XP. */
   readonly lowXpLines = computed(() => {
@@ -991,10 +930,9 @@ export class ParameterEditModalComponent {
   });
 
   /** What closing the panel would lose, and what the admin still has to do to keep it. */
-  readonly discardMessage = computed(() =>
-    this.isReasonValid()
-      ? 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.'
-      : 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario, indicá el motivo y presioná “Guardar cambio”.',
+  readonly discardMessage = computed(
+    () =>
+      'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.',
   );
 
   submit(event: SubmitEvent): void {
@@ -1033,34 +971,9 @@ export class ParameterEditModalComponent {
     this.emitConfirmed();
   }
 
-  /**
-   * Lets the parent leave this parameter (open another one, or the history) without losing
-   * work silently: with changes that were not saved it asks first, and `next` only runs if
-   * the admin agrees to discard them.
-   *
-   * @param next What the admin wanted to do.
-   */
-  requestLeave(next: () => void): void {
-    // A change is being sent: nothing can be left until it ends.
-    if (this.submitting()) return;
-    // Another question is already open (the discard one, or the low-XP one), or there are
-    // changes that were not saved. Either way leaving would lose them, so the click becomes
-    // what the admin wants once they agree to discard; it is never ignored without a word.
-    if (this.dialog() !== null || this.hasUnsavedWork()) {
-      this.dialog.set({ kind: 'discard', then: next });
-      return;
-    }
-    next();
-  }
-
-  /** The admin gave up the changes: it runs what they wanted to do, or closes the panel. */
+  /** The admin gave up the changes: the panel closes. */
   discardChanges(): void {
-    const pending = this.dialog();
     this.dialog.set(null);
-    if (pending?.kind === 'discard' && pending.then) {
-      pending.then();
-      return;
-    }
     this.cancelled.emit();
   }
 
@@ -1100,13 +1013,16 @@ export class ParameterEditModalComponent {
   }
 
   /**
-   * Esc answers the open question as "go back", and only closes the panel when none is open.
-   * An Esc that something else already used (a row menu, an overlay) is not for this panel.
+   * The drawer closes itself on Esc, on its X and on the backdrop. It is opened again at once,
+   * before it is drawn, so the panel decides as with the Cancel button: Esc answers the open
+   * question as "go back", and the panel only closes when no question is open and nothing would
+   * be lost. With the discard question open, X, backdrop and Esc all mean "keep editing"
+   * (the "Seguir editando" button); leaving with unsaved changes takes the explicit
+   * "Salir sin guardar" button.
    */
-  protected onEscape(event: Event): void {
-    if (event.defaultPrevented) {
-      return;
-    }
+  protected onDismiss(): void {
+    // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
+    this.drawer().open.set(true);
     if (this.dialog()) {
       this.dismissDialog();
       return;

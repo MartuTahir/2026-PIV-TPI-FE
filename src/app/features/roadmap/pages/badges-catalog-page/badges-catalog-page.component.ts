@@ -1,11 +1,23 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { distinctUntilChanged, skip } from 'rxjs';
 
-import { GenericBadge, GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCard,
+  GenericEmptyState,
+  GenericInput,
+  GenericSelect,
+  type GenericSelectOption,
+  GenericSubtitle,
+  GenericText,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -51,379 +63,22 @@ function createErrorKey(err: unknown): string {
   selector: 'app-badges-catalog-page',
   imports: [
     PixelIconComponent,
-    FormsModule,
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
+    GenericInput,
+    GenericSelect,
+    GenericSubtitle,
+    GenericText,
+    GenericTitle,
     TPipe,
   ],
-  template: `
-    <div class="catalog-bar">
-      <div class="catalog-title-row">
-        <h2 class="rm-bar-title title-font">{{ 'badges.catalog.bar' | t }}</h2>
-        @if (!loadError() && !loading()) {
-          <span class="catalog-count ui-font">
-            {{ 'badges.catalog.total' | t: { n: badges().length } }}
-          </span>
-        }
-      </div>
-      <generic-button variant="ghost" size="sm" routerLink="/roadmap/teacher">
-        {{ 'badges.catalog.back' | t }}
-      </generic-button>
-    </div>
-
-    @if (roles.role() === 'TEACHER') {
-      @if (showForm()) {
-        <form class="catalog-form" (submit)="create($event)">
-          <div class="catalog-form-body">
-            <h3 class="catalog-form-title ui-font">{{ 'badges.catalog.newTitle' | t }}</h3>
-
-            @if (errorKey(); as key) {
-              <generic-callout
-                id="badge-form-error"
-                tone="danger"
-                [title]="'badges.catalog.errors.title' | t"
-              >
-                <p>{{ key | t }}</p>
-              </generic-callout>
-            }
-
-            <label class="field field-md">
-              <span class="field-label ui-font">{{ 'badges.catalog.name' | t }}</span>
-              <input
-                #nameInput
-                class="field-input"
-                name="nombre"
-                required
-                [attr.aria-invalid]="nameRejected() || null"
-                [attr.aria-describedby]="nameRejected() ? 'badge-form-error' : null"
-                [ngModel]="name()"
-                (ngModelChange)="name.set($event)"
-              />
-            </label>
-
-            <div>
-              <span class="field-label field-label-block ui-font">
-                {{ 'badges.catalog.icon' | t }}
-              </span>
-              <div class="icon-options">
-                @for (code of genericIcons; track code) {
-                  <button
-                    type="button"
-                    class="icon-option"
-                    [class.icon-option-on]="iconSel() === code"
-                    [attr.aria-pressed]="iconSel() === code"
-                    [attr.title]="code"
-                    (click)="iconSel.set(code)"
-                  >
-                    <app-pixel-icon
-                      [grid]="genericIcon(code).grid"
-                      [colors]="genericIcon(code).colors"
-                      [size]="32"
-                    />
-                    @if (genericIcon(code).needsRework) {
-                      <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                        {{ 'badges.catalog.iconPending' | t }}
-                      </generic-badge>
-                    }
-                  </button>
-                }
-              </div>
-            </div>
-
-            <label class="field field-sm">
-              <span class="field-label ui-font">{{ 'badges.catalog.type' | t }}</span>
-              <select
-                class="field-input"
-                name="tipo"
-                [ngModel]="type()"
-                (ngModelChange)="changeType($event)"
-              >
-                <option value="CROSS_CUTTING">{{ 'badges.catalog.typeCross' | t }}</option>
-                <option value="PER_NODE">{{ 'badges.catalog.typePerNode' | t }}</option>
-              </select>
-            </label>
-
-            @if (type() === 'CROSS_CUTTING') {
-              <div class="field-row">
-                <label class="field field-wide">
-                  <span class="field-label ui-font">{{ 'badges.catalog.criterion' | t }}</span>
-                  <select
-                    class="field-input"
-                    name="criterio"
-                    [ngModel]="criterion()"
-                    (ngModelChange)="changeCriterion($event)"
-                  >
-                    <option [ngValue]="null" disabled>
-                      {{ 'badges.catalog.pickCriterion' | t }}
-                    </option>
-                    @for (c of criteria; track c) {
-                      <option [value]="c">{{ criterionLabel(c) }}</option>
-                    }
-                  </select>
-                </label>
-
-                @if (needsValue()) {
-                  <label class="field">
-                    <span class="field-label ui-font">{{ 'badges.catalog.value' | t }}</span>
-                    <input
-                      class="field-input field-input-number tabular"
-                      type="number"
-                      min="1"
-                      name="valor"
-                      [ngModel]="valueCriterion()"
-                      (ngModelChange)="valueCriterion.set($event)"
-                    />
-                  </label>
-                }
-              </div>
-            }
-
-            @if (showNode()) {
-              <label class="field field-md">
-                <span class="field-label ui-font">{{ 'badges.catalog.node' | t }}</span>
-                <select
-                  class="field-input"
-                  name="nodo"
-                  [ngModel]="nodeId()"
-                  (ngModelChange)="nodeId.set($event)"
-                >
-                  <option [ngValue]="null" disabled>{{ 'badges.catalog.pickNode' | t }}</option>
-                  @for (u of store.sections(); track u.id) {
-                    <optgroup [label]="u.name">
-                      @for (a of u.activities; track a.id) {
-                        <option [value]="a.id">{{ a.name }}</option>
-                      }
-                    </optgroup>
-                  }
-                </select>
-              </label>
-            }
-
-            <div class="form-actions">
-              <generic-button
-                variant="cyan"
-                size="sm"
-                type="submit"
-                [disabled]="!formValid() || saving()"
-              >
-                {{ (saving() ? 'badges.catalog.creating' : 'badges.catalog.create') | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" type="button" (click)="cancelForm()">
-                {{ 'badges.catalog.cancel' | t }}
-              </generic-button>
-            </div>
-          </div>
-        </form>
-      } @else {
-        <generic-button variant="cyan" size="md" class="new-badge" (click)="showForm.set(true)">
-          {{ 'badges.catalog.new' | t }}
-        </generic-button>
-      }
-    }
-
-    @if (loading()) {
-      <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
-    } @else if (loadError()) {
-      <generic-empty-state
-        [title]="'badges.catalog.loadErrorTitle' | t"
-        [description]="'badges.catalog.loadErrorDescription' | t"
-      >
-        <generic-button action variant="secondary" size="sm" (click)="retry()">
-          {{ 'badges.catalog.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
-    } @else if (badges().length === 0) {
-      <generic-empty-state
-        [title]="'badges.catalog.emptyTitle' | t"
-        [description]="'badges.catalog.emptyDescription' | t"
-      />
-    } @else {
-      <div class="catalog-grid">
-        @for (i of badges(); track i.badgeId) {
-          <div class="catalog-card">
-            <div class="catalog-card-body">
-              <div class="catalog-card-head">
-                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
-                <h3 class="catalog-card-name title-font">{{ i.name }}</h3>
-              </div>
-              <p class="catalog-card-desc">{{ i.description }}</p>
-              <div class="catalog-tags">
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ typeLabel(i) }}
-                </generic-badge>
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ 'badges.catalog.origin.' + i.origin | t }}
-                </generic-badge>
-                @if (i.pendingIcon) {
-                  <generic-badge tone="gold" size="sm">
-                    {{ 'badges.catalog.pendingIcon' | t }}
-                  </generic-badge>
-                }
-              </div>
-            </div>
-          </div>
-        }
-      </div>
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-    }
-    .catalog-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    .catalog-title-row {
-      display: flex;
-      align-items: baseline;
-      gap: 1rem;
-    }
-    .catalog-count {
-      font-size: 0.75rem;
-      opacity: 0.8;
-    }
-    .catalog-form {
-      display: block;
-      margin-bottom: 1.5rem;
-      padding: 1.25rem;
-      border: 2px solid var(--accent-primary-fill);
-      border-radius: 0.5rem;
-      background: var(--bg-surface-alt);
-    }
-    .catalog-form-body {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-    .catalog-form-title {
-      font-size: 0.875rem;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .field-md {
-      max-width: 24rem;
-    }
-    .field-sm {
-      max-width: 20rem;
-    }
-    .field-wide {
-      min-width: 16rem;
-    }
-    .field-label {
-      font-size: 0.75rem;
-    }
-    .field-label-block {
-      display: block;
-      margin-bottom: 0.5rem;
-    }
-    .field-input {
-      padding: 0.375rem 0.625rem;
-      border-radius: 0.25rem;
-      font-size: 0.875rem;
-    }
-    .field-input-number {
-      width: 7rem;
-    }
-    .field-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 0.75rem;
-    }
-    .icon-options {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    .icon-option {
-      position: relative;
-      padding: 0.5rem;
-      border: 2px solid var(--border-subtle);
-      border-radius: 0.25rem;
-      background: var(--bg-surface);
-      cursor: pointer;
-    }
-    .icon-option-on {
-      border-color: var(--accent-primary-fill);
-    }
-    .icon-option-flag {
-      position: absolute;
-      top: -0.5rem;
-      right: -0.5rem;
-    }
-    .form-actions {
-      display: flex;
-      gap: 0.75rem;
-    }
-    .dim {
-      opacity: 0.6;
-    }
-    .catalog-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1rem;
-    }
-    .catalog-card {
-      padding: 1rem;
-      border: 2px solid var(--border-subtle);
-      border-radius: 0.5rem;
-      background: var(--bg-surface-alt);
-    }
-    .catalog-card-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .catalog-card-head {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .catalog-card-name {
-      font-size: 0.75rem;
-      line-height: 1.6;
-    }
-    .catalog-card-desc {
-      font-size: 0.875rem;
-      opacity: 0.8;
-    }
-    .catalog-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
-    }
-    @media (min-width: 640px) {
-      .catalog-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-    @media (min-width: 1024px) {
-      .catalog-grid {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
-    .new-badge {
-      display: flex;
-      width: 100%;
-      margin-bottom: 1.5rem;
-    }
-    .new-badge ::ng-deep .btn {
-      flex: 1;
-      border-style: dashed;
-    }
-  `,
+  templateUrl: './badges-catalog-page.component.html',
+  styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
@@ -492,7 +147,10 @@ export class BadgesCatalogPageComponent {
   protected readonly errorKey = signal<string | null>(null);
   /** The backend rejected the name (409): the Nombre field is marked invalid and linked to the error. */
   protected readonly nameRejected = computed(() => this.errorKey() === DUPLICATE_NAME_KEY);
-  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+  /** Host of the Nombre field; its native input gets the focus when the name is rejected. */
+  private readonly nameInput = viewChild<string, ElementRef<HTMLElement>>('nameInput', {
+    read: ElementRef,
+  });
   protected readonly name = signal('');
   protected readonly iconSel = signal<string | null>(null);
   protected readonly type = signal<BadgeType>('CROSS_CUTTING');
@@ -502,6 +160,27 @@ export class BadgesCatalogPageComponent {
 
   protected readonly genericIcons = Object.keys(GENERIC_ICONS);
   protected readonly criteria = Object.keys(CRITERION_LABEL) as BadgeCriterion[];
+
+  /** Options of the badge type selector, translated. */
+  protected readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'CROSS_CUTTING', label: this.i18n.t('badges.catalog.typeCross') },
+      { value: 'PER_NODE', label: this.i18n.t('badges.catalog.typePerNode') },
+    ];
+  });
+
+  /** Options of the criterion selector, translated. */
+  protected readonly criterionOptions = computed<GenericSelectOption[]>(() =>
+    this.criteria.map(c => ({ value: c, label: this.criterionLabel(c) })),
+  );
+
+  /** Nodes of every section; the section name prefixes each one because the kit select has no groups. */
+  protected readonly nodeOptions = computed<GenericSelectOption[]>(() =>
+    this.store
+      .sections()
+      .flatMap(u => u.activities.map(a => ({ value: a.id, label: `${u.name} · ${a.name}` }))),
+  );
 
   protected readonly needsValue = computed(() => {
     const c = this.criterion();
@@ -551,7 +230,7 @@ export class BadgesCatalogPageComponent {
         this.saving.set(false);
         this.errorKey.set(createErrorKey(err));
         // Move focus to the field the error is about, so keyboard users can fix it right away.
-        if (this.nameRejected()) this.nameInput()?.nativeElement.focus();
+        if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
   }
@@ -564,7 +243,21 @@ export class BadgesCatalogPageComponent {
     this.errorKey.set(null);
   }
 
-  protected changeCriterion(c: BadgeCriterion): void {
+  protected toBadgeType(value: string): BadgeType {
+    return value === 'PER_NODE' ? 'PER_NODE' : 'CROSS_CUTTING';
+  }
+
+  protected toCriterion(value: string): BadgeCriterion | null {
+    return this.criteria.find(c => c === value) ?? null;
+  }
+
+  /** The value field only accepts positive numbers; anything else counts as empty. */
+  protected toPositiveNumber(value: string): number | null {
+    const n = Number(value);
+    return value.trim() !== '' && Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  protected changeCriterion(c: BadgeCriterion | null): void {
     this.criterion.set(c);
     this.valueCriterion.set(null);
     this.nodeId.set(null);

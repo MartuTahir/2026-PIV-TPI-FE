@@ -93,11 +93,10 @@ export interface CreateChallengeRequest {
   description: string;
   type: ChallengeType;
   difficulty: ChallengeDifficulty;
-  mandatory: boolean;
   retries: number;
   approvalThreshold: number;
-  /** Required submission deadline (`YYYY-MM-DDTHH:mm`, no zone); the engine refuses a past one. */
-  dueDate: string;
+  /** Optional submission deadline (`YYYY-MM-DDTHH:mm`, no zone); null clears it. */
+  dueDate?: string | null;
   /** Optional opening date (`YYYY-MM-DDTHH:mm`, no zone); before it nobody can start the challenge. */
   opensAt?: string | null;
   settings?: ChallengeSettings;
@@ -183,7 +182,6 @@ export interface UpdateChallengeRequest {
   title: string;
   description: string;
   difficulty: ChallengeDifficulty;
-  mandatory: boolean;
   retries: number;
   approvalThreshold: number;
   dueDate?: string | null;

@@ -594,7 +594,7 @@ describe('ChallengeSettingsFormComponent', () => {
         input.getAttribute('placeholder'),
       );
       expect(placeholders).toContain('Sin límite');
-      expect(placeholders).toContain('Estándar de desafío obligatorio');
+      expect(placeholders).toContain('Estándar del motor');
       expect(placeholders).toContain('Estándar (PAR-01)');
       expect(placeholders).toContain('0 (sin espera)');
     });
@@ -787,12 +787,12 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.singleAttempt()).toBe(false);
     });
 
-    it('names the standard coins after the challenge being mandatory or optional', () => {
-      expect(component.coinsPlaceholder()).toBe('Estándar de desafío obligatorio');
+    it('names the standard coins after the engine, since the catalog no longer decides it', () => {
+      expect(component.coinsPlaceholder()).toBe('Estándar del motor');
 
-      fixture.componentRef.setInput('context', context({ mandatory: false }));
+      fixture.componentRef.setInput('context', context({ retries: 0 }));
 
-      expect(component.coinsPlaceholder()).toBe('Estándar de desafío opcional');
+      expect(component.coinsPlaceholder()).toBe('Estándar del motor');
     });
 
     it('reminds the minimum score scale only when the approval threshold is known', () => {

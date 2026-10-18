@@ -33,11 +33,7 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
   imports: [AuthShell, GenericButton, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-shell
-      [title]="'invitation.redeem.title' | t"
-      [subtitle]="subtitle()"
-      [maxWidth]="480"
-    >
+    <app-auth-shell [title]="'invitation.redeem.title' | t" [subtitle]="subtitle()">
       <div class="field">
         <generic-input
           [label]="'invitation.redeem.code' | t"
@@ -74,31 +70,7 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
       }
     </app-auth-shell>
   `,
-  styles: `
-    .field {
-      display: grid;
-      gap: 0.375rem;
-    }
-
-    .hint {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #666);
-    }
-
-    .alert {
-      margin: 1rem 0;
-      padding: 0.75rem 1rem;
-      border-radius: 0.5rem;
-      color: var(--tpi-danger, #b42318);
-      background: color-mix(in srgb, currentcolor 10%, transparent);
-    }
-
-    .submit {
-      display: block;
-      width: 100%;
-      margin-top: 0.75rem;
-    }
-  `,
+  styleUrl: './invitation-redeem-page.component.css',
 })
 export class InvitationRedeemPageComponent implements OnInit {
   private readonly flow = inject(InvitationFlowState);

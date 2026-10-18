@@ -129,7 +129,7 @@ describe('ReportExportTracker', () => {
       const blob = new Blob(['a,b']);
       downloadSubject.next(blob);
 
-      expect(saveBlob).toHaveBeenCalledWith(blob, 'resumen-de-cohorte-CURS-2W2.csv');
+      expect(saveBlob).toHaveBeenCalledWith(blob, 'resumen-de-curso-CURS-2W2.csv');
       expect(tracker.downloadingJobId()).toBeNull();
     });
 
@@ -180,7 +180,7 @@ describe('ReportExportTracker', () => {
       expect(tracker.readyJob()?.jobId).toBe('job-1');
       expect(toast.success).toHaveBeenCalledWith(
         'Tu CSV está listo',
-        'Resumen de cohorte (CURS-2W2)',
+        'Resumen de curso (CURS-2W2)',
       );
     });
 

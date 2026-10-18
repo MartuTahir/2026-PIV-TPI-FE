@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
+import { CONTENT_LINK_FAILED, NewActivity, Roadmap, RuleGroup } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SyncChannelService } from './sync-channel.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -32,6 +33,19 @@ describe('RoadmapStore', () => {
 
   afterEach(() => {
     localStorage.clear();
+  });
+
+  it('starts with courseCohortId as null, and mutations do not call the port when no course is open', () => {
+    expect(store.courseCohortId()).toBeNull();
+
+    const addSectionSpy = vi.spyOn(port, 'addSection');
+    const getRoadmapSpy = vi.spyOn(port, 'getRoadmap');
+
+    store.reload();
+    expect(getRoadmapSpy).not.toHaveBeenCalled();
+
+    store.addSection({ name: 'Nueva', xpThreshold: 100 });
+    expect(addSectionSpy).not.toHaveBeenCalled();
   });
 
   it('open(COURSE_SEED_ID) loads its roadmap, like any other course screen', () => {
@@ -191,6 +205,106 @@ describe('RoadmapStore', () => {
       expect(store.sectionById(section.id)?.activities.length).toBe(before + 1);
       expect(error).toHaveBeenCalled();
       expect(closed).toBe(true);
+    });
+  });
+
+  describe('addActivityAt() (choose the position of a new node)', () => {
+    const reading: NewActivity = {
+      name: 'Lectura nueva',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 1,
+    };
+
+    it('inserts at the start and makes the old first node require it', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const oldFirst = section.activities[0];
+
+      store.addActivityAt(section.id, reading, '__start');
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[0];
+      expect(created.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === oldFirst.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
+      // A node with nothing before it opens from the start.
+      expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
+    });
+
+    it('inserts after a chosen node in the middle and chains both sides', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const target = section.activities[0];
+      const following = section.activities[1];
+
+      store.addActivityAt(section.id, reading, target.id);
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[1];
+      expect(created.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([target.id]);
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === following.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
+    });
+
+    it('preserves other prerequisites and OR mode of the following node when inserting in the middle', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const target = section.activities[0];
+      const following = section.activities[1];
+      const otherSection = store.sections()[1];
+      const extraPrereq = otherSection.activities[0];
+
+      // Give the following node multiple prerequisites with OR mode
+      store.updateRules(following.id, 'OR', [target.id, extraPrereq.id]);
+
+      store.addActivityAt(section.id, reading, target.id);
+
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[1];
+      const updatedFollowing = after[2];
+
+      expect(created.name).toBe('Lectura nueva');
+      expect(updatedFollowing.id).toBe(following.id);
+      expect(updatedFollowing.prerequisiteMode).toBe('OR');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === updatedFollowing.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id, extraPrereq.id]);
+    });
+
+    it('appends at the end with the previous node as prerequisite', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const last = section.activities.at(-1);
+      if (!last) throw new Error('The seed unit has no nodes');
+
+      store.addActivityAt(section.id, reading, '__end');
+
+      const created = store.sectionById(section.id)?.activities.at(-1);
+      expect(created?.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([last.id]);
     });
   });
 
@@ -481,6 +595,68 @@ describe('RoadmapStore', () => {
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
   });
 
+  it('saveRules sends a rule with groups as a tree and a flat one as mode + ids', () => {
+    store.open(COURSE_SEED_ID);
+    const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
+    const [a, b, c, target] = ids.slice(-4);
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [{ elementId: a }, { op: 'OR', operands: [{ elementId: b }, { elementId: c }] }],
+    };
+    const tree = vi.spyOn(port, 'updateRuleTree');
+    const flat = vi.spyOn(port, 'updateRules');
+    const onOk = vi.fn();
+
+    store.saveRules(target, { mode: 'AND', prerequisiteIds: [a, b, c], rule }, onOk);
+
+    expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, target, rule);
+    expect(flat).not.toHaveBeenCalled();
+    expect(onOk).toHaveBeenCalledOnce();
+    const saved = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(saved?.rule).toEqual(rule);
+
+    store.saveRules(target, { mode: 'OR', prerequisiteIds: [a, b] });
+
+    expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, target, 'OR', [a, b]);
+  });
+
+  it('keeps the groups of the next node when a node is inserted before it', () => {
+    store.open(COURSE_SEED_ID);
+    const section = store.sections()[0];
+    const [first, second, third] = section.activities;
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: second.id },
+        { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
+      ],
+    };
+    store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [second.id, first.id], rule });
+
+    store.addActivityAt(
+      section.id,
+      { name: 'Nuevo', type: 'theory', isMandatory: true, allowedRetries: 0 },
+      second.id,
+    );
+
+    const after = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === third.id);
+    const created = store.sectionById(section.id)?.activities[2];
+    expect(created?.name).toBe('Nuevo');
+    expect(after?.rule).toEqual({
+      op: 'AND',
+      operands: [
+        { elementId: created?.id },
+        { op: 'OR', operands: [{ elementId: first.id }, { elementId: created?.id }] },
+      ],
+    });
+  });
+
   it('updateRules saves the rule, reloads and calls onOk', () => {
     store.open(COURSE_SEED_ID);
     const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
@@ -577,6 +753,14 @@ describe('RoadmapStore', () => {
       }),
     );
 
+    const auth = TestBed.inject(AuthService);
+    auth.currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
     store.open(OTHER_COURSE);
     TestBed.tick();
 
@@ -602,6 +786,125 @@ describe('RoadmapStore', () => {
 
     expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE);
     expect(store.progress()?.studentId).toBe('student-b');
+  });
+
+  it('uses the logged-in student id for different students on progress and reading (T-14.1)', () => {
+    const dummyProgress = {
+      studentId: 'student-a',
+      courseCohortId: COURSE_SEED_ID,
+      xpTotal: 100,
+      currentLives: 3,
+      nodes: [],
+    };
+    const registerSpy = vi.spyOn(port, 'registerProgress').mockReturnValue(of(dummyProgress));
+    const readSpy = vi.spyOn(port, 'markContentRead').mockReturnValue(of(dummyProgress));
+    const auth = TestBed.inject(AuthService);
+    const user = { email: '', firstName: '', lastName: '', role: 'student' };
+
+    store.open(COURSE_SEED_ID);
+    auth.currentUser.set({ ...user, id: 'student-a' });
+    store.addProgress(50);
+    expect(registerSpy).toHaveBeenLastCalledWith(
+      'student-a',
+      expect.any(String),
+      50,
+      undefined,
+      undefined,
+    );
+
+    store.markContentRead('node-1');
+    expect(readSpy).toHaveBeenLastCalledWith('student-a', expect.any(String), 'node-1');
+
+    auth.currentUser.set({ ...user, id: 'student-b' });
+    store.addProgress(75);
+    expect(registerSpy).toHaveBeenLastCalledWith(
+      'student-b',
+      expect.any(String),
+      75,
+      undefined,
+      undefined,
+    );
+
+    store.markContentRead('node-2');
+    expect(readSpy).toHaveBeenLastCalledWith('student-b', expect.any(String), 'node-2');
+  });
+
+  it('refuses mutations without a session and announces error via SaveFeedbackService (T-14.1)', () => {
+    const registerSpy = vi.spyOn(port, 'registerProgress');
+    const readSpy = vi.spyOn(port, 'markContentRead');
+    const feedback = TestBed.inject(SaveFeedbackService);
+    const feedbackErrorSpy = vi.spyOn(feedback, 'error');
+    const auth = TestBed.inject(AuthService);
+
+    auth.currentUser.set(null);
+
+    let errorCallbackCalled = false;
+    store.addProgress(
+      50,
+      undefined,
+      undefined,
+      () => undefined,
+      () => {
+        errorCallbackCalled = true;
+      },
+    );
+
+    expect(registerSpy).not.toHaveBeenCalled();
+    expect(errorCallbackCalled).toBe(true);
+    expect(feedbackErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
+
+    feedbackErrorSpy.mockClear();
+    store.markContentRead('node-1');
+
+    expect(readSpy).not.toHaveBeenCalled();
+    expect(feedbackErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
+  });
+
+  it('refreshProgress() re-reads the student progress without reopening the course', () => {
+    TestBed.inject(AuthService).currentUser.set({
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+      id: 'stu',
+    });
+    // The in-memory getMyLevel reads progress itself; keep it out of the getProgress calls.
+    vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
+    const getProgress = vi.spyOn(port, 'getProgress').mockReturnValue(
+      of({
+        studentId: 'stu',
+        courseCohortId: OTHER_COURSE,
+        xpTotal: 0,
+        currentLives: 3,
+        nodes: [],
+      }),
+    );
+    // Progress is read for the signed-in student, so the store needs a session to fetch it.
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+    const afterOpen = getProgress.mock.calls.length;
+
+    store.refreshProgress();
+    TestBed.tick();
+
+    expect(getProgress.mock.calls.length).toBe(afterOpen + 1);
+  });
+
+  it('a roadmap_updated broadcast reloads the graph and refreshes progress', () => {
+    const reload = vi.spyOn(store, 'reload');
+    const refresh = vi.spyOn(store, 'refreshProgress');
+
+    TestBed.inject(SyncChannelService).broadcast({ type: 'roadmap_updated' });
+
+    expect(reload).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
   });
 
   describe('materials of Courses (T-04.3)', () => {

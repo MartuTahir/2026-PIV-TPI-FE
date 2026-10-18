@@ -17,6 +17,25 @@
   gap: 1rem;
 }
 
+.tab-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  min-width: 0;
+}
+
+.tab-panel[hidden],
+.challenge-actions[hidden] {
+  display: none;
+}
+
+.rubric-panel,
+.execution-panel {
+  overflow: auto;
+}
+
 .challenge-header {
   display: flex;
   align-items: center;
