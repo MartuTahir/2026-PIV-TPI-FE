@@ -25,13 +25,23 @@ class AlertsServiceStub {
     },
   ]);
 
+  /** Reads the page asked for again, and whether a read is running (they hold a value either way). */
+  thresholdReloads = 0;
+  alertReloads = 0;
+  readonly thresholdsLoading = signal(false);
+  readonly alertsLoading = signal(false);
+
   readonly thresholdsResource = (): HttpResourceRef<AlertThreshold[] | undefined> =>
     ({
       value: this.thresholdsSignal,
-      isLoading: signal(false),
+      isLoading: this.thresholdsLoading,
+      hasValue: () => true,
       error: signal(null),
       status: signal('resolved'),
-      reload: () => true,
+      reload: () => {
+        this.thresholdReloads++;
+        return true;
+      },
     }) as unknown as HttpResourceRef<AlertThreshold[] | undefined>;
 
   readonly alertsResource = (): HttpResourceRef<Alert[] | undefined> =>
@@ -49,10 +59,14 @@ class AlertsServiceStub {
           details: null,
         },
       ]),
-      isLoading: signal(false),
+      isLoading: this.alertsLoading,
+      hasValue: () => true,
       error: signal(null),
       status: signal('resolved'),
-      reload: () => true,
+      reload: () => {
+        this.alertReloads++;
+        return true;
+      },
     }) as unknown as HttpResourceRef<Alert[] | undefined>;
 
   createThreshold = (): Observable<AlertThreshold> =>
@@ -185,56 +199,73 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackSuccess()).toBe('Umbral creado correctamente.');
   });
 
-  it('triggers evaluation on header button click', () => {
-    const root = fixture.nativeElement as HTMLElement;
-    const evalBtn = root.querySelectorAll(
-      '.header-actions generic-button button',
-    )[0] as HTMLButtonElement;
-    evalBtn.click();
-    fixture.detectChanges();
+  describe('live data', () => {
+    const stub = (): AlertsServiceStub =>
+      TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
 
-    expect(component.feedbackSuccess()).toBe('Evaluación de umbrales ejecutada con éxito.');
-  });
+    afterEach(() => vi.useRealTimers());
 
-  it('triggerEvaluation_whenNoThresholdsExist_disablesButtonWithTooltip', () => {
-    const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
-    stub.thresholdsSignal.set([]);
-    fixture.detectChanges();
+    it('has no evaluation button: the backend evaluates the thresholds on its own', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const labels = Array.from(root.querySelectorAll('.header-actions generic-button')).map(
+        button => button.textContent?.trim(),
+      );
 
-    expect(component.hasEnabledThresholds()).toBe(false);
-    expect(component.isEvaluationDisabled()).toBe(true);
-    expect(component.evaluationButtonTitle()).toBe('No hay umbrales habilitados para evaluar.');
+      expect(labels).toEqual(['Nuevo umbral']);
+      expect(root.textContent).not.toContain('Ejecutar evaluación');
+      expect('triggerEvaluation' in component).toBe(false);
+    });
 
-    const evalBtn = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      '.header-actions generic-button button',
-    )[0] as HTMLButtonElement;
-    expect(evalBtn.disabled).toBe(true);
-  });
+    it('never asks the backend to evaluate while it stays open', () => {
+      const evaluate = vi.spyOn(stub(), 'evaluateThresholds');
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      TestBed.createComponent(AlertsPageComponent).detectChanges();
 
-  it('triggerEvaluation_whenAllThresholdsDisabled_disablesButtonWithTooltip', () => {
-    const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
-    stub.thresholdsSignal.set([
-      {
-        id: 'th-1',
-        indicator: 'FAILURE_RATE',
-        courseId: null,
-        minValue: 0,
-        maxValue: 30,
-        enabled: false,
-        createdAt: '2026-10-07T12:00:00Z',
-        updatedAt: null,
-      },
-    ]);
-    fixture.detectChanges();
+      vi.advanceTimersByTime(5000 * 3);
 
-    expect(component.hasEnabledThresholds()).toBe(false);
-    expect(component.isEvaluationDisabled()).toBe(true);
-    expect(component.evaluationButtonTitle()).toBe('No hay umbrales habilitados para evaluar.');
+      expect(evaluate).not.toHaveBeenCalled();
+    });
 
-    const evalBtn = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      '.header-actions generic-button button',
-    )[0] as HTMLButtonElement;
-    expect(evalBtn.disabled).toBe(true);
+    it('reads the thresholds and the alerts again every 5 seconds, silently', () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const polled = TestBed.createComponent(AlertsPageComponent);
+      polled.detectChanges();
+      const service = stub();
+      const before = { alerts: service.alertReloads, thresholds: service.thresholdReloads };
+
+      vi.advanceTimersByTime(5000);
+      polled.detectChanges();
+
+      expect(service.alertReloads).toBe(before.alerts + 1);
+      expect(service.thresholdReloads).toBe(before.thresholds + 1);
+      const root = polled.nativeElement as HTMLElement;
+      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.textContent).not.toMatch(/Actualizad|segundos|Evaluando/);
+    });
+
+    it('keeps the tab on screen while a read runs in the background', () => {
+      stub().alertsLoading.set(true);
+      stub().thresholdsLoading.set(true);
+      fixture.detectChanges();
+
+      expect(component.isLoading()).toBe(false);
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.querySelector('app-alert-threshold-table')).not.toBeNull();
+    });
+
+    it('does not read again while the previous read has not finished', () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const polled = TestBed.createComponent(AlertsPageComponent);
+      polled.detectChanges();
+      const service = stub();
+      service.alertsLoading.set(true);
+      const before = service.alertReloads;
+
+      vi.advanceTimersByTime(5000 * 3);
+
+      expect(service.alertReloads).toBe(before);
+    });
   });
 
   it('opens delete confirmation modal and executes delete', () => {

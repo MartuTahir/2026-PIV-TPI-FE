@@ -13,13 +13,16 @@
       [value]="searchName()"
       (valueChange)="searchName.set($event)"
     />
-    <generic-input
+    <!-- The same searchable course picker as every other screen: pick by name, never type an id. -->
+    <app-course-picker
       class="filter-course"
-      type="search"
-      label="Buscar por curso"
-      placeholder="Ej.: Programación IV, Global..."
-      [value]="searchCourse()"
-      (valueChange)="searchCourse.set($event)"
+      [label]="filterTexts().label"
+      [allowAll]="true"
+      [allLabel]="filterTexts().all"
+      [restrictTo]="courseIds()"
+      [specialOptions]="platformOption()"
+      [value]="courseFilter()"
+      (valueChange)="courseFilter.set($event)"
     />
   </div>
 

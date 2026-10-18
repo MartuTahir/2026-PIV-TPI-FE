@@ -100,6 +100,25 @@ describe('CoursePickerComponent', () => {
     expect(ensureLoaded).toHaveBeenCalled();
   });
 
+  it('specialOptions_areOfferedAfterTheWholePlatformOptionAndNeverAsACourse', () => {
+    create();
+    setInputs({
+      allowAll: true,
+      allLabel: 'Todos los cursos',
+      specialOptions: [{ value: '__platform__', label: 'Solo plataforma (global)' }],
+      value: '__platform__',
+    });
+
+    expect(input().value).toBe('Solo plataforma (global)');
+    expect(listed()).toEqual([
+      'Todos los cursos',
+      'Solo plataforma (global)',
+      'Bases de Datos',
+      'Programación IV',
+      'Redes',
+    ]);
+  });
+
   it('options_areAlphabeticalByCourseName', () => {
     create();
 

@@ -4497,6 +4497,8 @@
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",
       "allCourses": "All courses",
+      "platformOnly": "Platform only (global)",
+      "filterLabel": "Course",
       "search": "Search course…",
       "noResults": "No course matches",
       "none": "No courses",

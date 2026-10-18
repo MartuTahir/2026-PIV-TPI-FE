@@ -90,6 +90,11 @@ export class CoursePickerComponent {
   readonly restrictTo = input<readonly string[] | null>(null);
   /** Ids the screen knows besides the catalog's. */
   readonly extraIds = input<readonly string[]>([]);
+  /**
+   * Choices that are not a course (e.g. "only the platform"), listed right after the whole-platform
+   * option. Their value is theirs to define; it is never taken for a course id.
+   */
+  readonly specialOptions = input<readonly SearchableSelectOption[]>([]);
   readonly required = input(false);
   readonly hint = input('');
   readonly error = input('');
@@ -122,7 +127,8 @@ export class CoursePickerComponent {
       ids.add(id);
     }
     // A course picked through a link that the list does not hold still shows by its name.
-    if (this.value() !== '') {
+    const isSpecial = this.specialOptions().some(option => option.value === this.value());
+    if (this.value() !== '' && !isSpecial) {
       ids.add(this.value());
     }
     return [...ids]
@@ -164,15 +170,17 @@ export class CoursePickerComponent {
         ? `${labels[index]} · ${this.tellApart(course)}`
         : labels[index],
     }));
+    const special = [...this.specialOptions()];
     return this.allowAll()
       ? [
           {
             value: ALL_COURSES,
             label: this.allLabel() || this.i18n.t('admin.courseCatalog.allPlatform'),
           },
+          ...special,
           ...options,
         ]
-      : options;
+      : [...special, ...options];
   });
 
   protected readonly isDisabled = computed(

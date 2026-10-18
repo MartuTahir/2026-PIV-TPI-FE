@@ -18,6 +18,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   Alert,
@@ -92,35 +93,19 @@ export class AlertsPageComponent {
   /** Alerts list */
   readonly alerts = computed<Alert[]>(() => this.alertsResource.value() ?? []);
 
-  /** Loading signals */
+  /**
+   * Whether the page has nothing to show yet. A read that runs again over data already on screen
+   * (the 5-second refresh, a reload after saving) does not count: the tab stays as it is, and so
+   * does an open form.
+   */
   readonly isLoading = computed(
-    () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+    () =>
+      (this.thresholdsResource.isLoading() && !this.thresholdsResource.hasValue()) ||
+      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()),
   );
 
   /** Mutation in progress */
   readonly isMutating = signal<boolean>(false);
-
-  /** Evaluation in progress */
-  readonly isEvaluating = signal<boolean>(false);
-
-  /** Whether at least one threshold is currently enabled for evaluation. */
-  readonly hasEnabledThresholds = computed<boolean>(() => this.thresholds().some(t => t.enabled));
-
-  /** Whether the evaluation action is disabled. */
-  readonly isEvaluationDisabled = computed<boolean>(
-    () => this.isEvaluating() || this.isLoading() || !this.hasEnabledThresholds(),
-  );
-
-  /** Descriptive tooltip / accessible title explaining why evaluation is disabled. */
-  readonly evaluationButtonTitle = computed<string | undefined>(() => {
-    if (this.isEvaluating() || this.isLoading()) {
-      return undefined;
-    }
-    if (!this.hasEnabledThresholds()) {
-      return 'No hay umbrales habilitados para evaluar.';
-    }
-    return undefined;
-  });
 
   /** Modal control */
   readonly isModalOpen = signal<boolean>(false);
@@ -154,6 +139,11 @@ export class AlertsPageComponent {
         ...this.alerts().map(alert => alert.courseId),
       ].filter((id): id is string => !!id);
       this.courses.request(ids);
+    });
+    // The backend evaluates the thresholds on its own schedule: the page only reads the result
+    // again, silently, so what the admin sees is always current. No button, no message.
+    pollEvery(() => this.reloadAll(), {
+      isBusy: () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
     });
   }
 
@@ -247,24 +237,6 @@ export class AlertsPageComponent {
       error: () => {
         this.isMutating.set(false);
         this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
-      },
-    });
-  }
-
-  triggerEvaluation(): void {
-    this.isEvaluating.set(true);
-    this.feedbackError.set(null);
-    this.feedbackSuccess.set(null);
-
-    this.alertsService.evaluateThresholds().subscribe({
-      next: () => {
-        this.isEvaluating.set(false);
-        this.feedbackSuccess.set('Evaluación de umbrales ejecutada con éxito.');
-        this.alertsResource.reload();
-      },
-      error: () => {
-        this.isEvaluating.set(false);
-        this.feedbackError.set('Error al solicitar la evaluación manual de umbrales.');
       },
     });
   }

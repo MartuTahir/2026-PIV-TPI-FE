@@ -4497,6 +4497,8 @@
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",
       "allCourses": "Todos los cursos",
+      "platformOnly": "Solo plataforma (global)",
+      "filterLabel": "Curso",
       "search": "Buscar curso…",
       "noResults": "Ningún curso coincide",
       "none": "Sin cursos",

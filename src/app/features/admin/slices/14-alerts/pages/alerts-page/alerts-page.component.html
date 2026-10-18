@@ -8,20 +8,6 @@
     </div>
 
     <div class="header-actions">
-      <generic-button
-        variant="ghost"
-        size="md"
-        [disabled]="isEvaluationDisabled()"
-        [title]="evaluationButtonTitle()"
-        (click)="triggerEvaluation()"
-      >
-        @if (isEvaluating()) {
-          Evaluando…
-        } @else {
-          Ejecutar evaluación
-        }
-      </generic-button>
-
       <generic-button variant="primary" size="md" (click)="openCreateModal()">
         Nuevo umbral
       </generic-button>
