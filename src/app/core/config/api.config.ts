@@ -91,8 +91,6 @@ export const API = {
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
   // Profile card of another account; any signed-in role may read it, a STUDENT included.
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
-  publicProfileBanner: (id: string) =>
-    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,

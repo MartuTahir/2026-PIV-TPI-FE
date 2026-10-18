@@ -64,6 +64,14 @@ El servicio vive en `core/services` y no en `features/profile` para que `shared/
 - `channel-message-item.component.spec.ts`: ofrece la tarjeta desde el nombre ajeno, no cuando falta `authorId` ni en la línea propia.
 - Los specs de la tabla de participantes y de seguimiento siguen verdes.
 
-## Pendiente de decidir
+## El perfil público para un alumno
 
-- El botón "Ver perfil" lleva a una página que lee `GET /profile/{id}`, y ese endpoint está cerrado a un alumno. Para un alumno la página de destino puede no cargar; conviene resolverlo antes de ofrecer el botón a alumnos, o apuntar esa página al mini perfil.
+`GET /api/users/profile/{id}` está cerrado a un STUDENT a propósito (CA2 de la historia #224): un alumno recibe `403`. Esa regla no cambia. Para que un alumno pueda abrir el perfil público de un compañero desde "Ver perfil", `PublicProfilePageComponent` se arma así:
+
+- La base es el mini perfil (`MiniProfileService`), que puede leer cualquier rol: nombre, GitHub, avatar, banner y descripción.
+- Para staff se pide además `GET /profile/{id}`, que completa email, legajo, estado y rol. A un alumno ni se le pide, así no hay un `403` ni un toast de error.
+- Sin email la página ya muestra la vista pública: sin tarjetas de datos de cuenta y con el aviso de "perfil público".
+- El directorio de usuarios del admin tampoco se le pide a un alumno, y su ruta de migas empieza en el propio perfil, porque `/admin/users` le está cerrado.
+- Una cuenta que no existe, está desactivada o sin activar responde `404` en el mini perfil y la página muestra "No encontramos este perfil."
+
+Pruebas en `public-profile-page.component.spec.ts`: un alumno ve el perfil armado con el mini perfil, no se piden el perfil de staff ni el directorio, las migas no incluyen "Usuarios" y la cuenta inexistente muestra el aviso; el staff sigue pidiendo el perfil completo y el directorio.
