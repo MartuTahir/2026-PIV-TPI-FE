@@ -1,0 +1,310 @@
+<section class="ranking-page">
+  <header class="page-head">
+    <div class="page-title-group">
+      <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
+      @if (courseName()) {
+        <span class="head-separator" aria-hidden="true">/</span>
+        <div class="head-meta">
+          <span class="course-chip">
+            <span class="visually-hidden">{{ 'ranking.page.course.label' | t }}:</span>
+            {{ courseName() }}
+          </span>
+          @if (groupName()) {
+            <span class="group-chip">
+              <span class="visually-hidden">{{ 'ranking.page.group.label' | t }}:</span>
+              {{ groupName() }}
+            </span>
+          }
+        </div>
+      }
+    </div>
+    @if (courseId() && groupOptions().length) {
+      <generic-select
+        class="group-select"
+        [label]="'ranking.page.group.label' | t"
+        [options]="selectOptions()"
+        [value]="selectedGroup()"
+        (valueChange)="onGroupChange($event)"
+      />
+    }
+  </header>
+
+  @if (!courseId()) {
+    <!-- The sidebar opens /ranking without a course: the user picks one of theirs first. -->
+    @if (myCourses.isLoading() || choices().length === 1) {
+      <div aria-busy="true">
+        <p class="visually-hidden" role="status">{{ 'ranking.picker.loading' | t }}</p>
+        <generic-skeleton variant="card" />
+      </div>
+    } @else if (myCourses.error()) {
+      <generic-empty-state
+        [title]="'ranking.picker.errorTitle' | t"
+        [description]="'ranking.picker.errorBody' | t"
+      >
+        <generic-button action variant="secondary" size="sm" (click)="myCourses.reload()">
+          {{ 'ranking.picker.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (choices().length === 0) {
+      <generic-empty-state
+        [title]="'ranking.picker.emptyTitle' | t"
+        [description]="'ranking.picker.emptyBody' | t"
+      />
+    } @else {
+      <nav class="course-pick" [attr.aria-label]="'ranking.picker.choose' | t">
+        <p class="muted">{{ 'ranking.picker.choose' | t }}</p>
+        <ul>
+          @for (course of choices(); track course.id) {
+            <li>
+              <generic-content-card
+                layout="row"
+                [headingLevel]="2"
+                [title]="course.name"
+                [href]="'/ranking/' + course.id"
+                (opened)="openCourse($event, course.id)"
+              />
+            </li>
+          }
+        </ul>
+      </nav>
+    }
+  } @else if (loading()) {
+    <div aria-busy="true">
+      <p class="visually-hidden" role="status">{{ 'ranking.page.loading' | t }}</p>
+      <!-- Same table the ranking renders, so the page does not jump when the data arrives. -->
+      <div class="table-wrap" aria-hidden="true">
+        <table>
+          <thead>
+            <tr>
+              <th class="sk-pos"><generic-skeleton /></th>
+              <th><generic-skeleton /></th>
+              <th class="sk-num"><generic-skeleton /></th>
+              <th class="sk-num"><generic-skeleton /></th>
+              <th class="sk-num"><generic-skeleton /></th>
+              <th class="sk-state"><generic-skeleton /></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (placeholder of skeletonRows; track placeholder) {
+              <tr>
+                <td><generic-skeleton /></td>
+                <td class="sk-who">
+                  <generic-skeleton variant="avatar" />
+                  <generic-skeleton class="sk-name" />
+                </td>
+                <td><generic-skeleton /></td>
+                <td><generic-skeleton /></td>
+                <td><generic-skeleton /></td>
+                <td><generic-skeleton /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else if (failure(); as f) {
+    <!-- T-45.7: each cause says what happened; the ones that may pass offer a retry, the rest
+         the course picker. -->
+    <generic-empty-state [title]="f.title | t" [description]="f.body | t">
+      @if (f.retry) {
+        <generic-button action variant="secondary" size="sm" (click)="retry()">
+          {{ 'ranking.page.retry' | t }}
+        </generic-button>
+      } @else {
+        <a action genericButton variant="secondary" size="sm" routerLink="/ranking">
+          {{ 'ranking.page.pickCourse' | t }}
+        </a>
+      }
+    </generic-empty-state>
+  } @else {
+    @if (dataNotice(); as notice) {
+      <generic-callout class="data-notice" [tone]="notice.tone">
+        {{ notice.key | t: notice.params }}
+      </generic-callout>
+    }
+    @if (me(); as m) {
+      <generic-callout
+        class="me-callout"
+        [tone]="m.standing === 'risk' ? 'danger' : m.standing === 'promo' ? 'success' : 'info'"
+        [title]="meTitle() | t"
+      >
+        <div class="me-card">
+          <span class="me-pos">
+            {{ m.position }}
+            <small>/ {{ total() }}</small>
+          </span>
+          <div class="me-summary">
+            <div class="me-stats">
+              <strong class="me-xp">{{ 'ranking.page.meXp' | t: { xp: m.xp } }}</strong>
+              @if (m.level !== null) {
+                <generic-badge tone="primary" size="sm">
+                  {{ 'ranking.page.meLevel' | t: { level: m.level } }}
+                </generic-badge>
+              }
+            </div>
+            @if (meBar(); as bar) {
+              <generic-progress
+                [value]="m.xp"
+                [max]="bar.target"
+                [tone]="bar.done ? 'success' : 'primary'"
+                size="sm"
+                [label]="'ranking.page.meBar' | t"
+                [valueText]="'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }"
+              />
+            }
+            @if (meGap(); as gap) {
+              <span class="me-gap">
+                @switch (gap.kind) {
+                  @case ('top') {
+                    {{ 'ranking.page.gap.top' | t }}
+                  }
+                  @case ('tied') {
+                    {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
+                  }
+                  @case ('behind') {
+                    {{ 'ranking.page.gap.behind' | t: { xp: gap.xp, position: gap.position } }}
+                  }
+                }
+              </span>
+            }
+          </div>
+          <generic-button variant="ghost" size="sm" (click)="goToMe()">
+            {{ 'ranking.page.goToMe' | t }}
+          </generic-button>
+          <generic-button variant="ghost" size="sm" (click)="openDetail(m)">
+            {{ 'ranking.detail.openMine' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    }
+
+    <!-- How the zones and the promotion work (RF-RNK-05/06/09), for students and staff alike. -->
+    <generic-disclosure class="how-promo" [title]="'ranking.page.howPromo.summary' | t">
+      <p>{{ 'ranking.page.howPromo.intro' | t }}</p>
+      <ul>
+        <li>{{ 'ranking.page.howPromo.zone' | t }}</li>
+        <li>{{ 'ranking.page.howPromo.lives' | t }}</li>
+        <li>{{ 'ranking.page.howPromo.mandatory' | t }}</li>
+      </ul>
+      <p>{{ 'ranking.page.howPromo.risk' | t }}</p>
+      <p>{{ 'ranking.tiebreak.legend' | t }}</p>
+      <p class="muted">{{ 'ranking.page.howPromo.min' | t }}</p>
+    </generic-disclosure>
+
+    @if (!zonesActive()) {
+      <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="center">#</th>
+            <th>
+              {{ (staff() ? 'ranking.page.col.staffStudent' : 'ranking.page.col.student') | t }}
+            </th>
+            @if (staff()) {
+              <th>{{ 'ranking.page.col.fileNumber' | t }}</th>
+            }
+            <th class="num">{{ 'ranking.page.col.level' | t }}</th>
+            <th class="num">{{ 'ranking.page.col.xp' | t }}</th>
+            <th class="num">{{ 'ranking.page.col.badges' | t }}</th>
+            @if (staff()) {
+              <th class="num">{{ 'ranking.page.col.mandatory' | t }}</th>
+              <th class="num">{{ 'ranking.page.col.lostLives' | t }}</th>
+            }
+            @if (zonesActive()) {
+              <th class="center">{{ 'ranking.page.col.state' | t }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of pageRows(); track $index) {
+            @if (row.zone) {
+              <tr class="zone" [class]="row.line.standing">
+                <td [attr.colspan]="columns()">{{ row.zone | t }}</td>
+              </tr>
+            }
+            <tr [class.me]="row.line.isMe">
+              <td class="center num">{{ row.line.position }}</td>
+              <td>
+                <span class="who">
+                  <generic-avatar
+                    size="sm"
+                    [src]="photoOf(row.line)"
+                    [name]="row.line.isMe ? ('ranking.page.you' | t) : row.line.label"
+                  />
+                  <span class="who-text">
+                    <!-- Opens the row detail (RF-RNK-07) in the side drawer. -->
+                    <button
+                      type="button"
+                      genericButton
+                      variant="link"
+                      class="who-open"
+                      [attr.aria-label]="
+                        'ranking.detail.open'
+                          | t: { name: row.line.isMe ? ('ranking.page.you' | t) : row.line.label }
+                      "
+                      (click)="openDetail(row.line)"
+                    >
+                      {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
+                    </button>
+                    @if (row.line.tiebreakKey; as key) {
+                      <span class="tiebreak">{{ key | t }}</span>
+                    }
+                  </span>
+                </span>
+              </td>
+              @if (staff()) {
+                <td>{{ row.line.fileNumber ?? '—' }}</td>
+              }
+              <td class="num">{{ row.line.level ?? '—' }}</td>
+              <td class="num">{{ row.line.xp }}</td>
+              <td class="num">{{ row.line.badges }}</td>
+              @if (staff()) {
+                <td class="num">{{ row.line.mandatoryPct }} %</td>
+                <td class="num">{{ row.line.lostLives ?? '—' }}</td>
+              }
+              @if (zonesActive()) {
+                <td class="center">
+                  @if (row.line.standing === 'promo') {
+                    <generic-badge tone="success" size="sm">
+                      {{ 'ranking.page.state.promo' | t }}
+                    </generic-badge>
+                  } @else if (row.line.standing === 'risk') {
+                    <generic-badge tone="danger" size="sm">
+                      {{ 'ranking.page.state.risk' | t }}
+                    </generic-badge>
+                  } @else {
+                    <span class="muted">{{ 'ranking.page.state.regular' | t }}</span>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <generic-pagination
+      [(page)]="page"
+      [total]="lines().length"
+      [pageSize]="pageSize"
+      [pageSizeOptions]="[]"
+      [noun]="'ranking.page.noun' | t"
+    />
+
+    @if (selectedRow(); as sel) {
+      <generic-drawer
+        side="right"
+        size="md"
+        [open]="true"
+        [title]="'ranking.detail.title' | t"
+        [closeLabel]="'ranking.detail.close' | t"
+        (closed)="selected.set(null)"
+      >
+        <app-ranking-detail [row]="sel" [total]="total()" [gap]="selectedGap()" />
+      </generic-drawer>
+    }
+  }
+</section>

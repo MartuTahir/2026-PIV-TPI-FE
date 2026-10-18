@@ -5,12 +5,14 @@ import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
 import { I18nPort } from '../../core/i18n';
 import { FakeI18nPort } from '../../core/i18n/i18n-testing';
+import { ITEM_REJECTION_CODES } from './data-access/accounting-error';
 import type { AccountingLoadErrorKind } from './data-access/accounting-error';
 import type {
   BackendCoinMovementType,
   BackendItemStatus,
   BackendLifeMovementType,
 } from './data-access/accounting-http/backend-accounting.dto';
+import type { CustomRangeProblem } from './data-access/accounting-movements';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
 import type { PurchaseKind } from './data-access/accounting.models';
@@ -28,11 +30,16 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
 const ES = flatten(es);
 const EN = flatten(en);
 
-/** Every code the backend sends that the feature names: each one needs its translation. */
+/**
+ * Every failure the feature explains with its own copy: each one needs its translation. The ones
+ * common to every service (session, forbidden, unavailable) show the interceptor message.
+ */
 const ERROR_KINDS: AccountingLoadErrorKind[] = [
   'no-account',
-  'forbidden',
-  'unavailable',
+  'provisioning',
+  'inactive',
+  'busy',
+  'client-error',
   'unknown',
 ];
 const ITEM_STATUSES: BackendItemStatus[] = ['AVAILABLE', 'EQUIPPED', 'RESERVED', 'CONSUMED'];
@@ -51,6 +58,7 @@ const LIFE_TYPES: BackendLifeMovementType[] = [
 ];
 
 const PURCHASE_KINDS: PurchaseKind[] = ['DIRECT_PURCHASE', 'AUCTION_BID'];
+const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid', 'future'];
 
 const keysBuiltInCode = (): string[] => [
   ...ITEM_SCOPE_SECTIONS.flatMap(section => [section.labelKey, section.descriptionKey]),
@@ -62,6 +70,12 @@ const keysBuiltInCode = (): string[] => [
   ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
   ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
   ...PURCHASE_KINDS.map(kind => `accounting.purchases.kinds.${kind}`),
+  ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
+  'accounting.errors.busy.wait',
+  'accounting.errors.general.title',
+  ...ITEM_REJECTION_CODES.map(code => `accounting.inventory.rejected.${code}`),
+  'accounting.inventory.saveBusy',
+  'accounting.inventory.saveInactive',
 ];
 
 describe('accounting translations', () => {
@@ -90,7 +104,7 @@ describe('accounting translations', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Lives');
-    expect(text).toContain('Filter movements');
+    expect(text).toContain('See movements');
     expect(text).toContain('1,234');
     expect(text).not.toContain('Vidas');
   });

@@ -7,6 +7,7 @@ import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
@@ -17,6 +18,21 @@ import {
   press,
   settle,
 } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+
+/** A Motor refusal as the auth interceptor hands it over: an `ApiError`, not an `HttpErrorResponse`. */
+function problem(status: number, slug: ErrorTypeSlug): ApiError {
+  return new ApiError(
+    {
+      type: 'https://tpi.utn.frc/errors/' + slug,
+      title: slug,
+      status,
+      detail: 'Refused.',
+      instance: '/api/engine-challenge',
+      requestId: 'request-1',
+    },
+    slug,
+  );
+}
 
 const data: TrackingSnapshot = {
   context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
@@ -74,7 +90,6 @@ const data: TrackingSnapshot = {
       completedAt: null,
     },
   ],
-  failedStudentIds: [],
   rosterUnavailable: false,
 };
 
@@ -207,6 +222,17 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(success).not.toHaveBeenCalled();
     expect(page.submitting()).toBe(false);
   });
+  it('reports the concurrent closure Motor sends as a problem response', () => {
+    const page = render().componentInstance;
+    const pending = new Subject<unknown>();
+    annul.mockReturnValue(pending);
+    page.openAnnulment(page.rows()[0]);
+    page.reason.set('Keep this reason');
+    page.submitAnnulment(new Event('submit'));
+    pending.error(problem(409, 'attempt-already-closed'));
+    expect(page.mutationError()).toContain('ya está cerrado');
+    expect(page.reason()).toBe('Keep this reason');
+  });
   it('does not offer cancellation to a read-only cohort professor', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
     const page = render().componentInstance;
@@ -336,14 +362,14 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(page.stateAppearance(cancelled)).toBe('outline');
     expect(page.stateAppearance(notPassed)).toBe('soft');
   });
-  it('shows the rows that loaded with a warning when one history or the roster failed', () => {
-    response.set({ ...data, attempts: [], failedStudentIds: ['s1'], rosterUnavailable: true });
+  it('keeps the attempts with a warning when only the roster failed', () => {
+    response.set({ ...data, rosterUnavailable: true });
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No se pudo cargar');
+    expect(element.textContent).toContain('No pudimos cargar la nómina del curso');
     expect(element.querySelector('generic-table')).not.toBeNull();
-    expect(fixture.componentInstance.summary()).toMatchObject({ notStarted: 0, unavailable: 1 });
+    expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
   it('routes each breadcrumb to its own page and never from the current one', () => {
     const page = render().componentInstance;
@@ -376,6 +402,12 @@ describe('SubmissionTrackingPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+  it('explains the forbidden cohort Motor sends as a problem response', () => {
+    error.set(problem(403, 'course-not-assigned'));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No tenés permiso');
   });
 
   // Keyboard-only pass over the real annulment modal, per the accessibility

@@ -1,7 +1,8 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -13,6 +14,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericCallout,
   GenericCard,
   GenericEmptyState,
   GenericIcon,
@@ -26,11 +28,14 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 
+import { CourseLookupService } from '../../data-access/course-lookup.service';
+import { teamName } from '../../data-access/team-names';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
+import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
 import { CsatKpi } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
-import { countAtLevel } from '../16-teacher-panel/data-access/teacher-panel.models';
+import { TeacherPanel, countAtLevel } from '../16-teacher-panel/data-access/teacher-panel.models';
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
 import { buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
@@ -51,10 +56,13 @@ interface RequestLike {
  * State of a block from its request.
  *
  * @param request resource behind the block; absent when the user cannot read it.
- * @returns `error` when it failed, `loading` while it has nothing to show yet, `ready` otherwise.
+ * @param kept whether the block still holds data from an earlier read: a reload that is running or
+ *   failed keeps it on screen (the overview polls, so a failed reload is routine).
+ * @returns `error` when it failed with nothing to show, `loading` while it has nothing to show
+ *   yet, `ready` otherwise.
  */
-export function blockStateOf(request: RequestLike | undefined): BlockState {
-  if (!request) {
+export function blockStateOf(request: RequestLike | undefined, kept = false): BlockState {
+  if (!request || kept) {
     return 'ready';
   }
   if (request.error()) {
@@ -69,12 +77,36 @@ const MAX_CSAT_COURSES = 3;
 /** Latest changes listed next to the attention queue. */
 const MAX_RECENT_CHANGES = 3;
 
+/** How often an ADMIN's overview reads every block again while it stays open (as the data monitor). */
+export const HOME_REFRESH_MS = 60_000;
+
 /** One bar of a block: what it measures, how much, and the color of its tone. */
 interface MeterRow {
   key: string;
   label: string;
   value: number;
   tone: 'primary' | 'gold' | 'success' | 'danger';
+}
+
+/**
+ * Last value a request loaded fine. A reload in flight keeps it, and so does a failed one, as the
+ * data monitor does: the block stays with the latest data instead of falling back to its error.
+ */
+function lastLoaded<T>(
+  request: { hasValue(): boolean; value(): T | undefined } | undefined,
+): () => T | undefined {
+  // Resource.value() throws while the resource is in error: read it only through hasValue().
+  return linkedSignal<T | undefined, T | undefined>({
+    source: () => (request?.hasValue() ? request.value() : undefined),
+    computation: (current, previous) => current ?? previous?.value,
+  });
+}
+
+/** One line of the latest changes: when it happened and the readable name of the event. */
+interface RecentChange {
+  eventId: string;
+  occurredAt: string;
+  label: string;
 }
 
 /** Course id the platform marks the consolidated KPI with. */
@@ -97,6 +129,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     NgTemplateOutlet,
     RouterLink,
     GenericButton,
+    GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericIcon,
@@ -110,12 +143,16 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
   templateUrl: './admin-dashboard-home.component.html',
   styleUrl: './admin-dashboard-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class AdminDashboardHomeComponent {
   private readonly permissions = inject(PermissionsService);
+  private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly status = inject(BackofficeStatusService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
   readonly isAdmin = this.permissions.can('editGlobalConfig');
@@ -125,15 +162,14 @@ export class AdminDashboardHomeComponent {
   private readonly kpiService = this.isAdmin ? inject(KpiDashboardService) : undefined;
   private readonly satisfaction = this.kpiService?.platformKpis;
 
-  private readonly kpiList = computed<CsatKpi[]>(() =>
-    this.satisfaction?.hasValue() ? (this.satisfaction.value() ?? []) : [],
-  );
+  private readonly lastSatisfaction = lastLoaded(this.satisfaction);
+  private readonly kpiList = computed<CsatKpi[]>(() => this.lastSatisfaction() ?? []);
 
   /** Courses the admin can look at: the ones that already show up in the surveys or in the alerts. */
   private readonly courseChoice = computed(() => {
     const alertsPerCourse = new Map<string, number>();
     for (const alert of this.status.alerts()) {
-      if (alert.courseId) {
+      if (alert.courseId && alert.courseId !== PLATFORM_COURSE) {
         alertsPerCourse.set(alert.courseId, (alertsPerCourse.get(alert.courseId) ?? 0) + 1);
       }
     }
@@ -158,10 +194,18 @@ export class AdminDashboardHomeComponent {
 
   readonly courseOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return this.courseChoice().ids.map(id => ({
-      value: id,
-      label: this.i18n.t('admin.backoffice.home.course.option', { name: id }),
-    }));
+    return this.courseChoice()
+      .ids.map(id => ({
+        value: id,
+        label: this.i18n.t('admin.backoffice.home.course.option', { name: this.courses.label(id) }),
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  });
+
+  /** Name of the course on screen (its short id until T02 (Cursos) answers), for the risk hint. */
+  readonly selectedCourseName = computed(() => {
+    const id = this.selectedCourse();
+    return id ? this.courses.label(id) : '';
   });
 
   private readonly panel = this.isAdmin
@@ -172,12 +216,42 @@ export class AdminDashboardHomeComponent {
     ? inject(AdminAuditService).auditResource(() => ({ filters: EMPTY_AUDIT_FILTERS, offset: 0 }))
     : undefined;
 
+  private readonly lastAudit = lastLoaded(this.audit);
+
+  /** Last panel read for the course on screen; picking another course drops the old one. */
+  private readonly lastPanel = linkedSignal<
+    { course: string | null; panel: TeacherPanel | undefined },
+    TeacherPanel | undefined
+  >({
+    source: () => ({
+      course: this.selectedCourse(),
+      panel: this.panel?.hasValue() ? this.panel.value() : undefined,
+    }),
+    computation: (current, previous) =>
+      current.panel ?? (previous?.source.course === current.course ? previous.value : undefined),
+  });
+
   // ── Block states ──────────────────────────────────────────────────────────────────────────────
-  readonly alertsState = computed(() => blockStateOf(this.status.activeAlerts));
-  readonly sourcesState = computed(() => blockStateOf(this.status.freshness));
-  readonly satisfactionState = computed(() => blockStateOf(this.satisfaction));
-  readonly riskState = computed(() => blockStateOf(this.panel));
-  readonly changesState = computed(() => blockStateOf(this.audit));
+  readonly alertsState = computed(() =>
+    blockStateOf(this.status.activeAlerts, this.status.hasAlerts()),
+  );
+  readonly sourcesState = computed(() =>
+    blockStateOf(this.status.freshness, this.status.hasSources()),
+  );
+  readonly satisfactionState = computed(() =>
+    blockStateOf(this.satisfaction, this.lastSatisfaction() !== undefined),
+  );
+  readonly riskState = computed(() => blockStateOf(this.panel, this.lastPanel() !== undefined));
+  readonly changesState = computed(() => blockStateOf(this.audit, this.lastAudit() !== undefined));
+
+  /** Whether a reload failed while a block keeps showing older data (shown as "Sin actualizar"). */
+  readonly refreshFailed = computed(
+    () =>
+      this.status.refreshFailed() ||
+      (this.lastSatisfaction() !== undefined && Boolean(this.satisfaction?.error())) ||
+      (this.lastPanel() !== undefined && Boolean(this.panel?.error())) ||
+      (this.lastAudit() !== undefined && Boolean(this.audit?.error())),
+  );
 
   /** The queue mixes alerts and sources: it waits for both and fails if either does. */
   readonly attentionState = computed<BlockState>(() => {
@@ -193,7 +267,7 @@ export class AdminDashboardHomeComponent {
   readonly staleSourceCount = this.status.staleSourceCount;
 
   private readonly riskCounts = computed(() => {
-    const panel = this.panel?.hasValue() ? this.panel.value() : undefined;
+    const panel = this.lastPanel();
     return panel
       ? {
           high: countAtLevel(panel, 'RED'),
@@ -261,6 +335,7 @@ export class AdminDashboardHomeComponent {
         sources: this.status.sources(),
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
+        courseName: id => this.courses.label(id),
       },
       (key, params) => this.i18n.t(key, params),
     );
@@ -320,7 +395,7 @@ export class AdminDashboardHomeComponent {
       )
       .map(kpi => ({
         key: kpi.courseId ?? '',
-        label: kpi.courseId ?? '',
+        label: this.courses.label(kpi.courseId ?? ''),
         value: Math.round(kpi.satisfiedPct ?? 0),
         tone: 'primary' as const,
       }))
@@ -333,7 +408,7 @@ export class AdminDashboardHomeComponent {
     this.status.sources().map(source => {
       const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
       return {
-        name: source.sourceTeam,
+        name: teamName(source.sourceTeam),
         minutes: source.minutesSinceLastEvent,
         stale: source.stale,
         max,
@@ -342,9 +417,18 @@ export class AdminDashboardHomeComponent {
     }),
   );
 
-  readonly recentChanges = computed<AuditEntry[]>(() =>
-    this.audit?.hasValue() ? (this.audit.value()?.items ?? []).slice(0, MAX_RECENT_CHANGES) : [],
-  );
+  /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
+  readonly recentChanges = computed<RecentChange[]>(() => {
+    this.i18n.lang();
+    return (this.lastAudit()?.items ?? []).slice(0, MAX_RECENT_CHANGES).map((entry: AuditEntry) => {
+      const key = eventLabelKey(entry.eventType);
+      return {
+        eventId: entry.eventId,
+        occurredAt: entry.occurredAt,
+        label: key ? this.i18n.t(key) : entry.eventType,
+      };
+    });
+  });
 
   // ── When the data was last read ───────────────────────────────────────────────────────────────
   readonly updatedAt = signal<Date | null>(null);
@@ -357,15 +441,60 @@ export class AdminDashboardHomeComponent {
       (this.audit?.isLoading() ?? false),
   );
 
+  /** Whether any request of the overview failed in its latest read. */
+  private readonly anyFailed = computed(
+    () =>
+      this.status.failed() ||
+      Boolean(this.satisfaction?.error()) ||
+      Boolean(this.panel?.error()) ||
+      Boolean(this.audit?.error()),
+  );
+
   constructor() {
+    // The courses the admin can pick, and the ones the satisfaction rows list, are shown by name.
+    effect(() => {
+      const ids = new Set(this.courseChoice().ids);
+      for (const kpi of this.kpiList()) {
+        if (kpi.courseId && kpi.courseId !== PLATFORM_COURSE) {
+          ids.add(kpi.courseId);
+        }
+      }
+      this.courses.request(ids);
+    });
+    // "Actualizado HH:mm" says when every block was last read fine: a failed read does not move it.
     effect(() => {
       const read =
         (this.status.activeAlerts?.hasValue() ?? false) ||
         (this.status.freshness?.hasValue() ?? false);
-      if (this.isAdmin && read && !this.loading()) {
+      if (this.isAdmin && read && !this.loading() && !this.anyFailed()) {
         untracked(() => this.updatedAt.set(new Date()));
       }
     });
+    // The blocks are a live picture of the platform (open alerts, minutes without events), so an
+    // overview left open reads them again on its own. A GESTOR has no blocks, so nothing is polled.
+    // While the tab is hidden nobody looks at it: the tick is skipped, and the blocks are read
+    // again as soon as the tab comes back.
+    if (this.isAdmin) {
+      let skippedTick = false;
+      const timer = setInterval(() => {
+        if (this.document.visibilityState === 'hidden') {
+          skippedTick = true;
+          return;
+        }
+        this.reloadAll();
+      }, HOME_REFRESH_MS);
+      const onVisibilityChange = (): void => {
+        if (this.document.visibilityState === 'visible' && skippedTick) {
+          skippedTick = false;
+          this.reloadAll();
+        }
+      };
+      this.document.addEventListener('visibilitychange', onVisibilityChange);
+      this.destroyRef.onDestroy(() => {
+        clearInterval(timer);
+        this.document.removeEventListener('visibilitychange', onVisibilityChange);
+      });
+    }
   }
 
   /**
@@ -379,8 +508,8 @@ export class AdminDashboardHomeComponent {
     }
   }
 
-  /** Reads every block again. */
-  reload(): void {
+  /** Reads every block again; a request still in flight ignores the reload, so reads never pile up. */
+  private reloadAll(): void {
     this.status.reload();
     this.satisfaction?.reload();
     this.panel?.reload();

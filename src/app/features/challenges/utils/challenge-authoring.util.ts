@@ -1,3 +1,4 @@
+import { SettingsContext } from '../types/challenge-settings';
 import { Challenge } from '../types/challenge-response';
 
 /** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
@@ -52,13 +53,14 @@ export function toDateTimeLocal(value: string | null | undefined): string {
   return (value ?? '').slice(0, 16);
 }
 
-/** Why an edit cannot be saved with this due date, as a `challengeForm.validation` key. */
-export type DueDateProblem = '' | 'deadlineRequired' | 'deadlinePast';
+/** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */
+export type DueDateProblem = '' | 'deadlinePast';
 
 /**
- * Mirrors the engine rule for edits (G09-HU33): the due date is required, and a new or moved one
- * must lie after `now`. Keeping the loaded deadline is fine even after it passed. The browser reads
- * a `datetime-local` value as local time.
+ * Mirrors the engine rule (G09-HU39): the due date is optional and belongs to the attempt, not to
+ * the catalog. Empty is always valid and clears it; a new or moved one must lie after `now`.
+ * Keeping the loaded deadline is fine even after it passed. The browser reads a `datetime-local`
+ * value as local time.
  */
 export function dueDateProblem(
   input: string,
@@ -66,13 +68,41 @@ export function dueDateProblem(
   now: number = Date.now(),
 ): DueDateProblem {
   if (!input) {
-    return 'deadlineRequired';
+    return '';
   }
   if (input === toDateTimeLocal(loaded)) {
     return '';
   }
   const time = new Date(input).getTime();
   return Number.isNaN(time) || time <= now ? 'deadlinePast' : '';
+}
+
+/** Why an opening date blocks creating or saving, as a `challengeForm.validation` key. */
+export type OpensAtProblem = '' | 'opensAfterDeadline';
+
+/**
+ * Mirrors the engine rule: the opening date, when there is one, comes before the deadline. A past
+ * opening date is not an error; the engine treats it as "opens when published".
+ */
+export function opensAtProblem(opens: string, deadline: string): OpensAtProblem {
+  if (!opens || !deadline) {
+    return '';
+  }
+  const start = new Date(opens).getTime();
+  const end = new Date(deadline).getTime();
+  return Number.isNaN(start) || Number.isNaN(end) || start < end ? '' : 'opensAfterDeadline';
+}
+
+/** Whether an opening date, as the engine sent it, still lies ahead of `now`. */
+export function isFutureOpening(
+  opensAt: string | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!opensAt) {
+    return false;
+  }
+  const time = new Date(opensAt).getTime();
+  return !Number.isNaN(time) && time > now;
 }
 
 /**
@@ -84,4 +114,29 @@ export function dueDateToSend(input: string, loaded: string | null | undefined):
     return null;
   }
   return loaded && input === toDateTimeLocal(loaded) ? loaded : input;
+}
+
+/**
+ * Opening date sent on an edit: the loaded value itself while the input still shows it, so the
+ * seconds the input cannot display are not reported as a change. Empty clears it.
+ */
+export function opensAtToSend(input: string, loaded: string | null | undefined): string | null {
+  if (!input) {
+    return null;
+  }
+  return loaded && input === toDateTimeLocal(loaded) ? loaded : input;
+}
+
+/** Whole number held by a text field, or null while it holds anything else. */
+export function wholeNumberOrNull(raw: string): number | null {
+  const text = raw.trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
+/** What the advanced settings need to know of the basic fields, as they hold it right now. */
+export function settingsContext(retries: string, approvalThreshold: string): SettingsContext {
+  return {
+    retries: wholeNumberOrNull(retries),
+    approvalThreshold: wholeNumberOrNull(approvalThreshold),
+  };
 }

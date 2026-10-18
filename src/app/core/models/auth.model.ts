@@ -14,6 +14,12 @@ export interface SessionClaims {
   est: AccountStatus;
   pwd: boolean;
   onb: boolean;
+  /** A terms version blocks this account right now (never accepted, or past its enforcementDate). */
+  termsReacceptanceRequired: boolean;
+  /** A newer terms version exists that this account hasn't accepted or dismissed yet. */
+  newerTermsAvailable: boolean;
+  /** `enforcementDate` of the currently active terms version, or null if it never blocks. */
+  termsEnforcementDate: string | null;
 }
 
 export interface LoginRequest {
@@ -21,12 +27,18 @@ export interface LoginRequest {
   password: string;
 }
 
+/** How the second step of the login is answered. */
+export type SecondFactorMethod = 'EMAIL' | 'TOTP';
+
 export interface LoginChallengeResponse {
   challengeId: string;
   message: string;
-  maskedEmail: string;
-  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  /** Where the code was mailed, masked. Null with an authenticator app: nothing is mailed. */
+  maskedEmail: string | null;
+  channel: 'INSTITUTIONAL' | 'SECONDARY' | null;
   alternateAvailable: boolean;
+  /** Absent in answers from a backend that predates TOTP, which means e-mail. */
+  secondFactor?: SecondFactorMethod;
 }
 
 export interface AlternateCodeRequest {
@@ -111,9 +123,74 @@ export interface OnboardingRequest {
   tourOk: boolean;
 }
 
-export interface TermsOfService {
-  version: string;
-  texto?: string;
+/** One terms version as the public/persona endpoints resolve it for a single locale (DEC-T16). */
+export interface TermsVersionSummary {
+  versionCode: string;
+  /** ISO instant (UTC) the version became/becomes ACTIVE. */
+  effectiveFrom: string;
+  /** ISO instant (UTC) acceptance becomes mandatory, or null if this version never blocks. */
+  enforcementDate: string | null;
+  /** Short (2-3 line) summary of what changed, shown before the full text (DEC-T09). */
+  changeSummary: string;
+  /** Full legal text, one entry per role, already resolved to the requested locale. */
+  sections: Record<Role, string>;
+}
+
+/** `GET /legal/terms` and `GET /legal/terms/{versionCode}` response (DEC-T01/T02/T16). */
+export interface TermsOfServiceDocument extends TermsVersionSummary {
+  /** The next SCHEDULED version, if any (DEC-T11). */
+  upcoming: TermsVersionSummary | null;
+}
+
+/** One row of `GET /legal/terms/history` — lightweight, never includes the full text (DEC-T14). */
+export interface TermsVersionHistoryEntry {
+  versionCode: string;
+  status: 'ACTIVE' | 'SCHEDULED' | 'RETIRED' | (string & {});
+  effectiveFrom: string;
+  retiredAt: string | null;
+  changeSummary: string;
+}
+
+/**
+ * `GET /legal/terms/history` response page. Like every other `*PageResponse` in this backend
+ * (`WhitelistPageResponse`, `UserDirectoryPageResponse`, ...), it is `content`/`totalElements`,
+ * NOT the unrelated `data`/`pagination.totalItems` envelope `ApiResponse`/`PaginatedResponse`
+ * describe - those don't apply here, and using them silently broke this screen (`.data` was
+ * `undefined`, so the list rendered as if the history were always empty).
+ */
+export interface TermsHistoryPageResponse {
+  content: TermsVersionHistoryEntry[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export type TermsAcceptanceEventType = 'ACCEPTED' | 'REVOKED';
+
+/** One row of `GET /me/terms/history` — the caller's own acceptance log (DEC-T13/T14). */
+export interface TermsHistoryEvent {
+  versionCode: string;
+  eventType: TermsAcceptanceEventType;
+  occurredAt: string;
+}
+
+/** `GET /me/terms/history` response page - same `content`/`totalElements` shape as above. */
+export interface MyTermsHistoryPageResponse {
+  content: TermsHistoryEvent[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface AcceptTermsRequest {
+  termsVersion: string;
+}
+
+/** Body of `POST /me/terms/dismiss-notice` - omit/undefined means the current ACTIVE version. */
+export interface DismissTermsNoticeRequest {
+  versionCode?: string;
 }
 
 export interface MeResponse {
@@ -131,6 +208,9 @@ export interface MeResponse {
   avatarRef?: string | null;
   /** Presigned GET url (valid ~1h), or null when the user has no photo. */
   avatarUrl?: string | null;
+  bannerRef?: string | null;
+  /** Presigned GET url (valid ~1h), or null when the user has no banner. */
+  bannerUrl?: string | null;
   emailVerified: boolean;
   secondaryEmail?: string | null;
   secondaryEmailVerified?: boolean;
@@ -139,8 +219,21 @@ export interface MeResponse {
   /** The address Google reported. While linked it is also the backup address. */
   googleEmail?: string | null;
   createdAt?: string;
+  /** This account's own accepted version/date, null/absent when it never accepted one. */
   termsAcceptedAt?: string;
   termsVersion?: string;
+  /** versionCode of the platform's currently ACTIVE terms version. */
+  currentTermsVersion?: string;
+  /** `enforcementDate` of `currentTermsVersion`, or null if it never blocks. */
+  currentTermsEnforcementDate?: string | null;
+  /** True when `gatesGuard`/the gate interceptor must send this account to `/accept-terms`. */
+  termsReacceptanceRequired?: boolean;
+  /** True when `currentTermsVersion` differs from what this account accepted/dismissed. */
+  newerTermsAvailable?: boolean;
+  /** versionCode accepted early while still SCHEDULED, pending its own activation; null/absent otherwise. */
+  preAcceptedTermsVersion?: string | null;
+  /** Newest versionCode whose non-blocking notice this account dismissed ("Entendido"); null/absent if none. */
+  termsLastSeenVersion?: string | null;
 }
 
 /**
@@ -156,6 +249,8 @@ export interface PublicProfile {
   githubUsername?: string;
   avatarRef?: string | null;
   avatarUrl?: string | null;
+  /** Presigned GET url (valid ~1h), or null when the user has no banner. */
+  bannerUrl?: string | null;
   email: string | null;
   legajo: string | null;
   accountStatus: AccountStatus | null;

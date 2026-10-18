@@ -121,7 +121,7 @@ describe('SectionRestrictionEditorComponent', () => {
 
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+    expect(component.validationError()).toContain('activa y pertenecer a este curso');
   });
 
   it('keeps a persisted inactive group restriction when saving unrelated changes', () => {
@@ -163,7 +163,7 @@ describe('SectionRestrictionEditorComponent', () => {
     );
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+    expect(component.validationError()).toContain('activa y pertenecer a este curso');
   });
 
   it('emits a completed-section prerequisite selected from the current cohort', () => {
@@ -198,7 +198,7 @@ describe('SectionRestrictionEditorComponent', () => {
 
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+    expect(component.validationError()).toContain('activa y pertenecer a este curso');
   });
 
   describe('persisted configuration hydration', () => {

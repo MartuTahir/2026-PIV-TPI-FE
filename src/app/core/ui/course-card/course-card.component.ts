@@ -1,7 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../i18n';
 
 /** What the student has in one course, from the accounting. */
 export interface CourseStats {
@@ -28,7 +30,7 @@ export interface CourseCardData {
  */
 @Component({
   selector: 'app-course-card',
-  imports: [DecimalPipe, GenericButton, GenericCard],
+  imports: [DecimalPipe, GenericButton, GenericCard, GenericIcon, TPipe],
   template: `
     <generic-card padding="none">
       <article class="card">
@@ -39,7 +41,7 @@ export interface CourseCardData {
         <div class="body">
           <dl class="stats" [class.unknown]="!course().stats">
             <div class="stat lives">
-              <dt class="sr-only">Vidas</dt>
+              <dt class="sr-only">{{ 'courses.courseCard.lives' | t }}</dt>
               <dd>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -47,21 +49,28 @@ export interface CourseCardData {
                   />
                 </svg>
                 @if (course().stats; as stats) {
-                  {{ stats.lives }} / {{ stats.maxLives }} Vidas
+                  {{
+                    'courses.courseCard.livesValue' | t: { lives: stats.lives, max: stats.maxLives }
+                  }}
                 } @else {
-                  — Vidas
+                  {{ 'courses.courseCard.livesUnknown' | t }}
                 }
               </dd>
             </div>
             <div class="stat coins">
-              <dt class="sr-only">Monedas</dt>
+              <dt class="sr-only">{{ 'courses.courseCard.coins' | t }}</dt>
               <dd>
                 @if (course().stats; as stats) {
                   <b class="num">{{ stats.coins | number: '1.0-0' }}</b>
-                  {{ stats.coins === 1 ? 'moneda' : 'monedas' }}
+                  {{
+                    (stats.coins === 1
+                      ? 'courses.courseCard.coinOne'
+                      : 'courses.courseCard.coinOther'
+                    ) | t
+                  }}
                 } @else {
                   <b class="num">—</b>
-                  monedas
+                  {{ 'courses.courseCard.coinOther' | t }}
                 }
               </dd>
             </div>
@@ -82,9 +91,20 @@ export interface CourseCardData {
 
           <div class="actions">
             <generic-button
+              class="roadmap"
+              variant="gold"
+              size="sm"
+              type="button"
+              [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
+              (click)="openRoadmap.emit(course().id)"
+            >
+              <generic-icon name="star" [size]="14" />
+              {{ 'courses.card.roadmap' | t }}
+            </generic-button>
+            <generic-button
               class="enter"
               variant="primary"
-              size="md"
+              size="sm"
               type="button"
               [block]="true"
               [ariaLabel]="enterLabel() + ': ' + course().name"
@@ -96,12 +116,12 @@ export interface CourseCardData {
             @if (chat()) {
               <generic-button
                 variant="secondary"
-                size="md"
+                size="sm"
                 type="button"
-                [ariaLabel]="'Chat del curso: ' + course().name"
+                [ariaLabel]="'courses.courseCard.chatAria' | t: { name: course().name }"
                 (click)="chatOpened.emit(course().id)"
               >
-                Chat
+                {{ 'courses.courseCard.chat' | t }}
               </generic-button>
             }
           </div>
@@ -219,12 +239,22 @@ export interface CourseCardData {
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 0.5rem;
       margin-top: auto;
     }
 
+    .actions > generic-button {
+      min-width: 0;
+    }
+
+    .roadmap {
+      flex: 0 1 auto;
+    }
+
     .enter {
-      flex: 1;
+      flex: 1 1 9rem;
     }
 
     .sr-only {
@@ -269,4 +299,6 @@ export class CourseCardComponent {
   readonly chat = input(false);
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  /** The student opens this course in Adventure Mode (the 3D roadmap). */
+  readonly openRoadmap = output<string>();
 }

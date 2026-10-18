@@ -9,6 +9,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { DashboardService } from '../../data-access/dashboard.service';
 import { DashboardPageComponent } from './dashboard-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const PAGE: CourseCohortPageResponse = {
   content: [
@@ -43,6 +44,7 @@ describe('DashboardPageComponent', () => {
       imports: [DashboardPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         {
           provide: TokenStoreService,
           useValue: {
@@ -93,9 +95,18 @@ describe('DashboardPageComponent', () => {
     create(['STUDENT']);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    element().querySelector<HTMLElement>('.recent-card button')?.click();
+    element().querySelector<HTMLElement>('.recent-card generic-button.enter button')?.click();
 
     expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-prog4', 'general']);
+  });
+
+  it('opens Adventure Mode of the clicked cohort', () => {
+    create(['STUDENT']);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    element().querySelector<HTMLElement>('.recent-card generic-button.roadmap button')?.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-prog4']);
   });
 
   it('shows the loading and error states', () => {

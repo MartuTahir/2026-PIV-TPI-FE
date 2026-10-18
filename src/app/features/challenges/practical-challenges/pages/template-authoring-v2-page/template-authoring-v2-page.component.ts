@@ -1,0 +1,1223 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+import { catchError, of, throwError } from 'rxjs';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericIconButton,
+  GenericInput,
+  GenericMenuItem,
+  GenericModal,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
+
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { httpStatus } from '../../data-access/attempt-workspace.state';
+import {
+  AUTHORING_TEMPLATE_PATHS,
+  AuthoringTemplate,
+  buildAuthoringTemplate,
+  isValidAuthoringPath,
+} from '../../data-access/authoring-file-templates';
+import {
+  AUTHORING_DRAFT_VERSION,
+  clearAuthoringDraft,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import { buildAuthoringTree } from '../../data-access/authoring-worktree';
+import {
+  AuthoringWorktreeComponent,
+  WorktreeContext,
+} from '../../ui/authoring-worktree/authoring-worktree.component';
+import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
+import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
+import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import { isInlineType } from '../../data-access/inline-attempt.models';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
+import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
+
+type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
+
+const GRADING_YAML_PATH = 'tests/grading.yml';
+const MAIN_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
+const PUBLIC_TESTS_PATH = 'src/test/java/ar/edu/utn/visible/';
+const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
+const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
+  'public-test': PUBLIC_TESTS_PATH.slice(0, -1),
+  'private-test': PRIVATE_TESTS_PATH.slice(0, -1),
+};
+
+/** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
+@Component({
+  selector: 'app-template-authoring-v2-page',
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericSpinner,
+    GenericIconButton,
+    GenericInput,
+    GenericModal,
+    GenericSelect,
+    GenericTabs,
+    OverlayFocusDirective,
+    RubricAuthoringTabComponent,
+    AutoGradingPageComponent,
+    ChallengeCalibrationPanelComponent,
+    AuthoringContextMenuComponent,
+    AuthoringOpenFilesComponent,
+    AuthoringWorktreeComponent,
+    RouterLink,
+    TPipe,
+    MonacoEditorComponent,
+  ],
+  template: `
+    <div class="ide-shell template-authoring-v2-screen">
+      <section
+        id="workspace"
+        class="workspace"
+        [attr.aria-busy]="service.challenge.isLoading() || filesResource.isLoading()"
+      >
+        <header class="challenge-header">
+          <div class="challenge-heading">
+            <a genericButton variant="ghost" size="sm" [routerLink]="backTarget()">
+              <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
+              {{ backLabelKey() | t }}
+            </a>
+            <h1>{{ challengeTitle() }}</h1>
+          </div>
+          <div
+            class="challenge-actions"
+            [hidden]="activeTab() === 'rubric' || activeTab() === 'calibration'"
+          >
+            <span class="status" [class.status-dirty]="isDirty()">
+              <span class="status-dot" aria-hidden="true"></span>
+              {{
+                (isDirty()
+                  ? pendingChanges() === 1
+                    ? 'practicalAuthoringV2.pendingChange'
+                    : 'practicalAuthoringV2.pendingChanges'
+                  : 'practicalAuthoringV2.unchanged'
+                ) | t: { count: pendingChanges() }
+              }}
+            </span>
+            <generic-button
+              variant="ghost"
+              size="md"
+              [disabled]="!isDirty() || saving()"
+              (click)="cancelChanges()"
+            >
+              {{ 'practicalAuthoringV2.cancel' | t }}
+            </generic-button>
+            <generic-button
+              variant="gold"
+              size="md"
+              [disabled]="!isDirty() || saving()"
+              (click)="save()"
+            >
+              {{ (saving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t }}
+            </generic-button>
+          </div>
+        </header>
+        <generic-tabs
+          #authoringTabs
+          class="authoring-tabs"
+          idPrefix="template-authoring-tabs"
+          [tabs]="tabItems()"
+          [activeId]="activeTab()"
+          [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
+          (tabChange)="selectTab($event.id)"
+        />
+        @if (calibrationVisited()) {
+          <section
+            class="tab-panel calibration-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'calibration'"
+            [id]="authoringTabs.panelId('calibration')"
+            [attr.aria-labelledby]="authoringTabs.tabId('calibration')"
+          >
+            @if (calibrationCourseId(); as courseId) {
+              <app-challenge-calibration-panel
+                [courseId]="courseId"
+                [challengeId]="challengeId()"
+                [canWrite]="calibrationCanWrite()"
+              />
+            } @else {
+              <p class="calibration-no-course">
+                {{ 'courses.calibration.challenge.noCourse' | t }}
+              </p>
+            }
+          </section>
+        }
+        <div
+          class="tab-panel"
+          role="tabpanel"
+          [hidden]="activeTab() !== 'content'"
+          [id]="authoringTabs.panelId('content')"
+          [attr.aria-labelledby]="authoringTabs.tabId('content')"
+        >
+          @if (saveError(); as error) {
+            <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
+              <p>{{ error }}</p>
+            </generic-callout>
+          }
+          @if (service.challenge.isLoading() || filesResource.isLoading()) {
+            <section class="state state-loading" aria-live="polite">
+              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
+              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
+            </section>
+          } @else if (service.challenge.error() || filesResource.error()) {
+            <generic-callout
+              class="state"
+              tone="red"
+              [title]="'practicalAuthoringV2.loadError' | t"
+            >
+              <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
+              <generic-button variant="secondary" size="sm" (click)="service.reload()">
+                {{ 'practicalAuthoringV2.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (!filesResource.hasValue()) {
+            <section class="state state-loading" aria-live="polite">
+              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
+              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
+            </section>
+          } @else if (filesResource.hasValue()) {
+            <section
+              class="editor-layout"
+              #editorLayout
+              [style.grid-template-columns]="explorerCollapsed() ? 'minmax(0, 1fr)' : null"
+              [style.--explorer-width.px]="explorerWidth()"
+              [attr.aria-label]="'practicalAuthoringV2.workspace' | t"
+            >
+              <aside
+                id="authoring-explorer"
+                class="explorer"
+                #explorer
+                [style.display]="explorerCollapsed() ? 'none' : null"
+                tabindex="0"
+                (contextmenu)="openContextMenu($event)"
+                (keydown)="onExplorerKeydown($event)"
+                [attr.aria-label]="'practicalAuthoringV2.explorer' | t"
+              >
+                <div class="panel-heading">
+                  <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
+                  <div class="explorer-actions">
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
+                      [title]="'practicalAuthoringV2.newFile' | t"
+                      (click)="beginCreation('file')"
+                    >
+                      <i class="codicon codicon-new-file" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
+                      [title]="'practicalAuthoringV2.newFolder' | t"
+                      (click)="beginCreation('folder')"
+                    >
+                      <i class="codicon codicon-new-folder" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
+                      [title]="'practicalAuthoringV2.fromTemplate' | t"
+                      (click)="beginCreation('template')"
+                    >
+                      <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                    </button>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
+                      [title]="'practicalAuthoringV2.collapseExplorer' | t"
+                      aria-controls="authoring-explorer"
+                      aria-expanded="true"
+                      (click)="toggleExplorer()"
+                    >
+                      <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+                @if (draftFiles().length === 0) {
+                  <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
+                }
+                <div class="tree-wrap">
+                  @if (creationMode() || renameTarget()) {
+                    @let mode = creationMode();
+                    @let target = renameTarget();
+                    <form
+                      class="creation-form"
+                      #creationForm
+                      (submit)="submitEntry($event)"
+                      (keydown.escape)="cancelEntryForm()"
+                    >
+                      @if (mode === 'template') {
+                        <generic-select
+                          [label]="'practicalAuthoringV2.templateLabel' | t"
+                          [options]="templateOptions()"
+                          [value]="templateKind()"
+                          (valueChange)="chooseTemplate($event)"
+                        />
+                      }
+                      <generic-input
+                        [label]="
+                          (target
+                            ? target.isFolder
+                              ? 'practicalAuthoringV2.renameFolderName'
+                              : 'practicalAuthoringV2.renameFileName'
+                            : mode === 'folder'
+                              ? 'practicalAuthoringV2.folderName'
+                              : 'practicalAuthoringV2.fileName'
+                          ) | t
+                        "
+                        [required]="true"
+                        [value]="newName()"
+                        [error]="creationError()"
+                        (valueChange)="newName.set($event); creationError.set('')"
+                      />
+                      <div class="creation-actions">
+                        <generic-button type="submit" variant="secondary" size="sm" [block]="true">
+                          {{
+                            (target ? 'practicalAuthoringV2.rename' : 'practicalAuthoringV2.create')
+                              | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [block]="true"
+                          (click)="cancelEntryForm()"
+                        >
+                          {{ 'practicalAuthoringV2.cancel' | t }}
+                        </generic-button>
+                      </div>
+                    </form>
+                  }
+                  <app-authoring-worktree
+                    [tree]="worktree()"
+                    [selectedPath]="selectedPath()"
+                    [theme]="treeTheme()"
+                    (selected)="onTreeSelection($event)"
+                    (contextRequested)="openTreeContextMenu($event)"
+                  />
+                </div>
+              </aside>
+              <div
+                class="explorer-resizer"
+                role="separator"
+                tabindex="0"
+                aria-orientation="vertical"
+                aria-controls="authoring-explorer"
+                [attr.aria-label]="'practicalAuthoringV2.resizeExplorer' | t"
+                [attr.aria-valuemin]="224"
+                [attr.aria-valuemax]="explorerMaximumWidth()"
+                [attr.aria-valuenow]="explorerWidth()"
+                [style.display]="explorerCollapsed() ? 'none' : null"
+                (pointerdown)="startExplorerResize($event, editorLayout)"
+                (keydown)="resizeExplorerWithKeyboard($event)"
+              ></div>
+              <section class="editor" [attr.aria-label]="'practicalAuthoringV2.codeEditor' | t">
+                <app-authoring-open-files
+                  [files]="openFiles()"
+                  [selectedPath]="selectedPath()"
+                  [modifiedPaths]="dirtyPaths()"
+                  [explorerCollapsed]="explorerCollapsed()"
+                  (selected)="selectFile($event)"
+                  (closed)="closeFile($event)"
+                  (explorerToggled)="toggleExplorer()"
+                />
+                <app-monaco-editor
+                  class="code-editor"
+                  [value]="selectedFile()?.content ?? ''"
+                  [language]="languageForPath(selectedPath() ?? '')"
+                  [readOnly]="!selectedFile() || saving()"
+                  (valueChange)="editContent($event)"
+                />
+              </section>
+            </section>
+          }
+        </div>
+        @if (permissions.can('configureAutoGrading')) {
+          <section
+            class="tab-panel execution-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'execution'"
+            [id]="authoringTabs.panelId('execution')"
+            [attr.aria-labelledby]="authoringTabs.tabId('execution')"
+          >
+            @if (gradingFile(); as file) {
+              <app-auto-grading-page
+                [challengeId]="challengeId()"
+                [gradingYaml]="file.content"
+                (gradingYamlChange)="editContent($event, file.path)"
+              />
+            } @else {
+              <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
+                <p>{{ 'autoGrading.missingFileDescription' | t }}</p>
+              </generic-callout>
+            }
+          </section>
+        }
+        @if (activeTab() === 'rubric') {
+          <section
+            class="tab-panel rubric-panel"
+            role="tabpanel"
+            [id]="authoringTabs.panelId('rubric')"
+            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
+          >
+            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+          </section>
+        }
+        @if (contextPoint(); as point) {
+          <app-authoring-context-menu
+            class="context-menu"
+            [style.left.px]="point.x"
+            [style.top.px]="point.y"
+            [items]="creationMenuItems()"
+            (picked)="onCreationMenuPick($event)"
+            (dismissed)="dismissContextMenu()"
+          />
+        }
+        @if (deleteTarget(); as target) {
+          <generic-modal
+            tone="danger"
+            size="sm"
+            [open]="true"
+            [title]="'practicalAuthoringV2.deleteTitle' | t"
+            [subtitle]="target.path"
+            [closeLabel]="'practicalAuthoringV2.cancelDelete' | t"
+            (closed)="cancelDeletion()"
+          >
+            <p>
+              {{
+                (target.isFolder
+                  ? 'practicalAuthoringV2.deleteFolderConfirmation'
+                  : 'practicalAuthoringV2.deleteFileConfirmation'
+                ) | t: { path: target.path }
+              }}
+            </p>
+            <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
+            <div footer class="creation-actions">
+              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelDeletion()">
+                {{ 'practicalAuthoringV2.cancel' | t }}
+              </generic-button>
+              <generic-button variant="danger" size="sm" (click)="confirmDeletion()">
+                {{ 'practicalAuthoringV2.delete' | t }}
+              </generic-button>
+            </div>
+          </generic-modal>
+        }
+        <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
+      </section>
+    </div>
+  `,
+  styleUrl: './template-authoring-v2-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TemplateAuthoringV2PageComponent {
+  readonly challengeId = input.required<string>();
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly storage = inject(DRAFT_STORAGE);
+  readonly permissions = inject(PermissionsService);
+
+  /** Query parameters of the entry URL, kept so context survives back and recovery. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** Course context carried by the entry link (`origin=course`). */
+  private readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  /** Back destination: the safe course return URL, or the catalog standalone. */
+  readonly backTarget = computed<readonly string[] | UrlTree>(() => {
+    const returnUrl = this.authoringContext().returnUrl;
+    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+  });
+  readonly backLabelKey = computed(() =>
+    this.authoringContext().returnUrl
+      ? 'challengeForm.backToCourse'
+      : 'practicalAuthoringV2.backToChallenges',
+  );
+  private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
+  private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
+  private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
+  readonly service = inject(ChallengeAuthoringService);
+  readonly filesResource = this.service.templateFiles;
+  readonly activeTab = signal<AuthoringTab>('content');
+  /**
+   * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
+   * so a run being followed and the draft survive switching tabs.
+   */
+  readonly calibrationVisited = signal(false);
+  readonly tabItems = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const tabs: GenericTabItem[] = [
+      { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
+    ];
+    if (this.permissions.can('configureAutoGrading')) {
+      tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
+    }
+    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    tabs.push({ id: 'calibration', label: this.i18n.t('rubricAuthoring.tabs.calibration') });
+    return tabs;
+  });
+
+  /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
+  readonly calibrationCourseId = computed(() => {
+    const fromUrl = this.authoringContext().courseCohortId;
+    if (fromUrl) return fromUrl;
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    return challenge?.courseCohortId ?? null;
+  });
+  private readonly memberships = inject(CohortMembershipService);
+  private readonly courses = inject(CoursesService);
+  private readonly auth = inject(AuthService);
+  /** The course whose permission the calibration tab needs, once the tab has been opened. */
+  private readonly calibrationPermissionCourse = computed(() =>
+    this.calibrationVisited() ? (this.calibrationCourseId() ?? undefined) : undefined,
+  );
+  /**
+   * The teacher's own membership in that course, read for it. The shared course context is not
+   * used: it can still hold the membership of another course the teacher opened before. A 404 means
+   * no membership record, and the course rule then falls back to the teacher's role in the course.
+   */
+  private readonly calibrationMembership = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) =>
+      this.memberships
+        .getMembership(params)
+        .pipe(
+          catchError((failure: unknown) =>
+            failure instanceof HttpErrorResponse && failure.status === 404
+              ? of(null)
+              : throwError(() => failure),
+          ),
+        ),
+  });
+  /** The course itself, for the teacher's role in it and whether it is archived. */
+  private readonly calibrationCohort = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+  /**
+   * Whether the teacher may change the calibration, by the same rule as the course's own
+   * calibration page ({@link canWriteCohort}), applied to that very course. Until both reads
+   * answer, or if either fails, it only reads.
+   */
+  readonly calibrationCanWrite = computed(() => {
+    const courseId = this.calibrationCourseId();
+    if (!courseId || !this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+      return false;
+    }
+    const membership = this.calibrationMembership.value();
+    const cohort = this.calibrationCohort.value();
+    if (cohort.id !== courseId || (membership && membership.courseCohortId !== courseId)) {
+      return false;
+    }
+    return canWriteCohort(membership, cohort, this.auth.currentUser()?.role);
+  });
+  readonly selectedPath = signal<string | null>(null);
+  readonly openPaths = signal<string[]>([]);
+  readonly selectedFolder = signal('');
+  readonly creationDirectory = signal('');
+  readonly explorerWidth = signal(288);
+  readonly explorerCollapsed = signal(false);
+  readonly worktree = computed(() => buildAuthoringTree(this.draftFiles()));
+  readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
+    document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
+  );
+  readonly creationMode = signal<'file' | 'folder' | 'template' | null>(null);
+  readonly renameTarget = signal<WorktreeContext['target'] | null>(null);
+  readonly deleteTarget = signal<WorktreeContext['target'] | null>(null);
+  readonly newName = signal('');
+  readonly templateKind = signal<AuthoringTemplate>('java');
+  readonly creationError = signal('');
+  readonly contextPoint = signal<{ x: number; y: number } | null>(null);
+  private contextOrigin: HTMLElement | null = null;
+  readonly contextTarget = signal<WorktreeContext['target']>(undefined);
+  readonly creationMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [
+      { id: 'file', label: this.i18n.t('practicalAuthoringV2.newFile'), disabled: this.saving() },
+      {
+        id: 'folder',
+        label: this.i18n.t('practicalAuthoringV2.newFolder'),
+        disabled: this.saving(),
+      },
+      ...(this.contextTarget()
+        ? [
+            {
+              id: 'rename',
+              label: this.i18n.t('practicalAuthoringV2.rename'),
+              disabled: this.saving(),
+            },
+            {
+              id: 'delete',
+              label: this.i18n.t('practicalAuthoringV2.delete'),
+              danger: true,
+              disabled: this.saving(),
+            },
+          ]
+        : []),
+      {
+        id: 'template',
+        label: this.i18n.t('practicalAuthoringV2.fromTemplate'),
+        disabled: this.saving(),
+      },
+    ];
+    return items;
+  });
+  readonly templateOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return Object.keys(AUTHORING_TEMPLATE_PATHS).map(value => ({
+      value,
+      label: this.i18n.t(`practicalAuthoringV2.templates.${value}`),
+    }));
+  });
+  readonly openFiles = computed(() =>
+    this.openPaths()
+      .map(path => this.draftFiles().find(file => file.path === path))
+      .filter((file): file is WorkspaceFileDto => !!file),
+  );
+  readonly folderPaths = computed(() =>
+    this.draftFiles()
+      .filter(file => file.path.endsWith('/.gitkeep'))
+      .map(file => file.path.slice(0, -9))
+      .sort(),
+  );
+  readonly draftFiles = signal<WorkspaceFileDto[]>([]);
+  readonly saving = signal(false);
+  readonly saveMessage = signal('');
+  readonly saveError = signal('');
+  private readonly baseline = signal<WorkspaceFileDto[]>([]);
+  private seededFor: string | undefined;
+  private redirectedChallengeId: string | undefined;
+
+  readonly challengeTitle = computed(() => {
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    return challenge?.title ?? this.challengeId();
+  });
+  readonly treeFiles = computed(() =>
+    this.draftFiles()
+      .filter(file => !file.path.endsWith('/.gitkeep'))
+      .sort((a, b) => a.path.localeCompare(b.path)),
+  );
+  readonly projectFiles = computed(() =>
+    this.treeFiles().filter(file => this.groupForPath(file.path) === 'project'),
+  );
+  readonly publicFiles = computed(() =>
+    this.treeFiles().filter(file => this.groupForPath(file.path) === 'public-tests'),
+  );
+  readonly privateFiles = computed(() =>
+    this.treeFiles().filter(file => this.groupForPath(file.path) === 'private-tests'),
+  );
+  readonly selectedFile = computed(() =>
+    this.draftFiles().find(file => file.path === this.selectedPath()),
+  );
+  readonly gradingFile = computed(() =>
+    this.draftFiles().find(file => file.path === GRADING_YAML_PATH),
+  );
+  isDirty(path?: string): boolean {
+    const baseline = this.baseline();
+    const draft = this.draftFiles();
+    if (path)
+      return (
+        baseline.find(file => file.path === path)?.content !==
+        draft.find(file => file.path === path)?.content
+      );
+    return (
+      baseline.some(
+        file => file.content !== draft.find(item => item.path === file.path)?.content,
+      ) || baseline.length !== draft.length
+    );
+  }
+  readonly dirtyPaths = computed(() =>
+    this.draftFiles()
+      .filter(
+        file => this.baseline().find(saved => saved.path === file.path)?.content !== file.content,
+      )
+      .map(file => file.path),
+  );
+  readonly pendingChanges = computed(() => {
+    const baselineByPath = new Map(this.baseline().map(file => [file.path, file.content]));
+    const draftByPath = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    const paths = new Set([...baselineByPath.keys(), ...draftByPath.keys()]);
+    return [...paths].filter(path => baselineByPath.get(path) !== draftByPath.get(path)).length;
+  });
+
+  private groupForPath(path: string): 'project' | 'public-tests' | 'private-tests' {
+    if (path.startsWith(PRIVATE_TESTS_PATH)) return 'private-tests';
+    if (path.startsWith(PUBLIC_TESTS_PATH)) return 'public-tests';
+    return 'project';
+  }
+
+  constructor() {
+    const themeObserver = new MutationObserver(() =>
+      this.treeTheme.set(
+        document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
+      ),
+    );
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    inject(DestroyRef).onDestroy(() => themeObserver.disconnect());
+    effect(() => {
+      const id = this.challengeId();
+      this.service.select(id);
+      if (this.seededFor !== id) {
+        this.seededFor = undefined;
+        this.selectedPath.set(null);
+        this.openPaths.set([]);
+        this.selectedFolder.set('');
+        this.creationMode.set(null);
+        this.renameTarget.set(null);
+        this.contextTarget.set(undefined);
+        this.contextPoint.set(null);
+        this.baseline.set([]);
+        this.draftFiles.set([]);
+      }
+      if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
+        return;
+      const files = [...(this.filesResource.value() ?? [])];
+      const localDraft = readAuthoringDraft(this.storage, id);
+      const useLocalDraft =
+        localDraft &&
+        this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files);
+      if (localDraft && !useLocalDraft) {
+        clearAuthoringDraft(this.storage, id);
+        this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
+      }
+      const draftFiles = [...(useLocalDraft ? localDraft.files : files)];
+      this.seededFor = id;
+      this.baseline.set(files.map(file => ({ ...file })));
+      this.draftFiles.set(draftFiles.map(file => ({ ...file })));
+      const first =
+        draftFiles.find(file => file.path === MAIN_SOURCE_PATH) ??
+        draftFiles
+          .filter(file => !file.path.endsWith('/.gitkeep'))
+          .sort((a, b) => a.path.localeCompare(b.path))[0];
+      if (first) this.selectFile(first.path);
+    });
+    effect(() => {
+      const id = this.challengeId();
+      if (httpStatus(this.service.challenge.error()) !== 404 || this.redirectedChallengeId === id) {
+        return;
+      }
+      this.redirectedChallengeId = id;
+      this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
+      const context = this.authoringContext();
+      const navigation = Object.keys(context).length
+        ? this.router.navigate(['/challenges/practical/setup', id], {
+            queryParams: { ...context },
+          })
+        : this.router.navigate(['/challenges/practical/setup', id]);
+      void navigation.catch(() => undefined);
+    });
+    // An inline challenge (bug hunting, code completion) is authored with its
+    // answer key editor, which lives on the setup page, not as loose files.
+    effect(() => {
+      const id = this.challengeId();
+      const challenge = this.service.challenge.hasValue()
+        ? this.service.challenge.value()
+        : undefined;
+      if (
+        challenge?.id !== id ||
+        !isInlineType(challenge.type) ||
+        this.redirectedChallengeId === id
+      ) {
+        return;
+      }
+      this.redirectedChallengeId = id;
+      void this.router
+        .navigate(['/challenges/practical/setup', id], {
+          replaceUrl: true,
+          ...(Object.keys(this.authoringContext()).length
+            ? { queryParams: { ...this.authoringContext() } }
+            : {}),
+        })
+        .catch(() => undefined);
+    });
+  }
+
+  selectTab(id: string): void {
+    if (id === 'content' || id === 'rubric' || id === 'calibration') {
+      this.activeTab.set(id);
+    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+      this.activeTab.set(id);
+    }
+    if (id === 'calibration') this.calibrationVisited.set(true);
+  }
+  selectFile(path: string): void {
+    if (!this.draftFiles().some(file => file.path === path)) return;
+    this.selectedPath.set(path);
+    this.selectedFolder.set(path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+    this.openPaths.update(paths => (paths.includes(path) ? paths : [...paths, path]));
+  }
+  editContent(content: string, path = this.selectedPath()): void {
+    if (!path) return;
+    this.draftFiles.update(files =>
+      files.map(file => (file.path === path ? { ...file, content } : file)),
+    );
+    this.saveMessage.set('');
+    this.saveError.set('');
+    this.persistDraft();
+  }
+  cancelChanges(): void {
+    this.draftFiles.set(this.baseline().map(file => ({ ...file })));
+    this.openPaths.update(paths =>
+      paths.filter(path => this.baseline().some(file => file.path === path)),
+    );
+    if (!this.openPaths().includes(this.selectedPath() ?? ''))
+      this.selectedPath.set(this.openPaths()[0] ?? null);
+    this.selectedFolder.set('');
+    this.cancelCreation();
+    this.clearDraft();
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
+    this.saveError.set('');
+  }
+  save(): void {
+    if (!this.isDirty() || this.saving()) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    const savedFiles = this.draftFiles().map(file => ({ ...file }));
+    this.service
+      .syncTemplate(
+        savedFiles.map(file => ({ path: file.path, content: file.content })),
+        this.baseline()
+          .filter(file => !savedFiles.some(draft => draft.path === file.path))
+          .map(file => file.path),
+      )
+      .subscribe({
+        next: () => {
+          this.baseline.set(savedFiles);
+          this.clearDraft();
+          this.filesResource.reload();
+          this.service.contentStatus.reload();
+          this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
+          this.saving.set(false);
+        },
+        error: () => {
+          const error = this.i18n.t('practicalAuthoringV2.saveError');
+          this.saveMessage.set(error);
+          this.saveError.set(error);
+          this.saving.set(false);
+        },
+      });
+  }
+
+  private matchesServerSnapshot(
+    draftPaths: readonly string[],
+    originalFiles: readonly WorkspaceFileDto[],
+    serverFiles: readonly WorkspaceFileDto[],
+  ): boolean {
+    const serverPaths = new Set(serverFiles.map(file => file.path));
+    const pathsMatch =
+      draftPaths.length === serverPaths.size &&
+      new Set(draftPaths).size === draftPaths.length &&
+      draftPaths.every(path => serverPaths.has(path));
+    const serverContentByPath = new Map(serverFiles.map(file => [file.path, file.content]));
+    return (
+      pathsMatch &&
+      originalFiles.length === serverContentByPath.size &&
+      new Set(originalFiles.map(file => file.path)).size === originalFiles.length &&
+      originalFiles.every(file => serverContentByPath.get(file.path) === file.content)
+    );
+  }
+  closeFile(path: string): void {
+    const index = this.openPaths().indexOf(path);
+    if (index < 0) return;
+    this.openPaths.update(paths => paths.filter(item => item !== path));
+    if (this.selectedPath() === path) {
+      this.selectedPath.set(this.openPaths()[Math.min(index, this.openPaths().length - 1)] ?? null);
+    }
+    afterNextRender(
+      () => {
+        const root = this.explorer()?.nativeElement.closest('.editor-layout');
+        root
+          ?.querySelector<HTMLButtonElement>('app-authoring-open-files button[aria-pressed="true"]')
+          ?.focus();
+        if (!this.openPaths().length) this.explorer()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  beginCreation(mode: 'file' | 'folder' | 'template', directory = ''): void {
+    if (this.saving()) return;
+    this.contextPoint.set(null);
+    this.creationMode.set(mode);
+    this.renameTarget.set(null);
+    this.creationError.set('');
+    this.creationDirectory.set(directory);
+    this.newName.set(
+      mode === 'template' ? this.fileName(AUTHORING_TEMPLATE_PATHS[this.templateKind()]) : '',
+    );
+    afterNextRender(
+      () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+  chooseTemplate(value: string): void {
+    if (!(value in AUTHORING_TEMPLATE_PATHS)) return;
+    const kind = value as AuthoringTemplate;
+    this.templateKind.set(kind);
+    this.newName.set(this.fileName(AUTHORING_TEMPLATE_PATHS[kind]));
+    this.creationError.set('');
+  }
+  cancelCreation(): void {
+    this.creationMode.set(null);
+    this.creationError.set('');
+    this.explorer()?.nativeElement.focus();
+  }
+  beginRename(target: NonNullable<WorktreeContext['target']>): void {
+    if (this.saving()) return;
+    this.contextPoint.set(null);
+    this.creationMode.set(null);
+    this.renameTarget.set(target);
+    this.creationError.set('');
+    this.newName.set(this.fileName(target.path));
+    afterNextRender(
+      () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+  cancelEntryForm(): void {
+    if (this.renameTarget()) {
+      this.renameTarget.set(null);
+      this.creationError.set('');
+      this.explorer()?.nativeElement.focus();
+      return;
+    }
+    this.cancelCreation();
+  }
+  submitEntry(event: Event): void {
+    if (this.renameTarget()) this.renameEntry(event);
+    else this.createEntry(event);
+  }
+  renameEntry(event?: Event): void {
+    event?.preventDefault();
+    const target = this.renameTarget();
+    if (!target || this.saving()) return;
+    const name = this.newName().trim();
+    const parent = target.path.includes('/')
+      ? target.path.slice(0, target.path.lastIndexOf('/'))
+      : '';
+    const path = parent ? `${parent}/${name}` : name;
+    if (name.includes('/') || !isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidPath'));
+      return;
+    }
+    const replaces = (candidate: string): boolean =>
+      candidate === target.path || (target.isFolder && candidate.startsWith(`${target.path}/`));
+    if (
+      path !== target.path &&
+      this.draftFiles().some(
+        file =>
+          !replaces(file.path) &&
+          (file.path.toLowerCase() === path.toLowerCase() ||
+            file.path.toLowerCase().startsWith(`${path.toLowerCase()}/`) ||
+            path.toLowerCase().startsWith(`${file.path.toLowerCase()}/`)),
+      )
+    ) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.pathExists'));
+      return;
+    }
+    const renamed = this.draftFiles().map(file => ({
+      ...file,
+      path: replaces(file.path) ? `${path}${file.path.slice(target.path.length)}` : file.path,
+    }));
+    this.draftFiles.set(renamed);
+    this.openPaths.update(paths =>
+      paths.map(openPath =>
+        replaces(openPath) ? `${path}${openPath.slice(target.path.length)}` : openPath,
+      ),
+    );
+    const selected = this.selectedPath();
+    if (selected && replaces(selected))
+      this.selectedPath.set(`${path}${selected.slice(target.path.length)}`);
+    if (this.selectedFolder() && replaces(this.selectedFolder()))
+      this.selectedFolder.set(`${path}${this.selectedFolder().slice(target.path.length)}`);
+    this.renameTarget.set(null);
+    this.creationError.set('');
+    this.persistDraft();
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.renamed', { path }));
+  }
+  beginDeletion(target: NonNullable<WorktreeContext['target']>): void {
+    if (this.saving()) return;
+    this.deleteTarget.set(target);
+  }
+  cancelDeletion(): void {
+    this.deleteTarget.set(null);
+  }
+  confirmDeletion(): void {
+    const target = this.deleteTarget();
+    if (!target || this.saving()) return;
+    const removes = (path: string): boolean =>
+      path === target.path || (target.isFolder && path.startsWith(`${target.path}/`));
+    const remainingFiles = this.draftFiles().filter(file => !removes(file.path));
+    this.draftFiles.set(remainingFiles);
+    this.openPaths.update(paths => paths.filter(path => !removes(path)));
+    if (this.selectedPath() && removes(this.selectedPath()!))
+      this.selectedPath.set(this.openPaths()[0] ?? null);
+    if (this.selectedFolder() && removes(this.selectedFolder())) this.selectedFolder.set('');
+    this.deleteTarget.set(null);
+    this.contextTarget.set(undefined);
+    this.persistDraft();
+    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
+    afterNextRender(() => this.explorer()?.nativeElement.focus(), { injector: this.injector });
+  }
+  startExplorerResize(event: PointerEvent, layout: HTMLElement): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const resizer = event.currentTarget as HTMLElement;
+    const startX = event.clientX;
+    const startWidth = this.explorerWidth();
+    const move = (pointerEvent: PointerEvent): void =>
+      this.setExplorerWidth(startWidth + pointerEvent.clientX - startX, layout);
+    const finish = (): void => {
+      resizer.removeEventListener('pointermove', move);
+      resizer.removeEventListener('pointerup', finish);
+      resizer.removeEventListener('pointercancel', finish);
+    };
+    resizer.setPointerCapture(event.pointerId);
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('pointerup', finish);
+    resizer.addEventListener('pointercancel', finish);
+  }
+  resizeExplorerWithKeyboard(event: KeyboardEvent): void {
+    const step = 16;
+    const layout = this.editorLayout()?.nativeElement;
+    if (event.key === 'ArrowLeft') this.setExplorerWidth(this.explorerWidth() - step, layout);
+    else if (event.key === 'ArrowRight') this.setExplorerWidth(this.explorerWidth() + step, layout);
+    else if (event.key === 'Home') this.setExplorerWidth(224, layout);
+    else if (event.key === 'End') this.setExplorerWidth(this.explorerMaximumWidth(layout), layout);
+    else return;
+    event.preventDefault();
+  }
+  private setExplorerWidth(candidate: number, layout?: HTMLElement): void {
+    const maximum = this.explorerMaximumWidth(layout);
+    this.explorerWidth.set(Math.min(Math.max(candidate, 224), maximum));
+  }
+  explorerMaximumWidth(layout = this.editorLayout()?.nativeElement): number {
+    const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const minimum = 14 * rootFontSize;
+    const availableWidth = layout ? layout.clientWidth - 20 * rootFontSize : Infinity;
+    return Math.min(35 * rootFontSize, Math.max(minimum, availableWidth));
+  }
+  toggleExplorer(): void {
+    const collapsed = !this.explorerCollapsed();
+    this.explorerCollapsed.set(collapsed);
+    afterNextRender(
+      () =>
+        (collapsed
+          ? this.editorLayout()?.nativeElement.querySelector<HTMLButtonElement>(
+              'app-authoring-open-files button.explorer-toggle',
+            )
+          : this.explorer()?.nativeElement
+        )?.focus(),
+      { injector: this.injector },
+    );
+  }
+  createEntry(event?: Event): void {
+    event?.preventDefault();
+    const mode = this.creationMode();
+    if (!mode || this.saving()) return;
+    const name =
+      mode === 'folder' ? this.newName().trim().replace(/\/+$/, '') : this.newName().trim();
+    const directory =
+      mode === 'template'
+        ? (TEST_TEMPLATE_DIRECTORIES[this.templateKind()] ?? this.creationDirectory())
+        : this.creationDirectory();
+    const path = directory ? `${directory}/${name}` : name;
+    if (
+      (mode !== 'folder' && name.includes('/')) ||
+      !isValidAuthoringPath(name) ||
+      !isValidAuthoringPath(path)
+    ) {
+      this.creationError.set(
+        this.i18n.t(
+          mode === 'folder'
+            ? 'practicalAuthoringV2.invalidFolderPath'
+            : 'practicalAuthoringV2.invalidPath',
+        ),
+      );
+      return;
+    }
+    const files = this.draftFiles();
+    if (
+      files.some(
+        file =>
+          file.path.toLowerCase() === path.toLowerCase() ||
+          file.path.toLowerCase().startsWith(`${path.toLowerCase()}/`) ||
+          path.toLowerCase().startsWith(`${file.path.toLowerCase()}/`),
+      )
+    ) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.pathExists'));
+      return;
+    }
+    const content = mode === 'template' ? buildAuthoringTemplate(this.templateKind(), path) : '';
+    if (content === null) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidTemplatePath'));
+      return;
+    }
+    const file = { path: mode === 'folder' ? `${path}/.gitkeep` : path, content };
+    this.draftFiles.update(current => [...current, file]);
+    this.creationMode.set(null);
+    this.creationError.set('');
+    this.persistDraft();
+    this.saveMessage.set(
+      this.i18n.t(
+        mode === 'folder'
+          ? 'practicalAuthoringV2.folderCreated'
+          : 'practicalAuthoringV2.fileCreated',
+        { path },
+      ),
+    );
+    if (mode === 'folder') this.selectedFolder.set(path);
+    else this.selectFile(path);
+  }
+  onTreeSelection(path: string): void {
+    if (this.draftFiles().some(file => file.path === path)) this.selectFile(path);
+    else this.selectedFolder.set(path);
+  }
+  openTreeContextMenu(context: WorktreeContext): void {
+    this.contextOrigin = context.origin;
+    this.contextTarget.set(context.target);
+    this.selectedFolder.set(context.directory);
+    this.contextPoint.set({
+      x: Math.max(8, Math.min(context.x, window.innerWidth - 272)),
+      y: Math.max(8, Math.min(context.y, window.innerHeight - 200)),
+    });
+  }
+  openContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+    this.openTreeContextMenu({
+      directory: '',
+      x: event.clientX,
+      y: event.clientY,
+      origin: event.target instanceof HTMLElement ? event.target : this.explorer()!.nativeElement,
+    });
+  }
+  onExplorerKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+    event.preventDefault();
+    const target = event.target as HTMLElement;
+    const rect = target.getBoundingClientRect();
+    target.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: rect.left + 16,
+        clientY: rect.top + 16,
+      }),
+    );
+  }
+  onCreationMenuPick(id: string): void {
+    if (id === 'rename' && this.contextTarget() && !this.saving()) {
+      this.beginRename(this.contextTarget()!);
+      this.dismissContextMenu();
+      return;
+    }
+    if (id === 'delete' && this.contextTarget() && !this.saving()) {
+      this.beginDeletion(this.contextTarget()!);
+      this.dismissContextMenu();
+      return;
+    }
+    if (id === 'file' || id === 'folder' || id === 'template')
+      this.beginCreation(id, this.selectedFolder());
+  }
+  dismissContextMenu(): void {
+    this.contextPoint.set(null);
+    const origin = this.contextOrigin?.closest<HTMLElement>('button, a, input, select, [tabindex]');
+    if (origin?.isConnected) origin.focus();
+    else this.explorer()?.nativeElement.focus();
+  }
+  fileName(path: string): string {
+    return path.split('/').pop() ?? path;
+  }
+  languageForPath(path: string): string {
+    const languages: Record<string, string> = {
+      java: 'java',
+      json: 'json',
+      xml: 'xml',
+      md: 'markdown',
+    };
+    return languages[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'plaintext';
+  }
+  private persistDraft(): void {
+    const id = this.challengeId();
+    if (this.seededFor !== id) return;
+    if (!this.isDirty()) {
+      this.clearDraft();
+      return;
+    }
+    writeAuthoringDraft(this.storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: id,
+      savedAt: new Date().toISOString(),
+      files: this.draftFiles(),
+      originalPaths: this.baseline().map(file => file.path),
+      originalFiles: this.baseline().map(file => ({ ...file })),
+    });
+  }
+  private clearDraft(): void {
+    const id = this.challengeId();
+    if (this.seededFor === id) clearAuthoringDraft(this.storage, id);
+  }
+}

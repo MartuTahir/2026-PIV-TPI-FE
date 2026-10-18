@@ -4,11 +4,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericCard,
   GenericMenuItem,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
@@ -21,9 +23,14 @@ import {
   formatChallengeDate,
 } from '../../utils/challenge-authoring.util';
 
+/** Id of the details region the row triggers disclose; the catalog page owns the element. */
+export const CATALOG_PANEL_ID = 'challenge-side-panel';
+
 /**
  * Presentational table displaying the teacher's challenges catalog.
  * Uses Backoffice row-actions-menu for actions and notifies parent of selections.
+ * Renders the same challenges and actions as a responsive `GenericCard` grid
+ * when `viewMode` is `cards`; switching views never changes data or order.
  */
 @Component({
   selector: 'app-teacher-catalog-table',
@@ -32,6 +39,7 @@ import {
     NgTemplateOutlet,
     GenericBadge,
     GenericButtonStyle,
+    GenericCard,
     GenericTable,
     GenericTableCell,
     RowActionsMenuComponent,
@@ -46,24 +54,37 @@ export class TeacherCatalogTableComponent {
 
   readonly challenges = input.required<readonly Challenge[]>();
   readonly selectedChallengeId = input<string | null>(null);
+  /** Cards or list presentation of the same challenges; never changes data or order. */
+  readonly viewMode = input<ViewMode>('list');
+  /** Id of the details region disclosed by the row triggers (`aria-controls` target). */
+  readonly panelId = input<string>(CATALOG_PANEL_ID);
 
   /** Authenticated user; the engine only accepts authoring actions from the author or an admin. */
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
   readonly canViewHistory = input(false);
+  /** Whether the viewer can open the attempt tracking of a challenge (professors with own cohorts). */
+  readonly canViewTracking = input(false);
 
   readonly selectChallenge = output<Challenge>();
+  readonly preview = output<Challenge>();
   readonly openHistory = output<Challenge>();
+  /** Opens the attempt tracking entry of the chosen challenge. */
+  readonly tracking = output<Challenge>();
   readonly edit = output<Challenge>();
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
+  /** Opens the student attempts view for the challenge. */
+  readonly viewStudentAttempts = output<Challenge>();
   /** Shares the challenge in the professors' marketplace (G09-HU46). */
   readonly share = output<Challenge>();
   /** Withdraws the challenge from the professors' marketplace. */
   readonly unshare = output<Challenge>();
   /** Challenge whose marketplace request is in flight; its button stays disabled meanwhile. */
   readonly sharingBusyId = input<string | null>(null);
+  /** Challenge being published in Motor; its action stays visible but cannot be repeated. */
+  readonly publishingChallengeId = input<string | null>(null);
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.challenges().map(item => ({ id: item.id })),
@@ -99,12 +120,19 @@ export class TeacherCatalogTableComponent {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
 
+  /** A draft has no attempts yet, so tracking is offered once the challenge is published. */
+  canTrack(item: Challenge): boolean {
+    return this.canViewTracking() && item.status !== 'DRAFT';
+  }
+
   rowActionsFor(item: Challenge): readonly GenericMenuItem[] {
     // Look, prepare, publish, consult; the destructive action always goes last.
     const manage = this.canManage(item);
     const editable = manage && item.status !== 'ARCHIVED';
     const actions: GenericMenuItem[] = [
       { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
+      { id: 'preview', label: this.i18n.t('teacherCatalog.preview') },
+      { id: 'studentAttempts', label: this.i18n.t('teacherCatalog.studentAttempts') },
     ];
     if (editable) {
       actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
@@ -113,7 +141,12 @@ export class TeacherCatalogTableComponent {
       }
     }
     if (manage && item.status === 'DRAFT') {
-      actions.push({ id: 'publish', label: this.i18n.t('teacherCatalog.publish') });
+      const publishing = this.publishingChallengeId() === item.id;
+      actions.push({
+        id: 'publish',
+        label: this.i18n.t(publishing ? 'challengeForm.publishing' : 'teacherCatalog.publish'),
+        disabled: publishing,
+      });
     }
     if (manage && this.canShare(item)) {
       actions.push({
@@ -125,6 +158,9 @@ export class TeacherCatalogTableComponent {
     if (this.canViewHistory()) {
       actions.push({ id: 'history', label: this.i18n.t('teacherCatalog.history') });
     }
+    if (this.canTrack(item)) {
+      actions.push({ id: 'tracking', label: this.i18n.t('teacherCatalog.viewAttempts') });
+    }
     if (editable) {
       actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
     }
@@ -134,11 +170,20 @@ export class TeacherCatalogTableComponent {
 
   onActionSelect(item: Challenge, actionId: string): void {
     switch (actionId) {
+      case 'studentAttempts':
+        this.viewStudentAttempts.emit(item);
+        break;
       case 'details':
         this.selectChallenge.emit(item);
         break;
+      case 'preview':
+        this.preview.emit(item);
+        break;
       case 'history':
         this.openHistory.emit(item);
+        break;
+      case 'tracking':
+        this.tracking.emit(item);
         break;
       case 'publish':
         this.publish.emit(item);

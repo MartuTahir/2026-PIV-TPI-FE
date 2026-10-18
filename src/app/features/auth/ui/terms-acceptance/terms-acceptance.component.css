@@ -1,0 +1,13 @@
+.change-summary {
+  margin: 0 0 var(--space-2) 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.terms-text {
+  max-height: 12rem;
+  overflow-y: auto;
+  white-space: pre-line;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}

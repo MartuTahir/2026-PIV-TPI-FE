@@ -47,7 +47,7 @@ describe('TeacherCatalogTableComponent', () => {
     for (const label of [
       'Ordenamiento',
       'Práctico',
-      'Intermedio',
+      'Medio',
       'Obligatorio',
       'Borrador',
       '70 / 100',
@@ -80,6 +80,66 @@ describe('TeacherCatalogTableComponent', () => {
     expect(toggle.classList.contains('is-selected')).toBe(true);
   });
 
+  it('exposes the panel relationship from the row trigger', async () => {
+    const toggle = element.querySelector<HTMLButtonElement>('.title-toggle')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-controls')).toBe('challenge-side-panel');
+
+    fixture.componentRef.setInput('selectedChallengeId', draft.id);
+    await fixture.whenStable();
+
+    expect(element.querySelector('.title-toggle')?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  describe('cards view', () => {
+    beforeEach(async () => {
+      fixture.componentRef.setInput('viewMode', 'cards');
+      await fixture.whenStable();
+    });
+
+    it('renders the same challenges as cards without the table', () => {
+      expect(element.querySelector('generic-table')).toBeNull();
+      const cards = element.querySelector('.cards');
+      expect(cards?.getAttribute('aria-label')).toContain('Catálogo');
+      expect(element.textContent).toContain('Ordenamiento');
+      expect(element.textContent).toContain('Borrador');
+      expect(element.textContent).toContain('Obligatorio');
+      expect(element.textContent).toContain('70 / 100');
+      expect(element.querySelector('h3 .title-toggle')).not.toBeNull();
+    });
+
+    it('emits selectChallenge from the card title and marks the open card', async () => {
+      let selected: Challenge | null = null;
+      component.selectChallenge.subscribe(item => {
+        selected = item;
+      });
+
+      element.querySelector<HTMLButtonElement>('.cards .title-toggle')!.click();
+      expect(selected as Challenge | null).toEqual(draft);
+
+      fixture.componentRef.setInput('selectedChallengeId', draft.id);
+      await fixture.whenStable();
+
+      expect(element.querySelector('.is-selected-card')).not.toBeNull();
+      expect(element.querySelector('.cards .title-toggle')?.getAttribute('aria-expanded')).toBe(
+        'true',
+      );
+    });
+
+    it('offers the same authoring actions as the table', () => {
+      const items = component.rowActionsFor(draft);
+      expect(items.map(i => i.id)).toContain('publish');
+
+      let publishFired = false;
+      component.publish.subscribe(() => {
+        publishFired = true;
+      });
+      component.onActionSelect(draft, 'publish');
+      expect(publishFired).toBe(true);
+      expect(element.querySelector('.cards app-row-actions-menu')).not.toBeNull();
+    });
+  });
+
   it('exposes kebab menu actions and emits authoring events', async () => {
     const kebab = element.querySelector<HTMLButtonElement>('.kebab');
     expect(kebab).not.toBeNull();
@@ -89,6 +149,8 @@ describe('TeacherCatalogTableComponent', () => {
     const items = component.rowActionsFor(draft);
     expect(items.map(i => i.id)).toEqual([
       'details',
+      'preview',
+      'studentAttempts',
       'edit',
       'content',
       'publish',
@@ -103,12 +165,28 @@ describe('TeacherCatalogTableComponent', () => {
     component.onActionSelect(draft, 'publish');
     expect(publishFired).toBe(true);
 
+    let attemptsFired = false;
+    component.viewStudentAttempts.subscribe(() => {
+      attemptsFired = true;
+    });
+    component.onActionSelect(draft, 'studentAttempts');
+    expect(attemptsFired).toBe(true);
+
     let historyFired = false;
     component.openHistory.subscribe(() => {
       historyFired = true;
     });
     component.onActionSelect(draft, 'history');
     expect(historyFired).toBe(true);
+  });
+
+  it('disables the publish action and shows progress for its pending challenge', async () => {
+    fixture.componentRef.setInput('publishingChallengeId', draft.id);
+    await fixture.whenStable();
+
+    const action = component.rowActionsFor(draft).find(item => item.id === 'publish');
+    expect(action?.disabled).toBe(true);
+    expect(action?.label).toBe('Publicando...');
   });
 
   it('uses the score scale and configured rewards', async () => {
@@ -134,7 +212,12 @@ describe('TeacherCatalogTableComponent', () => {
     await fixture.whenStable();
 
     const nonAuthorActions = component.rowActionsFor(draft);
-    expect(nonAuthorActions.map(i => i.id)).toEqual(['details', 'history']);
+    expect(nonAuthorActions.map(i => i.id)).toEqual([
+      'details',
+      'preview',
+      'studentAttempts',
+      'history',
+    ]);
 
     fixture.componentRef.setInput('isAdmin', true);
     await fixture.whenStable();
@@ -149,6 +232,39 @@ describe('TeacherCatalogTableComponent', () => {
 
     const actions = component.rowActionsFor(draft);
     expect(actions.some(a => a.id === 'history')).toBe(false);
+  });
+
+  describe('attempt tracking action', () => {
+    const published: Challenge = { ...draft, id: 'published-1', status: 'PUBLISHED' };
+
+    it('offers tracking on a published challenge when the viewer can track', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      await fixture.whenStable();
+
+      const actions = component.rowActionsFor(published);
+      expect(actions.some(a => a.id === 'tracking')).toBe(true);
+
+      let tracked: Challenge | null = null;
+      component.tracking.subscribe(item => {
+        tracked = item;
+      });
+      component.onActionSelect(published, 'tracking');
+      expect(tracked as Challenge | null).toEqual(published);
+    });
+
+    it('omits tracking on a draft, where no attempt can exist yet', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      await fixture.whenStable();
+
+      expect(component.rowActionsFor(draft).some(a => a.id === 'tracking')).toBe(false);
+    });
+
+    it('omits tracking when the viewer has no own cohorts', async () => {
+      fixture.componentRef.setInput('canViewTracking', false);
+      await fixture.whenStable();
+
+      expect(component.rowActionsFor(published).some(a => a.id === 'tracking')).toBe(false);
+    });
   });
 
   describe('marketplace sharing', () => {

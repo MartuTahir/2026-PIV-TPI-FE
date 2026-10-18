@@ -8,12 +8,20 @@ import {
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
-import { ApiError, ProblemDetails, problemTypeSlug } from '../models/problem-details.model';
+import { I18nPort } from '../i18n';
+import {
+  ApiError,
+  ErrorTypeSlug,
+  ProblemDetails,
+  problemTypeSlug,
+  translatedAgreedMessage,
+} from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
+import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
-const INLINE_HANDLED = new Set([
+const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'validation',
   'whitelist-request-expired',
   'invalid-code',
@@ -63,6 +71,13 @@ const INLINE_HANDLED = new Set([
   'invalid-avatar',
   'avatar-not-uploaded',
   'storage-unavailable',
+  // Authenticator app: the profile card shows these inside its drawer or modal.
+  // `invalid-password` is a 400 on purpose (not a 401), so it never closes the session.
+  'invalid-password',
+  'totp-already-active',
+  'totp-not-active',
+  'totp-setup-required',
+  'totp-setup-conflict',
 ]);
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
@@ -99,8 +114,11 @@ function isProblemDetails(value: unknown): value is ProblemDetails {
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
+  const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
   const toast = inject(ToastService);
+  // Optional: without the i18n layer the agreed messages stay in Spanish.
+  const i18n = inject(I18nPort, { optional: true });
 
   const handleHttpError = (
     error: unknown,
@@ -111,7 +129,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
     const problem = error.error;
     const slug = problemTypeSlug(problem);
-    const apiError = new ApiError(problem, slug);
+    const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
 
     switch (slug) {
       case 'session-closed':
@@ -155,6 +173,17 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return throwError(() => apiError);
 
+      case 'terms-pending':
+        // Scenario 6: the active version's enforcementDate crosses while the session is
+        // already open — the next request just starts failing, with no event to wait for.
+        // The claim is still `false` from the last /me, so gatesGuard would let Back or any
+        // link leave /accept-terms and the next request would bounce the user right back.
+        tokenStore.patchClaims({ termsReacceptanceRequired: true });
+        if (router.url !== '/accept-terms') {
+          void router.navigateByUrl('/accept-terms');
+        }
+        return throwError(() => apiError);
+
       case 'service-unavailable': {
         if (currentReq.context.get(RETRIED_503)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
@@ -176,7 +205,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       default:
-        if (!INLINE_HANDLED.has(slug ?? '') && !currentReq.context.get(SKIP_ERROR_TOAST)) {
+        if (!(slug && INLINE_HANDLED.has(slug)) && !currentReq.context.get(SKIP_ERROR_TOAST)) {
           toast.error(apiError.message);
         }
         return throwError(() => apiError);

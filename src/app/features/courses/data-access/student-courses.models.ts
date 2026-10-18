@@ -21,6 +21,19 @@ export interface StudentCourseStats extends CourseStats {
   readonly levelXp?: number;
 }
 
+/** Whether the course reports a level and the XP of it, so the level bar can be drawn. */
+export function hasXpMetrics(stats: StudentCourseStats): boolean {
+  return stats.level !== undefined && stats.currentXp !== undefined && stats.levelXp !== undefined;
+}
+
+/** Progress through the current level, 0–100, rounded; 0 when the course does not report it. */
+export function xpPercent(stats: StudentCourseStats): number {
+  if (stats.currentXp === undefined || stats.levelXp === undefined || stats.levelXp <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, Math.round((stats.currentXp / stats.levelXp) * 100)));
+}
+
 /** Teaching staff member assigned to the cohort. */
 export interface StudentProfessor {
   readonly id?: string;
@@ -28,6 +41,17 @@ export interface StudentProfessor {
   readonly email?: string;
   readonly role?: string;
   readonly isCurrentUser?: boolean;
+}
+
+/** Name, or the email when the name is blank, so a teacher reads the same everywhere. */
+export function professorLabel(prof: StudentProfessor): string {
+  return prof.name.trim() || (prof.email?.trim() ?? '');
+}
+
+/** First letter of a teacher's label for the avatar, `P` when there is none. */
+export function professorInitial(label: string): string {
+  const trimmed = label.trim();
+  return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : 'P';
 }
 
 /** Visible section summary for the course card. */
@@ -183,6 +207,7 @@ export function filterStudentCourses(
   tab: StudentCourseTab,
   sort: StudentCourseSort,
   query: string,
+  accessTimestamps?: Record<string, number>,
 ): StudentCourse[] {
   let visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
@@ -197,6 +222,16 @@ export function filterStudentCourses(
 
   if (sort === 'name') {
     return [...visible].sort((left, right) => left.name.localeCompare(right.name));
+  }
+  if (sort === 'recent' && accessTimestamps) {
+    const hasAnyTimestamp = visible.some(c => (accessTimestamps[c.id] ?? 0) > 0);
+    if (hasAnyTimestamp) {
+      return [...visible].sort((left, right) => {
+        const timeA = accessTimestamps[left.id] ?? 0;
+        const timeB = accessTimestamps[right.id] ?? 0;
+        return timeB - timeA;
+      });
+    }
   }
   return [...visible];
 }

@@ -7,7 +7,9 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 
 const mockChallenge: Challenge = {
   id: 'challenge-1',
@@ -63,7 +65,7 @@ describe('ChallengeSidePanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeSidePanelComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideFakeAuthoringParameters(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeSidePanelComponent);
@@ -84,6 +86,16 @@ describe('ChallengeSidePanelComponent', () => {
     expect(element.textContent).not.toContain('70 / 100');
   });
 
+  it('disables the publish button while the catalog request is pending', async () => {
+    fixture.componentRef.setInput('publishing', true);
+    await fixture.whenStable();
+
+    const publish = Array.from(element.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Publicando'),
+    );
+    expect(publish?.querySelector('button')?.disabled).toBe(true);
+  });
+
   it('emits close event when close button is clicked', () => {
     let closed = false;
     component.closed.subscribe(() => {
@@ -98,12 +110,17 @@ describe('ChallengeSidePanelComponent', () => {
     expect(closed).toBe(true);
   });
 
+  it('exposes a focus target for the catalog reveal and focus return', () => {
+    expect(element.querySelector('.side-panel')?.getAttribute('tabindex')).toBe('-1');
+    expect(element.querySelector('[data-panel-close]')).not.toBeNull();
+  });
+
   it('emits openFull to reach the full challenge page', () => {
     let opened: string | undefined;
     component.openFull.subscribe(item => (opened = item.id));
 
     const button = [...element.querySelectorAll('generic-button')].find(
-      el => el.textContent?.trim() === 'Abrir completo',
+      el => el.textContent?.trim() === 'Agrandar',
     )!;
     button.querySelector('button')!.click();
 
@@ -125,7 +142,7 @@ describe('ChallengeSidePanelComponent', () => {
     fixture.componentRef.setInput('currentUserId', 'someone-else');
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Abrir completo');
+    expect(element.textContent).toContain('Agrandar');
     expect(element.textContent).not.toContain('Editar');
   });
 
@@ -334,7 +351,7 @@ describe('ChallengeSidePanelComponent', () => {
     expect(component.titleError()).not.toBe('');
   });
 
-  it('keeps Save disabled until the quick edit has a due date', async () => {
+  it('saves the quick edit without a due date and sends the entered one once it has', async () => {
     let payload: UpdateChallengeRequest | undefined;
     component.save.subscribe(value => (payload = value));
     fixture.componentRef.setInput('challenge', { ...mockChallenge, dueDate: null });
@@ -343,17 +360,15 @@ describe('ChallengeSidePanelComponent', () => {
     const save = (): HTMLButtonElement | null =>
       element.querySelector('#quick-edit-form .edit-actions button[type="submit"]');
 
-    expect(component.deadlineError()).toBe(
-      'Indicá la fecha y hora límite de entrega para poder guardar.',
-    );
-    expect(save()?.disabled).toBe(true);
-    expect(element.querySelector('#quick-edit-form .save-blocked')).not.toBeNull();
+    // The quick edit no longer waits for a due date (G09-HU39).
+    expect(component.deadlineError()).toBe('');
+    expect(save()?.disabled).toBe(false);
+    expect(element.querySelector('#quick-edit-form .save-blocked')).toBeNull();
     component.submitEdit();
-    expect(payload).toBeUndefined();
+    expect(payload?.dueDate).toBeNull();
 
     component.deadline.set('2099-03-01T12:00');
     await fixture.whenStable();
-    expect(save()?.disabled).toBe(false);
     component.submitEdit();
     expect(payload?.dueDate).toBe('2099-03-01T12:00');
   });
@@ -368,5 +383,121 @@ describe('ChallengeSidePanelComponent', () => {
     component.submitEdit();
     expect(emitted).toBe(false);
     expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+  });
+
+  describe('attempt tracking entry', () => {
+    /** A published challenge: a draft can have no attempts yet. */
+    const publishedChallenge: Challenge = { ...mockChallenge, status: 'PUBLISHED' };
+    const trackingOptions: TeachingOptions = {
+      courses: [{ value: 'course-1', label: 'Algoritmos' }],
+      cohorts: [
+        { value: 'cohort-1', label: 'Algoritmos — 2026', courseId: 'course-1' },
+        { value: 'cohort-2', label: 'Algoritmos — 2025', courseId: 'course-1' },
+      ],
+    };
+
+    async function showTrackingEntry(
+      extra: { failed?: boolean; loading?: boolean; options?: TeachingOptions } = {},
+    ): Promise<void> {
+      fixture.componentRef.setInput('challenge', publishedChallenge);
+      fixture.componentRef.setInput('canViewTracking', true);
+      fixture.componentRef.setInput('trackingOptions', extra.options ?? trackingOptions);
+      fixture.componentRef.setInput('trackingFailed', extra.failed ?? false);
+      fixture.componentRef.setInput('trackingLoading', extra.loading ?? false);
+      fixture.componentRef.setInput('trackingOpen', true);
+      await fixture.whenStable();
+    }
+
+    it('hides the tracking entry unless the page offers it', async () => {
+      expect(element.textContent).not.toContain('Seguimiento de intentos');
+
+      await showTrackingEntry();
+
+      expect(element.textContent).toContain('Seguimiento de intentos');
+      expect(element.textContent).toContain('Elegí un curso');
+    });
+
+    it('hides the tracking entry on a draft reached through ordinary details', async () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      fixture.componentRef.setInput('trackingOptions', trackingOptions);
+      fixture.componentRef.setInput('trackingOpen', true);
+      await fixture.whenStable();
+
+      expect(element.textContent).not.toContain('Seguimiento de intentos');
+    });
+
+    it('requires an explicit cohort and confirmation before opening tracking', async () => {
+      await showTrackingEntry();
+      let opened = 0;
+      component.openTracking.subscribe(() => opened++);
+      const confirm = (): HTMLButtonElement | null =>
+        element.querySelector<HTMLButtonElement>('.tracking-open button');
+
+      expect(confirm()?.disabled).toBe(true);
+      component.confirmTracking();
+      expect(opened).toBe(0);
+
+      component.chooseCohort('cohort-2');
+      await fixture.whenStable();
+
+      expect(element.textContent).toContain('Se verán los intentos de: Algoritmos — 2025');
+      expect(confirm()?.disabled).toBe(false);
+      component.confirmTracking();
+      expect(opened).toBe(1);
+    });
+
+    it('never confirms a draft, even with a cohort chosen', () => {
+      fixture.componentRef.setInput('canViewTracking', true);
+      fixture.componentRef.setInput('trackingOptions', trackingOptions);
+      component.chooseCohort('cohort-2');
+      let opened = 0;
+      component.openTracking.subscribe(() => opened++);
+
+      component.confirmTracking();
+
+      expect(opened).toBe(0);
+    });
+
+    it('never confirms a cohort the fresh options no longer offer', async () => {
+      await showTrackingEntry();
+      component.chooseCohort('cohort-2');
+      await fixture.whenStable();
+      let opened = 0;
+      component.openTracking.subscribe(() => opened++);
+
+      // A retry brings other options: the chosen cohort was archived meanwhile.
+      fixture.componentRef.setInput('trackingOptions', {
+        courses: [],
+        cohorts: [{ value: 'cohort-9', label: 'Otra comisión', courseId: 'course-9' }],
+      });
+      await fixture.whenStable();
+
+      expect(component.trackingConfirmable()).toBe(false);
+      component.confirmTracking();
+      expect(opened).toBe(0);
+    });
+
+    it('shows the failed cohort load with a retry', async () => {
+      await showTrackingEntry({ failed: true });
+      let retried = 0;
+      component.retryTracking.subscribe(() => retried++);
+
+      expect(element.textContent).toContain('No se pudieron cargar tus cursos');
+      element.querySelector<HTMLButtonElement>('generic-empty-state button')!.click();
+      expect(retried).toBe(1);
+    });
+
+    it('shows the empty state when the professor has no cohort', async () => {
+      await showTrackingEntry({ options: { courses: [], cohorts: [] } });
+
+      expect(element.textContent).toContain('No tenés cursos disponibles');
+    });
+
+    it('shows the loading state while the cohorts are fetched', async () => {
+      await showTrackingEntry({ loading: true });
+
+      expect(element.querySelector('generic-spinner')).not.toBeNull();
+      expect(element.querySelector('.tracking-section generic-select')).toBeNull();
+    });
   });
 });

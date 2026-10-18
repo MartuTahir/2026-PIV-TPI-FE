@@ -1,12 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { courseBalance } from '../../data-access/course-balance';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 /** Outline icon of the section's empty state. */
 export type ComingSoonIcon = 'clock' | 'users';
@@ -18,67 +16,28 @@ export type ComingSoonIcon = 'clock' | 'users';
  */
 @Component({
   selector: 'app-course-market-coming-soon-page',
+  host: { 'data-market-viewport': '' },
   standalone: true,
-  imports: [GenericEmptyState, CourseMarketHeaderComponent],
+  imports: [GenericEmptyState, GenericIcon, MarketHeaderComponent],
   template: `
     <section class="course-market-page">
-      <app-course-market-header
+      <app-market-header
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showInventory()"
-        [balance]="balance()"
       />
 
       <generic-empty-state [title]="titleText()" [description]="descriptionText()">
-        <svg class="icon" icon viewBox="0 0 24 24" aria-hidden="true">
-          @if (iconName() === 'users') {
-            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-          } @else {
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 6v6l4 2" />
-          }
-        </svg>
+        <generic-icon icon [name]="iconName() === 'users' ? 'users' : 'clock'" [size]="28" />
       </generic-empty-state>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-      box-sizing: border-box;
-      min-width: 0;
-    }
-
-    /* ponytail: the redesigned shell's main.content already pads the page like the mock;
-       drop this and the host padding once that shell lands in core. */
-    :host-context(main.content) {
-      padding: 0;
-    }
-
-    .course-market-page {
-      display: grid;
-      gap: 1.25rem;
-    }
-
-    .icon {
-      width: 1.75rem;
-      height: 1.75rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-  `,
+  styleUrl: './course-market-coming-soon-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseMarketComingSoonPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly context = inject(CourseMarketContextService);
-  private readonly accounting = inject(AccountingService).userAccounting;
 
   readonly courseId = input.required<string>();
 
@@ -106,7 +65,4 @@ export class CourseMarketComingSoonPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly showInventory = this.context.canSeeOwnInventory;
-
-  /** Coins of the student in this course, for the wallet chip of the header. */
-  readonly balance = computed(() => courseBalance(this.accounting, this.courseId()));
 }

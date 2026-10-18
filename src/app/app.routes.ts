@@ -27,6 +27,25 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
 
+  // ── Attendance scan: public on purpose, the student logs in from the page itself ──
+  {
+    path: 'attendance',
+    loadChildren: () =>
+      import('./features/courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
+  },
+
+  // ── Harbor world (fullscreen 3D dock, outside the navbar shell) ─
+  // Immersive WebGL experience: placed outside MainLayoutComponent so the canvas
+  // commands the full viewport (100vw x 100dvh) without navbar clipping, sidebar
+  // constraints, or parent scrollbar interference. It retains full security via
+  // authGuard and gatesGuard; exit back to the platform is provided in-world via
+  // the accessible "Back to courses" link.
+  {
+    path: 'harbor',
+    canActivate: [authGuard, gatesGuard],
+    loadChildren: () => import('./features/harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
+  },
+
   // ── Protected Routes (require authentication, rendered with the navbar) ─
   {
     path: '',
@@ -74,6 +93,14 @@ export const routes: Routes = [
             path: 'challenges',
             loadChildren: () =>
               import('./features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
+          },
+
+          // Student attempt history: its own mount so it does not depend on the
+          // authoring hub above, which only PROFESSOR opens.
+          {
+            path: 'attempts',
+            loadChildren: () =>
+              import('./features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
           },
 
           // ── G07: AI Tutor & Evaluation ─────────────────────────────

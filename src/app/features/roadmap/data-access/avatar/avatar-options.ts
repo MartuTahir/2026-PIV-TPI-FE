@@ -159,15 +159,26 @@ export const HEAD_ITEM_OPTIONS: AvatarOption[] = [
 
 export const PET_OPTIONS: AvatarOption[] = [
   { value: 'none', label: 'avatarPanel.opt.PET_OPTIONS.none' },
+  { value: 'ovni', label: 'avatarPanel.opt.PET_OPTIONS.ovni' },
   { value: 'drone', label: 'avatarPanel.opt.PET_OPTIONS.drone' },
   { value: 'owl', label: 'avatarPanel.opt.PET_OPTIONS.owl' },
   { value: 'bat', label: 'avatarPanel.opt.PET_OPTIONS.bat' },
   { value: 'ghost', label: 'avatarPanel.opt.PET_OPTIONS.ghost' },
+  { value: 'demon', label: 'avatarPanel.opt.PET_OPTIONS.demon' },
+  { value: 'alpaking', label: 'avatarPanel.opt.PET_OPTIONS.alpaking' },
+  { value: 'dragon', label: 'avatarPanel.opt.PET_OPTIONS.dragon' },
   { value: 'chicken', label: 'avatarPanel.opt.PET_OPTIONS.chicken' },
-  { value: 'dog', label: 'avatarPanel.opt.PET_OPTIONS.dog' },
-  { value: 'dragonfly', label: 'avatarPanel.opt.PET_OPTIONS.dragonfly' },
-  { value: 'frog', label: 'avatarPanel.opt.PET_OPTIONS.frog' },
-  { value: 'salamander', label: 'avatarPanel.opt.PET_OPTIONS.salamander' },
+  { value: 'fox', label: 'avatarPanel.opt.PET_OPTIONS.fox' },
+  { value: 'robot', label: 'avatarPanel.opt.PET_OPTIONS.robot' },
+  { value: 'alien', label: 'avatarPanel.opt.PET_OPTIONS.alien' },
+  { value: 'cactoro', label: 'avatarPanel.opt.PET_OPTIONS.cactoro' },
+  { value: 'demon_walk', label: 'avatarPanel.opt.PET_OPTIONS.demon_walk' },
+  { value: 'ninja', label: 'avatarPanel.opt.PET_OPTIONS.ninja' },
+  { value: 'penguin', label: 'avatarPanel.opt.PET_OPTIONS.penguin' },
+  { value: 'robot_v2', label: 'avatarPanel.opt.PET_OPTIONS.robot_v2' },
+  { value: 'snowman', label: 'avatarPanel.opt.PET_OPTIONS.snowman' },
+  { value: 'yeti', label: 'avatarPanel.opt.PET_OPTIONS.yeti' },
+  { value: 'zombie', label: 'avatarPanel.opt.PET_OPTIONS.zombie' },
 ];
 
 const HAND_BASE: AvatarOption[] = [

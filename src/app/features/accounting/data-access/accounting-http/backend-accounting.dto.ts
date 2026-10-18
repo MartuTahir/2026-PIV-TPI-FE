@@ -148,3 +148,34 @@ export interface BackendActiveCoinHold {
 export interface BackendActiveCoinHolds {
   activeHolds: BackendActiveCoinHold[];
 }
+
+/**
+ * Body of the equipment selection (`EquipSelectionRequest`): the complete selection, so what
+ * is listed ends up EQUIPPED and what is equipped and not listed is unequipped. At most 50 ids.
+ */
+export interface BackendEquipSelectionRequest {
+  itemInstanceIds: string[];
+}
+
+/** Why one selected instance could not be equipped (`ItemRejectionReason`). */
+export type BackendItemRejectionReason =
+  'ITEM_NOT_AVAILABLE' | 'ITEM_NOT_OWNED_BY_STUDENT' | 'PURCHASE_NOT_CONFIRMED';
+
+/** One selected instance that could not be equipped (`RejectedItemView`). */
+export interface BackendRejectedItem {
+  itemInstanceId: string;
+  /** Legacy name of the reason; the front translates `code`. */
+  reason: BackendItemRejectionReason;
+  /** Stable code of the reason (`AccountingResultCode`), e.g. `ACCOUNTING_ITEM_NOT_AVAILABLE`. */
+  code?: string;
+}
+
+/** Result of confirming a selection (`EquipSelectionResponse`). */
+export interface BackendEquipSelection {
+  /** Every instance that is EQUIPPED now, not only what this request turned on. */
+  equipped: string[];
+  /** Instances this request unequipped. */
+  unequipped: string[];
+  /** Selected instances that could not be equipped. */
+  rejected: BackendRejectedItem[];
+}

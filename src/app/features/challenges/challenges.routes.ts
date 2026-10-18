@@ -5,30 +5,26 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
-import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challenge-solve-page.component';
+import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
 
 /**
  * Routes for the challenges feature.
  */
 export const CHALLENGES_ROUTES: Routes = [
-  {
-    path: 'attempts',
-    canMatch: [permissionGuard('viewOwnAttempts')],
-    title: () => inject(I18nPort).t('myAttempts.title'),
-    loadComponent: () =>
-      import('./pages/my-attempts-page/my-attempts-page.component').then(
-        m => m.MyAttemptsPageComponent,
-      ),
-  },
+  // The student attempt history moved to `/attempts` (see attempts.routes.ts).
+  // Kept so links opened before the move do not fall into `:challengeId`.
+  { path: 'attempts', pathMatch: 'full', redirectTo: '/attempts' },
   {
     path: '',
     pathMatch: 'full',
     canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('teacherCatalog.title'),
     component: ChallengeListPageComponent,
   },
   {
     path: 'new',
     canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('challengeForm.createTitle'),
     loadComponent: () =>
       import('./pages/challenge-create-page/challenge-create-page.component').then(
@@ -51,6 +47,27 @@ export const CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/challenge-marketplace-page/challenge-marketplace-page.component').then(
         m => m.ChallengeMarketplacePageComponent,
+      ),
+  },
+  {
+    path: ':challengeId/edit',
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
+    data: { readOnly: false },
+    loadComponent: () =>
+      import('./pages/challenge-create-page/challenge-create-page.component').then(
+        m => m.ChallengeCreatePageComponent,
+      ),
+  },
+  {
+    path: ':challengeId/view',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeForm.viewTitle'),
+    data: { readOnly: true },
+    loadComponent: () =>
+      import('./pages/challenge-create-page/challenge-create-page.component').then(
+        m => m.ChallengeCreatePageComponent,
       ),
   },
   {
@@ -77,13 +94,37 @@ export const CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    path: ':challengeId',
-    canMatch: [permissionGuard('authorChallenges')],
-    component: ChallengeDetailPageComponent,
+    path: ':challengeId/attempts',
+    canMatch: [permissionGuard('viewCourseAttempts')],
+    title: () => inject(I18nPort).t('studentAttempts.title'),
+    loadComponent: () =>
+      import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
+        m => m.ChallengeStudentAttemptsPageComponent,
+      ),
   },
   {
-    path: ':challengeId/submit',
+    path: ':challengeId/courses/:courseId/attempts',
+    canMatch: [permissionGuard('viewCourseAttempts')],
+    title: () => inject(I18nPort).t('studentAttempts.title'),
+    loadComponent: () =>
+      import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
+        m => m.ChallengeStudentAttemptsPageComponent,
+      ),
+  },
+  {
+    path: 'courses/:courseId/challenges/:challengeId/attempts',
+    canMatch: [permissionGuard('viewCourseAttempts')],
+    title: () => inject(I18nPort).t('studentAttempts.title'),
+    loadComponent: () =>
+      import('./pages/challenge-student-attempts-page/challenge-student-attempts-page.component').then(
+        m => m.ChallengeStudentAttemptsPageComponent,
+      ),
+  },
+  {
+    path: ':challengeId',
     canMatch: [permissionGuard('authorChallenges')],
-    component: ChallengeSolvePageComponent,
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
+    component: ChallengeDetailPageComponent,
   },
 ];

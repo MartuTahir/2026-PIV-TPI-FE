@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
@@ -108,17 +117,19 @@ import {
               <div class="header-main">
                 <h1 class="detail-title">{{ current.title }}</h1>
               </div>
-              <generic-badge
-                [tone]="visibility().tone"
-                appearance="solid"
-                size="sm"
-                [attr.aria-label]="visibility().ariaLabel | t"
-              >
-                <span class="badge-content">
-                  <generic-icon [name]="visibility().icon" [size]="14" />
-                  <span>{{ visibility().label | t }}</span>
-                </span>
-              </generic-badge>
+              @if (!isStudent()) {
+                <generic-badge
+                  [tone]="visibility().tone"
+                  appearance="soft"
+                  size="sm"
+                  [attr.aria-label]="visibility().ariaLabel | t"
+                >
+                  <span class="badge-content">
+                    <generic-icon [name]="visibility().icon" [size]="14" />
+                    <span>{{ visibility().label | t }}</span>
+                  </span>
+                </generic-badge>
+              }
             </header>
 
             <div
@@ -129,10 +140,16 @@ import {
                 ('courses.sectionCard.noDescription' | t)
               "
             ></div>
-            <app-section-resources-container
-              [courseCohortId]="current.courseCohortId"
-              [courseSectionId]="current.id"
-            />
+            @if (canWrite() || current.accessState !== 'LOCKED') {
+              <app-section-resources-container
+                [courseCohortId]="current.courseCohortId"
+                [courseSectionId]="current.id"
+              />
+            } @else {
+              <p class="locked-message">
+                {{ 'courses.sectionDetail.lockedContentBody' | t }}
+              </p>
+            }
             @if (subsections().length > 0) {
               <section class="subsections" aria-labelledby="subsections-title">
                 <h2 id="subsections-title">{{ 'courses.sectionCard.subsections' | t }}</h2>
@@ -150,10 +167,16 @@ import {
                           [innerHTML]="subsection.description"
                         ></div>
                       }
-                      <app-section-resources-container
-                        [courseCohortId]="subsection.courseCohortId"
-                        [courseSectionId]="subsection.id"
-                      />
+                      @if (canWrite() || subsection.accessState !== 'LOCKED') {
+                        <app-section-resources-container
+                          [courseCohortId]="subsection.courseCohortId"
+                          [courseSectionId]="subsection.id"
+                        />
+                      } @else {
+                        <p class="locked-message">
+                          {{ 'courses.sectionDetail.lockedContentBody' | t }}
+                        </p>
+                      }
                       @if (canWrite()) {
                         <generic-dropdown
                           [label]="'courses.sectionDetail.addResource' | t"
@@ -170,7 +193,7 @@ import {
               <div class="content-actions">
                 <generic-dropdown
                   [label]="'courses.contentActions.add' | t"
-                  [items]="contentActionItems(true)"
+                  [items]="contentActionItems(currentDepth() < 5)"
                   (itemSelect)="handleContentAction(current, $event)"
                 />
               </div>
@@ -288,6 +311,11 @@ import {
       line-height: 1.6;
     }
 
+    .locked-message {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+    }
+
     .section-description {
       padding: 0.5rem 0 1rem;
       border-bottom: 1px solid var(--border-subtle);
@@ -315,17 +343,31 @@ export class CohortSectionDetailPageComponent {
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
   readonly canWrite = this.facade.canWrite;
+  /** Students only reach visible sections, so the visibility badge is staff-only. */
+  readonly isStudent = this.facade.isStudent;
 
-  private readonly resource = this.service.getSectionById(() => this.sectionId());
+  private readonly resource = this.service.getSectionById(() =>
+    this.facade.canWrite() ? this.sectionId() : undefined,
+  );
   private readonly sectionsResource = this.service.listCohortSections(
-    () => this.section()?.courseCohortId,
+    () => this.facade.cohort()?.id ?? this.section()?.courseCohortId,
     () => 0,
     () => 50,
   );
 
-  readonly section = this.resource.value;
-  readonly isLoading = this.resource.isLoading;
-  readonly error = this.resource.error;
+  readonly section = computed(() => {
+    if (this.resource.error()) return undefined;
+    if (this.facade.canWrite()) return this.resource.value();
+    return (this.sectionsResource.value()?.content ?? []).find(
+      item => item.id === this.sectionId(),
+    );
+  });
+  readonly isLoading = computed(() =>
+    this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),
+  );
+  readonly error = computed(() =>
+    this.facade.canWrite() ? this.resource.error() : this.sectionsResource.error(),
+  );
   readonly visibility = computed(() => visibilityConfig(this.section()?.isVisible ?? false));
   readonly subsections = computed<readonly SectionResponse[]>(() => {
     const parentId = this.section()?.id;
@@ -334,23 +376,46 @@ export class CohortSectionDetailPageComponent {
       .filter(section => section.parentSectionId === parentId)
       .sort((left, right) => left.orderIndex - right.orderIndex);
   });
+  readonly currentDepth = computed(() => {
+    const s = this.section();
+    if (!s) return 1;
+    let depth = 1;
+    let current: SectionResponse | undefined = s;
+    const all = this.sectionsResource.value()?.content ?? [];
+    const byId = new Map(all.map(item => [item.id, item]));
+    while (current?.parentSectionId) {
+      depth++;
+      current = byId.get(current.parentSectionId);
+      if (!current || depth > 10) break;
+    }
+    return depth;
+  });
   readonly isCreateSubsectionOpen = signal(false);
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
-  readonly collapsedSubsections = signal<ReadonlySet<string>>(new Set());
+  readonly expandedSubsections = signal<ReadonlySet<string>>(new Set());
+
+  constructor() {
+    effect(() => {
+      const error = this.resource.error();
+      if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
+        this.sectionsResource.reload();
+      }
+    });
+  }
 
   isSubsectionOpen(subsectionId: string): boolean {
-    return !this.collapsedSubsections().has(subsectionId);
+    return this.expandedSubsections().has(subsectionId);
   }
 
   setSubsectionOpen(subsectionId: string, open: boolean): void {
-    const collapsed = new Set(this.collapsedSubsections());
+    const expanded = new Set(this.expandedSubsections());
     if (open) {
-      collapsed.delete(subsectionId);
+      expanded.add(subsectionId);
     } else {
-      collapsed.add(subsectionId);
+      expanded.delete(subsectionId);
     }
-    this.collapsedSubsections.set(collapsed);
+    this.expandedSubsections.set(expanded);
   }
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
@@ -363,13 +428,13 @@ export class CohortSectionDetailPageComponent {
       this.openResourceUpload(section);
       return;
     }
-    if (item.id === 'add-subsection' && !section.parentSectionId) {
+    if (item.id === 'add-subsection' && this.currentDepth() < 5) {
       this.openCreateSubsection();
     }
   }
 
   openCreateSubsection(): void {
-    if (!this.canWrite() || !this.section()) return;
+    if (!this.canWrite() || !this.section() || this.currentDepth() >= 5) return;
     this.subsectionCreateError.set('');
     this.isCreateSubsectionOpen.set(true);
   }

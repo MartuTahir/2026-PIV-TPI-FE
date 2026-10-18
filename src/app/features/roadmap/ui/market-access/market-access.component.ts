@@ -48,12 +48,12 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       align-items: center;
       gap: 0.875rem;
       padding: 0.875rem 1.25rem;
-      border: 2px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 80%, transparent);
+      border: 2px solid color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 80%, transparent);
       border-radius: 1rem;
-      background: color-mix(in srgb, var(--tpi-surface, #1c1e2b) 95%, transparent);
+      background: color-mix(in srgb, var(--tpi-surface, var(--color-base-100)) 95%, transparent);
       backdrop-filter: blur(12px);
-      box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: var(--tpi-text, #ffffff);
+      box-shadow: var(--shadow-card);
+      color: var(--tpi-text, var(--text-primary));
       transform: translateX(-50%);
       animation: market-access-bounce 1s infinite;
     }
@@ -84,31 +84,31 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
     .market-access-head {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
     .market-access-title {
       font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.025em;
-      color: var(--tpi-warning, #fcd34d);
+      color: var(--tpi-warning, var(--color-accent));
     }
     .market-access-hint {
       margin-top: 0.125rem;
-      font-size: 10px;
-      color: var(--tpi-text-secondary, #d1d5db);
+      font-size: 0.75rem;
+      color: var(--tpi-text-secondary, var(--text-secondary));
     }
     .market-access-key {
       padding: 0 0.375rem;
-      border: 1px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 50%, transparent);
+      border: 1px solid color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 50%, transparent);
       border-radius: 0.25rem;
-      background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 20%, transparent);
-      font:
-        700 0.75rem ui-monospace,
-        monospace;
-      color: var(--tpi-warning, #fcd34d);
+      background: color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 20%, transparent);
+      font-family: var(--font-ui);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--tpi-warning, var(--color-accent));
     }
     .market-access-cta {
-      margin-left: 0.5rem;
+      margin-left: var(--space-2);
     }
     @media (min-width: 640px) {
       .market-access-title {

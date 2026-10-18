@@ -1,13 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericInput, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericPagination, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
 
 import type {
   BackendCoinsMovement,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { toWalletMovements } from '../../data-access/accounting-movements';
+import type { CustomRangeProblem } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { translateEs } from '../../data-access/accounting.fixtures';
@@ -50,7 +51,7 @@ describe('WalletMovementsComponent', () => {
     (host.querySelector('.summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const rows = (): number => host.querySelectorAll('li.row').length;
   const emit = (
-    directive: typeof GenericInput | typeof GenericSelect,
+    directive: typeof GenericInput | typeof GenericSearchField | typeof GenericSelect,
     index: number,
     value: string,
   ): void => {
@@ -67,6 +68,17 @@ describe('WalletMovementsComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(WalletMovementsComponent);
     host = fixture.nativeElement as HTMLElement;
+  });
+
+  it('explains the movements from a help button beside the title, not inside it', () => {
+    show([coin('a', 20, 'Quiz')]);
+
+    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Movimientos');
+    expect(host.querySelector('.title-row #wallet-movements-title')).not.toBeNull();
+    expect(host.querySelector('.title-row app-help-hint')).not.toBeNull();
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('shows the period totals of coins and lives', () => {
@@ -87,7 +99,7 @@ describe('WalletMovementsComponent', () => {
   it('keeps the period totals when the list is narrowed by the name search', () => {
     show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
 
-    emit(GenericInput, 0, 'pocion');
+    emit(GenericSearchField, 0, 'pocion');
 
     expect(rows()).toBe(1);
     expect(summary()).toContain('+20');
@@ -114,6 +126,164 @@ describe('WalletMovementsComponent', () => {
     expect(fixture.componentInstance.resource()).toBe('coins');
   });
 
+  describe('pagination', () => {
+    const many = (count: number): BackendCoinsMovement[] =>
+      Array.from({ length: count }, (_, i) => coin(`c${i}`, 1, `Quiz ${i}`));
+    const pager = (): GenericPagination | undefined =>
+      fixture.debugElement.query(By.directive(GenericPagination))?.componentInstance as
+        GenericPagination | undefined;
+    const goTo = (page: number): void => {
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageChange', page);
+      fixture.detectChanges();
+    };
+
+    it('shows one page of 20 and pages the rest', () => {
+      show(many(25));
+
+      expect(rows()).toBe(20);
+      expect(pager()?.total()).toBe(25);
+
+      goTo(1);
+
+      expect(rows()).toBe(5);
+    });
+
+    it('keeps the period totals while paging', () => {
+      show(many(25));
+      goTo(1);
+
+      expect(summary()).toContain('+25');
+    });
+
+    it('has no pager when everything fits in the smallest page', () => {
+      show(many(10));
+
+      expect(rows()).toBe(10);
+      expect(pager()).toBeUndefined();
+    });
+
+    it('goes back to the first page when a filter changes', () => {
+      show(many(45));
+      goTo(2);
+
+      emit(GenericSearchField, 0, 'quiz');
+
+      expect(pager()?.page()).toBe(0);
+      expect(rows()).toBe(20);
+    });
+
+    it('keeps the page when the same movements arrive again, as after a reload', () => {
+      show(many(45));
+      goTo(2);
+
+      show(many(45));
+
+      expect(pager()?.page()).toBe(2);
+      expect(rows()).toBe(5);
+    });
+
+    it('goes back to the first page when other movements arrive', () => {
+      show(many(45));
+      goTo(2);
+
+      show([...many(45), coin('new', 5, 'Bonus')]);
+
+      expect(pager()?.page()).toBe(0);
+    });
+
+    it('says which movements it shows and lets the student pick the page size', () => {
+      show(many(25));
+      const pagerHost = host.querySelector('generic-pagination')!;
+
+      expect(pagerHost.textContent).toContain('Mostrando');
+      expect(pagerHost.textContent).toContain('25');
+      expect(pagerHost.querySelector('select')).not.toBeNull();
+    });
+
+    it('pages with the size the student picked', () => {
+      show(many(25));
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageSizeChange', 10);
+      fixture.detectChanges();
+
+      expect(rows()).toBe(10);
+    });
+  });
+
+  describe('custom range', () => {
+    const pickCustom = (): void => emit(GenericSelect, 1, 'custom');
+    const dateInputs = (): number =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericInput))
+        .filter(input => (input.componentInstance as GenericInput).type() === 'date').length;
+
+    it('offers a custom period with "from" and "to" days', () => {
+      show([coin('a', 20, 'Quiz')]);
+      expect(dateInputs()).toBe(0);
+
+      pickCustom();
+
+      expect(dateInputs()).toBe(2);
+    });
+
+    const problem = (value: CustomRangeProblem): void => {
+      fixture.componentRef.setInput('rangeProblem', value);
+      fixture.detectChanges();
+    };
+
+    it('asks for both days before showing anything', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+      problem('incomplete');
+
+      expect(host.querySelector('.notice')?.textContent).toContain('Elegí las dos fechas');
+      expect(rows()).toBe(0);
+      expect(host.querySelector('.summary')).toBeNull();
+    });
+
+    it('explains an inverted range', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+      problem('invalid');
+
+      expect(host.querySelector('.notice')?.textContent).toContain('anterior o igual');
+      expect(rows()).toBe(0);
+    });
+
+    it('explains a range that ends after today', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+      problem('future');
+
+      expect(host.querySelector('.notice')?.textContent).toContain('posterior a hoy');
+      expect(rows()).toBe(0);
+    });
+
+    it('only accepts a known period from the select', () => {
+      show([coin('a', 20, 'Quiz')]);
+      emit(GenericSelect, 1, '12');
+      expect(fixture.componentInstance.period()).toBe('12');
+
+      emit(GenericSelect, 1, '6');
+      expect(fixture.componentInstance.period()).toBe('12');
+    });
+
+    it('shows the movements of a valid range', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+      emit(GenericInput, 0, '2026-10-01');
+      emit(GenericInput, 1, '2026-10-07');
+
+      expect(fixture.componentInstance.rangeFrom()).toBe('2026-10-01');
+      expect(fixture.componentInstance.rangeTo()).toBe('2026-10-07');
+      expect(host.querySelector('.notice')).toBeNull();
+      expect(rows()).toBe(1);
+    });
+  });
+
   describe('truncation notice', () => {
     it('explains that totals and list are incomplete when the movements were cut', () => {
       show([coin('a', 20, 'Quiz')]);
@@ -127,6 +297,50 @@ describe('WalletMovementsComponent', () => {
       show([coin('a', 20, 'Quiz')]);
 
       expect(host.querySelector('.notice')).toBeNull();
+    });
+  });
+
+  describe('detail and filters', () => {
+    const more = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('li.row button[genericButton]');
+
+    it('groups the movements by day with the net change of the day', () => {
+      show([coin('a', 30, 'Quiz'), coin('b', -10, 'Compra')], [life('l', -1)]);
+
+      const day = host.querySelector('.day')?.textContent?.replace(/\s+/g, ' ');
+      expect(day).toContain('+20 monedas');
+      expect(day).toContain('−1 vida');
+    });
+
+    it('opens the detail of a movement with its date and operation id', () => {
+      show([coin('mov-1', 30, 'Quiz')]);
+
+      more()?.click();
+      fixture.detectChanges();
+
+      expect(more()?.getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelector('.detail')?.textContent).toContain('mov-1');
+
+      more()?.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.detail')).toBeNull();
+    });
+
+    it('offers to clear the filters only while a filter narrows the list', () => {
+      show([coin('a', 30, 'Quiz')], [life('l', -1)]);
+      const clear = (): HTMLButtonElement | undefined =>
+        Array.from(host.querySelectorAll<HTMLButtonElement>('.period generic-button button')).find(
+          button => button.textContent?.includes('Limpiar filtros'),
+        );
+      expect(clear()).toBeUndefined();
+
+      emit(GenericSelect, 0, 'lives');
+      clear()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.resource()).toBe('all');
+      expect(rows()).toBe(2);
     });
   });
 });

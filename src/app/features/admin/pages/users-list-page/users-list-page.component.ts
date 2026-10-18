@@ -3,7 +3,9 @@ import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -41,6 +43,9 @@ import {
 import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
 
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
+/** How long the search waits before it writes the query to the URL. The local filter reacts to
+ *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
+export const SEARCH_DEBOUNCE_MS = 350;
 /** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
  *  8 rows fit the screen next to the toolbar without scrolling, so the pagination below the
  *  list stays visible in the viewport. */
@@ -149,10 +154,12 @@ function statusValues(raw: string | undefined): string[] {
 export class UsersListPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
 
-  // Filter state lives in the URL (bound by `withComponentInputBinding`), so it survives
-  // navigating to a profile and back.
+  // Filter state lives in the URL (bound by `withComponentInputBinding`), so a deep link or a
+  // back/forward rebuilds it. A search still waiting on the debounce is not written before the
+  // admin leaves, so it is intentionally dropped on navigation.
   readonly q = input<string>();
   readonly role = input<string>();
   readonly status = input<string>();
@@ -181,11 +188,15 @@ export class UsersListPageComponent {
   });
 
   /**
-   * Text of the search box while the user types. Binding the field straight to the URL would
-   * rewrite it with the previous value on every keystroke (the query param updates asynchronously),
-   * which drops the caret. This local mirror updates immediately and follows the URL externally.
+   * Text of the search box. It is the local source of truth while the admin types and only
+   * follows the URL on external changes, so a resolved navigation never rewrites the field
+   * mid-typing (that was the lost-caret bug).
    */
-  protected readonly searchText = linkedSignal(() => this.q() ?? '');
+  protected readonly searchText = signal('');
+  /** Last query written to the URL, so a stale navigation cannot overwrite what is being typed. */
+  private appliedQuery = '';
+  /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly roleFilter = computed(() => roleValues(this.role()));
   protected readonly statusFilter = computed(() => statusValues(this.status()));
   protected readonly hasFilters = computed(
@@ -267,26 +278,42 @@ export class UsersListPageComponent {
     return [...this.filtered()].sort(comparators[key]);
   });
 
-  /** Zero-based; clamped so a stale `?page=` never lands past the last page. */
-  protected readonly pageIndex = computed(() => {
-    const requested = Math.max(0, (Number(this.page()) || 1) - 1);
+  /** Zero-based page from the URL; writable so a new search returns to the first page at once. */
+  protected readonly pageIndex = linkedSignal(() => Math.max(0, (Number(this.page()) || 1) - 1));
+
+  /** The page actually shown, clamped so a stale `?page=` never lands past the last page. */
+  protected readonly visiblePageIndex = computed(() => {
     const last = Math.max(0, Math.ceil(this.filtered().length / DEFAULT_PAGE_SIZE) - 1);
-    return Math.min(requested, last);
+    return Math.min(this.pageIndex(), last);
   });
 
   /** First and last row number of the current page, for the "Mostrando 1–10 de 33" line. */
-  protected readonly rangeFrom = computed(() => this.pageIndex() * DEFAULT_PAGE_SIZE + 1);
+  protected readonly rangeFrom = computed(() => this.visiblePageIndex() * DEFAULT_PAGE_SIZE + 1);
   protected readonly rangeTo = computed(() =>
-    Math.min((this.pageIndex() + 1) * DEFAULT_PAGE_SIZE, this.filtered().length),
+    Math.min((this.visiblePageIndex() + 1) * DEFAULT_PAGE_SIZE, this.filtered().length),
   );
 
   protected readonly pageRows = computed(() => {
-    const start = this.pageIndex() * DEFAULT_PAGE_SIZE;
+    const start = this.visiblePageIndex() * DEFAULT_PAGE_SIZE;
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
   /** The pagination stays visible with any result set, so its position never changes. */
   protected readonly showPager = computed(() => this.filtered().length > 0);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.cancelPendingSearch());
+    // The box follows the URL only on external changes (deep link, back/forward, coming back
+    // from a profile). Our own writes are mirrored in `appliedQuery`, so a resolved navigation
+    // never overwrites what the admin is still typing.
+    effect(() => {
+      const urlQuery = this.q() ?? '';
+      if (urlQuery !== this.appliedQuery) {
+        this.appliedQuery = urlQuery;
+        this.searchText.set(urlQuery);
+      }
+    });
+  }
 
   protected statusMeta(status: AccountStatus): StatusMeta {
     return STATUS_META[status] ?? { label: status, tone: 'neutral', appearance: 'outline' };
@@ -314,7 +341,9 @@ export class UsersListPageComponent {
 
   protected setQuery(q: string): void {
     this.searchText.set(q);
-    this.updateParams({ q: q || null, page: null });
+    this.pageIndex.set(0);
+    this.cancelPendingSearch();
+    this.searchTimer = setTimeout(() => this.applySearch(), SEARCH_DEBOUNCE_MS);
   }
 
   protected setRole(roles: string[]): void {
@@ -330,7 +359,10 @@ export class UsersListPageComponent {
   }
 
   protected clearFilters(): void {
+    this.cancelPendingSearch();
     this.searchText.set('');
+    this.appliedQuery = '';
+    this.pageIndex.set(0);
     this.updateParams({ q: null, role: null, status: null, page: null });
   }
 
@@ -375,5 +407,21 @@ export class UsersListPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** Writes the typed query to the URL once, after the pause (or from the clear button). */
+  private applySearch(): void {
+    this.cancelPendingSearch();
+    const query = this.searchText().trim();
+    if (query === this.appliedQuery) {
+      return;
+    }
+    this.appliedQuery = query;
+    this.updateParams({ q: query || null, page: null });
+  }
+
+  private cancelPendingSearch(): void {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
   }
 }

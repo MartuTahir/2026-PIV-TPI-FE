@@ -59,6 +59,7 @@
     <generic-input
       [label]="'auth.staffInvitation.password' | t"
       type="password"
+      [revealable]="true"
       autocomplete="new-password"
       [required]="true"
       [value]="form.controls.password.value"
@@ -69,6 +70,7 @@
     <generic-input
       [label]="'auth.staffInvitation.confirmPassword' | t"
       type="password"
+      [revealable]="true"
       autocomplete="new-password"
       [required]="true"
       [value]="form.controls.passwordConfirmation.value"
@@ -76,10 +78,11 @@
       (focusout)="form.controls.passwordConfirmation.markAsTouched()"
       [error]="confirmError()"
     />
-    <generic-checkbox
-      [label]="'auth.staffInvitation.acceptTerms' | t"
+    <app-terms-acceptance
+      [role]="invitation()?.role ?? 'PROFESSOR'"
       [checked]="acceptedTerms.value"
       (checkedChange)="acceptedTerms.setValue($event)"
+      (versionResolved)="termsVersion.set($event)"
       [error]="
         acceptedTerms.invalid && acceptedTerms.touched
           ? ('auth.staffInvitation.errors.acceptTerms' | t)
@@ -96,7 +99,9 @@
 
   <p class="foot">
     {{ 'auth.staffInvitation.existingAccount' | t }}
-    <a class="link" routerLink="/login">{{ 'auth.staffInvitation.signIn' | t }}</a>
+    <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+      {{ 'auth.staffInvitation.signIn' | t }}
+    </a>
   </p>
 } @else if (state() === 'otp') {
   <app-auth-card-head titleId="otp-title" [title]="'auth.staffInvitation.otp.title' | t">
@@ -127,7 +132,15 @@
     <generic-button type="submit" variant="primary" [block]="true" [disabled]="busy()">
       {{ 'auth.staffInvitation.otp.verify' | t }}
     </generic-button>
-    <button type="button" class="link" [disabled]="busy()" (click)="resendOtp()">
+    <button
+      type="button"
+      genericButton
+      variant="link"
+      size="sm"
+      class="link"
+      [disabled]="busy()"
+      (click)="resendOtp()"
+    >
       {{ 'auth.staffInvitation.otp.resend' | t }}
     </button>
   </form>
@@ -135,9 +148,9 @@
   <app-auth-card-head titleId="signin-title" [title]="'auth.staffInvitation.existing.title' | t">
     {{ 'auth.staffInvitation.existing.description' | t }}
   </app-auth-card-head>
-  <generic-button variant="primary" [block]="true" routerLink="/login">
+  <a genericButton variant="primary" block routerLink="/login">
     {{ 'auth.staffInvitation.existing.action' | t }}
-  </generic-button>
+  </a>
 } @else if (state() === 'login') {
   <app-auth-card-head titleId="login-title" [title]="'auth.staffInvitation.login.title' | t">
     {{ 'auth.staffInvitation.login.description' | t }}
@@ -150,6 +163,8 @@
     {{ message() }}
   </app-auth-card-head>
   <p class="foot">
-    <a class="link" routerLink="/login">{{ 'auth.staffInvitation.signIn' | t }}</a>
+    <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+      {{ 'auth.staffInvitation.signIn' | t }}
+    </a>
   </p>
 }

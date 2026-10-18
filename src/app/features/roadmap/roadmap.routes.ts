@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 
+import { I18nPort } from '../../core/i18n';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
@@ -29,36 +30,40 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.TeacherHomePageComponent,
           ),
       },
+      // Map of the course roadmap. Its nodes are edited in the course content of Courses.
       {
-        path: 'teacher/build/:id',
+        path: 'teacher/course/:id',
         loadComponent: () =>
-          import('./pages/course-builder-page/course-builder-page.component').then(
-            m => m.CourseBuilderPageComponent,
+          import('./pages/course-editor-page/course-editor-page.component').then(
+            m => m.CourseEditorPageComponent,
+          ),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'map' },
+          { path: 'list', redirectTo: 'map' },
+          {
+            path: 'map',
+            loadComponent: () =>
+              import('./pages/course-map-page/course-map-page.component').then(
+                m => m.CourseMapPageComponent,
+              ),
+          },
+        ],
+      },
+      // Progress of the students of a group, for the teacher (HU-45, T-45.3).
+      {
+        path: 'teacher/progress/:id',
+        title: () => inject(I18nPort).t('groupProgress.title'),
+        loadComponent: () =>
+          import('./pages/group-progress-page/group-progress-page.component').then(
+            m => m.GroupProgressPageComponent,
           ),
       },
-      {
-        path: 'teacher/map/:id',
-        loadComponent: () =>
-          import('./pages/course-map-page/course-map-page.component').then(
-            m => m.CourseMapPageComponent,
-          ),
-      },
-      {
-        path: 'teacher/section/:id',
-        loadComponent: () =>
-          import('./pages/course-builder-page/course-builder-page.component').then(
-            m => m.CourseBuilderPageComponent,
-          ),
-      },
-      // Student entry point: My Courses (courses with roadmap from RoadmapStore, created by the
-      // teacher). Choosing one leads to the /play/:id worlds hub.
-      {
-        path: 'student',
-        loadComponent: () =>
-          import('./pages/my-courses-page/my-courses-page.component').then(
-            m => m.MyCoursesPageComponent,
-          ),
-      },
+      // Former paths of the separate editors, kept so saved links still open the course map.
+      { path: 'teacher/build/:id', redirectTo: 'teacher/course/:id/map' },
+      { path: 'teacher/section/:id', redirectTo: 'teacher/course/:id/map' },
+      { path: 'teacher/map/:id', redirectTo: 'teacher/course/:id/map' },
+      // The student enters a course from My courses (/courses); this former home only redirects.
+      { path: 'student', pathMatch: 'full', redirectTo: '/courses' },
       // Customization of the avatar that walks the section board.
       {
         path: 'student/avatar',

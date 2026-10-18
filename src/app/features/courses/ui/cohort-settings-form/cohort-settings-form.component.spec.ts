@@ -64,7 +64,7 @@ describe('CohortSettingsFormComponent', () => {
     render();
 
     expect(component.displayName()).toBe('Comisión 1');
-    expect(component.description()).toBe('Martes y jueves');
+    expect(component.shortDescription()).toBe('Martes y jueves');
     expect(component.color()).toBe('#3A86FF');
     expect(component.startDate()).toBe('2026-04-01');
     expect(component.hasChanges()).toBe(false);
@@ -82,12 +82,14 @@ describe('CohortSettingsFormComponent', () => {
 
   it('sends an emptied setting as null so the backend removes it', () => {
     render();
-    component.description.set('   ');
+    component.shortDescription.set('   ');
     component.color.set('');
 
     submit();
 
-    expect(emitted).toEqual([{ settings: { description: null, color: null } }]);
+    expect(emitted).toEqual([
+      { settings: { description: null, shortDescription: null, color: null } },
+    ]);
   });
 
   it('does not emit and explains why when nothing changed', () => {
@@ -200,11 +202,13 @@ describe('CohortSettingsFormComponent', () => {
     render({
       settings: { ...savedSettings, invitationLinkTtlHours: null, registrationAlertDays: null },
     });
-    component.description.set('Nueva descripción');
+    component.shortDescription.set('Nueva descripción');
 
     submit();
 
-    expect(emitted).toEqual([{ settings: { description: 'Nueva descripción' } }]);
+    expect(emitted).toEqual([
+      { settings: { description: 'Nueva descripción', shortDescription: 'Nueva descripción' } },
+    ]);
   });
 
   it('emits the invitation lifetime and alert days when they change', () => {
@@ -338,6 +342,26 @@ describe('CohortSettingsFormComponent', () => {
     render({ settings: { ...savedSettings, color: '#123456' } });
 
     expect(component.color()).toBe('#123456');
+  });
+
+  it('shows both descriptions as textareas with a character counter', () => {
+    render();
+
+    const counters = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-textarea .count'),
+    ).map(counter => counter.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+
+    expect(counters.some(counter => counter.includes('/150'))).toBe(true);
+    expect(counters.some(counter => counter.includes('/1500'))).toBe(true);
+  });
+
+  it('lets the long description be emptied without bringing the short one back', () => {
+    render();
+    component.longDescription.set('');
+
+    submit();
+
+    expect(emitted).toEqual([{ settings: { longDescription: null } }]);
   });
 
   it('edits and emits changes for shortDescription and longDescription', () => {

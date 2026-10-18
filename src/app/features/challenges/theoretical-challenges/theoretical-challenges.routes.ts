@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes, Router, UrlTree } from '@angular/router';
 
+import { I18nPort } from '../../../core/i18n';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
@@ -26,6 +27,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'bank',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('theoryBankUi.title'),
     loadComponent: () =>
       import('./pages/theory-bank-page/theory-bank-page.component').then(
         m => m.TheoryBankPageComponent,
@@ -35,6 +37,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
     path: 'generator',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('theoretical.generator.title'),
     loadComponent: () =>
       import('./pages/question-generator-page/question-generator-page.component').then(
         m => m.QuestionGeneratorPageComponent,
@@ -44,6 +47,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
     path: 'generator/:cohortId/requests/:requestId',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('theoretical.draftReview.title'),
     loadComponent: () =>
       import('./pages/draft-review-page/draft-review-page.component').then(
         m => m.DraftReviewPageComponent,
@@ -52,6 +56,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'questions/new',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
         m => m.QuestionEditorPageComponent,
@@ -60,6 +65,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'questions/:itemId/edit',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
         m => m.QuestionEditorPageComponent,
@@ -70,6 +76,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     path: 'quizzes',
     canActivate: [localRoleGuard('PROFESSOR')],
     pathMatch: 'full',
+    title: () => inject(I18nPort).t('myQuizzes.title'),
     loadComponent: () =>
       import('./pages/my-quizzes-page/my-quizzes-page.component').then(
         m => m.MyQuizzesPageComponent,
@@ -86,6 +93,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     path: 'authoring/:challengeId',
     canActivate: [localRoleGuard('PROFESSOR')],
     canDeactivate: [unsavedCompositionGuard],
+    title: () => inject(I18nPort).t('myQuiz.title'),
     loadComponent: () =>
       import('./pages/compose-quiz-page/compose-quiz-page.component').then(
         m => m.ComposeQuizPageComponent,
@@ -95,6 +103,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
     path: 'attempts/:attemptId',
     canActivate: [localRoleGuard('STUDENT')],
+    title: () => inject(I18nPort).t('theoretical.attempt.header.title'),
     loadComponent: () =>
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
   },
@@ -102,6 +111,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU74: el alumno repasa lo que respondio y como salio cada pregunta, ya entregado el intento.
     path: 'attempts/:attemptId/review',
     canActivate: [localRoleGuard('STUDENT')],
+    title: () => inject(I18nPort).t('theoretical.attempt.review.title'),
     loadComponent: () =>
       import('./pages/attempt-review-page/attempt-review-page.component').then(
         m => m.AttemptReviewPageComponent,
@@ -111,6 +121,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
     path: 'corrections',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('manualCorrection.title'),
     loadComponent: () =>
       import('./pages/manual-correction-page/manual-correction-page.component').then(
         m => m.ManualCorrectionPageComponent,
@@ -119,6 +130,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'quizzes/:contentId/preview',
     canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('myQuiz.preview.title'),
     loadComponent: () =>
       import('./pages/quiz-preview-page/quiz-preview-page.component').then(
         m => m.QuizPreviewPageComponent,

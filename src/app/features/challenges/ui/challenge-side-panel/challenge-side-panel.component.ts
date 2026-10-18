@@ -18,12 +18,15 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericDisclosure,
+  GenericEmptyState,
+  GenericIcon,
   GenericIconButton,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericTextarea,
   GenericSpinner,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -34,6 +37,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
+import { TeachingDestination, TeachingOptions } from '../../data-access/teaching-options.models';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import {
   CHALLENGE_DESCRIPTION_MAX,
@@ -43,6 +47,7 @@ import {
   dueDateToSend,
   formatChallengeDate,
   toDateTimeLocal,
+  settingsContext,
 } from '../../utils/challenge-authoring.util';
 
 /**
@@ -59,6 +64,9 @@ import {
     GenericCallout,
     ChallengeSettingsFormComponent,
     GenericCheckbox,
+    GenericDisclosure,
+    GenericEmptyState,
+    GenericIcon,
     GenericIconButton,
     GenericInput,
     GenericSelect,
@@ -77,9 +85,24 @@ export class ChallengeSidePanelComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly challenge = input.required<Challenge>();
+  readonly drawerMode = input(false);
+  readonly readOnlyView = input(false);
   readonly activeTab = model<'details' | 'history'>('details');
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
+  readonly publishing = input(false);
+
+  /** Whether the attempt tracking entry is offered; the page owns the capability check. */
+  readonly canViewTracking = input(false);
+  /** The professor's own cohorts, the only ones whose attempts can be tracked. */
+  readonly trackingOptions = input<TeachingOptions>({ courses: [], cohorts: [] });
+  readonly trackingLoading = input(false);
+  readonly trackingFailed = input(false);
+  /** Opens the tracking entry while its disclosure stays collapsed by default. */
+  readonly trackingOpen = model(false);
+  readonly trackingSelection = model<TeachingDestination | undefined>(undefined);
+  readonly openTracking = output<void>();
+  readonly retryTracking = output<void>();
 
   readonly versions = input<readonly ChallengeVersion[] | undefined>(undefined);
   readonly versionsLoading = input(false);
@@ -105,8 +128,28 @@ export class ChallengeSidePanelComponent {
   readonly retries = signal('');
   readonly approvalThreshold = signal('');
   readonly deadline = signal('');
-  readonly mandatory = signal(true);
+  /** What the advanced settings need to know of the basic fields right now. */
+  readonly settingsContext = computed(() =>
+    settingsContext(this.retries(), this.approvalThreshold()),
+  );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
+  readonly previewVersion = computed(() => {
+    const currentVersion = this.challenge().currentVersion;
+    return (
+      this.versions()?.find(version => version.versionNumber === currentVersion) ??
+      this.sortedVersions()[0]
+    );
+  });
+  readonly previewSettings = computed(() =>
+    resolveChallengeSettings(this.previewVersion()?.settings ?? this.challenge().settings),
+  );
+  readonly previewSettingsContext = computed(() => {
+    const version = this.previewVersion();
+    return settingsContext(
+      String(version?.retries ?? this.challenge().retries),
+      String(version?.approvalThreshold ?? this.challenge().approvalThreshold),
+    );
+  });
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
   /** Due date the form was filled from, as the engine sent it; keeping it is always allowed. */
   private readonly loadedDueDate = signal<string | null>(null);
@@ -153,7 +196,7 @@ export class ChallengeSidePanelComponent {
       : this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
   });
 
-  /** The engine refuses an edit without a due date, or with a new one that already passed. */
+  /** The engine refuses only a new or moved due date that already passed (G09-HU39). */
   readonly deadlineError = computed(() => {
     const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
     return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
@@ -198,7 +241,6 @@ export class ChallengeSidePanelComponent {
     this.approvalThreshold.set(String(item.approvalThreshold));
     this.deadline.set(toDateTimeLocal(item.dueDate));
     this.loadedDueDate.set(item.dueDate ?? null);
-    this.mandatory.set(item.mandatory);
     this.settings.set(resolveChallengeSettings(item.settings));
     this.baseVersion = item.currentVersion;
   }
@@ -217,7 +259,6 @@ export class ChallengeSidePanelComponent {
       title: this.title().trim(),
       description: this.description().trim(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
@@ -251,6 +292,43 @@ export class ChallengeSidePanelComponent {
 
   canManage(item: Challenge): boolean {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
+  }
+
+  /** Label of the chosen cohort; the confirmation names what will be opened. */
+  readonly trackingLabel = computed(
+    () =>
+      this.trackingOptions().cohorts.find(
+        cohort => cohort.value === this.trackingSelection()?.cohortId,
+      )?.label ?? '',
+  );
+
+  /** A draft cannot have attempts yet, so the entry is offered only once it is published. */
+  readonly trackingAvailable = computed(
+    () => this.canViewTracking() && this.challenge().status !== 'DRAFT',
+  );
+
+  /** The confirmation requires a selection the authoritative options still offer. */
+  readonly trackingConfirmable = computed(() => {
+    const chosen = this.trackingSelection()?.cohortId;
+    return (
+      this.trackingAvailable() &&
+      !!chosen &&
+      this.trackingOptions().cohorts.some(cohort => cohort.value === chosen)
+    );
+  });
+
+  chooseCohort(cohortId: string): void {
+    const cohort = this.trackingOptions().cohorts.find(option => option.value === cohortId);
+    this.trackingSelection.set(
+      cohort ? { courseId: cohort.courseId, cohortId: cohort.value } : undefined,
+    );
+  }
+
+  /** A selection is always confirmed by the user; opening tracking never happens on change. */
+  confirmTracking(): void {
+    if (this.trackingConfirmable()) {
+      this.openTracking.emit();
+    }
   }
 
   versionSummary(version: ChallengeVersion): string {

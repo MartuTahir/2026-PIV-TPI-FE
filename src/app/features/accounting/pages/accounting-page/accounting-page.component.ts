@@ -1,37 +1,44 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericEmptyState,
+  GenericSegmented,
   GenericSpinner,
   GenericSubtitle,
-  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericTabItem } from '@2026-p4-fe/ui';
+import type { GenericSegmentedOption } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import {
-  MOVEMENT_PERIODS,
+  CUSTOM_PERIOD,
+  customWindow,
+  periodMonths,
   periodStart,
   toWalletMovements,
 } from '../../data-access/accounting-movements';
 import type {
-  MovementResource,
+  MovementPeriod,
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
-import { toAccountingLoadError } from '../../data-access/accounting-error';
+import {
+  equipmentRejectionKey,
+  equipmentSaveErrorKey,
+  toAccountingLoadError,
+} from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
@@ -45,8 +52,12 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-/** Most movements requested per ledger; the list filters and groups them locally. */
-const MOVEMENTS_PAGE_SIZE = 200;
+/**
+ * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
+ * is a 400). The list filters, groups and pages them locally, so it pages only these: when a
+ * ledger holds more, `truncatedAt` tells the list to say that the totals and pages are partial.
+ */
+const MOVEMENTS_PAGE_SIZE = 100;
 
 /** True when the ledger holds more movements than the page received. */
 function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
@@ -64,9 +75,9 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     TPipe,
     GenericEmptyState,
     AccountingLoadErrorComponent,
+    GenericSegmented,
     GenericSpinner,
     GenericSubtitle,
-    GenericTabs,
     GenericTitle,
     EconomyBreadcrumbComponent,
     EconomyInventoryComponent,
@@ -87,6 +98,7 @@ export class AccountingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -105,7 +117,10 @@ export class AccountingPageComponent {
       ? { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' }
       : { label: this.label('accounting.page.wallet'), href: '/accounting' },
   );
-  protected readonly period = signal('3');
+  protected readonly period = signal<MovementPeriod>('3');
+  /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
+  protected readonly rangeFrom = signal('');
+  protected readonly rangeTo = signal('');
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
@@ -134,6 +149,14 @@ export class AccountingPageComponent {
     return error ? toAccountingLoadError(error) : undefined;
   });
 
+  /** True while the last equipment selection is being saved. */
+  protected readonly savingEquipment = signal(false);
+  /** Message key of the last save that did not go through; cleared when the course changes. */
+  protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
+
   /** Coins reserved by Market orders in progress; only asked for in the wallet view. */
   protected readonly pendingPurchases = this.data.pendingPurchases(() =>
     this.isInventory() ? undefined : this.courseId(),
@@ -160,16 +183,35 @@ export class AccountingPageComponent {
     computation: () => 'all',
   });
 
-  protected readonly courseTabs = computed<GenericTabItem[]>(() =>
-    this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
+  protected readonly courseOptions = computed<GenericSegmentedOption[]>(() =>
+    this.data.courses().map(c => ({ value: c.courseId, label: c.courseName })),
   );
+
+  /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
+  private readonly customRange = computed(() => {
+    const period = this.period();
+    return period === CUSTOM_PERIOD ? customWindow(this.rangeFrom(), this.rangeTo()) : undefined;
+  });
+  /** Why the custom range is not asked for yet, for the list to explain it. */
+  protected readonly rangeProblem = computed(() => {
+    const range = this.customRange();
+    return typeof range === 'string' ? range : undefined;
+  });
+
+  /** Window of the picked period; undefined while a custom range is incomplete or invalid. */
+  private readonly movementsWindow = computed(() => {
+    const period = this.period();
+    if (period === CUSTOM_PERIOD) {
+      const range = this.customRange();
+      return typeof range === 'string' ? undefined : range;
+    }
+    return { from: periodStart(periodMonths(period)) };
+  });
 
   private readonly movementsQuery = computed(() => {
     const courseId = this.courseId();
-    const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
-    return courseId
-      ? { courseId, size: MOVEMENTS_PAGE_SIZE, from: periodStart(months) }
-      : undefined;
+    const window = this.movementsWindow();
+    return courseId && window ? { courseId, size: MOVEMENTS_PAGE_SIZE, ...window } : undefined;
   });
 
   private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());
@@ -219,10 +261,13 @@ export class AccountingPageComponent {
     }
   }
 
-  protected onCourseChange(tab: GenericTabItem): void {
+  protected onCourseChange(courseId: string): void {
+    if (courseId === this.courseId()) {
+      return;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { course: tab.id },
+      queryParams: { course: courseId },
       queryParamsHandling: 'merge',
     });
   }
@@ -235,7 +280,38 @@ export class AccountingPageComponent {
     }
   }
 
-  protected filterBy(resource: MovementResource): void {
+  /**
+   * Saves the whole equipment selection of the backpack. The answer says which instances are
+   * equipped now, so only the items change state, through their signals: rejected ones go back
+   * to their group. A failed save asks for the inventory again, keeping the page on screen.
+   */
+  protected saveEquipment(itemInstanceIds: string[]): void {
+    const courseId = this.courseId();
+    if (!courseId) return;
+    this.savingEquipment.set(true);
+    this.equipmentError.set(null);
+    this.api
+      .replaceMyEquipment(courseId, itemInstanceIds)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.savingEquipment.set(false);
+          if (result.rejected.length > 0) {
+            this.equipmentError.set(equipmentRejectionKey(result.rejected));
+          }
+          this.accounting.applyEquipped(result.equipped);
+          this.equipSummary.applyEquipped(result.equipped);
+        },
+        error: (error: unknown) => {
+          this.savingEquipment.set(false);
+          this.equipmentError.set(equipmentSaveErrorKey(error));
+          this.accounting.reloadItems();
+          this.equipSummary.reload();
+        },
+      });
+  }
+
+  protected filterBy(resource: MovementResourceFilter): void {
     this.resourceFilter.set(resource);
   }
 

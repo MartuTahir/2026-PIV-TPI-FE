@@ -93,6 +93,20 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(payload.content).toBe('Hola a todos');
       expect(payload).not.toHaveProperty('authorId');
       expect(payload).not.toHaveProperty('client_message_id');
+      expect(payload).not.toHaveProperty('mentions');
+    });
+
+    it('sends the people a message mentions and sends them again on a retry (HU3/16)', () => {
+      service.initializeChannel('channel-101');
+
+      const correlationId = service.sendMessage('user-99', '@Bruno Pérez mirá', ['u-bruno']);
+      service.retryMessage(correlationId);
+
+      const [first, retried] = stompMock.sentMessages.map(
+        sent => sent.payload as SendStompChatMessagePayload,
+      );
+      expect(first.mentions).toEqual(['u-bruno']);
+      expect(retried.mentions).toEqual(['u-bruno']);
     });
 
     it('throws error when attempting to send without active channel', () => {
@@ -312,6 +326,74 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(messages[0].authorId).toBe('other-user');
       expect(messages[0].text).toBe('Hola compañero');
       expect(messages[0].status).toBe('DELIVERED');
+    });
+  });
+
+  describe('Asynchronous Moderation Review (F1 & F2)', () => {
+    it('marks a SENDING message as PENDING_REVIEW and tracks pendingReviewCount', () => {
+      service.initializeChannel('channel-101');
+      const correlationId = service.sendMessage('user-99', 'Texto para revisión');
+
+      expect(service.pendingCount()).toBe(1);
+      expect(service.pendingReviewCount()).toBe(0);
+
+      const updated = service.markPendingReview(correlationId);
+      expect(updated).toBe(true);
+
+      const msg = service.messages()[0];
+      expect(msg.status).toBe('PENDING_REVIEW');
+      expect(msg.moderationStatus).toBe('PENDING_REVIEW');
+      expect(msg.isPendingLocal).toBe(true);
+      expect(service.pendingCount()).toBe(0);
+      expect(service.pendingReviewCount()).toBe(1);
+    });
+
+    it('resolves PENDING_REVIEW to DELIVERED when approved broadcast arrives', () => {
+      service.initializeChannel('channel-101');
+      const correlationId = service.sendMessage('user-99', 'Texto aprobado');
+      service.markPendingReview(correlationId);
+
+      expect(service.messages()[0].status).toBe('PENDING_REVIEW');
+
+      // Deferred live broadcast arrives on public topic
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'resolved-msg-1',
+        channelId: 'channel-101',
+        authorId: 'user-99',
+        body: 'Texto aprobado',
+        createdAt: '2026-10-08T12:05:00Z',
+      });
+
+      const resolved = service.messages()[0];
+      expect(resolved.status).toBe('DELIVERED');
+      expect(resolved.moderationStatus).toBe('ALLOWED');
+      expect(resolved.isPendingLocal).toBe(false);
+      expect(resolved.id).toBe('resolved-msg-1');
+      expect(service.pendingReviewCount()).toBe(0);
+    });
+
+    it('resolves PENDING_REVIEW to BLOCKED when private feedback arrives', () => {
+      service.initializeChannel('channel-101');
+      const correlationId = service.sendMessage('user-99', 'Texto infractor diferido');
+      service.markPendingReview(correlationId);
+
+      // Private feedback arrives on /user/queue/chat-feedback
+      stompMock.emitToDestination('/user/queue/chat-feedback', {
+        messageId: 'blocked-msg-1',
+        channelId: 'channel-101',
+        clientMessageId: correlationId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'El mensaje no fue enviado porque incumple las normas.',
+        timestamp: '2026-10-08T12:10:00Z',
+      });
+
+      const blocked = service.messages()[0];
+      expect(blocked.status).toBe('BLOCKED');
+      expect(blocked.moderationStatus).toBe('BLOCKED');
+      expect(blocked.isPendingLocal).toBe(false);
+      expect(blocked.id).toBe('blocked-msg-1');
+      expect(blocked.displayMessage).toBe('El mensaje no fue enviado porque incumple las normas.');
+      expect(service.pendingReviewCount()).toBe(0);
     });
   });
 });

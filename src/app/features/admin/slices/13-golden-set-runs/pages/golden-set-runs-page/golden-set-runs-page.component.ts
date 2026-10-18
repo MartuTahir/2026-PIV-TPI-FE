@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { formatDate, formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -16,7 +15,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -24,6 +23,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
   CalibrationRun,
   DimensionError,
@@ -63,10 +64,9 @@ const RENDERED_RUN_KEYS = [
 ];
 
 /**
- * Golden set runs page (S13, HU06): the ADMIN starts an institutional
- * calibration and sees the runs and their per-dimension errors. T07 owns the
- * calibration; the Backoffice only forwards its answer, so the fields shown may
- * vary while the T07 schema is open.
+ * Golden set runs page (S13, HU06): the ADMIN starts an institutional (base)
+ * calibration of the evaluator candidate and sees the runs and their
+ * per-dimension errors. llm-service (T07) runs the calibration.
  */
 @Component({
   selector: 'app-golden-set-runs-page',
@@ -76,11 +76,12 @@ const RENDERED_RUN_KEYS = [
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
     CalibrationVerdictBadgeComponent,
+    TPipe,
   ],
   templateUrl: './golden-set-runs-page.component.html',
   styleUrl: './golden-set-runs-page.component.css',
@@ -90,6 +91,7 @@ export class GoldenSetRunsPageComponent {
   private readonly service = inject(CalibrationRunsService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
 
   /** Sequence of the last detail request, to drop out-of-order responses. */
   private detailRequestId = 0;
@@ -98,25 +100,25 @@ export class GoldenSetRunsPageComponent {
   readonly runs = this.service.runsResource();
 
   /** Columns of the runs table. */
-  readonly runColumns: GenericTableColumn[] = [
-    { key: 'verdict', header: 'Estado' },
-    { key: 'mae', header: 'MAE' },
-    { key: 'date', header: 'Fecha' },
-    { key: 'id', header: 'Id' },
+  readonly runColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'verdict', header: this.column('state') },
+    { key: 'mae', header: this.column('mae') },
+    { key: 'date', header: this.column('date') },
+    { key: 'id', header: this.column('id') },
     { key: 'actions', header: '' },
-  ];
+  ]);
 
   /** Columns of the per-dimension errors table. */
-  readonly dimensionColumns: GenericTableColumn[] = [
-    { key: 'dimension', header: 'Dimensión' },
-    { key: 'value', header: 'Error' },
-  ];
+  readonly dimensionColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'dimension', header: this.column('dimension') },
+    { key: 'value', header: this.column('error') },
+  ]);
 
   /** Columns of the other-fields table. */
-  readonly fieldColumns: GenericTableColumn[] = [
-    { key: 'key', header: 'Campo' },
-    { key: 'value', header: 'Valor' },
-  ];
+  readonly fieldColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'key', header: this.column('field') },
+    { key: 'value', header: this.column('value') },
+  ]);
 
   /** Normalized run rows for the table. */
   readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));
@@ -176,7 +178,8 @@ export class GoldenSetRunsPageComponent {
   });
 
   /**
-   * Starts an institutional calibration. No fields: T07 chooses the target model.
+   * Starts an institutional calibration. No fields: T07 calibrates the evaluator
+   * candidate with the institutional profile.
    */
   startCalibration(): void {
     this.errorMessage.set(null);
@@ -189,7 +192,7 @@ export class GoldenSetRunsPageComponent {
         next: () => {
           this.isStarting.set(false);
           this.runs.reload();
-          this.successMessage.set('Calibración iniciada. T07 la está ejecutando.');
+          this.successMessage.set(this.i18n.t('admin.calibration.runs.started'));
         },
         error: error => {
           this.isStarting.set(false);
@@ -227,7 +230,7 @@ export class GoldenSetRunsPageComponent {
   showDetail(run: CalibrationRun): void {
     const runId = readRunId(run);
     if (!runId) {
-      this.errorMessage.set('La corrida no trae identificador; no se puede ver el detalle.');
+      this.errorMessage.set(this.i18n.t('admin.calibration.errors.noRunId'));
       return;
     }
     const requestId = ++this.detailRequestId;
@@ -254,10 +257,10 @@ export class GoldenSetRunsPageComponent {
    * Verdict to render for a run, with a stable fallback for the open schema.
    *
    * @param run the run.
-   * @returns the verdict, or a Spanish fallback.
+   * @returns the verdict, or a translated fallback.
    */
   verdictOf(run: CalibrationRun): string {
-    return readRunVerdict(run) ?? 'Sin estado';
+    return readRunVerdict(run) ?? this.i18n.t('admin.calibration.runs.noState');
   }
 
   /**
@@ -305,27 +308,24 @@ export class GoldenSetRunsPageComponent {
   }
 
   /**
-   * Extracts a readable message from an unknown error, mapping the facade's
-   * upstream states (503 T07 down, 502 T07 rejected the credentials) to clear
-   * Spanish messages.
+   * Header of a table column in the active language.
+   *
+   * @param key column key under `admin.calibration.runs.columns`.
+   * @returns the header.
+   */
+  private column(key: string): string {
+    return this.i18n.t(`admin.calibration.runs.columns.${key}`);
+  }
+
+  /**
+   * Readable message of an unknown error, with the detail llm-service sent when it
+   * adds something.
    *
    * @param error the thrown value.
    * @returns the message.
    */
   private messageOf(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      if (error.status === 503) {
-        return 'El servicio de evaluación (T07) no está disponible. Reintentá en unos minutos.';
-      }
-      if (error.status === 502) {
-        return 'T07 rechazó las credenciales del Backoffice; avisá al equipo.';
-      }
-      const body = error.error as { message?: string; detail?: string } | null;
-      return body?.detail ?? body?.message ?? `La solicitud falló (${error.status}).`;
-    }
-    if (error instanceof Error) {
-      return error.message;
-    }
-    return 'La solicitud falló.';
+    const notice = describeCalibrationError(error, this.i18n);
+    return notice.detail ? `${notice.message} ${notice.detail}` : notice.message;
   }
 }

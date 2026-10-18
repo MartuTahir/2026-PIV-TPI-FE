@@ -1,14 +1,22 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
+  inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { A11yModule } from '@angular/cdk/a11y';
+
+import { GenericButton, GenericButtonStyle, GenericCard } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -29,47 +37,84 @@ export interface NpcDialogueFrame {
 /** Milliseconds per revealed character of the typewriter effect. */
 const TYPE_MS = 22;
 
+/** Option that continues the talk ("Seguir"); Enter picks it. */
+const NEXT_OPTION = 'next';
+
+/** Gives each dialogue its own title id. */
+let nextDialogueId = 0;
+
 /**
- * Conversation box of the hexagonal world's character: types the frame's text out, then shows its
- * options. Clicking the box skips the typing. Only presentation: the page owns the script.
+ * Conversation with the hexagonal world's character: types the frame's text out, then shows its
+ * options. Clicking the text skips the typing. Only presentation: the page owns the script.
+ *
+ * It looks like the small kit modal (kit card, title and close button) but sits at the bottom of
+ * the world without a backdrop, so the student keeps seeing their avatar talking to the character:
+ * GenericModal is always centred and blurs the scene. The focus moves in, is trapped while it is
+ * open and goes back on close; Escape belongs to the page.
+ *
+ * Enter moves the talk on without the mouse (T-69.1): it finishes the typing, then picks "next".
+ * When the line ends in a choice, Tab reaches the options first and Enter picks the focused one.
  */
 @Component({
   selector: 'app-npc-dialogue',
-  imports: [GenericButton, TPipe],
+  imports: [A11yModule, GenericButton, GenericButtonStyle, GenericCard, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.enter)': 'onEnter($event)', '(keydown.tab)': 'onTab($event)' },
   template: `
     <section
+      #box
       class="npc-dialogue"
       role="dialog"
-      [attr.aria-label]="'npcDialogue.talkWith' | t: { name: speaker() }"
+      aria-modal="true"
+      tabindex="-1"
+      cdkTrapFocus
+      [attr.aria-labelledby]="titleId"
     >
-      <header class="npc-dialogue-head">
-        <span class="npc-dialogue-avatar" aria-hidden="true">{{ avatar() }}</span>
-        <h2 class="npc-dialogue-name title-font">{{ speaker() }}</h2>
-        <button type="button" class="npc-dialogue-close" (click)="choose.emit('bye')">
-          {{ 'npcDialogue.close' | t }}
-        </button>
-      </header>
-      <button
-        type="button"
-        class="npc-dialogue-body"
-        [attr.aria-label]="frame().text"
-        (click)="skipTyping()"
-      >
-        <p class="npc-dialogue-text" aria-live="polite">{{ shownText() }}</p>
-        @if (frame().code && typed()) {
-          <pre class="npc-dialogue-code"><code>{{ frame().code }}</code></pre>
-        }
-      </button>
-      @if (typed()) {
-        <div class="npc-dialogue-options">
-          @for (option of frame().options; track option.id) {
-            <generic-button variant="secondary" size="sm" (click)="choose.emit(option.id)">
-              {{ option.label }}
-            </generic-button>
+      <generic-card padding="md">
+        <header class="npc-dialogue-head">
+          <span class="npc-dialogue-avatar" aria-hidden="true">{{ avatar() }}</span>
+          <h2 class="npc-dialogue-name" [id]="titleId">
+            {{ 'npcDialogue.talkWith' | t: { name: speaker() } }}
+          </h2>
+          <button
+            type="button"
+            genericButton
+            variant="ghost"
+            size="sm"
+            [iconOnly]="true"
+            class="npc-dialogue-close"
+            [attr.aria-label]="'npcDialogue.close' | t"
+            (click)="choose.emit('bye')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </header>
+        <div class="npc-dialogue-content">
+          <div class="npc-dialogue-main">
+            <!-- The text itself is the control that skips the typing, as before. -->
+            <button
+              type="button"
+              class="npc-dialogue-body"
+              [attr.aria-label]="frame().text"
+              (click)="skipTyping()"
+            >
+              <p class="npc-dialogue-text" aria-live="polite">{{ shownText() }}</p>
+            </button>
+            @if (frame().code && typed()) {
+              <pre class="npc-dialogue-code"><code>{{ frame().code }}</code></pre>
+            }
+          </div>
+          @if (typed()) {
+            <div class="npc-dialogue-options">
+              @for (option of frame().options; track option.id) {
+                <generic-button variant="secondary" size="sm" (click)="pick(option.id)">
+                  {{ option.label }}
+                </generic-button>
+              }
+            </div>
           }
         </div>
-      }
+      </generic-card>
     </section>
   `,
   styles: `
@@ -78,40 +123,43 @@ const TYPE_MS = 22;
       left: 50%;
       bottom: 1rem;
       transform: translateX(-50%);
-      width: min(40rem, calc(100% - 2rem));
-      padding: 0.9rem 1rem;
-      border: 2px solid #67e8f9;
-      border-radius: 0.75rem;
-      background: rgb(11 16 38 / 92%);
-      color: #e5e7eb;
-      box-shadow: 0 0 24px rgb(103 232 249 / 25%);
+      /* Grows sideways, never upwards: wide lines keep the box low so the characters stay visible. */
+      width: min(72rem, calc(100% - 2rem));
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
       z-index: 30;
+    }
+
+    .npc-dialogue:focus-visible {
+      outline: 2px solid var(--accent-primary-fill);
+      outline-offset: 2px;
     }
 
     .npc-dialogue-head {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.4rem;
+      gap: var(--space-2);
+      margin-bottom: var(--space-2);
     }
 
     .npc-dialogue-avatar {
-      font-size: 1.4rem;
+      font-size: var(--fs-h3);
+      line-height: 1;
     }
 
     .npc-dialogue-name {
       flex: 1;
       margin: 0;
-      font-size: 1rem;
-      color: #67e8f9;
+      font-size: var(--fs-h3);
+      line-height: 1.5;
     }
 
-    .npc-dialogue-close {
-      border: none;
-      background: none;
-      color: #9ca3af;
-      cursor: pointer;
-      font-size: 0.8rem;
+    .npc-dialogue-close svg {
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
     }
 
     .npc-dialogue-body {
@@ -126,19 +174,36 @@ const TYPE_MS = 22;
       font: inherit;
     }
 
+    .npc-dialogue-body:focus-visible {
+      outline: 2px solid var(--accent-primary-fill);
+      outline-offset: 2px;
+    }
+
+    /* Text on the left, options on the right: the height stays at a few lines. */
+    .npc-dialogue-content {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+
+    /* Never taller than a third of the screen: long text or code scrolls inside. */
+    .npc-dialogue-main {
+      max-height: 35vh;
+      overflow-y: auto;
+    }
+
     .npc-dialogue-text {
-      min-height: 2.6em;
       margin: 0;
       line-height: 1.35;
     }
 
     .npc-dialogue-code {
-      margin: 0.5rem 0 0;
-      padding: 0.5rem 0.75rem;
-      border-radius: 0.5rem;
-      background: #020617;
-      color: #a5f3fc;
-      font-size: 0.85rem;
+      margin: var(--space-2) 0 0;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-control);
+      background: var(--bg-surface-alt);
+      font-family: var(--font-mono);
+      font-size: var(--fs-small);
       white-space: pre;
       overflow-x: auto;
     }
@@ -146,8 +211,19 @@ const TYPE_MS = 22;
     .npc-dialogue-options {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.75rem;
+      gap: var(--space-2);
+    }
+
+    @media (width >= 48rem) {
+      .npc-dialogue-content {
+        grid-template-columns: minmax(0, 1fr) minmax(12rem, auto);
+        align-items: start;
+      }
+
+      .npc-dialogue-options {
+        flex-direction: column;
+        align-items: stretch;
+      }
     }
   `,
 })
@@ -159,11 +235,24 @@ export class NpcDialogueComponent {
   /** Option picked by the student, or 'bye' when they close the box. */
   readonly choose = output<string>();
 
+  protected readonly titleId = `npc-dialogue-title-${nextDialogueId++}`;
+
+  private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  private readonly document = inject(DOCUMENT);
+
   private readonly revealed = signal(0);
   protected readonly typed = computed(() => this.revealed() >= this.frame().text.length);
   protected readonly shownText = computed(() => this.frame().text.slice(0, this.revealed()));
 
   constructor() {
+    // Take the focus on open and give it back on close (keyboard and screen reader users).
+    const active = this.document.activeElement;
+    const returnTo = active instanceof HTMLElement && active !== this.document.body ? active : null;
+    afterNextRender(() => this.box().nativeElement.focus());
+    inject(DestroyRef).onDestroy(() => {
+      if (returnTo?.isConnected) returnTo.focus();
+    });
+
     // Restart the typewriter on every new frame
     effect(onCleanup => {
       const length = this.frame().text.length;
@@ -178,5 +267,62 @@ export class NpcDialogueComponent {
 
   protected skipTyping(): void {
     this.revealed.set(this.frame().text.length);
+  }
+
+  /**
+   * Enter continues the talk: the first press shows the whole line, the next one picks "next",
+   * or the only option when there is just one (like "Chau"): there is nothing to decide. With two
+   * or more options and no "next" it does nothing, so a stray Enter never picks "go to the quiz".
+   * On a link or a button Enter belongs to that control (an option or the close button), except
+   * on the text itself, which is a button only to skip the typing. Held keys do not repeat, so
+   * one press never skips a line the student has not read.
+   */
+  protected onEnter(event: Event): void {
+    const e = event as KeyboardEvent;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    const onText = target?.classList.contains('npc-dialogue-body') ?? false;
+    const onControl = target?.tagName === 'A' || target?.tagName === 'BUTTON';
+    if (e.repeat || (onControl && !onText)) return;
+    if (!this.typed()) {
+      e.preventDefault();
+      this.skipTyping();
+      return;
+    }
+    const options = this.frame().options;
+    const id = options.some(option => option.id === NEXT_OPTION)
+      ? NEXT_OPTION
+      : options.length === 1
+        ? options[0].id
+        : null;
+    if (id) {
+      e.preventDefault();
+      this.pick(id);
+    }
+  }
+
+  /**
+   * With the options on screen, Tab from the box or the text goes straight to the first option
+   * instead of the close button; from there Tab, Shift+Tab and Enter work as usual (T-69.1).
+   * Nothing is focused on its own, so a stray Enter never picks "go to the quiz".
+   */
+  protected onTab(event: Event): void {
+    const e = event as KeyboardEvent;
+    if (e.shiftKey || !this.typed()) return;
+    const box = this.box().nativeElement;
+    const from = e.target instanceof HTMLElement ? e.target : null;
+    if (from !== box && !from?.classList.contains('npc-dialogue-body')) return;
+    const first = box.querySelector<HTMLElement>('.npc-dialogue-options button');
+    if (!first) return;
+    e.preventDefault();
+    first.focus();
+  }
+
+  /**
+   * Picks an option. The picked button disappears with the next line, so the focus goes back to
+   * the box first: otherwise it would fall out of the dialogue and Tab and Enter would stop working.
+   */
+  protected pick(id: string): void {
+    this.box().nativeElement.focus();
+    this.choose.emit(id);
   }
 }

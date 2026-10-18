@@ -42,7 +42,7 @@ describe('CohortProfessorHeaderComponent', () => {
 
   it('renders status badge and role badge', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Activa');
+    expect(compiled.textContent).toContain('Activo');
     expect(compiled.textContent).toContain('Profesor');
   });
 
@@ -120,5 +120,83 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled.textContent).toContain('300');
     expect(compiled.textContent).toContain('Nivel 2');
     expect(compiled.textContent).toContain('50/100 XP');
+  });
+
+  describe('invitation code actions', () => {
+    function compiled(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function buttonByAria(label: string): HTMLButtonElement | null {
+      return (
+        compiled().querySelector<HTMLButtonElement>(`[aria-label="${label}"] button`) ??
+        compiled().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+      );
+    }
+
+    function customizeButton(): HTMLButtonElement | null {
+      return buttonByAria('Personalizar código de invitación');
+    }
+
+    function regenerateButton(): HTMLButtonElement | null {
+      return buttonByAria('Regenerar código de invitación');
+    }
+
+    it('shows customize and regenerate to a professor who can write', () => {
+      expect(customizeButton()).not.toBeNull();
+      expect(regenerateButton()).not.toBeNull();
+      expect(compiled().textContent).toContain('Personalizar');
+    });
+
+    it('emits editCode when customize is clicked', () => {
+      let emitted = false;
+      component.editCode.subscribe(() => (emitted = true));
+
+      customizeButton()!.click();
+
+      expect(emitted).toBe(true);
+    });
+
+    it('emits regenerate when regenerate is clicked', () => {
+      let emitted = false;
+      component.regenerate.subscribe(() => (emitted = true));
+
+      regenerateButton()!.click();
+
+      expect(emitted).toBe(true);
+    });
+
+    it('hides both actions from a read-only professor', () => {
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.detectChanges();
+
+      expect(customizeButton()).toBeNull();
+      expect(regenerateButton()).toBeNull();
+      expect(compiled().querySelector('.invitation-code')?.textContent).toContain('ALGO-2026');
+    });
+
+    it('hides the whole invitation card from a student', () => {
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.componentRef.setInput('isStudent', true);
+      fixture.detectChanges();
+
+      expect(customizeButton()).toBeNull();
+      expect(compiled().querySelector('.invitation-code')).toBeNull();
+    });
+
+    it('disables customize while a regeneration is in flight', () => {
+      fixture.componentRef.setInput('regenerating', true);
+      fixture.detectChanges();
+
+      expect(customizeButton()!.disabled).toBe(true);
+    });
+
+    it('disables both actions while a custom code is being saved', () => {
+      fixture.componentRef.setInput('savingCode', true);
+      fixture.detectChanges();
+
+      expect(customizeButton()!.disabled).toBe(true);
+      expect(regenerateButton()!.disabled).toBe(true);
+    });
   });
 });

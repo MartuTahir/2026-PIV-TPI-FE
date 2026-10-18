@@ -17,7 +17,7 @@
         <strong>{{ 'profile.secondaryEmail.emptyTitle' | t }}.</strong>
         {{ 'profile.secondaryEmail.emptyDescription' | t }}
       </generic-text>
-      <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="openForm()">
+      <generic-button variant="primary" size="md" [disabled]="busy()" (click)="openForm()">
         {{ 'profile.secondaryEmail.add' | t }}
       </generic-button>
     } @else {
@@ -26,7 +26,7 @@
         <generic-text size="sm">{{ 'profile.secondaryEmail.fromGoogle' | t }}</generic-text>
       }
       @if (verified()) {
-        <generic-badge tone="green">{{ 'profile.secondaryEmail.verified' | t }}</generic-badge>
+        <generic-badge tone="success">{{ 'profile.secondaryEmail.verified' | t }}</generic-badge>
         <generic-text size="sm">{{ 'profile.secondaryEmail.verifiedHint' | t }}</generic-text>
       } @else {
         <generic-badge tone="gold">{{ 'profile.secondaryEmail.pending' | t }}</generic-badge>

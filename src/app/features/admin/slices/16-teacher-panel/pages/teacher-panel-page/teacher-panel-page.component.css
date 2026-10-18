@@ -22,6 +22,23 @@
   color: var(--tpi-text-secondary);
 }
 
+.course-heading {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.course-detail {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}
+
+/* A UUID has no spaces: it breaks anywhere instead of widening the page on a phone. */
+.course-id {
+  overflow-wrap: anywhere;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -40,7 +57,21 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
+
+  /* The menus have no label: they line up with the control of the search, not with its label. */
+  align-items: flex-end;
   gap: 0.5rem;
+}
+
+.search {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+}
+
+.search-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
 }
 
 .header-actions {

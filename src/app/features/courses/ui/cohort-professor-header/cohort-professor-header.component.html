@@ -1,0 +1,183 @@
+<header class="cohort-header" role="banner">
+  <div class="top-nav-bar">
+    <generic-button
+      variant="ghost"
+      size="sm"
+      [attr.aria-label]="'courses.header.backAria' | t"
+      (click)="onBack()"
+    >
+      <span class="back-button-content">
+        <span aria-hidden="true">←</span>
+        <span>{{ 'courses.layout.backToCourses' | t }}</span>
+      </span>
+    </generic-button>
+
+    <div class="top-actions-right">
+      @if (isGestor() && !isArchived()) {
+        <generic-button
+          variant="primary"
+          size="sm"
+          [attr.aria-label]="'courses.header.assignAria' | t"
+          (click)="assignProfessors.emit()"
+        >
+          {{ 'courses.header.assign' | t }}
+        </generic-button>
+      }
+
+      @if (canWrite() && !isArchived()) {
+        <generic-button
+          variant="gold"
+          size="sm"
+          [attr.aria-label]="'courses.header.vitrinaAria' | t"
+          (click)="manageVitrina.emit()"
+        >
+          {{ 'courses.header.vitrina' | t }}
+        </generic-button>
+      }
+    </div>
+  </div>
+
+  <div class="header-grid">
+    <div class="header-left-col">
+      <div class="titles-row">
+        @if (settings().color) {
+          <span class="color-mark" [style.background]="settings().color" aria-hidden="true"></span>
+        }
+        <h1 class="course-title">{{ displayName() }}</h1>
+        <div class="badges-row" role="group" [attr.aria-label]="'courses.header.badgesAria' | t">
+          <generic-badge
+            [tone]="statusInfo().tone"
+            appearance="solid"
+            size="sm"
+            [attr.aria-label]="'courses.header.statusAria' | t: { status: statusInfo().label | t }"
+          >
+            <span class="badge-content">
+              <generic-icon [name]="statusInfo().icon" [size]="14" />
+              <span>{{ statusInfo().label | t }}</span>
+            </span>
+          </generic-badge>
+
+          <generic-badge
+            [tone]="isStudent() ? 'primary' : canWrite() ? 'cyan' : 'neutral'"
+            appearance="outline"
+            size="sm"
+            [attr.aria-label]="
+              (isStudent() ? 'courses.header.roleAria' : 'courses.header.permissionAria')
+                | t: { role: roleLabel() | t }
+            "
+          >
+            <span class="badge-content">
+              <generic-icon name="user" [size]="14" />
+              <span>{{ roleLabel() | t }}</span>
+            </span>
+          </generic-badge>
+        </div>
+      </div>
+
+      @if (longDescription()) {
+        <p class="course-description">{{ longDescription() }}</p>
+      }
+
+      <div class="meta-chips-row" [attr.aria-label]="'courses.header.infoAria' | t">
+        <span class="meta-chip date-chip">
+          <generic-icon name="clock" [size]="14" />
+          <span>
+            {{
+              'courses.header.period' | t: { start: formattedStartDate(), end: formattedEndDate() }
+            }}
+          </span>
+        </span>
+        @if (settings().modality) {
+          <span class="meta-chip">
+            <generic-icon name="book" [size]="14" />
+            <span>{{ 'courses.header.modality' | t: { value: modalityLabel() } }}</span>
+          </span>
+        }
+        @if (settings().startTime && settings().endTime) {
+          <span class="meta-chip">
+            <generic-icon name="clock" [size]="14" />
+            <span>
+              {{
+                'courses.header.schedule'
+                  | t: { start: settings().startTime, end: settings().endTime }
+              }}
+            </span>
+          </span>
+        }
+        @if (settings().classroom) {
+          <span class="meta-chip">
+            <generic-icon name="folder" [size]="14" />
+            <span>{{ 'courses.header.classroom' | t: { value: settings().classroom } }}</span>
+          </span>
+        }
+        @for (tag of settings().tags; track tag) {
+          <span class="meta-chip tag-chip">#{{ tag }}</span>
+        }
+      </div>
+
+      @if (tutorsList().length > 0) {
+        <app-course-team-chips [members]="tutorsList()" size="md" />
+      }
+    </div>
+
+    <div class="header-right-col">
+      @if (isStudent()) {
+        <app-cohort-student-panel [stats]="studentStats()" [courseId]="cohort().id" />
+      }
+
+      @if (!isStudent() && cohort().invitationCode) {
+        <div class="invitation-card" [attr.aria-label]="'courses.header.invitationAria' | t">
+          <div class="invitation-label-row">
+            <generic-icon name="link" [size]="14" />
+            <span class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</span>
+          </div>
+          <div class="invitation-action-row">
+            <code
+              class="invitation-code"
+              [attr.aria-label]="
+                'courses.header.codeAria' | t: { code: cohort().invitationCode ?? '' }
+              "
+            >
+              {{ cohort().invitationCode }}
+            </code>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [attr.aria-label]="
+                'courses.header.copyAria' | t: { code: cohort().invitationCode ?? '' }
+              "
+              (click)="copyCode()"
+            >
+              {{ (copySuccess() ? 'courses.card.copied' : 'courses.card.copy') | t }}
+            </generic-button>
+            @if (canWrite()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [attr.aria-label]="'courses.header.customizeAria' | t"
+                [disabled]="regenerating() || savingCode()"
+                (click)="editCode.emit()"
+              >
+                {{ 'courses.header.customize' | t }}
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [attr.aria-label]="'courses.header.regenerateAria' | t"
+                [disabled]="regenerating() || savingCode()"
+                (click)="regenerate.emit()"
+              >
+                {{
+                  (regenerating() ? 'courses.header.regenerating' : 'courses.header.regenerate') | t
+                }}
+              </generic-button>
+            }
+          </div>
+          @if (regenerateError()) {
+            <p class="invitation-error" role="alert">{{ regenerateError() }}</p>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</header>

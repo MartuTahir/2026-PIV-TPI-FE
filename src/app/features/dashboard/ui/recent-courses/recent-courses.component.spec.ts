@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 import { RecentCoursesComponent } from './recent-courses.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('RecentCoursesComponent', () => {
   let fixture: ComponentFixture<RecentCoursesComponent>;
@@ -27,7 +28,10 @@ describe('RecentCoursesComponent', () => {
   }
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [RecentCoursesComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [RecentCoursesComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
     fixture = TestBed.createComponent(RecentCoursesComponent);
   });
 

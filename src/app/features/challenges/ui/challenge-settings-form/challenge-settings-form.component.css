@@ -5,7 +5,7 @@
 
 .settings {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .settings section[hidden] {
@@ -14,14 +14,14 @@
 
 .settings-section {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .settings-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
   align-items: start;
 }
 
@@ -31,7 +31,34 @@
 
 .settings-switches {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
+}
+
+.settings-effects {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-effects legend {
+  padding: 0;
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.settings-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.settings-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
 }
 
 @media (width <= 40rem) {
@@ -46,24 +73,20 @@
   user-select: none;
 }
 
-:host ::ng-deep .control-disabled,
-:host ::ng-deep .control-disabled * {
-  cursor: not-allowed;
+/* "Reset to standard" of a group, only shown while the group holds a customized value. */
+.settings-reset {
+  display: flex;
+  justify-content: flex-end;
 }
 
-:host ::ng-deep input:disabled,
-:host ::ng-deep textarea:disabled,
-:host ::ng-deep select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background-color: var(--tpi-surface-alt);
-  color: var(--tpi-text-secondary);
+/* The "?" sits on the label row, at the end of the field. */
+.field-with-help {
+  position: relative;
+  min-width: 0;
 }
 
-:host ::ng-deep .control-disabled input,
-:host ::ng-deep .control-disabled select,
-:host ::ng-deep .control-disabled textarea,
-:host ::ng-deep .control-disabled button {
-  cursor: not-allowed;
-  pointer-events: none;
+.field-help-slot {
+  position: absolute;
+  top: -0.125rem;
+  right: 0;
 }

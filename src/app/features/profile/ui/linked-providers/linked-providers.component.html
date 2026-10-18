@@ -24,7 +24,7 @@
             </generic-button>
           } @else {
             <generic-button
-              variant="cyan"
+              variant="primary"
               size="sm"
               [disabled]="busyProvider() !== null"
               (click)="link(provider.id)"
@@ -39,8 +39,8 @@
 </ng-template>
 
 @if (framed()) {
-  <generic-card tone="default" padding="md">
-    <generic-title [level]="3">Proveedores vinculados</generic-title>
+  <generic-card padding="md">
+    <h2 class="section-title">Proveedores vinculados</h2>
     <ng-container [ngTemplateOutlet]="providerList" />
   </generic-card>
 } @else {
@@ -51,7 +51,7 @@
   <p>¿Estás seguro de que querés desvincular {{ confirmLabel() }}?</p>
   <div footer class="confirm-actions">
     <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">Cancelar</generic-button>
-    <generic-button variant="magenta" size="sm" (click)="confirmUnlink()">
+    <generic-button variant="danger" size="sm" (click)="confirmUnlink()">
       Sí, desvincular
     </generic-button>
   </div>

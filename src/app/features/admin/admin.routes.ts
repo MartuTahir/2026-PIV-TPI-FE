@@ -79,7 +79,7 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmProvidersPageComponent,
           ),
       },
-      // 10-llm-models (ADMIN-only, as /backoffice/llm/models)
+      // 10-llm-models (ADMIN-only; models by function, llm-service /api/llm/model-assignments/**)
       {
         path: 'llm/models',
         canMatch: [permissionGuard('editGlobalConfig')],
@@ -120,13 +120,19 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component').then(
+            m => m.AiConsumptionSummaryComponent,
+          ),
         data: { sectionTitle: 'Resumen' },
       },
       {
         path: 'ai-consumption/providers',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component').then(
+            m => m.ConsumptionProvidersPageComponent,
+          ),
         data: { sectionTitle: 'Saldo por proveedor' },
       },
       {
@@ -150,13 +156,19 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/timeseries',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component').then(
+            m => m.AiConsumptionTimeseriesPageComponent,
+          ),
         data: { sectionTitle: 'Evolución del costo' },
       },
       {
         path: 'ai-consumption/users',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component').then(
+            m => m.AiConsumptionUsersPageComponent,
+          ),
         data: { sectionTitle: 'Usuarios y cursos' },
       },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)
@@ -215,6 +227,17 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AlertsPageComponent,
           ),
         data: { sectionTitle: 'Alertas' },
+      },
+      // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
+      // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
+      {
+        path: 'legal/terms',
+        canMatch: [permissionGuard('manageTerms')],
+        loadComponent: () =>
+          import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
+            m => m.LegalTermsPageComponent,
+          ),
+        data: { sectionTitle: 'Términos y condiciones' },
       },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {

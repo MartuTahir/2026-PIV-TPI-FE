@@ -45,21 +45,28 @@ All generic, reusable UI (buttons, inputs, badges, cards, modals, tables, tabs, 
 import { GenericButton, GenericCard, GenericModal } from '@2026-p4-fe/ui';
 ```
 
-Components available in `v0.5.0` (full API in `node_modules/@2026-p4-fe/ui/types/2026-p4-fe-ui.d.ts`):
+Components available in `v0.7.1` (full API in `node_modules/@2026-p4-fe/ui/types/2026-p4-fe-ui.d.ts`):
 
-| Area                   | Components                                                                                                                                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Actions                | `GenericButton`, `GenericIconButton`, `GenericImportButton`, `GenericDropdown`, `GenericSegmented`, `GenericViewToggle`, `GenericBackLink`                                                                                                |
-| Forms                  | `GenericInput`, `GenericTextarea`, `GenericSelect`, `GenericCombobox`, `GenericSearchField`, `GenericCheckbox`, `GenericRadioGroup`, `GenericSwitch`, `GenericOptionCards`, `GenericMultipleChoice`, `GenericSurvey`, `GenericStarRating` |
-| Layout & nav           | `GenericNavbar`, `GenericFooter`, `GenericBreadcrumb`, `GenericTabs`, `GenericStepper`, `GenericPagination`, `GenericDrawer`, `GenericDisclosure`, `GenericDashboard`, `GenericCard`, `GenericTypeCard`                                   |
-| Overlays & feedback    | `GenericModal`, `GenericCourseModal`, `GenericFileModal`, `GenericToast`, `GenericTooltip`, `GenericCallout`, `GenericStatusIcon`, `GenericSpinner`, `GenericSkeleton`, `GenericProgress`, `GenericEmptyState`                            |
-| Typography & media     | `GenericTitle`, `GenericSubtitle`, `GenericText`, `GenericIcon`, `GenericAvatar`, `GenericCodeBlock`, `GenericMathBlock`, `GenericChart`, `GenericChat`, `GenericStat`                                                                    |
-| Tables                 | `GenericTable`, `GenericTableCell`, `GenericCellName`                                                                                                                                                                                     |
-| Badges                 | `GenericBadge`, `GenericLevelBadge`, `GenericGradeBadge`, `GenericCourseStatusBadge`, `GenericCourseMetaBadges`, `GenericActivityKindBadge`, `GenericActivityStatusBadge`, `GenericBadgeShowcase`, `GenericInsigniaIcon`                  |
-| Gamification & economy | `GenericXpBar`, `GenericCoinCounter`, `GenericCoinDelta`, `GenericWallet`, `GenericStreakFlame`, `GenericCountdownTimer`, `GenericOfferCard`, `GenericItemIcon`, `GenericItemSlot`, `GenericItemTile`                                     |
-| Learning               | `GenericCourseOutline`, `GenericLessonHeader`, `GenericRubricPanel`                                                                                                                                                                       |
+| Area                   | Components                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Actions                | `GenericButton`, `GenericIconButton`, `GenericImportButton`, `GenericDropdown`, `GenericSegmented`, `GenericViewToggle`, `GenericBackLink`, `GenericButtonStyle` (directive)                                                                                 |
+| Forms                  | `GenericInput`, `GenericTextarea`, `GenericSelect`, `GenericCombobox`, `GenericSearchField`, `GenericCheckbox`, `GenericRadioGroup`, `GenericSwitch`, `GenericOptionCards`, `GenericMultipleChoice`, `GenericSurvey`, `GenericStarRating`, `GenericOtpInput` |
+| Layout & nav           | `GenericNavbar`, `GenericSidebar`, `GenericAccountMenu`, `GenericFooter`, `GenericBreadcrumb`, `GenericTabs`, `GenericStepper`, `GenericPagination`, `GenericDrawer`, `GenericDisclosure`, `GenericDashboard`, `GenericCard`, `GenericTypeCard`              |
+| Overlays & feedback    | `GenericModal`, `GenericCourseModal`, `GenericFileModal`, `GenericToast`, `GenericTooltip`, `GenericCallout`, `GenericStatusIcon`, `GenericSpinner`, `GenericSkeleton`, `GenericProgress`, `GenericEmptyState`                                               |
+| Typography & media     | `GenericTitle`, `GenericSubtitle`, `GenericText`, `GenericIcon`, `GenericAvatar`, `GenericCodeBlock`, `GenericMathBlock`, `GenericChart`, `GenericChat`, `GenericStat`                                                                                       |
+| Tables                 | `GenericTable`, `GenericTableCell`, `GenericCellName`                                                                                                                                                                                                        |
+| Badges                 | `GenericBadge`, `GenericLevelBadge`, `GenericGradeBadge`, `GenericCourseStatusBadge`, `GenericCourseMetaBadges`, `GenericActivityKindBadge`, `GenericActivityStatusBadge`, `GenericBadgeShowcase`, `GenericInsigniaIcon`                                     |
+| Gamification & economy | `GenericXpBar`, `GenericCoinCounter`, `GenericCoinDelta`, `GenericWallet`, `GenericStreakFlame`, `GenericCountdownTimer`, `GenericOfferCard`, `GenericItemIcon`, `GenericItemSlot`, `GenericItemTile`                                                        |
+| Learning               | `GenericCourseOutline`, `GenericLessonHeader`, `GenericRubricPanel`                                                                                                                                                                                          |
 
-The theme also ships the shell classes of the mock in `kit.css` (`tpi-rail-item`, `tpi-topbar`, `tpi-icon-btn`, `tpi-initials`, `tpi-btn`...). Use them only where no `Generic*` component covers the need (e.g. a router link styled as a button), and open an issue for the missing component.
+Notes on the less obvious entries:
+
+- **`GenericButtonStyle`** is a directive (`button[genericButton]`, `a[genericButton]`) that gives a native element the look of a `GenericButton` with the same `variant`, `size`, `iconOnly`, `block` and `destructive` inputs. Use it for navigation: `<a genericButton variant="secondary" routerLink="/my-courses">`. Never nest a `<generic-button>` inside an `<a>` (a link may not contain interactive content). It only styles: a disabled `<button>` uses the native `disabled`; a disabled `<a>` drops its `href`/`routerLink` and sets `aria-disabled="true"`.
+- **`GenericInput`** shows/hides passwords with `revealable` (plus `revealLabel`/`hideLabel` for the toggle's accessible name). Do not build a local eye toggle.
+- **`GenericOtpInput`** is the one-time code control (one box per digit, paste, arrow keys); do not compose several `GenericInput`s for it.
+- **`GenericSidebar`** (navigation rail that becomes a bottom bar on narrow screens) and **`GenericAccountMenu`** (account disclosure with Escape/outside-click dismissal and focus return) cover the app shell.
+
+The theme also ships the shell classes of the mock in `kit.css` (`tpi-rail-item`, `tpi-topbar`, `tpi-icon-btn`, `tpi-initials`, `tpi-btn`...). Use them only where no `Generic*` component covers the need, and open an issue for the missing component. Prefer `GenericSidebar`/`GenericAccountMenu` over `tpi-rail-item` in new shell work, and `genericButton` over hand-written `tpi-btn` classes.
 
 Rules:
 
@@ -102,6 +109,8 @@ Detailed rules live in `docs/skills/`. Load the ones that apply **before** touch
 | [`nielsen-heuristics`](../skills/nielsen-heuristics/SKILL.md)           | **Always** for UI work — the 10 heuristics with project rules and a PR checklist.                                             |
 | [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md) | Before adding a modal/drawer/confirmation, or a dense screen: avoid modals (page → drawer → inline), use `GenericDisclosure`. |
 | [`list-views`](../skills/list-views/SKILL.md)                           | Any collection screen: `GenericViewToggle` (cards ↔ list), centered `GenericPagination`, loading/empty/error states.          |
+| [`help-hint`](../skills/help-hint/SKILL.md)                             | Adding the (i) help that defines a concept on a screen: the skill suggests with sources, the person writes each definition.   |
+| [`ui-review`](../skills/ui-review/SKILL.md)                             | Audit a module or a pull request: kit components, tokens and design rules, one finding per line with what to use instead.     |
 
 Priority when rules conflict: `AGENTS.md` > accessibility > these skills > Impeccable suggestions.
 
@@ -116,4 +125,5 @@ Before opening (or marking ready) a PR that changes UI, verify and mention in th
 - [ ] Accessibility Definition of Done from [`accessibility`](../skills/accessibility/SKILL.md) §3 completed.
 - [ ] No new modal unless it fits the exceptions in [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md); dense content collapsed with `GenericDisclosure`.
 - [ ] List screens have the cards/list toggle and a centered `GenericPagination` ([`list-views`](../skills/list-views/SKILL.md)).
+- [ ] `npm run ui:review:pr` run; its suggestions fixed or justified with `ui-review: <reason>`.
 - [ ] `npm run lint:all` passes.

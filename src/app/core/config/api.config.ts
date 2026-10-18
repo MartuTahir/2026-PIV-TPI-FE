@@ -46,11 +46,29 @@ export const API = {
   alternateCode: `${API_BASE}/api/users/public/auth/2fa/alternate`,
   passwordResetSecondary: `${API_BASE}/api/users/public/auth/password/reset/secondary`,
   secondaryEmail: `${API_BASE}/api/users/me/secondary-email`,
+  // Authenticator app (TOTP): status, setup, confirm, disable, recovery codes.
+  totp: `${API_BASE}/api/users/me/totp`,
   // Google account: sign in (public) and link / confirm / unlink (signed in).
   googleLogin: `${API_BASE}/api/users/public/auth/google`,
   googleLink: `${API_BASE}/api/users/me/google-link`,
   resendActivation: `${API_BASE}/api/users/public/registration/resend-activation`,
   terms: `${API_BASE}/api/users/public/legal/terms`,
+  termsVersion: (versionCode: string) =>
+    `${API_BASE}/api/users/public/legal/terms/${encodeURIComponent(versionCode)}`,
+  termsHistory: `${API_BASE}/api/users/public/legal/terms/history`,
+  myTermsHistory: `${API_BASE}/api/users/me/terms/history`,
+  acceptTerms: `${API_BASE}/api/users/me/terms/accept`,
+  dismissTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-notice`,
+  revokeTerms: `${API_BASE}/api/users/me/terms/revoke`,
+  withdrawPreAcceptance: `${API_BASE}/api/users/me/terms/withdraw-pre-acceptance`,
+  adminTermsVersions: `${API_BASE}/api/users/admin/legal/terms-versions`,
+  adminTermsVersion: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}`,
+  adminTermsVersionSchedule: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/schedule`,
+  adminTermsVersionCancel: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
+  adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
@@ -67,7 +85,11 @@ export const API = {
   accessHistory: `${API_BASE}/api/users/me/access-history`,
   avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
   avatar: `${API_BASE}/api/users/me/avatar`,
+  bannerUploadUrl: `${API_BASE}/api/users/me/banner/upload-url`,
+  banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
+  publicProfileBanner: (id: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,

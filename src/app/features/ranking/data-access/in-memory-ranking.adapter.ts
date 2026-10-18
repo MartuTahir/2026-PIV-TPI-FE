@@ -28,7 +28,12 @@ export class InMemoryRankingAdapter extends RankingDataPort {
   // `RoadmapDataPort` (the same data that feeds the HUD and the map).
   private readonly roadmapPort = inject(RoadmapDataPort);
 
-  getRanking(_courseCohortId: string): Observable<RankingView> {
+  /** Lives of the fixture row of that student; null when the student is not in the cohort. */
+  getCurrentLives(_courseCohortId: string, studentId: string): Observable<number | null> {
+    return of(cohortMock().find(row => row.studentId === studentId)?.lives ?? null);
+  }
+
+  getRanking(_courseCohortId: string, _groupId?: string | null): Observable<RankingView> {
     return combineLatest({
       progress: this.roadmapPort.getProgress(CURRENT_STUDENT_ID, COURSE_SEED_ID),
       // HU-38: the level comes from the backend; if it is not available the fixture's one stays.
@@ -92,6 +97,7 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       cutoffs,
       list,
       totalEnrolled: total,
+      availableGroups: [],
     };
   }
 
@@ -104,6 +110,7 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       rows: cohort,
       cutoffs: this.cutoffs(cohort) && p90 && p10 ? { p90, p10 } : null,
       totalEnrolled: cohort.length,
+      availableGroups: [],
     };
   }
 

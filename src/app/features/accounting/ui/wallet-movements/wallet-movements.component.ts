@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -11,32 +12,56 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericIcon,
   GenericInput,
+  GenericItemIcon,
+  GenericPagination,
+  GenericSearchField,
   GenericSelect,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
 import {
+  CUSTOM_PERIOD,
   MOVEMENT_PERIODS,
   filterMovements,
   groupMovementsByDay,
+  isMovementPeriod,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
 import type {
+  CustomRangeProblem,
+  MovementDayGroup,
+  MovementPeriod,
+  MovementResource,
   MovementResourceFilter,
   WalletMovement,
 } from '../../data-access/accounting-movements';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives'] as const;
 
+/** Movements shown per page of the list until the student picks another size. */
+export const MOVEMENTS_PER_PAGE = 20;
+
+/** Page sizes the student can pick. */
+const PAGE_SIZES = [10, 20, 50];
+
+/** A day of the list with the net change of each resource in it. */
+interface DayView extends MovementDayGroup {
+  net: string;
+}
+
 /**
- * Wallet movements of one course: filters (resource, name, period), the totals
- * of the whole period and the filtered movements grouped by day. The resource and period
+ * Wallet movements of one course: filters (name, resource, period or a from/to range), the totals
+ * of the whole period and the filtered movements grouped by day, one numbered page at a time. Each
+ * movement opens a detail with its date, amount and operation id. The resource, period and range
  * are models so the page can drive them (shortcuts of the stats strip, fetch window).
  */
 @Component({
@@ -44,107 +69,18 @@ const RESOURCES = ['all', 'coins', 'lives'] as const;
   imports: [
     TPipe,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericIcon,
     GenericInput,
+    GenericItemIcon,
+    GenericPagination,
+    GenericSearchField,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
+    HelpHintComponent,
   ],
-  template: `
-    <section class="panel" aria-labelledby="wallet-movements-title">
-      <h2 id="wallet-movements-title" class="title">
-        {{ 'accounting.movements.title' | t }}
-      </h2>
-
-      <div class="filters">
-        <generic-select
-          [label]="'accounting.movements.resource' | t"
-          [options]="resourceOptions()"
-          [value]="resource()"
-          (valueChange)="onResourceChange($event)"
-        />
-        <generic-input
-          [label]="'accounting.movements.searchLabel' | t"
-          [placeholder]="'accounting.movements.searchPlaceholder' | t"
-          [value]="query()"
-          (valueChange)="query.set($event)"
-        />
-        <generic-select
-          [label]="'accounting.movements.period' | t"
-          [options]="periodOptions()"
-          [value]="period()"
-          (valueChange)="period.set($event)"
-        />
-      </div>
-
-      @if (!loading() && !error()) {
-        <p class="summary" aria-live="polite">
-          {{ 'accounting.movements.inPeriod' | t }}
-          <b class="up">+{{ format(totals().coinsGained) }}</b>
-          /
-          <b class="down">−{{ format(spentCoins()) }}</b>
-          {{ 'accounting.movements.coinsUnit' | t }} ·
-          <b [class]="totals().livesNet < 0 ? 'down' : 'up'">{{ signed(totals().livesNet) }}</b>
-          {{ livesUnit() }}
-        </p>
-        @if (truncatedAt(); as limit) {
-          <p class="notice" role="note">
-            {{ 'accounting.movements.truncated' | t: { count: limit } }}
-          </p>
-        }
-      }
-
-      <div class="body" aria-live="polite">
-        @if (loading()) {
-          <div class="state" aria-busy="true">
-            <generic-spinner [label]="'accounting.movements.loading' | t" />
-          </div>
-        } @else if (error()) {
-          <generic-empty-state
-            [title]="'accounting.movements.loadErrorTitle' | t"
-            [description]="'accounting.movements.loadErrorDescription' | t"
-          >
-            <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-              {{ 'accounting.errors.retry' | t }}
-            </generic-button>
-          </generic-empty-state>
-        } @else if (groups().length === 0) {
-          <generic-empty-state
-            [title]="'accounting.movements.emptyTitle' | t"
-            [description]="'accounting.movements.emptyDescription' | t"
-          />
-        } @else {
-          @for (group of groups(); track group.key) {
-            <h3 class="day">{{ group.label }}</h3>
-            <ul class="list">
-              @for (movement of group.movements; track movement.id) {
-                <li class="row">
-                  <span class="icon" aria-hidden="true">
-                    <generic-icon
-                      [name]="movement.resource === 'lives' ? 'heart' : 'coin'"
-                      [size]="20"
-                    />
-                  </span>
-                  <div class="main">
-                    <p class="name">{{ movement.title }}</p>
-                    <p class="meta">{{ time(movement) }} · {{ movement.kindLabel }}</p>
-                  </div>
-                  <p
-                    class="amount"
-                    [class.down]="movement.amount < 0"
-                    [class.up]="movement.amount > 0"
-                  >
-                    {{ signed(movement.amount) }}
-                    {{ unit(movement) }}
-                  </p>
-                </li>
-              }
-            </ul>
-          }
-        }
-      </div>
-    </section>
-  `,
+  templateUrl: './wallet-movements.component.html',
   styleUrl: './wallet-movements.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -157,32 +93,89 @@ export class WalletMovementsComponent {
   readonly truncatedAt = input<number | null>(null);
 
   readonly resource = model<MovementResourceFilter>('all');
-  /** Months back, one of `MOVEMENT_PERIODS`. */
-  readonly period = model('3');
+  /** Why the custom range is not asked for yet, worked out by the page that asks for it. */
+  readonly rangeProblem = input<CustomRangeProblem | undefined>(undefined);
+
+  /** Months back, one of `MOVEMENT_PERIODS`, or `custom` for the from/to range. */
+  readonly period = model<MovementPeriod>('3');
+  /** First day of the custom range (`yyyy-mm-dd`), included. */
+  readonly rangeFrom = model('');
+  /** Last day of the custom range (`yyyy-mm-dd`), included. */
+  readonly rangeTo = model('');
 
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();
 
+  /** Definition of the movements, in the help button beside the title. */
+  protected readonly help = ACCOUNTING_HELP_TOPICS;
+
   private readonly i18n = inject(I18nPort);
 
   protected readonly query = signal('');
+  protected readonly pageSize = signal(MOVEMENTS_PER_PAGE);
+  protected readonly pageSizes = PAGE_SIZES;
   protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
     RESOURCES.map(value => ({
       value,
       label: this.text(`accounting.movements.resources.${value}`),
     })),
   );
-  protected readonly periodOptions = computed<GenericSelectOption[]>(() =>
-    MOVEMENT_PERIODS.map(({ value, labelKey }) => ({ value, label: this.text(labelKey) })),
+  protected readonly periodOptions = computed<GenericSelectOption[]>(() => [
+    ...MOVEMENT_PERIODS.map(({ value, labelKey }) => ({ value, label: this.text(labelKey) })),
+    { value: CUSTOM_PERIOD, label: this.text('accounting.movements.periods.custom') },
+  ]);
+  protected readonly isCustom = computed(() => this.period() === CUSTOM_PERIOD);
+  /** True while the resource or the name narrows the list, so it can offer to clear them. */
+  protected readonly isFiltered = computed(
+    () => this.resource() !== 'all' || this.query().trim() !== '',
   );
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
   private readonly clock = computed(
     () => new Intl.DateTimeFormat(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' }),
   );
+  private readonly fullDate = computed(
+    () =>
+      new Intl.DateTimeFormat(this.i18n.locale(), {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  );
 
-  private readonly filtered = computed(() =>
+  protected readonly filtered = computed(() =>
     filterMovements(this.movements(), this.resource(), this.query()),
   );
+  protected readonly countLabel = computed(() => {
+    const count = this.filtered().length;
+    this.i18n.lang();
+    return count === 1
+      ? this.i18n.t('accounting.movements.countOne')
+      : this.i18n.t('accounting.movements.countOther', { count: this.format(count) });
+  });
+  /**
+   * What the list shows: the filters and the ids of the filtered movements. A string, so a new
+   * array with the same movements (a reload that brings the same ones) does not count as a change.
+   */
+  private readonly listKey = computed(() =>
+    [this.resource(), this.query(), ...this.filtered().map(movement => movement.id)].join('\n'),
+  );
+  /** Zero-based page of the list; back to the first one when a filter or the movements change. */
+  protected readonly page = linkedSignal<string, number>({
+    source: this.listKey,
+    computation: () => 0,
+  });
+  /** Movement whose detail is open; closed when the list changes. */
+  protected readonly openId = linkedSignal<string, string | null>({
+    source: this.listKey,
+    computation: () => null,
+  });
+  private readonly pageMovements = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
+  });
   /** The whole period, whatever the filters: the label says "En este período". */
   protected readonly totals = computed(() => summarizeMovements(this.movements()));
   protected readonly spentCoins = computed(() => Math.abs(this.totals().coinsSpent));
@@ -191,18 +184,33 @@ export class WalletMovementsComponent {
       `accounting.movements.units.${Math.abs(this.totals().livesNet) === 1 ? 'lifeOne' : 'lifeOther'}`,
     ),
   );
-  protected readonly groups = computed(() =>
-    groupMovementsByDay(this.filtered(), {
+  protected readonly groups = computed<DayView[]>(() =>
+    groupMovementsByDay(this.pageMovements(), {
       locale: this.i18n.locale(),
       today: this.text('accounting.movements.today'),
       yesterday: this.text('accounting.movements.yesterday'),
-    }),
+    }).map(group => ({ ...group, net: this.dayNet(group.movements) })),
   );
 
   protected onResourceChange(value: string): void {
     if (value === 'all' || value === 'coins' || value === 'lives') {
       this.resource.set(value);
     }
+  }
+
+  protected onPeriodChange(value: string): void {
+    if (isMovementPeriod(value)) {
+      this.period.set(value);
+    }
+  }
+
+  protected clearFilters(): void {
+    this.resource.set('all');
+    this.query.set('');
+  }
+
+  protected toggle(movement: WalletMovement): void {
+    this.openId.set(this.openId() === movement.id ? null : movement.id);
   }
 
   protected format(value: number): string {
@@ -220,12 +228,37 @@ export class WalletMovementsComponent {
     return this.clock().format(movement.occurredAt);
   }
 
+  protected when(movement: WalletMovement): string {
+    const text = this.fullDate().format(movement.occurredAt);
+    // ui-review: capitalizes the formatted date (weekday first), these are not initials.
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
   protected unit(movement: WalletMovement): string {
-    const one = Math.abs(movement.amount) === 1;
-    if (movement.resource === 'lives') {
+    return this.unitOf(movement.resource, movement.amount);
+  }
+
+  private unitOf(resource: MovementResource, amount: number): string {
+    const one = Math.abs(amount) === 1;
+    if (resource === 'lives') {
       return this.text(`accounting.movements.units.${one ? 'lifeOne' : 'lifeOther'}`);
     }
     return this.text(`accounting.movements.units.${one ? 'coinOne' : 'coinOther'}`);
+  }
+
+  /** Net change of each resource in a day, e.g. `+40 monedas · −1 vida`. */
+  private dayNet(movements: readonly WalletMovement[]): string {
+    const resources: MovementResource[] = ['coins', 'lives'];
+    return resources
+      .map(resource => ({
+        resource,
+        total: movements
+          .filter(movement => movement.resource === resource)
+          .reduce((sum, movement) => sum + movement.amount, 0),
+      }))
+      .filter(({ total }) => total !== 0)
+      .map(({ resource, total }) => `${this.signed(total)} ${this.unitOf(resource, total)}`)
+      .join(' · ');
   }
 
   /** Translation that follows the active language. */

@@ -1,36 +1,57 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router, RouterLink } from '@angular/router';
+import { provideRouter, RouterLink } from '@angular/router';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TeacherHomePageComponent } from './teacher-home-page.component';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
-import { CohortFacade } from '../../../courses/data-access/cohort.facade';
-import type { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import type {
+  CohortStatus,
+  MyCohortSummary,
+} from '../../../courses/data-access/course-cohort.models';
+
+const DRAFT_COHORT_ID = 'draft-1';
+const ARCHIVED_COHORT_ID = 'archived-1';
 
 /**
- * The real CohortFacade fetches cohorts over HTTP; these tests have no backend. This
- * double mirrors store.courses() as if Cursos and Roadmap's mock shared the same
- * courses, which is enough to exercise the merge in TeacherHomePageComponent.courses().
+ * The real CoursesService fetches cohorts over HTTP; these tests have no backend. This double
+ * answers with the cohorts assigned to the teacher, filtered by status like `/course/course-cohorts/me`,
+ * which is enough to exercise the merge and the roadmap overview in TeacherHomePageComponent.
  */
-function fakeCohortFacade(store: RoadmapStore): Pick<CohortFacade, 'cohorts'> {
+function fakeCoursesService(cohorts: MyCohortSummary[]): Pick<CoursesService, 'getMyCohorts'> {
   return {
-    cohorts: computed<CourseCohortItem[]>(() =>
-      store.courses().map(course => ({
-        id: course.courseCohortId,
-        courseBaseName: course.name,
-        status: 'ACTIVE',
-        startDate: '',
-        endDate: '',
-        professorRole: 'PROFESSOR',
-      })),
-    ),
+    getMyCohorts: (status?: CohortStatus) =>
+      of(status ? cohorts.filter(cohort => cohort.status === status) : cohorts),
   };
 }
+
+const TEACHER_COHORTS: MyCohortSummary[] = [
+  {
+    id: COURSE_SEED_ID,
+    courseBaseName: 'Programación 1',
+    status: 'ACTIVE',
+    startDate: '',
+    endDate: '',
+  },
+  {
+    id: DRAFT_COHORT_ID,
+    courseBaseName: 'Borrador de Álgebra',
+    status: 'DRAFT',
+    startDate: '',
+    endDate: '',
+  },
+  {
+    id: ARCHIVED_COHORT_ID,
+    courseBaseName: 'Física (archivada)',
+    status: 'ARCHIVED',
+    startDate: '',
+    endDate: '',
+  },
+];
 
 describe('TeacherHomePageComponent (courses in nodes)', () => {
   beforeEach(() => {
@@ -41,17 +62,21 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     localStorage.clear();
   });
 
-  async function create(): Promise<ComponentFixture<TeacherHomePageComponent>> {
+  async function create(
+    cohorts: MyCohortSummary[] = TEACHER_COHORTS,
+  ): Promise<ComponentFixture<TeacherHomePageComponent>> {
     await TestBed.configureTestingModule({
       imports: [TeacherHomePageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([{ path: '**', children: [] }]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: CohortFacade, useFactory: fakeCohortFacade, deps: [RoadmapStore] },
+        { provide: CoursesService, useValue: fakeCoursesService(cohorts) },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeacherHomePageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   }
@@ -66,50 +91,57 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
       .map(el => el.injector.get(RouterLink).urlTree?.toString());
   }
 
-  it('lists the courses with the real number of units and nodes', async () => {
+  it('lists active, draft and archived cohorts with the real roadmap size', async () => {
     const fixture = await create();
-    const seed = fixture.componentInstance.store.courses()[0];
+    const courses = fixture.componentInstance.courses();
+    const active = courses.find(course => course.courseCohortId === COURSE_SEED_ID);
+    const draft = courses.find(course => course.courseCohortId === DRAFT_COHORT_ID);
+    const archived = courses.find(course => course.courseCohortId === ARCHIVED_COHORT_ID);
 
-    expect(seed.courseCohortId).toBe(COURSE_SEED_ID);
-    expect(seed.sections).toBeGreaterThan(0);
-    expect(text(fixture)).toContain(seed.name);
-    expect(text(fixture)).toContain(`${seed.sections} unidades`);
+    expect(active?.status).toBe('ACTIVE');
+    expect(active?.sections).toBeGreaterThan(0);
+    expect(draft?.status).toBe('DRAFT');
+    expect(draft?.sections).toBe(0);
+    expect(archived?.status).toBe('ARCHIVED');
+
+    expect(text(fixture)).toContain('Programación 1');
+    expect(text(fixture)).toContain(`${active?.sections} unidades`);
+    expect(text(fixture)).toContain('Borrador');
+    expect(text(fixture)).toContain('Archivado');
   });
 
-  it('links the editor and the map with the courseCohortId', async () => {
+  it('links the course map and the badges for the editable courses (nodes are edited in Courses)', async () => {
     const fixture = await create();
+    const courseLinks = links(fixture);
 
-    expect(links(fixture)).toContain(`/roadmap/teacher/build/${COURSE_SEED_ID}`);
-    expect(links(fixture)).toContain(`/roadmap/teacher/map/${COURSE_SEED_ID}`);
-    expect(links(fixture)).toContain(`/roadmap/badges/${COURSE_SEED_ID}`);
+    expect(courseLinks).toContain(`/roadmap/teacher/course/${COURSE_SEED_ID}`);
+    expect(courseLinks).toContain(`/roadmap/badges/${COURSE_SEED_ID}`);
+    expect(courseLinks).toContain(`/roadmap/teacher/course/${DRAFT_COHORT_ID}`);
+    expect(courseLinks.some(link => link?.includes('/teacher/map/'))).toBe(false);
+    expect(courseLinks.some(link => link?.includes('/teacher/build/'))).toBe(false);
   });
 
-  it('creates a course and opens its editor', async () => {
+  it('links the progress by group of the editable courses (HU-45)', async () => {
     const fixture = await create();
-    const router = TestBed.inject(Router);
+    const courseLinks = links(fixture);
 
-    fixture.componentInstance.create('Álgebra');
-    fixture.componentInstance.create('   ');
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const created = fixture.componentInstance.store.courses().find(c => c.name === 'Álgebra');
-    expect(created).toBeTruthy();
-    expect(fixture.componentInstance.store.courses().filter(c => !c.name.trim())).toEqual([]);
-    expect(router.url).toBe(`/roadmap/teacher/build/${created?.courseCohortId}`);
-    expect(text(fixture)).toContain('Álgebra');
+    expect(courseLinks).toContain(`/roadmap/teacher/progress/${COURSE_SEED_ID}`);
+    expect(courseLinks).not.toContain(`/roadmap/teacher/progress/${ARCHIVED_COHORT_ID}`);
+    expect(text(fixture)).toContain('Avance por comisión');
   });
 
-  it('removes a course from the list', async () => {
+  it('lists the archived cohort read-only', async () => {
     const fixture = await create();
-    const store = fixture.componentInstance.store;
-    store.createCourse('Álgebra');
-    const created = store.courses().find(c => c.name === 'Álgebra')!;
+    const courseLinks = links(fixture);
 
-    store.removeCourse(created.courseCohortId);
-    fixture.detectChanges();
+    expect(courseLinks).not.toContain(`/roadmap/teacher/course/${ARCHIVED_COHORT_ID}`);
+    expect(text(fixture)).toContain('Física (archivada)');
+  });
 
-    expect(store.courses().some(c => c.courseCohortId === created.courseCohortId)).toBe(false);
-    expect(text(fixture)).not.toContain('Álgebra');
+  it('shows the empty state when the teacher has no courses', async () => {
+    const fixture = await create([]);
+
+    expect(fixture.componentInstance.courses()).toEqual([]);
+    expect(text(fixture)).toContain('Aún no tenés asignaturas');
   });
 });

@@ -21,9 +21,11 @@ function translated<T extends { label: string }>(badge: T): T {
   return { ...badge, label: t(badge.label) };
 }
 
-const statusBadge = (status: string | null | undefined) =>
-  translated(getParticipantStatusBadge(status));
-const roleBadge = (role: CohortParticipantRole) => translated(getParticipantRoleBadge(role));
+const statusBadge = (
+  status: string | null | undefined,
+): ReturnType<typeof getParticipantStatusBadge> => translated(getParticipantStatusBadge(status));
+const roleBadge = (role: CohortParticipantRole): ReturnType<typeof getParticipantRoleBadge> =>
+  translated(getParticipantRoleBadge(role));
 
 describe('Cohort Participant Models & Helpers', () => {
   describe('formatRelativeTime', () => {
@@ -126,7 +128,7 @@ describe('Cohort Participant Models & Helpers', () => {
         tone: 'cyan',
         label: 'Profesor (Lectura)',
       });
-      expect(roleBadge('GESTOR')).toEqual({ tone: 'magenta', label: 'Gestor' });
+      expect(roleBadge('GESTOR')).toEqual({ tone: 'cyan', label: 'Gestor' });
       expect(roleBadge('STUDENT')).toEqual({ tone: 'neutral', label: 'Estudiante' });
     });
   });

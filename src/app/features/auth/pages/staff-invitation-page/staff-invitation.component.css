@@ -1,13 +1,13 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
 }
 
 .step {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
   animation: step-in 0.28s var(--ease-out) both;
 }
 
@@ -24,27 +24,6 @@
   font-size: var(--fs-ui);
 }
 
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--accent-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.22em;
-  cursor: pointer;
-}
-
-.link:hover {
-  text-decoration-thickness: 2px;
-}
-
-.link:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
 .foot {
   text-align: center;
   font-size: var(--fs-small);
@@ -55,4 +34,13 @@
   .step {
     animation: none;
   }
+}
+
+.link {
+  font-size: var(--fs-small);
+}
+
+.link:disabled {
+  cursor: default;
+  opacity: 0.6;
 }

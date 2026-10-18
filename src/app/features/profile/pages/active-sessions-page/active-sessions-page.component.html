@@ -2,7 +2,7 @@
   <header class="page-header">
     <div>
       <generic-back-link
-        href="/profile"
+        [href]="profileReturnUrl"
         [label]="'profile.sessions.back' | t"
         (click)="navigateBack($event)"
       />
@@ -43,53 +43,68 @@
       [description]="'profile.sessions.emptyDescription' | t"
     />
   } @else {
-    <ul class="sessions-list" [attr.aria-label]="'profile.sessions.listLabel' | t">
-      @for (session of sessions(); track session.id) {
-        <li>
-          <generic-card padding="md" class="session-card">
-            <div class="session-heading">
-              <div>
-                <h2>{{ sessionLabel(session) }}</h2>
-                @if (session.current) {
-                  <generic-badge tone="success">{{ 'profile.sessions.current' | t }}</generic-badge>
-                }
-              </div>
-              @if (!session.current) {
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  [disabled]="closing()"
-                  (click)="requestClose(session)"
-                >
-                  {{ 'profile.sessions.close' | t }} {{ sessionLabel(session) }}
-                </generic-button>
-              }
+    @if (currentSession(); as current) {
+      <generic-card padding="md">
+        <div class="current-card">
+          <div class="current-head">
+            <h2>{{ sessionLabel(current) }}</h2>
+            <generic-badge tone="success">{{ 'profile.sessions.current' | t }}</generic-badge>
+          </div>
+          <dl class="current-facts">
+            <div>
+              <dt>{{ 'profile.sessions.location' | t }}</dt>
+              <dd>{{ locationLabel(current) }}</dd>
             </div>
+            <div>
+              <dt>{{ 'profile.sessions.startedAt' | t }}</dt>
+              <dd>{{ formatDateTime(current.startedAt) }}</dd>
+            </div>
+          </dl>
+          <p class="current-hint">{{ 'profile.sessions.currentHint' | t }}</p>
+        </div>
+      </generic-card>
+    }
 
-            <dl class="session-details">
-              <div>
-                <dt>{{ 'profile.sessions.location' | t }}</dt>
-                <dd>{{ locationLabel(session) }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'profile.sessions.startedAt' | t }}</dt>
-                <dd>{{ formatDateTime(session.startedAt) }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'profile.sessions.lastUsedAt' | t }}</dt>
-                <dd>{{ formatDateTime(session.lastUsedAt) }}</dd>
-              </div>
-            </dl>
+    <section class="others" aria-labelledby="other-sessions-title">
+      <div class="others-head">
+        <h2 id="other-sessions-title">{{ 'profile.sessions.othersTitle' | t }}</h2>
+        <generic-badge tone="secondary" size="sm">
+          <span class="tpi-num">{{ otherSessions().length }}</span>
+        </generic-badge>
+      </div>
 
-            @if (session.current) {
-              <p class="current-hint">
-                {{ 'profile.sessions.currentHint' | t }}
-              </p>
-            }
-          </generic-card>
-        </li>
+      @if (otherSessions().length === 0) {
+        <p class="current-hint">{{ 'profile.sessions.othersEmpty' | t }}</p>
+      } @else {
+        <generic-table
+          [caption]="'profile.sessions.listLabel' | t"
+          [columns]="columns()"
+          [rows]="rows()"
+          [pageSize]="pageSize"
+          rowKey="id"
+        >
+          <ng-template genericTableCell="lastUsed" let-row>
+            <time [attr.datetime]="row.lastUsed" [title]="row.lastUsedExact">
+              {{ row.lastUsedRelative }}
+            </time>
+          </ng-template>
+          <ng-template genericTableCell="startedAt" let-row>
+            <time [attr.datetime]="row.startedAt">{{ row.startedAtExact }}</time>
+          </ng-template>
+          <ng-template genericTableCell="action" let-row>
+            <generic-button
+              variant="danger"
+              size="sm"
+              [disabled]="closing()"
+              (click)="requestCloseById(row.id)"
+            >
+              {{ 'profile.sessions.close' | t }}
+              <span class="visually-hidden">{{ row.device }}</span>
+            </generic-button>
+          </ng-template>
+        </generic-table>
       }
-    </ul>
+    </section>
   }
 
   <generic-modal

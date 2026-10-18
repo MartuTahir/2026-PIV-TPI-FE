@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
-import { GenericButton, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
+import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 type Tab = 'student' | 'professor' | 'gestor';
@@ -27,8 +27,10 @@ const PASSWORD_VALIDATORS = [
     AuthShell,
     GenericButton,
     GenericInput,
-    GenericCheckbox,
+    GenericTabs,
     PasswordStrength,
+    TermsAcceptanceComponent,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './register-page.component.html',
@@ -38,15 +40,18 @@ export class RegisterPageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
+  protected readonly roleTabItems: (GenericTabItem & { id: Tab })[] = [
+    { id: 'student', label: 'Estudiante' },
+    { id: 'professor', label: 'Profesor' },
+    { id: 'gestor', label: 'Gestor' },
+  ];
   protected readonly tab = signal<Tab>('student');
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly showTerms = signal(false);
-
-  protected readonly terms = toSignal(this.authService.terms().pipe(catchError(() => of(null))), {
-    initialValue: null,
-  });
+  /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
+  protected readonly termsVersion = signal<string | null>(null);
 
   protected readonly studentForm = this.fb.nonNullable.group({
     firstNames: ['', Validators.required],
@@ -74,17 +79,20 @@ export class RegisterPageComponent {
     acceptTerms: [false, Validators.requiredTrue],
   });
 
+  onTabChange(item: GenericTabItem): void {
+    const tab = this.roleTabItems.find(candidate => candidate.id === item.id);
+    if (tab) this.setTab(tab.id);
+  }
+
   setTab(tab: Tab): void {
     this.tab.set(tab);
     this.errorMessage.set(null);
   }
 
   submit(): void {
-    const termsVersion = this.terms()?.version;
+    const termsVersion = this.termsVersion();
     if (!termsVersion) {
-      this.errorMessage.set(
-        'No pudimos cargar los términos y condiciones vigentes. Recargá la página.',
-      );
+      this.errorMessage.set(this.i18n.t('auth.register.currentTermsLoadFailed'));
       return;
     }
 

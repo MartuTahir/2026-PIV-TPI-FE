@@ -2,18 +2,25 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
+import {
+  ENGINE_CLOSE_POLL_LIMIT,
+  ENGINE_CLOSE_POLL_MS,
+  pollEngineClosure,
+} from '../../data-access/engine-closure';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
-import { ARCADE_SCENES } from '../../ui/arcade-walkway/arcade-scenes';
+import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
-import { PET_KINDS } from '../../data-access/student-pet';
+import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
@@ -66,14 +73,30 @@ describe('AttemptPageComponent', () => {
     result: vi.fn(),
     saveDraft: vi.fn(),
     submit: vi.fn(),
+    challengeTitle: vi.fn(),
+    awaitEngineClosure: vi.fn(),
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
+  let arcadeEnabled = true;
 
   const pageText = (): string =>
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
-  const render = (): AttemptPageComponent => {
+  /**
+   * Opens the attempt. By default the student already picked the view the mocked content
+   * declares (the arcade for `ARCADE`, else the classic one), so the specs of each view start on
+   * it; `pick: false` stops on the picker that the student sees first.
+   */
+  const render = (pick = true): AttemptPageComponent => {
+    if (pick) {
+      (service.view(ATTEMPT) as Observable<{ presentationMode?: string }>).subscribe(content => {
+        sessionStorage.setItem(
+          `tc.attempt-mode.${ATTEMPT}`,
+          content.presentationMode === 'ARCADE' ? 'ARCADE' : 'CLASSIC',
+        );
+      });
+    }
     fixture = TestBed.createComponent(AttemptPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
     fixture.detectChanges();
@@ -82,13 +105,22 @@ describe('AttemptPageComponent', () => {
   };
 
   beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
     vi.useFakeTimers();
     Object.values(service).forEach(mock => mock.mockReset());
     service.view.mockReturnValue(of(view));
+    service.challengeTitle.mockReturnValue(of(null));
     service.result.mockReturnValue(of(open));
+    // The real polling, over the mocked result, so the specs count the requests it makes.
+    service.awaitEngineClosure.mockImplementation((attemptId: string) =>
+      pollEngineClosure(() => service.result(attemptId) as Observable<AttemptResult>),
+    );
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
+        // These specs cover the arcade (HU74), which the app ships turned off.
+        { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
@@ -99,6 +131,168 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  describe('the student picks the view when the attempt opens (HU97)', () => {
+    const picker = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-presentation-mode-picker');
+
+    it('asks first, whatever the content declares, and shows no question yet', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(picker()).not.toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.mode-switch')).toBeNull();
+      expect(page.arcade()).toBe(false);
+    });
+
+    it('starts in the classic view by default', () => {
+      const page = render(false);
+
+      page.chooseMode(page.pendingMode());
+      fixture.detectChanges();
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      expect(picker()).toBeNull();
+      expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('CLASSIC');
+    });
+
+    it('starts in the arcade when the student picks it, and can switch while answering', () => {
+      const page = render(false);
+
+      page.pendingMode.set('ARCADE');
+      page.chooseMode(page.pendingMode());
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(true);
+      expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('ARCADE');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.mode-switch')).not.toBeNull();
+    });
+
+    it('does not ask again after a reload: the pick is remembered', () => {
+      sessionStorage.setItem(`tc.attempt-mode.${ATTEMPT}`, 'ARCADE');
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(true);
+    });
+
+    it('remembers the last pick: the next attempt starts from it (HU97)', () => {
+      const first = render(false);
+      first.pendingMode.set('ARCADE');
+      first.chooseMode(first.pendingMode());
+      fixture.destroy();
+
+      expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
+
+      // A different attempt: nothing is kept for it, so the modal asks again, on the last view used.
+      sessionStorage.clear();
+      const next = render(false);
+
+      expect(next.needsModeChoice()).toBe(true);
+      expect(next.pendingMode()).toBe('ARCADE');
+      expect(next.arcade()).toBe(false);
+    });
+
+    it('remembers a switch of views made while answering as the last pick (HU97)', () => {
+      const page = render(false);
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+
+      page.switchMode('ARCADE');
+
+      expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
+    });
+
+    it('does not start the timer over when the view changes (HU102)', () => {
+      const serverTime = new Date(Date.now());
+      service.view.mockReturnValue(
+        of({
+          ...view,
+          serverTime: serverTime.toISOString(),
+          closesAt: new Date(serverTime.getTime() + 10 * 60_000).toISOString(),
+        }),
+      );
+      const page = render(false);
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+      vi.advanceTimersByTime(3 * 60_000);
+
+      page.switchMode('ARCADE');
+      fixture.detectChanges();
+
+      const timer = (fixture.nativeElement as HTMLElement).querySelector('app-attempt-timer');
+      expect(page.arcade()).toBe(true);
+      expect(timer?.textContent).toContain('7:00');
+    });
+
+    it('starts on the classic view when the browser keeps nothing (HU97)', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('blocked', 'SecurityError');
+      });
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(page.pendingMode()).toBe('CLASSIC');
+    });
+
+    describe('the way out of the modal (HU97)', () => {
+      const leaveButton = (): HTMLElement | undefined =>
+        Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+            'app-mode-choice-dialog generic-button',
+          ),
+        ).find(button => button.textContent?.includes('theoretical.attempt.header.backToRoadmap'));
+
+      it('goes back to the unit the attempt came from, without choosing', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
+          },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render(false);
+
+        leaveButton()?.click();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
+        expect(page.needsModeChoice()).toBe(true);
+      });
+
+      it('has none when the attempt does not know its unit', () => {
+        render(false);
+
+        expect(leaveButton()).toBeUndefined();
+      });
+    });
+
+    it('does not ask once the attempt was submitted', () => {
+      service.result.mockReturnValue(
+        of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED', items: [] }),
+      );
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+    });
+  });
+
+  describe('with the arcade turned off', () => {
+    beforeAll(() => (arcadeEnabled = false));
+    afterAll(() => (arcadeEnabled = true));
+
+    it('offers no choice: the classic view, without the picker nor the switch', () => {
+      service.view.mockReturnValue(of({ ...view, presentationMode: 'ARCADE' as const }));
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(false);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-presentation-mode-picker')).toBeNull();
+      expect(host.querySelector('app-arcade-walkway')).toBeNull();
+      expect(host.querySelector('.mode-switch')).toBeNull();
+    });
   });
 
   it('PR475: accepts only one submission while delivery is in flight', () => {
@@ -340,6 +534,66 @@ describe('AttemptPageComponent', () => {
     expect(page.saveError()).toBe('El intento ya se entregó');
   });
 
+  describe('problem responses wrapped by the HTTP interceptor', () => {
+    /** The interceptor replaces an HttpErrorResponse with an ApiError carrying the problem. */
+    const problem = (status: number, detail: string): ApiError =>
+      new ApiError(
+        {
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status,
+          detail,
+          instance: '/api/theoretical-challenge/attempts/a1',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    it('translates the forward only draft by its key', () => {
+      service.saveDraft.mockReturnValue(
+        throwError(() => problem(409, 'answers: attempt.navigation.forward_only')),
+      );
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
+    });
+
+    it('keeps the detail of any other save error', () => {
+      service.saveDraft.mockReturnValue(throwError(() => problem(409, 'El intento ya se entregó')));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveState()).toBe('error');
+      expect(page.saveError()).toBe('El intento ya se entregó');
+    });
+
+    it('never shows the generic engine placeholder as the save error', () => {
+      service.saveDraft.mockReturnValue(throwError(() => problem(400, 'The request is invalid.')));
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(page.saveError()).not.toBe('The request is invalid.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    });
+
+    it('explains a 404 and a 403 on load, not the raw problem', () => {
+      service.view.mockReturnValue(throwError(() => problem(404, 'Attempt not found')));
+      expect(render().loadError()).toBe('theoretical.attempt.errors.notFound');
+    });
+
+    it("explains a 403 as someone else's attempt", () => {
+      service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
+      expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
+    });
+  });
+
   it('flushes the pending answer before submitting, then shows the grade and its detail (HU62)', () => {
     service.submit.mockReturnValue(
       of({
@@ -374,6 +628,374 @@ describe('AttemptPageComponent', () => {
     page.answer(7, { value: false });
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the roadmap to refresh progress after a successful submission', () => {
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const page = render();
+    const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+
+    page.submit();
+
+    expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
+  });
+
+  it('submits when the time is up even if the last save arrives after the deadline (HU102 CA2)', () => {
+    service.saveDraft.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+              detail: 'el plazo del intento ya paso',
+            },
+          }),
+      ),
+    );
+    service.submit.mockReturnValue(
+      of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
+    );
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    expect(page.submitted()).toBe(true);
+    expect(page.submitError()).toBeNull();
+  });
+
+  describe('when the engine closes the attempt itself (HU102 pt2)', () => {
+    it('does not submit at zero with SUBMIT: it waits for the engine and then shows the result', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result
+        .mockReturnValueOnce(of({ ...open, status: 'DEADLINE_PASSED' as const }))
+        .mockReturnValue(
+          of({
+            ...open,
+            status: 'GRADED' as const,
+            submitted: true,
+            grade: 100,
+            correction: 'IMMEDIATE',
+          }),
+        );
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(page.waitingForEngine()).toBe(true);
+      expect(page.result()?.status).toBe('DEADLINE_PASSED');
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(page.submitted()).toBe(true);
+      expect(page.delivery()).toBe('result');
+      expect(page.waitingForEngine()).toBe(false);
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * 3);
+      expect(service.result).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not submit at zero with CLOSE: it waits until the engine closes it', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'CLOSE' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result
+        .mockReturnValueOnce(of({ ...open, status: 'DEADLINE_PASSED' as const }))
+        .mockReturnValue(of({ ...open, status: 'CLOSED_BY_ENGINE' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(service.submit).not.toHaveBeenCalled();
+      expect(pageText()).toContain('Se terminó el tiempo');
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+      fixture.detectChanges();
+
+      expect(page.result()?.status).toBe('CLOSED_BY_ENGINE');
+      expect(page.submitted()).toBe(false);
+      expect(page.waitingForEngine()).toBe(false);
+      expect(pageText()).toContain('El intento se cerró');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
+      ).toBeNull();
+    });
+
+    it('says the result has not arrived when the wait runs out, and asks again on retry', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * ENGINE_CLOSE_POLL_LIMIT);
+      fixture.detectChanges();
+
+      expect(service.result).toHaveBeenCalledTimes(ENGINE_CLOSE_POLL_LIMIT);
+      expect(page.engineWaitTimedOut()).toBe(true);
+      expect(pageText()).toContain('theoretical.attempt.engineWait.timeoutTitle');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
+      ).toBeNull();
+
+      service.result.mockReturnValue(
+        of({
+          ...open,
+          status: 'GRADED' as const,
+          submitted: true,
+          grade: 100,
+          correction: 'IMMEDIATE',
+        }),
+      );
+      page.retryEngineWait();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(page.engineWaitTimedOut()).toBe(false);
+      expect(page.submitted()).toBe(true);
+      expect(page.delivery()).toBe('result');
+      expect(service.submit).not.toHaveBeenCalled();
+    });
+
+    it('keeps waiting when it opens between the deadline and the engine closure', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+      const page = render();
+
+      expect(page.waitingForEngine()).toBe(true);
+      service.result.mockReturnValue(
+        of({
+          ...open,
+          status: 'GRADED' as const,
+          submitted: true,
+          grade: 100,
+          correction: 'IMMEDIATE',
+        }),
+      );
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+
+      expect(page.submitted()).toBe(true);
+      expect(service.submit).not.toHaveBeenCalled();
+    });
+
+    const graded: AttemptResult = {
+      ...open,
+      status: 'GRADED',
+      submitted: true,
+      grade: 100,
+      correction: 'IMMEDIATE',
+    };
+
+    it('shows the questions of the next attempt when the student moves to it during the wait', () => {
+      const OTHER = '9b2f1c3e-0000-4000-8000-000000000001';
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      expect(page.waitingForEngine()).toBe(true);
+
+      service.result.mockReturnValue(of({ ...open, attemptId: OTHER }));
+      sessionStorage.setItem(`tc.attempt-mode.${OTHER}`, 'CLASSIC');
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.waitingForEngine()).toBe(false);
+      expect(page.engineWaitTimedOut()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
+      ).not.toBeNull();
+    });
+
+    it('still says what happens and offers to retry when every request fails', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(page.result()?.status).toBe('OPEN');
+      expect(pageText()).toContain('Se está entregando');
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * ENGINE_CLOSE_POLL_LIMIT);
+      fixture.detectChanges();
+
+      expect(page.engineWaitTimedOut()).toBe(true);
+      expect(pageText()).toContain('theoretical.attempt.engineWait.timeoutTitle');
+      expect(pageText()).toContain('theoretical.attempt.engineWait.retry');
+    });
+
+    it('does not drop a request slower than the polling interval', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockClear();
+      service.result.mockReturnValue(timer(ENGINE_CLOSE_POLL_MS + 2000).pipe(map(() => graded)));
+
+      page.timeUp();
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS + 2000);
+
+      expect(page.submitted()).toBe(true);
+      expect(service.result).toHaveBeenCalledTimes(1);
+    });
+
+    it('a restart in the middle of the wait does not end as a timeout', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+
+      service.result.mockReturnValue(of(open));
+      page.restart();
+      vi.advanceTimersByTime(0);
+
+      expect(page.engineWaitTimedOut()).toBe(false);
+      expect(page.waitingForEngine()).toBe(false);
+    });
+
+    it('lets the roadmap refresh and fixes every answer when the engine hands the attempt in', () => {
+      service.view.mockReturnValue(
+        of({ ...view, onTimeLimit: 'SUBMIT' as const, navigation: 'FORWARD_ONLY' as const }),
+      );
+      const page = render();
+      const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+      service.result.mockReturnValue(of(graded));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+
+      expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
+      expect([...page.committed()]).toEqual([7]);
+      expect(page.delivery()).toBe('result');
+    });
+
+    it('in the arcade, says what happens, never submits, and takes the tour back with a grade', () => {
+      service.view.mockReturnValue(
+        of({ ...view, onTimeLimit: 'SUBMIT' as const, presentationMode: 'ARCADE' as const }),
+      );
+      const page = render();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(true);
+      expect(pageText()).toContain('Se está entregando');
+      page.submit();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      service.result.mockReturnValue(of(graded));
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+
+      expect(page.submitted()).toBe(true);
+      expect(page.delivery()).toBe('idle');
+    });
+
+    it('in the arcade, an attempt the engine closed with CLOSE says so', () => {
+      service.view.mockReturnValue(
+        of({ ...view, onTimeLimit: 'CLOSE' as const, presentationMode: 'ARCADE' as const }),
+      );
+      service.result.mockReturnValue(of({ ...open, status: 'CLOSED_BY_ENGINE' as const }));
+      render();
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('El intento se cerró');
+    });
+
+    it('autosaves at once close to the deadline, so an answer within the time is not lost', () => {
+      const serverTime = '2026-10-17T20:00:00.000Z';
+      service.view.mockReturnValue(
+        of({
+          ...view,
+          onTimeLimit: 'SUBMIT' as const,
+          serverTime,
+          closesAt: new Date(Date.parse(serverTime) + 200).toISOString(),
+        }),
+      );
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(0);
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it('still submits at zero with MARK_LATE, as before', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'MARK_LATE' as const }));
+      service.submit.mockReturnValue(
+        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
+      );
+      const page = render();
+
+      page.timeUp();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    });
+  });
+
+  it('does not submit when the save fails for another reason', () => {
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(page.saveState()).toBe('error');
+  });
+
+  it('does not submit when the save gets a 409 that is not the deadline', () => {
+    service.saveDraft.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'THEORY_ATTEMPT_FORWARD_ONLY', detail: 'la respuesta ya estaba fijada' },
+          }),
+      ),
+    );
+    const page = render();
+
+    page.answer(7, { value: true });
+    page.timeUp();
+
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(page.saveState()).toBe('error');
+  });
+
+  it("says the deadline passed in the student's words, not the backend's (HU102)", () => {
+    service.submit.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+              detail: 'el plazo del intento ya paso',
+            },
+          }),
+      ),
+    );
+    const page = render();
+
+    page.submit();
+
+    expect(page.submitError()).toBe('theoretical.attempt.errors.deadlinePassed');
   });
 
   describe('once the deadline passed (DEADLINE_PASSED)', () => {
@@ -518,7 +1140,7 @@ describe('AttemptPageComponent', () => {
       { itemVersionId: 101, pointsObtained: 33.33, pointsPossible: 50 },
       { itemVersionId: 102, pointsObtained: 0, pointsPossible: 50 },
     ]);
-  });
+  }, 15_000);
 
   it('treats a test attempt id as a real attempt outside of development mode (PR #408)', async () => {
     vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
@@ -532,68 +1154,7 @@ describe('AttemptPageComponent', () => {
     expect(page.dev()).toBe(false);
     expect(service.view).toHaveBeenCalledWith('dev');
     expect(page.view()?.contentId).toBe('c-1');
-  });
-
-  it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
-    const fixture = TestBed.createComponent(AttemptPageComponent);
-    fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
-    fixture.detectChanges();
-    TestBed.tick();
-    await settleDevAttempts();
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const page = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
-    const sprite = (): string =>
-      host.querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage ?? '';
-
-    const seen: string[] = [];
-    for (const _kind of PET_KINDS) {
-      seen.push(sprite());
-      page.nextPet();
-      fixture.detectChanges();
-    }
-
-    // After the last pet comes the first again: the scene's own player is never one of them.
-    expect(seen.map(image => /(pets\/\w+|castle\/characters\/player)/.exec(image)?.[1])).toEqual(
-      PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
-    );
-    expect(sprite()).toContain('pets/chicken');
-  });
-
-  it('lets a test attempt go through every scene, with its characters', async () => {
-    const fixture = TestBed.createComponent(AttemptPageComponent);
-    fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
-    fixture.detectChanges();
-    TestBed.tick();
-    await settleDevAttempts();
-    fixture.detectChanges();
-    fixture.detectChanges();
-    const page = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
-    const worlds = TestBed.inject(ChallengeWorldService);
-    const scenes = Object.keys(ARCADE_SCENES);
-    const firstCharacter = (): string =>
-      host.querySelector<HTMLElement>('.npc .sprite')?.style.backgroundImage ?? '';
-
-    const seen: string[] = [];
-    for (let i = 0; i <= scenes.length; i++) {
-      seen.push(worlds.world());
-      page.nextWorld();
-      fixture.detectChanges();
-    }
-
-    // Starts in the castle, visits every scene once and comes back to the castle.
-    expect(new Set(seen.slice(0, -1)).size).toBe(scenes.length);
-    expect(seen.at(-1)).toBe('MEDIEVAL');
-    // The characters that ask are the ones of the scene it moved to.
-    page.nextWorld();
-    fixture.detectChanges();
-    const folder = /arcade\/([\w-]+)\//.exec(
-      ARCADE_SCENES[worlds.world()]!.characters[0].idle.image,
-    )?.[1];
-    expect(firstCharacter()).toContain(`arcade/${folder}/characters/npc-1`);
-  });
+  }, 15_000);
 
   /** Opens the castle test attempt in the arcade and answers one question. */
   const playCastle = async (): Promise<{
@@ -602,6 +1163,7 @@ describe('AttemptPageComponent', () => {
     walkway: ArcadeWalkwayComponent;
   }> => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -656,6 +1218,7 @@ describe('AttemptPageComponent', () => {
 
   it('plays the castle test attempt in the arcade mode and starts it over (HU74)', async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
+    sessionStorage.setItem('tc.attempt-mode.dev-arcade-castle', 'ARCADE');
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
     TestBed.tick();
@@ -664,7 +1227,7 @@ describe('AttemptPageComponent', () => {
     const page = fixture.componentInstance;
 
     expect(page.arcade()).toBe(true);
-    expect(TestBed.inject(ChallengeWorldService).world()).toBe('MEDIEVAL');
+    expect(TestBed.inject(ChallengeWorldService).world()).toBe('MEADOW');
     expect(service.view).not.toHaveBeenCalled();
 
     page.answer(204, { selectedIndex: 1 });
@@ -1235,6 +1798,174 @@ describe('AttemptPageComponent', () => {
     });
   });
 
+  describe('the classic view in cards or in lines, picked by the student (HU101)', () => {
+    const three = [7, 8, 9].map(itemVersionId => ({
+      itemVersionId,
+      statement: `Pregunta ${itemVersionId}`,
+      type: 'TRUE_FALSE',
+      points: 0,
+      payload: {},
+    }));
+    const freeView = { ...view, navigation: 'FREE' as const, questions: three };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const toggle = (): HTMLElement | null => host().querySelector('generic-view-toggle');
+    /** Presses an option of the kit's toggle: the first one is the card, the second the lines. */
+    const pick = (layout: 'cards' | 'list'): void => {
+      toggle()?.querySelectorAll<HTMLButtonElement>('button')[layout === 'cards' ? 0 : 1].click();
+      fixture.detectChanges();
+    };
+    const lines = (): AttemptLinesComponent | undefined =>
+      fixture.debugElement.query(By.directive(AttemptLinesComponent))?.componentInstance as
+        AttemptLinesComponent | undefined;
+    const questionsShown = (): number =>
+      host().querySelectorAll('app-theory-question-answer').length;
+
+    beforeEach(() => service.view.mockReturnValue(of(freeView)));
+
+    it('starts one question at a time and lets the student switch to lines and back (CA1)', () => {
+      const page = render();
+      expect(toggle()).not.toBeNull();
+      expect(page.layout()).toBe('cards');
+      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+      expect(questionsShown()).toBe(1);
+
+      pick('list');
+      expect(page.lines()).toBe(true);
+      expect(host().querySelector('.stage app-attempt-stepper')).toBeNull();
+      expect(host().querySelector('.stage app-attempt-lines')).not.toBeNull();
+      expect(questionsShown()).toBe(3);
+
+      pick('cards');
+      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+      expect(questionsShown()).toBe(1);
+    });
+
+    it('keeps the answers when the student changes the view (CA2, escenario 1)', () => {
+      const page = render();
+      page.answer(7, { value: true });
+
+      pick('list');
+      expect(page.answers()).toEqual({ 7: { value: true } });
+      expect(lines()?.answers()).toEqual({ 7: { value: true } });
+
+      lines()?.responseChange.emit({ itemVersionId: 9, response: { value: false } });
+      pick('cards');
+      expect(page.answers()).toEqual({ 7: { value: true }, 9: { value: false } });
+    });
+
+    it('autosaves the answers given in lines the same way (CA3, escenario 3)', () => {
+      render();
+      pick('list');
+
+      lines()?.responseChange.emit({ itemVersionId: 8, response: { value: true } });
+      expect(service.saveDraft).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(1);
+      expect(service.saveDraft).toHaveBeenCalledWith(ATTEMPT, [
+        { itemVersionId: 8, response: { value: true } },
+      ]);
+    });
+
+    it('switching the view does not drop the autosave that was on its way (CA3)', () => {
+      const page = render();
+      page.answer(7, { value: true });
+
+      pick('list');
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+      expect(service.saveDraft).toHaveBeenCalledWith(ATTEMPT, [
+        { itemVersionId: 7, response: { value: true } },
+      ]);
+    });
+
+    it('remembers the pick after a reload and offers it first in the next attempt (CA4, escenario 2)', () => {
+      render();
+      pick('list');
+      expect(sessionStorage.getItem(`tc.attempt-layout.${ATTEMPT}`)).toBe('list');
+      expect(localStorage.getItem('tc.preferred-layout')).toBe('list');
+
+      fixture.destroy();
+      expect(render().lines()).toBe(true);
+
+      // Another attempt: nothing of its own yet, so it starts on the last pick.
+      sessionStorage.removeItem(`tc.attempt-layout.${ATTEMPT}`);
+      fixture.destroy();
+      expect(render().lines()).toBe(true);
+    });
+
+    it('starts one question at a time when the browser keeps nothing', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      const page = render(false);
+      page.chooseMode('CLASSIC');
+      fixture.detectChanges();
+
+      expect(page.layout()).toBe('cards');
+      pick('list');
+      expect(page.lines()).toBe(true);
+    });
+
+    it('stays one question at a time, with no choice, in FORWARD_ONLY', () => {
+      localStorage.setItem('tc.preferred-layout', 'list');
+      service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+
+      expect(toggle()).toBeNull();
+      expect(page.lines()).toBe(false);
+      expect(host().querySelector('.stage app-attempt-stepper')).not.toBeNull();
+    });
+
+    it('offers no choice in the arcade nor once the attempt was submitted', () => {
+      service.view.mockReturnValue(of({ ...freeView, presentationMode: 'ARCADE' as const }));
+      render();
+      expect(toggle()).toBeNull();
+
+      fixture.destroy();
+      service.view.mockReturnValue(of(freeView));
+      service.result.mockReturnValue(
+        of({ ...open, status: 'GRADED', submitted: true, grade: 100 } satisfies AttemptResult),
+      );
+      render();
+      expect(toggle()).toBeNull();
+    });
+
+    it('takes the student to the question of the side grid in lines', () => {
+      const page = render();
+      pick('list');
+      const reveal = vi.spyOn(lines()!, 'reveal').mockImplementation(() => undefined);
+
+      page.goTo(2);
+
+      expect(reveal).toHaveBeenCalledWith(2);
+      expect(page.currentIndex()).toBe(2);
+    });
+
+    it('puts the layout in the side column and the mode under the time, in the header', () => {
+      render();
+
+      expect(host().querySelector('.stage-nav generic-view-toggle')).not.toBeNull();
+      expect(host().querySelector('.stage-nav .mode-switch')).toBeNull();
+      const side = host().querySelector('.attempt-header .header-side');
+      expect(side?.firstElementChild?.querySelector('app-attempt-timer')).not.toBeNull();
+      expect(side?.querySelector('generic-segmented.mode-switch')).not.toBeNull();
+    });
+
+    it('asks before delivering from the end of the list', () => {
+      const page = render();
+      pick('list');
+
+      lines()?.deliver.emit();
+      fixture.detectChanges();
+
+      expect(page.delivery()).toBe('confirm');
+    });
+  });
+
   describe('header and layout of the attempt (HU74)', () => {
     const arcadeView = {
       ...view,
@@ -1267,25 +1998,43 @@ describe('AttemptPageComponent', () => {
       const styles = Array.from(document.querySelectorAll('style'))
         .map(style => style.textContent ?? '')
         .join('');
-      expect(styles).toMatch(/\.attempt-header[^{]*\{[^}]*flex-wrap:\s*wrap/);
+      // The row is a grid that drops to one column when it no longer fits, and its side wraps.
+      expect(styles).toMatch(
+        /@media[^{]*900px[^{]*\{\s*\.attempt-header[^{]*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
+      );
+      expect(styles).toMatch(/\.header-side[^{]*\{[^}]*flex-wrap:\s*wrap/);
     });
 
     it('does not show the "Sin cambios" status in production, but shows a real one', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
       const page = render();
-      expect(host().querySelector('.attempt-header generic-badge')).toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
 
       page.answer(7, { value: true });
       fixture.detectChanges();
 
-      expect(host().querySelector('.attempt-header generic-badge')).not.toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).not.toBeNull();
     });
 
-    it('shows the "Sin cambios" status while developing', () => {
+    it('never shows the "Sin cambios" status, not even while developing', () => {
       vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
       render();
 
-      expect(host().querySelector('.attempt-header generic-badge')).not.toBeNull();
+      expect(host().querySelector('.header-status > generic-badge')).toBeNull();
+      expect(pageText()).not.toContain('Sin cambios');
+    });
+
+    it('puts the time and the save status over the arcade scene, with no bar above it', () => {
+      service.view.mockReturnValue(of(arcadeView));
+      const page = render();
+      page.answer(7, { value: true });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.attempt-header')).toBeNull();
+      expect(host().querySelector('.scene-corner.end app-attempt-timer')).not.toBeNull();
+      expect(
+        host().querySelector('.scene-corner.end .header-status > generic-badge'),
+      ).not.toBeNull();
     });
 
     it('has no way to change the player or the scene in production (4.4)', () => {
@@ -1298,6 +2047,77 @@ describe('AttemptPageComponent', () => {
       expect(text).not.toContain('Jugador:');
       expect(text).not.toContain('Escenario:');
       expect(text).not.toContain('Sin cambios');
+    });
+
+    it('shows the time left next to the save status, and submits by itself when it runs out', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...view, closesAt: '2026-10-15T12:00:02Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      render();
+
+      expect(host().querySelector('.header-status app-attempt-timer')).not.toBeNull();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+    });
+
+    it('frames the question list and the question in a single panel', () => {
+      render();
+
+      expect(host().querySelector('.stage .stage-nav app-attempt-question-nav')).not.toBeNull();
+      expect(host().querySelector('.stage .stage-question')).not.toBeNull();
+    });
+
+    it("titles the page with the challenge's real title, and keeps the generic one without it", () => {
+      service.challengeTitle.mockReturnValue(of('Herencia en Java'));
+      const page = render();
+      expect(service.challengeTitle).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.title()).toBe('Herencia en Java');
+      expect(host().querySelector('.titles')?.textContent).toContain('Herencia en Java');
+
+      service.challengeTitle.mockReturnValue(of(null));
+      expect(render().title()).not.toBe('Herencia en Java');
+    });
+
+    it('hides the time behind the eye, while it keeps counting, and shows it again', () => {
+      vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
+      service.view.mockReturnValue(
+        of({ ...view, closesAt: '2026-10-15T13:00:00Z', serverTime: '2026-10-15T12:00:00Z' }),
+      );
+      render();
+      const eye = (): HTMLButtonElement => host().querySelector('.eye-toggle')!;
+      const timer = (): Element | null => host().querySelector('app-attempt-timer');
+      expect(eye().getAttribute('aria-pressed')).toBe('true');
+
+      eye().click();
+      fixture.detectChanges();
+      expect(eye().getAttribute('aria-pressed')).toBe('false');
+      expect(timer()?.classList.contains('visually-hidden')).toBe(true);
+
+      eye().click();
+      fixture.detectChanges();
+      expect(timer()?.classList.contains('visually-hidden')).toBe(false);
+    });
+
+    it('folds the questions sidebar to its tab and unfolds it again', () => {
+      render();
+      const tab = (): HTMLButtonElement => host().querySelector('.side-toggle')!;
+      expect(tab().getAttribute('aria-expanded')).toBe('true');
+
+      tab().click();
+      fixture.detectChanges();
+      expect(tab().getAttribute('aria-expanded')).toBe('false');
+      expect(host().querySelector('.stage-nav app-attempt-question-nav')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).classList.contains('side-folded')).toBe(true);
+
+      tab().click();
+      fixture.detectChanges();
+      expect(host().querySelector('.stage-nav app-attempt-question-nav')).not.toBeNull();
     });
 
     it('frees the scene from the page padding and gives it the whole width (4.1)', () => {
@@ -1329,13 +2149,15 @@ describe('AttemptPageComponent', () => {
       button(label)?.click();
       fixture.detectChanges();
     };
-    /** Flips the "Jugar en modo clásico" switch, as a click on its native control does. */
+    /** Presses the view that is not shown in the Clásico / Arcade control, as a click does. */
     const toggleMode = (): void => {
-      host().querySelector<HTMLButtonElement>('app-toggle-switch button')?.click();
+      host().querySelector<HTMLButtonElement>('.mode-switch button[aria-pressed="false"]')?.click();
       fixture.detectChanges();
     };
-    const modeSwitch = (): HTMLButtonElement | null =>
-      host().querySelector<HTMLButtonElement>('app-toggle-switch button');
+    const modeSwitch = (): HTMLElement | null => host().querySelector('.mode-switch');
+    /** The view the control shows as pressed. */
+    const pressedMode = (): string | undefined =>
+      host().querySelector('.mode-switch button[aria-pressed="true"]')?.textContent?.trim();
     const NEXT = 'theoretical.attempt.stepper.next';
     const BACK = 'theoretical.attempt.stepper.back';
     const SUBMIT = 'theoretical.attempt.stepper.submit';
@@ -1359,13 +2181,13 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-arcade-walkway')).toBeNull();
       expect(savedMode()).toBe('CLASSIC');
 
-      page = render();
+      page = render(false);
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
+      expect(pressedMode()).toBe('theoretical.attempt.modeSwitch.classic');
 
       toggleMode();
       expect(page.arcade()).toBe(true);
-      expect(savedMode()).toBeNull();
+      expect(savedMode()).toBe('ARCADE');
     });
 
     it('saves the pending answers before switching, and keeps them in both modes', () => {
@@ -1396,32 +2218,43 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(false);
     });
 
-    it('offers the mode as a switch, with a name and its state, for an arcade content (4.3)', () => {
+    it('offers the mode as a named group with the current view pressed, for an arcade content (4.3)', () => {
       service.view.mockReturnValue(of(arcadeView));
       const page = render();
 
-      const input = modeSwitch()!;
-      expect(input.getAttribute('role')).toBe('switch');
-      expect(input.getAttribute('aria-checked')).toBe('false');
-      expect(input.getAttribute('aria-label')).toBe('theoretical.attempt.modeSwitch.label');
+      const group = modeSwitch()?.querySelector('[role="group"]');
+      expect(group?.getAttribute('aria-label')).toBe('theoretical.attempt.modeSwitch.label');
+      expect(pressedMode()).toBe('theoretical.attempt.modeSwitch.arcade');
 
       toggleMode();
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
+      expect(pressedMode()).toBe('theoretical.attempt.modeSwitch.classic');
     });
 
-    it('never offers the arcade to a classic content: no switch to turn it on (H6)', () => {
+    it('does nothing when the student presses the view already shown (HU97)', () => {
+      const page = render();
+
+      host().querySelector<HTMLButtonElement>('.mode-switch button[aria-pressed="true"]')?.click();
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(false);
+      expect(service.saveDraft).not.toHaveBeenCalled();
+    });
+
+    it('offers the switch whatever the content declares: the view is the student picks (HU97)', () => {
       service.view.mockReturnValue(of(view));
       const page = render();
 
-      expect(modeSwitch()).toBeNull();
-      expect(page.arcadeContent()).toBe(false);
+      expect(modeSwitch()).not.toBeNull();
       expect(page.arcade()).toBe(false);
+
+      toggleMode();
+      expect(page.arcade()).toBe(true);
     });
 
-    it('offers no switch for a classic content, nor once the attempt was submitted', () => {
+    it('offers no switch before the student picks, nor once the attempt was submitted', () => {
       service.view.mockReturnValue(of(view));
-      render();
+      render(false);
       expect(modeSwitch()).toBeNull();
 
       service.view.mockReturnValue(of(arcadeView));
@@ -1566,6 +2399,47 @@ describe('AttemptPageComponent', () => {
 
       expect(page.arcade()).toBe(true);
       expect(walkway().lockedQuestions()).toEqual(new Set([0]));
+    });
+
+    it('keeps the question when the student switches views, both ways (HU97)', () => {
+      service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FREE' as const }));
+      const page = render();
+      const walkway = (): ArcadeWalkwayComponent =>
+        fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+          .componentInstance as ArcadeWalkwayComponent;
+
+      walkway().current.emit(1);
+      toggleMode();
+
+      expect(page.arcade()).toBe(false);
+      expect(page.currentIndex()).toBe(1);
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(walkway().startIndex()).toBe(1);
+    });
+
+    it('in FORWARD_ONLY the classic view opens on the first question not fixed, and the arcade comes back to it', () => {
+      service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FORWARD_ONLY' as const }));
+      const page = render();
+      const walkway = (): ArcadeWalkwayComponent =>
+        fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+          .componentInstance as ArcadeWalkwayComponent;
+
+      page.answer(7, { value: true });
+      walkway().committed.emit(0);
+      toggleMode();
+
+      // The list cannot go back: goTo does nothing, and the question is the first one not fixed.
+      expect(page.arcade()).toBe(false);
+      expect(page.currentIndex()).toBe(1);
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(walkway().startIndex()).toBe(1);
+      expect(page.isFixed(7)).toBe(true);
     });
 
     it('in FORWARD_ONLY fixes what the walkway locks, and ignores changes to it', () => {

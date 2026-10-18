@@ -54,7 +54,27 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(2);
+    expect(element().querySelectorAll('button').length).toBe(3);
+  });
+
+  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
+    // Grid view (default)
+    const gridLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    expect(gridLink).not.toBeNull();
+    expect(gridLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Metodología de Sistemas II',
+    );
+    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+
+    // List view
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    const rowLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    expect(rowLink).not.toBeNull();
+    expect(rowLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Metodología de Sistemas II',
+    );
+    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
@@ -111,7 +131,7 @@ describe('StudentCourseCardComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('.avatar-stack .prof-avatar').length).toBe(1);
+    expect(element().querySelectorAll('.avatar-stack .avatar').length).toBe(1);
     expect(element().querySelector('.team-summary')?.textContent?.trim()).toBe('Ana');
   });
 

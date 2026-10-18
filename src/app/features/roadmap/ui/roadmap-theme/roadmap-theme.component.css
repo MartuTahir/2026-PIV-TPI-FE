@@ -20,25 +20,28 @@
   --color-error: var(--accent-danger);
   --color-primary-content: var(--bg-surface);
 
-  /* Typefaces: the pixel ones of the design system. */
-  --font-title: var(--font-retro);
-  --font-ui: var(--font-retro);
-  --font-console: var(--font-retro);
+  /* Typefaces: the ones of the rest of the app (@2026-p4-fe/ui), so the roadmap reads the same and
+     follows the appearance setting. `--font-ui` is not redefined: it is the kit's own. */
+  --font-title: var(--font-display);
+  --font-console: var(--font-mono);
+
+  /* The app's own accent, resolved here before `.rm-dark` repaints `--accent-primary`: elements
+     that must look like the rest of the app (the kit loading spinner) use it inside dark scenes. */
+  --rm-app-accent: var(--accent-primary);
 
   color: var(--text-primary);
 }
 
 .title-font {
-  font-family: var(--font-retro), sans-serif;
-  letter-spacing: 0.02em;
+  font-family: var(--font-display), sans-serif;
 }
 
 .ui-font {
-  font-family: var(--font-retro), sans-serif;
+  font-family: var(--font-ui), sans-serif;
 }
 
 .console-font {
-  font-family: var(--font-retro), sans-serif;
+  font-family: var(--font-mono), monospace;
 }
 
 .tabular {
@@ -47,16 +50,16 @@
 
 /* Page chrome shared by the roadmap pages. */
 .rm-page {
-  padding: 1.5rem;
+  padding: var(--space-5);
 }
 
 .rm-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -68,7 +71,7 @@
 .rm-bar-actions {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .rm-heading {
@@ -78,23 +81,16 @@
   color: var(--accent-primary);
 }
 
-/* Press Start 2P runs wide and has a single weight: use the kit's pixel title size in arcade. */
-:root:not([data-appearance='sober']) .rm-heading {
-  font-size: var(--fs-h1-px);
-  font-weight: 400;
-  line-height: 1.5;
-}
-
 .rm-lead {
-  margin-top: 0.25rem;
+  margin-top: var(--space-1);
   font-size: 0.875rem;
   opacity: 0.7;
 }
 
 .rm-list {
   display: grid;
-  gap: 1rem;
-  margin-top: 1.5rem;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
 }
 
 /*

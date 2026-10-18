@@ -17,23 +17,43 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import { todayIsoDate } from '../../../../utils/date-range.util';
-import { GROUPED_EVENT_CATEGORIES } from '../audit-event-types';
+import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
-/** Message shown when the time range is inverted. */
-export const INVERTED_RANGE_MESSAGE = 'La fecha "desde" debe ser anterior a la fecha "hasta".';
+/** i18n prefix of the filter texts. */
+const FILTER_KEYS = 'admin.backoffice.audit.filters';
 
-/** Message shown when a custom range date is in the future: the history has nothing there yet. */
-export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
+/** i18n key of the message shown when the time range is inverted. */
+export const INVERTED_RANGE_KEY = `${FILTER_KEYS}.invertedRange`;
 
-export const PERIOD_OPTIONS: GenericSelectOption[] = [
-  { value: '7d', label: 'Últimos 7 días' },
-  { value: 'today', label: 'Hoy' },
-  { value: '24h', label: 'Últimas 24 horas' },
-  { value: '30d', label: 'Últimos 30 días' },
-  { value: 'any', label: 'Cualquier fecha' },
-  { value: 'custom', label: 'Personalizado…' },
+/** i18n key shown when a custom range date is in the future: the history has nothing there yet. */
+export const FUTURE_DATE_KEY = `${FILTER_KEYS}.futureDate`;
+
+/** Interface for entity / theme options in the filter bar. */
+export interface EntityOption {
+  value: string;
+  labelKey: string;
+}
+
+/** Entity / Theme options of the filter, derived from GROUPED_EVENT_CATEGORIES with an 'all' option. */
+export const ENTITY_OPTIONS: readonly EntityOption[] = [
+  { value: 'all', labelKey: `${FILTER_KEYS}.allEntities` },
+  ...GROUPED_EVENT_CATEGORIES.map(category => ({
+    value: category.groupKey,
+    labelKey: category.nameKey,
+  })),
+] as const;
+
+/** Periods of the date filter, by value and the i18n key of their name. */
+export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
+  { value: '7d', labelKey: `${FILTER_KEYS}.periods.last7Days` },
+  { value: 'today', labelKey: `${FILTER_KEYS}.periods.today` },
+  { value: '24h', labelKey: `${FILTER_KEYS}.periods.last24Hours` },
+  { value: '30d', labelKey: `${FILTER_KEYS}.periods.last30Days` },
+  { value: 'any', labelKey: `${FILTER_KEYS}.periods.any` },
+  { value: 'custom', labelKey: `${FILTER_KEYS}.periods.custom` },
 ];
 
 /**
@@ -44,19 +64,30 @@ export const PERIOD_OPTIONS: GenericSelectOption[] = [
 @Component({
   selector: 'app-admin-audit-filters',
   standalone: true,
-  imports: [GenericSearchField, GenericSelect, GenericButton, GenericButtonStyle],
+  imports: [GenericSearchField, GenericSelect, GenericButton, GenericButtonStyle, TPipe],
   templateUrl: './admin-audit-filters.component.html',
   styleUrl: './admin-audit-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditFiltersComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly i18n = inject(I18nPort);
 
   /** Emitted with trimmed values when the ADMIN applies or clears the filters. */
   readonly filtersApplied = output<AuditFilters>();
 
   readonly groupedCategories = GROUPED_EVENT_CATEGORIES;
-  readonly periodOptions = PERIOD_OPTIONS;
+  readonly entity = signal('all');
+
+  readonly entityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ENTITY_OPTIONS.map(({ value, labelKey }) => ({ value, label: this.i18n.t(labelKey) }));
+  });
+
+  readonly periodOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return PERIOD_OPTIONS.map(({ value, labelKey }) => ({ value, label: this.i18n.t(labelKey) }));
+  });
 
   readonly search = signal('');
   readonly selectedEvents = signal<string[]>([]);
@@ -70,30 +101,42 @@ export class AdminAuditFiltersComponent {
 
   readonly isCustomPeriod = computed(() => this.period() === 'custom');
 
+  readonly visibleCategories = computed(() => {
+    const selected = this.entity();
+    if (!selected || selected === 'all') {
+      return this.groupedCategories;
+    }
+    return this.groupedCategories.filter(category => category.groupKey === selected);
+  });
+
   readonly eventTriggerLabel = computed(() => {
+    this.i18n.lang();
     const count = this.selectedEvents().length;
     if (count === 0) {
-      return 'Todos los eventos';
+      return this.i18n.t(`${FILTER_KEYS}.allEvents`);
     }
-    return `${count} seleccionado${count === 1 ? '' : 's'}`;
+    return count === 1
+      ? this.i18n.t(`${FILTER_KEYS}.selectedOne`)
+      : this.i18n.t(`${FILTER_KEYS}.selectedMany`, { count });
   });
 
   readonly isAllEventsSelected = computed(() => {
-    const all = this.groupedCategories.flatMap(g => g.events.map(e => e.value));
+    const all = this.visibleCategories().flatMap(g => g.events.map(e => e.value));
     return all.length > 0 && all.every(v => this.selectedEvents().includes(v));
   });
 
   // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
+  /** i18n key of the range error, or '' when the range is valid. */
   readonly rangeError = computed(() => {
     if (this.period() !== 'custom') {
       return '';
     }
     const today = this.today();
     if (this.customFrom() > today || this.customTo() > today) {
-      return FUTURE_DATE_MESSAGE;
+      return FUTURE_DATE_KEY;
     }
     if (this.customFrom() && this.customTo() && this.customFrom() > this.customTo()) {
-      return INVERTED_RANGE_MESSAGE;
+      return INVERTED_RANGE_KEY;
     }
     return '';
   });
@@ -105,10 +148,11 @@ export class AdminAuditFiltersComponent {
 
   readonly hasFilters = computed(() => {
     const hasSearch = this.search().trim() !== '';
+    const hasEntity = this.entity() !== 'all' && this.entity() !== '';
     const hasEvents = this.selectedEvents().length > 0;
     const hasNonDefaultPeriod = this.period() !== '7d' && this.period() !== '';
     const hasCustomDates = this.customFrom() !== '' || this.customTo() !== '';
-    return hasSearch || hasEvents || hasNonDefaultPeriod || hasCustomDates;
+    return hasSearch || hasEntity || hasEvents || hasNonDefaultPeriod || hasCustomDates;
   });
 
   @HostListener('document:click', ['$event'])
@@ -129,6 +173,19 @@ export class AdminAuditFiltersComponent {
     this.isEventMenuOpen.update(open => !open);
   }
 
+  setEntity(value: string): void {
+    const isAllowed = ENTITY_OPTIONS.some(option => option.value === value);
+    if (!isAllowed) {
+      return;
+    }
+    this.entity.set(value);
+    if (value !== 'all' && value !== '') {
+      const category = this.groupedCategories.find(g => g.groupKey === value);
+      const allowed = category ? category.events.map(e => e.value) : [];
+      this.selectedEvents.update(prev => prev.filter(t => allowed.includes(t)));
+    }
+  }
+
   toggleEvent(value: string): void {
     this.selectedEvents.update(prev =>
       prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value],
@@ -136,11 +193,11 @@ export class AdminAuditFiltersComponent {
   }
 
   toggleAllEvents(): void {
+    const visible = this.visibleCategories().flatMap(g => g.events.map(e => e.value));
     if (this.isAllEventsSelected()) {
-      this.selectedEvents.set([]);
+      this.selectedEvents.update(prev => prev.filter(v => !visible.includes(v)));
     } else {
-      const all = this.groupedCategories.flatMap(g => g.events.map(e => e.value));
-      this.selectedEvents.set(all);
+      this.selectedEvents.update(prev => Array.from(new Set([...prev, ...visible])));
     }
   }
 
@@ -165,10 +222,20 @@ export class AdminAuditFiltersComponent {
     const isActor = rawSearch.includes('@') || rawSearch.toLowerCase().startsWith('usr');
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
 
+    const entityVal = this.entity() === 'all' ? '' : this.entity();
+    let eventsVal = this.selectedEvents().join(',');
+    if (!eventsVal && entityVal) {
+      const group = this.groupedCategories.find(g => g.groupKey === entityVal);
+      if (group) {
+        eventsVal = group.events.map(e => e.value).join(',');
+      }
+    }
+
     this.filtersApplied.emit({
       resource: isActor ? '' : rawSearch,
       actorId: isActor ? rawSearch : '',
-      eventType: this.selectedEvents().join(','),
+      eventType: eventsVal,
+      entity: entityVal,
       from,
       to,
     });
@@ -176,6 +243,7 @@ export class AdminAuditFiltersComponent {
 
   clear(): void {
     this.search.set('');
+    this.entity.set('all');
     this.selectedEvents.set([]);
     this.period.set('');
     this.customFrom.set('');

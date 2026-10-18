@@ -1,4 +1,4 @@
-<app-auth-shell [title]="'invitation.register.title' | t" [subtitle]="subtitle()" [maxWidth]="560">
+<app-auth-shell [title]="'invitation.register.title' | t" [subtitle]="subtitle()">
   <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
     <div class="field">
       <generic-input
@@ -51,6 +51,7 @@
       <generic-input
         [label]="'invitation.register.password' | t"
         type="password"
+        [revealable]="true"
         [value]="form.controls.password.value"
         (valueChange)="form.controls.password.setValue($event)"
         (focusout)="form.controls.password.markAsTouched()"
@@ -67,6 +68,7 @@
     <generic-input
       [label]="'invitation.register.confirmPassword' | t"
       type="password"
+      [revealable]="true"
       [value]="form.controls.confirmPassword.value"
       (valueChange)="form.controls.confirmPassword.setValue($event)"
       (focusout)="form.controls.confirmPassword.markAsTouched()"
@@ -84,31 +86,22 @@
           [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
           [src]="photoPreview() ?? undefined"
           size="lg"
-          ring="cyan"
+          ring="primary"
         />
         <div class="photo-actions">
-          <input
-            #photoInput
-            class="photo-input"
-            type="file"
+          <generic-import-button
             accept="image/jpeg,image/png,image/webp"
-            [attr.aria-label]="'invitation.register.choosePhoto' | t"
-            (change)="onPhotoSelected($event)"
-          />
-          <generic-button
-            type="button"
             variant="ghost"
             size="sm"
             [disabled]="uploadingPhoto()"
-            (click)="photoInput.click()"
-          >
-            {{
+            [label]="
               (uploadingPhoto()
                 ? 'invitation.register.uploadingPhoto'
                 : 'invitation.register.choosePhoto'
               ) | t
-            }}
-          </generic-button>
+            "
+            (filesSelected)="onPhotoSelected($event)"
+          />
           @if (avatarKey()) {
             <generic-button type="button" variant="ghost" size="sm" (click)="removePhoto()">
               {{ 'invitation.register.removePhoto' | t }}
@@ -122,32 +115,18 @@
       }
     </fieldset>
 
-    <generic-checkbox
-      [label]="'invitation.register.acceptTerms' | t"
+    <app-terms-acceptance
+      role="STUDENT"
       [checked]="form.controls.acceptTerms.value"
       (checkedChange)="form.controls.acceptTerms.setValue($event)"
-      (focusout)="form.controls.acceptTerms.markAsTouched()"
+      (checkboxBlur)="form.controls.acceptTerms.markAsTouched()"
+      (versionResolved)="termsVersion.set($event)"
       [error]="
         form.controls.acceptTerms.invalid && form.controls.acceptTerms.touched
           ? ('invitation.register.termsRequired' | t)
           : ''
       "
     />
-    <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
-      {{ 'invitation.register.viewTerms' | t }}
-      @if (terms(); as currentTerms) {
-        {{ 'invitation.register.termsVersion' | t: { version: currentTerms.version } }}
-      }
-    </button>
-    @if (showTerms()) {
-      <div class="terms-box">
-        @if (terms(); as currentTerms) {
-          <p class="terms-text">{{ currentTerms.texto }}</p>
-        } @else {
-          {{ 'invitation.register.termsLoadFailed' | t }}
-        }
-      </div>
-    }
 
     @if (errorMessage()) {
       <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>

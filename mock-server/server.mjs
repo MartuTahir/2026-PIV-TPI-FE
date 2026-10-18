@@ -38,6 +38,9 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+import { registerLlmKeysMock } from './llm-keys-api.mjs';
+import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
+import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -118,6 +121,10 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
+  registerPracticalLaunchMock(app, requireSession);
+}
+
 // Users requests skip the front's case conversion (SKIP_CASE_CONVERSION, like the real
 // camelCase users service), others don't. Accept both: bodies in as snake_case, out as camelCase.
 const toSnake = key => key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
@@ -128,7 +135,13 @@ const deepKeys = (value, rename) =>
     : value && typeof value === 'object'
       ? Object.fromEntries(Object.entries(value).map(([k, v]) => [rename(k), deepKeys(v, rename)]))
       : value;
+// The calibration routes mirror llm-service, which speaks its own wire casing (snake_case, dimension
+// keys such as AUTONOMY and the case's `challengeContext`): the app sends and reads them untouched,
+// so this middleware must not rename them in either direction.
+const CALIBRATION_WIRE =
+  /^\/api\/llm\/(rubric-templates|courses\/[^/]+\/(rubrics|golden-sets|calibrations|active-calibration|challenge-calibrations|challenge-calibration-assignments))(\/|$)/;
 app.use((req, res, next) => {
+  if (CALIBRATION_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -700,6 +713,8 @@ await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 registerAiConsumptionMock(app, { requireSession });
+registerLlmKeysMock(app, { requireSession });
+registerLlmCalibrationMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

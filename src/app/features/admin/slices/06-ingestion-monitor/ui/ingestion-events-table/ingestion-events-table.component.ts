@@ -14,9 +14,11 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
+import { eventLabel } from '../../data-access/ingestion-labels';
 
 /**
  * Local-time format of the table timestamps. Largest unit first, so the
@@ -29,7 +31,7 @@ export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 const COLUMNS: GenericTableColumn[] = [
   { key: 'receivedAt', header: 'Recibido', sortable: true },
   { key: 'eventType', header: 'Evento', sortable: true },
-  { key: 'eventId', header: 'eventId' },
+  { key: 'eventId', header: 'Identificador' },
 ];
 
 /** Characters of the eventId shown in the table; the full id goes in the tooltip. */
@@ -45,7 +47,7 @@ export const EVENTS_PAGE_SIZE = 8;
 @Component({
   selector: 'app-ingestion-events-table',
   standalone: true,
-  imports: [GenericEmptyState, GenericTable, GenericTableCell],
+  imports: [GenericEmptyState, GenericTable, GenericTableCell, GenericTooltip],
   template: `
     @if (events().length === 0) {
       <generic-empty-state
@@ -54,9 +56,19 @@ export const EVENTS_PAGE_SIZE = 8;
       />
     } @else {
       <generic-table [columns]="columns" [rows]="rows()" [searchable]="false" [pageSize]="pageSize">
-        <!-- The Kafka topic is the same for every event of a source: tooltip, not a second line. -->
+        <!-- The backend code and the Kafka topic are technical detail: a tooltip, not a second
+             line. A focusable name opens it with the keyboard too, not only on hover. -->
         <ng-template genericTableCell="eventType" let-row>
-          <span class="cell-title" [attr.title]="'Tópico: ' + row.topic">{{ row.eventType }}</span>
+          <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
+          <generic-tooltip #codeTip [text]="technicalDetail(row)" position="top">
+            <span
+              class="cell-title"
+              tabindex="0"
+              [attr.aria-describedby]="codeTip.visible() ? codeTip.tooltipId : null"
+            >
+              {{ row.eventType }}
+            </span>
+          </generic-tooltip>
         </ng-template>
         <ng-template genericTableCell="eventId" let-row>
           <span class="mono-id" [attr.title]="row.eventId">{{ shortId(row.eventId) }}</span>
@@ -98,6 +110,10 @@ export class IngestionEventsTableComponent {
   readonly events = input.required<IngestedEvent[]>();
   readonly columns = COLUMNS;
   readonly pageSize = EVENTS_PAGE_SIZE;
+  /** The backend code of the event type and its Kafka topic, for whoever coordinates with a team. */
+  protected readonly technicalDetail = (row: GenericTableRow): string =>
+    `Código: ${String(row['eventTypeCode'])} · Tópico: ${String(row['topic'])}`;
+
   protected readonly shortId = (id: unknown): string =>
     `${String(id).slice(0, EVENT_ID_PREVIEW_LENGTH)}…`;
 
@@ -106,7 +122,9 @@ export class IngestionEventsTableComponent {
       receivedAt: formatDate(event.receivedAt, EVENT_TIMESTAMP_FORMAT, this.locale),
       sourceTeam: event.sourceTeam,
       topic: event.topic,
-      eventType: event.eventType,
+      // The table sorts by this value, so the column sorts by what is shown.
+      eventType: eventLabel(event.eventType),
+      eventTypeCode: event.eventType,
       producer: event.producer,
       occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
       eventId: event.eventId,

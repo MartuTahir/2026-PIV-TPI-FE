@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -17,6 +19,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericInput,
   GenericSpinner,
   GenericTable,
   GenericTableAction,
@@ -24,14 +27,21 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
+
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import {
   RiskFilter,
+  TeacherPanel,
   TrendFilter,
   countTrends,
+  filterByName,
   filterByTrend,
   filterStudents,
+  mergeLiveFreshness,
   sortStudentsByUrgency,
   toFreshnessStats,
   toIdentityMap,
@@ -42,10 +52,13 @@ import {
   STUDENT_PAGE_SIZE,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
+  StudentRowView,
   describePanelFailure,
+  isAccessDenied,
   riskFilterItems,
   rowStudentIds,
   sameIds,
+  toCourseHeading,
   toCourseOptions,
   toRiskFilter,
   toStudentRows,
@@ -53,17 +66,37 @@ import {
   toTrendFilter,
   trendFilterItems,
 } from '../../data-access/teacher-panel.view';
+import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
+
+/** How often the panel is read again while a course stays on screen. */
+export const PANEL_REFRESH_MS = 60_000;
+
+/** How often the freshness of the sources behind the panel is read: a light read, not the panel. */
+export const FRESHNESS_REFRESH_MS = 5_000;
+
+/** Ticks of the freshness between two tries after a failed read: once a minute, like the panel. */
+const FRESHNESS_RETRY_TICKS = PANEL_REFRESH_MS / FRESHNESS_REFRESH_MS;
+
+/**
+ * Letters a search needs before it looks for anyone. One letter is in nearly every name, so it
+ * would ask users-service for every student of the course and still tell the teacher nothing.
+ */
+export const SEARCH_MIN_LENGTH = 2;
 
 /**
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
  * (`withComponentInputBinding`), so asking for another course reloads the panel without leaving
  * the page. It lists the students of the course most urgent first, filtered by risk level, with
  * their name and email looked up in users-service for the students on screen, and shows how fresh
- * the data behind them is. A professor outside the course gets a 403 and no data.
+ * the data behind them is. The teacher can search them by name: that asks for the name of every
+ * student of the course, not only the ten on screen. A professor outside the course gets a 403 and
+ * no data. There is no refresh button: the panel is read again by itself every minute, in silence,
+ * and a read that fails keeps the last data on screen with a note. The freshness badge follows the
+ * sources every five seconds with a light read of its own.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -74,6 +107,7 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericInput,
     GenericSpinner,
     GenericTable,
     GenericTitle,
@@ -81,6 +115,7 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
     TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentDetailComponent,
+    ManualNoticeModalComponent,
   ],
   providers: [UserLookupService],
   templateUrl: './teacher-panel-page.component.html',
@@ -92,6 +127,10 @@ export class TeacherPanelPageComponent {
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly userLookup = inject(UserLookupService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly document = inject(DOCUMENT);
+  private readonly permissions = inject(PermissionsService);
+  private readonly toastService = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -107,27 +146,93 @@ export class TeacherPanelPageComponent {
   /** The user's own courses, to pick the course from a list instead of typing its id. */
   readonly myCoursesResource = this.teacherPanel.myCoursesResource();
 
+  /** The user's cohorts (every cohort for an ADMIN); empty while they load and when they failed. */
+  private readonly myCourses = computed(() =>
+    this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
+  );
+
   /**
-   * Options of the course picker. Empty while they load, when they could not be read and for a
-   * role T02 does not list cohorts to (an ADMIN today): the form then keeps the typed identifier,
-   * so none of that ever blocks the panel.
+   * Options of the course picker. Empty while they load, when they could not be read and when the
+   * user has none: the form then keeps the typed identifier, so none of that ever blocks the panel.
    */
-  readonly courseOptions = computed(() =>
-    toCourseOptions(
-      this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
-      this.locale,
-    ),
+  readonly courseOptions = computed(() => toCourseOptions(this.myCourses(), this.locale));
+
+  /** The course on screen as the user's list has it, so its name needs no extra request. */
+  private readonly listedCourse = computed(() => {
+    const course = this.course();
+    return course ? this.myCourses().find(cohort => cohort.id === course) : undefined;
+  });
+
+  /**
+   * The course on screen read by its id, only when the list cannot name it: a course that is not
+   * the user's, or one beyond the first page of `/me`. It waits for the list, so a course the list
+   * names sends nothing more. An ADMIN never sends it: T02 answers it with a 403 to them until
+   * tpi-course#139, so they see the identifier.
+   */
+  readonly courseResource = this.teacherPanel.courseResource(() =>
+    this.listedCourse() || this.myCoursesResource.isLoading() ? undefined : this.course(),
   );
 
-  // value() throws while a resource is in error, so it is only read once hasValue() says so.
-  readonly panel = computed(() =>
-    this.panelResource.hasValue() ? this.panelResource.value() : undefined,
-  );
+  /**
+   * The course on screen by its name, status and dates, instead of its identifier; the identifier
+   * when the name could not be read. Null without a course and while the name is on its way, so
+   * the identifier does not flash before the name.
+   */
+  readonly courseHeading = computed(() => {
+    const course = this.course();
+    if (!course) {
+      return null;
+    }
+    const listed = this.listedCourse();
+    if (listed) {
+      return toCourseHeading(course, listed, this.locale);
+    }
+    if (this.myCoursesResource.isLoading() || this.courseResource.isLoading()) {
+      return null;
+    }
+    const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
+    return toCourseHeading(course, cohort, this.locale);
+  });
 
-  /** Why the panel cannot be shown; null while it loads or when it loaded. */
+  /**
+   * Last panel that loaded fine for the course on screen. Reading it again in the background keeps
+   * it, and so does a read that fails: the table and the open detail stay with the latest data
+   * instead of vanishing. A read that answers 403 does not keep it: access that was taken away
+   * leaves no data on screen, as in a first read. Another course starts from nothing. value()
+   * throws while a resource is in error, so it is only read once hasValue() says so.
+   */
+  private readonly lastPanel = linkedSignal<
+    { course: string | undefined; panel: TeacherPanel | undefined; denied: boolean },
+    TeacherPanel | undefined
+  >({
+    source: () => ({
+      course: this.course(),
+      panel: this.panelResource.hasValue() ? this.panelResource.value() : undefined,
+      denied: isAccessDenied(this.panelResource.error()),
+    }),
+    computation: (current, previous) => {
+      if (current.panel) {
+        return current.panel;
+      }
+      if (current.denied) {
+        return undefined;
+      }
+      return previous && previous.source.course === current.course ? previous.value : undefined;
+    },
+  });
+
+  readonly panel = this.lastPanel.asReadonly();
+
+  /** Why the panel cannot be shown at all: its first read failed. Null with a panel on screen. */
   readonly failure = computed(() => {
     const error = this.panelResource.error();
-    return error ? describePanelFailure(error) : null;
+    return error && !this.panel() ? describePanelFailure(error) : null;
+  });
+
+  /** Why the panel on screen could not be updated; the last data stays. */
+  readonly refreshFailure = computed(() => {
+    const error = this.panelResource.error();
+    return error && this.panel() ? describePanelFailure(error) : null;
   });
 
   /** Who each student is, for the accounts looked up so far; a student not in it is shown by id. */
@@ -145,25 +250,42 @@ export class TeacherPanelPageComponent {
     computation: () => 'ALL',
   });
 
+  /** What the teacher typed to find a student by name; another course starts without it. */
+  readonly search = linkedSignal<string | undefined, string>({
+    source: () => this.course(),
+    computation: () => '',
+  });
+
+  /** True once there are enough letters to search for. */
+  readonly searching = computed(() => this.search().trim().length >= SEARCH_MIN_LENGTH);
+
+  /** True while one letter is typed: not enough to search yet, and the page says so. */
+  readonly searchTooShort = computed(() => this.search().trim().length === 1);
+
   private readonly students = computed(() => this.panel()?.students ?? []);
 
+  /** The students whose name matches the search, all of them without one. */
+  private readonly searched = computed(() =>
+    filterByName(this.students(), this.identities(), this.searching() ? this.search() : ''),
+  );
+
   /**
-   * Each menu counts the students the OTHER filter lets through, so when both are in use the numbers
-   * on the menus match what the table would show if that item were picked.
+   * Each menu counts the students the OTHER filter and the search let through, so when they are in
+   * use the numbers on the menus match what the table would show if that item were picked.
    */
   readonly filterItems = computed(() =>
-    riskFilterItems(filterByTrend(this.students(), this.trendFilter())),
+    riskFilterItems(filterByTrend(this.searched(), this.trendFilter())),
   );
 
   readonly trendItems = computed(() =>
-    trendFilterItems(filterStudents(this.students(), this.filter())),
+    trendFilterItems(filterStudents(this.searched(), this.filter())),
   );
 
   /** How many students got worse and better, for the cards of the summary. */
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
 
   readonly rows = computed(() => {
-    const students = this.panel()?.students ?? [];
+    const students = this.searched();
     const visible = filterByTrend(
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
@@ -176,6 +298,18 @@ export class TeacherPanelPageComponent {
     source: () => this.course(),
     computation: () => null,
   });
+
+  /** Student whose reminder notice modal is open. */
+  readonly remindStudent = signal<StudentRowView | null>(null);
+
+  /** Whether the reminder modal is open. */
+  readonly remindModalOpen = signal(false);
+
+  /** Whether a notice submission is in flight. */
+  readonly remindSending = signal(false);
+
+  /** Idempotency key generated when the modal opens and kept across retries. */
+  readonly remindIdempotencyKey = signal('');
 
   /** Rows of the kit table. */
   readonly tableRows = computed(() => toTableRows(this.rows()));
@@ -213,15 +347,42 @@ export class TeacherPanelPageComponent {
     return ids.some(id => failed.has(id)) && !ids.some(id => users.has(id));
   });
 
+  /** True while a search waits for the names of the students, which it needs to match them. */
+  readonly searchPending = computed(() => this.searching() && this.userLookup.pending());
+
+  /**
+   * What the search cannot do right now, in words: the names are still arriving, or some students
+   * have no name to match (users-service did not know them or could not be read). Empty when the
+   * search sees everyone.
+   */
+  readonly searchNote = computed(() => {
+    if (!this.searching()) {
+      return '';
+    }
+    if (this.userLookup.pending()) {
+      return 'Cargando los nombres de los alumnos.';
+    }
+    const identities = this.identities();
+    const missing = this.students().filter(student => !identities.has(student.studentId)).length;
+    if (missing === 0) {
+      return '';
+    }
+    return missing === 1
+      ? 'La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.'
+      : `La búsqueda no incluye a ${missing} alumnos cuyos nombres no se pudieron leer.`;
+  });
+
   /**
    * The kit table keeps its own page number and never resets it when its rows change. After a new
-   * filter or course it would show a page that no longer exists, empty, with no pager to come back
-   * from. It starts again at the first page only for those, never because the rows were rebuilt (a
-   * refresh, or the names arriving after the panel), which would throw the user off their page.
+   * filter, search or course it would show a page that no longer exists, empty, with no pager to
+   * come back from. It starts again at the first page only for those, never because the rows were
+   * rebuilt (a refresh, or the names arriving after the panel), which would throw the user off
+   * their page.
    */
   private readonly resetPageOnNewFilter = effect(() => {
     this.filter();
     this.trendFilter();
+    this.search();
     this.course();
     this.table()?.go(1);
   });
@@ -237,10 +398,69 @@ export class TeacherPanelPageComponent {
     this.userLookup.request(this.visibleStudentIds());
   });
 
-  /** True while the panel is read again with the previous one still on screen. */
-  readonly refreshing = computed(
-    () => this.panelResource.isLoading() && this.panel() !== undefined,
-  );
+  /**
+   * A search matches names, and a name is only known once users-service answered for that student,
+   * so while something is typed it asks for the name of every student of the course, one id each, a
+   * few at a time. The ones already asked for are skipped, so typing more, or reading the panel
+   * again, sends nothing twice. Nothing typed, nothing extra.
+   */
+  private readonly lookUpEveryStudentWhenSearching = effect(() => {
+    if (this.searching()) {
+      this.userLookup.request(this.students().map(student => student.studentId));
+    }
+  });
+
+  /**
+   * Reads the panel again every minute while a course is on screen, so a panel left open does not
+   * show an old one, and the freshness of its sources every five seconds, so the badge follows the
+   * events as they arrive. Neither stacks: each skips a read still in flight and the ticks after a
+   * read that failed (the panel is retried by the user from the note, so a backend that is down is
+   * not asked again and again; the freshness is tried again once a minute). Both skip the ticks of
+   * a hidden tab and read once the tab is visible again. Another course restarts them and leaving
+   * the page stops them.
+   */
+  private readonly keepPanelFresh = effect(onCleanup => {
+    if (!this.course()) {
+      return;
+    }
+    let missedWhileHidden = false;
+    let freshnessMissedWhileHidden = false;
+    let freshnessTicks = 0;
+    const timer = setInterval(() => {
+      if (this.document.visibilityState === 'hidden') {
+        missedWhileHidden = true;
+        return;
+      }
+      this.readAgainInBackground();
+    }, PANEL_REFRESH_MS);
+    const freshnessTimer = setInterval(() => {
+      freshnessTicks += 1;
+      if (this.document.visibilityState === 'hidden') {
+        freshnessMissedWhileHidden = true;
+        return;
+      }
+      this.readFreshnessAgain(freshnessTicks % FRESHNESS_RETRY_TICKS === 0);
+    }, FRESHNESS_REFRESH_MS);
+    const onVisibilityChange = (): void => {
+      if (this.document.visibilityState !== 'visible') {
+        return;
+      }
+      if (missedWhileHidden) {
+        missedWhileHidden = false;
+        this.readAgainInBackground();
+      }
+      if (freshnessMissedWhileHidden) {
+        freshnessMissedWhileHidden = false;
+        this.readFreshnessAgain(true);
+      }
+    };
+    this.document.addEventListener('visibilitychange', onVisibilityChange);
+    onCleanup(() => {
+      clearInterval(timer);
+      clearInterval(freshnessTimer);
+      this.document.removeEventListener('visibilitychange', onVisibilityChange);
+    });
+  });
 
   /** The student of the open detail, built from the whole panel so a filter does not close it. */
   readonly selectedRow = computed(() => {
@@ -249,27 +469,64 @@ export class TeacherPanelPageComponent {
     return student ? toStudentRows([student], this.identities())[0] : null;
   });
 
-  readonly freshnessStats = computed(() => toFreshnessStats(this.panel()?.freshness ?? null));
+  /** The freshness the panel came with: the sources it reads from and how late they were. */
+  private readonly panelFreshness = computed(() =>
+    toFreshnessStats(this.panel()?.freshness ?? null),
+  );
 
   /** False when the backend sent no freshness, or no source to measure it from. */
-  readonly hasFreshness = computed(() => this.freshnessStats().length > 0);
+  readonly hasFreshness = computed(() => this.panelFreshness().length > 0);
+
+  /**
+   * The freshness of the sources is followed only by a role the backend serves it to (ADMIN): for
+   * any other it would be a read bound to answer 403, on opening and then every minute.
+   */
+  private readonly followsFreshness = computed(
+    () => this.hasFreshness() && this.permissions.can('followSourcesFreshness'),
+  );
+
+  /**
+   * Freshness of every source, read on its own while the panel on screen carries one and the role
+   * may read it. It is optional: when it cannot be read the badge keeps the freshness the panel
+   * came with, and no toast is raised.
+   */
+  private readonly sourcesFreshnessResource = this.teacherPanel.freshnessResource(() =>
+    this.followsFreshness(),
+  );
+
+  /**
+   * What the badge shows: for the sources the panel reads from, the last light read when there is
+   * one, and the freshness the panel came with otherwise.
+   */
+  readonly freshnessStats = computed(() =>
+    this.sourcesFreshnessResource.hasValue()
+      ? mergeLiveFreshness(this.panelFreshness(), this.sourcesFreshnessResource.value() ?? [])
+      : this.panelFreshness(),
+  );
 
   /**
    * Short status for screen readers (aria-live): the panel appears below the form and the rows
    * change with the filter without moving the focus, so the change is announced instead. A
-   * failure is not repeated here: its message already has role="alert".
+   * failure is not repeated here: its message already has role="alert". A read in the background
+   * keeps the same text, so the minute never makes the region speak, unless it fails: the note of a
+   * stale panel is said here, once, and not by the callout (a region that appears together with its
+   * text may not be announced). While a search waits for the names it says so, and when it cannot
+   * reach some students it says that too.
    */
   readonly status = computed(() => {
-    if (this.refreshing()) {
-      return 'Actualizando el panel.';
-    }
-    if (this.panelResource.isLoading()) {
-      return 'Cargando el panel del curso.';
-    }
     const panel = this.panel();
-    return panel
-      ? `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`
-      : '';
+    if (!panel) {
+      return this.panelResource.isLoading() ? 'Cargando el panel del curso.' : '';
+    }
+    if (this.refreshFailure()) {
+      return 'No se pudo actualizar el panel. Se muestran los últimos datos.';
+    }
+    if (this.searchPending()) {
+      return this.searchNote();
+    }
+    const shown = `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`;
+    const note = this.searchNote();
+    return note ? `${shown} ${note}` : shown;
   });
 
   onCourseSelected(courseId: string): void {
@@ -295,15 +552,87 @@ export class TeacherPanelPageComponent {
   }
 
   closeDetail(): void {
+    if (this.remindModalOpen()) {
+      return;
+    }
     this.selectedStudentId.set(null);
   }
 
+  openRemindModal(student: StudentRowView): void {
+    this.remindStudent.set(student);
+    this.remindIdempotencyKey.set(crypto.randomUUID());
+    this.remindModalOpen.set(true);
+  }
+
+  closeRemindModal(): void {
+    if (this.remindSending()) {
+      return;
+    }
+    this.remindModalOpen.set(false);
+    this.remindIdempotencyKey.set('');
+  }
+
+  confirmRemindNotice(reason: string): void {
+    const student = this.remindStudent();
+    const currentCourse = this.course();
+    if (!student || !currentCourse || this.remindSending()) {
+      return;
+    }
+
+    this.remindSending.set(true);
+    let idempotencyKey = this.remindIdempotencyKey();
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      this.remindIdempotencyKey.set(idempotencyKey);
+    }
+
+    this.teacherPanel
+      .sendManualNotice(currentCourse, student.studentId, reason, idempotencyKey)
+      .subscribe({
+        next: () => {
+          this.remindSending.set(false);
+          this.remindModalOpen.set(false);
+          this.remindIdempotencyKey.set('');
+          this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
+        },
+        error: () => {
+          this.remindSending.set(false);
+          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+        },
+      });
+  }
+
   /**
-   * Reads the panel again: asking for the course already on screen does not navigate anywhere. The
-   * names already resolved are kept; only the lookups that failed are tried again.
+   * The retry of a failed read: asking for the course already on screen does not navigate anywhere.
+   * The names already resolved are kept; only the lookups that failed are tried again.
    */
   refresh(): void {
     this.panelResource.reload();
     this.userLookup.retryFailed();
+  }
+
+  /** Asks again for the names that could not be read, without reading the panel again. */
+  retryNames(): void {
+    this.userLookup.retryFailed();
+  }
+
+  /**
+   * The light read of the freshness, unless there is nothing to follow, one is open, or the last
+   * one failed and it is not yet time to try again (`retryAllowed`).
+   */
+  private readFreshnessAgain(retryAllowed: boolean): void {
+    const resource = this.sourcesFreshnessResource;
+    if (!this.followsFreshness() || resource.isLoading() || (resource.error() && !retryAllowed)) {
+      return;
+    }
+    resource.reload();
+  }
+
+  /** The read of the minute, unless one is open or the last one failed. */
+  private readAgainInBackground(): void {
+    if (this.panelResource.isLoading() || this.panelResource.error()) {
+      return;
+    }
+    this.panelResource.reload();
   }
 }

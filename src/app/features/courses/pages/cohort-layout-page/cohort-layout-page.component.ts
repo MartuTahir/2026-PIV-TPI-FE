@@ -9,22 +9,24 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import {
-  InviteProfessorRequest,
+  MultiInviteProfessorRequest,
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /** i18n key of the message for a failed professor assignment. */
@@ -52,6 +54,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    InvitationCodeModalComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
@@ -93,10 +96,11 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
           [regenerating]="isRegeneratingCode()"
+          [savingCode]="isSavingCode()"
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"
-          (openRoadmap)="openRoadmap(currentCohort.id)"
+          (editCode)="openCodeModal()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
         />
@@ -126,10 +130,21 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           <app-professor-assignment-modal
             [candidates]="candidates()"
             [assignedIds]="assignedIds()"
+            [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
             [requestError]="assignmentError()"
             (cancelled)="closeAssignModal()"
             (submitted)="assignProfessor($event)"
+          />
+        }
+
+        @if (isCodeModalOpen()) {
+          <app-invitation-code-modal
+            [currentCode]="currentCohort.invitationCode ?? ''"
+            [submitting]="isSavingCode()"
+            [requestError]="saveCodeError()"
+            (cancelled)="closeCodeModal()"
+            (submitted)="saveInvitationCode($event)"
           />
         }
       }
@@ -185,6 +200,7 @@ export class CohortLayoutPageComponent {
   private readonly coursesService = inject(CoursesService);
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -200,6 +216,9 @@ export class CohortLayoutPageComponent {
   readonly isArchived = this.facade.isArchived;
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;
   readonly regenerateCodeError = this.facade.regenerateCodeError;
+  readonly isSavingCode = this.facade.isSavingCode;
+  readonly saveCodeError = this.facade.saveCodeError;
+  readonly isCodeModalOpen = signal(false);
 
   readonly isGestor = computed(() => {
     const membershipRole = this.facade.membership()?.role;
@@ -220,6 +239,7 @@ export class CohortLayoutPageComponent {
   );
 
   readonly candidates = signal<ProfessorCandidate[]>([]);
+  readonly selectedCandidateIds = signal<string[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
@@ -245,6 +265,8 @@ export class CohortLayoutPageComponent {
   constructor() {
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
+      // The code modal belongs to the cohort it was opened for.
+      this.isCodeModalOpen.set(false);
       if (id) {
         this.facade.loadCohort(id);
       }
@@ -259,12 +281,24 @@ export class CohortLayoutPageComponent {
     this.facade.regenerateInvitationCode();
   }
 
-  goBack(): void {
-    void this.router.navigate(['/courses']);
+  openCodeModal(): void {
+    this.facade.clearSaveCodeError();
+    this.isCodeModalOpen.set(true);
   }
 
-  openRoadmap(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+  closeCodeModal(): void {
+    if (this.isSavingCode()) {
+      return;
+    }
+    this.isCodeModalOpen.set(false);
+  }
+
+  saveInvitationCode(code: string): void {
+    this.facade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
+  }
+
+  goBack(): void {
+    void this.router.navigate(['/courses']);
   }
 
   openMarketplace(cohortId: string): void {
@@ -276,6 +310,7 @@ export class CohortLayoutPageComponent {
   openAssignModal(): void {
     if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
+    this.selectedCandidateIds.set([]);
     this.coursesService.getProfessors().subscribe({
       next: profs => {
         this.candidates.set(
@@ -297,24 +332,72 @@ export class CohortLayoutPageComponent {
   closeAssignModal(): void {
     if (!this.isSubmittingAssignment()) {
       this.isAssignModalOpen.set(false);
+      this.selectedCandidateIds.set([]);
     }
   }
 
-  assignProfessor(payload: InviteProfessorRequest): void {
+  assignProfessor(payload: MultiInviteProfessorRequest): void {
     const cohortId = this.cohort()?.id;
-    if (!this.isGestor() || this.isArchived() || !cohortId) return;
+    if (!this.isGestor() || this.isArchived() || !cohortId || payload.professorIds.length === 0)
+      return;
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');
-    this.coursesService
-      .inviteProfessor(cohortId, payload)
+
+    const requests = payload.professorIds.map(id =>
+      this.coursesService
+        .inviteProfessor(cohortId, {
+          professorId: id,
+          rol: payload.rol,
+        })
+        .pipe(
+          map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
+          catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
+        ),
+    );
+
+    forkJoin(requests)
       .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
       .subscribe({
-        next: () => {
-          this.isAssignModalOpen.set(false);
-          this.rosterResource.reload();
+        next: results => {
+          const successful = results.filter(r => r.success);
+          const failed = results.filter(r => !r.success);
+
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          if (successful.length > 0) {
+            this.rosterResource.reload();
+          }
+
+          if (failed.length === 0) {
+            this.selectedCandidateIds.set([]);
+            this.isAssignModalOpen.set(false);
+            this.toast.success(this.i18n.t('courses.professorAssignment.successMultiple'));
+          } else {
+            // Retain only the failed IDs in the selection so the user can easily retry
+            const failedIds = failed.map(f => f.id);
+            this.selectedCandidateIds.set(failedIds);
+
+            const failedNames = failed
+              .map(f => this.candidates().find(c => c.id === f.id)?.fullName ?? f.id)
+              .join(', ');
+
+            if (successful.length > 0) {
+              this.assignmentError.set(
+                this.i18n.t('courses.layout.assignErrors.partialFailure', {
+                  successCount: successful.length,
+                  failedCount: failed.length,
+                  names: failedNames,
+                }),
+              );
+            } else {
+              const firstError = failed[0]?.error;
+              this.assignmentError.set(
+                firstError
+                  ? this.i18n.t(professorAssignmentErrorKey(firstError))
+                  : this.i18n.t('courses.layout.assignErrors.generic'),
+              );
+            }
+          }
         },
-        error: (error: HttpErrorResponse) =>
-          this.assignmentError.set(this.i18n.t(professorAssignmentErrorKey(error))),
       });
   }
 }

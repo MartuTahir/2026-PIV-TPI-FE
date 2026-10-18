@@ -8,7 +8,8 @@ import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { OrderStatusEvent } from '../../data-access/order-status.models';
-import { OrderStatusComponent, describeOrderStatus } from './order-status.component';
+import { describeOrderStatus } from '../../data-access/order-status.text';
+import { OrderStatusComponent } from './order-status.component';
 
 const BASE_EVENT = {
   orderId: '42',
@@ -80,15 +81,14 @@ describe('OrderStatusComponent', () => {
     expect(spinner()).not.toBeNull();
   });
 
-  it('shows a confirmed purchase in success tone without a spinner', () => {
+  it('does not render the status visual or live text for a confirmed purchase', () => {
     show(CONFIRMED);
 
-    expect(host.querySelector('generic-badge')?.textContent).toContain('Confirmada');
-    expect(text()).toContain('¡Compra confirmada!');
-    expect(text()).toContain('El ítem ya está en tu inventario.');
-    expect(badgeTone()).toBe('success');
-    expect(calloutTone()).toBe('success');
-    expect(spinner()).toBeNull();
+    expect(host.querySelector('.order-status-visual')).toBeNull();
+    expect(host.querySelector('.visually-hidden')).toBeNull();
+    expect(host.querySelector('generic-badge')).toBeNull();
+    expect(host.querySelector('generic-callout')).toBeNull();
+    expect(text().trim()).toBe('');
   });
 
   it('explains a rejection caused by insufficient funds', () => {
@@ -108,6 +108,17 @@ describe('OrderStatusComponent', () => {
     expect(text()).toContain('La compra fue rechazada');
     expect(text()).toContain('No se pudo entregar el ítem. Te devolvimos las monedas.');
     expect(calloutTone()).toBe('danger');
+  });
+
+  it('shows a cancelled purchase when cancelled by the student', () => {
+    show({ ...BASE_EVENT, status: 'CANCELLED', reason: 'CANCELLED_BY_STUDENT' });
+
+    expect(host.querySelector('generic-badge')?.textContent).toContain('Cancelada');
+    expect(text()).toContain('La compra fue cancelada');
+    expect(text()).toContain('Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.');
+    expect(badgeTone()).toBe('danger');
+    expect(calloutTone()).toBe('danger');
+    expect(spinner()).toBeNull();
   });
 
   it('shows a cancelled purchase when hold was not settled and coins were not deducted', () => {
@@ -196,18 +207,59 @@ describe('OrderStatusComponent', () => {
     expect(host.querySelector('generic-badge')).toBeNull();
   });
 
+  describe('compact', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('compact', true);
+    });
+
+    function label(): HTMLElement | null {
+      return host.querySelector<HTMLElement>('.compact-label');
+    }
+
+    it('shows the status word in its tone with a status icon and no callout or badge', () => {
+      show(CONFIRMED);
+      expect(label()?.textContent).toContain('Confirmada');
+      expect(label()?.classList.contains('tone-success')).toBe(true);
+      expect(label()?.querySelector('generic-status-icon')).not.toBeNull();
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(host.querySelector('generic-badge')).toBeNull();
+    });
+
+    it('explains nothing for a confirmed purchase', () => {
+      show(CONFIRMED);
+      expect(host.querySelector('.compact-status p')).toBeNull();
+    });
+
+    it('explains a purchase still in progress or that did not go through, in its tone', () => {
+      show(PROCESSING);
+      expect(label()?.classList.contains('tone-info')).toBe(true);
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('en proceso');
+
+      show(failed('INSUFFICIENT_FUNDS'));
+      expect(label()?.classList.contains('tone-danger')).toBe(true);
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('No te alcanzan');
+    });
+
+    it('still announces the title and detail through the live region', () => {
+      show(CONFIRMED);
+      expect(liveRegion()?.querySelector('.visually-hidden')?.textContent).toContain(
+        'Compra confirmada',
+      );
+    });
+  });
+
   describe('accessibility', () => {
     it('announces status changes through the same atomic polite live region', () => {
       show(PROCESSING);
       const regionBefore = liveRegion();
 
-      show(CONFIRMED);
+      show(failed());
       const regionAfter = liveRegion();
 
       expect(regionBefore).not.toBeNull();
       expect(regionAfter).toBe(regionBefore);
       expect(regionAfter?.getAttribute('aria-atomic')).toBe('true');
-      expect(regionAfter?.textContent).toContain('¡Compra confirmada!');
+      expect(regionAfter?.textContent).toContain('La compra fue rechazada');
       expect(regionAfter?.textContent).not.toContain('Compra en proceso');
     });
 
@@ -265,17 +317,17 @@ describe('OrderStatusComponent', () => {
 
 describe('describeOrderStatus', () => {
   it('uses the specific reason texts and ignores the backend message', () => {
-    expect(describeOrderStatus(failed('INSUFFICIENT_FUNDS', 'RAW_MESSAGE')).detail).toBe(
+    expect(describeOrderStatus(failed('INSUFFICIENT_FUNDS', 'RAW_MESSAGE'))!.detail).toBe(
       'No te alcanzan las monedas. No se te cobró nada.',
     );
-    expect(describeOrderStatus(failed('ITEM_PROVISION_FAILED_FUNDS_RELEASED')).detail).toBe(
+    expect(describeOrderStatus(failed('ITEM_PROVISION_FAILED_FUNDS_RELEASED'))!.detail).toBe(
       'No se pudo entregar el ítem. Te devolvimos las monedas.',
     );
   });
 
   it('describes REJECTED and SETTLED_UNCREDITED as final, not busy', () => {
-    const rejected = describeOrderStatus({ ...BASE_EVENT, status: 'REJECTED' });
-    const uncredited = describeOrderStatus({ ...BASE_EVENT, status: 'SETTLED_UNCREDITED' });
+    const rejected = describeOrderStatus({ ...BASE_EVENT, status: 'REJECTED' })!;
+    const uncredited = describeOrderStatus({ ...BASE_EVENT, status: 'SETTLED_UNCREDITED' })!;
 
     expect(rejected.busy).toBe(false);
     expect(rejected.badgeTone).toBe('danger');
@@ -295,13 +347,39 @@ describe('describeOrderStatus', () => {
     ] as const;
 
     for (const status of inProgress) {
-      expect(describeOrderStatus({ ...BASE_EVENT, status }).busy).toBe(true);
+      expect(describeOrderStatus({ ...BASE_EVENT, status })!.busy).toBe(true);
     }
   });
 
-  it('marks final statuses as not busy', () => {
-    expect(describeOrderStatus(CONFIRMED).busy).toBe(false);
-    expect(describeOrderStatus(failed()).busy).toBe(false);
+  it('marks final failure statuses as not busy', () => {
+    expect(describeOrderStatus(failed())!.busy).toBe(false);
+  });
+
+  it('returns null for confirmed status so no inline tracking card is shown', () => {
+    expect(describeOrderStatus(CONFIRMED)).toBeNull();
+  });
+
+  it('describes CANCELLED with CANCELLED_BY_STUDENT with its dedicated view', () => {
+    const byStudent = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'CANCELLED',
+      reason: 'CANCELLED_BY_STUDENT',
+    })!;
+    expect(byStudent.label).toBe('Cancelada');
+    expect(byStudent.title).toBe('La compra fue cancelada');
+    expect(byStudent.detail).toBe(
+      'Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.',
+    );
+    expect(byStudent.badgeTone).toBe('danger');
+    expect(byStudent.calloutTone).toBe('danger');
+    expect(byStudent.busy).toBe(false);
+
+    const byMessageOnly = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'CANCELLED',
+      message: 'CANCELLED_BY_STUDENT',
+    })!;
+    expect(byMessageOnly.detail).toBe('La compra no se pudo completar. Podés intentar de nuevo.');
   });
 
   it('describes CANCELLED with HOLD_NOT_SETTLED indicating no coins were deducted', () => {
@@ -309,7 +387,7 @@ describe('describeOrderStatus', () => {
       ...BASE_EVENT,
       status: 'CANCELLED',
       reason: 'HOLD_NOT_SETTLED',
-    });
+    })!;
     expect(byReason.label).toBe('Cancelada');
     expect(byReason.title).toBe('La compra fue cancelada');
     expect(byReason.detail).toBe('La compra no se completó y no se descontaron monedas.');
@@ -322,7 +400,7 @@ describe('describeOrderStatus', () => {
       status: 'CANCELLED',
       message:
         'El ítem ya está en tu inventario. No se pudo completar el cobro, por lo que no se descontaron monedas de tu saldo.',
-    });
+    })!;
     expect(byMessage.detail).toBe('La compra no se completó y no se descontaron monedas.');
   });
 
@@ -331,7 +409,7 @@ describe('describeOrderStatus', () => {
       ...BASE_EVENT,
       status: 'CANCELLED',
       reason: 'ITEM_PROVISION_FAILED',
-    });
+    })!;
     expect(byReason.label).toBe('Cancelada');
     expect(byReason.title).toBe('La compra fue cancelada');
     expect(byReason.detail).toBe('No se pudo entregar el ítem. Te devolvimos las monedas.');
@@ -340,7 +418,7 @@ describe('describeOrderStatus', () => {
       ...BASE_EVENT,
       status: 'CANCELLED',
       reason: 'ITEM_PROVISION_FAILED_FUNDS_RELEASED',
-    });
+    })!;
     expect(byReasonFundsReleased.detail).toBe(
       'No se pudo entregar el ítem. Te devolvimos las monedas.',
     );
@@ -349,12 +427,12 @@ describe('describeOrderStatus', () => {
       ...BASE_EVENT,
       status: 'CANCELLED',
       message: 'No se pudo acreditar el ítem en tu inventario; se te devolvieron las monedas.',
-    });
+    })!;
     expect(byMessage.detail).toBe('No se pudo entregar el ítem. Te devolvimos las monedas.');
   });
 
   it('describes CANCELLED without recognized reason with a neutral explanation without promising a refund', () => {
-    const defaultCancelled = describeOrderStatus({ ...BASE_EVENT, status: 'CANCELLED' });
+    const defaultCancelled = describeOrderStatus({ ...BASE_EVENT, status: 'CANCELLED' })!;
     expect(defaultCancelled.label).toBe('Cancelada');
     expect(defaultCancelled.title).toBe('La compra fue cancelada');
     expect(defaultCancelled.detail).toBe(
@@ -366,12 +444,12 @@ describe('describeOrderStatus', () => {
       ...BASE_EVENT,
       status: 'CANCELLED',
       reason: 'UNKNOWN_CUSTOM_REASON',
-    });
+    })!;
     expect(unknownReason.detail).toBe('La compra no se pudo completar. Podés intentar de nuevo.');
   });
 
   it('describes EXPIRED orders with their own specific explanation', () => {
-    const expired = describeOrderStatus({ ...BASE_EVENT, status: 'EXPIRED' });
+    const expired = describeOrderStatus({ ...BASE_EVENT, status: 'EXPIRED' })!;
     expect(expired.label).toBe('Expirada');
     expect(expired.title).toBe('La reserva expiró');
     expect(expired.detail).toBe(
@@ -382,21 +460,36 @@ describe('describeOrderStatus', () => {
     expect(expired.busy).toBe(false);
   });
 
+  it('describes EXPIRED orders with outcome code MARKET_HOLD_EXPIRED from backend', () => {
+    const expired = describeOrderStatus({
+      ...BASE_EVENT,
+      status: 'EXPIRED',
+      reason: 'MARKET_HOLD_EXPIRED',
+      message: 'La reserva de monedas expiró',
+    })!;
+    expect(expired.label).toBe('Expirada');
+    expect(expired.title).toBe('La reserva expiró');
+    expect(expired.detail).toBe(
+      'La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.',
+    );
+    expect(expired.busy).toBe(false);
+  });
+
   it('does not fall back to inherited object keys for unknown reasons', () => {
-    expect(describeOrderStatus(failed('toString')).detail).toBe(GENERIC_FAILURE_DETAIL);
-    expect(describeOrderStatus(failed('__proto__')).detail).toBe(GENERIC_FAILURE_DETAIL);
+    expect(describeOrderStatus(failed('toString'))!.detail).toBe(GENERIC_FAILURE_DETAIL);
+    expect(describeOrderStatus(failed('__proto__'))!.detail).toBe(GENERIC_FAILURE_DETAIL);
   });
 });
 
 describe('additional backend terminal outcomes', () => {
   it('distinguishes charged but uncredited settlement from successful inventory delivery', () => {
-    const view = describeOrderStatus({ ...BASE_EVENT, status: 'SETTLED_UNCREDITED' });
+    const view = describeOrderStatus({ ...BASE_EVENT, status: 'SETTLED_UNCREDITED' })!;
     expect(view.busy).toBe(false);
     expect(view.title).not.toBe('Compra confirmada');
     expect(view.detail).not.toContain('El ítem ya está en tu inventario');
   });
   it('treats the generic backend REJECTED status as terminal', () => {
-    expect(describeOrderStatus({ ...BASE_EVENT, status: 'REJECTED' }).busy).toBe(false);
+    expect(describeOrderStatus({ ...BASE_EVENT, status: 'REJECTED' })!.busy).toBe(false);
   });
 });
 
@@ -406,20 +499,20 @@ describe('OrderStatusComponent translated rendering', () => {
       imports: [OrderStatusComponent],
       providers: [
         provideFakeI18n({
-          'marketplace.orderStatus.confirmedLabel': 'Confirmed',
-          'marketplace.orderStatus.confirmedTitle': 'Purchase confirmed!',
-          'marketplace.orderStatus.confirmedDetail': 'The item is now in your inventory.',
+          'marketplace.orderStatus.processingLabel': 'In progress',
+          'marketplace.orderStatus.processingTitle': 'Order in progress!',
+          'marketplace.orderStatus.processingDetail': 'Your purchase is in progress.',
         }),
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(OrderStatusComponent);
-    fixture.componentRef.setInput('event', CONFIRMED);
+    fixture.componentRef.setInput('event', PROCESSING);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Purchase confirmed!');
+    expect(host.textContent).toContain('Order in progress!');
     expect(host.querySelector('.visually-hidden')?.textContent).toContain(
-      'The item is now in your inventory.',
+      'Your purchase is in progress.',
     );
-    expect(host.textContent).not.toContain('¡Compra confirmada!');
+    expect(host.textContent).not.toContain('Compra en proceso');
   });
 });

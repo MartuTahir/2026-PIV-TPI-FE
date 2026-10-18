@@ -25,26 +25,12 @@ import {
   calculateRoscoNodePosition,
 } from '../../data-access/rosco.models';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RoscoLetterWheelComponent } from '../rosco-letter-wheel/rosco-letter-wheel.component';
+import { RoscoCreatorNodeView, RoscoLetterDraft } from './rosco-creator.models';
 import { TPipe } from '../../../../../core/i18n';
 
 export { ROSCO_ALPHABET } from '../../data-access/rosco.models';
-
-export interface RoscoLetterDraft {
-  readonly letter: string;
-  readonly enabled: boolean;
-  readonly mode: RoscoLetterMode;
-  readonly statement: string;
-  readonly answersText: string;
-}
-
-export interface RoscoCreatorNodeView {
-  readonly letter: string;
-  readonly x: number;
-  readonly y: number;
-  readonly enabled: boolean;
-  readonly isComplete: boolean;
-  readonly isSelected: boolean;
-}
+export type { RoscoCreatorNodeView, RoscoLetterDraft } from './rosco-creator.models';
 
 const DEMO_SEED: readonly (readonly [
   letter: string,
@@ -288,6 +274,7 @@ export function buildRoscoQuestionsFromDrafts(
     GenericModal,
     GenericTextarea,
     OverlayFocusDirective,
+    RoscoLetterWheelComponent,
   ],
   templateUrl: './rosco-creator.component.html',
   styleUrl: './rosco-creator.component.css',

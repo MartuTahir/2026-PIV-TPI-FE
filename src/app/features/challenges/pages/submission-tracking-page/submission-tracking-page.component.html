@@ -25,8 +25,11 @@
           {{ 'submissionTracking.types.' + data.challenge.type | t }}
         </generic-badge>
       </div>
-      <p class="cohort" [attr.title]="data.context.cohortId">
-        {{ 'submissionTracking.cohort' | t }}: {{ data.cohort.courseBaseName }}
+      <p class="cohort">
+        {{ 'submissionTracking.cohort' | t }}:
+        <generic-tooltip [text]="data.context.cohortId">
+          <span>{{ data.cohort.courseBaseName }}</span>
+        </generic-tooltip>
       </p>
     }
   </header>
@@ -35,7 +38,7 @@
       {{ 'submissionTracking.missingContext' | t }}
     </generic-callout>
   } @else if (resource.isLoading()) {
-    <generic-spinner [label]="'submissionTracking.loading' | t" />
+    <generic-skeleton variant="card" />
   } @else if (resource.error()) {
     <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
       <p>{{ errorKey() | t }}</p>
@@ -44,16 +47,9 @@
       </generic-button>
     </generic-callout>
   } @else if (snapshot(); as data) {
-    @if (data.failedStudentIds.length || data.rosterUnavailable) {
+    @if (data.rosterUnavailable) {
       <generic-callout tone="warning" [title]="'submissionTracking.partialTitle' | t">
-        @if (data.failedStudentIds.length) {
-          <p>
-            {{ 'submissionTracking.partialAttempts' | t: { count: data.failedStudentIds.length } }}
-          </p>
-        }
-        @if (data.rosterUnavailable) {
-          <p>{{ 'submissionTracking.partialRoster' | t }}</p>
-        }
+        <p>{{ 'submissionTracking.partialRoster' | t }}</p>
         <generic-button variant="ghost" (click)="resource.reload()">
           {{ 'submissionTracking.retry' | t }}
         </generic-button>
@@ -102,6 +98,7 @@
           [attr.aria-label]="'submissionTracking.title' | t"
         >
           <generic-table
+            [caption]="'submissionTracking.title' | t"
             [columns]="columns()"
             [rows]="tableRows()"
             [searchable]="false"
@@ -109,10 +106,14 @@
             [emptyMessage]="'submissionTracking.empty' | t"
           >
             <ng-template genericTableCell="student" let-value>
+              <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
-              <span class="student-name" [attr.title]="row.studentId">
-                {{ studentLabel(row) }}
-              </span>
+              <!-- ui-review: preserving [attr.title] for raw identifier accessibility while tooltip provides visual overlay -->
+              <generic-tooltip [text]="row.studentId">
+                <span class="student-name" [attr.title]="row.studentId">
+                  {{ studentLabel(row) }}
+                </span>
+              </generic-tooltip>
               <span class="student-detail">
                 {{ 'submissionTracking.studentNumber' | t }}:
                 {{ row.studentNumber ?? ('submissionTracking.unavailable' | t) }}
@@ -129,6 +130,7 @@
             </ng-template>
             <ng-template genericTableCell="state" let-value>
               <div class="attempt-state">
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let row = rowFor(value);
                 <generic-badge [tone]="stateTone(row)" [appearance]="stateAppearance(row)">
                   {{ stateLabel(row) }}
@@ -139,6 +141,7 @@
               <span class="numeric">{{ startedLabel(rowFor(value)) }}</span>
             </ng-template>
             <ng-template genericTableCell="score" let-value>
+              <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
               <span class="numeric">{{ scoreLabel(row) }}</span>
               @if (rawScoreLabel(row); as raw) {
@@ -149,6 +152,7 @@
               }
             </ng-template>
             <ng-template genericTableCell="action" let-value>
+              <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
               @if (showsEvidence()) {
                 @if (row.attempt; as attempt) {
@@ -210,6 +214,7 @@
         <generic-button variant="ghost" [disabled]="submitting()" (click)="closeAnnulment()">
           {{ 'submissionTracking.cancel' | t }}
         </generic-button>
+        <!-- ui-review: annulling an attempt is a destructive moderation action -->
         <generic-button type="submit" variant="danger" [disabled]="submitting()">
           {{ (submitting() ? 'submissionTracking.saving' : 'submissionTracking.confirmAnnul') | t }}
         </generic-button>

@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { provideRouter, Router } from '@angular/router';
@@ -5,8 +6,8 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
@@ -15,6 +16,7 @@ import {
   InvitationRegisterResponse,
 } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
+import { TermsService } from '../../data-access/terms.service';
 import { InvitationRegisterPageComponent } from './invitation-register-page.component';
 
 class InvitationServiceStub {
@@ -34,12 +36,30 @@ class InvitationServiceStub {
   }
 }
 
-class AuthServiceStub {
-  readonly termsResult = of({ version: '3', texto: 'Términos vigentes' });
+const CURRENT_TERMS: TermsOfServiceDocument = {
+  versionCode: '3',
+  effectiveFrom: '2026-01-01T00:00:00Z',
+  enforcementDate: null,
+  changeSummary: 'Resumen de cambios.',
+  sections: {
+    STUDENT: 'Términos vigentes para estudiantes.',
+    PROFESSOR: 'Términos vigentes para profesores.',
+    GESTOR: 'Términos vigentes para gestores.',
+    ADMIN: 'Términos vigentes para administradores.',
+  },
+  upcoming: null,
+};
 
-  terms(): Observable<{ version: string; texto: string }> {
-    return this.termsResult;
-  }
+function stubTermsService(): TermsService {
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => CURRENT_TERMS,
+    isLoading: (): boolean => false,
+    error: (): unknown => undefined,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+  } as unknown as TermsService;
 }
 
 const PEEK: InvitationPeek = {
@@ -94,7 +114,7 @@ describe('InvitationRegisterPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: AuthService, useValue: new AuthServiceStub() },
+        { provide: TermsService, useValue: stubTermsService() },
         { provide: InvitationService, useValue: service },
       ],
     });
@@ -200,12 +220,10 @@ describe('InvitationRegisterPageComponent', () => {
   it('rejects a picture that is not JPG, PNG or WebP', () => {
     const { fixture, host } = setup();
     const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(event: Event): void;
+      onPhotoSelected(files: File[]): void;
     };
 
-    handler.onPhotoSelected({
-      target: { files: [new File(['x'], 'doc.pdf', { type: 'application/pdf' })], value: '' },
-    } as unknown as Event);
+    handler.onPhotoSelected([new File(['x'], 'doc.pdf', { type: 'application/pdf' })]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(0);
@@ -215,14 +233,12 @@ describe('InvitationRegisterPageComponent', () => {
   it('rejects a picture heavier than 5 MB', () => {
     const { fixture, host } = setup();
     const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(event: Event): void;
+      onPhotoSelected(files: File[]): void;
     };
     const bigFile = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(bigFile, 'size', { value: 6 * 1024 * 1024 });
 
-    handler.onPhotoSelected({
-      target: { files: [bigFile], value: '' },
-    } as unknown as Event);
+    handler.onPhotoSelected([bigFile]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(0);
@@ -232,15 +248,10 @@ describe('InvitationRegisterPageComponent', () => {
   it('uploads a valid picture and sends its storage key on registration', () => {
     const { fixture, host, form } = setup();
     const handler = fixture.componentInstance as unknown as {
-      onPhotoSelected(event: Event): void;
+      onPhotoSelected(files: File[]): void;
     };
 
-    handler.onPhotoSelected({
-      target: {
-        files: [new File(['x'], 'ana.png', { type: 'image/png' })],
-        value: '',
-      },
-    } as unknown as Event);
+    handler.onPhotoSelected([new File(['x'], 'ana.png', { type: 'image/png' })]);
     fixture.detectChanges();
 
     expect(service.uploadCalls).toBe(1);

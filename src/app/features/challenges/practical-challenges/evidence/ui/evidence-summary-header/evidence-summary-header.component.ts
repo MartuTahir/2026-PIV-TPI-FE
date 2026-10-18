@@ -1,235 +1,232 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericPopover, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceFlag, EvidenceSummary } from '../../evidence-panel.models';
+import { evidenceValueText } from '../../evidence-catalog';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
-import { ALL_CONFIDENCE_LABELS, normalizeConfidenceCounts } from '../../evidence-panel.state';
-import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
+import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
 import { EvidenceFlagsPanelComponent } from '../evidence-flags-panel/evidence-flags-panel.component';
 import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
 
-/** Institutional tone of an anchor status. */
-const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
-  VERIFIED: 'green',
-  MISMATCH: 'red',
-  UNANCHORED: 'neutral',
-};
-
-/**
- * The summary header of the evidence panel (DSH-002): sessions, chain verdict,
- * flags, confidence counts and per-day anchor status. It never shows a score or a
- * verdict about the student (TML-020).
- */
+/** Compact identity and integrity context; charts own the aggregate visualizations. */
 @Component({
   selector: 'app-evidence-summary-header',
   imports: [
     GenericBadge,
+    GenericPopover,
+    GenericTitle,
     TPipe,
-    ConfidenceLabelComponent,
     EvidenceFlagsPanelComponent,
     EvidenceGapBlockComponent,
   ],
   template: `
     <section class="summary" [attr.aria-label]="'evidencePanel.summary.ariaLabel' | t">
-      <div class="summary__block">
-        <h3 class="summary__title">{{ 'evidencePanel.summary.anchors.title' | t }}</h3>
-        @if (summary().anchors.length === 0) {
-          <p class="summary__empty">{{ 'evidencePanel.summary.anchors.empty' | t }}</p>
-        } @else {
-          <ul class="summary__anchors">
+      <header class="summary__header">
+        <div>
+          <generic-title [level]="1">{{ 'evidencePanel.summary.title' | t }}</generic-title>
+          <p class="summary__student">
+            {{ studentName() || ('evidencePanel.summary.studentUnavailable' | t) }}
+          </p>
+        </div>
+        <div class="summary__integrity">
+          <generic-badge [tone]="verdictTone(summary().chainVerdict)" size="sm">
+            {{ valueText('chain', summary().chainVerdict) }}
+          </generic-badge>
+          <generic-popover
+            [triggerLabel]="'evidencePanel.summary.anchors.title' | t"
+            placement="bottom"
+            alignment="end"
+          >
+            <span popoverTrigger>{{ 'evidencePanel.summary.integrityHelp' | t }}</span>
+            <p>{{ 'evidencePanel.summary.integrityLimit' | t }}</p>
+            @if (summary().anchors.length === 0) {
+              <p>{{ 'evidencePanel.summary.anchors.empty' | t }}</p>
+            }
             @for (anchor of summary().anchors; track anchor.day) {
-              <li>
-                <generic-badge [tone]="anchorTone(anchor.status)" appearance="outline" size="sm">
-                  {{ anchor.day }} · {{ anchor.status }}
+              <p>
+                <generic-badge [tone]="anchorTone(anchor.status)" size="sm">
+                  {{ anchor.day }} · {{ valueText('anchor', anchor.status) }}
                 </generic-badge>
-              </li>
+              </p>
             }
-          </ul>
-        }
-      </div>
-
-      <div class="summary__block">
-        <h3 class="summary__title">{{ 'evidencePanel.summary.sessions.title' | t }}</h3>
-        @if (summary().sessions.length === 0) {
-          <p class="summary__empty">{{ 'evidencePanel.summary.sessions.empty' | t }}</p>
-        } @else {
-          <ul class="summary__sessions">
-            @for (session of summary().sessions; track session.sessionId) {
-              <li>
-                {{ session.sessionId }} · {{ session.state }} · {{ timestamp(session.startedAt) }}
-                <generic-badge
-                  [tone]="session.chainVerdict === 'OK' ? 'green' : 'red'"
-                  appearance="outline"
-                  size="sm"
-                >
-                  {{ session.chainVerdict }}
-                </generic-badge>
-              </li>
-            }
-          </ul>
-        }
-      </div>
-
-      <div class="summary__block">
-        <h3 class="summary__title">{{ 'evidencePanel.summary.chain.title' | t }}</h3>
-        <generic-badge
-          [tone]="summary().chainVerdict === 'OK' ? 'green' : 'red'"
-          appearance="outline"
-          size="sm"
-        >
-          {{ summary().chainVerdict }}
-        </generic-badge>
-      </div>
-
-      <div class="summary__block">
-        <h3 class="summary__title">{{ 'evidencePanel.summary.confidence.title' | t }}</h3>
-        <ul class="summary__counts">
-          @for (label of labels; track label) {
-            <li>
-              <app-confidence-label [label]="label" />
-              <span class="summary__count">{{ counts()[label] }}</span>
-            </li>
-          }
-        </ul>
-      </div>
-
-      <div class="summary__block">
-        <h3 class="summary__title">{{ 'evidencePanel.summary.flags.title' | t }}</h3>
-        <app-evidence-flags-panel
-          [flags]="summary().flags"
-          (flagClicked)="flagClicked.emit($event)"
-        />
-      </div>
-
-      <div class="summary__block">
-        <h3 class="summary__title">{{ 'evidencePanel.summary.gaps.title' | t }}</h3>
-        @if (summary().gaps.length === 0) {
-          <p class="summary__empty">{{ 'evidencePanel.summary.gaps.empty' | t }}</p>
-        } @else {
-          <ul class="summary__gaps">
-            @for (gap of summary().gaps; track gap.kind + gap.from + gap.to) {
-              <li>
+          </generic-popover>
+          @if (summary().flags.length || summary().gaps.length) {
+            <generic-popover
+              [triggerLabel]="'evidencePanel.summary.reviewDetails' | t"
+              placement="bottom"
+              alignment="end"
+              [width]="420"
+            >
+              <span popoverTrigger>
+                {{
+                  'evidencePanel.summary.reviewCount'
+                    | t: { count: summary().flags.length + summary().gaps.length }
+                }}
+              </span>
+              <app-evidence-flags-panel
+                [flags]="summary().flags"
+                (flagClicked)="flagClicked.emit($event)"
+              />
+              @for (gap of summary().gaps; track gap.kind + gap.from + gap.to) {
                 <app-evidence-gap-block [gap]="gap" />
-              </li>
+              }
+            </generic-popover>
+          }
+        </div>
+      </header>
+      <ul class="summary__sessions" [attr.aria-label]="'evidencePanel.summary.sessions.title' | t">
+        @for (session of visibleSessions(); track session.sessionId) {
+          <li class="summary__session">
+            <strong>
+              {{
+                sessionDevices()[session.sessionId] ||
+                  ('evidencePanel.summary.deviceUnavailable' | t)
+              }}
+            </strong>
+            <span class="summary__session-number">
+              {{
+                'evidencePanel.summary.sessionNumber'
+                  | t: { number: sessionNumber(session.sessionId) }
+              }}
+            </span>
+            <generic-badge [tone]="sessionStateTone(session.state)" size="sm">
+              {{ valueText('session', session.state) }}
+            </generic-badge>
+            <span class="summary__session-time">
+              <time [attr.datetime]="session.startedAt">{{ timestamp(session.startedAt) }}</time>
+              @if (session.endedAt; as endedAt) {
+                <span aria-hidden="true">→</span>
+                <time [attr.datetime]="endedAt">{{ timestamp(endedAt) }}</time>
+              }
+            </span>
+            @if (session.chainVerdict !== summary().chainVerdict) {
+              <generic-badge [tone]="verdictTone(session.chainVerdict)" size="sm">
+                {{ valueText('chain', session.chainVerdict) }}
+              </generic-badge>
             }
-          </ul>
+          </li>
+        } @empty {
+          <li>{{ 'evidencePanel.summary.sessions.empty' | t }}</li>
         }
-      </div>
-
-      <div class="summary__block">
-        <h3 class="summary__title">{{ 'evidencePanel.summary.capturers.title' | t }}</h3>
-        @if (summary().capturers.length === 0) {
-          <p class="summary__empty">{{ 'evidencePanel.summary.capturers.empty' | t }}</p>
-        } @else {
-          <ul class="summary__capturers">
-            @for (capturer of summary().capturers; track capturer.component) {
-              <li>
-                <generic-badge
-                  [tone]="capturer.state === 'ACTIVE' ? 'green' : 'red'"
-                  appearance="outline"
-                  size="sm"
-                >
-                  {{ capturer.component }} · {{ capturer.state }}
-                </generic-badge>
-                @if (capturer.reason) {
-                  <span class="summary__capturer-reason">{{ capturer.reason }}</span>
-                }
-              </li>
-            }
-          </ul>
-        }
-      </div>
+      </ul>
     </section>
   `,
   styles: `
     .summary {
-      display: flex;
-      flex-direction: column;
+      display: grid;
       gap: 0.75rem;
     }
-    .summary__title {
-      margin: 0 0 0.25rem;
-      font-size: 0.875rem;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
-      color: var(--tpi-text-secondary, #4b5563);
-    }
-    .summary__empty {
-      margin: 0;
-      color: var(--tpi-text-secondary, #4b5563);
-    }
-    .summary__anchors,
-    .summary__sessions,
-    .summary__counts {
-      list-style: none;
-      margin: 0;
-      padding: 0;
+    .summary__header {
       display: flex;
-      gap: 0.5rem;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem 1rem;
+    }
+    .summary__student {
+      margin: 0.125rem 0 0;
+      font-size: var(--fs-body);
+      color: var(--tpi-text);
+    }
+    .summary__integrity {
+      display: flex;
       flex-wrap: wrap;
       align-items: center;
+      gap: 0.5rem;
     }
-    .summary__count {
-      font-weight: 600;
-    }
-    .summary__gaps {
+    .summary__sessions {
       list-style: none;
       margin: 0;
       padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
+      display: grid;
+      gap: 0.5rem;
+      max-height: 9rem;
+      overflow: auto;
     }
-    .summary__capturers {
-      list-style: none;
-      margin: 0;
-      padding: 0;
+    .summary__session {
       display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem 0.75rem;
+      padding-block: 0.5rem;
+      border-block: 1px solid var(--tpi-border);
+      font-size: var(--fs-small);
     }
-    .summary__capturer-reason {
-      color: var(--tpi-text-secondary, #4b5563);
-      font-size: 0.8125rem;
+    .summary__session strong {
+      color: var(--tpi-text);
+      overflow-wrap: anywhere;
+    }
+    .summary__session-number,
+    .summary__session-time {
+      color: var(--tpi-text);
+    }
+    .summary__session-time {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.375rem;
+      margin-inline-start: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (max-width: 40rem) {
+      .summary__session-time {
+        flex-basis: 100%;
+        margin-inline-start: 0;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceSummaryHeaderComponent {
   private readonly i18n = inject(I18nPort);
-
-  /** The summary to present. */
   readonly summary = input.required<EvidenceSummary>();
-
-  /** Emitted when the user clicks a flag, re-emitted for the container. */
+  readonly timeRange = input<EvidenceTelemetryRange | null>(null);
+  readonly visibleSessions = computed(() => {
+    const range = this.timeRange();
+    return this.summary().sessions.filter(
+      session =>
+        !range ||
+        (Date.parse(session.startedAt) < Date.parse(range.toTs) &&
+          (!session.endedAt || Date.parse(session.endedAt) >= Date.parse(range.fromTs))),
+    );
+  });
+  /** Supplied only by an authorized identity read; never inferred from the viewer. */
+  readonly studentName = input<string | null>(null);
+  /** Human-readable device metadata, when an authorized session read provides it. */
+  readonly sessionDevices = input<Readonly<Record<string, string>>>({});
   readonly flagClicked = output<EvidenceFlag>();
 
-  /**
-   * One backend instant, formatted for display with the active language locale.
-   * @param value ISO-8601 instant
-   * @returns the formatted instant
-   */
+  sessionNumber(id: string): number {
+    return this.summary().sessions.findIndex(session => session.sessionId === id) + 1;
+  }
+
+  valueText(family: string, code: string): string {
+    return evidenceValueText(this.i18n, family, code);
+  }
   timestamp(value: string | null | undefined): string {
     return formatEvidenceTimestamp(value, this.i18n.locale());
   }
-
-  /** The three labels, always present. */
-  readonly labels = ALL_CONFIDENCE_LABELS;
-
-  /**
-   * The confidence counts, normalized to the three labels.
-   */
-  readonly counts = computed(() => normalizeConfidenceCounts(this.summary().confidenceCounts));
-
-  /**
-   * The institutional tone of an anchor status.
-   * @param status the anchor status
-   * @returns the tone
-   */
-  anchorTone(status: string): 'green' | 'red' | 'neutral' {
-    return ANCHOR_TONES[status] ?? 'neutral';
+  anchorTone(status: string): 'success' | 'danger' | 'neutral' {
+    return status === 'VERIFIED' ? 'success' : status === 'MISMATCH' ? 'danger' : 'neutral';
+  }
+  verdictTone(verdict: string): 'success' | 'danger' | 'neutral' {
+    return verdict === 'OK' ? 'success' : verdict === 'BREAK' ? 'danger' : 'neutral';
+  }
+  sessionStateTone(state: string): 'success' | 'primary' | 'gold' | 'danger' | 'neutral' {
+    switch (state) {
+      case 'ACTIVE':
+        return 'success';
+      case 'ENDED':
+        return 'primary';
+      case 'EXPIRED':
+        return 'gold';
+      case 'REVOKED':
+        return 'danger';
+      default:
+        return 'neutral';
+    }
   }
 }

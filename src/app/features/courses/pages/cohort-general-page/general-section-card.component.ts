@@ -1,11 +1,26 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { SectionDisplayStyle, SectionResponse } from '../../data-access/section.models';
+import {
+  SectionBlockedBy,
+  SectionResponse,
+  VisibilityConfig,
+  visibilityConfig,
+} from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 /** A menu action picked on a section or on one of its subsections. */
@@ -23,7 +38,14 @@ export interface SectionCardAction {
 @Component({
   selector: 'app-general-section-card',
   standalone: true,
-  imports: [GenericBadge, GenericDropdown, GenericIcon, SectionResourcesContainerComponent, TPipe],
+  imports: [
+    GenericBadge,
+    GenericDropdown,
+    GenericIcon,
+    GeneralSubsectionCardComponent,
+    SectionResourcesContainerComponent,
+    TPipe,
+  ],
   template: `
     <article
       class="section-card"
@@ -31,224 +53,236 @@ export interface SectionCardAction {
       [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
       [style.--section-accent]="section().settings.presentation.accentColor"
     >
-      <details class="section-disclosure">
-        <summary class="section-summary">
-          <span class="section-index" aria-hidden="true">
-            {{ (position() + 1).toString().padStart(2, '0') }}
-          </span>
-          <div class="section-summary-copy">
-            <span class="section-heading">
-              <span class="section-title">{{ section().title }}</span>
-              <generic-badge [tone]="section().isVisible ? 'green' : 'neutral'" size="sm">
-                {{
-                  (section().isVisible ? 'courses.visibility.visible' : 'courses.visibility.hidden')
-                    | t
-                }}
-              </generic-badge>
-              @if (!section().settings.navigation.displayInCourseIndex) {
-                <generic-badge tone="gold" appearance="outline" size="sm">
-                  {{ 'courses.sectionCard.outOfIndex' | t }}
-                </generic-badge>
-              }
+      @if (studentView() && isLocked(section())) {
+        <div
+          class="section-disclosure locked-node"
+          [attr.aria-label]="'courses.sectionCard.lockedContent' | t"
+        >
+          <div class="section-summary">
+            <span class="section-index" aria-hidden="true">
+              {{ (position() + 1).toString().padStart(2, '0') }}
             </span>
-            <span
-              class="section-description"
-              [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
-            ></span>
-            @if (restrictionsOf(section()).length > 0) {
-              <section
-                class="section-restrictions"
-                [attr.aria-label]="
-                  'courses.sectionCard.restrictionsAria' | t: { title: section().title }
-                "
-              >
-                <span class="restriction-heading">
-                  <generic-icon name="lock" [size]="16" />
-                  {{ 'courses.sectionCard.restrictionsHeading' | t }}
-                </span>
-                <ul>
-                  @for (summary of restrictionsOf(section()); track summary) {
-                    <li>
+            <div class="section-summary-copy">
+              <span class="section-heading">
+                <span class="section-title">{{ section().title }}</span>
+                @if (section().accessState === 'LOCKED') {
+                  <generic-badge tone="neutral" size="sm">
+                    <span class="badge-content">
                       <generic-icon name="lock" [size]="14" />
-                      <span>{{ summary }}</span>
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
-          </div>
-          <span class="section-chevron" aria-hidden="true">⌄</span>
-        </summary>
-
-        <div class="section-expanded">
-          <div class="section-body">
-            @if (section().settings.content.html) {
-              @if (section().settings.content.format === 'HTML') {
-                <div
-                  class="section-content rich-content"
-                  [innerHTML]="section().settings.content.html"
-                ></div>
-              } @else {
-                <p class="section-content plain-text">
-                  {{ section().settings.content.html }}
-                </p>
-              }
-            }
-            <app-section-resources-container
-              [courseCohortId]="section().courseCohortId"
-              [courseSectionId]="section().id"
-            />
-            <div class="section-meta">
-              @if (section().settings.presentation.showActivityCount) {
-                <span>
-                  {{
-                    'courses.sectionCard.activities' | t: { count: section().activeActivityCount }
-                  }}
-                </span>
-              }
-              <span>
-                {{
-                  'courses.sectionCard.format'
-                    | t: { style: displayStyleLabel(section().settings.presentation.displayStyle) }
-                }}
+                      {{ 'courses.sectionCard.locked' | t }}
+                    </span>
+                  </generic-badge>
+                }
               </span>
-              <span>
-                {{
-                  (section().settings.navigation.openMode === 'INLINE'
-                    ? 'courses.sectionCard.inline'
-                    : 'courses.sectionCard.separatePage'
-                  ) | t
-                }}
-              </span>
-              @if (section().settings.studentExperience.showProgress) {
-                <span>{{ 'courses.sectionCard.progressVisible' | t }}</span>
-              }
-              @if (section().settings.studentExperience.showCompletion) {
-                <span>{{ 'courses.sectionCard.completionVisible' | t }}</span>
+              <span
+                class="section-description"
+                [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
+              ></span>
+              @if (restrictionsOf(section()).length > 0) {
+                <section
+                  class="section-restrictions"
+                  [attr.aria-label]="
+                    'courses.sectionCard.restrictionsAria' | t: { title: section().title }
+                  "
+                >
+                  <span class="restriction-heading">
+                    <generic-icon name="lock" [size]="16" />
+                    {{ 'courses.sectionCard.restrictionsHeading' | t }}
+                  </span>
+                  <ul>
+                    @for (summary of restrictionsOf(section()); track summary) {
+                      <li>
+                        <generic-icon name="lock" [size]="14" />
+                        <span>{{ summary }}</span>
+                      </li>
+                    }
+                  </ul>
+                </section>
               }
             </div>
-            @if (canWrite()) {
-              <div class="content-actions">
-                <generic-dropdown
-                  [label]="'courses.contentActions.add' | t"
-                  [items]="contentActionItems(true)"
-                  (itemSelect)="action.emit({ section: section(), item: $event })"
-                />
-              </div>
-            }
-            @if (subsections().length > 0) {
-              <section
-                class="subsections"
-                [attr.aria-label]="
-                  'courses.sectionCard.subsectionsAria' | t: { title: section().title }
-                "
-              >
-                <h4>{{ 'courses.sectionCard.subsections' | t }}</h4>
-                <div class="subsection-list">
-                  @for (subsection of subsections(); track subsection.id) {
-                    <article class="subsection-card">
-                      <header class="subsection-header">
-                        <span class="subsection-icon" aria-hidden="true">
-                          <generic-icon name="book" [size]="18" />
-                        </span>
-                        <div class="subsection-copy">
-                          <div class="subsection-heading">
-                            <h5>{{ subsection.title }}</h5>
-                            <generic-badge
-                              [tone]="subsection.isVisible ? 'green' : 'neutral'"
-                              size="sm"
-                            >
-                              {{
-                                (subsection.isVisible
-                                  ? 'courses.visibility.visible'
-                                  : 'courses.visibility.hidden'
-                                ) | t
-                              }}
-                            </generic-badge>
-                          </div>
-                          @if (subsection.description) {
-                            <div [innerHTML]="subsection.description"></div>
-                          }
-                          @if (restrictionsOf(subsection).length > 0) {
-                            <section
-                              class="section-restrictions"
-                              [attr.aria-label]="
-                                'courses.sectionCard.restrictionsAria'
-                                  | t: { title: subsection.title }
-                              "
-                            >
-                              <span class="restriction-heading">
-                                <generic-icon
-                                  name="lock"
-                                  [size]="16"
-                                  [label]="'courses.sectionCard.restrictionsIcon' | t"
-                                />
-                                {{ 'courses.sectionCard.restrictionsHeading' | t }}
-                              </span>
-                              <ul>
-                                @for (summary of restrictionsOf(subsection); track summary) {
-                                  <li>
-                                    <generic-icon
-                                      name="lock"
-                                      [size]="14"
-                                      [label]="'courses.sectionCard.locked' | t"
-                                    />
-                                    <span>{{ summary }}</span>
-                                  </li>
-                                }
-                              </ul>
-                            </section>
-                          }
-                        </div>
-                        @if (canWrite()) {
-                          <generic-dropdown
-                            label="•••"
-                            align="right"
-                            [items]="sectionActionItems(subsection)"
-                            (itemSelect)="action.emit({ section: subsection, item: $event })"
-                          >
-                            <span class="sr-only">
-                              {{
-                                'courses.sectionCard.subsectionActions'
-                                  | t: { title: subsection.title }
-                              }}
-                            </span>
-                          </generic-dropdown>
-                        }
-                      </header>
-                      <app-section-resources-container
-                        [courseCohortId]="subsection.courseCohortId"
-                        [courseSectionId]="subsection.id"
-                      />
-                      @if (canWrite()) {
-                        <div class="content-actions subsection-actions">
-                          <generic-dropdown
-                            [label]="'courses.contentActions.add' | t"
-                            [items]="contentActionItems(false)"
-                            (itemSelect)="action.emit({ section: subsection, item: $event })"
-                          />
-                        </div>
-                      }
-                    </article>
-                  }
-                </div>
-              </section>
-            }
+            <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
           </div>
+          <p class="locked-message">
+            {{ lockedMessage(section()) }}
+          </p>
+          @if (subsections().length > 0) {
+            <section
+              class="locked-subsections"
+              [attr.aria-label]="'courses.sectionCard.subsections' | t"
+            >
+              <h4>{{ 'courses.sectionCard.subsections' | t }}</h4>
+              <div class="subsection-list">
+                @for (subsection of subsections(); track subsection.id) {
+                  <app-general-subsection-card
+                    [subsection]="subsection"
+                    [depth]="2"
+                    [subsectionsByParent]="subsectionsByParent()"
+                    [canWrite]="canWrite()"
+                    [studentView]="studentView()"
+                    [completingSectionId]="completingSectionId()"
+                    [blockedBy]="blockedByMap()"
+                    [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                    [restrictions]="restrictions()"
+                    [mutatingId]="mutatingId()"
+                    (action)="action.emit($event)"
+                    (completionRequested)="completionRequested.emit($event)"
+                  />
+                }
+              </div>
+            </section>
+          }
         </div>
-      </details>
+      } @else {
+        <details
+          class="section-disclosure"
+          [open]="sectionExpanded()"
+          [attr.open]="sectionExpanded() ? '' : null"
+          (toggle)="setSectionExpanded($event)"
+        >
+          <summary
+            class="section-summary"
+            [class.can-drag]="canWrite()"
+            (pointerdown)="onSummaryPointerDown($event)"
+            (pointermove)="onSummaryPointerMove($event)"
+            (click)="onSummaryClick($event)"
+          >
+            <span class="section-index" aria-hidden="true">
+              {{ (position() + 1).toString().padStart(2, '0') }}
+            </span>
+            <div class="section-summary-copy">
+              <span class="section-heading">
+                <span class="section-title">{{ section().title }}</span>
+                @if (!studentView()) {
+                  <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
+                    {{ visibilityConfig(section()).label | t }}
+                  </generic-badge>
+                }
+                @if (!section().settings.navigation.displayInCourseIndex) {
+                  <generic-badge tone="gold" appearance="outline" size="sm">
+                    {{ 'courses.sectionCard.outOfIndex' | t }}
+                  </generic-badge>
+                }
+              </span>
+              <span
+                class="section-description"
+                [innerHTML]="section().description || ('courses.sectionCard.noDescription' | t)"
+              ></span>
+              @if (restrictionsOf(section()).length > 0) {
+                <section
+                  class="section-restrictions"
+                  [attr.aria-label]="
+                    'courses.sectionCard.restrictionsAria' | t: { title: section().title }
+                  "
+                >
+                  <span class="restriction-heading">
+                    <generic-icon name="lock" [size]="16" />
+                    {{ 'courses.sectionCard.restrictionsHeading' | t }}
+                  </span>
+                  <ul>
+                    @for (summary of restrictionsOf(section()); track summary) {
+                      <li>
+                        <generic-icon name="lock" [size]="14" />
+                        <span>{{ summary }}</span>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+            </div>
+            <span class="section-chevron" aria-hidden="true">⌄</span>
+          </summary>
+
+          @if (sectionExpanded()) {
+            <div
+              class="section-expanded"
+              (pointerdown)="$event.stopPropagation()"
+              (mousedown)="$event.stopPropagation()"
+            >
+              <div class="section-body">
+                @if (section().settings.content.html) {
+                  @if (section().settings.content.format === 'HTML') {
+                    <div
+                      class="section-content rich-content"
+                      [innerHTML]="section().settings.content.html"
+                    ></div>
+                  } @else {
+                    <p class="section-content plain-text">
+                      {{ section().settings.content.html }}
+                    </p>
+                  }
+                }
+                @if (!studentView() || sectionExpanded()) {
+                  <app-section-resources-container
+                    #rootResources
+                    [courseCohortId]="section().courseCohortId"
+                    [courseSectionId]="section().id"
+                    [editNodes]="canWrite()"
+                    [sectionTitle]="section().title"
+                    [showCompletion]="canToggleCompletion(section())"
+                    [completionLabel]="completionLabel(section())"
+                    [completionDescription]="completionDescription(section())"
+                    [completionChecked]="section().isCompleted ?? false"
+                    [completionDisabled]="isCompletionPending(section())"
+                    (completionRequested)="completionRequested.emit(section())"
+                  />
+                  @if (canWrite()) {
+                    <div class="content-actions">
+                      <generic-dropdown
+                        [label]="'courses.contentActions.add' | t"
+                        [items]="contentActionItems(true)"
+                        (itemSelect)="onContentAction(section(), $event, rootResources)"
+                      />
+                    </div>
+                  }
+                }
+                @if (subsections().length > 0) {
+                  <section
+                    class="subsections"
+                    [attr.aria-label]="
+                      'courses.sectionCard.subsectionsAria' | t: { title: section().title }
+                    "
+                  >
+                    <h4>{{ 'courses.sectionCard.subsections' | t }}</h4>
+                    <div class="subsection-list">
+                      @for (subsection of subsections(); track subsection.id) {
+                        <app-general-subsection-card
+                          [subsection]="subsection"
+                          [depth]="2"
+                          [subsectionsByParent]="subsectionsByParent()"
+                          [canWrite]="canWrite()"
+                          [studentView]="studentView()"
+                          [completingSectionId]="completingSectionId()"
+                          [blockedBy]="blockedByMap()"
+                          [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                          [restrictions]="restrictions()"
+                          [mutatingId]="mutatingId()"
+                          (action)="action.emit($event)"
+                          (completionRequested)="completionRequested.emit($event)"
+                        />
+                      }
+                    </div>
+                  </section>
+                }
+              </div>
+            </div>
+          }
+        </details>
+      }
       @if (canWrite()) {
-        <div class="section-menu-slot">
+        <div
+          class="section-menu-slot"
+          (pointerdown)="$event.stopPropagation()"
+          (mousedown)="$event.stopPropagation()"
+        >
           <generic-dropdown
-            label="•••"
+            iconOnly
+            [label]="'courses.sectionCard.sectionActions' | t: { title: section().title }"
             align="right"
             [items]="sectionActionItems(section())"
             (itemSelect)="action.emit({ section: section(), item: $event })"
-          >
-            <span class="sr-only">
-              {{ 'courses.sectionCard.sectionActions' | t: { title: section().title } }}
-            </span>
-          </generic-dropdown>
+          />
         </div>
       }
     </article>
@@ -275,7 +309,7 @@ export interface SectionCardAction {
       border: 0;
     }
     .section-card {
-      --section-accent: var(--tpi-secondary);
+      --section-accent: var(--tpi-primary);
       position: relative;
       border: 1px solid var(--tpi-border);
       border-left: 5px solid var(--section-accent);
@@ -300,6 +334,30 @@ export interface SectionCardAction {
     .section-disclosure {
       min-width: 0;
     }
+    .locked-node {
+      background: var(--tpi-surface);
+    }
+    .locked-node .section-summary {
+      cursor: default;
+    }
+    .locked-message {
+      margin: 0.65rem 0 0;
+      color: var(--tpi-text-secondary);
+      font-size: 0.9rem;
+    }
+    .badge-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .locked-subsections {
+      margin: 0 1.1rem 1.1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--tpi-border);
+    }
+    .locked-subsections h4 {
+      margin: 0 0 0.75rem;
+    }
     .section-summary {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
@@ -308,6 +366,13 @@ export interface SectionCardAction {
       padding: 1.1rem 5.75rem 1.1rem 1.1rem;
       cursor: pointer;
       list-style: none;
+      user-select: none;
+    }
+    .section-summary.can-drag {
+      cursor: grab;
+    }
+    .section-summary.can-drag:active {
+      cursor: grabbing;
     }
     .section-summary::-webkit-details-marker {
       display: none;
@@ -320,9 +385,16 @@ export interface SectionCardAction {
       min-width: 0;
     }
     .section-chevron {
-      color: var(--tpi-text-secondary);
-      font-size: 1.25rem;
-      line-height: 1;
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: var(--tpi-text-secondary);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+      margin-top: 0.35rem;
     }
     .section-disclosure[open] .section-chevron {
       transform: rotate(180deg);
@@ -389,56 +461,6 @@ export interface SectionCardAction {
       display: grid;
       gap: 0.75rem;
     }
-    .subsection-card {
-      display: grid;
-      gap: 0.75rem;
-      padding: 0.9rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-    }
-    .subsection-header {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: start;
-      gap: 0.75rem;
-    }
-    .subsection-icon {
-      display: grid;
-      place-items: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: 6px;
-      color: var(--section-accent);
-      background: color-mix(in srgb, var(--section-accent) 12%, transparent);
-    }
-    .subsection-copy {
-      min-width: 0;
-    }
-    .subsection-heading {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    .subsection-heading h5,
-    .subsection-copy p {
-      margin: 0;
-    }
-    .subsection-heading h5 {
-      color: var(--tpi-text);
-      font-size: 1.3rem;
-      line-height: 1.25;
-    }
-    .subsection-copy p {
-      margin-top: 0.25rem;
-      color: var(--tpi-text-secondary);
-      line-height: 1.45;
-    }
-    .subsection-actions {
-      justify-content: flex-start;
-      margin-top: 0;
-    }
     .section-menu-slot {
       position: absolute;
       top: 0.7rem;
@@ -452,13 +474,6 @@ export interface SectionCardAction {
       .section-index {
         display: none;
       }
-      .subsection-header {
-        grid-template-columns: auto minmax(0, 1fr);
-      }
-      .subsection-header > generic-dropdown {
-        grid-column: 1 / -1;
-        justify-self: end;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -468,14 +483,119 @@ export class GeneralSectionCardComponent {
   /** Zero-based position among the root sections, shown as "01", "02"... */
   readonly position = input.required<number>();
   readonly subsections = input<readonly SectionResponse[]>([]);
+  readonly subsectionsByParent = input<(parentId: string) => readonly SectionResponse[]>(() => []);
   readonly canWrite = input(false);
+  readonly studentView = input(false);
+  /** The section or subsection whose completion request is in flight. */
+  readonly completingSectionId = input<string | null>(null);
+  /** Nodes identified by the backend as completion prerequisites. */
+  readonly completionEligibleSectionIds = input<ReadonlySet<string>>(new Set<string>());
+  /** Safe prerequisite references keyed by locked section id. */
+  readonly blockedBy = input<Record<string, readonly SectionBlockedBy[]>>({});
+  readonly blockedByMap = computed(
+    () => new Map<string, readonly SectionBlockedBy[]>(Object.entries(this.blockedBy())),
+  );
   /** Access summaries by section id; empty for roles that cannot see restrictions. */
   readonly restrictions = input<Record<string, readonly string[]>>({});
   /** Section being modified right now: its menu entries are disabled. */
   readonly mutatingId = input<string | null>(null);
+  /** Indicates a drag & drop reorder interaction is actively taking place. */
+  readonly isDragging = input(false);
+
+  private pointerDownX = 0;
+  private pointerDownY = 0;
+  private pointerDownTime = 0;
+  private wasDragged = false;
 
   /** Emitted when an entry of a section (or subsection) menu is picked. */
   readonly action = output<SectionCardAction>();
+  /** Student requested toggling the backend-persisted completion of this node. */
+  readonly completionRequested = output<SectionResponse>();
+  /** Manual toggle overrides by section id: preserved when reordering or refreshing. */
+  private readonly userOverrides = signal<Record<string, boolean>>({});
+
+  readonly sectionExpanded = linkedSignal({
+    source: () => ({
+      id: this.section().id,
+      defaultExpanded: false,
+      manual: this.userOverrides()[this.section().id],
+    }),
+    computation: source => {
+      if (source.manual !== undefined) {
+        return source.manual;
+      }
+      return source.defaultExpanded;
+    },
+  });
+
+  isLocked(section: SectionResponse): boolean {
+    return section.accessState === 'LOCKED';
+  }
+
+  isCompletionPending(section: SectionResponse): boolean {
+    return this.completingSectionId() === section.id;
+  }
+
+  canToggleCompletion(section: SectionResponse): boolean {
+    return (
+      this.studentView() &&
+      !this.isLocked(section) &&
+      section.isCompletionPrerequisite === true &&
+      this.completionEligibleSectionIds().has(section.id)
+    );
+  }
+
+  completionLabel(section: SectionResponse): string {
+    return this.i18n.t(
+      section.isCompleted
+        ? 'courses.sectionCard.completion.completed'
+        : 'courses.sectionCard.completion.mark',
+    );
+  }
+
+  completionDescription(section: SectionResponse): string {
+    return this.isCompletionPending(section)
+      ? this.i18n.t('courses.sectionCard.completion.updating')
+      : '';
+  }
+
+  onSummaryPointerDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    this.pointerDownX = event.clientX;
+    this.pointerDownY = event.clientY;
+    this.pointerDownTime = Date.now();
+    this.wasDragged = false;
+  }
+
+  onSummaryPointerMove(event: PointerEvent): void {
+    if (this.pointerDownTime > 0) {
+      const dx = Math.abs(event.clientX - this.pointerDownX);
+      const dy = Math.abs(event.clientY - this.pointerDownY);
+      if (dx > 4 || dy > 4) {
+        this.wasDragged = true;
+      }
+    }
+  }
+
+  onSummaryClick(event: MouseEvent): void {
+    const moved = this.wasDragged;
+    const dragging = this.isDragging();
+    const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
+
+    this.pointerDownTime = 0;
+    this.wasDragged = false;
+
+    if (moved || dragging || heldDown) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  setSectionExpanded(event: Event): void {
+    const open = (event.currentTarget as HTMLDetailsElement).open;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
+    this.sectionExpanded.set(open);
+  }
 
   private readonly i18n = inject(I18nPort);
 
@@ -483,13 +603,40 @@ export class GeneralSectionCardComponent {
     return this.restrictions()[section.id] ?? [];
   }
 
-  displayStyleLabel(style: SectionDisplayStyle): string {
-    return this.i18n.t(`courses.sectionCard.styles.${style}`);
+  lockedMessage(section: SectionResponse): string {
+    const prerequisites = this.blockedBy()[section.id] ?? section.blockedBy ?? [];
+    if (prerequisites.length > 0) {
+      return this.i18n.t('courses.sectionCard.lockedPrerequisites', {
+        titles: prerequisites.map(prerequisite => prerequisite.title).join(', '),
+      });
+    }
+
+    return this.restrictionsOf(section)[0] ?? this.i18n.t('courses.sectionCard.lockedUnavailable');
+  }
+
+  visibilityConfig(section: SectionResponse): VisibilityConfig {
+    return visibilityConfig(section.isVisible);
   }
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key));
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
+  }
+
+  /**
+   * An entry of "+ Add content": a challenge opens the node dialog of the section's roadmap nodes,
+   * right here; the rest is handled by the page.
+   */
+  onContentAction(
+    section: SectionResponse,
+    item: GenericMenuItem,
+    resources: SectionResourcesContainerComponent,
+  ): void {
+    if (item.id === 'add-challenge') {
+      resources.addChallenge();
+      return;
+    }
+    this.action.emit({ section, item });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {

@@ -11,11 +11,20 @@ import {
   CohortParticipant,
   CohortParticipantRole,
   formatRelativeTime,
+  getParticipantDisplayName,
   getParticipantLastConnection,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
+import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
+import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
+
+/** Supported columns for sorting in the participants table. */
+export type ParticipantSortKey = 'name' | 'email' | 'role' | 'group' | 'status' | 'lastConnection';
+
+/** Sort direction. */
+export type ParticipantSortDir = 'asc' | 'desc';
 
 /**
  * Presentational table displaying cohort participants (students, professors and gestors).
@@ -24,7 +33,15 @@ import {
 @Component({
   selector: 'app-cohort-participants-table',
   standalone: true,
-  imports: [NgStyle, GenericBadge, GenericEmptyState, GenericPagination, TPipe],
+  imports: [
+    NgStyle,
+    GenericBadge,
+    GenericEmptyState,
+    GenericPagination,
+    ParticipantGroupsMenuComponent,
+    ParticipantRowActionsComponent,
+    TPipe,
+  ],
   templateUrl: './cohort-participants-table.component.html',
   styleUrl: './cohort-participants-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,6 +85,15 @@ export class CohortParticipantsTableComponent {
   /** i18n key of the empty state description when no participants match. */
   readonly emptyDescription = input<string>('courses.participants.emptyDescription');
 
+  /** Active column sort key. */
+  readonly sortKey = input<ParticipantSortKey | null>(null);
+
+  /** Active column sort direction ('asc' | 'desc'). */
+  readonly sortDir = input<ParticipantSortDir>('asc');
+
+  /** Emitted when a sortable column header is clicked. */
+  readonly sortChange = output<{ key: ParticipantSortKey; dir: ParticipantSortDir }>();
+
   /** Emitted when edit mode is toggled for a participant. */
   readonly editRow = output<CohortParticipant>();
 
@@ -107,12 +133,19 @@ export class CohortParticipantsTableComponent {
     ['STUDENT', 'PROFESSOR', 'PROFESSOR_READ_ONLY', 'GESTOR'] as const
   ).map(value => ({ value, label: `courses.participantsTable.roles.${value}` }));
 
+  ariaSort(key: ParticipantSortKey): 'ascending' | 'descending' | null {
+    if (this.sortKey() !== key) return null;
+    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  toggleSort(key: ParticipantSortKey): void {
+    const dir: ParticipantSortDir =
+      this.sortKey() === key ? (this.sortDir() === 'asc' ? 'desc' : 'asc') : 'asc';
+    this.sortChange.emit({ key, dir });
+  }
+
   getDisplayName(participant: CohortParticipant): string {
-    if (participant.fullName?.trim()) {
-      return participant.fullName.trim();
-    }
-    const parts = [participant.firstName, participant.lastName].filter(Boolean);
-    return parts.length > 0 ? parts.join(' ').trim() : '—';
+    return getParticipantDisplayName(participant);
   }
 
   formatTime(participantOrDate: CohortParticipant | string | null | undefined): string {
@@ -124,7 +157,7 @@ export class CohortParticipantsTableComponent {
     return formatRelativeTime(participantOrDate, translate);
   }
 
-  getRoleTone(role: CohortParticipantRole): 'cyan' | 'magenta' | 'neutral' {
+  getRoleTone(role: CohortParticipantRole): 'cyan' | 'neutral' {
     return getParticipantRoleBadge(role).tone;
   }
 

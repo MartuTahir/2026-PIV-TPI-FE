@@ -1,0 +1,102 @@
+<fieldset class="form-section">
+  <legend class="section-legend">{{ 'theoryForm.matchingColumns' | t }}</legend>
+  @if (error('payload')) {
+    <div class="field-error-banner">{{ error('payload') }}</div>
+  }
+  <div class="matching-columns-grid">
+    <div class="matching-col">
+      <h3 class="col-title">{{ 'theoryForm.leftColumn' | t }}</h3>
+      @if (error('payload.left')) {
+        <div class="field-error-banner">{{ error('payload.left') }}</div>
+      }
+      <div class="col-items-list">
+        @for (item of left(); track $index) {
+          <div class="matching-item-row">
+            <span class="item-badge">{{ $index + 1 }}</span>
+            <div class="item-input">
+              <generic-input
+                [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
+                [value]="item"
+                (valueChange)="updateLeft.emit({ index: $index, value: $event })"
+              />
+            </div>
+            @if (left().length > 1) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                (click)="removeLeft.emit($index)"
+                [title]="'theoryForm.remove' | t"
+              >
+                ✕
+              </generic-button>
+            }
+          </div>
+        }
+      </div>
+      <generic-button variant="cyan" size="sm" (click)="addLeft.emit()">
+        {{ 'theoryForm.addConcept' | t }}
+      </generic-button>
+    </div>
+    <div class="matching-col">
+      <h3 class="col-title">{{ 'theoryForm.rightColumn' | t }}</h3>
+      @if (error('payload.right')) {
+        <div class="field-error-banner">{{ error('payload.right') }}</div>
+      }
+      <div class="col-items-list">
+        @for (item of right(); track $index) {
+          <div class="matching-item-row">
+            <span class="item-badge">{{ $index + 1 }}</span>
+            <div class="item-input">
+              <generic-input
+                [placeholder]="'theoryForm.definitionN' | t: { n: $index + 1 }"
+                [value]="item"
+                (valueChange)="updateRight.emit({ index: $index, value: $event })"
+              />
+            </div>
+            @if (right().length > 1) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                (click)="removeRight.emit($index)"
+                [title]="'theoryForm.remove' | t"
+              >
+                ✕
+              </generic-button>
+            }
+          </div>
+        }
+      </div>
+      <generic-button variant="cyan" size="sm" (click)="addRight.emit()">
+        {{ 'theoryForm.addOption' | t }}
+      </generic-button>
+    </div>
+  </div>
+  <div class="pairs-definition-section">
+    <h3 class="col-title">{{ 'theoryForm.pairsTitle' | t }}</h3>
+    @if (error('criterion.pairs') || error('criterion')) {
+      <div class="field-error-banner">{{ error('criterion.pairs') || error('criterion') }}</div>
+    }
+    <div class="pairs-list">
+      @for (leftItem of left(); track $index) {
+        @if (leftItem.trim()) {
+          <div class="pair-assignment-row">
+            <span class="pair-left-name">«{{ leftItem }}»</span>
+            <span class="pair-arrow">➔ {{ 'theoryForm.correspondsTo' | t }}</span>
+            <select
+              class="pair-select"
+              [value]="matchedRight(leftItem)"
+              (change)="pairChanged.emit({ left: leftItem, right: $any($event.target).value })"
+            >
+              <option value="">{{ 'theoryForm.selectMatch' | t }}</option>
+              @for (rightItem of right(); track $index) {
+                @if (rightItem.trim()) {
+                  <option [value]="rightItem">{{ rightItem }}</option>
+                }
+              }
+            </select>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</fieldset>

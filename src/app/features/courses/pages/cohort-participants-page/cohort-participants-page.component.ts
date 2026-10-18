@@ -11,6 +11,8 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericModal,
+  GenericSearchField,
+  GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericTextarea,
@@ -27,6 +29,7 @@ import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   CohortParticipant,
   CohortParticipantRole,
+  getParticipantDisplayName,
   getParticipantLastConnection,
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
@@ -40,8 +43,13 @@ import {
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
-import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
+import {
+  CohortParticipantsTableComponent,
+  ParticipantSortDir,
+  ParticipantSortKey,
+} from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
+import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
 /** Sorting options for cohort participants. */
@@ -100,10 +108,13 @@ function safeResourceContent<T>(
     GenericEmptyState,
     GenericIcon,
     GenericModal,
+    GenericSearchField,
+    GenericSelect,
     GenericSpinner,
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
+    ParticipantSummaryComponent,
     CsvImportSummaryComponent,
     CohortInvitationsPageComponent,
     RosterUploadModalComponent,
@@ -193,6 +204,12 @@ export class CohortParticipantsPageComponent {
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
 
+  /** Active column sort key for the participants table. */
+  readonly sortKey = signal<ParticipantSortKey | null>(null);
+
+  /** Active column sort direction ('asc' | 'desc'). */
+  readonly sortDir = signal<ParticipantSortDir>('asc');
+
   /** Options for sorting by last connection; labels are i18n keys. */
   readonly sortOptions: GenericSelectOption[] = (
     ['DEFAULT', 'NEWEST_CONNECTION', 'OLDEST_CONNECTION'] as const
@@ -206,14 +223,33 @@ export class CohortParticipantsPageComponent {
     { value: 'GESTOR', label: 'Gestor' },
   ];
 
-  /** Whether the dropdown filter menu popover is currently open. */
-  readonly isFilterMenuOpen = signal<boolean>(false);
+  /** Options of the sort select, translated. */
+  readonly sortSelectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.sortOptions.map(option => ({ ...option, label: this.i18n.t(option.label) }));
+  });
 
-  /** Whether the dropdown sort menu popover is currently open. */
-  readonly isSortMenuOpen = signal<boolean>(false);
+  /** Options of the role filter; `''` lists every role. */
+  readonly roleFilterOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.allRoles') },
+      { value: 'STUDENT', label: this.i18n.t('courses.participants.students') },
+      { value: 'PROFESSOR', label: this.i18n.t('courses.participants.professors') },
+      { value: 'PROFESSOR_READ_ONLY', label: this.i18n.t('courses.participants.observers') },
+      { value: 'GESTOR', label: this.i18n.t('courses.participants.managers') },
+    ];
+  });
 
-  /** Currently expanded accordion section within the filter menu ('role' | 'group' | 'status' | null). */
-  readonly expandedSection = signal<'role' | 'group' | 'status' | null>('role');
+  /** Options of the status filter; `''` lists every status. */
+  readonly statusFilterOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.allStatuses') },
+      { value: 'ACTIVE', label: this.i18n.t('courses.participants.activeFilter') },
+      { value: 'INACTIVE', label: this.i18n.t('courses.participants.inactiveFilter') },
+    ];
+  });
 
   /** Active zero-based page index. */
   readonly page = signal<number>(0);
@@ -294,6 +330,16 @@ export class CohortParticipantsPageComponent {
    */
   readonly availableGroups = computed<CohortGroup[]>(() => {
     return this.cohortGroupsResource.value() ?? [];
+  });
+
+  /** Options of the group filter: every group, the unassigned students, or all of them. */
+  readonly groupFilterOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.allGroups') },
+      { value: 'UNASSIGNED', label: this.i18n.t('courses.participants.unassigned') },
+      ...this.availableGroups().map(group => ({ value: group.name, label: group.name })),
+    ];
   });
 
   /**
@@ -471,7 +517,66 @@ export class CohortParticipantsPageComponent {
       return true;
     });
 
-    // 4. Sort by last connection datetime if requested
+    // 4. Sort by selected column if requested
+    if (this.sortKey()) {
+      const key = this.sortKey()!;
+      const factor = this.sortDir() === 'asc' ? 1 : -1;
+
+      return [...filtered].sort((a, b) => {
+        switch (key) {
+          case 'name': {
+            const nameA = getParticipantDisplayName(a);
+            const nameB = getParticipantDisplayName(b);
+            return factor * nameA.localeCompare(nameB, 'es', { sensitivity: 'base' });
+          }
+          case 'email': {
+            const emailA = a.email ?? '';
+            const emailB = b.email ?? '';
+            return factor * emailA.localeCompare(emailB, 'es', { sensitivity: 'base' });
+          }
+          case 'role': {
+            const roleRank: Record<string, number> = {
+              GESTOR: 0,
+              PROFESSOR: 1,
+              PROFESSOR_READ_ONLY: 2,
+              STUDENT: 3,
+            };
+            const rankA = roleRank[a.role] ?? 99;
+            const rankB = roleRank[b.role] ?? 99;
+            if (rankA !== rankB) return factor * (rankA - rankB);
+            return factor * (a.role ?? '').localeCompare(b.role ?? '');
+          }
+          case 'group': {
+            const ga = a.groups?.[0]?.name ?? a.groupName ?? '';
+            const gb = b.groups?.[0]?.name ?? b.groupName ?? '';
+            if (!ga && !gb) return 0;
+            if (!ga) return 1;
+            if (!gb) return -1;
+            return factor * ga.localeCompare(gb, 'es', { sensitivity: 'base' });
+          }
+          case 'status': {
+            const inactA = isParticipantInactive(a.status) ? 1 : 0;
+            const inactB = isParticipantInactive(b.status) ? 1 : 0;
+            if (inactA !== inactB) return factor * (inactA - inactB);
+            return factor * (a.status ?? '').localeCompare(b.status ?? '');
+          }
+          case 'lastConnection': {
+            const dateA = getParticipantLastConnection(a);
+            const dateB = getParticipantLastConnection(b);
+            const timeA = dateA ? new Date(dateA).getTime() : NaN;
+            const timeB = dateB ? new Date(dateB).getTime() : NaN;
+            if (Number.isNaN(timeA) || Number.isNaN(timeB)) {
+              return Number.isNaN(timeA) === Number.isNaN(timeB) ? 0 : Number.isNaN(timeA) ? 1 : -1;
+            }
+            return factor * (timeA - timeB);
+          }
+          default:
+            return 0;
+        }
+      });
+    }
+
+    // 5. Fallback sort by last connection datetime if requested via toolbar dropdown
     if (sort === 'NEWEST_CONNECTION') {
       return [...filtered].sort((a, b) => {
         const dateA = getParticipantLastConnection(a);
@@ -558,50 +663,33 @@ export class CohortParticipantsPageComponent {
     return this.i18n.t('courses.participants.errors.generic');
   });
 
-  onSearchInput(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.searchTerm.set(target.value);
+  onSearchChange(term: string): void {
+    this.searchTerm.set(term);
     this.page.set(0);
-  }
-
-  toggleFilterMenu(): void {
-    if (this.isFilterMenuOpen()) {
-      this.isFilterMenuOpen.set(false);
-    } else {
-      this.isSortMenuOpen.set(false);
-      this.isFilterMenuOpen.set(true);
-    }
-  }
-
-  closeFilterMenu(): void {
-    this.isFilterMenuOpen.set(false);
-  }
-
-  toggleSortMenu(): void {
-    if (this.isSortMenuOpen()) {
-      this.isSortMenuOpen.set(false);
-    } else {
-      this.isFilterMenuOpen.set(false);
-      this.isSortMenuOpen.set(true);
-    }
-  }
-
-  closeSortMenu(): void {
-    this.isSortMenuOpen.set(false);
   }
 
   selectSort(option: string): void {
     if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
       this.sortBy.set(option);
+      this.sortKey.set('lastConnection');
+      this.sortDir.set(option === 'NEWEST_CONNECTION' ? 'desc' : 'asc');
+    } else {
+      this.sortBy.set('DEFAULT');
+      this.sortKey.set(null);
+      this.sortDir.set('asc');
+    }
+    this.page.set(0);
+  }
+
+  onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
+    this.sortKey.set(event.key);
+    this.sortDir.set(event.dir);
+    if (event.key === 'lastConnection') {
+      this.sortBy.set(event.dir === 'desc' ? 'NEWEST_CONNECTION' : 'OLDEST_CONNECTION');
     } else {
       this.sortBy.set('DEFAULT');
     }
     this.page.set(0);
-    this.closeSortMenu();
-  }
-
-  toggleSection(section: 'role' | 'group' | 'status'): void {
-    this.expandedSection.update(curr => (curr === section ? null : section));
   }
 
   selectRole(role: string): void {
@@ -619,31 +707,14 @@ export class CohortParticipantsPageComponent {
     this.page.set(0);
   }
 
-  onSortChange(value: string | Event): void {
-    if (typeof value === 'string') {
-      this.selectSort(value);
-    } else {
-      const target = value.target as HTMLSelectElement;
-      this.selectSort(target.value);
-    }
-  }
-
   clearAllFilters(): void {
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
+    this.sortBy.set('DEFAULT');
+    this.sortKey.set(null);
+    this.sortDir.set('asc');
     this.page.set(0);
-  }
-
-  getStatusFilterLabel(status: string): string {
-    switch (status) {
-      case 'ACTIVE':
-        return this.i18n.t('courses.participants.activeFilter');
-      case 'INACTIVE':
-        return this.i18n.t('courses.participants.inactiveFilter');
-      default:
-        return this.i18n.t('courses.participants.allStatuses');
-    }
   }
 
   openStatusModal(participant: CohortParticipant): void {
@@ -736,25 +807,6 @@ export class CohortParticipantsPageComponent {
         this.toast.show(message, { tone: 'red' });
       },
     });
-  }
-
-  getRoleLabel(role: string): string {
-    switch (role) {
-      case 'STUDENT':
-      case 'PROFESSOR':
-      case 'PROFESSOR_READ_ONLY':
-      case 'GESTOR':
-        return this.i18n.t(`courses.participants.roleFilterLabels.${role}`);
-      default:
-        return role;
-    }
-  }
-
-  getGroupDisplayLabel(group: string): string {
-    if (group === 'UNASSIGNED') {
-      return this.i18n.t('courses.participants.noGroup');
-    }
-    return group;
   }
 
   onPageChange(newPage: number): void {
@@ -911,7 +963,7 @@ export class CohortParticipantsPageComponent {
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
         next: (blob: Blob) => {
-          this.blobSaver(blob, `participantes-cohorte-${id}.csv`);
+          this.blobSaver(blob, `participantes-curso-${id}.csv`);
           this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
         },
         error: (err: unknown) => {

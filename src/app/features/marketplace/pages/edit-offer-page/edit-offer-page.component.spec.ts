@@ -15,7 +15,7 @@ import {
 } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { courseMarketContextDoubleWithEndDate as courseMarketContextDouble } from '../../data-access/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
@@ -443,8 +443,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     });
 
     it('says so instead of spinning forever, and offers no form', () => {
-      expect(text()).toContain('No pudimos cargar la cohorte');
-      expect(host().querySelector('generic-spinner')).toBeNull();
+      expect(text()).toContain('No pudimos cargar el curso');
+      expect(host().querySelector('generic-skeleton')).toBeNull();
       expect(host().querySelector('app-offer-form')).toBeNull();
     });
 

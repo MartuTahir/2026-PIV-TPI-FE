@@ -8,14 +8,24 @@ export type ChallengeTimeLimitAction = 'SUBMIT' | 'CLOSE' | 'MARK_LATE';
 export type ChallengeGradingMode = 'AUTOMATIC' | 'MANUAL' | 'MIXED';
 export type ChallengeScoreRounding = 'HALF_UP' | 'DOWN' | 'NONE';
 export type ChallengeCountedAttempt = 'BEST' | 'LAST' | 'FIRST_PASSED';
-export type ChallengeLifeAtStakePolicy = 'NEVER' | 'LAST_ATTEMPT' | 'EVERY_ATTEMPT';
 export type ChallengeResultsVisibility = 'ON_CORRECTION' | 'AFTER_CLOSE';
 
+/**
+ * Item effects the engine accepts. The form offers the local alias; the engine also
+ * accepts the Accounting wire code, so a saved one counts as the same effect.
+ */
+export const CHALLENGE_ITEM_EFFECTS = [
+  { alias: 'SHIELD', wireCode: 'ABSORB_FAILURE' },
+  { alias: 'BOOST_XP', wireCode: 'XP_MULTIPLIER' },
+  { alias: 'BOOST_COINS', wireCode: 'COIN_MULTIPLIER' },
+] as const;
+
+export type ChallengeItemEffect = (typeof CHALLENGE_ITEM_EFFECTS)[number]['alias'];
+
+/** Most items a professor may allow per attempt; null in the settings means no limit. */
+export const MAX_ITEMS_PER_ATTEMPT = 3;
+
 export interface ChallengeSettings {
-  /** First instant when attempts may open, with time zone; null when always open. */
-  opensAt: string | null;
-  /** Last instant when attempts may open, with time zone; null when never closing. */
-  closesAt: string | null;
   latePolicy: ChallengeLatePolicy;
   /** 1 to 100; only with ACCEPT_WITH_PENALTY. */
   latePenaltyPercent: number | null;
@@ -39,20 +49,16 @@ export interface ChallengeSettings {
   qualityVariationEnabled: boolean;
   aiAdjustmentEnabled: boolean;
   itemsAllowed: boolean;
+  /** Aliases or wire codes of `CHALLENGE_ITEM_EFFECTS`; empty allows every effect. */
   allowedItemEffects: string[];
-  /** 0 to 20; null means no limit. */
+  /** 0 to `MAX_ITEMS_PER_ATTEMPT`; null means no limit. */
   maxItemsPerAttempt: number | null;
-  lifeAtStakePolicy: ChallengeLifeAtStakePolicy;
-  recoveryAllowed: boolean;
   llmAllowed: boolean;
-  visibleBeforeOpen: boolean;
   resultsVisibility: ChallengeResultsVisibility;
 }
 
 /** Engine defaults, mirrored so a new challenge can start from them. */
 export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
-  opensAt: null,
-  closesAt: null,
   latePolicy: 'ACCEPT',
   latePenaltyPercent: null,
   timeLimitMinutes: null,
@@ -71,12 +77,19 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   itemsAllowed: true,
   allowedItemEffects: [],
   maxItemsPerAttempt: null,
-  lifeAtStakePolicy: 'LAST_ATTEMPT',
-  recoveryAllowed: true,
   llmAllowed: true,
-  visibleBeforeOpen: true,
   resultsVisibility: 'ON_CORRECTION',
 };
+
+/** Every effect token the engine accepts: aliases and wire codes. */
+const KNOWN_ITEM_EFFECTS: ReadonlySet<string> = new Set(
+  CHALLENGE_ITEM_EFFECTS.flatMap(effect => [effect.alias, effect.wireCode]),
+);
+
+/** Effect names saved before the engine restricted them, which it would refuse to save again. */
+export function unknownItemEffects(effects: readonly string[]): string[] {
+  return effects.filter(effect => !KNOWN_ITEM_EFFECTS.has(effect));
+}
 
 /**
  * Settings in force for a version, falling back to the engine defaults.
@@ -84,9 +97,68 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
  * The spread also keeps options the engine may add later: the form spreads the
  * loaded object on every edit, so a PUT never resets a setting this client does
  * not know about yet (the engine replaces the whole block when `settings` is sent).
+ * Effect names saved before the engine restricted them are kept: dropping them could
+ * leave the list empty, which the engine reads as "every effect", so the settings form
+ * reports them and blocks saving until the professor chooses the effects again.
  */
 export function resolveChallengeSettings(
   settings: ChallengeSettings | undefined,
 ): ChallengeSettings {
-  return { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
+  const resolved = { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
+  return { ...resolved, allowedItemEffects: resolved.allowedItemEffects ?? [] };
+}
+
+/**
+ * Settings that differ from the engine defaults, so a form can say what was customized.
+ * The effect list is compared as a set: the order the professor ticked them in is not a change.
+ */
+export function changedSettings(settings: ChallengeSettings): (keyof ChallengeSettings)[] {
+  const keys = Object.keys(CHALLENGE_SETTINGS_DEFAULTS) as (keyof ChallengeSettings)[];
+  return keys.filter(key => {
+    const current = settings[key];
+    const standard = CHALLENGE_SETTINGS_DEFAULTS[key];
+    if (Array.isArray(current) && Array.isArray(standard)) {
+      return current.length !== standard.length || current.some(item => !standard.includes(item));
+    }
+    return current !== standard;
+  });
+}
+
+/** What the basic part of the form says and some advanced options depend on. */
+export interface SettingsContext {
+  /** Retries typed, or null while the field holds no whole number. */
+  retries: number | null;
+  /** Approval threshold typed, or null while the field holds no whole number. */
+  approvalThreshold: number | null;
+}
+
+export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
+  retries: null,
+  approvalThreshold: null,
+};
+
+/** Retries 0 means one attempt only: nothing is waited for, penalized or chosen between. */
+export function allowsSingleAttempt(context: SettingsContext): boolean {
+  return context.retries === 0;
+}
+
+/** Whether an option that only means something with a second attempt is not on its standard. */
+export function hasCustomRetryOptions(settings: ChallengeSettings): boolean {
+  const standard = CHALLENGE_SETTINGS_DEFAULTS;
+  return (
+    settings.cooldownMinutes !== standard.cooldownMinutes ||
+    settings.retryPenaltyPercent !== standard.retryPenaltyPercent ||
+    settings.countedAttempt !== standard.countedAttempt
+  );
+}
+
+/** The settings with the options that need a second attempt back on their standard value. */
+export function withoutRetryOptions(settings: ChallengeSettings): ChallengeSettings {
+  const standard = CHALLENGE_SETTINGS_DEFAULTS;
+  return {
+    ...settings,
+    cooldownMinutes: standard.cooldownMinutes,
+    retryPenaltyPercent: standard.retryPenaltyPercent,
+    countedAttempt: standard.countedAttempt,
+  };
 }

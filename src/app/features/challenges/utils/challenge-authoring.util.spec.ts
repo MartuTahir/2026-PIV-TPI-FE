@@ -4,6 +4,8 @@ import {
   dueDateProblem,
   dueDateToSend,
   formatChallengeDate,
+  settingsContext,
+  wholeNumberOrNull,
 } from './challenge-authoring.util';
 
 describe('canManageChallenge', () => {
@@ -69,9 +71,9 @@ describe('formatChallengeDate', () => {
 describe('dueDateProblem', () => {
   const now = new Date('2026-10-12T10:00').getTime();
 
-  it('requires a due date even when the loaded version had none', () => {
-    expect(dueDateProblem('', null, now)).toBe('deadlineRequired');
-    expect(dueDateProblem('', '2026-10-20T18:00:00', now)).toBe('deadlineRequired');
+  it('accepts an empty due date, with or without a loaded one, and clears it (G09-HU39)', () => {
+    expect(dueDateProblem('', null, now)).toBe('');
+    expect(dueDateProblem('', '2026-10-20T18:00:00', now)).toBe('');
   });
 
   it('accepts a new or moved due date only when it lies after now', () => {
@@ -95,5 +97,34 @@ describe('dueDateToSend', () => {
     expect(dueDateToSend('2026-11-01T09:30', '2026-10-01T09:30:45')).toBe('2026-11-01T09:30');
     expect(dueDateToSend('2026-11-01T09:30', null)).toBe('2026-11-01T09:30');
     expect(dueDateToSend('', '2026-10-01T09:30:45')).toBeNull();
+  });
+});
+
+describe('wholeNumberOrNull', () => {
+  it('reads whole numbers, ignoring surrounding spaces', () => {
+    expect(wholeNumberOrNull('0')).toBe(0);
+    expect(wholeNumberOrNull(' 12 ')).toBe(12);
+  });
+
+  it('answers null for anything that is not a whole number', () => {
+    for (const raw of ['', '   ', 'a', '1.5', '-1', '1e3', '2 3', '0x10']) {
+      expect(wholeNumberOrNull(raw)).toBeNull();
+    }
+  });
+});
+
+describe('settingsContext', () => {
+  it('turns the basic fields into the context the settings need', () => {
+    expect(settingsContext('0', '70')).toEqual({
+      retries: 0,
+      approvalThreshold: 70,
+    });
+  });
+
+  it('keeps null for the fields that hold no number yet', () => {
+    expect(settingsContext('', 'abc')).toEqual({
+      retries: null,
+      approvalThreshold: null,
+    });
   });
 });

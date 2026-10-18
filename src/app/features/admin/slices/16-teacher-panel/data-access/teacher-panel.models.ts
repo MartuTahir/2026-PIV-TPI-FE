@@ -11,6 +11,9 @@ import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ing
 export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
+/** Endpoint to post manual pedagogical notices (S3-31 / S3-33). */
+export const NOTICES_ENDPOINT = '/backoffice/reports/notices';
+
 /**
  * Panel as the backend really answers: `freshness` is declared on the DTO but the service does
  * not fill it yet, so it can arrive null even though the shared contract types it as present.
@@ -105,6 +108,65 @@ export function filterStudents<T extends StudentActivitySummary>(
   return filter === 'ALL'
     ? [...students]
     : students.filter(student => student.riskLevel === filter);
+}
+
+/**
+ * Light read of the freshness of every source of ingestion: the same one the Monitor de datos uses.
+ * The panel carries a freshness of its own, but it is read together with the whole panel, so the
+ * badge follows the sources with this read instead, every few seconds. ADMIN only on the backend,
+ * where it is two small reads (the counters of each source and the PAR-23 threshold).
+ */
+export const SOURCES_FRESHNESS_ENDPOINT = '/backoffice/reports/health/freshness';
+
+/**
+ * The freshness the badge shows: for each source the panel reads from, the live stats when the
+ * light read has them, and otherwise the ones the panel came with (a source that never published
+ * has no live row and keeps counting as late). Sources the panel does not read from are left out,
+ * and the order of the panel is kept.
+ *
+ * @param own freshness the panel came with
+ * @param live freshness of every source of the platform, as the light read answers it
+ */
+export function mergeLiveFreshness(
+  own: readonly SourceIngestionStats[],
+  live: readonly SourceIngestionStats[],
+): SourceIngestionStats[] {
+  const liveByTeam = new Map(live.map(stats => [stats.sourceTeam, stats]));
+  return own.map(stats => liveByTeam.get(stats.sourceTeam) ?? stats);
+}
+
+/** Lowercase and without accents, so "María" and "maria" are the same thing to a search. */
+const forSearch = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * Students whose name matches what the teacher typed. Every word typed has to be in the name, in
+ * any order and without caring for case or accents ("rojo ros" finds "Rosa Rojo"). A student whose
+ * name is not known yet cannot match, so while the names arrive the result grows. Without a search
+ * it is everyone, with a name or not.
+ */
+export function filterByName<T extends StudentActivitySummary>(
+  students: readonly T[],
+  identities: ReadonlyMap<string, StudentIdentity>,
+  search: string,
+): T[] {
+  const words = forSearch(search)
+    .split(/\s+/)
+    .filter(word => word !== '');
+  if (words.length === 0) {
+    return [...students];
+  }
+  return students.filter(student => {
+    const name = identities.get(student.studentId)?.name;
+    if (!name) {
+      return false;
+    }
+    const haystack = forSearch(name);
+    return words.every(word => haystack.includes(word));
+  });
 }
 
 /** Position of a level from the most severe; a student without risk goes after all of them. */
@@ -212,4 +274,12 @@ export function toFreshnessStats(freshness: DataFreshness | null): SourceIngesti
     minutesSinceLastEvent: source.minutesSinceLastEvent,
     thresholdMinutes: freshness.thresholdMinutes,
   }));
+}
+
+/** Result of a manual notice after passing through caseConverterInterceptor. */
+export interface ManualNoticeResult {
+  noticeId: string;
+  eventId: string;
+  createdAt: string;
+  replayed: boolean;
 }

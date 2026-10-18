@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import {
   MetricAvailability,
@@ -147,8 +148,46 @@ describe('ReportConfigFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('period_withoutPreset_defaultsToTheLastSevenDays', () => {
+    // GIVEN / WHEN: freshly rendered form without a template preset (or with blank preset dates)
+    const fixedNow = new Date(2026, 9, 15, 12, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(fixedNow);
+    try {
+      const fixedFixture = TestBed.createComponent(ReportConfigFormComponent);
+      fixedFixture.componentRef.setInput('metrics', CATALOG);
+      fixedFixture.detectChanges();
+      const fixedComponent = fixedFixture.componentInstance;
+
+      // THEN: the range covers [today - 7 days, today] and satisfies period validation
+      expect(fixedComponent.from()).toBe('2026-10-08');
+      expect(fixedComponent.to()).toBe('2026-10-15');
+
+      // AND WHEN: a preset carries empty date strings
+      fixedFixture.componentRef.setInput('preset', { ...PRESET, from: '', to: '' });
+      expect(fixedComponent.from()).toBe('2026-10-08');
+      expect(fixedComponent.to()).toBe('2026-10-15');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('submit_withoutMetrics_showsNoMetricsErrorWithDefaultPeriod', () => {
+    // GIVEN / WHEN: the period already defaults to the last 7 days, only metrics are missing
+    component.submit();
+
+    // THEN
+    expect(emitted).toEqual([]);
+    expect(component.visibleErrors()).toEqual([REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS]);
+    expect(renderedText()).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
+  });
+
   it('submit_emptyDefinition_showsEveryErrorAndEmitsNothing', () => {
-    // GIVEN / WHEN
+    // GIVEN: the user also clears the default period
+    component.from.set('');
+    component.to.set('');
+
+    // WHEN
     component.submit();
 
     // THEN
@@ -500,6 +539,91 @@ describe('ReportConfigFormComponent', () => {
     expect(component.fromError()).toBe(FUTURE_DATE_MESSAGE);
     expect(element.querySelector('#report-from')?.getAttribute('aria-invalid')).toBe('true');
     expect(renderedText()).toContain(FUTURE_DATE_MESSAGE);
+  });
+
+  it('dateFields_wearTheKitFieldClasses_soTheyAlignWithTheKitInputs', () => {
+    // GIVEN the form, with the kit's template picker and course input next to the two date fields
+    const element = fixture.nativeElement as HTMLElement;
+
+    // WHEN the period fields are read
+    const fields = ['report-from', 'report-to'].map(id => ({
+      input: element.querySelector<HTMLInputElement>(`#${id}`),
+      label: element.querySelector(`label[for="${id}"]`),
+    }));
+
+    // THEN each one is a kit field (label above a control), not a hand-made copy of it
+    for (const { input, label } of fields) {
+      expect(input).not.toBeNull();
+      expect(label).not.toBeNull();
+      expect(input!.classList.contains('tpi-control')).toBe(true);
+      expect(label!.parentElement!.classList.contains('tpi-field')).toBe(true);
+      expect(input!.parentElement).toBe(label!.parentElement);
+    }
+  });
+
+  it('dateFieldError_wearsTheKitErrorClassAndDescribesTheInput', () => {
+    // GIVEN a valid definition and a future day typed into the start field
+    fillValidDefinition();
+    const element = fixture.nativeElement as HTMLElement;
+    const from = element.querySelector<HTMLInputElement>('#report-from');
+    expect(from).not.toBeNull();
+    from!.value = '2999-01-01';
+    from!.dispatchEvent(new Event('input'));
+
+    // WHEN the form renders the error
+    fixture.detectChanges();
+
+    // THEN the message uses the kit's error style and is the description of the input
+    const error = element.querySelector('#report-from-error');
+    expect(error).not.toBeNull();
+    expect(error!.classList.contains('tpi-err')).toBe(true);
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(from!.getAttribute('aria-describedby')).toBe('report-from-error');
+  });
+
+  it('dateToError_whenTheEndIsBeforeTheStart_wearsTheKitErrorClassAndDescribesTheInput', () => {
+    // GIVEN a start day and an end day typed before it
+    const element = fixture.nativeElement as HTMLElement;
+    const from = element.querySelector<HTMLInputElement>('#report-from');
+    const to = element.querySelector<HTMLInputElement>('#report-to');
+    expect(from).not.toBeNull();
+    expect(to).not.toBeNull();
+    from!.value = '2026-09-10';
+    from!.dispatchEvent(new Event('input'));
+    to!.value = '2026-09-01';
+    to!.dispatchEvent(new Event('input'));
+
+    // WHEN the form renders the error
+    fixture.detectChanges();
+
+    // THEN the message of the end field uses the kit's error style and describes that input
+    const error = element.querySelector('#report-to-error');
+    expect(error).not.toBeNull();
+    expect(error!.classList.contains('tpi-err')).toBe(true);
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(error!.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_REVERSED);
+    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
+  });
+
+  it('dateToError_whenThePeriodIsTooLong_wearsTheKitErrorClassAndDescribesTheInput', () => {
+    // GIVEN a period of 181 days that was sent
+    fillValidDefinition();
+    component.from.set('2026-01-01');
+    component.to.set('2026-06-30');
+    component.submit();
+
+    // WHEN the form renders the error
+    fixture.detectChanges();
+
+    // THEN the message of the end field uses the kit's error style and describes that input
+    const element = fixture.nativeElement as HTMLElement;
+    const to = element.querySelector<HTMLInputElement>('#report-to');
+    const error = element.querySelector('#report-to-error');
+    expect(to).not.toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.classList.contains('tpi-err')).toBe(true);
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
   });
 
   it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {

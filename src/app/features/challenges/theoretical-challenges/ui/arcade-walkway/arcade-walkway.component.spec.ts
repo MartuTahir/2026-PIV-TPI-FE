@@ -6,10 +6,12 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
+import { PET_ART } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
 import {
   ArcadeWalkwayComponent,
+  MACHINE_CLOSE_MS,
   SPOT_GAP,
   NPC_SPACING,
   NPC_SPACING_SHARE,
@@ -433,12 +435,6 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.art().key).toBe('MEADOW');
     });
 
-    it('draws the PLATFORM world as the meadow, its cliffs having become the meadow', () => {
-      renderIn('PLATFORM');
-
-      expect(walkway.art()).toBe(sceneArt('MEADOW'));
-    });
-
     it('flips the characters of a scene whose sheets look right, to face the player', () => {
       fixture = TestBed.createComponent(ArcadeWalkwayComponent);
       fixture.componentRef.setInput('questions', many);
@@ -481,22 +477,22 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.character(0)).toBe(sceneArt('CEMETERY').characters[0]);
     });
 
-    it('draws the medieval world with its own layers and creatures', () => {
-      const host = renderIn('MEDIEVAL');
+    it('draws the desert world with its own layers and creatures', () => {
+      const host = renderIn('DESERT');
       const layers = Array.from(host.querySelectorAll<HTMLElement>('.layer'));
 
-      expect(layers.length).toBe(sceneArt('MEDIEVAL').layers.length);
-      expect(layers[0].style.backgroundImage).toContain('castle/background/layer-1.png');
+      expect(layers.length).toBe(sceneArt('DESERT').layers.length);
+      expect(layers[0].style.backgroundImage).toContain('pyramids/background/layer-1.png');
       // The creatures already look left, toward the player.
       expect(host.querySelector('.npc.flip')).toBeNull();
     });
 
     it('takes turns among the characters of the scene and plays each sheet with its frames', () => {
-      renderIn('MEDIEVAL');
-      const characters = sceneArt('MEDIEVAL').characters;
+      renderIn('DESERT');
+      const characters = sceneArt('DESERT').characters;
 
       expect(walkway.character(characters.length)).toBe(characters[0]);
-      expect(walkway.spriteStyle(characters[1].idle)['--frames']).toBe('8');
+      expect(walkway.spriteStyle(characters[1].idle)['--frames']).toBe('2');
     });
   });
 
@@ -504,7 +500,7 @@ describe('ArcadeWalkwayComponent', () => {
     const renderWith = (pet: StudentPet | null): HTMLElement => {
       fixture = TestBed.createComponent(ArcadeWalkwayComponent);
       fixture.componentRef.setInput('questions', questions);
-      fixture.componentRef.setInput('world', 'MEDIEVAL');
+      fixture.componentRef.setInput('world', 'MEADOW');
       fixture.componentRef.setInput('pet', pet);
       fixture.detectChanges();
       walkway = fixture.componentInstance;
@@ -512,13 +508,13 @@ describe('ArcadeWalkwayComponent', () => {
     };
 
     it("plays the student with their pet, sized to the scene's pixels", () => {
-      const host = renderWith({ kind: 'CHICKEN', color: 'WHITE' });
+      const host = renderWith({ kind: 'CHICKEN', color: 'A' });
       const player = host.querySelector<HTMLElement>('.player')!;
 
       expect(player.querySelector<HTMLElement>('.sprite')?.style.backgroundImage).toContain(
         'pets/chicken-idle.png',
       );
-      expect(player.style.getPropertyValue('--sprite')).toBe(`${sceneArt('MEDIEVAL').petSize}cqh`);
+      expect(player.style.getPropertyValue('--sprite')).toBe(`${sceneArt('MEADOW').petSize}cqh`);
     });
 
     it('puts a walking pet down on the floor, and leaves a flying one in the air', () => {
@@ -532,18 +528,35 @@ describe('ArcadeWalkwayComponent', () => {
       expect(ground(null)).toBe('0');
     });
 
-    it('draws every pet roadmap offers today', () => {
+    it('draws every pet roadmap offers', () => {
       for (const kind of PET_KINDS) {
-        expect(
-          renderWith({ kind }).querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage,
-        ).toContain(`pets/${kind.toLowerCase()}-idle.png`);
+        const image = renderWith({ kind }).querySelector<HTMLElement>('.player .sprite')?.style
+          .backgroundImage;
+        expect(image).toContain(PET_ART[kind]!.idle.image);
       }
+    });
+
+    it('draws the B variant of the chicken and the robot, and A for the rest', () => {
+      const idle = (pet: StudentPet): string | undefined =>
+        renderWith(pet).querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage;
+
+      expect(idle({ kind: 'CHICKEN', color: 'B' })).toContain('chicken_b-idle');
+      expect(idle({ kind: 'CHICKEN', color: 'A' })).toContain('chicken-idle');
+      expect(idle({ kind: 'ROBOT', color: 'B' })).toContain('robot_b-idle');
+      expect(idle({ kind: 'ROBOT' })).toContain('robot-idle');
+    });
+
+    it('draws the flying demon for DEMON, the walking one for DEMON_WALK, and the saucer for UFO', () => {
+      expect(PET_ART.DEMON?.idle.image).toContain('flying_demon-idle');
+      expect(PET_ART.DEMON?.ground).toBe(0);
+      expect(PET_ART.DEMON_WALK?.idle.image).toContain('/demon-idle');
+      expect(PET_ART.UFO?.idle.image).toContain('flying_alien-idle');
     });
 
     it("falls back to the scene's character without a pet", () => {
       expect(
         renderWith(null).querySelector<HTMLElement>('.player')?.style.getPropertyValue('--sprite'),
-      ).toBe(`${sceneArt('MEDIEVAL').spriteSize}cqh`);
+      ).toBe(`${sceneArt('MEADOW').spriteSize}cqh`);
     });
   });
 
@@ -2057,6 +2070,113 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(speedButton(host)?.disabled).toBe(true);
     });
+  });
+  describe('switching views keeps the place (HU97)', () => {
+    it('takes the keys as soon as it shows, without a click on the scene', () => {
+      const host = render();
+
+      expect(document.activeElement).toBe(host.querySelector('.scene'));
+    });
+
+    it('opens in front of the character of the question it is told to start at', () => {
+      fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+      fixture.componentRef.setInput('questions', questions);
+      fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+      fixture.componentRef.setInput('startIndex', 2);
+      fixture.detectChanges();
+      walkway = fixture.componentInstance;
+
+      expect(walkway.playerX()).toBe(walkway.npcX(2) - TALK_RANGE / 2);
+    });
+
+    it('tells the page the last character the player walked up to', () => {
+      render();
+      const reached: number[] = [];
+      walkway.current.subscribe(index => reached.push(index));
+
+      standAt(1);
+      TestBed.tick();
+      standAt(2);
+      TestBed.tick();
+
+      expect(reached).toEqual([1, 2]);
+    });
+
+    it('plays the keys when nothing has the focus, so the first one needs no click', () => {
+      render();
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect(document.activeElement).toBe(document.body);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+
+      expect(walkway.direction()).toBe(1);
+      expect(document.activeElement).toBe(
+        (fixture.nativeElement as HTMLElement).querySelector('.scene'),
+      );
+    });
+
+    it('keeps the Enter that sends a machine answer from reaching the scene', () => {
+      const open: StudentQuestion = {
+        itemVersionId: 40,
+        statement: 'Explicá TCP',
+        type: 'OPEN_ANSWER',
+        points: 0,
+        payload: {},
+      };
+      const host = render();
+      fixture.componentRef.setInput('questions', [open]);
+      fixture.detectChanges();
+      standAt(0);
+      walkway.machineIndex.set(0);
+      walkway.machineSpot.set(0);
+      fixture.detectChanges();
+      const reached = vi.fn();
+      host.querySelector('.scene')!.addEventListener('keydown', reached);
+
+      host
+        .querySelector('.machine-dialog')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+      expect(reached).not.toHaveBeenCalled();
+    });
+
+    it('ignores the keys that come from the control over the scene', () => {
+      const host = render();
+      const corner = host.querySelector('.scene-corner')!;
+      const button = document.createElement('button');
+      corner.appendChild(button);
+
+      const event = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true });
+      button.dispatchEvent(event);
+
+      expect(walkway.direction()).toBe(0);
+    });
+  });
+
+  it('puts the question sign away when an answer leaves a machine (HU74)', () => {
+    const open: StudentQuestion = {
+      itemVersionId: 40,
+      statement: 'Explicá TCP',
+      type: 'OPEN_ANSWER',
+      points: 0,
+      payload: {},
+    };
+    render();
+    fixture.componentRef.setInput('questions', [open]);
+    fixture.detectChanges();
+    standAt(0);
+    walkway.signIndex.set(0);
+    walkway.machineIndex.set(0);
+    walkway.machineSpot.set(0);
+
+    vi.useFakeTimers();
+    walkway.confirmParchment('Es confiable');
+    expect(walkway.machineIndex()).toBe(0);
+    vi.advanceTimersByTime(MACHINE_CLOSE_MS);
+    vi.useRealTimers();
+
+    expect(walkway.machineIndex()).toBeNull();
+    expect(walkway.signIndex()).toBeNull();
   });
 });
 

@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { EvidenceFlag } from '../../evidence-panel.models';
+import { evidenceText, evidenceValueText } from '../../evidence-catalog';
 
 /** Translation key suffixes for known flag codes (CON-501). */
 const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
@@ -25,7 +26,7 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-evidence-flags-panel',
-  imports: [GenericButton, GenericEmptyState, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericEmptyState, TPipe],
   template: `
     <section class="flags" [attr.aria-label]="'evidencePanel.flags.ariaLabel' | t">
       <p class="flags__notice" role="note">
@@ -39,17 +40,21 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
       } @else {
         <ul class="flags__list">
           @for (flag of flags(); track flag.code + flag.severity) {
-            <li class="flags__item">
-              <generic-button
-                variant="ghost"
-                size="sm"
+            <li>
+              <button
+                genericButton
+                variant="quiet"
+                type="button"
+                class="flags__signal"
                 [attr.aria-label]="evidenceAriaLabel(flag.code)"
                 (click)="onFlagClick(flag)"
               >
-                <span class="flags__code">{{ flag.code }}</span>
+                <span class="flags__head">
+                  <generic-badge tone="neutral">{{ severity(flag.severity) }}</generic-badge>
+                </span>
                 <span class="flags__text">{{ label(flag.code) }}</span>
-                <span class="flags__severity">{{ flag.severity }}</span>
-              </generic-button>
+                <span class="flags__go">{{ goLabel(flag) }}</span>
+              </button>
             </li>
           }
         </ul>
@@ -58,8 +63,8 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
   `,
   styles: `
     .flags__notice {
-      margin: 0 0 0.5rem;
-      color: var(--tpi-text-secondary, #4b5563);
+      margin: 0 0 0.75rem;
+      color: var(--text-secondary);
       font-size: 0.8125rem;
     }
     .flags__list {
@@ -68,19 +73,88 @@ const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
       padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.375rem;
     }
-    .flags__item {
+    /* One signal per row: severity and code on the first line, the sentence on
+       its own line under them, and where it leads at the right. A fixed-height
+       control with no wrapping (the kit's button) is what crammed the text. */
+    .flags__signal {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.25rem 1rem;
+      align-items: center;
+      width: 100%;
+      height: auto;
+      min-width: 0;
+      white-space: normal;
+      padding: 0.75rem 0;
+      border: 0;
+      border-top: 1px solid var(--tpi-border);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .flags__list li:first-child .flags__signal {
+      border-top: 0;
+      padding-top: 0;
+    }
+    .flags__signal:hover .flags__text {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+    .flags__signal:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
+    .flags__head {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+    .flags__severity {
+      flex: none;
+      padding: 0.125rem 0.375rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.25rem;
+      color: var(--text-secondary);
+      font-size: 0.625rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
     .flags__code {
       font-family: var(--tpi-font-mono, monospace);
-      font-weight: 600;
-    }
-    .flags__severity {
-      margin-left: auto;
-      color: var(--tpi-text-secondary, #4b5563);
       font-size: 0.75rem;
+      font-weight: 500;
+      overflow-wrap: anywhere;
+    }
+    .flags__text {
+      grid-column: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      color: var(--tpi-text);
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+    .flags__go {
+      grid-row: 1 / 3;
+      grid-column: 2;
+      align-self: center;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+    @media (max-width: 35rem) {
+      .flags__signal {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .flags__go {
+        grid-row: auto;
+        grid-column: 1;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -101,13 +175,30 @@ export class EvidenceFlagsPanelComponent {
    * @returns the text to show
    */
   label(code: string): string {
-    const key = FLAG_LABEL_KEYS[code];
-    return key ? this.i18n.t(`evidencePanel.flags.labels.${key}`) : code;
+    const key = Object.hasOwn(FLAG_LABEL_KEYS, code) ? FLAG_LABEL_KEYS[code] : undefined;
+    return evidenceText(this.i18n, `evidencePanel.flags.labels.${key ?? 'unknown'}`);
+  }
+
+  severity(code: string): string {
+    return evidenceValueText(this.i18n, 'severity', code);
   }
 
   /** Accessible label for opening the evidence associated with a flag. */
   evidenceAriaLabel(code: string): string {
     return this.i18n.t('evidencePanel.flags.viewEvidence', { label: this.label(code) });
+  }
+
+  /**
+   * Where the signal leads when activated: the first evidence event it points
+   * at, or the whole session when it points at none (CLOCK_SKEW, for instance).
+   * @param flag the flag
+   * @returns the localized destination text
+   */
+  goLabel(flag: EvidenceFlag): string {
+    const eventId = flag.evidenceEventIds[0];
+    return eventId
+      ? this.i18n.t('evidencePanel.flags.goToEvent')
+      : this.i18n.t('evidencePanel.flags.goToSession');
   }
 
   /**

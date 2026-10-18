@@ -6,25 +6,16 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
+/* One heading size for every profile section, in both appearances (matches the details card). */
 h2 {
   margin: 0;
-  font-family: var(--font-retro);
-  font-size: var(--fs-h2-px);
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  line-height: 1.5;
-  color: var(--text-primary);
-}
-
-:host-context([data-appearance='sober']) h2 {
-  font-family: inherit;
-  font-size: var(--fs-lead);
+  font-size: var(--fs-h1);
   font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.3;
+  line-height: 1.2;
+  color: var(--text-primary);
 }
 
 .lead {
@@ -36,15 +27,20 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
   margin-top: auto;
+}
+
+/* The action stays on the right even when the text beside it wraps the row. */
+.row > generic-button {
+  margin-left: auto;
 }
 
 .who {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   font-size: var(--fs-ui);
 }
@@ -56,8 +52,8 @@ h2 {
 .confirm {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
@@ -67,6 +63,6 @@ h2 {
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
