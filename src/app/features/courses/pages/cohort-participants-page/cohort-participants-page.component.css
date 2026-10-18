@@ -132,25 +132,25 @@
 .invitation-section {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.85rem 1rem;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
   border: 1px solid color-mix(in srgb, var(--tpi-primary) 25%, var(--tpi-border));
-  border-radius: 10px;
+  border-radius: var(--radius-card);
 }
 
 .invitation-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   flex-wrap: wrap;
 }
 
 .invitation-heading-text {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: var(--space-1);
 }
 
 .invitation-title {
@@ -169,7 +169,7 @@
 .invitation-actions {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .invitation-error {

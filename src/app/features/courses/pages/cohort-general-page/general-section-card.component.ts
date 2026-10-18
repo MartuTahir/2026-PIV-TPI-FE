@@ -154,6 +154,7 @@ export interface SectionCardAction {
           >
             @if (canWrite()) {
               <span class="drag-handle" aria-hidden="true">
+                <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
                 <svg viewBox="0 0 24 24">
                   <circle cx="9" cy="6" r="1.7" />
                   <circle cx="15" cy="6" r="1.7" />

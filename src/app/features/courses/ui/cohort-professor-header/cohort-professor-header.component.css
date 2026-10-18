@@ -2,14 +2,14 @@
   display: block;
   background: var(--tpi-surface);
   border-bottom: 1px solid var(--tpi-border);
-  padding: 0.75rem 1.5rem 1rem;
+  padding: var(--space-3) var(--space-5) var(--space-4);
   color: var(--tpi-text);
 }
 
 .cohort-header {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--space-2);
   width: 100%;
   max-width: 100%;
   margin: 0;
@@ -34,20 +34,20 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: var(--space-5);
 }
 
 .header-identity {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .titles-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -70,7 +70,7 @@
 .badges-row {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 
 .badge-content {
@@ -95,7 +95,7 @@
 .meta-chips-row {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   flex-wrap: wrap;
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
@@ -104,8 +104,8 @@
 .meta-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.15rem 0.55rem;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   background: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-surface));
   border: 1px solid var(--tpi-border);
   border-radius: 9999px;
@@ -122,7 +122,7 @@
 .team-block {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 
 .team-summary {
@@ -139,7 +139,7 @@
 }
 
 app-course-team-chips {
-  margin-top: 0.1rem;
+  margin-top: var(--space-1);
 }
 
 @media (width <= 64rem) {
