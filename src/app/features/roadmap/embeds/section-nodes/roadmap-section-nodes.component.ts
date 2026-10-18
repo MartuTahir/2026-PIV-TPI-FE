@@ -19,6 +19,7 @@ import {
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericIcon,
   type GenericIconName,
@@ -127,6 +128,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     NodeCreationWizardComponent,
     OverlayFocusDirective,
     RulesWizardComponent,
+    GenericBadge,
     GenericButton,
     GenericIcon,
     GenericModal,
@@ -150,6 +152,16 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. The
                dialog is opened from the section menu, which also works with the unit collapsed. -->
           <p class="unit-rule-text">{{ unitRuleText() }}</p>
+          @if (un.visible === false) {
+            <!-- Hidden in Courses: the unit and its nodes stay here, but no student receives it. -->
+            <generic-badge
+              tone="neutral"
+              size="sm"
+              [attr.title]="'roadmapNodes.hiddenUnitHint' | t"
+            >
+              {{ 'roadmapNodes.hiddenUnit' | t }}
+            </generic-badge>
+          }
         </div>
       }
 
@@ -337,26 +349,28 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
         />
       }
 
-      @if (pendingRemoval(); as node) {
+      @if (pendingRemoval(); as row) {
+        <!-- A node only leaves the map; a material without node is deleted from Courses. -->
+        @let removal = removalTexts(row);
         <generic-modal
           [open]="true"
-          [title]="'roadmapNodes.removeConfirmTitle' | t"
-          [subtitle]="node.name"
+          [title]="removal.title | t"
+          [subtitle]="titleOf(row)"
           size="sm"
           [closeLabel]="'courses.common.close' | t"
           (closed)="cancelRemoval()"
         >
-          <p class="remove-confirm-lead">{{ 'roadmapNodes.removeConfirmLead' | t }}</p>
+          <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
           <div class="modal-actions" footer>
             <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
               {{ 'courses.common.cancel' | t }}
             </generic-button>
             <generic-button
               variant="danger"
-              [attr.aria-label]="'roadmapNodes.removeConfirmAria' | t: { name: node.name }"
+              [attr.aria-label]="removal.aria | t: { name: titleOf(row) }"
               (click)="confirmRemoval()"
             >
-              {{ 'roadmapNodes.removeConfirm' | t }}
+              {{ removal.confirm | t }}
             </generic-button>
           </div>
         </generic-modal>
@@ -592,8 +606,8 @@ export class RoadmapSectionNodesComponent {
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
 
-  /** Node whose removal is waiting for the confirmation modal. */
-  readonly pendingRemoval = signal<Activity | null>(null);
+  /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
+  readonly pendingRemoval = signal<NodeRow | null>(null);
 
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
@@ -858,29 +872,48 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Removes a node (from the roadmap) or a material (from Courses, when it is not a node yet).
-   * Removing a node is destructive, so it asks for confirmation first; a material without a node
-   * is only unlinked from the section and goes straight through.
+   * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
+   * yet). Both are destructive — a material without node is deleted from the course, not just
+   * unlinked — so both wait for the confirmation modal.
    */
   removeRow(row: NodeRow): void {
-    if (row.kind === 'node') {
-      if (this.unit()) this.pendingRemoval.set(row.node);
-      return;
-    }
-    this.removeResource.emit(row.resource.id);
+    if (row.kind === 'node' && !this.unit()) return;
+    this.pendingRemoval.set(row);
   }
 
-  /** Closes the removal confirmation without touching the roadmap. */
+  /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */
+  removalTexts(row: NodeRow): { title: string; lead: string; aria: string; confirm: string } {
+    return row.kind === 'node'
+      ? {
+          title: 'roadmapNodes.removeConfirmTitle',
+          lead: 'roadmapNodes.removeConfirmLead',
+          aria: 'roadmapNodes.removeConfirmAria',
+          confirm: 'roadmapNodes.removeConfirm',
+        }
+      : {
+          title: 'roadmapNodes.removeResourceConfirmTitle',
+          lead: 'roadmapNodes.removeResourceConfirmLead',
+          aria: 'roadmapNodes.removeResourceConfirmAria',
+          confirm: 'roadmapNodes.removeResourceConfirm',
+        };
+  }
+
+  /** Closes the removal confirmation without touching anything. */
   cancelRemoval(): void {
     this.pendingRemoval.set(null);
   }
 
-  /** Removes the node the confirmation was about. */
+  /** Removes the node or deletes the material the confirmation was about. */
   confirmRemoval(): void {
-    const node = this.pendingRemoval();
-    const unit = this.unit();
+    const row = this.pendingRemoval();
     this.pendingRemoval.set(null);
-    if (node && unit) this.store.removeActivity(unit.id, node.id);
+    if (!row) return;
+    if (row.kind === 'resource') {
+      this.removeResource.emit(row.resource.id);
+      return;
+    }
+    const unit = this.unit();
+    if (unit) this.store.removeActivity(unit.id, row.node.id);
   }
 
   edit(row: NodeRow): void {

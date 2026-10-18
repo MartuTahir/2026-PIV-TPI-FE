@@ -540,7 +540,8 @@ describe('CohortGeneralPageComponent', () => {
     const menu = TestBed.inject(OverlayContainer).getContainerElement();
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems.length).toBe(4);
+    expect(menuItems.length).toBe(5);
+    expect(menu.textContent).toContain('Reglas de la unidad');
     expect(menu.textContent).toContain('Configuración');
     expect(menu.textContent).toContain('Ver');
     expect(menu.textContent).not.toContain('Subir recursos');
