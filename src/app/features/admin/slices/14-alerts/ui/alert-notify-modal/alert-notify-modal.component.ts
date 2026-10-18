@@ -85,6 +85,18 @@ export class AlertNotifyModalComponent {
   /** Optional explicit list of affected students (e.g. from tests or parent). */
   readonly affectedStudents = input<AffectedStudentItem[] | null>(null);
 
+  /** Names of the courses by id: the course is shown by its name, never by its id. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
+
+  /**
+   * What the modal says about a course: its name, or "unnamed course" when nobody could read it.
+   *
+   * @param courseId id of the course of the alert.
+   */
+  courseLabel(courseId: string): string {
+    return this.courseNames().get(courseId) ?? 'Curso sin nombre';
+  }
+
   /** Emitted with the notification payload when the user confirms. */
   readonly confirmed = output<AlertNotificationRequest>();
 
@@ -118,7 +130,9 @@ export class AlertNotifyModalComponent {
     if (!currentAlert) {
       return '';
     }
-    return currentAlert.courseId ? `Curso: ${currentAlert.courseId}` : 'Alcance: Global';
+    return currentAlert.courseId
+      ? `Curso: ${this.courseLabel(currentAlert.courseId)}`
+      : 'Alcance: Global';
   });
 
   /** Formatted indicator metric value with unit. */

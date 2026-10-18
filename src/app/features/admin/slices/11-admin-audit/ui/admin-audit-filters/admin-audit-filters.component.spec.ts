@@ -1,5 +1,8 @@
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
@@ -43,6 +46,30 @@ describe('AdminAuditFiltersComponent', () => {
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
     expect(element.querySelectorAll('generic-select').length).toBe(2);
     expect(buttons().map(button => button.textContent?.trim())).toEqual(['Aplicar']);
+  });
+
+  it('layout_everyControlAndButtonSharesTheKitSize', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    component.period.set('custom');
+    fixture.detectChanges();
+
+    expect(element.querySelector('.event-field')?.classList.contains('tpi-field')).toBe(true);
+    expect(element.querySelector('.dropdown-trigger')?.classList.contains('tpi-control')).toBe(
+      true,
+    );
+    const dates = Array.from(element.querySelectorAll('input[type="date"]'));
+    expect(dates.length).toBe(2);
+    expect(dates.every(date => date.classList.contains('tpi-control'))).toBe(true);
+    expect(
+      Array.from(element.querySelectorAll('.date-field')).every(field =>
+        field.classList.contains('tpi-field'),
+      ),
+    ).toBe(true);
+    const sizes = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .map(button => (button.componentInstance as GenericButton).size());
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.every(size => size === 'md')).toBe(true);
   });
 
   it('apply_searchByResource_emitsResourceAndPeriodDates', () => {
