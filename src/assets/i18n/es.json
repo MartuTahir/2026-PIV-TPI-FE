@@ -10914,6 +10914,7 @@
     "unitRulesFailed": "No se pudieron guardar las reglas de la unidad"
   },
   "rulesWizard": {
+    "misplaced": "Ya no va antes de este nodo: destildalo para sacarlo de la regla.",
     "modeQuestion": "¿Tienen que ser todos o alcanza con uno?",
     "modeAll": "Todos los marcados",
     "modeAny": "Cualquiera de los marcados",
