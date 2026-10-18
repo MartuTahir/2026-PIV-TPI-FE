@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { expect, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http';
 import {
@@ -12,7 +13,7 @@ import { AlertNotifyModalComponent } from './alert-notify-modal.component';
 describe('AlertNotifyModalComponent', () => {
   let component: AlertNotifyModalComponent;
   let fixture: ComponentFixture<AlertNotifyModalComponent>;
-  let httpSpy: jasmine.SpyObj<HttpGenericService>;
+  let httpSpy: Pick<HttpGenericService, 'get' | 'post'>;
 
   const mockAlert: Alert = {
     id: 'al-1',
@@ -33,8 +34,11 @@ describe('AlertNotifyModalComponent', () => {
   ];
 
   beforeEach(async () => {
-    httpSpy = jasmine.createSpyObj<HttpGenericService>('HttpGenericService', ['get', 'post']);
-    httpSpy.get.and.returnValue(
+    httpSpy = { get: vi.fn(), post: vi.fn() } as unknown as Pick<
+      HttpGenericService,
+      'get' | 'post'
+    >;
+    vi.mocked(httpSpy.get).mockReturnValue(
       of({
         courseId: 'CURS-2W2',
         students: [
@@ -102,6 +106,7 @@ describe('AlertNotifyModalComponent', () => {
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('alert', mockAlert);
     fixture.componentRef.setInput('affectedStudents', mockStudents);
+    fixture.detectChanges();
     component.reason.set('Por favor asistan a la clase de apoyo el viernes.');
     fixture.detectChanges();
 
@@ -129,7 +134,7 @@ describe('AlertNotifyModalComponent', () => {
     });
 
     component.close();
-    expect(closed).toBeTrue();
+    expect(closed).toBe(true);
   });
 
   it('does not emit closed when a submission is in flight', () => {
@@ -144,7 +149,7 @@ describe('AlertNotifyModalComponent', () => {
     });
 
     component.close();
-    expect(closed).toBeFalse();
+    expect(closed).toBe(false);
   });
 
   it('fetches cohort students from teacher panel when no explicit list is provided', () => {
@@ -155,19 +160,19 @@ describe('AlertNotifyModalComponent', () => {
 
     expect(httpSpy.get).toHaveBeenCalledWith(
       '/backoffice/reports/courses/CURS-2W2/teacher',
-      jasmine.any(Object),
+      expect.any(Object),
     );
   });
 
   it('handles error gracefully when cohort students request fails', () => {
-    httpSpy.get.and.returnValue(throwError(() => new Error('Network error')));
+    vi.mocked(httpSpy.get).mockReturnValue(throwError(() => new Error('Network error')));
 
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('alert', mockAlert);
     fixture.componentRef.setInput('affectedStudents', null);
     fixture.detectChanges();
 
-    expect(component.isLoadingStudents()).toBeFalse();
+    expect(component.isLoadingStudents()).toBe(false);
     expect(component.loadedStudents().length).toBe(0);
   });
 });
