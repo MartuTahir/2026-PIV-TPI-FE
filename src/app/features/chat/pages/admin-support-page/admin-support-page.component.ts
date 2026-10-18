@@ -6,6 +6,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -29,6 +30,7 @@ const REASON_MAX_LENGTH = 100;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericInput,
     GenericSpinner,
     TPipe,
@@ -73,7 +75,12 @@ const REASON_MAX_LENGTH = 100;
                   [attr.aria-pressed]="user.id === selectedUserId()"
                   (click)="selectUser(user.id)"
                 >
-                  <span class="support__user-name">{{ fullName(user) }}</span>
+                  <span class="support__user-name">
+                    @if (user.id === selectedUserId()) {
+                      <generic-icon name="check" [size]="14" />
+                    }
+                    {{ fullName(user) }}
+                  </span>
                   <generic-badge tone="neutral" size="sm">{{ user.role }}</generic-badge>
                 </button>
               </li>
@@ -154,11 +161,16 @@ const REASON_MAX_LENGTH = 100;
       cursor: pointer;
     }
 
+    /* Thicker frame plus a check, so the selection does not rely on the border color. */
     .support__user--selected {
       border-color: var(--tpi-primary, #2563eb);
+      box-shadow: inset 0 0 0 1px var(--tpi-primary);
     }
 
     .support__user-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
       overflow-wrap: anywhere;
     }
   `,
