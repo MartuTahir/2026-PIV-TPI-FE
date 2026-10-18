@@ -1401,7 +1401,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
   readonly pageLoading = computed(
     () =>
       !this.needsCourse() &&
-      (this.ensuring() || this.challenge.isLoading() || this.filesResource.isLoading()),
+      (this.ensuring() ||
+        (isInlineType(this.typeChosen()) &&
+          (this.challenge.isLoading() || this.filesResource.isLoading()))),
   );
 
   /**
@@ -1884,6 +1886,8 @@ export class ChallengeContentPageComponent implements OnDestroy {
           this.ensureError.set(this.i18n.t('teachingDestination.conflict'));
           return;
         }
+        // Selecting here starts the challenge and file reads in parallel, so the editor
+        // finds them in flight (or done) when it opens.
         this.service.select(id);
         // Inline challenges keep their answer key editor on this page.
         if (!isInlineType(type)) {

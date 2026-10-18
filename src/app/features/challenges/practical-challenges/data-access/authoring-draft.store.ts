@@ -1,3 +1,4 @@
+import { TemplateSource } from './challenge-authoring.models';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { DraftStorage, isWorkspaceFile } from './workspace-draft.store';
 
@@ -21,6 +22,19 @@ export interface AuthoringDraft {
   readonly files: readonly WorkspaceFileDto[];
   readonly originalPaths: readonly string[];
   readonly originalFiles: readonly WorkspaceFileDto[];
+  /**
+   * Where the original files came from. `SNAPSHOT` marks a baseline that was
+   * served from the base template while the repository was still being
+   * created, so a later load can re-base the draft instead of discarding it.
+   * Absent on drafts written before asynchronous provisioning.
+   */
+  readonly originalSource?: TemplateSource;
+  /**
+   * Paths the repository and the draft changed differently when the draft was
+   * persisted. Restored on load so the professor always keeps the "review
+   * these files" prompt; absent on drafts written before it was persisted.
+   */
+  readonly conflictPaths?: readonly string[];
 }
 
 /**
@@ -65,6 +79,16 @@ export const parseAuthoringDraft = (raw: string | null): AuthoringDraft | null =
         (path): path is string => typeof path === 'string',
       ),
       originalFiles: candidate.originalFiles.filter(isWorkspaceFile),
+      ...(candidate.originalSource === 'SNAPSHOT' || candidate.originalSource === 'REPOSITORY'
+        ? { originalSource: candidate.originalSource }
+        : {}),
+      ...(Array.isArray(candidate.conflictPaths)
+        ? {
+            conflictPaths: candidate.conflictPaths.filter(
+              (path): path is string => typeof path === 'string',
+            ),
+          }
+        : {}),
     };
   } catch {
     return null;
