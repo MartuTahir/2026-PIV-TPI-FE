@@ -206,5 +206,25 @@ describe('DirectConversationViewComponent', () => {
 
       expect(dot(fixture.nativeElement as HTMLElement)).toBeNull();
     });
+
+    it('binds maxlength of 2000 to the composer input', () => {
+      fixture.detectChanges();
+      const genericInput = (fixture.nativeElement as HTMLElement).querySelector('generic-input');
+      const nativeInput = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-input input',
+      );
+      const attr =
+        nativeInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('ng-reflect-maxlength');
+      expect(attr).toBe('2000');
+    });
+
+    it('allows sending when draft trimmed length is within 2000 chars even with trailing spaces', () => {
+      fixture.detectChanges();
+      fixture.componentInstance.draft.set('a'.repeat(2000) + '   ');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canSend()).toBe(true);
+    });
   });
 });

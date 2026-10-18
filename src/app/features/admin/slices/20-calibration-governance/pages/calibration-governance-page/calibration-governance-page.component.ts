@@ -35,6 +35,7 @@ import {
   CalibrationAuditEvent,
   failureStatus,
   MAX_INTERVAL_SECONDS,
+  MAX_REASON_LENGTH,
   MIN_INTERVAL_SECONDS,
   MIN_REASON_LENGTH,
   policyProblem,
@@ -45,6 +46,11 @@ import { CalibrationGovernanceService } from '../../data-access/calibration-gove
 export type GovernanceTab = 'audit' | 'drafts' | 'policy';
 
 const PAGE_SIZE = 20;
+/** @param reason what the admin typed @returns whether the service would accept it as a reason */
+const reasonFits = (reason: string): boolean => {
+  const length = reason.trim().length;
+  return length >= MIN_REASON_LENGTH && length <= MAX_REASON_LENGTH;
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** @param id a long id @returns its first eight characters */
@@ -85,6 +91,7 @@ export class CalibrationGovernancePageComponent {
 
   readonly pageSize = PAGE_SIZE;
   readonly minReason = MIN_REASON_LENGTH;
+  readonly maxReason = MAX_REASON_LENGTH;
   readonly minInterval = MIN_INTERVAL_SECONDS;
   readonly maxInterval = MAX_INTERVAL_SECONDS;
   readonly activeTab = signal<GovernanceTab>('audit');
@@ -105,7 +112,7 @@ export class CalibrationGovernancePageComponent {
   readonly audit = signal<AdminPage<CalibrationAuditEvent> | null>(null);
   readonly auditLoading = signal(false);
   readonly auditError = signal<string | null>(null);
-  readonly auditReasonOk = computed(() => this.auditReason().trim().length >= MIN_REASON_LENGTH);
+  readonly auditReasonOk = computed(() => reasonFits(this.auditReason()));
   /** The filters of the last search: its other pages are read with them, not with later edits. */
   private auditFilter: { reason: string; action?: string } | null = null;
   private auditRequest: Subscription | null = null;
@@ -134,7 +141,7 @@ export class CalibrationGovernancePageComponent {
       run: shortId(event.calibration_run_id),
       actor: event.actor_role ?? '—',
       reason_code: event.reason_code ?? '—',
-      request_id: shortId(event.request_id),
+      request_id: event.request_id ?? '—',
     })),
   );
 
@@ -153,6 +160,9 @@ export class CalibrationGovernancePageComponent {
       };
     }
     this.auditPage.set(page);
+    if (page === 0) {
+      this.audit.set(null);
+    }
     this.auditLoading.set(true);
     this.auditError.set(null);
     this.auditRequest?.unsubscribe();
@@ -178,7 +188,7 @@ export class CalibrationGovernancePageComponent {
   readonly drafts = signal<AdminPage<AdminCalibrationDraft> | null>(null);
   readonly draftsLoading = signal(false);
   readonly draftsError = signal<string | null>(null);
-  readonly draftsReasonOk = computed(() => this.draftsReason().trim().length >= MIN_REASON_LENGTH);
+  readonly draftsReasonOk = computed(() => reasonFits(this.draftsReason()));
   /** The reason of the last search, kept for its other pages. */
   private draftsFilter: string | null = null;
   private draftsRequest: Subscription | null = null;
@@ -220,6 +230,9 @@ export class CalibrationGovernancePageComponent {
       this.draftsFilter = this.draftsReason().trim();
     }
     this.draftsPage.set(page);
+    if (page === 0) {
+      this.drafts.set(null);
+    }
     this.draftsLoading.set(true);
     this.draftsError.set(null);
     this.draftsRequest?.unsubscribe();
@@ -249,6 +262,7 @@ export class CalibrationGovernancePageComponent {
   readonly policyReason = signal('');
   readonly policySaving = signal(false);
   /** Saving keeps its Idempotency-Key while a retry may repeat it. */
+  private policyRequest: Subscription | null = null;
   private policyKey: { intent: string; key: string } | null = null;
   /**
    * The course whose policy the form shows: one that has it, or one that has none yet (404).
@@ -277,7 +291,8 @@ export class CalibrationGovernancePageComponent {
     this.policyLoading.set(true);
     this.policyError.set(null);
     this.policyLoadedFor.set(null);
-    this.governance
+    this.policyRequest?.unsubscribe();
+    this.policyRequest = this.governance
       .policy(course)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -319,7 +334,10 @@ export class CalibrationGovernancePageComponent {
         next: policy => {
           this.policySaving.set(false);
           this.policyKey = null;
-          this.showPolicy(policy);
+          // The admin may have moved to another course while this one was saving.
+          if (this.policyLoadedFor() === update.course_cohort_id) {
+            this.showPolicy(policy);
+          }
           this.toast.success(this.i18n.t('admin.calibrationGovernance.policy.saved'));
         },
         error: (failure: unknown) => {
@@ -329,7 +347,7 @@ export class CalibrationGovernancePageComponent {
           if (status > 0 && status < 500 && status !== 408 && status !== 429) {
             this.policyKey = null;
           }
-          this.policyError.set(this.failureText(failure));
+          this.policyError.set(this.failureText(failure, true));
         },
       });
   }
@@ -354,18 +372,20 @@ export class CalibrationGovernancePageComponent {
   }
 
   /** @returns why a request failed, from its status; never the server's text */
-  private failureText(failure: unknown): string {
+  private failureText(failure: unknown, saving = false): string {
     const status = failureStatus(failure);
     const key =
-      status === 400
-        ? 'badRequest'
-        : status === 401 || status === 403
-          ? 'forbidden'
-          : status === 404
-            ? 'notFound'
-            : status === 409
-              ? 'conflict'
-              : 'unavailable';
+      saving && (status === 400 || status === 404)
+        ? 'saveRejected'
+        : status === 400
+          ? 'badRequest'
+          : status === 401 || status === 403
+            ? 'forbidden'
+            : status === 404
+              ? 'notFound'
+              : status === 409
+                ? 'conflict'
+                : 'unavailable';
     return this.i18n.t(`admin.calibrationGovernance.errors.${key}`);
   }
 }

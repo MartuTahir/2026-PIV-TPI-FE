@@ -187,6 +187,7 @@ export class MyAttemptsPageComponent {
             : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(detail.score),
         late: detail.late,
         actionUrl: action?.url ?? null,
+        actionChallengeId: action?.queryParams?.['challengeId'] ?? null,
         action: action ? this.i18n.t(action.key) : null,
         actionLabel: action
           ? this.i18n.t('myAttempts.actionNamed', {

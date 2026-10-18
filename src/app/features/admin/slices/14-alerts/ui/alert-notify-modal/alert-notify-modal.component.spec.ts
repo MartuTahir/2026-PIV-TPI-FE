@@ -79,6 +79,27 @@ describe('AlertNotifyModalComponent', () => {
     expect(modal?.getAttribute('title')).toBe('Notificar alumnos en riesgo');
   });
 
+  it('shows the course of the alert by its name, never by its identifier', () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('alert', mockAlert);
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Programación IV');
+    expect(root.textContent).not.toContain('CURS-2W2');
+  });
+
+  it('says the course has no name when it cannot be read, instead of showing its identifier', () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('alert', mockAlert);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Curso sin nombre');
+    expect(root.textContent).not.toContain('CURS-2W2');
+  });
+
   it('displays affected student names and never shows raw UUIDs', () => {
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('alert', mockAlert);
