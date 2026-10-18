@@ -69,7 +69,6 @@ export const DATE_TIME_FORMATS: readonly string[] = [
   'd/M/yy HH:mm',
   'yyyy-MM-dd HH:mm',
   'dd-MM-yyyy HH:mm',
-  'MM/dd/yyyy hh:mm a',
 ];
 
 /** Reference instant of the previews: a two-digit day, month and hour show every pattern letter. */
