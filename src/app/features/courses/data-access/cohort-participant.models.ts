@@ -92,6 +92,17 @@ export const ROLE_HIERARCHY_LEVEL: Record<string, number> = {
 };
 
 /**
+ * Resolves the display name of a participant (full name, first + last, or fallback).
+ */
+export function getParticipantDisplayName(participant: CohortParticipant): string {
+  if (participant.fullName?.trim()) {
+    return participant.fullName.trim();
+  }
+  const parts = [participant.firstName, participant.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ').trim() : '—';
+}
+
+/**
  * Checks whether the current user is hierarchically authorized to deactivate or
  * reactivate a target participant.
  * Rules:
