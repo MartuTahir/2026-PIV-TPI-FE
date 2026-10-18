@@ -249,15 +249,16 @@ export class GoldenSetRunsPageComponent {
 
   /**
    * Verdict to render for a run, with a stable fallback for the open schema. A
-   * run that FAILED without an error score never got to be judged, so it reads
-   * `ERROR` ("Con error") instead of "Desaprobado", which would blame the model.
+   * run that FAILED and carries an explicit failure code or detail did not get
+   * judged, so it reads `ERROR` ("Con error") instead of "Desaprobado", which would
+   * blame the model. A missing MAE alone never reclassifies a run.
    *
    * @param run the run.
    * @returns the verdict, or a translated fallback.
    */
   verdictOf(run: CalibrationRun): string {
     const verdict = readRunVerdict(run);
-    if (verdict === 'FAILED' && (this.failureOf(run) || readRunMae(run) === undefined)) {
+    if (verdict === 'FAILED' && this.failureOf(run)) {
       return 'ERROR';
     }
     return verdict ?? this.i18n.t('admin.calibration.runs.noState');

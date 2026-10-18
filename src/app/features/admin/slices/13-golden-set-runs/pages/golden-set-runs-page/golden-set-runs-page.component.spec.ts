@@ -192,11 +192,12 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(host(fixture).querySelectorAll('.dimensions dt').length).toBe(2);
   });
 
-  it('reads a FAILED run without a score as an error, not as a disapproval', () => {
+  it('reads a FAILED run with an explicit failure as an error, and one without it as a disapproval', () => {
     const { component } = setup();
 
     expect(component.verdictOf({ state: 'FAILED', failureDetail: 'Sin cuota' })).toBe('ERROR');
     expect(component.verdictOf({ state: 'FAILED', mae: 9.1 })).toBe('FAILED');
+    expect(component.verdictOf({ state: 'FAILED' })).toBe('FAILED');
     expect(component.failureOf({ state: 'FAILED', failure_detail: 'Sin cuota' })).toBe('Sin cuota');
   });
 

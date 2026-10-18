@@ -38,12 +38,10 @@
 
       @if (isEvaluator() && !isCourse()) {
         @if (evaluator(); as state) {
-          @if (state.activeLabel) {
-            <div class="current">
-              <span class="muted">{{ 'admin.llm.functions.inUse' | t }}</span>
-              <span class="mono">{{ state.activeLabel }}</span>
-            </div>
-          }
+          <div class="current">
+            <span class="muted">{{ 'admin.llm.functions.inUse' | t }}</span>
+            <span class="mono">{{ state.activeLabel || ('admin.llm.functions.none' | t) }}</span>
+          </div>
           @if (state.candidateId) {
             <generic-callout
               tone="warning"

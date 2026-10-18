@@ -168,6 +168,14 @@ describe('LlmFunctionCardComponent', () => {
     expect(dropped).toEqual(['d9']);
   });
 
+  it('platformEvaluatorWithoutActiveModelShowsNone', () => {
+    const host = render('EVALUATOR', {
+      evaluator: { activeLabel: '', candidateId: null, candidateLabel: null },
+    });
+
+    expect(text(host)).toContain('En uso:ninguno');
+  });
+
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
     render('EVALUATOR', {
       evaluator: { activeLabel: 'x', candidateId: null, candidateLabel: null },
