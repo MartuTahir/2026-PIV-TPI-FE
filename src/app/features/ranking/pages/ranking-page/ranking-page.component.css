@@ -250,6 +250,14 @@ tr.zone.risk td {
   text-align: left;
 }
 
+/* The name opens the detail, but it reads as the row's name: no underline, in any state. */
+.who-open,
+.who-open:hover,
+.who-open:active,
+.who-open:focus {
+  text-decoration: none;
+}
+
 /* The kit renders avatar images pixelated (made for the pixel sprite): real photos look jagged. */
 .who ::ng-deep generic-avatar .img {
   image-rendering: auto;
