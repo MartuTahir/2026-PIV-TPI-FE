@@ -6,11 +6,13 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
@@ -192,7 +194,7 @@ describe('CohortSettingsPageComponent', () => {
 
   it('maps each backend error to a message the user can act on', () => {
     failWith(409);
-    expect(component.saveError()).toBe('La cohorte está archivada y ya no se puede modificar.');
+    expect(component.saveError()).toBe('El curso está archivado y ya no se puede modificar.');
 
     failWith(403);
     expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');
@@ -209,6 +211,28 @@ describe('CohortSettingsPageComponent', () => {
     expect(text()).toContain('No se pudo guardar');
     expect(component.saveSuccess()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('explains that the new display name is already used by another cohort', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      throwError(() => nameConflict('course-cohort-name-taken')),
+    );
+    component.save({ settings: { displayName: 'Otra' } });
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe('Ya existe un curso con ese nombre. Elegí otro nombre.');
+  });
+
+  it('reads the status of the problem the interceptor hands over', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      throwError(
+        () => new ApiError({ ...nameConflict('access-denied').problem, status: 403 }, null),
+      ),
+    );
+    component.save({ settings: { displayName: 'Otra' } });
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');
   });
 
   it('explains the enrollment rules rejected by the backend', () => {
@@ -240,11 +264,11 @@ describe('CohortSettingsPageComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     const button = compiled.querySelector<HTMLElement>(
-      'generic-button[aria-label="Activar cohorte"]',
+      'generic-button[aria-label="Activar curso"]',
     )!;
 
     expect(component.activationDisabled()).toBe(false);
-    expect(button.textContent).toContain('Activar cohorte');
+    expect(button.textContent).toContain('Activar curso');
   });
 
   it('activates the current cohort and updates its state', () => {
@@ -457,7 +481,7 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.aiSwitch()).toBe(true);
-    expect(component.aiError()).toBe('La cohorte está archivada y ya no se puede modificar.');
+    expect(component.aiError()).toBe('El curso está archivado y ya no se puede modificar.');
   });
 
   it('blocks turning AI on in an active cohort until the calibration is approved', () => {
@@ -525,7 +549,7 @@ describe('CohortSettingsPageComponent', () => {
     component.toggleAi(true);
 
     expect(component.aiError()).toBe(
-      'La calibración de la IA debe estar aprobada para habilitarla en una cohorte activa.',
+      'La calibración de la IA debe estar aprobada para habilitarla en un curso activo.',
     );
     expect(component.aiSwitch()).toBe(false);
   });
@@ -596,6 +620,63 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('shows how many evaluations block the archive when the evaluator rejects it', () => {
+    service.archiveCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/pending-llm-evaluations',
+              title: 'Conflict',
+              status: 409,
+              detail: '3 evaluation(s) are still waiting for a grade in llm-service',
+              instance: '/api/course/course-cohorts/cohort-1/archive',
+              requestId: 'req-1',
+              code: 'PENDING_LLM_EVALUATIONS',
+              pendingCount: 3,
+              oldestPendingAt: '2026-10-08T14:30:00Z',
+            } as ProblemDetails,
+            null,
+          ),
+      ),
+    );
+    component.isArchiveConfirmationOpen.set(true);
+
+    component.archiveCohort();
+    fixture.detectChanges();
+
+    expect(text()).toContain('El evaluador todavía tiene 3 intento(s) sin nota publicada');
+    expect(text()).toContain('desde el 08/10/2026');
+    expect(facade.cohort()?.status).toBe('ACTIVE');
+    expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('does not archive when the evaluator cannot confirm', () => {
+    service.archiveCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/service-unavailable',
+              title: 'Service Unavailable',
+              status: 503,
+              detail: 'Evaluador (llm-service) is not available',
+              instance: '/api/course/course-cohorts/cohort-1/archive',
+              requestId: 'req-2',
+            },
+            'service-unavailable',
+          ),
+      ),
+    );
+    component.isArchiveConfirmationOpen.set(true);
+
+    component.archiveCohort();
+    fixture.detectChanges();
+
+    expect(text()).toContain('El Motor de Desafíos o el evaluador no están disponibles');
+    expect(facade.cohort()?.status).toBe('ACTIVE');
   });
 
   it('uses the cohort display name in the archive confirmation', () => {

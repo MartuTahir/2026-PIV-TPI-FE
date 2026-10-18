@@ -44,6 +44,20 @@ describe('chatTargetFromUrl', () => {
     expect(chatTargetFromUrl(`/chat/courses/${ID}`)).toEqual({ kind: 'course', courseId: ID });
   });
 
+  it('keeps the message a mention notification points at (HU3/16)', () => {
+    const messageId = '9a1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d';
+
+    expect(chatTargetFromUrl(`/chat/courses/${ID}?message=${messageId}`)).toEqual({
+      kind: 'course',
+      courseId: ID,
+      messageId,
+    });
+    expect(chatTargetFromUrl(`/chat/courses/${ID}?message=nope#x`)).toEqual({
+      kind: 'course',
+      courseId: ID,
+    });
+  });
+
   it('ignores the query string and the fragment', () => {
     expect(chatTargetFromUrl(`/chat/direct/${ID}?from=bell#top`)).toEqual({
       kind: 'direct',
@@ -67,6 +81,9 @@ describe('resolvePendingTarget', () => {
       tab: 'group',
       target: { kind: 'course', courseId: 'c1' },
     });
+    expect(
+      resolvePendingTarget({ kind: 'course', courseId: 'c1', messageId: 'm1' }, [])?.target,
+    ).toEqual({ kind: 'course', courseId: 'c1', messageId: 'm1' });
   });
 
   it('finds the course of a direct conversation in the loaded conversations', () => {

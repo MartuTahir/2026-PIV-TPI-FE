@@ -137,4 +137,13 @@ describe('filterStudentCourses', () => {
   it('sorts by name', () => {
     expect(ids(filterStudentCourses(courses, 'all', 'name', ''))).toEqual(['o', 'a', 'b']);
   });
+
+  it('sorts by recent access timestamp descending', () => {
+    const timestamps = { b: 1000, a: 5000, o: 3000 };
+    expect(ids(filterStudentCourses(courses, 'all', 'recent', '', timestamps))).toEqual([
+      'a',
+      'o',
+      'b',
+    ]);
+  });
 });

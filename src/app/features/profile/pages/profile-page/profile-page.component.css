@@ -33,7 +33,7 @@
 .pane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 
 .row.end {
@@ -72,6 +72,13 @@
 
 app-accent-picker {
   margin-top: var(--space-3);
+}
+
+/* Notification switches side by side across the card; they stack when there is no room. */
+.switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3) var(--space-5);
 }
 
 /* Security: cards sit side by side in rows that wrap as the width shrinks. */

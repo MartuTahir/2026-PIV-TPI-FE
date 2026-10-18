@@ -84,6 +84,7 @@
     tabindex="0"
   >
     <generic-table
+      [caption]="'teacherCatalog.title' | t"
       [columns]="columns()"
       [rows]="rows()"
       [searchable]="false"
@@ -91,6 +92,7 @@
       [emptyMessage]="'teacherCatalog.noResults' | t"
     >
       <ng-template genericTableCell="title" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let item = rowFor(row);
         <div class="cell-stack">
           <div class="table-identity">
@@ -136,6 +138,7 @@
       </ng-template>
 
       <ng-template genericTableCell="dueDate" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let dueItem = rowFor(row);
         @if (dueItem.dueDate) {
           <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
@@ -146,6 +149,7 @@
       </ng-template>
 
       <ng-template genericTableCell="rules" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let rulesItem = rowFor(row);
         <div class="cell-stack">
           <span>{{ rulesItem.approvalThreshold }} / {{ scoreScale(rulesItem) }}</span>
@@ -156,6 +160,7 @@
       </ng-template>
 
       <ng-template genericTableCell="rewards" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let rewardsItem = rowFor(row);
         @let rowRewards = rewardFacts(rewardsItem);
         <div class="cell-stack">
@@ -178,7 +183,9 @@
         />
       </ng-template>
 
+      <!-- ui-review: per-row dynamic actions depending on challenge status and authoring permissions -->
       <ng-template genericTableCell="actions" let-row>
+        <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let item = rowFor(row);
         <div class="table-actions">
           <app-row-actions-menu

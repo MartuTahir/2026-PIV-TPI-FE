@@ -359,7 +359,7 @@ describe('GroupProgressPageComponent', () => {
       'a.note-link',
     );
 
-    expect(text(fixture)).toContain('El ranking es de toda la cohorte');
+    expect(text(fixture)).toContain('El ranking es de todo el curso');
     expect(link?.getAttribute('href')).toBe(`/ranking/${COURSE}`);
   });
 });

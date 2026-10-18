@@ -55,7 +55,9 @@ import {
   type ModulePlaced,
   type NpcSpot,
   type WorldLayout,
+  withCourseMentor,
 } from '../../domain/world-gen/world-gen';
+import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
 import { genQuestion, type Question } from '../../domain/quiz/math';
 import { World3dService } from '../../engine/world-3d.service';
 import { AudioService } from '../../engine/audio.service';
@@ -86,6 +88,7 @@ import {
   departureLine,
   LIBRARIAN,
   librarianTalk,
+  npcName,
   towerHint,
   type LibrarianContext,
   type NpcAnnex,
@@ -109,12 +112,14 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
   type GenericMenuItem,
   GenericPopover,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 /** How long the controls line stays on screen after entering the unit. */
@@ -136,9 +141,11 @@ const HINT_MS = 8000;
     NpcDialogueComponent,
     HexNpcPromptComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericDropdown,
     GenericPopover,
     GenericSpinner,
+    GenericTitle,
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
@@ -166,6 +173,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private world3d = inject(World3dService);
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
+  /** The course's guide: name and look its teacher chose (T-69.2). */
+  private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
   private auth = inject(AuthService);
@@ -236,6 +245,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         challengesPassed: towers.filter(id => this.towerPassed(id)).length,
         challengesTotal: towers.length,
       },
+      // The keepers name the course's librarian (T-69.2: the name its teacher gave it)
+      librarian: this.layout?.npcs.find(n => n.role === 'librarian')?.character,
     };
   }
 
@@ -786,6 +797,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
+    // The course's guide (T-69.2: name and look the teacher chose), asked alongside the avatar;
+    // it never fails: without an answer the world keeps Hernán.
+    const mentor = this.mentors.mentorOf(id);
     this.store.open(id);
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
@@ -815,6 +829,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         avatarSpec = 'Knight';
       }
     }
+    this.layout = withCourseMentor(this.layout, await mentor);
+    this.currentLayout.set(this.layout);
 
     this.world3d
       .init(
@@ -1185,7 +1201,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (holder) {
         this.world3d.highlightNpc(holder.moduleId);
         this.showToast(
-          this.i18n.t('hexWorld.toast.talkFirst', { name: this.i18n.t(holder.character.name) }),
+          this.i18n.t('hexWorld.toast.talkFirst', { name: npcName(this.i18n, holder.character) }),
         );
         return;
       }

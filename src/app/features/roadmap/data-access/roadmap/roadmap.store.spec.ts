@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
+import { CONTENT_LINK_FAILED, NewActivity, Roadmap, RuleGroup } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -593,6 +593,68 @@ describe('RoadmapStore', () => {
     late.next({ courseCohortId: OTHER_COURSE, name: 'Tarde', sections: [], connections: [] });
 
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
+  });
+
+  it('saveRules sends a rule with groups as a tree and a flat one as mode + ids', () => {
+    store.open(COURSE_SEED_ID);
+    const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
+    const [a, b, c, target] = ids.slice(-4);
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [{ elementId: a }, { op: 'OR', operands: [{ elementId: b }, { elementId: c }] }],
+    };
+    const tree = vi.spyOn(port, 'updateRuleTree');
+    const flat = vi.spyOn(port, 'updateRules');
+    const onOk = vi.fn();
+
+    store.saveRules(target, { mode: 'AND', prerequisiteIds: [a, b, c], rule }, onOk);
+
+    expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, target, rule);
+    expect(flat).not.toHaveBeenCalled();
+    expect(onOk).toHaveBeenCalledOnce();
+    const saved = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(saved?.rule).toEqual(rule);
+
+    store.saveRules(target, { mode: 'OR', prerequisiteIds: [a, b] });
+
+    expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, target, 'OR', [a, b]);
+  });
+
+  it('keeps the groups of the next node when a node is inserted before it', () => {
+    store.open(COURSE_SEED_ID);
+    const section = store.sections()[0];
+    const [first, second, third] = section.activities;
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: second.id },
+        { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
+      ],
+    };
+    store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [second.id, first.id], rule });
+
+    store.addActivityAt(
+      section.id,
+      { name: 'Nuevo', type: 'theory', isMandatory: true, allowedRetries: 0 },
+      second.id,
+    );
+
+    const after = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === third.id);
+    const created = store.sectionById(section.id)?.activities[2];
+    expect(created?.name).toBe('Nuevo');
+    expect(after?.rule).toEqual({
+      op: 'AND',
+      operands: [
+        { elementId: created?.id },
+        { op: 'OR', operands: [{ elementId: first.id }, { elementId: created?.id }] },
+      ],
+    });
   });
 
   it('updateRules saves the rule, reloads and calls onOk', () => {

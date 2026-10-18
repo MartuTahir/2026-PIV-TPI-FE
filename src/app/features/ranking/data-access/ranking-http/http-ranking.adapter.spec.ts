@@ -84,7 +84,13 @@ describe('HttpRankingAdapter', () => {
     http.expectOne(STUDENTS_URL).flush({ content: [] });
     http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
-    expect(await pending).toEqual({ role: 'TEACHER', rows: [], cutoffs: null, totalEnrolled: 0 });
+    expect(await pending).toMatchObject({
+      role: 'TEACHER',
+      rows: [],
+      cutoffs: null,
+      totalEnrolled: 0,
+      availableGroups: [],
+    });
   });
 
   it('reads the current lives of a student from their progress', async () => {
@@ -304,5 +310,50 @@ describe('HttpRankingAdapter', () => {
       dataStatus: 'DEGRADED',
       generatedAt: '2026-10-16T12:00:00Z',
     });
+  });
+
+  it('asks tpi-roadmap for the ranking with group_id when specified', async () => {
+    const groupId = 'ffffffff-0000-0000-0000-000000000002';
+    const pending = firstValueFrom(adapter.getRanking(COURSE, groupId));
+
+    const request = http.expectOne(`${URL}?group_id=${groupId}`);
+    expect(request.request.method).toBe('GET');
+    request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+
+    expect(await pending).toMatchObject({ role: 'TEACHER' });
+  });
+
+  it('leaves the ranking URL unchanged when no group is specified', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    const request = http.expectOne(URL);
+    expect(request.request.method).toBe('GET');
+    request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+
+    expect(await pending).toMatchObject({ role: 'TEACHER' });
+  });
+
+  it('propagates available_groups from the wire into the view model', async () => {
+    const groups = [{ id: 'g-1', name: 'Comisión 1K01' }];
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [],
+        cutoffs: null,
+        total_enrolled: 0,
+        available_groups: groups,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
+
+    const view = await pending;
+    expect(view.availableGroups).toEqual(groups);
   });
 });

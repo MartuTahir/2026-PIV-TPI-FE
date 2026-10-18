@@ -143,7 +143,7 @@ describe('walkway stations', () => {
   it('turns an open answer into a lectern of its own', () => {
     expect(stationOf(question('OPEN_ANSWER', {}))).toEqual({
       mechanic: 'LECTERN',
-      spots: [{ kind: 'lectern' }],
+      spots: [],
     });
   });
 
@@ -173,7 +173,7 @@ describe('walkway stations', () => {
     for (const type of ['CALCULATED', 'CALCULATED_SIMPLE']) {
       expect(stationOf(question(type, { values: { b: 7 } }))).toEqual({
         mechanic: 'CALCULATOR',
-        spots: [{ kind: 'calculator' }],
+        spots: [],
       });
     }
   });

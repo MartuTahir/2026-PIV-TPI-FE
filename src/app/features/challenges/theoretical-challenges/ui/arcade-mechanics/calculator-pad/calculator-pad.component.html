@@ -18,7 +18,8 @@
     <div class="lcd" #lcd aria-hidden="true">
       @for (cell of cells(); track $index) {
         <span class="cell">
-          <svg viewBox="0 0 5 11" shape-rendering="crispEdges" aria-hidden="true">
+          <!-- ui-review: seven-segment LCD digit drawn as pixel art, not an icon from the kit -->
+          <svg viewBox="0 0 7 11" shape-rendering="crispEdges" aria-hidden="true">
             @for (seg of segments; track seg.key) {
               <rect
                 [attr.x]="seg.x"
@@ -29,7 +30,7 @@
                 [class.off]="!cell.lit.includes(seg.key)"
               />
             }
-            <rect x="4" y="10" width="1" height="1" [class.on]="cell.dot" [class.off]="!cell.dot" />
+            <rect x="5" y="9" width="2" height="2" [class.on]="cell.dot" [class.off]="!cell.dot" />
           </svg>
         </span>
       }
