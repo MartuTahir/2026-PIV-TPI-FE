@@ -1421,7 +1421,7 @@ export class Archipelago3dService {
             : biome === 'cemetery'
               ? 0x64748b
               : biome === 'lava'
-                ? 0x27272a
+                ? 0x52525b
                 : biome === 'snow'
                   ? 0xbae6fd
                   : biome === 'desert'
@@ -1451,7 +1451,9 @@ export class Archipelago3dService {
                       ? 0x78350f
                       : biome === 'pirate'
                         ? 0xa16207
-                        : 0x18181b;
+                        : biome === 'lava'
+                          ? 0x78350f
+                          : 0x18181b;
 
     const plateColor =
       biome === 'zombie'
@@ -1472,7 +1474,9 @@ export class Archipelago3dService {
                       ? 0xf5eedc
                       : biome === 'pirate'
                         ? 0x22c55e
-                        : 0x09090b;
+                        : biome === 'lava'
+                          ? 0x292524
+                          : 0x09090b;
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -1570,13 +1574,18 @@ export class Archipelago3dService {
 
     // Biome-specific sculpted micro-terrain
     if (biome === 'lava') {
-      // Rugged, imposing volcanic mountain with jagged crater rim peaks and deep molten magma lake
+      // Rugged, imposing volcanic mountain with cascading magma rivers and contrasting stone facets
       const volBaseMat = new THREE.MeshStandardMaterial({
-        color: 0x1c1917,
-        roughness: 0.95,
+        color: 0x44403c,
+        roughness: 0.85,
         flatShading: true,
       });
-      const volSkirt = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 3.6, 0.7, 9), volBaseMat);
+      const volSkirtMat = new THREE.MeshStandardMaterial({
+        color: 0x292524,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      const volSkirt = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 3.6, 0.7, 9), volSkirtMat);
       volSkirt.position.set(0, topY + 0.35, 0);
       volSkirt.castShadow = true;
       volSkirt.receiveShadow = true;
@@ -1588,9 +1597,28 @@ export class Archipelago3dService {
       volCone.receiveShadow = true;
       group.add(volCone);
 
-      // Jagged crater rim horns/peaks
+      // Glowing incandescent magma rivers cascading down the mountain sides
+      const riverMat = new THREE.MeshStandardMaterial({
+        color: 0xff3b00,
+        emissive: 0xff4500,
+        emissiveIntensity: 2.8,
+        roughness: 0.3,
+        flatShading: true,
+      });
+      for (const angle of [0.55, 2.15, 3.75, 5.25]) {
+        const river = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.28, 2.3, 5), riverMat);
+        const rx = Math.cos(angle) * 1.95;
+        const rz = Math.sin(angle) * 1.95;
+        river.position.set(rx, topY + 1.8, rz);
+        river.rotation.z = Math.cos(angle) * 0.28;
+        river.rotation.x = -Math.sin(angle) * 0.28;
+        river.castShadow = true;
+        group.add(river);
+      }
+
+      // Jagged crater rim horns/peaks in dark obsidian
       const rimPeakMat = new THREE.MeshStandardMaterial({
-        color: 0x27272a,
+        color: 0x1c1917,
         roughness: 0.9,
         flatShading: true,
       });
@@ -1613,7 +1641,7 @@ export class Archipelago3dService {
       const magmaMat = new THREE.MeshStandardMaterial({
         color: 0xff3300,
         emissive: 0xff5500,
-        emissiveIntensity: 2.5,
+        emissiveIntensity: 3.0,
         roughness: 0.25,
       });
       const magmaMesh = new THREE.Mesh(new THREE.CircleGeometry(1.35, 12), magmaMat);
@@ -1625,7 +1653,7 @@ export class Archipelago3dService {
       const coreMat = new THREE.MeshStandardMaterial({
         color: 0xffaa00,
         emissive: 0xffea00,
-        emissiveIntensity: 3.2,
+        emissiveIntensity: 3.8,
         roughness: 0.15,
       });
       const coreMesh = new THREE.Mesh(new THREE.CircleGeometry(0.65, 8), coreMat);
@@ -1634,10 +1662,10 @@ export class Archipelago3dService {
       group.add(coreMesh);
 
       // Explosive point light inside the crater
-      const vl = new THREE.PointLight(0xff4500, 2.2, 22, 1.8);
+      const vl = new THREE.PointLight(0xff4500, 2.5, 24, 1.8);
       vl.position.set(0, topY + 3.2, 0);
       group.add(vl);
-      this.volcanoLights.push({ light: vl, baseIntensity: 2.2 });
+      this.volcanoLights.push({ light: vl, baseIntensity: 2.5 });
 
       // Active Lava Bomb Eruption System
       this.setupVolcanoEruption(islandPos, topY + 2.9, vl);
@@ -2044,7 +2072,8 @@ export class Archipelago3dService {
   }
 
   // -------------------------------------------------------------
-  // Golden Quest Beacon Column over Active Island
+  // -------------------------------------------------------------
+  // Golden Selection Aura Halo Encircling Active Island
   // -------------------------------------------------------------
   private setupQuestBeacon(): void {
     if (this.questBeaconGroup) {
@@ -2057,63 +2086,42 @@ export class Archipelago3dService {
     const group = new THREE.Group();
     group.name = 'quest-beacon';
 
-    // Golden light pillar
-    const beamGeo = new THREE.CylinderGeometry(0.4, 0.5, 16, 16, 1, true);
-    const beamMat = new THREE.MeshBasicMaterial({
+    // Outer soft glowing aura halo encircling the island perimeter at the waterline
+    const haloGeo = new THREE.RingGeometry(4.8, 5.7, 48);
+    haloGeo.rotateX(-Math.PI / 2);
+    const haloMat = new THREE.MeshBasicMaterial({
       color: 0xf59e0b,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.55,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.position.y = 8;
-    group.add(beam);
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.position.y = 0.32;
+    group.add(halo);
+    this.questBeaconRings.push(halo);
 
-    // Inner bright core
-    const coreGeo = new THREE.CylinderGeometry(0.12, 0.15, 16, 8, 1, true);
-    const coreMat = new THREE.MeshBasicMaterial({
+    // Inner bright gold accent ring
+    const ringGeo = new THREE.RingGeometry(4.9, 5.08, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
       color: 0xfef08a,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.85,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const core = new THREE.Mesh(coreGeo, coreMat);
-    core.position.y = 8;
-    group.add(core);
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.y = 0.34;
+    group.add(ring);
+    this.questBeaconRings.push(ring);
 
-    // Outer rotating rune ring
-    const ring1Geo = new THREE.RingGeometry(2.4, 2.7, 24);
-    ring1Geo.rotateX(-Math.PI / 2);
-    const ring1Mat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
-      transparent: true,
-      opacity: 0.6,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
-    ring1.position.y = 0.32;
-    group.add(ring1);
-    this.questBeaconRings.push(ring1);
-
-    // Inner rotating counter-ring
-    const ring2Geo = new THREE.RingGeometry(1.6, 1.85, 24);
-    ring2Geo.rotateX(-Math.PI / 2);
-    const ring2Mat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0.75,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
-    ring2.position.y = 0.33;
-    group.add(ring2);
-    this.questBeaconRings.push(ring2);
+    // Soft warm point light illuminating the aura
+    const auraLight = new THREE.PointLight(0xf59e0b, 1.4, 12, 1.8);
+    auraLight.position.set(0, 0.8, 0);
+    group.add(auraLight);
 
     this.scene.add(group);
     this.questBeaconGroup = group;
@@ -3249,13 +3257,9 @@ export class Archipelago3dService {
   private async spawnKrakenTentacles(islandX: number, islandZ: number): Promise<void> {
     const gen = this.buildGen;
     const tentacleConfigs = [
-      { dx: 3.6, dz: 1.2, scale: 0.26, phase: 0.0, rotY: 0.8 },
-      { dx: 2.4, dz: 3.5, scale: 0.23, phase: 1.3, rotY: 1.9 },
-      { dx: -1.6, dz: 3.8, scale: 0.25, phase: 2.4, rotY: 2.7 },
-      { dx: -3.8, dz: 1.6, scale: 0.24, phase: 3.2, rotY: 3.8 },
-      { dx: -3.4, dz: -2.3, scale: 0.26, phase: 4.1, rotY: 4.6 },
-      { dx: 0.9, dz: -3.9, scale: 0.23, phase: 5.2, rotY: 5.4 },
-      { dx: 3.5, dz: -2.0, scale: 0.25, phase: 1.9, rotY: 0.2 },
+      { dx: 5.6, dz: 1.8, scale: 0.25, phase: 0.0, rotY: 0.6 },
+      { dx: -4.8, dz: 3.6, scale: 0.23, phase: 1.8, rotY: 2.4 },
+      { dx: -2.2, dz: -5.4, scale: 0.24, phase: 3.5, rotY: 4.2 },
     ];
     try {
       const tentacleModel = await this.assetCache.load(
@@ -3606,10 +3610,14 @@ export class Archipelago3dService {
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
       }
 
-      // 4.6 Quest Beacon concentric rune rings rotation
+      // 4.6 Island Selection Aura halo rotation and breathing pulse
       if (this.questBeaconRings.length >= 2) {
-        this.questBeaconRings[0].rotation.z += 0.9 * animDt;
-        this.questBeaconRings[1].rotation.z -= 1.3 * animDt;
+        this.questBeaconRings[0].rotation.z += 0.45 * animDt;
+        this.questBeaconRings[1].rotation.z -= 0.65 * animDt;
+        const pulse = 1.0 + Math.sin(t * 2.2) * 0.04;
+        this.questBeaconRings[0].scale.set(pulse, pulse, pulse);
+        (this.questBeaconRings[0].material as THREE.MeshBasicMaterial).opacity =
+          0.45 + Math.sin(t * 2.2) * 0.18;
       }
 
       // 4.7 3D Volumetric Clouds drifting along the perimeter
