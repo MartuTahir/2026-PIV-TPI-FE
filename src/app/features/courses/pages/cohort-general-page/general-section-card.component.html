@@ -95,16 +95,31 @@
       <summary
         class="section-summary"
         [class.can-drag]="canWrite()"
+        [class.has-menu]="canWrite()"
         (pointerdown)="onSummaryPointerDown($event)"
         (pointermove)="onSummaryPointerMove($event)"
         (click)="onSummaryClick($event)"
       >
+        @if (canWrite()) {
+          <span class="drag-handle" aria-hidden="true">
+            <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
+            <svg viewBox="0 0 24 24">
+              <circle cx="9" cy="6" r="1.7" />
+              <circle cx="15" cy="6" r="1.7" />
+              <circle cx="9" cy="12" r="1.7" />
+              <circle cx="15" cy="12" r="1.7" />
+              <circle cx="9" cy="18" r="1.7" />
+              <circle cx="15" cy="18" r="1.7" />
+            </svg>
+          </span>
+        }
         <span class="section-index" aria-hidden="true">
           {{ (position() + 1).toString().padStart(2, '0') }}
         </span>
         <div class="section-summary-copy">
           <span class="section-heading">
             <span class="section-title">{{ section().title }}</span>
+            <span class="section-chevron" aria-hidden="true">⌄</span>
             @if (!studentView()) {
               <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                 {{ visibilityConfig(section()).label | t }}
@@ -142,7 +157,24 @@
             </section>
           }
         </div>
-        <span class="section-chevron" aria-hidden="true">⌄</span>
+
+        @if (activityCount(section()) > 0 || subsections().length > 0) {
+          <span
+            class="section-stats"
+            [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
+          >
+            @if (activityCount(section()) > 0) {
+              <span class="stat">
+                {{ 'courses.sectionCard.activities' | t: { count: activityCount(section()) } }}
+              </span>
+            }
+            @if (subsections().length > 0) {
+              <span class="stat">
+                {{ 'courses.sectionCard.subsectionsCount' | t: { count: subsections().length } }}
+              </span>
+            }
+          </span>
+        }
       </summary>
 
       @if (sectionExpanded()) {
@@ -233,7 +265,7 @@
         [label]="'courses.sectionCard.sectionActions' | t: { title: section().title }"
         align="right"
         [items]="sectionActionItems(section())"
-        (itemSelect)="action.emit({ section: section(), item: $event })"
+        (itemSelect)="onSectionAction(section(), $event)"
       />
     </div>
   }

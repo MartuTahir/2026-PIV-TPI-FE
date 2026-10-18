@@ -57,45 +57,17 @@ export class CohortContextFacade {
   /**
    * Whether the authenticated user is an enrolled student in this cohort.
    */
-  readonly isStudent = computed<boolean>(() => {
-    const memRole = this.membership()?.role;
-    if (memRole === MembershipRole.Student) {
-      return true;
-    }
-    if (
-      memRole === MembershipRole.Manager ||
-      memRole === MembershipRole.Professor ||
-      memRole === MembershipRole.ReadOnlyProfessor
-    ) {
-      return false;
-    }
-    const legacyRole = this.cohort()?.professorRole;
-    if (legacyRole) {
-      return false;
-    }
-    const authRole = this.authService.currentUser()?.role?.toUpperCase();
-    return authRole === 'STUDENT';
-  });
+  readonly isStudent = computed<boolean>(() =>
+    isCohortStudent(this.membership(), this.cohort(), this.authService.currentUser()?.role),
+  );
 
   /**
    * Whether the role of the authenticated professor allows changes.
    * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
    */
-  readonly hasWriteRole = computed<boolean>(() => {
-    if (this.isStudent()) {
-      return false;
-    }
-    const mem = this.membership();
-    if (mem) {
-      return mem.canWrite;
-    }
-    const cohortItem = this.cohort();
-    if (cohortItem?.professorRole) {
-      const role = cohortItem.professorRole;
-      return role === CohortRole.Manager || role === CohortRole.Professor;
-    }
-    return true;
-  });
+  readonly hasWriteRole = computed<boolean>(() =>
+    hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role),
+  );
 
   /** Whether the user can change the cohort: a write role on a cohort that is not archived. */
   readonly canWrite = computed<boolean>(() => this.hasWriteRole() && !this.isArchived());
@@ -313,4 +285,68 @@ export class CohortContextFacade {
     const fallback = this.i18n.t(fallbackKey);
     return err instanceof ApiError ? (err.problem.detail ?? fallback) : fallback;
   }
+}
+
+/** What the write rule reads from a cohort. */
+type CohortForAccess = Pick<CourseCohortDetail, 'status' | 'professorRole'>;
+
+/**
+ * @param membership the user's membership in the cohort, when known
+ * @param cohort the cohort, when known
+ * @param authRole the role of the signed-in user
+ * @returns whether the user takes part in the cohort as a student
+ */
+export function isCohortStudent(
+  membership: CohortMembershipResponse | null | undefined,
+  cohort: CohortForAccess | null | undefined,
+  authRole: string | null | undefined,
+): boolean {
+  const memRole = membership?.role;
+  if (memRole === MembershipRole.Student) {
+    return true;
+  }
+  if (
+    memRole === MembershipRole.Manager ||
+    memRole === MembershipRole.Professor ||
+    memRole === MembershipRole.ReadOnlyProfessor
+  ) {
+    return false;
+  }
+  if (cohort?.professorRole) {
+    return false;
+  }
+  return authRole?.toUpperCase() === 'STUDENT';
+}
+
+/**
+ * The write rule of a cohort, shared by every screen that edits it.
+ * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
+ *
+ * @returns whether the user's role allows changes, archived or not
+ */
+export function hasCohortWriteRole(
+  membership: CohortMembershipResponse | null | undefined,
+  cohort: CohortForAccess | null | undefined,
+  authRole: string | null | undefined,
+): boolean {
+  if (isCohortStudent(membership, cohort, authRole)) {
+    return false;
+  }
+  if (membership) {
+    return membership.canWrite;
+  }
+  if (cohort?.professorRole) {
+    const role = cohort.professorRole;
+    return role === CohortRole.Manager || role === CohortRole.Professor;
+  }
+  return true;
+}
+
+/** @returns whether the user can change the cohort: a write role on a cohort that is not archived */
+export function canWriteCohort(
+  membership: CohortMembershipResponse | null | undefined,
+  cohort: CohortForAccess | null | undefined,
+  authRole: string | null | undefined,
+): boolean {
+  return hasCohortWriteRole(membership, cohort, authRole) && cohort?.status !== 'ARCHIVED';
 }

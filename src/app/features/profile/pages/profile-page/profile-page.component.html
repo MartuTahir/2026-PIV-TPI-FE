@@ -276,25 +276,6 @@
               </section>
             </generic-card>
             <generic-card>
-              <section class="panel" aria-labelledby="profile-terms-title">
-                <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
-                <p class="lead">{{ 'profile.terms.lead' | t }}</p>
-                <div class="row">
-                  <span class="who">
-                    @if (me.termsVersion) {
-                      <generic-icon name="check" [size]="12" />
-                      {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
-                    } @else {
-                      {{ 'profile.terms.pending' | t }}
-                    }
-                  </span>
-                  <generic-button variant="ghost" size="sm" (click)="openTerms()">
-                    {{ 'profile.terms.read' | t }}
-                  </generic-button>
-                </div>
-              </section>
-            </generic-card>
-            <generic-card>
               <section class="panel danger" aria-labelledby="profile-signout-title">
                 <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
                 <p class="lead">{{ 'profile.signOut.lead' | t }}</p>
@@ -309,6 +290,110 @@
                     {{ 'navbar.account.signOut' | t }}
                   </generic-button>
                 </div>
+              </section>
+            </generic-card>
+          </div>
+
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-terms-title">
+                <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
+                <p class="lead">{{ 'profile.terms.lead' | t }}</p>
+                <div class="row">
+                  <span class="who">
+                    @if (me.termsVersion) {
+                      <generic-icon name="check" [size]="12" />
+                      {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
+                    } @else {
+                      {{ 'profile.terms.pending' | t }}
+                    }
+                  </span>
+                </div>
+                @if (upcomingTerms(); as upcoming) {
+                  <generic-callout tone="info" [title]="'profile.terms.upcomingTitle' | t">
+                    <p>
+                      {{
+                        'profile.terms.upcoming'
+                          | t: { version: upcoming.versionCode, summary: upcoming.changeSummary }
+                      }}
+                    </p>
+
+                    @if (upcomingAlreadyAccepted()) {
+                      <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
+                      <div class="row end">
+                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                          {{
+                            (readingUpcoming()
+                              ? 'profile.terms.upcomingHide'
+                              : 'profile.terms.upcomingRead'
+                            ) | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="upcomingWithdrawing()"
+                          (click)="withdrawUpcomingAcceptance()"
+                        >
+                          {{ 'profile.terms.upcomingWithdraw' | t }}
+                        </generic-button>
+                      </div>
+                    } @else if (upcomingDismissed()) {
+                      <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
+                    } @else {
+                      <div class="row end">
+                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                          {{
+                            (readingUpcoming()
+                              ? 'profile.terms.upcomingHide'
+                              : 'profile.terms.upcomingRead'
+                            ) | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="upcomingDismissing()"
+                          (click)="dismissUpcoming()"
+                        >
+                          {{ 'profile.terms.upcomingDismiss' | t }}
+                        </generic-button>
+                        <generic-button
+                          variant="primary"
+                          size="sm"
+                          [disabled]="upcomingAccepting()"
+                          (click)="acceptUpcoming()"
+                        >
+                          {{ 'profile.terms.upcomingAccept' | t }}
+                        </generic-button>
+                      </div>
+                    }
+
+                    @if (readingUpcoming()) {
+                      @if (upcomingDocResource.isLoading()) {
+                        <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
+                      } @else if (upcomingDocResource.error()) {
+                        <generic-callout tone="danger">
+                          {{ 'profile.terms.loadError' | t }}
+                        </generic-callout>
+                      } @else if (upcomingDocResource.value(); as doc) {
+                        <div class="upcoming-text">{{ doc.sections[me.role] }}</div>
+                      }
+                    }
+
+                    @if (upcomingActionError()) {
+                      <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>
+                    }
+                  </generic-callout>
+                }
+                <app-terms-acceptance [role]="me.role" [showCheckbox]="false" />
+                <div class="row end">
+                  <generic-button variant="ghost" size="sm" (click)="requestRevoke()">
+                    {{ 'profile.terms.revoke' | t }}
+                  </generic-button>
+                </div>
+                <app-terms-history [role]="me.role" />
+                <app-my-terms-history />
               </section>
             </generic-card>
           </div>
@@ -337,33 +422,33 @@
     </div>
   </generic-modal>
 
+  <generic-modal
+    [(open)]="revokeConfirmOpen"
+    [title]="'profile.terms.revokeConfirmTitle' | t"
+    size="sm"
+  >
+    <p>{{ 'profile.terms.revokeConfirmText' | t }}</p>
+    @if (revokeError()) {
+      <generic-callout tone="danger">{{ revokeError() }}</generic-callout>
+    }
+    <div footer class="confirm-actions">
+      <generic-button variant="ghost" size="sm" [disabled]="revoking()" (click)="cancelRevoke()">
+        {{ 'profile.terms.revokeCancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" size="sm" [disabled]="revoking()" (click)="confirmRevoke()">
+        {{ 'profile.terms.revoke' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+
   <!-- Same form as /change-password (the forced change); rendered only while open so it starts empty. -->
   <generic-drawer
-    [open]="passwordOpen()"
+    [(open)]="passwordOpen"
     [title]="'profile.security.changePassword' | t"
     [closeLabel]="'profile.terms.close' | t"
-    (openChange)="passwordOpen.set($event)"
   >
     @if (passwordOpen()) {
       <app-change-password-form />
-    }
-  </generic-drawer>
-
-  <generic-drawer
-    [open]="termsOpen()"
-    [title]="'profile.terms.title' | t"
-    [closeLabel]="'profile.terms.close' | t"
-    (openChange)="termsOpen.set($event)"
-  >
-    @if (terms(); as current) {
-      <p class="terms-version">
-        {{ 'profile.terms.version' | t: { version: current.version } }}
-      </p>
-      <div class="terms-text">{{ current.texto }}</div>
-    } @else if (terms() === null) {
-      <p>{{ 'profile.terms.loadError' | t }}</p>
-    } @else {
-      <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
     }
   </generic-drawer>
 } @else {

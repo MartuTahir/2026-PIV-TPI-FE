@@ -29,6 +29,9 @@
       @if (state.pending) {
         <generic-callout tone="warning" [title]="'admin.llm.functions.pendingCalibration' | t">
           {{ 'admin.llm.functions.pendingCalibrationBody' | t }}
+          <generic-button variant="link" size="sm" (click)="goToCalibration.emit()">
+            {{ 'courses.calibration.goFromEvaluator' | t }}
+          </generic-button>
         </generic-callout>
       }
     }

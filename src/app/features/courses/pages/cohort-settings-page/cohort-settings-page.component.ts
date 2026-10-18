@@ -312,7 +312,12 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                 <li>{{ 'courses.settings.requirements.draft' | t }}</li>
                 <li>{{ 'courses.settings.requirements.roster' | t }}</li>
                 @if (aiEnabled()) {
-                  <li>{{ 'courses.settings.requirements.calibration' | t }}</li>
+                  <li>
+                    {{ 'courses.settings.requirements.calibration' | t }}
+                    <a class="ai-link" routerLink="calibration">
+                      {{ 'courses.calibration.settingsLink' | t }}
+                    </a>
+                  </li>
                 }
               </ul>
 
@@ -360,6 +365,9 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                 }
               </div>
               <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
+              <a class="ai-link" routerLink="calibration">
+                {{ 'courses.calibration.settingsLink' | t }} →
+              </a>
             </article>
 
             <!-- Tarjeta Archivo -->

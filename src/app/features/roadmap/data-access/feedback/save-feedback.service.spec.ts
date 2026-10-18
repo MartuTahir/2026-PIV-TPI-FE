@@ -44,6 +44,19 @@ describe('SaveFeedbackService', () => {
     ]);
   });
 
+  it('keeps at most two copies of the same error, dropping the oldest', () => {
+    feedback.error('No se pudo quitar el nodo');
+    feedback.error('No se pudo quitar el nodo');
+    feedback.error('No se pudo quitar el nodo');
+    feedback.error('No se pudo mover el nodo');
+
+    expect(messages()).toEqual([
+      'No se pudo quitar el nodo',
+      'No se pudo quitar el nodo',
+      'No se pudo mover el nodo',
+    ]);
+  });
+
   it('shows a new success toast after the previous one was closed by hand', () => {
     feedback.ok('Unidad guardada');
     toast.clear();

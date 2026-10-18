@@ -43,6 +43,8 @@ import {
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
+import { InvitationCodeChipComponent } from '../../ui/invitation-code-chip/invitation-code-chip.component';
+import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
 import {
   CohortParticipantsTableComponent,
   ParticipantSortDir,
@@ -117,6 +119,8 @@ function safeResourceContent<T>(
     ParticipantSummaryComponent,
     CsvImportSummaryComponent,
     CohortInvitationsPageComponent,
+    InvitationCodeChipComponent,
+    InvitationCodeModalComponent,
     RosterUploadModalComponent,
     TPipe,
   ],
@@ -277,6 +281,29 @@ export class CohortParticipantsPageComponent {
 
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
+
+  /** Whether the current user is a student (hides the invitation code panel). */
+  readonly isStudent = this.contextFacade.isStudent;
+
+  /** Current invitation code of the cohort. */
+  readonly invitationCode = computed<string>(
+    () => this.contextFacade.cohort()?.invitationCode ?? '',
+  );
+
+  /** In-flight indicator while the invitation code is being regenerated. */
+  readonly isRegeneratingCode = this.contextFacade.isRegeneratingCode;
+
+  /** Error text when regenerating the invitation code fails. */
+  readonly regenerateCodeError = this.contextFacade.regenerateCodeError;
+
+  /** In-flight indicator while a custom invitation code is being saved. */
+  readonly isSavingCode = this.contextFacade.isSavingCode;
+
+  /** Error text when saving a custom invitation code fails. */
+  readonly saveCodeError = this.contextFacade.saveCodeError;
+
+  /** Whether the custom invitation code modal is open. */
+  readonly isCodeModalOpen = signal<boolean>(false);
 
   /** Active segmented view tab ('participants' | 'requests'). */
   readonly activeViewTab = signal<ParticipantsViewTab>('participants');
@@ -949,6 +976,26 @@ export class CohortParticipantsPageComponent {
 
   selectViewTab(tab: ParticipantsViewTab): void {
     this.activeViewTab.set(tab);
+  }
+
+  regenerateInvitationCode(): void {
+    this.contextFacade.regenerateInvitationCode();
+  }
+
+  openCodeModal(): void {
+    this.contextFacade.clearSaveCodeError();
+    this.isCodeModalOpen.set(true);
+  }
+
+  closeCodeModal(): void {
+    if (this.isSavingCode()) {
+      return;
+    }
+    this.isCodeModalOpen.set(false);
+  }
+
+  saveInvitationCode(code: string): void {
+    this.contextFacade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
   }
 
   exportCsv(): void {

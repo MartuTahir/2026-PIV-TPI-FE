@@ -75,11 +75,10 @@
 }
 
 .section-summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 1rem;
-  padding: 1.1rem 5.75rem 1.1rem 1.1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.7rem 3.75rem 0.7rem 0.9rem;
   cursor: pointer;
   list-style: none;
   user-select: none;
@@ -87,6 +86,10 @@
 
 .locked-node .section-summary {
   cursor: default;
+}
+
+.section-summary:not(.has-menu) {
+  padding-right: 0.9rem;
 }
 
 .section-summary.can-drag {
@@ -106,8 +109,41 @@
   outline-offset: -3px;
 }
 
+.drag-handle {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 1.1rem;
+  height: 2rem;
+  color: var(--tpi-text-secondary);
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.drag-handle svg {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
+}
+
+.section-summary.can-drag:hover .drag-handle {
+  opacity: 1;
+}
+
 .section-summary-copy {
   min-width: 0;
+  flex: 1;
+}
+
+.section-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
 }
 
 .section-chevron {
@@ -120,7 +156,8 @@
   stroke-linejoin: round;
   transition: transform 0.2s ease;
   flex-shrink: 0;
-  margin-top: 0.35rem;
+  font-size: var(--fs-ui);
+  line-height: 1;
 }
 
 .section-disclosure[open] .section-chevron {
@@ -128,13 +165,13 @@
 }
 
 .section-expanded {
-  padding: 1rem 1.1rem 1.1rem;
+  padding: 0.9rem 0.9rem 1rem;
   border-top: 1px solid var(--tpi-border);
 }
 
 .section-card.compact .section-summary,
 .section-card.compact .section-expanded {
-  padding-block: 0.8rem;
+  padding-block: 0.55rem;
 }
 
 .section-index {
@@ -143,17 +180,19 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   padding-top: 0.2rem;
+  flex-shrink: 0;
 }
 
 .section-heading {
   flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .section-title {
   color: var(--tpi-text);
-  font-size: var(--fs-title-1);
+  font-size: var(--fs-h3);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .section-description,
@@ -164,7 +203,8 @@
 
 .section-description {
   display: block;
-  margin-top: 0.45rem;
+  margin-top: 0.3rem;
+  font-size: var(--fs-small);
 }
 
 .section-content {
@@ -209,17 +249,18 @@
 
 .section-menu-slot {
   position: absolute;
-  top: 0.7rem;
-  right: 0.7rem;
+  top: 0.5rem;
+  right: 0.5rem;
   z-index: 5;
 }
 
 @media (width <= 560px) {
   .section-summary {
-    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
   }
 
-  .section-index {
+  .section-index,
+  .section-stats {
     display: none;
   }
 }

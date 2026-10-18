@@ -178,6 +178,11 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.addChallenge();
   }
 
+  /** Opens the rules of the section's roadmap unit, as its own unit head used to. */
+  openUnitRules(): void {
+    this.nodes()?.openUnitRules();
+  }
+
   /** Opens a file the roadmap nodes list points at by its content id. */
   /** Deletes a material of the section listed as a pending node (a Courses content). */
   removeResource(contentId: string): void {

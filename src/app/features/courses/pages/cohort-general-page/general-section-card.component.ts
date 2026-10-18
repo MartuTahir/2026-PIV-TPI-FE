@@ -2,11 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
@@ -86,6 +89,25 @@ export class GeneralSectionCardComponent {
   /** Manual toggle overrides by section id: preserved when reordering or refreshing. */
   private readonly userOverrides = signal<Record<string, boolean>>({});
 
+  /** Roadmap editor of the section; missing while the section stays collapsed. */
+  private readonly resources = viewChild(SectionResourcesContainerComponent);
+  /** Set while the section must open before its unit rules can be shown. */
+  private readonly pendingUnitRules = signal(false);
+
+  constructor() {
+    // The roadmap editor only exists once the section is expanded, so the rules are opened as
+    // soon as the editor shows up on screen.
+    effect(() => {
+      if (!this.pendingUnitRules()) return;
+      const resources = this.resources();
+      if (!resources) return;
+      untracked(() => {
+        this.pendingUnitRules.set(false);
+        resources.openUnitRules();
+      });
+    });
+  }
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
@@ -102,6 +124,11 @@ export class GeneralSectionCardComponent {
 
   isLocked(section: SectionResponse): boolean {
     return section.accessState === 'LOCKED';
+  }
+
+  /** Number of active activities of a unit, shown in its summary row. */
+  activityCount(section: SectionResponse): number {
+    return section.activeActivityCount ?? 0;
   }
 
   isCompletionPending(section: SectionResponse): boolean {
@@ -211,12 +238,27 @@ export class GeneralSectionCardComponent {
     this.action.emit({ section, item });
   }
 
+  /**
+   * An entry of the section menu. The unit rules live in the roadmap editor of the section, which
+   * only exists while it is expanded, so the section opens first and the rules follow it; every
+   * other entry is the page's business.
+   */
+  onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.userOverrides.update(map => ({ ...map, [section.id]: true }));
+      this.pendingUnitRules.set(true);
+      return;
+    }
+    this.action.emit({ section, item });
+  }
+
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     this.i18n.lang();
     const disabled = this.mutatingId() === section.id;
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
+      { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
       {
         id: 'visibility',
         label: this.i18n.t(
