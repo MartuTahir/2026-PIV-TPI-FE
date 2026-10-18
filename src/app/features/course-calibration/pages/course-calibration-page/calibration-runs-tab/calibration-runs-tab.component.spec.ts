@@ -342,6 +342,18 @@ describe('CalibrationRunsTabComponent', () => {
     expect(groups.reload).toHaveBeenCalledTimes(fastChecks + 1);
   });
 
+  it('aCheckThatCannotPassStopsPollingUntilTheTeacherRetries', () => {
+    vi.useFakeTimers();
+    render({ groups: [group('g1', 'RUNNING')] });
+    groups.error.set(new HttpErrorResponse({ status: 403 }));
+    TestBed.tick();
+
+    vi.advanceTimersByTime(POLL_SLOW_MS * 10);
+
+    expect(groups.reload).not.toHaveBeenCalled();
+    expect(component.sortedGroups()).toHaveLength(1);
+  });
+
   it('activatesInTwoStepsWithTheMigrableChallengesCheckedByDefault', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     const stable = component.sortedGroups()[0];
@@ -414,6 +426,32 @@ describe('CalibrationRunsTabComponent', () => {
     component.confirmActivation();
 
     expect([...(component.activation()?.selected ?? [])]).toEqual(['b-2']);
+  });
+
+  it('retryingAFailedPreviewKeepsTheChallengesTheTeacherUnchecked', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    const stable = component.sortedGroups()[0];
+    component.startActivation(stable);
+    component.toggleChallenge('b-2', false);
+    runs['activate'].mockReturnValueOnce(throwError(() => conflict('CALIBRATION_PREVIEW_INVALID')));
+    runs['preview'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.confirmActivation();
+    expect(component.activation()?.preview).toBeNull();
+
+    component.startActivation(stable);
+
+    expect([...(component.activation()?.selected ?? [])]).toEqual(['a-1']);
+  });
+
+  it('anotherCourseDoesNotKeepAHalfDoneActivation', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    expect(component.activation()).not.toBeNull();
+
+    fixture.componentRef.setInput('courseId', 'c2');
+    TestBed.tick();
+
+    expect(component.activation()).toBeNull();
   });
 
   it('theActiveGroupAndUnstableGroupsCannotBeActivated', () => {

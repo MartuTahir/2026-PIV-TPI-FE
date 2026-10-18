@@ -144,6 +144,8 @@ export class RubricEditorPageComponent {
   /** Publishing answered that the version is no longer a draft (published elsewhere). */
   readonly notDraft = signal(false);
   readonly saveError = signal(false);
+  /** The draft was saved but publishing it failed for another reason than a 409. */
+  readonly publishError = signal(false);
   readonly confirmOpen = signal(false);
   /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
   private readonly publishKeys = new IdempotencyKeys();
@@ -252,6 +254,7 @@ export class RubricEditorPageComponent {
   reload(): void {
     this.stale.set(false);
     this.notDraft.set(false);
+    this.publishError.set(false);
     this.rubric.reload();
   }
 
@@ -290,6 +293,7 @@ export class RubricEditorPageComponent {
     // the publish is still retried with the same key and the backend replays its result.
     const retrying = this.publishKeys.isPending(intent);
     this.publishing.set(true);
+    this.publishError.set(false);
     this.persist()
       .pipe(
         switchMap(saved =>
@@ -312,8 +316,9 @@ export class RubricEditorPageComponent {
             this.rubric.reload();
           }
         },
-        // The save already succeeded here, so a 409 comes from the publish: the version stopped
-        // being a draft (published from another tab or device). Say so and offer the reload.
+        // Failures of the save never reach here (persist() turns them into false): this is the
+        // publish. A 409 means the version stopped being a draft (published from another tab or
+        // device), so the reload is offered; anything else says the publish, not the save, failed.
         error: (failure: unknown) => {
           this.publishing.set(false);
           this.confirmOpen.set(false);
@@ -321,7 +326,7 @@ export class RubricEditorPageComponent {
             this.notDraft.set(true);
             return;
           }
-          this.saveError.set(true);
+          this.publishError.set(true);
         },
       });
   }

@@ -61,6 +61,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   IdempotencyKeys,
+  mayRetry,
 } from '../../../data-access/course-calibration-api';
 import { CalibrationTab } from '../course-calibration-page.component';
 
@@ -76,6 +77,8 @@ interface ActivationState {
   readonly phase: 'loading' | 'review' | 'confirming';
   readonly preview: ActivationPreview | null;
   readonly selected: ReadonlySet<string>;
+  /** The teacher's choice on an earlier preview, kept while a new one is asked for. */
+  readonly kept?: ReadonlySet<string>;
   readonly message: string | null;
 }
 
@@ -244,7 +247,11 @@ export class CalibrationRunsTabComponent {
   private readonly metricsByRun = signal<Readonly<Record<string, CalibrationResource<RunMetrics>>>>(
     {},
   );
-  readonly activation = signal<ActivationState | null>(null);
+  /** A half-done activation belongs to its course: another course starts without one. */
+  readonly activation = linkedSignal<string, ActivationState | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
 
   readonly metricColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -287,7 +294,10 @@ export class CalibrationRunsTabComponent {
         this.pollingSince = 0;
         return;
       }
-      if (this.groups.isLoading()) {
+      // A failure that asking again will not fix (a 403 or a 404) stops polling: the warning
+      // above the list offers to retry by hand.
+      const failure = this.groups.error();
+      if (this.groups.isLoading() || (failure && !mayRetry(failure))) {
         return;
       }
       if (this.pollingSince === 0) {
@@ -497,7 +507,14 @@ export class CalibrationRunsTabComponent {
     if (!run) {
       return;
     }
-    this.requestPreview(group.id, run.id, null);
+    // Retrying a preview that failed keeps the choice the teacher made before it.
+    const current = this.activation();
+    this.requestPreview(
+      group.id,
+      run.id,
+      null,
+      current?.groupId === group.id ? current.kept : undefined,
+    );
   }
 
   /** @param challengeId a migrable challenge @param checked whether it migrates */
@@ -609,6 +626,7 @@ export class CalibrationRunsTabComponent {
       phase: 'loading',
       preview: null,
       selected: new Set(),
+      kept,
       message,
     });
     this.runs
@@ -637,6 +655,7 @@ export class CalibrationRunsTabComponent {
             phase: 'review',
             preview: null,
             selected: new Set(),
+            kept,
             message: this.i18n.t(
               (code ? ACTIVATION_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
             ),

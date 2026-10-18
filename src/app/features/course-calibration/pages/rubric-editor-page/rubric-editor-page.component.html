@@ -163,6 +163,14 @@
           </generic-button>
         </generic-callout>
       }
+      @if (publishError()) {
+        <generic-callout
+          tone="danger"
+          [title]="'courses.calibration.rubricEditor.errors.publishTitle' | t"
+        >
+          {{ 'courses.calibration.rubricEditor.errors.publishFailed' | t }}
+        </generic-callout>
+      }
       @if (saveError()) {
         <generic-callout
           tone="danger"

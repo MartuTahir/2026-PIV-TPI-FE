@@ -8721,6 +8721,8 @@
           "increasing": "Scores must go up from low to medium and from medium to high.",
           "notDraft": "This version is no longer a draft: reload to see its state.",
           "name": "Give the rubric a name.",
+          "publishFailed": "The draft stays as it is, but it could not be published. Try again in a few minutes.",
+          "publishTitle": "Could not publish",
           "score": "Enter a whole-number score from 0 to 100.",
           "title": "Could not save",
           "weight": "The weight must be above 0 and at most 100."

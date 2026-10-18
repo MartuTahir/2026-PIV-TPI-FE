@@ -8721,6 +8721,8 @@
           "increasing": "Las notas tienen que subir de nivel bajo a medio y de medio a alto.",
           "notDraft": "Esta versión ya no es un borrador: recargá para ver su estado.",
           "name": "Poné un nombre a la rúbrica.",
+          "publishFailed": "El borrador quedó como está, pero no se pudo publicar. Volvé a intentar en unos minutos.",
+          "publishTitle": "No se pudo publicar",
           "score": "Poné una nota entera entre 0 y 100.",
           "title": "No se pudo guardar",
           "weight": "El peso tiene que ser mayor que 0 y como máximo 100."

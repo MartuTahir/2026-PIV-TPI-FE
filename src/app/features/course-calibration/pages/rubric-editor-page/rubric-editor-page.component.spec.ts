@@ -247,6 +247,19 @@ describe('RubricEditorPageComponent', () => {
     expect(rubricResource.reload).toHaveBeenCalled();
   });
 
+  it('a publish that fails after the draft was saved says the publish failed, not the save', () => {
+    const host = render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+    rubrics.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+    page.requestPublish();
+    fixture.detectChanges();
+
+    expect(rubrics.save).toHaveBeenCalled();
+    expect(page.publishError()).toBe(true);
+    expect(page.saveError()).toBe(false);
+    expect(host.textContent).toContain('courses.calibration.rubricEditor.errors.publishFailed');
+  });
+
   it('waits for the active calibration before publishing, so the warning is never skipped', () => {
     render(rubric('DRAFT', [20, 20, 20, 20, 20]));
     // Like httpResource on its first load: no value, no error yet.

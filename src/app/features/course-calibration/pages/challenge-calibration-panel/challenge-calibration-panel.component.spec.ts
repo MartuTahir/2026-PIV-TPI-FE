@@ -290,6 +290,7 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(checked.reload).not.toHaveBeenCalled();
     expect(panel.runCheckLost()).toBe(true);
     expect(host.textContent).toContain('courses.calibration.challenge.own.runCheckLost');
+    expect(host.querySelector('.run')?.getAttribute('aria-busy')).toBe('false');
 
     panel.checkRunAgain();
     expect(checked.reload).toHaveBeenCalledTimes(1);

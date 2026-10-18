@@ -168,7 +168,7 @@
           }
           @case ('running') {
             @if (run(); as current) {
-              <div class="run" aria-busy="true">
+              <div class="run" [attr.aria-busy]="!runCheckLost()">
                 <generic-badge tone="primary">
                   {{ 'courses.calibration.challenge.runState.' + current.state | t }}
                 </generic-badge>
