@@ -321,7 +321,8 @@ describe('HttpRoadmapAdapter', () => {
               title: 'Invalid catalog',
               detail:
                 'Courses devolvió la unidad Unidad II en la posición 1, que está inválida o repetida.',
-              trace_id: '9f5c0b7527da15548cc678675730acd1',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+              traceId: '9f5c0b7527da15548cc678675730acd1',
             },
           }),
       );
@@ -330,6 +331,7 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(failure?.status).toBe(400);
     expect(failure?.traceId).toBe('9f5c0b7527da15548cc678675730acd1');
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
   it('saves rules through PATCH /rules with mode and ids', () => {
@@ -783,6 +785,30 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(failure?.status).toBe(403);
     expect(failure?.code).toBe('access-denied');
+  });
+
+  it('reads the service code when the problem+json carries no gateway type', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              type: 'about:blank',
+              title: 'Bad Request',
+              detail: 'Courses devolvió una posición inválida o duplicada (1).',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.updateRules('c-1', 'n-1', 'AND', []).subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
   it('removes connections by replacing the destination rules', () => {

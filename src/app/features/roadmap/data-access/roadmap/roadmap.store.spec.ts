@@ -364,9 +364,9 @@ describe('RoadmapStore', () => {
   });
 
   describe('syncSections() (HU-37, T-37.2)', () => {
-    function failWith(status: number): void {
+    function failWith(status: number, code?: string): void {
       vi.spyOn(port, 'syncSections').mockReturnValue(
-        throwError(() => Object.assign(new Error('sync failed'), { status })),
+        throwError(() => Object.assign(new Error('sync failed'), { status, code })),
       );
     }
 
@@ -430,21 +430,18 @@ describe('RoadmapStore', () => {
       expect(store.sectionSync()).toEqual({ status: 'idle' });
     });
 
-    it.each([409, 404, 403, 400])(
-      'does not offer a retry on a %i, which would fail again',
-      status => {
-        store.open(COURSE_SEED_ID);
-        failWith(status);
+    it.each([409, 404, 403])('does not offer a retry on a %i, which would fail again', status => {
+      store.open(COURSE_SEED_ID);
+      failWith(status);
 
-        store.syncSections();
+      store.syncSections();
 
-        expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
-      },
-    );
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+    });
 
     it('explains an inconsistent answer from Courses without jargon and without a retry (400)', () => {
       store.open(COURSE_SEED_ID);
-      failWith(400);
+      failWith(400, 'ROADMAP_COURSES_SECTION_ORDER_INVALID');
 
       store.syncSections();
 
@@ -452,6 +449,18 @@ describe('RoadmapStore', () => {
       if (state.status !== 'error') throw new Error('expected an error state');
       expect(state.retryable).toBe(false);
       expect(state.message).toContain('inconsistente');
+    });
+
+    it('does not blame the subject for a 400 that is not the invalid section order', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(400, 'VALIDATION_ERROR');
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.retryable).toBe(false);
+      expect(state.message).not.toContain('inconsistente');
     });
 
     it('logs the backend trace id of a rejected sync, to correlate it with support', () => {
@@ -501,7 +510,7 @@ describe('RoadmapStore', () => {
 
     it('a quiet sync still shows an inconsistent answer from Courses, without a retry', () => {
       store.open(COURSE_SEED_ID);
-      failWith(400);
+      failWith(400, 'ROADMAP_COURSES_SECTION_ORDER_INVALID');
 
       store.syncSections({ quiet: true });
 

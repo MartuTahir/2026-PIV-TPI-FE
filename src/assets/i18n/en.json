@@ -9887,6 +9887,7 @@
     "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
     "syncDown": "Subjects is not answering, so the units were left as they were.",
     "syncInconsistent": "This subject's information in Subjects is inconsistent, so its units could not be updated. Retrying will not fix it: ask whoever manages the subject to review its sections.",
+    "syncRejected": "Subjects rejected the unit sync. Retrying will not fix it: if the problem continues, tell whoever manages the platform.",
     "syncFailed": "The units could not be synced with Subjects.",
     "progressFailed": "The progress could not be saved. Try again.",
     "readingOk": "Reading registered ✓",

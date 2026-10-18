@@ -58,6 +58,20 @@ function statusOf(err: unknown): number | undefined {
 }
 
 /**
+ * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_ORDER_INVALID` of the backend: Courses answered the
+ * units with a position the backend rejects. A 400 alone is not enough — request validation or
+ * the gateway also answer 400 — so the sync failure is told apart by this code.
+ */
+const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
+
+/** The `code` of a port error, read structurally like the status (see `traceIdOf`). */
+function codeOf(err: unknown): string | undefined {
+  return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
+    ? err.code
+    : undefined;
+}
+
+/**
  * The `trace_id` the backend stamps on a rejected request. It is read structurally (like the
  * status) so the store does not depend on the HTTP adapter, and it is the only handle support
  * has to correlate a sync failure with the backend logs.
@@ -72,8 +86,9 @@ function traceIdOf(err: unknown): string | undefined {
 }
 
 /**
- * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status is
- * read, for the same reason as `isNotFound`. Nothing was changed in any of these cases.
+ * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status and
+ * the backend code are read, for the same reason as `isNotFound`. Nothing was changed in any of
+ * these cases.
  */
 function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
   switch (statusOf(err)) {
@@ -101,13 +116,17 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
         message: i18n.t('roadmapStore.syncDown'),
         retryable: true,
       };
-    // Courses answered the units with an inconsistency the backend rejects (invalid or duplicated
-    // position). Asking again would fail the same way, so the teacher is told to have the subject
-    // reviewed instead of being offered a retry that cannot work.
+    // A 400 is the subject being inconsistent only when the backend stamps its own code (Courses
+    // answered the units with an invalid or duplicated position). Any other 400 — request
+    // validation or the gateway — gets a generic message instead of blaming the subject. Neither
+    // is worth a retry: asking again would fail the same way.
     case 400:
       return {
         status: 'error',
-        message: i18n.t('roadmapStore.syncInconsistent'),
+        message:
+          codeOf(err) === SECTION_ORDER_INVALID_CODE
+            ? i18n.t('roadmapStore.syncInconsistent')
+            : i18n.t('roadmapStore.syncRejected'),
         retryable: false,
       };
     default:

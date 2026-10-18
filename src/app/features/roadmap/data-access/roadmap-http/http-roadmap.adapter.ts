@@ -77,9 +77,10 @@ const ROADMAP_API_PREFIX = '/roadmap';
 const COURSES_API_PREFIX = '/course';
 
 /**
- * Error thrown by the HTTP adapter. `code` is the suffix of the problem+json
- * `type` (e.g. `node.prerequisite-cycle`); gateway types (`access-denied`,
- * `route-not-found`, ...) pass through untouched for the global handler.
+ * Error thrown by the HTTP adapter. `code` is the service's own problem+json
+ * `code` (e.g. `ROADMAP_COURSES_SECTION_ORDER_INVALID`) or, when the body only
+ * carries a gateway `type`, its suffix (e.g. `access-denied`, `route-not-found`),
+ * which passes through untouched for the global handler.
  */
 export class RoadmapApiError extends Error {
   readonly status: number;
@@ -100,7 +101,9 @@ const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
 
 function problemBody(
   error: unknown,
-): { type?: unknown; title?: unknown; detail?: unknown; trace_id?: unknown } | undefined {
+):
+  | { type?: unknown; title?: unknown; detail?: unknown; traceId?: unknown; code?: unknown }
+  | undefined {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
@@ -108,6 +111,20 @@ function problemBody(
     }
   }
   return undefined;
+}
+
+/**
+ * `code` of a failed request. The service stamps its own `code` and leaves `type` as
+ * `about:blank`; the gateway, instead, only fills `type`, so its slug is used then.
+ */
+function errorCode(rawType: string, bodyCode: unknown): string {
+  if (rawType.startsWith(PROBLEM_TYPE_PREFIX)) {
+    return rawType.slice(PROBLEM_TYPE_PREFIX.length);
+  }
+  if (typeof bodyCode === 'string' && bodyCode.length > 0) {
+    return bodyCode;
+  }
+  return rawType || 'unknown';
 }
 
 /** `forcedCode` replaces the code read from the problem+json, keeping its status and message. */
@@ -119,14 +136,12 @@ function toRoadmapApiError(
   const status = error instanceof HttpErrorResponse ? error.status : 0;
   const body = problemBody(error);
   const rawType = typeof body?.type === 'string' ? body.type : '';
-  const code =
-    forcedCode ??
-    (rawType.startsWith(PROBLEM_TYPE_PREFIX)
-      ? rawType.slice(PROBLEM_TYPE_PREFIX.length)
-      : rawType || 'unknown');
+  const code = forcedCode ?? errorCode(rawType, body?.code);
   const detail = typeof body?.detail === 'string' ? body.detail : undefined;
   const title = typeof body?.title === 'string' ? body.title : undefined;
-  const traceId = typeof body?.trace_id === 'string' ? body.trace_id : undefined;
+  // The interceptor camelCases every response and error body, so the service's `trace_id`
+  // reaches this adapter as `traceId`.
+  const traceId = typeof body?.traceId === 'string' ? body.traceId : undefined;
   const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
   return new RoadmapApiError(operation, status, code, message, traceId);
 }
