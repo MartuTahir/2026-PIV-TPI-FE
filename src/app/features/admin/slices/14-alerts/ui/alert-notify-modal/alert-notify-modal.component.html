@@ -17,7 +17,9 @@
         <div class="context-item">
           <span class="context-label">Alcance:</span>
           @if (currentAlert.courseId) {
-            <generic-badge tone="primary" size="sm">{{ currentAlert.courseId }}</generic-badge>
+            <generic-badge tone="primary" size="sm">
+              {{ courseLabel(currentAlert.courseId) }}
+            </generic-badge>
           } @else {
             <generic-badge tone="neutral" size="sm">Global</generic-badge>
           }

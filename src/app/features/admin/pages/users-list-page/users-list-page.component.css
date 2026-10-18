@@ -37,7 +37,6 @@
 .toolbar-clear {
   display: flex;
   align-items: center;
-  min-height: 2.375rem;
 }
 
 /* "Nuevo usuario" hugs the glow to the button: the host is rounded like the button inside, and the

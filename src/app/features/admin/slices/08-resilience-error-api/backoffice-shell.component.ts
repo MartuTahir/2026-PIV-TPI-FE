@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -22,6 +29,7 @@ import {
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { snakeToCamel } from '../../../../core/utils/case-converter.util';
 
+import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { BackofficeStatusService } from '../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { AdminNotificationCenterComponent } from './admin-notification-center.component';
 
@@ -45,7 +53,7 @@ const HOME_ROUTE = '/admin';
   selector: 'app-backoffice-shell',
   standalone: true,
   imports: [GenericBreadcrumb, GenericTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
-  providers: [BackofficeStatusService],
+  providers: [BackofficeStatusService, CourseLookupService],
   template: `
     @if (activeGroup()) {
       <header class="section-header">
@@ -57,12 +65,15 @@ const HOME_ROUTE = '/admin';
           (homeClick)="goTo(homeRoute)"
           (itemClick)="goTo($event.id)"
         />
-        <generic-tabs
-          [idPrefix]="tabsIdPrefix"
-          [tabs]="tabs()"
-          [activeId]="activeRoute()"
-          (tabChange)="goTo($event.id)"
-        />
+        <!-- One section left to choose from is no choice: the breadcrumb already says where it is. -->
+        @if (tabs().length > 1) {
+          <generic-tabs
+            [idPrefix]="tabsIdPrefix"
+            [tabs]="tabs()"
+            [activeId]="activeRoute()"
+            (tabChange)="goTo($event.id)"
+          />
+        }
       </header>
     }
     <app-admin-notification-center />
@@ -97,6 +108,7 @@ export class BackofficeShellComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly status = inject(BackofficeStatusService);
   private readonly i18n = inject(I18nPort);
+  private readonly courses = inject(CourseLookupService);
   private readonly tabsRef = viewChild(GenericTabs);
 
   protected readonly homeRoute = HOME_ROUTE;
@@ -110,6 +122,28 @@ export class BackofficeShellComponent {
     ),
     { initialValue: this.router.url },
   );
+
+  /** The course the screen on display is about, when its path carries one; null otherwise. */
+  private readonly courseOnScreen = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    for (const screen of SUB_SCREENS) {
+      const param = screen.paramIsCourse ? matchScreen(path, screen.segments) : null;
+      if (param) {
+        return param;
+      }
+    }
+    return null;
+  });
+
+  constructor() {
+    // The breadcrumb names that course: ask for its name as soon as the path has it.
+    effect(() => {
+      const course = this.courseOnScreen();
+      if (course) {
+        this.courses.request([course]);
+      }
+    });
+  }
 
   /** The section whose route is the longest prefix of the current URL ("/admin" only matches itself). */
   protected readonly activeId = computed(() => {
@@ -194,7 +228,9 @@ export class BackofficeShellComponent {
       if (param !== null && screen.sectionId === section.id) {
         const name = screen.paramLabelPrefix
           ? this.nameOfCode(screen.paramLabelPrefix, param)
-          : param;
+          : screen.paramIsCourse
+            ? this.courses.label(param)
+            : param;
         trail.push({ id: path, label: this.i18n.t(screen.labelKey, { name }) });
         break;
       }

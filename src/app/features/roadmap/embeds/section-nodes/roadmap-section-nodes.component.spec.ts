@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type { Activity, Section } from '../../data-access/roadmap/roadmap.models';
+import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
@@ -267,7 +268,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
   });
 
-  it('removes a node from its row button, named in its accessible label', () => {
+  it('removes a node from its row button, named in its accessible label, once confirmed', () => {
     const { fixture, section, node } = firstNodeWhere(() => true);
     const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
       `[aria-label="Quitar el nodo ${node.name}"]`,
@@ -275,8 +276,33 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     remove?.click();
     fixture.detectChanges();
+    // Removing is destructive: the row button only asks, the node is still there.
+    expect(fixture.componentInstance.pendingRemoval()).toMatchObject({ kind: 'node', node });
+    expect(nodeIds(section.id)).toContain(node.id);
+
+    fixture.componentInstance.confirmRemoval();
+    fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
+  });
+
+  it('marks a unit hidden in Courses, which keeps its nodes, and leaves a visible one unmarked', () => {
+    const [hidden, shown] = store().sections();
+    hidden.visible = false;
+
+    expect(text(mount(hidden.name))).toContain('Oculta para estudiantes');
+    expect(text(mount(shown.name))).not.toContain('Oculta para estudiantes');
+  });
+
+  it('keeps the node when the removal is cancelled', () => {
+    const { fixture, section, node } = firstNodeWhere(() => true);
+    const component = fixture.componentInstance;
+
+    component.removeRow({ kind: 'node', node });
+    component.cancelRemoval();
+
+    expect(component.pendingRemoval()).toBeNull();
+    expect(nodeIds(section.id)).toContain(node.id);
   });
 
   it('opens the node assistant with the unit preselected, and saves its node', () => {
@@ -613,6 +639,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
     });
 
+    it('asks before deleting a material from Courses, and deletes it only once confirmed', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+
+      component.removeRow(row);
+      expect(removed).toEqual([]);
+      // The material is deleted from the course, not unlinked: the confirmation says so.
+      expect(component.removalTexts(row).lead).toBe('roadmapNodes.removeResourceConfirmLead');
+
+      component.confirmRemoval();
+
+      expect(removed).toEqual([FILE.id]);
+      expect(component.pendingRemoval()).toBeNull();
+    });
+
     it('offers every node action on a resource; move and remove wait for its node', () => {
       const { fixture } = mountWith([FILE]);
       const row = rowOf(fixture, FILE.title);
@@ -732,5 +777,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         expect(opt.label).not.toMatch(/[\uD800-\uDBFF][\uDC00-\uDFFF]/);
       }
     });
+  });
+
+  it('shows an icon for every node type, the exam too, also in the sober appearance', () => {
+    const { fixture } = unitWhere(() => true);
+    const types: NodeType[] = [
+      'theory',
+      'theoretical-challenge',
+      'practical-challenge',
+      'boss',
+      'milestone',
+    ];
+
+    for (const type of types) {
+      const icon = fixture.componentInstance.iconOf({ kind: 'node', node: { type } as Activity });
+      // GenericIcon hides decorative names (trophy, medal…) in the sober appearance.
+      expect(DECORATIVE_ICON_NAMES.has(icon)).toBe(false);
+    }
   });
 });

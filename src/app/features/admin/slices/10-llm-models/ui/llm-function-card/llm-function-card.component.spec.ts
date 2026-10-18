@@ -48,7 +48,7 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
     });
 
-    expect(text(host)).toContain('Tutor TUTOR');
+    expect(text(host)).toContain('Tutor');
     expect(text(host)).toContain('Responde a los alumnos en el chat del curso.');
     expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
     expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
@@ -157,7 +157,7 @@ describe('LlmFunctionCardComponent', () => {
     card.dropCandidate.subscribe(id => dropped.push(id));
 
     expect(text(host)).toContain('En uso:claude-sonnet-5-5 · Anthropic');
-    expect(text(host)).toContain('Candidato:gpt-4.1 · OpenAI');
+    expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
     expect(card.showSelectors()).toBe(false);
     expect(card.status().text).toBe('Candidato pendiente');
 
@@ -166,6 +166,14 @@ describe('LlmFunctionCardComponent', () => {
     );
     drop?.click();
     expect(dropped).toEqual(['d9']);
+  });
+
+  it('platformEvaluatorWithoutActiveModelShowsNone', () => {
+    const host = render('EVALUATOR', {
+      evaluator: { activeLabel: '', candidateId: null, candidateLabel: null },
+    });
+
+    expect(text(host)).toContain('En uso:ninguno');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {

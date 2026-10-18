@@ -89,16 +89,19 @@ export class InlineAttemptService {
   }
 
   /**
-   * Reads the grade of the attempt.
-   * @param attemptId the attempt
-   * @returns the grade
+   * Builds the result resource; an undefined id keeps it idle.
+   * @param attemptId attempt whose result is needed
+   * @returns the result resource in its wire form
    */
-  result(attemptId: string): Observable<InlineResult> {
-    return this.httpService
-      .get<InlineResultWire>(`${this.attemptPath(attemptId)}/inline/result`, {
-        context: skipCaseConversion(),
-      })
-      .pipe(map(toInlineResult));
+  resultResource(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<InlineResultWire | undefined> {
+    return this.httpService.resource<InlineResultWire>(() => {
+      const id = attemptId();
+      return id
+        ? { url: `${this.attemptPath(id)}/inline/result`, context: skipCaseConversion() }
+        : undefined;
+    });
   }
 
   private attemptPath(attemptId: string): string {

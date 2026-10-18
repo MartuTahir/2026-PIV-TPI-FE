@@ -14,7 +14,6 @@ import {
   ReportRunResponse,
   RiskLevel,
 } from '../../../../data-access/reports.models';
-import { shortCourseId } from '../../../../data-access/course-lookup.service';
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
 import {
   DIMENSION_LABELS,
@@ -25,6 +24,9 @@ import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
+
+/** Said of a course whose name nobody could read, instead of showing a piece of its id. */
+const UNNAMED_COURSE = 'Curso sin nombre';
 
 /**
  * Presentational result of a report run (15-T8): one page of rows, the data
@@ -136,7 +138,7 @@ function dimensionCell(
     if (trimmed.toUpperCase() === 'ALL') {
       return 'Todos los cursos';
     }
-    return courseNames.get(trimmed) ?? shortCourseId(trimmed);
+    return courseNames.get(trimmed) ?? UNNAMED_COURSE;
   }
   return trimmed;
 }

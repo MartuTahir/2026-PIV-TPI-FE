@@ -21,6 +21,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
 import { AuditEntry } from '../../data-access/admin-audit.models';
+import { personLabel, resourceOf } from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
   auditSourceLabelKey,
@@ -217,6 +218,10 @@ export class AdminAuditTableComponent {
   private readonly roleLabel = inject(RoleLabelPipe);
 
   readonly entries = input.required<AuditEntry[]>();
+  /** Names of the accounts the entries mention, by account id; an id is never shown as it is. */
+  readonly names = input<ReadonlyMap<string, string>>(new Map());
+  /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
+  readonly resolving = input(false);
   readonly copiedTrace = signal<string | null>(null);
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -236,13 +241,20 @@ export class AdminAuditTableComponent {
   /** One row per entry with the visible text of every cell; `actionCode` keeps the badge tone. */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
+    const naming = {
+      unnamed: this.i18n.t(`${TABLE_KEYS}.unnamedPerson`),
+      resolving: this.resolving(),
+    };
+    const names = this.names();
     return this.entries().map(entry => ({
       occurredAt: this.formatTimestamp(entry.occurredAt),
-      actor: this.named(auditActorLabelKey(entry.actorId), entry.actorId),
+      actor: auditActorLabelKey(entry.actorId)
+        ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
+        : personLabel(entry.actorId, names, naming),
       role: this.roleName(entry.role),
       action: this.named(eventLabelKey(entry.eventType), entry.eventType),
       actionCode: entry.eventType,
-      resource: resourceOf(entry),
+      resource: personLabel(resourceOf(entry), names, naming),
       source: this.named(auditSourceLabelKey(entry.source), entry.source),
       correlationId: entry.correlationId ?? '',
       trace: traceOf(entry),
@@ -287,21 +299,6 @@ export class AdminAuditTableComponent {
       return value;
     }
   }
-}
-
-/**
- * Audited resource of an entry. T01 has not fixed the payload yet, so the
- * known keys are tried in order: `resource`, then `targetKey`.
- */
-export function resourceOf(entry: AuditEntry): string {
-  const payload = entry.payload ?? {};
-  for (const key of ['resource', 'targetKey']) {
-    const value = payload[key];
-    if (typeof value === 'string' && value.trim() !== '') {
-      return value;
-    }
-  }
-  return MISSING_VALUE;
 }
 
 /** Short, scannable form of the entry's correlation id. */

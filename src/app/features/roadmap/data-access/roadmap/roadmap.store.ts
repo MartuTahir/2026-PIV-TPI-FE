@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
+import { roadmapErrorMessage } from './roadmap-error-message';
 import {
   Activity,
   CONTENT_LINK_FAILED,
@@ -27,6 +28,7 @@ import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 /**
  * Graph state shared between the editor (PROFESOR) and the map (ALUMNO): when adding
@@ -57,8 +59,37 @@ function statusOf(err: unknown): number | undefined {
 }
 
 /**
- * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status is
- * read, for the same reason as `isNotFound`. Nothing was changed in any of these cases.
+ * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_ORDER_INVALID` of the backend: Courses answered the
+ * units with a position the backend rejects. A 400 alone is not enough — request validation or
+ * the gateway also answer 400 — so the sync failure is told apart by this code.
+ */
+const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
+
+/** The `code` of a port error, read structurally like the status (see `traceIdOf`). */
+function codeOf(err: unknown): string | undefined {
+  return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
+    ? err.code
+    : undefined;
+}
+
+/**
+ * The `trace_id` the backend stamps on a rejected request. It is read structurally (like the
+ * status) so the store does not depend on the HTTP adapter, and it is the only handle support
+ * has to correlate a sync failure with the backend logs.
+ */
+function traceIdOf(err: unknown): string | undefined {
+  return typeof err === 'object' &&
+    err !== null &&
+    'traceId' in err &&
+    typeof err.traceId === 'string'
+    ? err.traceId
+    : undefined;
+}
+
+/**
+ * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status and
+ * the backend code are read, for the same reason as `isNotFound`. Nothing was changed in any of
+ * these cases.
  */
 function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
   switch (statusOf(err)) {
@@ -85,6 +116,19 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
         status: 'error',
         message: i18n.t('roadmapStore.syncDown'),
         retryable: true,
+      };
+    // A 400 is the subject being inconsistent only when the backend stamps its own code (Courses
+    // answered the units with an invalid or duplicated position). Any other 400 — request
+    // validation or the gateway — gets a generic message instead of blaming the subject. Neither
+    // is worth a retry: asking again would fail the same way.
+    case 400:
+      return {
+        status: 'error',
+        message:
+          codeOf(err) === SECTION_ORDER_INVALID_CODE
+            ? i18n.t('roadmapStore.syncInconsistent')
+            : i18n.t('roadmapStore.syncRejected'),
+        retryable: false,
       };
     default:
       return {
@@ -133,6 +177,7 @@ export class RoadmapStore {
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
+  private readonly logger = inject(LoggerService);
 
   /** Real id of the logged-in student, or undefined if no session is active. */
   private get studentId(): string | undefined {
@@ -349,6 +394,14 @@ export class RoadmapStore {
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
+        const traceId = traceIdOf(err);
+        if (traceId) {
+          this.logger.error('Courses unit sync was rejected with a trace id', {
+            courseCohortId,
+            status: statusOf(err),
+            traceId,
+          });
+        }
         this._sectionSync.set(
           options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
         );
@@ -1002,7 +1055,8 @@ export class RoadmapStore {
     );
   }
 
+  /** Message for a failed request: never the adapter's technical text (see `roadmapErrorMessage`). */
   private message(err: unknown, fallback: string): string {
-    return err instanceof Error && err.message ? err.message : fallback;
+    return roadmapErrorMessage(err, fallback, this.i18n);
   }
 }

@@ -15,10 +15,12 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
   GenericDisclosure,
@@ -31,6 +33,7 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -50,7 +53,8 @@ import {
   MIN_CASES,
   nextPollDelay,
   RunMetrics,
-  RunState,
+  runFailureKey,
+  runTone,
   StabilityGroup,
   StabilityState,
   DIMENSIONS,
@@ -64,8 +68,6 @@ import {
   mayRetry,
 } from '../../../data-access/course-calibration-api';
 import { CalibrationTab } from '../course-calibration-page.component';
-
-type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
 
 /** Where the metrics of one run are: loading, shown, or failed. */
 type MetricsStatus = 'loading' | 'ready' | 'error';
@@ -102,17 +104,6 @@ const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
   'CALIBRATION_ACTIVATION_CONFLICT',
 ];
 
-/** Known technical failure codes of a run (`failure_code`). */
-const FAILURE_CODES = [
-  'MALFORMED_MODEL_RESPONSE',
-  'PROVIDER_RATE_LIMIT',
-  'PROVIDER_UNAVAILABLE',
-  'PROVIDER_CONNECTION_FAILED',
-  'CALIBRATION_EXECUTION_FAILED',
-  'QUOTA_EXCEEDED',
-  'EVALUATOR_UNAVAILABLE',
-];
-
 /**
  * Calibración tab: the active calibration, whether the course is ready, the start form, every
  * stability group (polled while one runs) with its PAR-14 numbers, and the two-step activation.
@@ -124,6 +115,7 @@ const FAILURE_CODES = [
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericDisclosure,
@@ -133,6 +125,7 @@ const FAILURE_CODES = [
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './calibration-runs-tab.component.html',
@@ -370,21 +363,8 @@ export class CalibrationRunsTabComponent {
     return this.i18n.t(`courses.calibration.run.state.${run.state}`);
   }
 
-  /** @param state a run state @returns the badge tone that goes with the text */
-  runTone(state: RunState): BadgeTone {
-    switch (state) {
-      case 'PASSED':
-        return 'success';
-      case 'FAILED':
-        return 'danger';
-      case 'RUNNING':
-        return 'primary';
-      case 'QUEUED':
-        return 'secondary';
-      default:
-        return 'neutral';
-    }
-  }
+  /** The shared tone of a run state, for the badges next to its text. */
+  readonly runTone = runTone;
 
   /** @param state a group state @returns its text */
   groupStateText(state: StabilityState): string {
@@ -392,7 +372,7 @@ export class CalibrationRunsTabComponent {
   }
 
   /** @param state a group state @returns its badge tone */
-  groupTone(state: StabilityState): BadgeTone {
+  groupTone(state: StabilityState): Tone {
     return state === 'STABLE_PASSED' ? 'success' : state === 'FAILED' ? 'danger' : 'primary';
   }
 
@@ -415,14 +395,8 @@ export class CalibrationRunsTabComponent {
 
   /** @param run a failed run @returns why it failed, from its stable code when known */
   failureText(run: CalibrationRun): string {
-    if (run.failure_code && FAILURE_CODES.includes(run.failure_code)) {
-      return this.i18n.t(`courses.calibration.run.failure.${run.failure_code}`);
-    }
-    if (run.failure_code) {
-      return this.i18n.t('courses.calibration.run.failure.generic');
-    }
     // Without a code the run finished outside PAR-14: the numbers above say where.
-    return this.i18n.t('courses.calibration.run.outOfTolerance');
+    return this.i18n.t(runFailureKey(run));
   }
 
   /** @param index position of a run in its group @returns "Corrida 1 de 3" */

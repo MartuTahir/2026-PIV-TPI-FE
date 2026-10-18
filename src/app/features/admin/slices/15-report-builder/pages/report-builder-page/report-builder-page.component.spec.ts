@@ -12,6 +12,7 @@ import { By } from '@angular/platform-browser';
 import { Observable, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import {
   Capability,
@@ -124,6 +125,7 @@ describe('ReportBuilderPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: ReportBuilderService, useValue: service },
         {
           provide: PermissionsService,
@@ -513,6 +515,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -652,6 +655,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
       providers: [
         provideHttpClient(withInterceptors(interceptors)),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();

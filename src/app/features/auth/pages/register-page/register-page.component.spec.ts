@@ -1,12 +1,28 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { Observable, of } from 'rxjs';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
+import { TermsService } from '../../data-access/terms.service';
 import { RegisterPageComponent } from './register-page.component';
+
+/** `TermsAcceptanceComponent` has its own spec; here it only needs to render without a backend. */
+function stubTermsService(): TermsService {
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => undefined,
+    isLoading: (): boolean => true,
+    error: (): unknown => undefined,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+  } as unknown as TermsService;
+}
 
 describe('RegisterPageComponent', () => {
   let fixture: ComponentFixture<RegisterPageComponent>;
@@ -24,6 +40,13 @@ describe('RegisterPageComponent', () => {
       .sort();
   }
 
+  /** The shared terms widget resolves the version in the app; the stub never does, so set it. */
+  function resolveTermsVersion(): void {
+    (
+      fixture.componentInstance as unknown as { termsVersion: WritableSignal<string | null> }
+    ).termsVersion.set('1');
+  }
+
   function openTab(tab: 'student' | 'professor' | 'gestor'): void {
     fixture.componentInstance.setTab(tab);
     fixture.detectChanges();
@@ -35,16 +58,16 @@ describe('RegisterPageComponent', () => {
       imports: [RegisterPageComponent],
       providers: [
         provideRouter([]),
-        provideSpanishI18n(),
+        provideFakeI18n(),
         {
           provide: AuthService,
           useValue: {
-            terms: (): Observable<{ version: string }> => of({ version: '1' }),
             registerStudent: register,
             registerProfessor: register,
             registerGestor: register,
           },
         },
+        { provide: TermsService, useValue: stubTermsService() },
       ],
     });
     fixture = TestBed.createComponent(RegisterPageComponent);
@@ -82,6 +105,7 @@ describe('RegisterPageComponent', () => {
   });
   it('validates password length after trimming outer spaces', () => {
     register.mockClear();
+    resolveTermsVersion();
     const component = fixture.componentInstance as unknown as {
       studentForm: { patchValue(value: object): void };
     };
@@ -104,6 +128,7 @@ describe('RegisterPageComponent', () => {
       register.mockClear();
       vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       openTab(tab);
+      resolveTermsVersion();
       const component = fixture.componentInstance as unknown as {
         studentForm: { patchValue(value: object): void };
         professorForm: { patchValue(value: object): void };

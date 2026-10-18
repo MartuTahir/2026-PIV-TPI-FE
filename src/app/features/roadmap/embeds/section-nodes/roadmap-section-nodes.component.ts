@@ -19,20 +19,24 @@ import {
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericIcon,
   type GenericIconName,
+  GenericModal,
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
+  Difficulty,
   IconKey,
   LivesPolicy,
   NewActivity,
@@ -88,6 +92,7 @@ interface Editing {
   available?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  difficulty?: Difficulty;
 }
 
 /**
@@ -102,11 +107,12 @@ type NodeRow =
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
 
+/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
 const NODE_ICON: Record<NodeType, GenericIconName> = {
   theory: 'book',
   'theoretical-challenge': 'quiz',
   'practical-challenge': 'swords',
-  boss: 'trophy',
+  boss: 'survey',
   milestone: 'star',
 };
 
@@ -123,364 +129,18 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
+    OverlayFocusDirective,
     RulesWizardComponent,
+    GenericBadge,
     GenericButton,
     GenericIcon,
+    GenericModal,
     GenericSelect,
     GenericTitle,
     TPipe,
   ],
-  template: `
-    <section class="nodes" [attr.aria-label]="'roadmapNodes.aria' | t: { title: sectionTitle() }">
-      @let un = unit();
-      @if (canWrite() && un) {
-        <div class="unit-head">
-          <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
-          <generic-select
-            class="biome-select"
-            [label]="'roadmapNodes.biome' | t"
-            [options]="biomeOptions()"
-            [value]="un.biome ?? defaultBiome"
-            (valueChange)="changeBiome($event)"
-          />
-          <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. -->
-          <div class="unit-rule">
-            <span class="unit-rule-text">{{ unitRuleText() }}</span>
-            <generic-button
-              variant="primary"
-              size="sm"
-              [ariaLabel]="'roadmapNodes.unitRulesAria' | t: { name: un.name }"
-              (click)="openUnitRules()"
-            >
-              {{ 'roadmapNodes.unitRules' | t }}
-            </generic-button>
-          </div>
-        </div>
-      }
-
-      <generic-title [level]="3" class="nodes-heading">
-        {{ 'roadmapNodes.heading' | t }}
-      </generic-title>
-      @if (canWrite() && un && rows().length > 1) {
-        <p class="drag-hint">{{ 'roadmapNodes.dragHint' | t }}</p>
-      }
-
-      @if (!un) {
-        <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
-      }
-
-      <ul>
-        @for (row of rows(); track rowKey(row)) {
-          @let node = row.kind === 'node' ? row.node : null;
-          @let resource = row.resource;
-          <li
-            [class.pending]="!node"
-            [class.dragging]="canWrite() && !!dragRow() && rowKey(dragRow()!) === rowKey(row)"
-            [class.drop-before]="canWrite() && dropKey() === rowKey(row) && dropBefore()"
-            [class.drop-after]="canWrite() && dropKey() === rowKey(row) && !dropBefore()"
-            [draggable]="canWrite() && !isDropping()"
-            (mousedown)="canWrite() && onRowMouseDown($event)"
-            (dragstart)="canWrite() && onRowDragStart($event, row)"
-            (dragover)="canWrite() && onRowDragOver($event, row)"
-            (drop)="canWrite() && un && onRowDrop(un.id, row)"
-            (dragend)="canWrite() && onRowDragEnd()"
-          >
-            <span class="node-icon" aria-hidden="true">
-              <generic-icon [name]="iconOf(row)" [size]="20" />
-            </span>
-            <span class="node-copy">
-              @if (resource?.kind === 'FILE' && resource) {
-                <generic-button
-                  class="node-title-link"
-                  variant="link"
-                  size="sm"
-                  [ariaLabel]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
-                  (click)="openResource.emit(resource.id)"
-                >
-                  {{ node?.name ?? resource.title }}
-                </generic-button>
-              } @else if (resource?.url; as url) {
-                <a class="node-title-link" [href]="url" target="_blank" rel="noopener noreferrer">
-                  {{ node?.name ?? resource?.title }}
-                  <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
-                </a>
-              } @else if (node?.challengeId) {
-                <generic-button
-                  class="node-title-link"
-                  variant="link"
-                  size="sm"
-                  (click)="openChallenge.emit(node!)"
-                >
-                  {{ node!.name }}
-                </generic-button>
-              } @else {
-                <span class="node-title">{{ node?.name }}</span>
-              }
-            </span>
-            @if (canWrite()) {
-              <span class="node-actions">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="!node || !un || !canMoveUp(row) || isDropping()"
-                  [ariaLabel]="'courseBuilder.moveUp' | t"
-                  (click)="node && un && moveNode(un.id, node.id, 'up')"
-                >
-                  ↑
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="!node || !un || !canMoveDown(row) || isDropping()"
-                  [ariaLabel]="'courseBuilder.moveDown' | t"
-                  (click)="node && un && moveNode(un.id, node.id, 'down')"
-                >
-                  ↓
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="!un"
-                  [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                  (click)="edit(row)"
-                >
-                  {{ 'courseBuilder.edit' | t }}
-                </generic-button>
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  [disabled]="node ? !un : false"
-                  [ariaLabel]="
-                    (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
-                      | t: { name: titleOf(row) }
-                  "
-                  (click)="removeRow(row)"
-                >
-                  ✕
-                </generic-button>
-              </span>
-            }
-          </li>
-        } @empty {
-          <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
-        }
-      </ul>
-    </section>
-
-    <!--
-      Dialogs are rendered at the end of the body while one is open (see attachDialogs): inside the
-      section card, its stacking context would leave them under the app header.
-    -->
-    <ng-template #dialogs>
-      @if (editing(); as e) {
-        <app-entity-editor-dialog
-          kind="node"
-          [heading]="e.heading | t"
-          [initialTitle]="e.title"
-          [initialDescription]="e.description"
-          [initialBiome]="e.biome"
-          [initialNodeType]="e.nodeType"
-          [initialUrl]="e.url"
-          [initialChallengeId]="e.challengeId ?? ''"
-          [initialIsMandatory]="e.isMandatory ?? true"
-          [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
-          [initialAvailable]="e.available ?? true"
-          [initialIconKey]="e.iconKey"
-          [initialContentId]="e.contentId"
-          [materials]="store.materialChoicesOf(e.sectionId)"
-          [challengePool]="challengePoolStore.catalog()"
-          [isNew]="e.isNew"
-          [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
-          [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
-          [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
-          [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
-          [retriesFromMotor]="retriesFromMotor()"
-          (cancelled)="cancelEditing()"
-          (retryMaterials)="store.loadMaterials()"
-          (retryChallengePool)="challengePoolStore.reload()"
-          (saveResult)="onSave($event)"
-        />
-      }
-
-      @if (wizardSectionId(); as sectionId) {
-        <app-node-creation-wizard
-          [sections]="store.sections()"
-          [initialSectionId]="sectionId"
-          [challengePool]="challengePoolStore.catalog()"
-          [materialsOf]="materialsOf"
-          [saving]="wizardSaving()"
-          (cancelled)="closeWizard()"
-          (retryChallengePool)="challengePoolStore.reload()"
-          (retryMaterials)="store.loadMaterials()"
-          (completed)="onWizardSave($event)"
-          (sectionCompleted)="onWizardSectionSave($event)"
-        />
-      }
-
-      @if (rulesNodeId(); as nodeId) {
-        <app-rules-wizard
-          kind="node"
-          [subject]="nodeNameOf(nodeId)"
-          [candidates]="nodeCandidates(nodeId)"
-          [selected]="savedPrerequisitesOf(nodeId)"
-          [mode]="savedModeOf(nodeId)"
-          [rule]="savedRuleOf(nodeId)"
-          (cancelled)="closeRules()"
-          (completed)="onRulesSave(nodeId, $event)"
-        />
-      }
-
-      @if (unitRulesOpen() && unit(); as un) {
-        <app-rules-wizard
-          kind="unit"
-          [subject]="un.name"
-          [candidates]="unitCandidates(un.id)"
-          [selected]="un.prerequisiteSectionIds ?? []"
-          [mode]="un.prerequisiteMode ?? 'AND'"
-          (cancelled)="unitRulesOpen.set(false)"
-          (completed)="onUnitRulesSave(un.id, $event)"
-        />
-      }
-    </ng-template>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .nodes {
-      margin-top: var(--space-4);
-    }
-    .nodes-heading {
-      display: block;
-      margin: 0 0 0.6rem;
-    }
-    .drag-hint {
-      margin: -0.35rem 0 0.6rem;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-    }
-    .unit-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 0.75rem 1.25rem;
-      margin-bottom: var(--space-3);
-    }
-    .biome-select {
-      display: block;
-      flex: 0 1 16rem;
-    }
-    .unit-rule {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .unit-rule-text {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-    }
-    .nodes-hint {
-      margin: 0 0 0.6rem;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-    }
-    ul {
-      display: grid;
-      gap: var(--space-2);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    li {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      gap: var(--space-3);
-      padding: 0.65rem 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-    }
-    li.pending {
-      border-style: dashed;
-    }
-    li[draggable='true'] {
-      cursor: grab;
-    }
-    li.dragging {
-      opacity: 0.5;
-      cursor: grabbing;
-    }
-    li.drop-before {
-      box-shadow: inset 0 3px 0 0 var(--tpi-primary);
-    }
-    li.drop-after {
-      box-shadow: inset 0 -3px 0 0 var(--tpi-primary);
-    }
-    li.empty {
-      display: block;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-    }
-    .node-icon {
-      display: grid;
-      place-items: center;
-      color: var(--tpi-primary);
-    }
-    .node-copy {
-      display: grid;
-      min-width: 0;
-      gap: 0.15rem;
-    }
-    .node-title,
-    .node-title-link {
-      overflow: hidden;
-      color: var(--tpi-primary);
-      font-weight: 700;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .node-title-link {
-      display: inline-flex;
-      max-width: 100%;
-      color: var(--tpi-primary);
-      text-decoration: underline;
-    }
-    .node-title-link ::ng-deep .tpi-linkbtn {
-      color: var(--tpi-primary);
-    }
-    .node-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.375rem;
-    }
-    .add-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      margin-top: var(--space-3);
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-    }
-    @media (max-width: 560px) {
-      li {
-        grid-template-columns: auto minmax(0, 1fr);
-      }
-      .node-actions {
-        grid-column: 1 / -1;
-        justify-content: flex-start;
-      }
-    }
-  `,
+  templateUrl: './roadmap-section-nodes.component.html',
+  styleUrl: './roadmap-section-nodes.component.css',
 })
 export class RoadmapSectionNodesComponent {
   readonly store = inject(RoadmapStore);
@@ -564,10 +224,17 @@ export class RoadmapSectionNodesComponent {
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
 
-  /** Whether the node dialog, the assistant or the rules are open. */
+  /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
+  readonly pendingRemoval = signal<NodeRow | null>(null);
+
+  /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
     () =>
-      !!this.editing() || !!this.wizardSectionId() || !!this.rulesNodeId() || this.unitRulesOpen(),
+      !!this.editing() ||
+      !!this.wizardSectionId() ||
+      !!this.rulesNodeId() ||
+      !!this.pendingRemoval() ||
+      this.unitRulesOpen(),
   );
 
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
@@ -822,15 +489,49 @@ export class RoadmapSectionNodesComponent {
       .map(activity => activity.name);
   }
 
-  /** Edits the node of the row; a resource without node opens the dialog of its new reading node. */
-  /** Removes a node (from the roadmap) or a material (from Courses, when it is not a node yet). */
+  /**
+   * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
+   * yet). Both are destructive — a material without node is deleted from the course, not just
+   * unlinked — so both wait for the confirmation modal.
+   */
   removeRow(row: NodeRow): void {
-    if (row.kind === 'node') {
-      const unit = this.unit();
-      if (unit) this.store.removeActivity(unit.id, row.node.id);
+    if (row.kind === 'node' && !this.unit()) return;
+    this.pendingRemoval.set(row);
+  }
+
+  /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */
+  removalTexts(row: NodeRow): { title: string; lead: string; aria: string; confirm: string } {
+    return row.kind === 'node'
+      ? {
+          title: 'roadmapNodes.removeConfirmTitle',
+          lead: 'roadmapNodes.removeConfirmLead',
+          aria: 'roadmapNodes.removeConfirmAria',
+          confirm: 'roadmapNodes.removeConfirm',
+        }
+      : {
+          title: 'roadmapNodes.removeResourceConfirmTitle',
+          lead: 'roadmapNodes.removeResourceConfirmLead',
+          aria: 'roadmapNodes.removeResourceConfirmAria',
+          confirm: 'roadmapNodes.removeResourceConfirm',
+        };
+  }
+
+  /** Closes the removal confirmation without touching anything. */
+  cancelRemoval(): void {
+    this.pendingRemoval.set(null);
+  }
+
+  /** Removes the node or deletes the material the confirmation was about. */
+  confirmRemoval(): void {
+    const row = this.pendingRemoval();
+    this.pendingRemoval.set(null);
+    if (!row) return;
+    if (row.kind === 'resource') {
+      this.removeResource.emit(row.resource.id);
       return;
     }
-    this.removeResource.emit(row.resource.id);
+    const unit = this.unit();
+    if (unit) this.store.removeActivity(unit.id, row.node.id);
   }
 
   edit(row: NodeRow): void {
@@ -918,6 +619,7 @@ export class RoadmapSectionNodesComponent {
       available: node.available,
       iconKey: node.iconKey,
       contentId: node.contentId,
+      difficulty: node.difficulty,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }
@@ -1061,7 +763,9 @@ export class RoadmapSectionNodesComponent {
     return this.i18n.t(rule.key, rule.params);
   });
 
+  /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
   openUnitRules(): void {
+    if (!this.unit()) return;
     this.unitRulesOpen.set(true);
   }
 

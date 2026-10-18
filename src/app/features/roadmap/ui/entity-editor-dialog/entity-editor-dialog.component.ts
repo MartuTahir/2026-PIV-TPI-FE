@@ -1,11 +1,15 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
+  GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
@@ -21,12 +25,14 @@ import {
   type ChallengePoolChoices,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
-import type {
-  IconKey,
-  LivesPolicy,
-  MaterialChoices,
-  NodeType,
-  PrerequisiteMode,
+import {
+  XP_BY_DIFFICULTY,
+  type Difficulty,
+  type IconKey,
+  type LivesPolicy,
+  type MaterialChoices,
+  type NodeType,
+  type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
@@ -52,6 +58,10 @@ const ICON_KEYS: readonly IconKey[] = [
 
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
+
+/** Length a unit or node name must have, as the backend validates it (`GraphValidation`). */
+const NAME_MIN_LENGTH = 3;
+const NAME_MAX_LENGTH = 80;
 
 /** Biomes a section can be set to, in the editor's order (T-41.2). */
 const BIOME_VALUES: readonly Biome[] = [
@@ -97,6 +107,8 @@ export interface EditorResult {
   // keep the current rule.
   ruleIds?: string[];
   ruleMode?: PrerequisiteMode;
+  // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
+  difficulty?: Difficulty;
 }
 
 @Component({
@@ -104,11 +116,15 @@ export interface EditorResult {
   standalone: true,
   imports: [
     OverlayFocusDirective,
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
+    GenericSearchField,
     GenericSelect,
     GenericSpinner,
     GenericTextarea,
@@ -143,6 +159,12 @@ export class EntityEditorDialogComponent {
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
+
+  /**
+   * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
+   * store other per-course parameters yet, and the retries belong to the Motor (P-23).
+   */
+  readonly initialDifficulty = input<Difficulty | undefined>(undefined);
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
@@ -182,6 +204,12 @@ export class EntityEditorDialogComponent {
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
 
+  readonly difficulty = signal<Difficulty>('MEDIUM');
+
+  // Searchable combobox for challenge selection
+  readonly challengeSearch = signal('');
+  readonly isChallengeDropdownOpen = signal(false);
+
   /**
    * Options of the material selector: none, the files of the unit and, when the linked material
    * is no longer listed by Courses, an entry for it so opening the dialog does not unlink it.
@@ -218,6 +246,19 @@ export class EntityEditorDialogComponent {
   readonly challengePoolChoices = computed<ChallengePoolChoices>(() => {
     const type = this.challengePoolType();
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
+  });
+
+  /** Filtered challenges for the searchable combobox */
+  readonly filteredChallenges = computed(() => {
+    const query = this.challengeSearch().trim().toLowerCase();
+    const list = this.challengePoolChoices().challenges;
+    if (!query) return list;
+    return list.filter(
+      c =>
+        c.title?.toLowerCase().includes(query) ||
+        c.challengeId.toLowerCase().includes(query) ||
+        c.difficulty?.toLowerCase().includes(query),
+    );
   });
 
   /**
@@ -271,6 +312,14 @@ export class EntityEditorDialogComponent {
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
       this.ruleIds.set([...this.initialRuleIds()]);
       this.ruleMode.set(this.initialRuleMode());
+
+      this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+
+      const initId = this.initialChallengeId();
+      if (initId) {
+        const match = this.challengePoolChoices().challenges.find(c => c.challengeId === initId);
+        this.challengeSearch.set(match?.title ?? initId);
+      }
     });
   }
 
@@ -279,13 +328,74 @@ export class EntityEditorDialogComponent {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
   }
 
+  /** Filters the challenge list as the teacher types, keeping it open. */
+  onChallengeSearch(query: string): void {
+    this.challengeSearch.set(query);
+    this.isChallengeDropdownOpen.set(true);
+  }
+
+  toggleChallengeDropdown(): void {
+    this.isChallengeDropdownOpen.update(v => !v);
+  }
+
+  selectChallenge(challenge: { challengeId: string; title?: string; difficulty?: string }): void {
+    this.challengeId.set(challenge.challengeId);
+    this.challengeSearch.set(challenge.title ?? challenge.challengeId);
+    this.isChallengeDropdownOpen.set(false);
+    if (
+      challenge.difficulty === 'BASIC' ||
+      challenge.difficulty === 'MEDIUM' ||
+      challenge.difficulty === 'ADVANCED'
+    ) {
+      this.difficulty.set(challenge.difficulty);
+    }
+  }
+
+  /**
+   * Whether the form can be saved: it needs a title and, for a challenge node, a challenge of the
+   * Motor. Without one the backend rejects the node (400), so saving is not offered; the pool
+   * callout already says why (no challenges of that type, or the catalog did not load).
+   */
+  readonly canSave = computed(() => {
+    if (!this.title().trim() || this.titleError()) return false;
+    return this.kind() !== 'node' || !this.isChallengeType() || !!this.challengeId();
+  });
+
+  /**
+   * Native `maxlength` of the kit input for unit and node names, so the field never takes more
+   * than the backend accepts; other kinds keep no limit.
+   */
+  readonly nameMaxLength = computed(() =>
+    this.kind() === 'section' || this.kind() === 'node' ? NAME_MAX_LENGTH : undefined,
+  );
+
+  /**
+   * The backend accepts unit and node names of 3 to 80 characters (`GraphValidation`); the field
+   * says so before saving instead of letting the request fail with a 400. The kit input has no
+   * `minlength` (ui-kit#161), so the minimum is checked here and shown through its `error` (the
+   * maximum is already enforced by its `maxlength`). Empty is not flagged: saving is just not
+   * offered yet.
+   */
+  readonly titleError = computed(() => {
+    const kind = this.kind();
+    const length = this.title().trim().length;
+    if ((kind !== 'section' && kind !== 'node') || length === 0) return '';
+    return length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH
+      ? this.i18n.t('entityEditor.titleLength', { min: NAME_MIN_LENGTH, max: NAME_MAX_LENGTH })
+      : '';
+  });
+
   /**
    * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
    * challenge; going back to the saved type restores the saved one.
    */
   changeNodeType(type: NodeType): void {
     this.nodeType.set(type);
-    this.challengeId.set(type === this.initialNodeType() ? this.initialChallengeId() : '');
+    const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
+    this.challengeId.set(restoredId);
+    const match = this.challengePoolChoices().challenges.find(c => c.challengeId === restoredId);
+    this.challengeSearch.set(match?.title ?? restoredId);
+    this.isChallengeDropdownOpen.set(false);
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */
@@ -420,7 +530,29 @@ export class EntityEditorDialogComponent {
     this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
   }
 
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'BASIC', label: this.i18n.t('entityEditor.difficulties.BASIC') },
+      { value: 'MEDIUM', label: this.i18n.t('entityEditor.difficulties.MEDIUM') },
+      { value: 'ADVANCED', label: this.i18n.t('entityEditor.difficulties.ADVANCED') },
+    ];
+  });
+
+  get difficultyValue(): string {
+    return this.difficulty();
+  }
+  set difficultyValue(value: string) {
+    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+      this.difficulty.set(value);
+    }
+  }
+
+  /** XP the node gives by its difficulty (`XP_BY_DIFFICULTY`), shown under the selector. */
+  readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+
   save(): void {
+    if (!this.canSave()) return;
     this.saveResult.emit({
       title: this.title().trim(),
       description: this.description(),
@@ -443,6 +575,7 @@ export class EntityEditorDialogComponent {
             ? this.ruleMode()
             : 'AND'
           : undefined,
+      difficulty: this.isChallengeType() ? this.difficulty() : undefined,
     });
   }
 }
