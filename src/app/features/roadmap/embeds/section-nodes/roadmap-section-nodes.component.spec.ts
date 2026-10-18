@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type { Activity, Section } from '../../data-access/roadmap/roadmap.models';
+import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
@@ -732,5 +733,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         expect(opt.label).not.toMatch(/[\uD800-\uDBFF][\uDC00-\uDFFF]/);
       }
     });
+  });
+
+  it('shows an icon for every node type, the exam too, also in the sober appearance', () => {
+    const { fixture } = unitWhere(() => true);
+    const types: NodeType[] = [
+      'theory',
+      'theoretical-challenge',
+      'practical-challenge',
+      'boss',
+      'milestone',
+    ];
+
+    for (const type of types) {
+      const icon = fixture.componentInstance.iconOf({ kind: 'node', node: { type } as Activity });
+      // GenericIcon hides decorative names (trophy, medal…) in the sober appearance.
+      expect(DECORATIVE_ICON_NAMES.has(icon)).toBe(false);
+    }
   });
 });
