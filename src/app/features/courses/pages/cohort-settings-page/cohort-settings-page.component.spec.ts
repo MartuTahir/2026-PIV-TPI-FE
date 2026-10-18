@@ -6,11 +6,13 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
@@ -209,6 +211,28 @@ describe('CohortSettingsPageComponent', () => {
     expect(text()).toContain('No se pudo guardar');
     expect(component.saveSuccess()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('explains that the new display name is already used by another cohort', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      throwError(() => nameConflict('course-cohort-name-taken')),
+    );
+    component.save({ settings: { displayName: 'Otra' } });
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe('Ya existe un curso con ese nombre. Elegí otro nombre.');
+  });
+
+  it('reads the status of the problem the interceptor hands over', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      throwError(
+        () => new ApiError({ ...nameConflict('access-denied').problem, status: 403 }, null),
+      ),
+    );
+    component.save({ settings: { displayName: 'Otra' } });
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');
   });
 
   it('explains the enrollment rules rejected by the backend', () => {

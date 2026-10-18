@@ -484,9 +484,8 @@ export class SectionRestrictionEditorComponent {
     return `courses.restrictionEditor.labels.${type}`;
   }
 
-  conditionTone(type: RestrictionConditionType): 'cyan' | 'magenta' | 'gold' {
-    if (type === 'DATE') return 'cyan';
-    if (type === 'GROUP') return 'magenta';
+  conditionTone(type: RestrictionConditionType): 'cyan' | 'gold' {
+    if (type === 'DATE' || type === 'GROUP') return 'cyan';
     return 'gold';
   }
 

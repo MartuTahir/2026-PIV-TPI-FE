@@ -169,7 +169,7 @@
   font-family: var(--font-mono);
   font-size: var(--fs-lead);
   font-weight: 700;
-  color: var(--tpi-secondary);
+  color: var(--tpi-primary);
   letter-spacing: 0.06em;
   min-width: 8rem;
 }

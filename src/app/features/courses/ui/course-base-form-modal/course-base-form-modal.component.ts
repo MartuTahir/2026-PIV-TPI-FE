@@ -17,6 +17,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
+import {
+  LONG_DESCRIPTION_MAX_LENGTH,
+  SHORT_DESCRIPTION_MAX_LENGTH,
+} from '../../data-access/cohort-settings.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -64,10 +68,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [(value)]="name"
         />
 
-        <generic-input
+        <generic-textarea
           [label]="'courses.baseForm.shortDescription' | t"
           [placeholder]="'courses.baseForm.shortDescriptionPlaceholder' | t"
-          [error]="shortDescriptionError()"
+          [rows]="2"
+          [showCount]="true"
+          [maxLength]="shortDescriptionMaxLength"
           [disabled]="submitting()"
           [(value)]="shortDescription"
         />
@@ -77,8 +83,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [placeholder]="'courses.baseForm.longDescriptionPlaceholder' | t"
           [rows]="5"
           [showCount]="true"
-          [maxLength]="4000"
-          [error]="longDescriptionError()"
+          [maxLength]="longDescriptionMaxLength"
           [disabled]="submitting()"
           [(value)]="longDescription"
         />
@@ -133,6 +138,9 @@ export class CourseBaseFormModalComponent {
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly cancelled = output<void>();
 
+  readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
+  readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
+
   readonly shortName = signal('');
   readonly name = signal('');
   readonly shortDescription = signal('');
@@ -154,30 +162,10 @@ export class CourseBaseFormModalComponent {
     return name.length <= 200 ? '' : this.i18n.t('courses.baseForm.errors.nameLength');
   });
 
-  readonly shortDescriptionError = computed(() => {
-    if (!this.hasSubmitted()) return '';
-    this.i18n.lang();
-    return this.shortDescription().length <= 255
-      ? ''
-      : this.i18n.t('courses.baseForm.errors.shortDescriptionLength');
-  });
-
-  readonly longDescriptionError = computed(() => {
-    if (!this.hasSubmitted() || this.longDescription().length <= 4000) return '';
-    this.i18n.lang();
-    return this.i18n.t('courses.baseForm.errors.longDescriptionLength');
-  });
-
   submit(event: SubmitEvent): void {
     event.preventDefault();
     this.hasSubmitted.set(true);
-    if (
-      this.shortNameError() ||
-      this.nameError() ||
-      this.shortDescriptionError() ||
-      this.longDescriptionError()
-    )
-      return;
+    if (this.shortNameError() || this.nameError()) return;
 
     const sName = this.shortName().trim();
     const shortDesc = this.shortDescription().trim();

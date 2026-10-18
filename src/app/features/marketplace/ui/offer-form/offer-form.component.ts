@@ -1456,7 +1456,7 @@ export class OfferFormComponent {
   }
 
   durationFieldError(unit: 'days' | 'hours' | 'minutes'): string {
-    const firstInvalid = this.durationUnits.find((candidate) =>
+    const firstInvalid = this.durationUnits.find(candidate =>
       this.durationError(candidate, this.durationField(candidate)()),
     );
     return firstInvalid === unit

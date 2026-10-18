@@ -9,6 +9,7 @@ import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-test
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
@@ -756,6 +757,21 @@ describe('CourseListPageComponent', () => {
       expect(component.isSubmittingCohort()).toBe(false);
     });
 
+    it('sends a taken cohort name to the modal name field instead of the callout', () => {
+      coursesService.createCohortResponse = throwError(() =>
+        nameConflict('course-cohort-name-taken'),
+      );
+
+      component.createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2027-04-01',
+        endDate: '2027-08-01',
+      });
+
+      expect(component.cohortNameConflict()).toBe(true);
+      expect(component.cohortRequestError()).toBe('');
+    });
+
     it('deactivates a draft cohort and displays success message on onDeleteCohort', () => {
       const mockDraft: CourseCohortItem = {
         id: 'cohort-102',
@@ -907,6 +923,36 @@ describe('CourseListPageComponent', () => {
 
       expect(component.requestError()).toBe('No se pudo crear');
       expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('explains in Spanish that the course base name is already taken', () => {
+      coursesService.createResponse = throwError(() => nameConflict('course-base-name-taken'));
+      component.institutionId.set('institution-1');
+      component.isCreateModalOpen.set(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
+
+      expect(component.requestError()).toBe(
+        'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
+      );
+      expect(component.isCreateModalOpen()).toBe(true);
+    });
+
+    it('explains in Spanish that the course base short name is already taken', () => {
+      coursesService.createResponse = throwError(() =>
+        nameConflict('course-base-short-name-taken'),
+      );
+      component.institutionId.set('institution-1');
+
+      component.createCourseBase({
+        institutionId: 'institution-1',
+        name: 'Inglés técnico',
+        shortName: 'ING-1',
+      });
+
+      expect(component.requestError()).toBe(
+        'Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.',
+      );
     });
 
     it('closes the create modal unless submitting', () => {

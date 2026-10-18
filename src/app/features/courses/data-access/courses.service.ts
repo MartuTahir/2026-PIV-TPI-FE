@@ -34,6 +34,7 @@ import {
   CreateCourseCohortRequest,
   MembershipRole,
   MyCohortSummary,
+  SetInvitationCodeRequest,
 } from './course-cohort.models';
 import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
 import {
@@ -53,6 +54,14 @@ import {
   ResendInvitationsResponse,
   SendInvitationsResponse,
 } from './cohort-invitations.models';
+
+/**
+ * Options for a request whose failure the screen shows next to the form: the auth interceptor
+ * skips its generic toast. A new context per request, because the interceptor writes to it.
+ */
+function inlineErrorOptions(): { context: HttpContext } {
+  return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+}
 
 /**
  * Example data-access service for the Courses feature.
@@ -83,6 +92,7 @@ export class CoursesService {
     return this.httpService.post<CourseBaseResponse, CreateCourseBaseRequest>(
       '/course/course-base',
       payload,
+      inlineErrorOptions(),
     );
   }
 
@@ -103,6 +113,7 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, CreateCourseCohortRequest>(
       '/course/course-cohorts',
       cleanPayload,
+      inlineErrorOptions(),
     );
   }
 
@@ -114,6 +125,7 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
       `/course/course-cohorts/${originCohortId}/clone`,
       payload,
+      inlineErrorOptions(),
     );
   }
 
@@ -122,6 +134,14 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, Record<string, never>>(
       `/course/course-cohorts/${cohortId}/invitation-code`,
       {},
+    );
+  }
+
+  /** Replaces the invitation code with a custom one chosen by the professor or manager. */
+  setInvitationCode(cohortId: string, invitationCode: string): Observable<CourseCohortResponse> {
+    return this.httpService.put<CourseCohortResponse, SetInvitationCodeRequest>(
+      `/course/course-cohorts/${cohortId}/invitation-code`,
+      { invitationCode },
     );
   }
 
@@ -531,6 +551,7 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortDetail, UpdateCohortConfigurationRequest>(
       `/course/course-cohorts/${courseCohortId}`,
       payload,
+      inlineErrorOptions(),
     );
   }
 

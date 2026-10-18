@@ -81,6 +81,7 @@ describe('GeneralSectionCardComponent', () => {
 
   it('shows the visibility of the section and its subsections by default', () => {
     fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, isVisible: false }]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('.section-heading generic-badge')).toContain('Visible');
@@ -90,6 +91,7 @@ describe('GeneralSectionCardComponent', () => {
   it('hides the visibility of the section and its subsections in the student view', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
     fixture.componentRef.setInput('studentView', true);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(host().querySelector('.section-heading generic-badge')).toBeNull();
@@ -121,6 +123,7 @@ describe('GeneralSectionCardComponent', () => {
 
   it('edits the roadmap nodes of the section for whoever can write the course', () => {
     fixture.componentRef.setInput('canWrite', true);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(host().querySelector('app-roadmap-section-nodes')).not.toBeNull();
@@ -215,6 +218,7 @@ describe('GeneralSectionCardComponent', () => {
   it('lists a subsection under its parent with its own menu and no third nesting level', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('.subsection-card')).toContain('Material teórico');
@@ -254,6 +258,7 @@ describe('GeneralSectionCardComponent', () => {
       [SECTION.id]: ['Bloqueada hasta el 01/11/2026.'],
       [SUBSECTION.id]: ['Bloqueada para quienes no pertenezcan al grupo 2W2.'],
     });
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     const blocks = host().querySelectorAll('.section-restrictions');
@@ -268,17 +273,16 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-restrictions')).toBeNull();
   });
 
-  it('labels the display style of the section', () => {
-    const component = fixture.componentInstance;
+  it('does not render obsolete section-meta captions', () => {
+    fixture.detectChanges();
 
-    expect(component.displayStyleLabel('BANNER')).toBe('banner');
-    expect(component.displayStyleLabel('COMPACT')).toBe('compacto');
-    expect(component.displayStyleLabel('CARD')).toBe('tarjeta');
+    expect(host().querySelector('.section-meta')).toBeNull();
   });
 
   it('emits the picked entry together with the section it belongs to', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(event => emitted.push(event));
@@ -297,64 +301,71 @@ describe('GeneralSectionCardComponent', () => {
     ]);
   });
 
-  it('renders nested subsections up to 5 levels with subsection add action', () => {
-    const sub1: SectionResponse = {
-      ...SECTION,
-      id: 'sub-1',
-      parentSectionId: SECTION.id,
-      title: 'Nivel 1',
-    };
-    const sub2: SectionResponse = {
-      ...SECTION,
-      id: 'sub-2',
-      parentSectionId: 'sub-1',
-      title: 'Nivel 2',
-    };
-    const sub3: SectionResponse = {
-      ...SECTION,
-      id: 'sub-3',
-      parentSectionId: 'sub-2',
-      title: 'Nivel 3',
-    };
-    const sub4: SectionResponse = {
-      ...SECTION,
-      id: 'sub-4',
-      parentSectionId: 'sub-3',
-      title: 'Nivel 4',
-    };
-    const sub5: SectionResponse = {
-      ...SECTION,
-      id: 'sub-5',
-      parentSectionId: 'sub-4',
-      title: 'Nivel 5',
-    };
+  it('starts collapsed by default when entering a course', () => {
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+    const details = host().querySelector<HTMLDetailsElement>('details.section-disclosure');
+    expect(details?.open).toBe(false);
+  });
 
-    fixture.componentRef.setInput('canWrite', true);
-    fixture.componentRef.setInput('allSections', [SECTION, sub1, sub2, sub3, sub4, sub5]);
+  it('preserves user collapsed state when section input is updated', () => {
+    fixture.detectChanges();
+    fixture.componentInstance.setSectionExpanded({
+      currentTarget: { open: true },
+    } as unknown as Event);
     fixture.detectChanges();
 
-    expect(text('.subsections')).toContain('Nivel 1');
-    expect(text('.subsections')).toContain('Nivel 2');
-    expect(text('.subsections')).toContain('Nivel 3');
-    expect(text('.subsections')).toContain('Nivel 4');
-    expect(text('.subsections')).toContain('Nivel 5');
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
-    const component = fixture.componentInstance;
-    expect(component.depthOf(SECTION)).toBe(1);
-    expect(component.depthOf(sub1)).toBe(2);
-    expect(component.depthOf(sub2)).toBe(3);
-    expect(component.depthOf(sub3)).toBe(4);
-    expect(component.depthOf(sub4)).toBe(5);
-    expect(component.depthOf(sub5)).toBe(6);
+    // Simulate backend reload with a new object reference after reordering
+    fixture.componentRef.setInput('section', { ...SECTION, orderIndex: 3 });
+    fixture.detectChanges();
 
-    expect(component.canAddSubsection(SECTION)).toBe(true);
-    expect(component.canAddSubsection(sub1)).toBe(true);
-    expect(component.canAddSubsection(sub4)).toBe(true);
-    expect(component.canAddSubsection(sub5)).toBe(false);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+  });
 
-    const emitted: SectionCardAction[] = [];
-    component.action.subscribe(e => emitted.push(e));
-    component.addSubsection(sub1);
-    expect(emitted).toEqual([{ section: sub1, item: { id: 'add-subsection', label: '' } }]);
+  it('prevents summary toggle when mouse was dragged or held down', () => {
+    fixture.detectChanges();
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    // Simulate pointer down and pointer move (drag movement > 4px)
+    fixture.componentInstance.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    fixture.componentInstance.onSummaryPointerMove(
+      new PointerEvent('pointermove', { clientX: 110, clientY: 110 }),
+    );
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('prevents summary toggle when isDragging input is true', () => {
+    fixture.componentRef.setInput('isDragging', true);
+    fixture.detectChanges();
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('allows summary toggle when click was a normal quick click without drag', () => {
+    fixture.detectChanges();
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    // Pointer down and up at same location without significant time
+    fixture.componentInstance.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    fixture.componentInstance.onSummaryPointerMove(
+      new PointerEvent('pointermove', { clientX: 101, clientY: 101 }),
+    );
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).not.toHaveBeenCalled();
   });
 });
