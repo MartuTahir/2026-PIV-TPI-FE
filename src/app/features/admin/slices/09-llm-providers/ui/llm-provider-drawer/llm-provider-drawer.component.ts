@@ -135,8 +135,10 @@ export class LlmProviderDrawerComponent {
   });
 
   readonly protocolOptions = computed<GenericOptionCard[]>(() =>
-    this.protocols()
+    // Own-protocol providers (Anthropic, Gemini) first: they are the ones people look for.
+    [...this.protocols()]
       .filter(protocol => !this.present().includes(protocol.key))
+      .sort((a, b) => Number(a.key === OPENAI_COMPATIBLE) - Number(b.key === OPENAI_COMPATIBLE))
       .flatMap<GenericOptionCard>(protocol =>
         protocol.key === OPENAI_COMPATIBLE
           ? OPENAI_COMPATIBLE_PRESETS.map(preset => ({
