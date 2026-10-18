@@ -89,6 +89,20 @@ describe('ClassMethodsSelectorComponent', () => {
     ]);
   });
 
+  it('shows a chosen method the class no longer has, so it can be unchecked', () => {
+    render({ className: BASIC, methods: ['testPesoCero', 'testBorrado'] });
+
+    const gone = checkboxes()[6];
+    expect(checkboxes().length).toBe(7);
+    expect(gone.checked).toBe(true);
+    expect(host.textContent).toContain('testBorrado (ya no está en la clase)');
+
+    gone.checked = false;
+    gone.dispatchEvent(new Event('change'));
+
+    expect(methodChanges).toEqual([['testPesoCero']]);
+  });
+
   it('shows an error on a methods card without methods', () => {
     render({ className: BASIC, methods: [] });
 

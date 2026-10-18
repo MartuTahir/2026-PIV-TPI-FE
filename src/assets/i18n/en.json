@@ -13826,6 +13826,7 @@
       "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
       "methodsLabel": "Methods",
       "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodGone": "{{ name }} (no longer in the class)",
       "methodsChosen": "{{ n }} of {{ total }} chosen",
       "errors": {
         "classRequired": "Enter the test class.",

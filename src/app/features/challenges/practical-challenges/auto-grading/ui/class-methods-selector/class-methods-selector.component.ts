@@ -90,6 +90,11 @@ export class ClassMethodsSelectorComponent {
    */
   readonly chosenMethods = linkedSignal<readonly string[]>(() => this.methods());
 
+  /** Chosen methods the class no longer has; shown checked so they can be unchecked. */
+  readonly goneMethods = computed(() =>
+    this.chosenMethods().filter(method => !this.classMethods().includes(method)),
+  );
+
   readonly chosenCount = computed(
     () => this.classMethods().filter(method => this.chosenMethods().includes(method)).length,
   );

@@ -11,7 +11,7 @@
         [required]="true"
         (valueChange)="onClassChange($event)"
       />
-      @if (selectsMethods() && classMethods().length > 0) {
+      @if (selectsMethods() && (classMethods().length > 0 || goneMethods().length > 0)) {
         <fieldset
           class="class-methods-selector-methods"
           [attr.aria-describedby]="methodsError() ? methodsErrorId : null"
@@ -29,6 +29,13 @@
             <generic-checkbox
               [label]="method"
               [checked]="chosenMethods().includes(method)"
+              (checkedChange)="onMethodToggle(method, $event)"
+            />
+          }
+          @for (method of goneMethods(); track method) {
+            <generic-checkbox
+              [label]="'autoGrading.testTree.methodGone' | t: { name: method }"
+              [checked]="true"
               (checkedChange)="onMethodToggle(method, $event)"
             />
           }
