@@ -17,7 +17,7 @@
       class="filter-course"
       type="search"
       label="Buscar por curso"
-      placeholder="Ej.: COH-2026, Global..."
+      placeholder="Ej.: Programación IV, Global..."
       [value]="searchCourse()"
       (valueChange)="searchCourse.set($event)"
     />
@@ -40,7 +40,7 @@
             <div class="alert-title-group">
               <span class="indicator-title">{{ getIndicatorLabel(alert) }}</span>
               @if (alert.courseId) {
-                <generic-badge tone="primary" size="sm">{{ alert.courseId }}</generic-badge>
+                <generic-badge tone="primary" size="sm">{{ courseLabel(alert) }}</generic-badge>
               } @else {
                 <generic-badge tone="neutral" size="sm">Global</generic-badge>
               }
@@ -49,7 +49,7 @@
               @if (alert.status === 'ACTIVE') {
                 <generic-badge tone="danger" size="sm">Activa</generic-badge>
               } @else {
-                <generic-badge tone="neutral" size="sm">Inactiva</generic-badge>
+                <generic-badge tone="neutral" size="sm">Resuelta</generic-badge>
               }
             </div>
           </div>

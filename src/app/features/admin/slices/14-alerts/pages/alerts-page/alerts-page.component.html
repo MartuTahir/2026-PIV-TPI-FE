@@ -64,6 +64,7 @@
           <app-alert-threshold-table
             class="layout-main"
             [thresholds]="thresholds()"
+            [courseNames]="courses.names()"
             (edit)="openEditModal($event)"
             (delete)="requestDeleteThreshold($event)"
           />
@@ -74,6 +75,7 @@
                 [isSaving]="isMutating()"
                 [initialThreshold]="selectedThreshold()"
                 [existingThresholds]="thresholds()"
+                [courseNames]="courses.names()"
                 (save)="saveThreshold($event)"
                 (modalClosed)="closeModal()"
               />
@@ -83,6 +85,7 @@
       } @else {
         <app-active-alerts-list
           [alerts]="alerts()"
+          [courseNames]="courses.names()"
           (resolve)="resolveAlert($event)"
           (notify)="openNotifyModal($event)"
         />
@@ -118,6 +121,7 @@
   <app-alert-notify-modal
     [open]="isNotifyModalOpen()"
     [alert]="alertToNotify()"
+    [courseNames]="courses.names()"
     [sending]="isNotifying()"
     (confirmed)="confirmNotification($event)"
     (closed)="closeNotifyModal()"

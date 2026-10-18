@@ -1,9 +1,12 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { Alert, AlertThreshold } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { AlertsPageComponent } from './alerts-page.component';
@@ -78,12 +81,72 @@ describe('AlertsPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],
-      providers: [{ provide: AlertsService, useClass: AlertsServiceStub }],
+      providers: [
+        { provide: AlertsService, useClass: AlertsServiceStub },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            names: signal(new Map<string, string>()),
+            entries: signal([]),
+            ensureLoaded: vi.fn(),
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AlertsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('course names', () => {
+    const course = 'CURS-9';
+    const aThresholdOf = (courseId: string): AlertThreshold => ({
+      id: 'th-9',
+      indicator: 'INACTIVITY_DAYS',
+      courseId,
+      minValue: null,
+      maxValue: 10,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    });
+
+    it('asks for the name of the course of every threshold', () => {
+      const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+      stub.thresholdsSignal.set([aThresholdOf(course)]);
+      fixture.detectChanges();
+
+      const request = TestBed.inject(HttpTestingController).expectOne(
+        `/api/course/course-cohorts/${course}`,
+      );
+      expect(request.request.method).toBe('GET');
+      request.flush({ courseBaseName: 'Programación IV' });
+    });
+
+    it('shows the course of a threshold by its name, never by its identifier', () => {
+      const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+      stub.thresholdsSignal.set([aThresholdOf(course)]);
+      fixture.detectChanges();
+      TestBed.inject(HttpTestingController)
+        .expectOne(`/api/course/course-cohorts/${course}`)
+        .flush({ courseBaseName: 'Programación IV' });
+      fixture.detectChanges();
+
+      const table = (fixture.nativeElement as HTMLElement).querySelector(
+        'app-alert-threshold-table',
+      );
+      expect(table?.textContent).toContain('Programación IV');
+      expect(table?.textContent).not.toContain(course);
+    });
+  });
+
+  it('names the second tab after what it lists, every alert, not only the active ones', () => {
+    expect(component.tabs().map(tab => tab.label)).toEqual(['Umbrales configurados', 'Alertas']);
+    expect(component.tabs()[1].count).toBe(1);
   });
 
   it('renders threshold table by default', () => {

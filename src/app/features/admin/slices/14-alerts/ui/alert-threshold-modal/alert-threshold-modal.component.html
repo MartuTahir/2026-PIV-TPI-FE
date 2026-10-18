@@ -29,14 +29,11 @@
           (valueChange)="onIndicatorChange($event)"
         />
 
-        <generic-input
-          name="courseId"
-          label="ID de curso"
-          hint="Opcional. Vacío significa global para todos los cursos."
-          placeholder="Ej: CURS-2W2"
-          [maxlength]="64"
+        <app-course-picker
+          label="Curso"
+          hint="Elegí «Toda la plataforma» para que el umbral valga para todos los cursos."
+          [allowAll]="true"
           [disabled]="isEditing()"
-          [error]="courseIdError()"
           [value]="courseId()"
           (valueChange)="onCourseIdChange($event)"
         />

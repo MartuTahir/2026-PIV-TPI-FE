@@ -16,6 +16,17 @@ import {
 } from '../../data-access/alerts.models';
 import { formatAlertDescription } from '../../data-access/alerts-formatter';
 
+/** Said of a course whose name nobody could read, instead of showing a piece of its id. */
+const UNNAMED_COURSE = 'Curso sin nombre';
+
+/** Said of an alert that belongs to no course. */
+const GLOBAL_SCOPE = 'Global';
+
+/** Lower case without accents, so "programacion" finds "Programación". */
+function plain(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
 /**
  * Presentational component rendering the list of active/resolved internal alerts.
  * Supports homogeneous cards layout and search filtering by name and course (S3-29 / HU23).
@@ -32,10 +43,13 @@ export class ActiveAlertsListComponent {
   /** Internal alerts list. */
   readonly alerts = input<Alert[]>([]);
 
+  /** Names of the courses by id: a course is shown and searched by its name, never by its id. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
+
   /** Search filter for alert name or indicator. */
   readonly searchName = signal('');
 
-  /** Search filter for course identifier. */
+  /** Search filter for the name of the course. */
   readonly searchCourse = signal('');
 
   /** Emitted when an administrator requests manual resolution of an alert. */
@@ -50,7 +64,7 @@ export class ActiveAlertsListComponent {
   readonly filteredAlerts = computed(() => {
     const allAlerts = this.alerts();
     const nameQuery = this.searchName().trim().toLowerCase();
-    const courseQuery = this.searchCourse().trim().toLowerCase();
+    const courseQuery = plain(this.searchCourse().trim());
 
     if (!nameQuery && !courseQuery) {
       return allAlerts;
@@ -67,12 +81,18 @@ export class ActiveAlertsListComponent {
         indicator.includes(nameQuery) ||
         details.includes(nameQuery);
 
-      const courseLabel = alert.courseId ? alert.courseId.toLowerCase() : 'global';
-      const matchesCourse = !courseQuery || courseLabel.includes(courseQuery);
+      const matchesCourse = !courseQuery || plain(this.courseLabel(alert)).includes(courseQuery);
 
       return matchesName && matchesCourse;
     });
   });
+
+  /** What the card says about the course of an alert: its name, or "Global" with no course. */
+  courseLabel(alert: Alert): string {
+    return alert.courseId
+      ? (this.courseNames().get(alert.courseId) ?? UNNAMED_COURSE)
+      : GLOBAL_SCOPE;
+  }
 
   /**
    * Resolves the human-readable label in Spanish for the breached indicator.

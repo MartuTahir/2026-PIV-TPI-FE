@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -11,6 +18,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   Alert,
   AlertNotificationRequest,
@@ -48,17 +56,24 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
   templateUrl: './alerts-page.component.html',
   styleUrl: './alerts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class AlertsPageComponent {
   private readonly alertsService = inject(AlertsService);
 
+  /** Names the courses of the thresholds and the alerts, which come with ids only. */
+  protected readonly courses = inject(CourseLookupService);
+
   /** Active tab: thresholds or alerts. */
   readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
 
-  /** Tabs of the page, with the number of thresholds and of active alerts. */
+  /**
+   * Tabs of the page. The alerts tab lists every alert, the resolved ones too, so it is not called
+   * "active alerts"; its count is the alerts that are still active.
+   */
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
-    { id: 'alerts', label: 'Alertas activas', count: this.activeAlertsCount() },
+    { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
   ]);
 
   /** Filter by course identifier. */
@@ -130,6 +145,17 @@ export class AlertsPageComponent {
   readonly activeAlertsCount = computed(
     () => this.alerts().filter(a => a.status === 'ACTIVE').length,
   );
+
+  constructor() {
+    // A course is shown by its name: ask for the name of each one the page lists.
+    effect(() => {
+      const ids = [
+        ...this.thresholds().map(threshold => threshold.courseId),
+        ...this.alerts().map(alert => alert.courseId),
+      ].filter((id): id is string => !!id);
+      this.courses.request(ids);
+    });
+  }
 
   /**
    * Switches the visible tab.
