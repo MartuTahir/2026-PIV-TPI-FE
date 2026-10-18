@@ -40,13 +40,28 @@ export function insigniaArtOf(code: string | undefined): InsigniaKind {
 const MAIN_FILL = 2;
 
 /**
+ * The pixel icons' palette names the roadmap theme variables (`--color-*`), which only exist
+ * inside roadmap pages: out of them (the ranking) the art would turn black. These are the kit's
+ * global tokens the roadmap theme maps them to, so the color is the same everywhere.
+ */
+const GLOBAL_TOKEN: Record<string, string> = {
+  'var(--color-primary)': 'var(--accent-primary)',
+  'var(--color-secondary)': 'var(--accent-secondary)',
+  'var(--color-accent)': 'var(--accent-gold)',
+  'var(--color-warning)': 'var(--accent-gold)',
+  'var(--color-neutral)': 'var(--text-primary)',
+  'var(--color-base-content)': 'var(--text-primary)',
+};
+
+/**
  * Main color of a badge's own pixel icon, the one the catalog draws. The kit only has 8 arts, so
  * badges that share one (bronze, silver and gold milestones are all a trophy) are told apart by
  * this color, as in the catalog.
  * @param code badge icon code, in either case
- * @returns the color, or undefined for the kit's default accent
+ * @returns the color as a global kit token, or undefined for the kit's default accent
  */
 export function insigniaColorOf(code: string | undefined): string | undefined {
   const key = code?.toLowerCase() ?? '';
-  return (BADGE_ICONS[key] ?? GENERIC_ICONS[key])?.colors[MAIN_FILL];
+  const fill = (BADGE_ICONS[key] ?? GENERIC_ICONS[key])?.colors[MAIN_FILL];
+  return fill ? (GLOBAL_TOKEN[fill] ?? fill) : undefined;
 }

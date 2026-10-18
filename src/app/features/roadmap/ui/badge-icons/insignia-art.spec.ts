@@ -27,11 +27,17 @@ describe('insigniaColorOf', () => {
     expect(new Set([bronze, silver, gold]).size).toBe(3);
   });
 
-  it('is the main fill of the badge pixel icon', () => {
-    expect(insigniaColorOf('badge_milestone_xp_gold')).toBe(
-      BADGE_ICONS['badge_milestone_xp_gold'].colors[2],
-    );
-    expect(insigniaColorOf('generic_star')).toBe(GENERIC_ICONS['generic_star'].colors[2]);
+  it('is the main fill of the badge pixel icon, as a global kit token', () => {
+    expect(insigniaColorOf('badge_milestone_xp_bronze')).toBe('var(--accent-secondary)');
+    expect(insigniaColorOf('badge_milestone_xp_silver')).toBe('var(--accent-primary)');
+    expect(insigniaColorOf('badge_milestone_xp_gold')).toBe('var(--accent-gold)');
+  });
+
+  it('never uses the roadmap theme variables, which turn black out of the roadmap pages', () => {
+    const codes = [...Object.keys(BADGE_ICONS), ...Object.keys(GENERIC_ICONS)];
+    for (const code of codes) {
+      expect(insigniaColorOf(code), code).toMatch(/^var(--(accent|text)-/);
+    }
   });
 
   it('leaves the kit default for unknown or missing codes', () => {
