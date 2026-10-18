@@ -11,8 +11,9 @@
         [label]="'myAttempts.search' | t"
         [placeholder]="'myAttempts.searchPlaceholder' | t"
         [clearLabel]="'myAttempts.clearSearch' | t"
-        [value]="query().search"
-        (valueChange)="setFilter('search', $event)"
+        [value]="searchQuery()"
+        (valueChange)="onSearchChange($event)"
+        (keydown.enter)="applySearch()"
       />
     </div>
     <generic-select

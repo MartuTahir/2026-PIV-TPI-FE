@@ -176,4 +176,16 @@ describe('MyAttemptsPageComponent', () => {
       }),
     );
   });
+
+  it('updates search query through onSearchChange without triggering router navigation', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    fixture.componentInstance.onSearchChange('Recursion');
+    expect(fixture.componentInstance.searchQuery()).toBe('Recursion');
+    expect(navigate).not.toHaveBeenCalled();
+
+    fixture.componentInstance.applySearch();
+    expect(fixture.componentInstance.appliedSearchQuery()).toBe('Recursion');
+    expect(fixture.componentInstance.query().search).toBe('Recursion');
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });
