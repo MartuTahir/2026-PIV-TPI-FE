@@ -127,7 +127,7 @@ interface CodeSegment {
           @if (showCountdown()) {
             <div class="attempt-deadline">
               <span>{{ 'inlineAttempt.timeLeft' | t }}</span>
-              <generic-countdown-timer [durationSeconds]="secondsLeft()" (expired)="onTimeUp()" />
+              <generic-countdown-timer [endsAt]="view()?.deadline ?? null" (expired)="onTimeUp()" />
             </div>
           }
         </header>
@@ -441,12 +441,6 @@ export class PracticalAttemptPageComponent {
       this.saveState() === 'closed' ||
       this.saveState() === 'conflict',
   );
-
-  /** Seconds until the deadline, read when the attempt is loaded. */
-  readonly secondsLeft = computed(() => {
-    const deadline = this.view()?.deadline;
-    return deadline ? Math.max(0, Math.floor((Date.parse(deadline) - Date.now()) / 1000)) : 0;
-  });
 
   readonly showCountdown = computed(() => !!this.view()?.deadline && !this.frozen());
 
