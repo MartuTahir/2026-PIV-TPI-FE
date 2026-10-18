@@ -108,6 +108,17 @@ describe('TermsAcceptanceComponent', () => {
     expect(elementOf(fixture).querySelector('generic-checkbox')).toBeFalsy();
   });
 
+  it('emits checkboxBlur when focus leaves the checkbox, so the host can mark it touched', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    let blurs = 0;
+    fixture.componentInstance.checkboxBlur.subscribe(() => blurs++);
+    elementOf(fixture)
+      .querySelector('generic-checkbox')
+      ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(blurs).toBe(1);
+  });
+
   it('toggles the checked model directly, the way register-page wires the checkbox', async () => {
     const fixture = await createFixture(fakeResource({ value: DOC }));
     fixture.detectChanges();

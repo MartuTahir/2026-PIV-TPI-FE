@@ -12,6 +12,7 @@
       [label]="'termsAcceptance.acceptLabel' | t"
       [checked]="checked()"
       (checkedChange)="checked.set($event)"
+      (focusout)="checkboxBlur.emit()"
       [error]="error()"
     />
   }

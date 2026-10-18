@@ -44,6 +44,12 @@ export class TermsAcceptanceComponent {
   readonly error = input('');
   /** Emits the loaded version's `versionCode`, or null while it is unknown/unavailable. */
   readonly versionResolved = output<string | null>();
+  /**
+   * Focus left the checkbox - lets the host form mark its control as touched, so the
+   * "required" error shows on blur instead of only after submit. Scoped to the checkbox
+   * rather than the whole widget: tabbing through the full-text disclosure isn't a visit.
+   */
+  readonly checkboxBlur = output<void>();
 
   protected readonly expanded = signal(false);
   protected readonly termsResource = this.termsService.currentTermsResource();

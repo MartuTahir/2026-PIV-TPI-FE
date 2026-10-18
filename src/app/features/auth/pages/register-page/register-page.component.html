@@ -102,6 +102,7 @@
           role="STUDENT"
           [checked]="studentForm.controls.acceptTerms.value"
           (checkedChange)="studentForm.controls.acceptTerms.setValue($event)"
+          (checkboxBlur)="studentForm.controls.acceptTerms.markAsTouched()"
           (versionResolved)="termsVersion.set($event)"
           [error]="
             studentForm.controls.acceptTerms.invalid && studentForm.controls.acceptTerms.touched
@@ -191,6 +192,7 @@
           role="PROFESSOR"
           [checked]="professorForm.controls.acceptTerms.value"
           (checkedChange)="professorForm.controls.acceptTerms.setValue($event)"
+          (checkboxBlur)="professorForm.controls.acceptTerms.markAsTouched()"
           (versionResolved)="termsVersion.set($event)"
           [error]="
             professorForm.controls.acceptTerms.invalid && professorForm.controls.acceptTerms.touched
@@ -280,6 +282,7 @@
           role="GESTOR"
           [checked]="gestorForm.controls.acceptTerms.value"
           (checkedChange)="gestorForm.controls.acceptTerms.setValue($event)"
+          (checkboxBlur)="gestorForm.controls.acceptTerms.markAsTouched()"
           (versionResolved)="termsVersion.set($event)"
           [error]="
             gestorForm.controls.acceptTerms.invalid && gestorForm.controls.acceptTerms.touched
