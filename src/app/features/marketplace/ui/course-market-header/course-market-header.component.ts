@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import {
   GenericBreadcrumb,
   GenericBreadcrumbItem,
@@ -34,7 +34,6 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   selector: 'app-course-market-header',
   imports: [
     RouterLink,
-    RouterLinkActive,
     GenericBreadcrumb,
     GenericDropdown,
     GenericIcon,
@@ -95,9 +94,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
         <a
           class="tpi-tab"
           [routerLink]="links()[section.path]"
-          routerLinkActive
-          [routerLinkActiveOptions]="{ exact: true }"
-          ariaCurrentWhenActive="page"
+          [attr.aria-current]="currentSection() === section.path ? 'page' : null"
         >
           {{ section.label | t }}
         </a>
@@ -191,7 +188,7 @@ export class CourseMarketHeaderComponent {
   private format(amount: number): string {
     return new Intl.NumberFormat(this.i18n.locale()).format(amount);
   }
-  private currentSection(): CourseMarketSection['path'] {
+  protected currentSection(): CourseMarketSection['path'] {
     const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';
     if (path === 'offers') return 'catalog';
     return this.sections.find(section => section.path === path)?.path ?? '';

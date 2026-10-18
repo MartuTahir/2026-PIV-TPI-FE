@@ -31,8 +31,8 @@ const SELF_ACTIVATING =
  * control's own action, so it never buys by surprise.
  *
  * Presentational component: the container owns the order request, decides when
- * the purchase is processing or blocked. Failure details are announced by the global
- * toast service (the `Enter` shortcut listens on the document).
+ * the purchase is processing or blocked. Failure details stay in the dialog
+ * so the student can read the reason before retrying.
  */
 @Component({
   selector: 'app-offer-purchase',
@@ -41,7 +41,9 @@ const SELF_ACTIVATING =
   host: { '(document:keydown.enter)': 'onEnter($event)' },
   template: `
     @if (errorMessage()) {
-      <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
+      <generic-callout tone="danger" [title]="'marketplace.shop.purchaseFailedTitle' | t">
+        {{ errorMessage() }}
+      </generic-callout>
     }
     @if (outcome()) {
       <div class="actions">
