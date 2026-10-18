@@ -626,6 +626,29 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     route((req, res, state) => send(res, 200, { items: state.runs.map(runView) })),
   );
   app.get(
+    '/api/llm/courses/:courseId/calibration-history',
+    route((req, res, state) => {
+      // An empty value is invalid, as in llm-service: only a missing one takes the default.
+      const number = (value, fallback) =>
+        value === undefined ? fallback : value === '' ? Number.NaN : Number(value);
+      const page = number(req.query.page, 0);
+      const size = number(req.query.size, 20);
+      if (!Number.isInteger(page) || !Number.isInteger(size) || page < 0 || size < 1 || size > 100)
+        return problem(res, 400, 'validation_error', 'Paginación inválida.');
+      // Newest first, without the course id, as llm-service answers it.
+      const runs = [...state.runs]
+        .reverse()
+        .map(runView)
+        .map(({ course_id: _course, ...run }) => run);
+      return send(res, 200, {
+        items: runs.slice(page * size, page * size + size),
+        page,
+        size,
+        total_elements: runs.length,
+      });
+    }),
+  );
+  app.get(
     '/api/llm/courses/:courseId/calibrations/stability-groups',
     route((req, res, state) =>
       send(res, 200, { items: state.groups.map(group => groupView(group, state)) }),

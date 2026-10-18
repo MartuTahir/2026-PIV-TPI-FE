@@ -152,6 +152,21 @@ describe('GeneralSectionCardComponent', () => {
     expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
   });
 
+  it('keeps the native drag of a node row away from the cdkDrag of the section card', () => {
+    // cdkDrag cancels every native dragstart that reaches the card: the node rows would not move.
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+    const reachedCard = vi.fn<() => void>();
+    host().addEventListener('dragstart', reachedCard);
+
+    host()
+      .querySelector('.section-expanded')
+      ?.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+
+    expect(reachedCard).not.toHaveBeenCalled();
+  });
+
   it('shows no roadmap nodes to whoever cannot write the course', () => {
     fixture.componentRef.setInput('canWrite', false);
     fixture.detectChanges();
@@ -234,13 +249,22 @@ describe('GeneralSectionCardComponent', () => {
     ]);
   });
 
-  it('offers view, settings, visibility and delete for each section', () => {
+  it('offers view, settings, unit rules, visibility and delete for each section', () => {
     const items = fixture.componentInstance.sectionActionItems(SECTION);
 
-    expect(items.map(item => item.id)).toEqual(['view', 'settings', 'visibility', 'delete']);
+    expect(items.map(item => item.id)).toEqual([
+      'view',
+      'settings',
+      'unit-rules',
+      'visibility',
+      'delete',
+    ]);
+    expect(items.find(item => item.id === 'unit-rules')?.label).toBe('Reglas de la unidad');
     expect(items.find(item => item.id === 'visibility')?.label).toBe('Ocultar');
     expect(
-      fixture.componentInstance.sectionActionItems({ ...SECTION, isVisible: false })[2].label,
+      fixture.componentInstance
+        .sectionActionItems({ ...SECTION, isVisible: false })
+        .find(item => item.id === 'visibility')?.label,
     ).toBe('Mostrar');
   });
 

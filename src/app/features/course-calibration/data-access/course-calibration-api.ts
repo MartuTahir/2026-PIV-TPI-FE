@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpHeaders, HttpResourceRef } from '@angular/common/http';
+import { HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { computed, inject, Injectable, Signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
@@ -10,11 +10,13 @@ import {
   BaseGoldenSetVersion,
   CalibrationRun,
   ChallengeOverlay,
+  failureAnswer,
   GoldenSetCaseInput,
   GoldenSetCaseSummary,
   GoldenSetDetail,
   GoldenSetVersion,
   GoverningCalibration,
+  HistoryPage,
   Page,
   RubricDimension,
   RubricVersion,
@@ -117,10 +119,11 @@ export class IdempotencyKeys {
  *   done the work without the answer reaching the page, and asking again makes sense
  */
 export function mayRetry(failure: unknown): boolean {
-  if (!(failure instanceof HttpErrorResponse)) {
+  const status = failureAnswer(failure)?.status;
+  if (status === undefined) {
     return true;
   }
-  return failure.status === 0 || failure.status >= 500 || [408, 429].includes(failure.status);
+  return status === 0 || status >= 500 || [408, 429].includes(status);
 }
 
 /** Course rubrics: versions, the editable draft, publish and next version. */
@@ -251,6 +254,14 @@ export class CourseGoldenSetsService {
     );
   }
 
+  /** @returns one version with its full cases, read once (the editors use `detailResource`) */
+  detail(courseId: string, versionId: string): Observable<GoldenSetDetail> {
+    return this.http.get<GoldenSetDetail>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
+      WIRE,
+    );
+  }
+
   /** Published platform versions the course may copy with `copyFromBase`. */
   baseVersionsResource(
     courseId: () => string | undefined,
@@ -365,6 +376,24 @@ export class CourseCalibrationRunsService {
         const id = courseId();
         return id
           ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Every run of the course, newest first, one zero-based page at a time. */
+  historyResource(
+    query: () => { courseId: string; page: number; size: number } | undefined,
+  ): CalibrationResource<HistoryPage> {
+    return safe(
+      this.http.resource<HistoryPage>(() => {
+        const value = query();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibration-history`,
+              params: { page: value.page, size: value.size },
+              context: WIRE.context,
+            }
           : undefined;
       }),
     );

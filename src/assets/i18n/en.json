@@ -5313,6 +5313,14 @@
           "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
           "onnx-local": "Runs inside llm-service, no key. Installed by default."
         },
+        "presets": {
+          "groq": "Fast inference. OpenAI compatible.",
+          "openai": "OpenAI GPT and embeddings.",
+          "openrouter": "One access to many models.",
+          "deepseek": "DeepSeek models.",
+          "mistral": "Mistral models.",
+          "custom": "Ollama or another compatible server. You provide the base URL and key."
+        },
         "card": {
           "actions": "Actions",
           "active": "Active",
@@ -5561,7 +5569,6 @@
       },
       "runs": {
         "title": "Calibration runs",
-        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
         "started": "Calibration started. It is running with the evaluator candidate.",
@@ -5578,20 +5585,31 @@
         "showDetail": "See detail",
         "detailTitle": "Run detail",
         "dimensionsTitle": "Errors by dimension",
-        "emptyDimensions": "No errors by dimension.",
         "noDimensions": "The run has no errors by dimension.",
-        "otherFieldsTitle": "Other fields",
-        "emptyOtherFields": "No other fields.",
         "noState": "No state",
         "columns": {
           "state": "State",
           "mae": "MAE",
-          "date": "Date",
-          "id": "Id",
-          "dimension": "Dimension",
-          "error": "Error",
-          "field": "Field",
-          "value": "Value"
+          "date": "Date"
+        },
+        "lede": "Check whether the evaluator candidate grades like a person would: each run compares it with the reference grades of the institutional golden set.",
+        "help": {
+          "title": "How to read a run",
+          "summary": "A lower MAE is better",
+          "mae": "MAE: average difference between the model's grade and the reference grade. The lower, the better.",
+          "PASSED": "Approved: the model grades within the accepted margin and can be used as evaluator.",
+          "FAILED": "Failed: the model strays too far from the reference grades. Try another model.",
+          "ERROR": "Errored: the run could not finish (the reason is in the detail). It says nothing about the model.",
+          "RUNNING": "Running: the calibration is still executing.",
+          "QUEUED": "Queued: waiting for its turn to run."
+        },
+        "close": "Close",
+        "failureTitle": "Why it did not finish",
+        "facts": {
+          "mae": "MAE",
+          "maxError": "Largest single error",
+          "started": "Started",
+          "finished": "Finished"
         }
       }
     },
@@ -6463,7 +6481,10 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "required": "The Engine challenge is required.",
-    "blocked": "Pick an Engine challenge to continue."
+    "blocked": "Pick an Engine challenge to continue.",
+    "toggle": "Toggle challenges list",
+    "emptyFilter": "No challenges found matching the search",
+    "clear": "Clear the search"
   },
   "dashboard": {
     "greeting": "Welcome!",
@@ -6958,6 +6979,12 @@
       "regenerating": "Regenerating...",
       "regenerate": "Regenerate",
       "customize": "Customize",
+      "adminMenu": "Manage course",
+      "invitations": "Invitations",
+      "teamSummary": "Teaching team: {{ lead }} + {{ count }} professors",
+      "teamSummaryOnly": "Teaching team: {{ lead }}",
+      "teamSeeAll": "See all",
+      "teamSeeLess": "See less",
       "customizeAria": "Customize invitation code",
       "codeModalTitle": "Customize invitation code",
       "codeModalSubtitle": "Choose the code your students will use. The previous code stops working.",
@@ -7034,6 +7061,14 @@
       "calibration": {
         "title": "Evaluator calibration",
         "description": "Calibrate the course's AI evaluator with its rubric and Golden Set."
+      },
+      "calibrationHistory": {
+        "title": "Calibration history",
+        "description": "Every calibration run of the course"
+      },
+      "calibrationRun": {
+        "title": "Run detail",
+        "description": "State, results per case and score corrections of a run"
       }
     },
     "archiveErrors": {
@@ -7250,6 +7285,9 @@
       "savedTitle": "Changes saved",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
+      "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "moreActions": "More actions",
+      "dragHandle": "Drag to reorder",
       "exitReorder": "Stop reordering",
       "reorder": "Reorder",
       "newSection": "New section",
@@ -7290,8 +7328,9 @@
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
-      "roadmapMap": "🗺️ View roadmap map",
-      "roadmapBadges": "🏅 Course badges",
+      "saveOrderSuccess": "Unit order updated.",
+      "roadmapMap": "View roadmap map",
+      "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
       "courseLinksAria": "Course links and channels",
@@ -7328,10 +7367,13 @@
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
+      "subsectionsCount": "{{ count }} sub-units",
+      "statsAria": "Summary of {{ title }}",
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
         "settings": "⚙ Settings",
+        "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
         "delete": "Remove"
@@ -7658,6 +7700,7 @@
     },
     "participants": {
       "viewTabsAria": "Participants and invitations views",
+      "invitationSectionAria": "Course invitation code",
       "participantsTab": "Participants",
       "participantsTabCount": "Participants ({{ count }})",
       "invitationsTab": "Invitations",
@@ -9144,6 +9187,108 @@
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
         "duplicate": "The course already has a Golden Set with that name. Open it and create a new version."
+      },
+      "history": {
+        "link": "View history",
+        "back": "Back to calibration",
+        "title": "Calibration history",
+        "intro": "Every run of the course, newest first.",
+        "refresh": "Refresh",
+        "loadError": "The run history could not be loaded.",
+        "emptyTitle": "No runs yet",
+        "emptyBody": "When you start a calibration, its runs show up here.",
+        "filterLabel": "Filter runs by state",
+        "filterHint": "The filter applies to the page on screen ({{ page }} of {{ pages }}, {{ total }} runs in all).",
+        "noMatchTitle": "No results on this page",
+        "noMatchBody": "No run on this page has that state.",
+        "noMatchOtherPages": "No run on this page has that state. The history has {{ pages }} pages: the others may have such runs.",
+        "caption": "Calibration runs of the course",
+        "open": "View detail",
+        "noun": "runs",
+        "showing": "Showing",
+        "of": "of",
+        "nav": "Pages of the history of",
+        "previous": "Previous page",
+        "next": "Next page",
+        "pageLabel": "Page",
+        "filters": {
+          "ALL": "All",
+          "QUEUED": "Queued",
+          "RUNNING": "Running",
+          "PASSED": "Passed",
+          "FAILED": "Failed"
+        },
+        "columns": {
+          "created": "Started",
+          "state": "State",
+          "mae": "MAE",
+          "maxError": "Largest error",
+          "rubric": "Rubric",
+          "goldenSet": "Golden Set",
+          "detail": "Detail"
+        }
+      },
+      "runDetail": {
+        "open": "View detail",
+        "back": "Back to the history",
+        "title": "Run detail",
+        "intro": "The state of the run and its results case by case. A run cannot be cancelled.",
+        "loadError": "The run could not be loaded",
+        "loadErrorBody": "It may not exist, or you may have no access to this course.",
+        "progress": "Progress",
+        "following": "The page refreshes on its own until the run finishes.",
+        "created": "Started",
+        "finished": "Finished",
+        "steps": {
+          "finished": "Finished"
+        },
+        "review": "Review",
+        "reviewHint": "If a reference score of the Golden Set is wrong, review it: the corrections are published together as a new version.",
+        "reviewAction": "Review score",
+        "corrections": "Golden Set corrections ({{ count }})",
+        "correction": "Case {{ n }} · {{ dimension }}:",
+        "removeCorrection": "Remove",
+        "publishNote": "Publishing creates a new version of the Golden Set with these changes and their reasons. The current version and the previous runs do not change. Calibrate again afterwards.",
+        "publish": "Publish new version",
+        "publishing": "Publishing…",
+        "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
+        "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again.",
+        "publishConflict": "This Golden Set already has a draft or a newer version than the one the run used. Check it in the Golden Set tab before correcting again.",
+        "publishDraftLeft": "Publishing failed and a draft (version {{ version }}) was left that could not be removed. Remove it from the Golden Set tab and try again.",
+        "newerVersion": "This Golden Set already has version {{ version }}, newer than the one this run used. Corrections are made on the latest version: calibrate with it or edit it from the Golden Set tab.",
+        "newerDraft": "This Golden Set already has a draft (version {{ version }}). Publish or remove it from the Golden Set tab before correcting scores from a run.",
+        "leave": {
+          "title": "Leave without publishing the corrections?",
+          "body": "You have {{ count }} corrections not yet published. If you leave, they are lost.",
+          "stay": "Stay",
+          "confirm": "Leave and discard"
+        }
+      },
+      "review": {
+        "title": "Case {{ n }} · {{ dimension }}",
+        "human": "Teacher score",
+        "model": "Model score",
+        "transcript": "Conversation",
+        "noTranscript": "The conversation of this case could not be loaded.",
+        "role": {
+          "STUDENT": "Student",
+          "TUTOR": "Tutor"
+        },
+        "anchors": "Rubric anchors",
+        "level": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "newScore": "New reference score",
+        "newScoreHint": "A whole number from 0 to 100.",
+        "dropsPending": "This is the original score: confirming removes the pending correction.",
+        "drop": "Remove correction",
+        "scoreInvalid": "Enter a whole number from 0 to 100.",
+        "reason": "Reason for the change",
+        "reasonHint": "It is kept with the new version. At least {{ min }} characters.",
+        "cancel": "Cancel",
+        "add": "Add correction"
       }
     },
     "groupEdit": {
@@ -10686,6 +10831,7 @@
     "defaultHeading": "Edit",
     "title": "Title",
     "titlePlaceholder": "Name or title...",
+    "titleLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "description": "Description",
     "descriptionPlaceholder": "Description or goals...",
     "color": "Color",
@@ -10722,7 +10868,22 @@
     "noMaterial": "No material",
     "materialMissing": "Material not available in Subjects",
     "materialHintFiles": "Files of the section of this unit in Subjects.",
-    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them."
+    "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
+    "sections": {
+      "general": "General information",
+      "theoryContent": "Theoretical content",
+      "challengeSelection": "Challenge selection",
+      "challengeParams": "Difficulty and XP",
+      "appearanceLives": "Appearance and lives",
+      "rules": "Unlock rules"
+    },
+    "difficulty": "Challenge difficulty",
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Advanced"
+    },
+    "difficultyXp": "Passing it gives {{ xp }} XP."
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
@@ -10763,6 +10924,12 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "removeResourceConfirmTitle": "Delete this material?",
+    "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
+    "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",
+    "removeResourceConfirm": "Delete material",
+    "hiddenUnit": "Hidden from students",
+    "hiddenUnitHint": "The unit is hidden in Subjects: it keeps its nodes, but no student receives it.",
     "heading": "Nodes",
     "aria": "Nodes of {{ title }}",
     "notInRoadmap": "This section is not a roadmap unit yet: it is added on its own when the roadmap syncs.",
@@ -10776,9 +10943,11 @@
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
-    "unitRules": "Unit rules",
-    "unitRulesAria": "Rules of the unit {{ name }}",
-    "dragHint": "Drag a node to change its order in the unit."
+    "dragHint": "Drag a node to change its order in the unit.",
+    "removeConfirmTitle": "Delete this node?",
+    "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
+    "removeConfirmAria": "Confirm deleting the node {{ name }}",
+    "removeConfirm": "Delete node"
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -10846,50 +11015,54 @@
     "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
     "syncForbidden": "Only the teacher in charge of the subject can sync its units.",
     "syncDown": "Subjects is not answering, so the units were left as they were.",
+    "syncInconsistent": "This subject's information in Subjects is inconsistent, so its units could not be updated. Retrying will not fix it: ask whoever manages the subject to review its sections.",
+    "syncRejected": "Subjects rejected the unit sync. Retrying will not fix it: if the problem continues, tell whoever manages the platform.",
     "syncFailed": "The units could not be synced with Subjects.",
     "progressFailed": "The progress could not be saved. Try again.",
-    "readingOk": "Reading registered ✓",
+    "readingOk": "Reading registered",
     "readingFailed": "The reading could not be registered",
-    "syncOk": "Units synced with Subjects ✓",
-    "templateOk": "Roadmap created from the template ✓",
+    "syncOk": "Units synced with Subjects",
+    "templateOk": "Roadmap created from the template",
     "templateFailed": "The roadmap could not be created from the template",
-    "sectionAdded": "Unit added ✓",
+    "sectionAdded": "Unit added",
     "sectionAddFailed": "The unit could not be added",
-    "sectionSaved": "Unit saved ✓",
+    "sectionSaved": "Unit saved",
     "sectionSaveFailed": "The unit could not be saved",
-    "sectionRemoved": "Unit removed ✓",
+    "sectionRemoved": "Unit removed",
     "sectionRemoveFailed": "The unit could not be removed",
-    "orderSaved": "Order saved ✓",
+    "orderSaved": "Order saved",
+    "nameLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "sectionMoveFailed": "The unit could not be reordered",
-    "nodeAdded": "Content added ✓",
+    "nodeAdded": "Content added",
     "linkFailedOnCreate": "The node was created, but the material could not be linked. Edit it to pick it again.",
     "nodeAddFailed": "The content could not be added",
-    "nodeSaved": "Content saved ✓",
+    "nodeSaved": "Content saved",
     "linkFailedOnEdit": "The node was saved, but its material could not be changed.",
     "nodeSaveFailed": "The content could not be saved",
-    "nodeRemoved": "Content removed ✓",
+    "nodeRemoved": "Content removed",
     "nodeRemoveFailed": "The content could not be removed",
     "nodeMoveFailed": "The content could not be reordered",
-    "positionSaved": "Position saved ✓",
+    "positionSaved": "Position saved",
     "positionFailed": "The position could not be saved",
-    "connectionAdded": "Connection created ✓",
+    "connectionAdded": "Connection created",
     "connectionAddFailed": "The connection could not be created",
-    "connectionRemoved": "Connection removed ✓",
+    "connectionRemoved": "Connection removed",
     "connectionRemoveFailed": "The connection could not be removed",
-    "rulesSaved": "Rules saved ✓",
+    "rulesSaved": "Rules saved",
     "rulesFailed": "The rules could not be saved",
-    "availabilitySaved": "Availability saved ✓",
+    "availabilitySaved": "Availability saved",
     "availabilityFailed": "The availability could not be saved",
     "coursesFailed": "The courses could not be loaded",
-    "courseAdded": "Course created ✓",
+    "courseAdded": "Course created",
     "courseAddFailed": "The course could not be created",
-    "courseRemoved": "Course removed ✓",
+    "courseRemoved": "Course removed",
     "courseRemoveFailed": "The course could not be removed",
     "nodeAddedUnchained": "Node added, but it could not be made to require the previous one: set its rules.",
     "unitRulesSaved": "Unit rules saved",
     "unitRulesFailed": "The unit rules could not be saved"
   },
   "rulesWizard": {
+    "misplaced": "It no longer comes before this node: untick it to take it out of the rule.",
     "modeQuestion": "Do they all count or is one enough?",
     "modeAll": "All the ticked ones",
     "modeAny": "Any of the ticked ones",

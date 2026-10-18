@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericAvatar,
   GenericBadge,
+  GenericDisclosure,
   GenericDropdown,
   GenericMenuItem,
   GenericSpinner,
@@ -28,7 +29,7 @@ export type ProviderCardAction = 'edit' | 'rotate' | 'test' | 'remove';
  */
 @Component({
   selector: 'app-llm-provider-card',
-  imports: [GenericAvatar, GenericBadge, GenericDropdown, GenericSpinner, TPipe],
+  imports: [GenericAvatar, GenericBadge, GenericDisclosure, GenericDropdown, GenericSpinner, TPipe],
   templateUrl: './llm-provider-card.component.html',
   styleUrl: './llm-provider-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +80,13 @@ export class LlmProviderCardComponent {
       modelId: usage.modelId,
       course: usage.courseCohortId !== null,
     })),
+  );
+
+  /** Closed disclosure line: which functions use the provider. */
+  readonly usageSummary = computed(() =>
+    this.usages()
+      .map(usage => usage.label)
+      .join(' · '),
   );
 
   readonly menuItems = computed<GenericMenuItem[]>(() => {

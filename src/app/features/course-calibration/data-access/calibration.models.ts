@@ -1,6 +1,10 @@
 import { formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import type { Tone } from '@2026-p4-fe/ui';
+
+import { ApiError } from '../../../core/models/problem-details.model';
+
 /**
  * Wire types of the teacher calibration endpoints of llm-service (`/api/llm/courses/{id}/...`).
  * They keep the backend's casing because the case converter would rewrite dimension keys
@@ -167,6 +171,117 @@ export interface CalibrationRun {
   expiration_reason?: string;
 }
 
+/** `GET /calibration-history` items: the run of the course list, without the course id. */
+export type HistoryRun = Omit<CalibrationRun, 'course_id'>;
+
+/** `GET /calibration-history?page&size`: zero-based page of the course's runs, newest first. */
+export interface HistoryPage {
+  items: HistoryRun[];
+  page: number;
+  size: number;
+  total_elements: number;
+}
+
+/** Known technical failure codes of a run (`failure_code`); others read as a generic failure. */
+export const RUN_FAILURE_CODES: readonly string[] = [
+  'MALFORMED_MODEL_RESPONSE',
+  'PROVIDER_RATE_LIMIT',
+  'PROVIDER_UNAVAILABLE',
+  'PROVIDER_CONNECTION_FAILED',
+  'CALIBRATION_EXECUTION_FAILED',
+  'QUOTA_EXCEEDED',
+  'EVALUATOR_UNAVAILABLE',
+];
+
+/** @param state a run state @returns the badge tone that goes with its text */
+export function runTone(state: RunState): Tone {
+  switch (state) {
+    case 'PASSED':
+      return 'success';
+    case 'FAILED':
+      return 'danger';
+    case 'RUNNING':
+      return 'primary';
+    case 'QUEUED':
+      return 'secondary';
+    default:
+      return 'neutral';
+  }
+}
+
+/**
+ * @param run a failed run
+ * @returns the i18n key of why it failed: its stable code when known, a generic failure for an
+ *   unknown code, and "out of tolerance" when it finished without one
+ */
+export function runFailureKey(run: Pick<CalibrationRun, 'failure_code'>): string {
+  if (run.failure_code && RUN_FAILURE_CODES.includes(run.failure_code)) {
+    return `courses.calibration.run.failure.${run.failure_code}`;
+  }
+  return run.failure_code
+    ? 'courses.calibration.run.failure.generic'
+    : 'courses.calibration.run.outOfTolerance';
+}
+
+/** A teacher's change to one human reference score, with the reason it is kept with. */
+export interface ScoreCorrection {
+  case_id: string;
+  dimension: Dimension;
+  from: number;
+  to: number;
+  reason: string;
+}
+
+/** A case of the next version's draft to replace, built from the corrections. */
+export interface CaseUpdate {
+  case_id: string;
+  input: GoldenSetCaseInput;
+}
+
+/**
+ * Builds the case replacements of the next version's draft. The next version copies the cases with
+ * new ids, so a corrected case is found in the draft by its order.
+ *
+ * @param base the version the run used
+ * @param draft its next version, a draft
+ * @param corrections the changes the teacher asked for, on cases of `base`
+ * @returns one full replacement per corrected case
+ * @throws Error when a correction names a case missing from either version
+ */
+export function planCaseUpdates(
+  base: GoldenSetDetail,
+  draft: GoldenSetDetail,
+  corrections: readonly ScoreCorrection[],
+): CaseUpdate[] {
+  const byCase = new Map<string, ScoreCorrection[]>();
+  for (const correction of corrections) {
+    byCase.set(correction.case_id, [...(byCase.get(correction.case_id) ?? []), correction]);
+  }
+  return [...byCase.entries()].map(([baseCaseId, changes]) => {
+    const baseCase = base.cases.find(item => item.id === baseCaseId);
+    const draftCase = draft.cases.find(item => item.order === baseCase?.order);
+    if (!baseCase || !draftCase) {
+      throw new Error(`The next version has no case for ${baseCaseId}`);
+    }
+    const scores: DimensionScores = { ...draftCase.reference_scores };
+    const notes: DimensionNotes = { ...draftCase.score_justifications };
+    for (const change of changes) {
+      scores[change.dimension] = change.to;
+      notes[change.dimension] = change.reason;
+    }
+    return {
+      case_id: draftCase.id,
+      input: {
+        transcript: draftCase.transcript,
+        challengeContext: draftCase.challengeContext ?? null,
+        metadata: draftCase.metadata ?? null,
+        reference_scores: scores,
+        score_justifications: notes,
+      },
+    };
+  });
+}
+
 export type StabilityState = 'RUNNING' | 'STABLE_PASSED' | 'FAILED';
 
 /** `GET /calibrations/stability-groups` items: one start creates a group of 3 runs. */
@@ -252,13 +367,36 @@ export type CalibrationErrorCode = (typeof CALIBRATION_ERROR_CODES)[number];
  * @returns its stable calibration code, or null when the backend sent none
  */
 export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | null {
-  if (!(failure instanceof HttpErrorResponse)) {
-    return null;
-  }
-  const code = (failure.error as { code?: unknown } | null)?.code;
+  const code = failureAnswer(failure)?.body?.['code'];
   return typeof code === 'string' && (CALIBRATION_ERROR_CODES as readonly string[]).includes(code)
     ? (code as CalibrationErrorCode)
     : null;
+}
+
+/**
+ * What the server answered to a failed request. The auth interceptor turns every problem+json
+ * answer into an `ApiError`; anything else still arrives as the raw `HttpErrorResponse`, and a
+ * resource keeps it as the `cause` of its error.
+ *
+ * @param failure a failed request, or a resource error
+ * @returns its status and body, or null when it is not an HTTP failure
+ */
+export function failureAnswer(
+  failure: unknown,
+): { status: number; body: Record<string, unknown> | null } | null {
+  if (failure instanceof HttpErrorResponse) {
+    const body: unknown = failure.error;
+    return {
+      status: failure.status,
+      body: typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null,
+    };
+  }
+  if (failure instanceof ApiError) {
+    const body = failure.problem as unknown as Record<string, unknown>;
+    return { status: typeof body['status'] === 'number' ? body['status'] : 0, body };
+  }
+  const cause = (failure as { cause?: unknown } | null | undefined)?.cause;
+  return cause && cause !== failure ? failureAnswer(cause) : null;
 }
 
 /**
@@ -266,11 +404,7 @@ export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | n
  * @returns whether the server said "not found" (for the active calibration: "none yet")
  */
 export function isNotFound(failure: unknown): boolean {
-  if (failure instanceof HttpErrorResponse) {
-    return failure.status === 404;
-  }
-  const cause = (failure as { cause?: unknown } | null | undefined)?.cause;
-  return cause instanceof HttpErrorResponse && cause.status === 404;
+  return failureAnswer(failure)?.status === 404;
 }
 
 /** Poll every 3 s during the first minute of a run, then every 10 s. */
@@ -365,12 +499,35 @@ export function anchorsComplete(anchors: RubricAnchors | null | undefined): bool
 }
 
 /**
+ * The scale of a Golden Set case's human reference scores. It is the Golden Set's own contract,
+ * the same for every rubric: a rubric version does not carry a scale of its own.
+ */
+export const MIN_REFERENCE_SCORE = 0;
+export const MAX_REFERENCE_SCORE = 100;
+
+/**
+ * @param text a reference score as the teacher typed it
+ * @returns the whole number it names within the reference scale, or null for anything else (a
+ *   sign, decimals, leading zeros such as `007`, or a value off the scale)
+ */
+export function parseReferenceScore(text: string): number | null {
+  const value = text.trim();
+  if (!/^(0|[1-9]\d*)$/.test(value)) {
+    return null;
+  }
+  const parsed = Number(value);
+  return parsed >= MIN_REFERENCE_SCORE && parsed <= MAX_REFERENCE_SCORE ? parsed : null;
+}
+
+/**
  * @param scores a case's human reference scores
- * @returns whether every dimension has an integer score from 0 to 100
+ * @returns whether every dimension has a whole score within the reference scale
  */
 export function scoresComplete(scores: DimensionScores | null | undefined): boolean {
   return DIMENSIONS.every(key => {
     const value = scores?.[key];
-    return Number.isInteger(value) && value! >= 0 && value! <= 100;
+    return (
+      Number.isInteger(value) && value! >= MIN_REFERENCE_SCORE && value! <= MAX_REFERENCE_SCORE
+    );
   });
 }

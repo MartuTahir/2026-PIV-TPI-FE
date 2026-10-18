@@ -165,7 +165,11 @@ const CHECK_COLUMN_PREFIX = 'check-';
       outline-offset: 2px;
     }
 
-    /* The table scrolls inside its box, with the header row and the student column left in place. */
+    /*
+     * TODO(ui-kit#165): drop these ::ng-deep rules once GenericTable supports a scrollable body,
+     * sticky header and sticky columns natively.
+     * The table scrolls inside its box, with the header row and the student column left in place.
+     */
     :host ::ng-deep .tpi-table-wrap {
       max-height: 85vh;
       overflow: auto;
