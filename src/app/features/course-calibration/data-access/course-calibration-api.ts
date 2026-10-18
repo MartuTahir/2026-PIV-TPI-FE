@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpHeaders, HttpResourceRef } from '@angular/common/http';
+import { HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { computed, inject, Injectable, Signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
@@ -10,6 +10,7 @@ import {
   BaseGoldenSetVersion,
   CalibrationRun,
   ChallengeOverlay,
+  failureAnswer,
   GoldenSetCaseInput,
   GoldenSetCaseSummary,
   GoldenSetDetail,
@@ -117,10 +118,11 @@ export class IdempotencyKeys {
  *   done the work without the answer reaching the page, and asking again makes sense
  */
 export function mayRetry(failure: unknown): boolean {
-  if (!(failure instanceof HttpErrorResponse)) {
+  const status = failureAnswer(failure)?.status;
+  if (status === undefined) {
     return true;
   }
-  return failure.status === 0 || failure.status >= 500 || [408, 429].includes(failure.status);
+  return status === 0 || status >= 500 || [408, 429].includes(status);
 }
 
 /** Course rubrics: versions, the editable draft, publish and next version. */
