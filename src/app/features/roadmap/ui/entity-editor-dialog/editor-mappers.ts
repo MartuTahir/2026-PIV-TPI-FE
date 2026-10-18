@@ -65,6 +65,7 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     isMandatory: nodeType === 'theory' ? (r.isMandatory ?? true) : true,
     allowedRetries: 1,
     description: r.description,
+    difficulty: isChallengeType(nodeType) ? r.difficulty : undefined,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     challengeId: isChallengeType(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
     livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
@@ -74,7 +75,10 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
   };
 }
 
-/** Edited node: the dialog only changes name, type, description, link and mandatory; the rest is kept. */
+/**
+ * Edited node: the dialog changes name, type, description, link, mandatory and, for a challenge,
+ * its difficulty; the rest is kept.
+ */
 export function editedNodeFromEditor(r: EditorResult, current: Activity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
   const livesPolicy: LivesPolicy = isChallengeType(nodeType)
@@ -90,7 +94,9 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
       nodeType === 'theory' ? (r.isMandatory ?? current.isMandatory) : current.isMandatory,
     allowedRetries: current.allowedRetries,
     description: r.description,
-    difficulty: current.difficulty,
+    difficulty: isChallengeType(nodeType)
+      ? (r.difficulty ?? current.difficulty)
+      : current.difficulty,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     resourceType: current.resourceType,
     challengeId: isChallengeType(nodeType)

@@ -14,13 +14,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -104,6 +105,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
+    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
@@ -112,7 +114,6 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
     NodeCreationWizardComponent,
-    RouterLink,
     TPipe,
   ],
   template: `
@@ -158,28 +159,28 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         </generic-callout>
       }
 
-      @if (canWrite()) {
-        <div class="workspace-toolbar">
-          <div class="workspace-actions">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [routerLink]="['/roadmap/teacher/course', cohortId()]"
-            >
-              {{ 'courses.general.roadmapMap' | t }}
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [routerLink]="['/roadmap/badges', cohortId()]"
-            >
-              {{ 'courses.general.roadmapBadges' | t }}
-            </generic-button>
-            <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-              {{ 'courses.general.newSection' | t }}
-            </generic-button>
+      @if (sections().length > 0 || canWrite()) {
+        <header class="content-header">
+          <div class="content-heading">
+            <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
+            @if (contentSummary()) {
+              <p class="content-summary">{{ contentSummary() }}</p>
+            }
           </div>
-        </div>
+          @if (canWrite()) {
+            <div class="content-header-actions">
+              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                {{ 'courses.general.newSection' | t }}
+              </generic-button>
+              <generic-dropdown
+                [label]="'courses.general.moreActions' | t"
+                align="right"
+                [items]="workspaceItems()"
+                (itemSelect)="onWorkspaceAction($event)"
+              />
+            </div>
+          }
+        </header>
       }
 
       <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
@@ -203,10 +204,6 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         </div>
       }
       <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
-
-      @if (canWrite() && sections().length > 1) {
-        <p class="drag-hint">{{ 'courses.general.dragHint' | t }}</p>
-      }
 
       @if (sectionsResource.isLoading() && allSections().length === 0) {
         <div class="loading-state">
@@ -323,7 +320,10 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     .general-page-container {
       display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: 1rem;
+      width: 100%;
+      max-width: 80rem;
+      margin-inline: auto;
     }
     .course-links-card {
       display: flex;
@@ -413,18 +413,38 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       word-break: break-word;
       white-space: normal;
     }
-    .workspace-toolbar {
+    .content-header {
       display: flex;
-      align-items: center;
-      justify-content: flex-end;
+      align-items: flex-end;
+      justify-content: space-between;
       gap: 1rem;
       flex-wrap: wrap;
-      padding-bottom: 0.25rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--tpi-border);
     }
-    .workspace-actions {
+    .content-heading {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+    .content-title {
+      margin: 0;
+      font-size: var(--fs-h2);
+      font-weight: 700;
+      color: var(--tpi-text);
+      letter-spacing: -0.01em;
+    }
+    .content-summary {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+    }
+    .content-header-actions {
+      display: inline-flex;
+      align-items: center;
       gap: 0.5rem;
+      flex-wrap: wrap;
     }
     .workspace-message {
       padding: 0.5rem 0;
@@ -432,16 +452,10 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     .workspace-message p {
       margin: 0;
     }
-    .drag-hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: 0.82rem;
-      font-style: italic;
-    }
     .section-list {
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.6rem;
     }
     .section-item {
       border-radius: 9px;
@@ -502,8 +516,8 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       border: 0;
     }
     @media (max-width: 640px) {
-      .workspace-toolbar {
-        justify-content: flex-start;
+      .content-header {
+        align-items: flex-start;
       }
       .assistant-fab-container {
         bottom: 1rem;
@@ -619,6 +633,30 @@ export class CohortGeneralPageComponent {
       .filter(section => !section.parentSectionId)
       .sort((left, right) => left.orderIndex - right.orderIndex),
   );
+
+  /**
+   * Compact "N units · M activities" summary shown under the content heading. The activities are
+   * the roadmap nodes living inside the units (Courses no longer counts them per section, since the
+   * content of a unit is its roadmap nodes).
+   */
+  readonly contentSummary = computed<string>(() => {
+    this.i18n.lang();
+    const units = this.sections().length;
+    const activities = this.roadmapStore
+      .sections()
+      .reduce((total, section) => total + section.activities.length, 0);
+    if (units === 0 && activities === 0) return '';
+    return this.i18n.t('courses.general.contentSummary', { units, activities });
+  });
+
+  /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
+  readonly workspaceItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
+      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
+    ];
+  });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
     for (const section of this.allSections()) {
@@ -865,6 +903,19 @@ export class CohortGeneralPageComponent {
     this.sectionCreateError.set('');
     this.subsectionParent.set(null);
     this.isCreateSectionOpen.set(true);
+  }
+
+  /** Runs a "More actions" entry: the roadmap map or the badge catalog of the cohort. */
+  onWorkspaceAction(item: GenericMenuItem): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    if (item.id === 'roadmap-map') {
+      void this.router.navigate(['/roadmap/teacher/course', cohortId]);
+      return;
+    }
+    if (item.id === 'roadmap-badges') {
+      void this.router.navigate(['/roadmap/badges', cohortId]);
+    }
   }
 
   openCreateSubsection(parent: SectionResponse): void {

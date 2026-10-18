@@ -261,12 +261,42 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('offers the challenges of the modality of the selected node type', async () => {
     await openChallenge(CHALLENGE_POOL);
+    component.isChallengeDropdownOpen.set(true);
+    fixture.detectChanges();
 
     expect(component.challengeOptions().map(option => option.value)).toEqual([
       '22222222-2222-2222-2222-222222222222',
     ]);
     expect(text()).toContain('Desafío del Motor');
     expect(text()).toContain('Quiz de memoria');
+  });
+
+  it('saves the difficulty of a challenge node and shows the XP it gives', async () => {
+    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+
+    component.difficultyValue = 'ADVANCED';
+    fixture.detectChanges();
+
+    expect(text()).toContain(`Al superarlo da ${component.difficultyXp()} XP.`);
+    const res = saved();
+    expect(res.difficulty).toBe('ADVANCED');
+    // Only what the backend stores leaves the dialog: no XP, coins, items, dates nor retries.
+    for (const key of ['baseXp', 'rewardCoins', 'allowedItems', 'startDate', 'endDate', 'isExam']) {
+      expect(key in res).toBe(false);
+    }
+  });
+
+  it('filters the challenge list as the teacher types in the kit search field', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    component.onChallengeSearch('memoria');
+    fixture.detectChanges();
+
+    expect(component.isChallengeDropdownOpen()).toBe(true);
+    expect(component.filteredChallenges().map(c => c.title)).toEqual(['Quiz de memoria']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-search-field'),
+    ).not.toBeNull();
   });
 
   it('saves the chosen challenge', async () => {
