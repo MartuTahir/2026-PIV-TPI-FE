@@ -217,6 +217,7 @@ export class CohortContextFacade {
     this.membership.set(null);
     this.error.set(null);
     this.isLoading.set(false);
+    this.isSavingCode.set(false);
     this.saveCodeError.set('');
   }
 

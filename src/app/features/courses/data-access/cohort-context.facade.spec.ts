@@ -450,6 +450,19 @@ describe('CohortContextFacade', () => {
       expect(facade.saveCodeError()).toBe('');
     });
 
+    it('clears the saving flag together with the cohort context', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortResponse>();
+      coursesService.setCodeResponse = pending.asObservable();
+      facade.setInvitationCode('MI-CODIGO');
+      expect(facade.isSavingCode()).toBe(true);
+
+      facade.clear();
+
+      expect(facade.isSavingCode()).toBe(false);
+      pending.complete();
+    });
+
     it('does not regenerate and save a custom code at the same time', () => {
       facade.setCohort(mockCohort);
       const pending = new Subject<CourseCohortResponse>();

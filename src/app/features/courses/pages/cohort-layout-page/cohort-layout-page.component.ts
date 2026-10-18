@@ -96,6 +96,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
           [regenerating]="isRegeneratingCode()"
+          [savingCode]="isSavingCode()"
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"

@@ -155,7 +155,7 @@
                 variant="ghost"
                 size="sm"
                 [attr.aria-label]="'courses.header.customizeAria' | t"
-                [disabled]="regenerating()"
+                [disabled]="regenerating() || savingCode()"
                 (click)="editCode.emit()"
               >
                 {{ 'courses.header.customize' | t }}
@@ -164,7 +164,7 @@
                 variant="ghost"
                 size="sm"
                 [attr.aria-label]="'courses.header.regenerateAria' | t"
-                [disabled]="regenerating()"
+                [disabled]="regenerating() || savingCode()"
                 (click)="regenerate.emit()"
               >
                 {{

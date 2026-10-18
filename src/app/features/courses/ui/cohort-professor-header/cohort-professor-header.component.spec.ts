@@ -190,5 +190,13 @@ describe('CohortProfessorHeaderComponent', () => {
 
       expect(customizeButton()!.disabled).toBe(true);
     });
+
+    it('disables both actions while a custom code is being saved', () => {
+      fixture.componentRef.setInput('savingCode', true);
+      fixture.detectChanges();
+
+      expect(customizeButton()!.disabled).toBe(true);
+      expect(regenerateButton()!.disabled).toBe(true);
+    });
   });
 });

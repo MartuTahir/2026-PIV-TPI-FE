@@ -79,6 +79,8 @@ export class CohortProfessorHeaderComponent {
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
   readonly regenerating = input<boolean>(false);
+  /** Whether a custom invitation code is being saved, which also locks the actions. */
+  readonly savingCode = input<boolean>(false);
   readonly regenerateError = input<string>('');
 
   readonly back = output<void>();
