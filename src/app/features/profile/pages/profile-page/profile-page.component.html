@@ -309,6 +309,33 @@
                     }
                   </span>
                 </div>
+                @if (currentGracePending(); as current) {
+                  <generic-callout tone="warning" [title]="'profile.terms.graceTitle' | t">
+                    <p>
+                      {{
+                        'profile.terms.graceBody'
+                          | t
+                            : {
+                                date: (current.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '',
+                                summary: current.changeSummary,
+                              }
+                      }}
+                    </p>
+                    @if (currentGraceError()) {
+                      <generic-callout tone="danger">{{ currentGraceError() }}</generic-callout>
+                    }
+                    <div class="row end">
+                      <generic-button
+                        variant="primary"
+                        size="sm"
+                        [disabled]="currentGraceAccepting()"
+                        (click)="acceptCurrentGrace()"
+                      >
+                        {{ 'profile.terms.graceAccept' | t }}
+                      </generic-button>
+                    </div>
+                  </generic-callout>
+                }
                 @if (upcomingTerms(); as upcoming) {
                   <generic-callout tone="info" [title]="'profile.terms.upcomingTitle' | t">
                     <p>

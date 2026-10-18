@@ -2350,6 +2350,10 @@
       "version": "Version {{ version }}",
       "loading": "Loading the terms…",
       "loadError": "We couldn't load the terms. Try again in a few seconds.",
+      "graceTitle": "New terms in effect",
+      "graceBody": "From {{ date }} on, you'll need to accept the new terms to keep using the platform: {{ summary }}",
+      "graceAccept": "Accept now",
+      "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
       "upcomingTitle": "Next version",
       "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
       "upcomingRead": "Read",
@@ -4536,8 +4540,13 @@
       "effectiveFrom": "Becomes active",
       "effectiveFromHint": "Pick a date between tomorrow and the next 30 days. If the current version took effect less than {{ days }} day(s) ago, you'll need to wait out that period before scheduling a new one.",
       "requiresApproval": "Requires explicit approval",
-      "requiresApprovalHint": "If on, every user has to accept before the active date or gets blocked. If off, this version is auto-approved for everyone and they just get a notification.",
+      "requiresApprovalHint": "If on, you'll be able to pick a deadline to accept it. Until then it's just a notice; from then on, whoever hasn't accepted gets blocked. If off, this version is auto-approved for everyone and they just get a notification.",
+      "enforcementDate": "Deadline to accept",
+      "enforcementDateHint": "From this date on, whoever hasn't accepted gets blocked. Before it, it's just a notice, with the option to accept early. Defaults to the active date (immediate blocking); pick a later one to give a grace period.",
       "confirmSchedule": "Schedule",
+      "scheduleConfirmTitle": "Schedule and notify every user?",
+      "scheduleConfirmText": "This will let every active user on the platform know a new Terms and Conditions version has been scheduled. Double-check the dates before confirming.",
+      "scheduleConfirmAction": "Yes, schedule and notify",
       "deleteConfirmTitle": "Delete this draft?",
       "deleteConfirmText": "This cannot be undone. Only a draft that was never scheduled can be deleted.",
       "cancelScheduleConfirmTitle": "Cancel scheduled version?",
@@ -4552,7 +4561,9 @@
         "versionCodeInvalidFormat": "The format has to be X.Y.Z (e.g. 1.2.0).",
         "versionCodeRegressive": "That version isn't higher than the current one. Pick a later one.",
         "versionCodeMajorSkip": "You can't skip a major version number directly. The next allowed major is v{{ nextMajor }}.0.0 (or raise minor/patch within the current major).",
-        "versionRegressiveSchedule": "This version isn't higher than the active one ({{ active }}). It can't be scheduled."
+        "versionRegressiveSchedule": "This version isn't higher than the active one ({{ active }}). It can't be scheduled.",
+        "enforcementDateBeforeEffectiveFrom": "The deadline to accept can't be earlier than the active date.",
+        "enforcementDateOutOfRange": "The deadline to accept is invalid or too far from the active date."
       }
     },
     "userCreate": {

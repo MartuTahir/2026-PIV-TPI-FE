@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
@@ -114,6 +115,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    DatePipe,
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
@@ -205,6 +207,21 @@ export class ProfilePageComponent {
   /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
   protected readonly currentTermsResource = this.termsService.currentTermsResource();
   protected readonly upcomingTerms = computed(() => this.currentTermsResource.value()?.upcoming);
+
+  /**
+   * The ACTIVE version, only while its grace period is still running: it has an
+   * `enforcementDate` (DEC-T01) and the caller hasn't accepted it yet. Once the gate
+   * guard sees `termsReacceptanceRequired` it redirects away from `/profile` before this
+   * ever renders, so getting here already means the deadline hasn't been crossed.
+   */
+  protected readonly currentGracePending = computed(() => {
+    const current = this.currentTermsResource.value();
+    const me = this.me();
+    if (!current || !me || current.enforcementDate == null) return null;
+    return me.termsVersion === current.versionCode ? null : current;
+  });
+  protected readonly currentGraceAccepting = signal(false);
+  protected readonly currentGraceError = signal<string | null>(null);
 
   /** Whether the upcoming version's full text is expanded; fetched lazily only then. */
   protected readonly readingUpcoming = signal(false);
@@ -646,6 +663,24 @@ export class ProfilePageComponent {
       error: () => {
         this.upcomingAccepting.set(false);
         this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingAcceptFailed'));
+      },
+    });
+  }
+
+  /** Accepts the currently ACTIVE version early, before its grace period's deadline. */
+  protected acceptCurrentGrace(): void {
+    const current = this.currentGracePending();
+    if (!current || this.currentGraceAccepting()) return;
+    this.currentGraceAccepting.set(true);
+    this.currentGraceError.set(null);
+    this.termsService.acceptTerms(current.versionCode).subscribe({
+      next: () => {
+        this.currentGraceAccepting.set(false);
+        this.refreshMe();
+      },
+      error: () => {
+        this.currentGraceAccepting.set(false);
+        this.currentGraceError.set(this.i18n.t('profile.terms.graceAcceptFailed'));
       },
     });
   }

@@ -285,13 +285,17 @@ describe('LegalTermsPageComponent', () => {
       startSchedule: (version: AdminTermsVersion) => void;
       effectiveFromInput: { set: (value: string) => void };
       requiresApproval: { set: (value: boolean) => void };
-      confirmSchedule: () => void;
+      requestSchedule: () => void;
+      confirmScheduleNotify: () => void;
     };
     instance.startSchedule(DRAFT);
     const input = inputDaysFromNow(5);
     instance.effectiveFromInput.set(input);
     instance.requiresApproval.set(true);
-    instance.confirmSchedule();
+    // Validating opens the mass-notification confirmation; the POST only fires once
+    // that's accepted too (DEC-T22: scheduling now notifies every active user).
+    instance.requestSchedule();
+    instance.confirmScheduleNotify();
 
     const effectiveFrom = new Date(input).toISOString();
     expect(service.schedule).toHaveBeenCalledWith('d1', {
@@ -305,17 +309,38 @@ describe('LegalTermsPageComponent', () => {
     const instance = fixture.componentInstance as unknown as {
       startSchedule: (version: AdminTermsVersion) => void;
       effectiveFromInput: { set: (value: string) => void };
-      confirmSchedule: () => void;
+      requestSchedule: () => void;
+      confirmScheduleNotify: () => void;
     };
     instance.startSchedule(DRAFT);
     const input = inputDaysFromNow(5);
     instance.effectiveFromInput.set(input);
-    instance.confirmSchedule();
+    instance.requestSchedule();
+    instance.confirmScheduleNotify();
 
     expect(service.schedule).toHaveBeenCalledWith('d1', {
       effectiveFrom: new Date(input).toISOString(),
       enforcementDate: null,
     });
+  });
+
+  it('requires a separate confirmation before actually scheduling (mass notification warning)', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as {
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromInput: { set: (value: string) => void };
+      requestSchedule: () => void;
+      scheduleConfirmPending: () => boolean;
+    };
+    instance.startSchedule(DRAFT);
+    instance.effectiveFromInput.set(inputDaysFromNow(5));
+    instance.requestSchedule();
+    fixture.detectChanges();
+
+    // Validated, but not yet submitted: the warning is up, nothing hit the service.
+    expect(instance.scheduleConfirmPending()).toBe(true);
+    expect(service.schedule).not.toHaveBeenCalled();
+    expect(textOf(fixture)).toContain('admin.legalTerms.scheduleConfirmText');
   });
 
   it('blocks scheduling a draft whose code is not higher than the active version', async () => {
@@ -335,16 +360,16 @@ describe('LegalTermsPageComponent', () => {
     expect(scheduleButton?.disabled).toBe(true);
     expect(textOf(fixture)).toContain('admin.legalTerms.regressiveHint');
 
-    // Defensive guard inside confirmSchedule() too, for a draft that went stale between
+    // Defensive guard inside requestSchedule() too, for a draft that went stale between
     // opening the modal (startSchedule) and confirming it.
     const instance = fixture.componentInstance as unknown as {
       startSchedule: (version: AdminTermsVersion) => void;
       effectiveFromInput: { set: (value: string) => void };
-      confirmSchedule: () => void;
+      requestSchedule: () => void;
     };
     instance.startSchedule(staleDraft);
     instance.effectiveFromInput.set(inputDaysFromNow(5));
-    instance.confirmSchedule();
+    instance.requestSchedule();
     fixture.detectChanges();
 
     expect(service.schedule).not.toHaveBeenCalled();
@@ -433,11 +458,11 @@ describe('LegalTermsPageComponent', () => {
     const instance = fixture.componentInstance as unknown as {
       startSchedule: (version: AdminTermsVersion) => void;
       effectiveFromInput: { set: (value: string) => void };
-      confirmSchedule: () => void;
+      requestSchedule: () => void;
     };
     instance.startSchedule(DRAFT);
     instance.effectiveFromInput.set(inputDaysFromNow(0)); // today: before the tomorrow floor
-    instance.confirmSchedule();
+    instance.requestSchedule();
     fixture.detectChanges();
 
     expect(service.schedule).not.toHaveBeenCalled();

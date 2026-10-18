@@ -2350,6 +2350,10 @@
       "version": "Versión {{ version }}",
       "loading": "Cargando los términos…",
       "loadError": "No pudimos cargar los términos. Probá de nuevo en unos segundos.",
+      "graceTitle": "Nuevos términos vigentes",
+      "graceBody": "A partir del {{ date }} vas a tener que aceptar los nuevos términos para seguir usando la plataforma: {{ summary }}",
+      "graceAccept": "Aceptar ahora",
+      "graceAcceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos.",
       "upcomingTitle": "Próxima versión",
       "upcoming": "La versión {{ version }} ya está programada: {{ summary }}",
       "upcomingRead": "Leer",
@@ -4536,8 +4540,13 @@
       "effectiveFrom": "Entra en vigencia",
       "effectiveFromHint": "Elegí una fecha entre mañana y los próximos 30 días. Si la versión de TyC actual entró en vigencia hace menos de {{ days }} día(s), vas a tener que esperar a que se cumpla ese plazo antes de poder programar una nueva.",
       "requiresApproval": "Requiere aprobación explícita",
-      "requiresApprovalHint": "Si está activado, cada usuario tiene que aceptar antes de la fecha de vigencia o queda bloqueado. Si no, esta versión se aprueba automáticamente para todos y solo reciben una notificación.",
+      "requiresApprovalHint": "Si está activado, vas a poder elegir una fecha límite para aceptarla. Hasta esa fecha es solo un aviso; desde esa fecha, quien no aceptó queda bloqueado. Si no, esta versión se aprueba automáticamente para todos y solo reciben una notificación.",
+      "enforcementDate": "Fecha límite para aceptar",
+      "enforcementDateHint": "Desde esta fecha, quien no haya aceptado queda bloqueado. Antes de esta fecha es solo un aviso, con la opción de aceptar anticipadamente. Por defecto coincide con la fecha de publicación (bloqueo inmediato); podés elegir una posterior para dar un período de gracia.",
       "confirmSchedule": "Programar",
+      "scheduleConfirmTitle": "¿Programar y notificar a todos los usuarios?",
+      "scheduleConfirmText": "Esta acción va a avisarle a todos los usuarios activos de la plataforma que hay una nueva versión de los Términos y Condiciones programada. Revisá las fechas antes de confirmar.",
+      "scheduleConfirmAction": "Sí, programar y notificar",
       "deleteConfirmTitle": "¿Eliminar este borrador?",
       "deleteConfirmText": "Esta acción no se puede deshacer. Solo se puede eliminar un borrador que nunca fue programado.",
       "cancelScheduleConfirmTitle": "¿Cancelar la versión programada?",
@@ -4552,7 +4561,9 @@
         "versionCodeInvalidFormat": "El formato tiene que ser X.Y.Z (por ejemplo 1.2.0).",
         "versionCodeRegressive": "Esa versión no es mayor a la actual. Elegí una posterior.",
         "versionCodeMajorSkip": "No podés saltear un número mayor de versión directo. El siguiente mayor permitido es v{{ nextMajor }}.0.0 (o subí minor/patch dentro de la versión actual).",
-        "versionRegressiveSchedule": "Esta versión no es mayor a la vigente ({{ active }}). No se puede programar."
+        "versionRegressiveSchedule": "Esta versión no es mayor a la vigente ({{ active }}). No se puede programar.",
+        "enforcementDateBeforeEffectiveFrom": "La fecha límite para aceptar no puede ser anterior a la fecha de publicación.",
+        "enforcementDateOutOfRange": "La fecha límite para aceptar no es válida o está demasiado lejos de la fecha de publicación."
       }
     },
     "userCreate": {
