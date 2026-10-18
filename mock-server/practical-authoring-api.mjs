@@ -11,7 +11,7 @@
  * - demo-failed       PROVISIONING for 2 s, then FAILED; "Reintentar" -> PROVISIONING -> READY
  * - demo-mismatch     READY with `baseline_matches=false`: the repository changed Util.java
  * - demo-conflict     READY with `baseline_matches=false`: the repository changed Main.java
- * - demo-ready        already READY (flag-on, nothing to wait for)
+ * - demo-ready        already READY, nothing to wait for
  *
  * Rules the mock reproduces:
  * - `template/files` answers a bare array; while PROVISIONING it adds `X-Template-Source: SNAPSHOT`

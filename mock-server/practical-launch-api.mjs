@@ -9,14 +9,14 @@ export const PROVISIONING_MS = 6000;
  * Challenge ids that exercise the start flow, and the attempt each one opens:
  * - `demo-slow`: slow start, repository PROVISIONING for 6 s and then READY.
  * - `demo-slow-failed`: slow start, repository FAILED.
- * - `demo-slow-plain`: slow start, session status without `workspace_status`.
+ * - `demo-slow-no-fields`: slow start, session status without `workspace_status` (tolerance of a backend that does not send it).
  * - `demo-exhausted`: 409 attempts exhausted. `demo-unavailable`: 503.
- * Any other challenge id behaves like `demo-slow-plain`.
+ * Any other challenge id behaves like `demo-slow-no-fields`.
  */
 const ATTEMPT_OF_CHALLENGE = {
   'demo-slow': 'demo-provisioning',
   'demo-slow-failed': 'demo-failed',
-  'demo-slow-plain': 'demo-launch',
+  'demo-slow-no-fields': 'demo-launch',
 };
 
 export function registerPracticalLaunchMock(app, requireSession) {

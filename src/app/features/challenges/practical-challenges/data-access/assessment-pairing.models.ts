@@ -34,7 +34,7 @@ export type AttemptCloseReason = 'SUBMIT' | 'EXPIRED';
 
 /**
  * State of the student repository while it is created in the background. A missing value means the
- * repository is ready (flag off or legacy attempts).
+ * repository is ready (legacy attempts or a backend that does not report it).
  */
 export type WorkspaceStatus = 'PROVISIONING' | 'READY' | 'FAILED';
 

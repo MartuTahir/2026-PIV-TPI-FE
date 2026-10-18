@@ -86,7 +86,7 @@ test('start flow fixtures: slow start, repository states and refusals', async t 
       status: 'STARTED',
     });
     assert.equal((await (await start('demo-slow-failed')).json()).attempt_id, 'demo-failed');
-    assert.equal((await (await start('demo-slow-plain')).json()).attempt_id, 'demo-launch');
+    assert.equal((await (await start('demo-slow-no-fields')).json()).attempt_id, 'demo-launch');
     assert.equal((await start('demo-exhausted')).status, 409);
     assert.equal((await start('demo-unavailable')).status, 503);
 

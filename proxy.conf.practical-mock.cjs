@@ -14,6 +14,5 @@ module.exports = {
     target: `http://localhost:${port}`,
     secure: false,
     changeOrigin: true,
-    logLevel: 'debug',
   },
 };

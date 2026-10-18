@@ -50,7 +50,7 @@ The mock also answers the start flow (`/api/roadmap/.../eligibility` and
 
 - `demo-slow`: opens `demo-provisioning`, whose `workspace_status` is PROVISIONING for 6 s and then READY.
 - `demo-slow-failed`: opens `demo-failed` (FAILED chip and the start-again callout).
-- `demo-slow-plain`: opens `demo-launch`, whose session status has no `workspace_status` (no chip).
+- `demo-slow-no-fields`: opens `demo-launch`, whose session status has no `workspace_status`: tolerance test for a backend that does not send the field (no chip).
 - `demo-exhausted` (409) and `demo-unavailable` (503): the preparing screen shows the refusal with a retry.
 
 Attempts `demo-failed` and `demo-null` can also be opened directly to see FAILED or an explicit `null`.

@@ -190,7 +190,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
 
-    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub...');
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
     expect(saveControl().hasAttribute('disabled')).toBe(true);
     // The reason is visible text next to the disabled control, not a title on its host.
     expect(host().querySelector('#save-hint')?.textContent).toContain('cuando termine de crearse');
@@ -347,7 +347,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(api.retryProvisioning).toHaveBeenCalledWith('challenge-1');
-    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub...');
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
     expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
       'class Main { int a; }',
     );
@@ -373,7 +373,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.componentInstance.save();
     fixture.detectChanges();
 
-    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub...');
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
     expect(fixture.componentInstance.saveError()).toBe('');
     expect(host().textContent).not.toContain('No se pudieron guardar');
     expect(saveDisabled()).toBe(true);
@@ -460,7 +460,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(api.challenge.hasValue()).toBe(false);
-    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub...');
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
     expect(saveDisabled()).toBe(true);
 
     vi.advanceTimersByTime(1000);
