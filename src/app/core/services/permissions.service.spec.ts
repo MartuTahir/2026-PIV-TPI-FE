@@ -42,6 +42,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'listOwnCohorts',
     'viewAttemptEvidence',
     'viewCourseAttempts',
+    'configureAutoGrading',
     'pickTeacherPanelCourse',
     'readCohortById',
   ],

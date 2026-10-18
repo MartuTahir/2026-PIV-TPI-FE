@@ -14,6 +14,13 @@ export interface PairingCode {
    * backend has no image configured.
    */
   readonly desktopImageRef?: string | null;
+  /**
+   * One-line PowerShell command that pulls the pinned image and starts the app detached; absent
+   * unless the backend has a launch script base URL configured.
+   */
+  readonly windowsLaunchCommand?: string | null;
+  /** One-line `curl | sh` equivalent for Linux; absent under the same condition. */
+  readonly unixLaunchCommand?: string | null;
 }
 
 /** Newest session of the attempt (SES-008). */

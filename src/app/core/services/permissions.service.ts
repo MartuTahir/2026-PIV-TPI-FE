@@ -41,6 +41,14 @@ const RULES = {
    * does not honour them yet; add them here once it does.
    */
   viewAttemptEvidence: ['PROFESSOR'],
+  /**
+   * Automatic grading step configuration of a practical challenge (HU-8.1-T7).
+   *
+   * Only PROFESSOR: matches the Sandbox teacher gate (`app.security.roles.teacher`,
+   * default PROFESSOR) of `GET /api/sandbox/grading/profiles` exactly. ADMIN is
+   * not included because the Sandbox endpoint answers 403 to an ADMIN (O1).
+   */
+  configureAutoGrading: ['PROFESSOR'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */

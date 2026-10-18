@@ -1,13 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { catchError, of } from 'rxjs';
-import {
-  GenericButton,
-  GenericCard,
-  GenericModal,
-  GenericSpinner,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -47,7 +41,6 @@ const PROVIDERS: ProviderRow[] = [
     GenericButton,
     GenericModal,
     GenericSpinner,
-    GenericTitle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:pageshow)': 'onPageShow($event)' },
