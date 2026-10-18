@@ -5422,8 +5422,7 @@
           "mae": "MAE",
           "maxError": "Mayor error individual",
           "started": "Inicio",
-          "finished": "Fin",
-          "id": "Id"
+          "finished": "Fin"
         }
       }
     },

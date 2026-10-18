@@ -161,7 +161,6 @@ export class GoldenSetRunsPageComponent {
         label: this.fact('finished'),
         value: finished ? formatDate(finished, RUN_DATE_FORMAT, this.locale) : null,
       },
-      { label: this.fact('id'), value: this.idOf(run) },
     ];
   });
 
@@ -249,7 +248,7 @@ export class GoldenSetRunsPageComponent {
 
   /**
    * Verdict to render for a run, with a stable fallback for the open schema. A
-   * run that FAILED and carries an explicit failure code or detail did not get
+   * run that FAILED and carries an explicit failure detail did not get
    * judged, so it reads `ERROR` ("Con error") instead of "Desaprobado", which would
    * blame the model. A missing MAE alone never reclassifies a run.
    *
@@ -283,7 +282,7 @@ export class GoldenSetRunsPageComponent {
    * @returns the failure text, or undefined when the run did not fail.
    */
   failureOf(run: CalibrationRun): string | undefined {
-    return readRunText(run, 'failureDetail', 'failure_detail', 'failureCode', 'failure_code');
+    return readRunText(run, 'failureDetail', 'failure_detail');
   }
 
   /**
