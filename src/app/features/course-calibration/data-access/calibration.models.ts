@@ -1,6 +1,8 @@
 import { formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import type { Tone } from '@2026-p4-fe/ui';
+
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /**
@@ -191,11 +193,8 @@ export const RUN_FAILURE_CODES: readonly string[] = [
   'EVALUATOR_UNAVAILABLE',
 ];
 
-/** Badge tones the run screens use. */
-export type RunTone = 'success' | 'danger' | 'primary' | 'secondary' | 'neutral';
-
 /** @param state a run state @returns the badge tone that goes with its text */
-export function runTone(state: RunState): RunTone {
+export function runTone(state: RunState): Tone {
   switch (state) {
     case 'PASSED':
       return 'success';
@@ -527,12 +526,35 @@ export function anchorsComplete(anchors: RubricAnchors | null | undefined): bool
 }
 
 /**
+ * The scale of a Golden Set case's human reference scores. It is the Golden Set's own contract,
+ * the same for every rubric: a rubric version does not carry a scale of its own.
+ */
+export const MIN_REFERENCE_SCORE = 0;
+export const MAX_REFERENCE_SCORE = 100;
+
+/**
+ * @param text a reference score as the teacher typed it
+ * @returns the whole number it names within the reference scale, or null for anything else (a
+ *   sign, decimals, leading zeros such as `007`, or a value off the scale)
+ */
+export function parseReferenceScore(text: string): number | null {
+  const value = text.trim();
+  if (!/^(0|[1-9]\d*)$/.test(value)) {
+    return null;
+  }
+  const parsed = Number(value);
+  return parsed >= MIN_REFERENCE_SCORE && parsed <= MAX_REFERENCE_SCORE ? parsed : null;
+}
+
+/**
  * @param scores a case's human reference scores
- * @returns whether every dimension has an integer score from 0 to 100
+ * @returns whether every dimension has a whole score within the reference scale
  */
 export function scoresComplete(scores: DimensionScores | null | undefined): boolean {
   return DIMENSIONS.every(key => {
     const value = scores?.[key];
-    return Number.isInteger(value) && value! >= 0 && value! <= 100;
+    return (
+      Number.isInteger(value) && value! >= MIN_REFERENCE_SCORE && value! <= MAX_REFERENCE_SCORE
+    );
   });
 }
