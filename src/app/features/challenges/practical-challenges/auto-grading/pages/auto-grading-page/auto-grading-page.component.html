@@ -2,7 +2,7 @@
   class="auto-grading-page"
   [attr.aria-busy]="store.profilesStatus() === 'loading' ? 'true' : null"
 >
-  <generic-title [level]="1">{{ 'autoGrading.title' | t }}</generic-title>
+  <generic-title [level]="2">{{ 'autoGrading.title' | t }}</generic-title>
 
   @switch (store.profilesStatus()) {
     @case ('loading') {
