@@ -249,10 +249,6 @@
       "used": "Intentos usados: {{ count }}.",
       "left": "Intentos restantes: {{ count }}."
     },
-    "evolution": {
-      "title": "Evolución de las notas",
-      "caption": "Nota de cada intento corregido"
-    },
     "technical": {
       "title": "Feedback técnico",
       "scope": "Lo que midió el corrector automático sobre tu código. Es independiente de la nota académica.",

@@ -309,17 +309,6 @@ export function attemptsOfChallenge(
   };
 }
 
-/** Score history for the chart: only attempts with a visible effective score. */
-export function scoreSeries(
-  attempts: readonly ChallengeAttempt[],
-): { label: string; value: number }[] {
-  return attempts.flatMap((attempt, index) =>
-    attempt.status === 'COMPLETED' && attempt.effectiveScore !== null
-      ? [{ label: `#${attempt.attemptNumber ?? index + 1}`, value: attempt.effectiveScore }]
-      : [],
-  );
-}
-
 /** Splits milliseconds into whole hours, minutes and seconds. */
 export function splitDuration(ms: number): { hours: number; minutes: number; seconds: number } {
   const total = Math.max(0, Math.floor(ms / 1000));

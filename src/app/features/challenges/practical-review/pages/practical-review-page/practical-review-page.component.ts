@@ -17,7 +17,6 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
-  GenericChart,
   GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
@@ -40,7 +39,6 @@ import {
   readFailure,
   resultGate,
   rubricView,
-  scoreSeries,
   technicalState,
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
@@ -85,7 +83,6 @@ const safeId = (value: string | null): string | null =>
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
-    GenericChart,
     GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
@@ -271,13 +268,6 @@ export class PracticalReviewPageComponent {
   readonly attemptsUsed = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.attemptsUsed ?? null) : null,
   );
-
-  // ---- evolution ----
-  readonly series = computed(() => scoreSeries(this.list()?.attempts ?? []));
-  readonly scoreFormat = computed(() => {
-    const format = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
-    return (value: number): string => format.format(value);
-  });
 
   // ---- delivery and code ----
   readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));

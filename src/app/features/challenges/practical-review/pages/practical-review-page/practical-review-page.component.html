@@ -99,22 +99,47 @@
         </p>
       }
 
-      @if (series().length > 1) {
-        <generic-card padding="md">
-          <section aria-labelledby="evolution-title" class="block">
-            <generic-title id="evolution-title" [level]="2">
-              {{ 'practicalReview.evolution.title' | t }}
-            </generic-title>
-            <generic-chart
-              type="line"
-              [data]="series()"
-              [caption]="'practicalReview.evolution.caption' | t"
-              [valueFormat]="scoreFormat()"
-              [valueAxis]="true"
-            />
-          </section>
-        </generic-card>
-      }
+      <generic-card padding="md">
+        <section aria-labelledby="delivery-title" class="block">
+          <generic-title id="delivery-title" [level]="2">
+            {{ 'practicalReview.delivery.title' | t }}
+          </generic-title>
+          @if (deliveredAt() || elapsed() || shortSha()) {
+            <dl class="delivery">
+              @if (deliveredAt(); as when) {
+                <div>
+                  <dt>{{ 'practicalReview.delivery.submittedAt' | t }}</dt>
+                  <dd>{{ when }}</dd>
+                </div>
+              }
+              @if (elapsed(); as span) {
+                <div>
+                  <dt>{{ 'practicalReview.delivery.elapsed' | t }}</dt>
+                  <dd>{{ span }}</dd>
+                </div>
+              }
+              @if (shortSha(); as sha) {
+                <div>
+                  <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
+                  <dd class="mono">{{ sha }}</dd>
+                </div>
+              }
+            </dl>
+          }
+          <generic-disclosure [title]="'practicalReview.code.disclosure' | t" [(open)]="codeOpen">
+            @if (codeOpen()) {
+              <app-submitted-code
+                [state]="codeState()"
+                [failure]="codeFailure()"
+                [files]="filesList()"
+                [selectedPath]="selectedPath()"
+                (selected)="selectFile($event)"
+                (retry)="reloadFiles()"
+              />
+            }
+          </generic-disclosure>
+        </section>
+      </generic-card>
 
       <generic-card padding="md">
         <section aria-labelledby="technical-title" class="block">
@@ -229,48 +254,6 @@
           </section>
         </generic-card>
       }
-
-      <generic-card padding="md">
-        <section aria-labelledby="delivery-title" class="block">
-          <generic-title id="delivery-title" [level]="2">
-            {{ 'practicalReview.delivery.title' | t }}
-          </generic-title>
-          @if (deliveredAt() || elapsed() || shortSha()) {
-            <dl class="delivery">
-              @if (deliveredAt(); as when) {
-                <div>
-                  <dt>{{ 'practicalReview.delivery.submittedAt' | t }}</dt>
-                  <dd>{{ when }}</dd>
-                </div>
-              }
-              @if (elapsed(); as span) {
-                <div>
-                  <dt>{{ 'practicalReview.delivery.elapsed' | t }}</dt>
-                  <dd>{{ span }}</dd>
-                </div>
-              }
-              @if (shortSha(); as sha) {
-                <div>
-                  <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
-                  <dd class="mono">{{ sha }}</dd>
-                </div>
-              }
-            </dl>
-          }
-          <generic-disclosure [title]="'practicalReview.code.disclosure' | t" [(open)]="codeOpen">
-            @if (codeOpen()) {
-              <app-submitted-code
-                [state]="codeState()"
-                [failure]="codeFailure()"
-                [files]="filesList()"
-                [selectedPath]="selectedPath()"
-                (selected)="selectFile($event)"
-                (retry)="reloadFiles()"
-              />
-            }
-          </generic-disclosure>
-        </section>
-      </generic-card>
     }
   }
 </main>

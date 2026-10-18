@@ -14,7 +14,6 @@ import {
   readFailure,
   resultGate,
   rubricView,
-  scoreSeries,
   technicalState,
   telemetryOf,
   toNumber,
@@ -231,11 +230,6 @@ describe('attempt list helpers', () => {
     expect(list?.attempts.map(a => a.attemptId)).toEqual(['a', 'b']);
     expect(list?.courseId).toBe('course');
     expect(attemptsOfChallenge([], 'c1')).toBeNull();
-  });
-
-  it('builds the score series from visible scores only', () => {
-    const list = attemptsOfChallenge([own('a', 'c1', 1, 4), own('b', 'c1', 2, null)], 'c1');
-    expect(scoreSeries(list?.attempts ?? [])).toEqual([{ label: '#1', value: 4 }]);
   });
 
   it('formats the time between creation and submission', () => {

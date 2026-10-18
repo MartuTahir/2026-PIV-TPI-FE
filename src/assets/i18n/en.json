@@ -249,10 +249,6 @@
       "used": "Attempts used: {{ count }}.",
       "left": "Attempts left: {{ count }}."
     },
-    "evolution": {
-      "title": "Score evolution",
-      "caption": "Score of each corrected attempt"
-    },
     "technical": {
       "title": "Technical feedback",
       "scope": "What the automatic grader measured on your code. It is independent from the academic score.",
