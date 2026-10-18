@@ -33,6 +33,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   errorWithinPar14,
+  failureAnswer,
   formatScore,
   isDimension,
   isFinalRun,
@@ -384,9 +385,16 @@ export class CalibrationRunPageComponent {
             queryParams: { tab: 'calibration' },
           });
         },
-        error: () => {
+        error: (failure: unknown) => {
           this.publishing.set(false);
-          this.publishProblem.set(this.i18n.t('courses.calibration.runDetail.publishFailed'));
+          // A 409: the Golden Set already has a draft or a newer version than the one the run used.
+          this.publishProblem.set(
+            this.i18n.t(
+              failureAnswer(failure)?.status === 409
+                ? 'courses.calibration.runDetail.publishConflict'
+                : 'courses.calibration.runDetail.publishFailed',
+            ),
+          );
         },
       });
   }

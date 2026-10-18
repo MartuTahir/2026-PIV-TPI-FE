@@ -7,7 +7,7 @@ import {
   planCaseUpdates,
   ScoreCorrection,
 } from './calibration.models';
-import { CourseGoldenSetsService } from './course-calibration-api';
+import { CourseGoldenSetsService, IdempotencyKeys } from './course-calibration-api';
 
 /**
  * Publishes the next version of a Golden Set with the reference scores a teacher corrected after a
@@ -19,6 +19,11 @@ import { CourseGoldenSetsService } from './course-calibration-api';
 @Injectable({ providedIn: 'root' })
 export class GoldenSetCorrectionService {
   private readonly goldenSets = inject(CourseGoldenSetsService);
+  /**
+   * When the answer to `next-version` is lost, the retry sends the same key and the backend hands
+   * back the draft it already created, instead of leaving it behind and refusing a second one.
+   */
+  private readonly nextKeys = new IdempotencyKeys();
 
   /**
    * @param courseId the course cohort
@@ -36,18 +41,22 @@ export class GoldenSetCorrectionService {
     }
     return this.goldenSets.detail(courseId, baseVersionId).pipe(
       switchMap(base =>
-        this.goldenSets.nextVersion(courseId, baseVersionId).pipe(
-          switchMap(next =>
-            this.fill(courseId, next, base, corrections).pipe(
-              catchError((failure: unknown) =>
-                this.goldenSets.remove(courseId, next.id).pipe(
-                  catchError(() => of(undefined)),
-                  switchMap(() => throwError(() => failure)),
+        this.nextKeys
+          .send(`${courseId}:${baseVersionId}`, key =>
+            this.goldenSets.nextVersion(courseId, baseVersionId, key),
+          )
+          .pipe(
+            switchMap(next =>
+              this.fill(courseId, next, base, corrections).pipe(
+                catchError((failure: unknown) =>
+                  this.goldenSets.remove(courseId, next.id).pipe(
+                    catchError(() => of(undefined)),
+                    switchMap(() => throwError(() => failure)),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
       ),
     );
   }

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
+  failureAnswer,
   GoldenSetCase,
   isDimension,
   isNotFound,
@@ -290,15 +290,16 @@ export class GoldenSetEditorPageComponent {
    * detail is never shown as is.
    */
   private describe(failure: unknown, action: 'remove' | 'publish' | 'next'): string {
-    if (failure instanceof HttpErrorResponse) {
-      const field = (failure.error as { field?: unknown } | null)?.field;
+    const answer = failureAnswer(failure);
+    if (answer) {
+      const field = answer.body?.['field'];
       // Only a dimension key names a score; any other field gets the generic text.
-      if (failure.status === 400 && isDimension(field)) {
+      if (answer.status === 400 && isDimension(field)) {
         return this.i18n.t('courses.calibration.goldenSetEditor.errors.score', {
           dimension: this.i18n.t(`courses.calibration.rubricEditor.dimensions.${field}`),
         });
       }
-      if (failure.status === 409) {
+      if (answer.status === 409) {
         // Publish answers 409 for a wrong case count or a version that is no longer a draft. The
         // count is checked here first, so with a valid count on screen the state is what changed.
         return action === 'publish' && !this.countOk()
@@ -310,7 +311,7 @@ export class GoldenSetEditorPageComponent {
             ? this.i18n.t('courses.calibration.goldenSetEditor.errors.nextConflict')
             : this.i18n.t('courses.calibration.goldenSetEditor.errors.notDraft');
       }
-      if (failure.status === 403) {
+      if (answer.status === 403) {
         return this.i18n.t('courses.calibration.goldenSetEditor.errors.forbidden');
       }
     }

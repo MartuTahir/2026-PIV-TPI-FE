@@ -11,7 +11,6 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 
 import {
@@ -36,6 +35,7 @@ import {
   DimensionNotes,
   DimensionScores,
   DIMENSIONS,
+  failureAnswer,
   GoldenSetCase,
   GoldenSetCaseInput,
   isDimension,
@@ -255,12 +255,10 @@ export class GoldenSetCasePageComponent {
       },
       error: (failure: unknown) => {
         this.saving.set(false);
-        const field =
-          failure instanceof HttpErrorResponse
-            ? (failure.error as { field?: unknown } | null)?.field
-            : null;
+        const answer = failureAnswer(failure);
+        const field = answer?.body?.['field'];
         // Only a dimension key points to a score input; any other field is a generic failure.
-        if (failure instanceof HttpErrorResponse && failure.status === 400 && isDimension(field)) {
+        if (answer?.status === 400 && isDimension(field)) {
           this.errors.set({
             [`score.${field}`]: this.i18n.t('courses.calibration.caseEditor.errors.score'),
           });

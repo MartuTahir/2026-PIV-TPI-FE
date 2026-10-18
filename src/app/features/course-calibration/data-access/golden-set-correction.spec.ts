@@ -118,7 +118,7 @@ describe('GoldenSetCorrectionService', () => {
       .publishCorrections('c1', 'gs1', [CORRECTION])
       .subscribe(value => (published = value));
 
-    expect(goldenSets.nextVersion).toHaveBeenCalledWith('c1', 'gs1');
+    expect(goldenSets.nextVersion).toHaveBeenCalledWith('c1', 'gs1', expect.any(String));
     expect(goldenSets.updateCase).toHaveBeenCalledWith(
       'c1',
       'gs2',
@@ -162,6 +162,30 @@ describe('GoldenSetCorrectionService', () => {
 
     expect((error as HttpErrorResponse).status).toBe(500);
     expect(goldenSets.publish).not.toHaveBeenCalled();
+  });
+
+  it('retries a lost next-version answer with the same key, so no draft is left behind', () => {
+    const service = TestBed.inject(GoldenSetCorrectionService);
+    goldenSets.nextVersion.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
+    service.publishCorrections('c1', 'gs1', [CORRECTION]).subscribe({ error: () => undefined });
+    service.publishCorrections('c1', 'gs1', [CORRECTION]).subscribe();
+
+    const [first, second] = goldenSets.nextVersion.mock.calls.map(call => call[2] as string);
+    expect(first).toEqual(expect.any(String));
+    expect(second).toBe(first);
+    expect(goldenSets.remove).not.toHaveBeenCalled();
+    expect(goldenSets.publish).toHaveBeenCalledWith('c1', 'gs2');
+  });
+
+  it('uses a new key once a next-version was answered', () => {
+    const service = TestBed.inject(GoldenSetCorrectionService);
+    service.publishCorrections('c1', 'gs1', [CORRECTION]).subscribe();
+    service.publishCorrections('c1', 'gs1', [CORRECTION]).subscribe();
+
+    const [first, second] = goldenSets.nextVersion.mock.calls.map(call => call[2] as string);
+    expect(second).not.toBe(first);
   });
 
   it('does not create a version without corrections', () => {

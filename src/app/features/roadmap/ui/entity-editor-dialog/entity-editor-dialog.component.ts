@@ -59,6 +59,10 @@ const ICON_KEYS: readonly IconKey[] = [
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
 
+/** Length a unit or node name must have, as the backend validates it (`GraphValidation`). */
+const NAME_MIN_LENGTH = 3;
+const NAME_MAX_LENGTH = 80;
+
 /** Biomes a section can be set to, in the editor's order (T-41.2). */
 const BIOME_VALUES: readonly Biome[] = [
   'meadow',
@@ -348,6 +352,40 @@ export class EntityEditorDialogComponent {
   }
 
   /**
+   * Whether the form can be saved: it needs a title and, for a challenge node, a challenge of the
+   * Motor. Without one the backend rejects the node (400), so saving is not offered; the pool
+   * callout already says why (no challenges of that type, or the catalog did not load).
+   */
+  readonly canSave = computed(() => {
+    if (!this.title().trim() || this.titleError()) return false;
+    return this.kind() !== 'node' || !this.isChallengeType() || !!this.challengeId();
+  });
+
+  /**
+   * Native `maxlength` of the kit input for unit and node names, so the field never takes more
+   * than the backend accepts; other kinds keep no limit.
+   */
+  readonly nameMaxLength = computed(() =>
+    this.kind() === 'section' || this.kind() === 'node' ? NAME_MAX_LENGTH : undefined,
+  );
+
+  /**
+   * The backend accepts unit and node names of 3 to 80 characters (`GraphValidation`); the field
+   * says so before saving instead of letting the request fail with a 400. The kit input has no
+   * `minlength` (ui-kit#161), so the minimum is checked here and shown through its `error` (the
+   * maximum is already enforced by its `maxlength`). Empty is not flagged: saving is just not
+   * offered yet.
+   */
+  readonly titleError = computed(() => {
+    const kind = this.kind();
+    const length = this.title().trim().length;
+    if ((kind !== 'section' && kind !== 'node') || length === 0) return '';
+    return length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH
+      ? this.i18n.t('entityEditor.titleLength', { min: NAME_MIN_LENGTH, max: NAME_MAX_LENGTH })
+      : '';
+  });
+
+  /**
    * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
    * challenge; going back to the saved type restores the saved one.
    */
@@ -514,6 +552,7 @@ export class EntityEditorDialogComponent {
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
   save(): void {
+    if (!this.canSave()) return;
     this.saveResult.emit({
       title: this.title().trim(),
       description: this.description(),
