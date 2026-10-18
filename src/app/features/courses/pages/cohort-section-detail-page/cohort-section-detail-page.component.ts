@@ -317,7 +317,7 @@ import {
 
     .rich-content :where(h1, h2, h3, h4, h5, h6) {
       margin: 0 0 0.5rem;
-      color: var(--text-primary);
+      color: var(--tpi-text);
       line-height: 1.25;
     }
 
@@ -333,9 +333,9 @@ import {
 
     .rich-content :where(button) {
       padding: 0.45rem 0.75rem;
-      color: var(--text-primary);
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
+      color: var(--tpi-text);
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
       border-radius: 0.375rem;
     }
 
@@ -343,8 +343,8 @@ import {
       max-width: 100%;
       overflow-x: auto;
       padding: 0.75rem;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
+      background: var(--tpi-bg);
+      border: 1px solid var(--tpi-border);
       border-radius: 0.375rem;
     }
 
@@ -356,12 +356,12 @@ import {
     .rich-content :where(th, td) {
       padding: 0.5rem;
       text-align: start;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid var(--tpi-border);
     }
 
     .rich-content :where(th) {
-      color: var(--text-primary);
-      background: var(--bg-surface);
+      color: var(--tpi-text);
+      background: var(--tpi-bg);
     }
 
     .locked-message {

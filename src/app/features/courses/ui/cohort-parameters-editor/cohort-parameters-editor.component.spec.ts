@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortParametersConfiguration } from '../../data-access/cohort-parameters.models';
@@ -65,5 +66,41 @@ describe('CohortParametersEditorComponent', () => {
     expect(drawer).toBeTruthy();
     expect(component.selectedKey()).toBe('PAR-03');
     expect(component.selectedParameter()?.overridden).toBe(true);
+  });
+
+  it('emits saveRequested when saveCurrent is invoked with valid value', () => {
+    const saveSpy = vi.spyOn(component.saveRequested, 'emit');
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    component.saveCurrent();
+
+    expect(saveSpy).toHaveBeenCalledWith({
+      parameters: { 'PAR-03': { optional: 60, mandatory: 100 } },
+    });
+  });
+
+  it('emits restoreRequested when restore button is clicked on overridden parameter', () => {
+    const restoreSpy = vi.spyOn(component.restoreRequested, 'emit');
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    const drawer = fixture.nativeElement as HTMLElement;
+    const restoreBtn = drawer.querySelector<HTMLElement>(
+      'generic-drawer generic-button[variant="secondary"]',
+    )!;
+    restoreBtn.click();
+
+    expect(restoreSpy).toHaveBeenCalledWith('PAR-03');
+  });
+
+  it('prevents editing or selecting when readOnly is true', () => {
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    component.runRowAction('PAR-03', 'edit');
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBeNull();
   });
 });

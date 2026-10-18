@@ -3434,100 +3434,6 @@
       "publishSubtitle": "Sumá una oferta nueva a la vitrina de {{ name }}.",
       "publishFailedTitle": "No pudimos publicar la oferta",
       "readOnlyTitle": "Solo lectura",
-      "parameters": {
-        "title": "Parámetros del curso",
-        "subtitle": "Consultá los valores actuales del curso y sus ajustes personalizados.",
-        "revision": "Revisión {{ revision }}",
-        "loading": "Cargando parámetros...",
-        "errorTitle": "No pudimos cargar los parámetros",
-        "retry": "Reintentar",
-        "listLabel": "Parámetros configurables del curso",
-        "default": "Default global",
-        "overridden": "Personalizado",
-        "edit": "Editar",
-        "editorHint": "El cambio se aplica solo a este curso.",
-        "currentValue": "Valor efectivo actual",
-        "newValue": "Nuevo valor",
-        "booleanLabel": "Valor habilitado",
-        "jsonValue": "Nuevo valor estructurado",
-        "jsonHint": "Usá JSON válido. El backend valida el contenido antes de guardarlo.",
-        "selectHint": "Elegí un parámetro para revisar o modificar su valor.",
-        "save": "Guardar cambio",
-        "saving": "Guardando...",
-        "restore": "Restaurar default",
-        "invalidTitle": "Revisá el valor",
-        "invalidJson": "El valor debe ser un JSON válido.",
-        "errors": {
-          "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
-          "invalid": "El backend rechazó uno de los valores. Revisá el formato e intentá de nuevo.",
-          "forbidden": "No tenés permisos para modificar los parámetros de este curso.",
-          "conflict": "La configuración cambió mientras la editabas. Actualizamos los valores; revisá tus cambios y guardá de nuevo.",
-          "revisionRequired": "La configuración necesita una lectura actualizada. Recargamos los valores; revisá y reintentá.",
-          "unavailable": "Los defaults globales no están disponibles en este momento. Reintentá en unos minutos."
-        },
-        "fields": {
-          "easy": "Fácil",
-          "medium": "Medio",
-          "hard": "Difícil",
-          "low": "Baja",
-          "high": "Alta",
-          "mandatory": "Obligatorio",
-          "optional": "Opcional",
-          "level_1": "Nivel 1",
-          "level_2": "Nivel 2",
-          "level_3": "Nivel 3",
-          "level_4": "Nivel 4",
-          "level_5": "Nivel 5",
-          "initial_lives": "Vidas iniciales",
-          "max_lives": "Vidas máximas"
-        },
-        "items": {
-          "PAR01": {
-            "name": "XP base por dificultad",
-            "description": "Valores globales de experiencia para cada dificultad."
-          },
-          "PAR02": {
-            "name": "XP por complejidad",
-            "description": "Experiencia otorgada según la complejidad de la actividad."
-          },
-          "PAR03": {
-            "name": "Monedas por desafío",
-            "description": "Monedas otorgadas por completar un desafío obligatorio u opcional."
-          },
-          "PAR04": {
-            "name": "Variación por calidad",
-            "description": "Margen de variación aplicado por calidad."
-          },
-          "PAR05": {
-            "name": "Ajuste por IA",
-            "description": "Ajuste aplicado por la evaluación asistida por IA."
-          },
-          "PAR08": {
-            "name": "Valor de experiencia",
-            "description": "Valor de experiencia utilizado por Courses."
-          },
-          "PAR09": {
-            "name": "Curva de niveles",
-            "description": "Experiencia necesaria para cada nivel."
-          },
-          "PAR12": {
-            "name": "Vidas iniciales y máximo",
-            "description": "Cantidad inicial y límite de vidas del alumno."
-          },
-          "PAR13": {
-            "name": "Intentos máximos",
-            "description": "Cantidad máxima de intentos permitidos."
-          },
-          "PAR19": {
-            "name": "Porcentaje de aprobación",
-            "description": "Porcentaje requerido para aprobar."
-          },
-          "PAR20": {
-            "name": "Tiempo de resolución",
-            "description": "Tiempo permitido para resolver una actividad."
-          }
-        }
-      },
       "readOnlyPublish": "Sos profesor de solo lectura de este curso: solo el titular puede publicar ofertas.",
       "cohortFailedTitle": "No pudimos cargar el curso",
 
@@ -11931,91 +11837,6 @@
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
   },
-  "coursesParameters": {
-    "title": "Parámetros del curso",
-    "subtitle": "Valores actuales del curso y ajustes personalizados.",
-    "revision": "Revisión {{ revision }}",
-    "loading": "Cargando parámetros...",
-    "errorTitle": "No pudimos cargar los parámetros",
-    "retry": "Reintentar",
-    "listLabel": "Parámetros configurables",
-    "default": "Default global",
-    "overridden": "Personalizado",
-    "edit": "Editar",
-    "editorHint": "El cambio se aplica solo a este curso.",
-    "currentValue": "Valor efectivo actual",
-    "newValue": "Nuevo valor",
-    "booleanLabel": "Valor habilitado",
-    "jsonValue": "Nuevo valor estructurado",
-    "jsonHint": "Usá JSON válido.",
-    "selectHint": "Elegí un parámetro para editarlo.",
-    "save": "Guardar cambio",
-    "saving": "Guardando...",
-    "restore": "Restaurar default",
-    "invalidTitle": "Revisá el valor",
-    "invalidJson": "El valor debe ser un JSON válido.",
-    "errors": {
-      "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
-      "invalid": "El backend rechazó uno de los valores.",
-      "forbidden": "No tenés permisos para modificar estos parámetros.",
-      "conflict": "La configuración cambió. Revisá los valores y guardá de nuevo.",
-      "revisionRequired": "Recargamos la configuración. Revisá y reintentá.",
-      "unavailable": "Los defaults globales no están disponibles. Reintentá más tarde."
-    },
-    "fields": {
-      "easy": "Fácil",
-      "medium": "Medio",
-      "hard": "Difícil",
-      "low": "Baja",
-      "high": "Alta",
-      "mandatory": "Obligatorio",
-      "optional": "Opcional",
-      "level_1": "Nivel 1",
-      "level_2": "Nivel 2",
-      "level_3": "Nivel 3",
-      "level_4": "Nivel 4",
-      "level_5": "Nivel 5",
-      "initial_lives": "Vidas iniciales",
-      "max_lives": "Vidas máximas"
-    },
-    "items": {
-      "PAR01": {
-        "name": "XP base por dificultad",
-        "description": "Experiencia para cada dificultad."
-      },
-      "PAR02": {
-        "name": "XP por complejidad",
-        "description": "Experiencia según complejidad."
-      },
-      "PAR03": {
-        "name": "Monedas por desafío",
-        "description": "Monedas por completar un desafío."
-      },
-      "PAR04": {
-        "name": "Variación por calidad",
-        "description": "Margen de variación por calidad."
-      },
-      "PAR05": { "name": "Ajuste por IA", "description": "Ajuste de la evaluación asistida." },
-      "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por el curso." },
-      "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
-      "PAR12": {
-        "name": "Vidas iniciales y máximo",
-        "description": "Cantidad inicial y límite de vidas."
-      },
-      "PAR13": {
-        "name": "Intentos máximos",
-        "description": "Cantidad máxima de intentos."
-      },
-      "PAR19": {
-        "name": "Porcentaje de aprobación",
-        "description": "Porcentaje requerido para aprobar."
-      },
-      "PAR20": {
-        "name": "Tiempo de resolución",
-        "description": "Tiempo permitido para resolver."
-      }
-    }
-  },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
     "title": "Depósito — Bloques de Código",
@@ -12211,7 +12032,7 @@
       "noBlanks": "Agregá al menos un hueco al código.",
       "blankOptions": "Cada hueco necesita al menos 2 opciones distintas y una opción correcta.",
       "blankAnswer": "Cada hueco necesita su respuesta correcta.",
-      "bugOverlap": "Hay bugs que comparten líneas. Ajustá sus rangos antes de guardar.",
+      "bugOverlap": "Hay bugs que comparten l?neas. Ajust? sus rangos antes de guardar.",
       "duplicateBlank": "Hay huecos con el mismo identificador. Cada marcador debe tener uno distinto."
     }
   },
@@ -12264,7 +12085,7 @@
       "failedTitle": "No se pudo entregar",
       "failedBody": "Probá de nuevo en unos segundos.",
       "alreadySubmitted": "Este intento ya fue entregado.",
-      "saveFailed": "No se pudo guardar tu última respuesta. Conservamos tus cambios: volvé a entregar para reintentar."
+      "saveFailed": "No se pudo guardar tu ?ltima respuesta. Conservamos tus cambios: volv? a entregar para reintentar."
     },
     "save": {
       "idle": "Tu respuesta se guarda sola mientras trabajás.",

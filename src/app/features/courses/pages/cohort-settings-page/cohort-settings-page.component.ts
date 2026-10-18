@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   linkedSignal,
   signal,
@@ -39,7 +38,6 @@ import {
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
 import {
-  CohortParametersConfiguration,
   CohortParametersPatchRequest,
   CourseParameterKey,
 } from '../../data-access/cohort-parameters.models';
@@ -359,7 +357,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
 
                 <div class="card-footer-action">
                   <generic-button
-                    variant="green"
+                    variant="success"
                     size="sm"
                     [disabled]="activationDisabled()"
                     [attr.aria-label]="'courses.settings.activate' | t"
@@ -695,7 +693,7 @@ export class CohortSettingsPageComponent {
   readonly saveError = signal('');
 
   readonly parametersResource = this.service.getCohortParametersResource(() => this.cohort()?.id);
-  readonly parametersConfiguration = signal<CohortParametersConfiguration | undefined>(undefined);
+  readonly parametersConfiguration = linkedSignal(() => this.parametersResource.value());
   readonly isSavingParameters = signal(false);
   readonly parametersMutationError = signal<string | null>(null);
   readonly parametersError = computed(
@@ -802,15 +800,6 @@ export class CohortSettingsPageComponent {
     }
     return '';
   });
-
-  constructor() {
-    effect(() => {
-      const configuration = this.parametersResource.value();
-      if (configuration) {
-        this.parametersConfiguration.set(configuration);
-      }
-    });
-  }
 
   setActiveTab(tab: string): void {
     if (tab === 'configuration' || tab === 'parameters') {

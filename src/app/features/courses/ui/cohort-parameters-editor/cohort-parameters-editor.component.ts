@@ -44,6 +44,7 @@ import {
   COURSE_PARAMETER_KEYS,
   COURSE_PARAMETER_METADATA,
   CourseParameterKey,
+  isCourseParameterKey,
 } from '../../data-access/cohort-parameters.models';
 
 /** Backoffice-like table and drawer editor for a cohort's effective parameters. */
@@ -115,7 +116,7 @@ import {
             <div class="value-cell">
               <generic-badge
                 [tone]="row.overridden ? 'gold' : 'neutral'"
-                appearance="solid"
+                appearance="soft"
                 size="sm"
               >
                 {{
@@ -172,7 +173,7 @@ import {
                 </h3>
                 <generic-badge
                   [tone]="parameter.overridden ? 'gold' : 'neutral'"
-                  appearance="solid"
+                  appearance="soft"
                   size="sm"
                 >
                   {{
@@ -200,7 +201,7 @@ import {
             </generic-button>
             @if (parameter.overridden) {
               <generic-button
-                variant="danger"
+                variant="secondary"
                 [disabled]="saving() || readOnly()"
                 (click)="restoreRequested.emit(key)"
               >
@@ -219,118 +220,7 @@ import {
       }
     }
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .parameters {
-      display: grid;
-      gap: 1rem;
-    }
-    .section-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-    h2,
-    h3,
-    p {
-      margin: 0;
-    }
-    h2 {
-      color: var(--tpi-text);
-      font-size: var(--fs-xl);
-    }
-    h3 {
-      color: var(--tpi-text);
-      font-size: var(--fs-sm);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .section-header p {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-sm);
-    }
-    .revision,
-    .parameter-key {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-xs);
-      font-family: var(--font-mono);
-    }
-    .parameter-key {
-      white-space: nowrap;
-    }
-    .parameter-title {
-      display: grid;
-      gap: 0.2rem;
-      min-width: 0;
-    }
-    .parameter-title strong {
-      color: var(--tpi-text);
-    }
-    .parameter-description {
-      overflow: hidden;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-xs);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .value-cell {
-      display: grid;
-      gap: var(--space-2);
-      min-width: 0;
-    }
-    .value-section-heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      flex-wrap: wrap;
-    }
-    .loading {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.6rem;
-      color: var(--tpi-text-secondary);
-      padding: 2rem;
-    }
-    .drawer-content {
-      display: grid;
-      gap: 1rem;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 0.25rem;
-    }
-    .value-section {
-      display: grid;
-      gap: 0.5rem;
-    }
-    .current-value-card {
-      padding: 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
-      background: var(--tpi-bg);
-    }
-    .drawer-actions {
-      display: flex;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--tpi-border);
-    }
-    @media (max-width: 40rem) {
-      .section-header {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-      .drawer-actions {
-        flex-direction: column-reverse;
-      }
-    }
-  `,
+  styleUrl: './cohort-parameters-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortParametersEditorComponent {
@@ -416,14 +306,14 @@ export class CohortParametersEditorComponent {
     configuration: CohortParametersConfiguration,
     key: string | number | boolean | null,
   ): unknown {
-    return typeof key === 'string' && this.isCourseParameterKey(key)
+    return typeof key === 'string' && isCourseParameterKey(key)
       ? configuration.parameters[key]?.value
       : undefined;
   }
 
   select(key: string | number | boolean | null): void {
     const parameterKey = String(key);
-    if (!this.isCourseParameterKey(parameterKey) || this.readOnly()) return;
+    if (!isCourseParameterKey(parameterKey) || this.readOnly()) return;
     this.selectedKey.set(parameterKey);
     this.showDraftErrors.set(false);
     this.saveError.set('');
@@ -432,7 +322,7 @@ export class CohortParametersEditorComponent {
   runRowAction(key: string | number | boolean | null, action: string): void {
     if (action === 'edit') {
       const parameterKey = String(key);
-      if (!this.isCourseParameterKey(parameterKey) || this.readOnly()) return;
+      if (!isCourseParameterKey(parameterKey) || this.readOnly()) return;
       this.rowActionOpener =
         this.document.activeElement
           ?.closest('app-row-actions-menu')
@@ -467,9 +357,5 @@ export class CohortParametersEditorComponent {
     if (this.valueDraft.valueError() || this.valueDraft.extrasError()) return;
     this.saveError.set('');
     this.saveRequested.emit({ parameters: { [key]: this.valueDraft.finalValue() } });
-  }
-
-  private isCourseParameterKey(value: string): value is CourseParameterKey {
-    return (this.keys as readonly string[]).includes(value);
   }
 }

@@ -11,7 +11,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
-import { CohortParametersConfiguration } from '../../data-access/cohort-parameters.models';
+import {
+  CohortParametersConfiguration,
+  CohortParametersPatchRequest,
+} from '../../data-access/cohort-parameters.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
@@ -46,17 +49,33 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  readonly parametersResourceReload = vi.fn<() => void>();
+  readonly parametersResourceValue = signal<CohortParametersConfiguration | undefined>(undefined);
+  readonly parametersResourceError = signal<unknown>(null);
+  readonly parametersResourceLoading = signal(false);
   getCohortParametersResource = vi.fn(
     (
       _cohortId: () => string | null | undefined,
     ): HttpResourceRef<CohortParametersConfiguration | undefined> =>
       ({
-        value: signal<CohortParametersConfiguration | undefined>(undefined),
-        isLoading: signal(false),
-        error: signal<unknown>(null),
-        reload: vi.fn<() => void>(),
+        value: this.parametersResourceValue,
+        isLoading: this.parametersResourceLoading,
+        error: this.parametersResourceError,
+        reload: this.parametersResourceReload,
       }) as unknown as HttpResourceRef<CohortParametersConfiguration | undefined>,
   );
+  patchCohortParameters =
+    vi.fn<
+      (
+        id: string,
+        revision: number,
+        payload: CohortParametersPatchRequest,
+      ) => Observable<CohortParametersConfiguration>
+    >();
+  restoreCohortParameter =
+    vi.fn<
+      (id: string, key: string, revision: number) => Observable<CohortParametersConfiguration>
+    >();
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -178,6 +197,73 @@ describe('CohortSettingsPageComponent', () => {
 
     expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
     expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+  });
+
+  it('saves parameters override and reloads the resource', () => {
+    const config: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        'PAR-03': {
+          value: { optional: 80, mandatory: 120 },
+          globalVersion: 1,
+          mode: 'OVERRIDDEN',
+          overridden: true,
+          basedOnGlobalVersion: 1,
+          updatedBy: 'teacher',
+          updatedAt: '2026-10-18T10:00:00Z',
+        },
+      },
+    };
+    service.parametersResourceValue.set({
+      courseCohortId: 'cohort-1',
+      revision: 3,
+      parameters: {},
+    });
+    service.patchCohortParameters.mockReturnValueOnce(of(config));
+
+    component.saveParameters({ parameters: { 'PAR-03': { optional: 80, mandatory: 120 } } });
+
+    expect(service.patchCohortParameters).toHaveBeenCalledWith('cohort-1', 3, {
+      parameters: { 'PAR-03': { optional: 80, mandatory: 120 } },
+    });
+    expect(component.parametersConfiguration()).toEqual(config);
+    expect(service.parametersResourceReload).toHaveBeenCalled();
+  });
+
+  it('restores parameter to default and reloads the resource', () => {
+    const config: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 5,
+      parameters: {},
+    };
+    service.parametersResourceValue.set({
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {},
+    });
+    service.restoreCohortParameter.mockReturnValueOnce(of(config));
+
+    component.restoreParameter('PAR-03');
+
+    expect(service.restoreCohortParameter).toHaveBeenCalledWith('cohort-1', 'PAR-03', 4);
+    expect(component.parametersConfiguration()).toEqual(config);
+    expect(service.parametersResourceReload).toHaveBeenCalled();
+  });
+
+  it('handles conflict (409) when saving parameters by reloading the resource', () => {
+    service.parametersResourceValue.set({
+      courseCohortId: 'cohort-1',
+      revision: 3,
+      parameters: {},
+    });
+    const conflictError = new HttpErrorResponse({ status: 409 });
+    service.patchCohortParameters.mockReturnValueOnce(throwError(() => conflictError));
+
+    component.saveParameters({ parameters: { 'PAR-03': { optional: 80 } } });
+
+    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.conflict'));
+    expect(service.parametersResourceReload).toHaveBeenCalled();
   });
 
   it('saves the changes and reflects them in the cohort context', () => {
