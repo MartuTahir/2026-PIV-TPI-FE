@@ -105,6 +105,13 @@ describe('AutoGradingPageComponent', () => {
     expect(heading?.textContent?.trim()).toBe('Ejecución y límites');
   });
 
+  it('uses a level 2 heading because the authoring page already owns the level 1', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const heading = host.querySelector('generic-title [role="heading"]');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+  });
+
   it('allows leaving the page immediately (canLeave returns true)', () => {
     expect(component.canLeave('/challenges')).toBe(true);
   });
