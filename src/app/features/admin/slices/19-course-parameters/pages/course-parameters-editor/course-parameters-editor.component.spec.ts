@@ -400,6 +400,30 @@ describe('CourseParametersEditorComponent', () => {
       expect(validation.validated).toEqual([]);
     });
 
+    it('does not save a field left as null, which would be stored without a value', async () => {
+      await render();
+      await click('Modificar Vidas iniciales y máximo');
+      await click('JSON');
+
+      typeInto(jsonField(), '{"initial_lives": null, "max_lives": 8}');
+      await click('Guardar cambio');
+
+      expect(text()).toContain('en lugar de null: initial_lives');
+      expect(validation.validated).toEqual([]);
+    });
+
+    it('keeps the fields of a parameter whose fields are fixed', async () => {
+      await render();
+      await click('Modificar Vidas iniciales y máximo');
+      await click('JSON');
+
+      typeInto(jsonField(), '{"initial_lives": 4}');
+      await click('Guardar cambio');
+
+      expect(text()).toContain('mantiene exactamente estos campos: initial_lives, max_lives');
+      expect(validation.validated).toEqual([]);
+    });
+
     it('carries what was edited visually into the JSON', async () => {
       await render();
       await click('Modificar Máximo de reintentos');

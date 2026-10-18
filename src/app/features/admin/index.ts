@@ -5,4 +5,4 @@ export { adminErrorInterceptor } from './slices/08-resilience-error-api/admin-er
 
 // The course parameters editor is embedded by other features (Cursos), which provide the
 // `COURSE_PARAMETERS_API` port with their own implementation.
-export * from './slices/18-course-parameters';
+export * from './slices/19-course-parameters';

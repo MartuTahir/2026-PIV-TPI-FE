@@ -42,4 +42,43 @@ describe('course parameter JSON', () => {
   ])('rejects %s', (_label, text, current) => {
     expect(parseJsonValue(text, current)).toEqual({ ok: false, reason: 'type' });
   });
+
+  it('rejects a field left as null, which would be saved without a value', () => {
+    const current = { initial_lives: 3, max_lives: 3 };
+
+    expect(parseJsonValue('{"initial_lives": null, "max_lives": 3}', current, 'PAR-12')).toEqual({
+      ok: false,
+      reason: 'blank',
+      fields: ['initial_lives'],
+    });
+  });
+
+  it.each([
+    ['a missing field', '{"initial_lives": 3}'],
+    ['an extra field', '{"initial_lives": 3, "max_lives": 3, "bonus": 1}'],
+    ['a renamed field', '{"initial_lives": 3, "lives": 3}'],
+  ])('keeps the fields of a fixed-field parameter: rejects %s', (_label, text) => {
+    expect(parseJsonValue(text, { initial_lives: 3, max_lives: 3 }, 'PAR-12')).toEqual({
+      ok: false,
+      reason: 'fields',
+      fields: ['initial_lives', 'max_lives'],
+    });
+  });
+
+  it('accepts the fixed fields in any order', () => {
+    expect(
+      parseJsonValue(
+        '{"max_lives": 5, "initial_lives": 4}',
+        { initial_lives: 3, max_lives: 3 },
+        'PAR-12',
+      ),
+    ).toEqual({ ok: true, value: { max_lives: 5, initial_lives: 4 } });
+  });
+
+  it.each(['PAR-01', 'PAR-02', 'PAR-09'])('lets %s add and drop options', key => {
+    expect(parseJsonValue('{"easy": 10, "legendary": 99}', { easy: 10, hard: 30 }, key)).toEqual({
+      ok: true,
+      value: { easy: 10, legendary: 99 },
+    });
+  });
 });

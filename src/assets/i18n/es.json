@@ -5075,7 +5075,9 @@
         "hint": "Se guarda tal cual está escrito; la estructura debe coincidir con la del valor vigente.",
         "syntax": "El JSON no es válido: {{ detail }}",
         "type": "El tipo del valor no coincide con el del valor vigente.",
-        "notVisual": "El JSON tiene valores que los controles visuales no pueden mostrar. Seguí en JSON."
+        "notVisual": "El JSON tiene valores que los controles visuales no pueden mostrar. Seguí en JSON.",
+        "blank": "Completá con un valor estos campos en lugar de null: {{ fields }}.",
+        "fields": "Este parámetro mantiene exactamente estos campos: {{ fields }}."
       },
       "validation": {
         "title": "El valor no es válido",

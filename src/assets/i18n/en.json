@@ -5075,7 +5075,9 @@
         "hint": "It is saved exactly as written; its structure must match the current value.",
         "syntax": "The JSON is not valid: {{ detail }}",
         "type": "The type of the value does not match the current value.",
-        "notVisual": "This JSON has values the visual controls cannot draw. Keep editing it as JSON."
+        "notVisual": "This JSON has values the visual controls cannot draw. Keep editing it as JSON.",
+        "blank": "Complete these fields with a value instead of null: {{ fields }}.",
+        "fields": "This parameter keeps exactly these fields: {{ fields }}."
       },
       "validation": {
         "title": "The value is not valid",

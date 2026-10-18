@@ -333,7 +333,7 @@ export class CourseParametersEditorComponent {
     const current = this.editing();
     if (!this.showErrors() || this.editorMode() !== 'json' || !current) return '';
     if (this.notVisual()) return this.i18n.t('admin.courseParameters.json.notVisual');
-    return this.jsonProblem(parseJsonValue(this.jsonText(), current.value));
+    return this.jsonProblem(parseJsonValue(this.jsonText(), current.value, current.key));
   });
 
   protected badgeTone(parameter: CourseParameterView): 'neutral' | 'primary' | 'gold' {
@@ -393,7 +393,7 @@ export class CourseParametersEditorComponent {
       this.editorMode.set('json');
       return;
     }
-    const parsed = parseJsonValue(this.jsonText(), current.value);
+    const parsed = parseJsonValue(this.jsonText(), current.value, current.key);
     if (!parsed.ok) {
       this.showErrors.set(true);
       this.keepMode();
@@ -510,7 +510,7 @@ export class CourseParametersEditorComponent {
   /** The value to validate, or `undefined` when the form still has problems to fix first. */
   private valueToSave(parameter: CourseParameterView): unknown {
     if (this.editorMode() === 'json') {
-      const parsed = parseJsonValue(this.jsonText(), parameter.value);
+      const parsed = parseJsonValue(this.jsonText(), parameter.value, parameter.key);
       return parsed.ok ? parsed.value : undefined;
     }
     const hasProblems =
@@ -560,8 +560,19 @@ export class CourseParametersEditorComponent {
 
   private jsonProblem(result: JsonValueResult): string {
     if (result.ok) return '';
-    return result.reason === 'syntax'
-      ? this.i18n.t('admin.courseParameters.json.syntax', { detail: result.detail })
-      : this.i18n.t('admin.courseParameters.json.type');
+    switch (result.reason) {
+      case 'syntax':
+        return this.i18n.t('admin.courseParameters.json.syntax', { detail: result.detail });
+      case 'blank':
+        return this.i18n.t('admin.courseParameters.json.blank', {
+          fields: result.fields.join(', '),
+        });
+      case 'fields':
+        return this.i18n.t('admin.courseParameters.json.fields', {
+          fields: result.fields.join(', '),
+        });
+      default:
+        return this.i18n.t('admin.courseParameters.json.type');
+    }
   }
 }
