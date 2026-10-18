@@ -165,6 +165,8 @@
   margin-top: auto;
 }
 
+/* Auto margins on both sides center the ranking button between Adventure Mode and Enter. */
+.tile-foot .action-roadmap,
 .tile-foot .action-ranking {
   margin-right: auto;
 }
