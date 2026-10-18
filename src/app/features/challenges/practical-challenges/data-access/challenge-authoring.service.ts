@@ -123,10 +123,17 @@ export class ChallengeAuthoringService {
    * Authoring template files of the selected challenge. Disabled while no
    * challenge id is selected. It does not wait for the challenge detail: both
    * reads run in parallel, and a missing challenge answers 404 on either one.
+   * That 404 is owned by the page (it redirects to the setup screen), so both
+   * reads skip the global error toast.
    */
   readonly templateFiles = this.httpService.resource<WorkspaceFileDto[]>(() => {
     const id = this.challengeId();
-    return id ? templateFilesEndpoint(id) : undefined;
+    return id
+      ? {
+          url: templateFilesEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
   });
 
   /**

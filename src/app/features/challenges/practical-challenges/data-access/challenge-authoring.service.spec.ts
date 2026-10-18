@@ -121,15 +121,41 @@ describe('ChallengeAuthoringService', () => {
     expect(challengeRequest.url).toBe('/practical-challenge/challenges/challenge-1');
     expect(challengeRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     // The template files do not wait for the challenge detail: both reads run in parallel.
-    expect(resourceCallbacks[1]()).toBe(
-      '/practical-challenge/challenges/challenge-1/template/files',
-    );
+    const templateRequest = resourceCallbacks[1]();
+    if (!templateRequest || typeof templateRequest === 'string') {
+      throw new Error('Expected a template files request with an HTTP context');
+    }
+    expect(templateRequest.url).toBe('/practical-challenge/challenges/challenge-1/template/files');
     expect(resourceCallbacks[2]()).toBeUndefined();
 
     challengePresent = true;
     expect(resourceCallbacks[2]()).toBe(
       '/practical-challenge/challenges/challenge-1/content/status',
     );
+  });
+
+  it('skips the global error toast on both reads that drive the setup redirect', () => {
+    const service = TestBed.inject(ChallengeAuthoringService);
+
+    service.select('challenge-1');
+
+    // An unmaterialized challenge answers 404 on both the detail and the template files.
+    // The page owns that 404 (it redirects to the setup screen), so neither read may
+    // fire the global error toast: that would be a second, wrong toast on top of the
+    // editor's own info toast.
+    const challengeRequest = resourceCallbacks[0]();
+    const templateRequest = resourceCallbacks[1]();
+    if (
+      !challengeRequest ||
+      typeof challengeRequest === 'string' ||
+      !templateRequest ||
+      typeof templateRequest === 'string'
+    ) {
+      throw new Error('Expected both resources to send an HTTP request with a context');
+    }
+    expect(challengeRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(templateRequest.url).toBe('/practical-challenge/challenges/challenge-1/template/files');
+    expect(templateRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   describe('provisioning', () => {
