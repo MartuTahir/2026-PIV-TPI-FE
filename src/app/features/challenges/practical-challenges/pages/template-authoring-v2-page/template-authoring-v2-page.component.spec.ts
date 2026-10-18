@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -42,12 +42,19 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
   AutoGradingStore,
 } from '../../auto-grading/data-access/auto-grading.store';
 import { GradingProfile } from '../../auto-grading/data-access/auto-grading.models';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
+
+/** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-test-cards-section', template: '' })
+class TestCardsSectionStubComponent {
+  readonly challengeId = input<string | null>(null);
+}
 
 describe('TemplateAuthoringV2PageComponent', () => {
   const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -278,6 +285,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
           },
         },
       ],
+    });
+    TestBed.overrideComponent(AutoGradingPageComponent, {
+      remove: { imports: [TestCardsSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent] },
     });
   });
 
