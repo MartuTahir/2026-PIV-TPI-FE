@@ -10,11 +10,12 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericInput,
@@ -47,6 +48,7 @@ export function versionTone(state: VersionState): 'success' | 'neutral' | 'secon
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
@@ -54,6 +56,7 @@ export function versionTone(state: VersionState): 'success' | 'neutral' | 'secon
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './rubric-versions-tab.component.html',
