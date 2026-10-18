@@ -108,6 +108,18 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
     expect(boxes[1]?.disabled).toBe(false);
   });
 
+  it('lets the teacher untick a saved prerequisite that no longer comes before the node', () => {
+    const component = open([candidate('a', { misplaced: true }), candidate('b')], {
+      selected: ['a'],
+    });
+    const box = root().querySelector<HTMLInputElement>('generic-checkbox input');
+
+    expect(box?.disabled).toBe(false);
+    expect(text()).toContain('Ya no va antes de este nodo');
+    component.toggle('a', false);
+    expect(component.isSelected('a')).toBe(false);
+  });
+
   it('goes through prerequisites, mode and review when two or more are ticked', () => {
     const component = open();
     const radio = (): Element | null => root().querySelector('generic-radio-group');

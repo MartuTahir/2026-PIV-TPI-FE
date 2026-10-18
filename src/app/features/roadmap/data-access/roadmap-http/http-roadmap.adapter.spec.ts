@@ -311,6 +311,29 @@ describe('HttpRoadmapAdapter', () => {
     expect((failure as RoadmapApiError).status).toBe(503);
   });
 
+  it('carries the backend trace_id of a rejected sync, to correlate it with support', () => {
+    httpService.post = <T>(): Observable<T> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              title: 'Invalid catalog',
+              detail:
+                'Courses devolvió la unidad Unidad II en la posición 1, que está inválida o repetida.',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+              traceId: '9f5c0b7527da15548cc678675730acd1',
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.traceId).toBe('9f5c0b7527da15548cc678675730acd1');
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
+  });
+
   it('saves rules through PATCH /rules with mode and ids', () => {
     adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe(rules => {
       expect(rules).toEqual({ nodeId: 'n-2', mode: 'OR', prerequisiteNodeIds: ['n-1'] });
@@ -798,6 +821,30 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(failure?.status).toBe(403);
     expect(failure?.code).toBe('access-denied');
+  });
+
+  it('reads the service code when the problem+json carries no gateway type', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              type: 'about:blank',
+              title: 'Bad Request',
+              detail: 'Courses devolvió una posición inválida o duplicada (1).',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.updateRules('c-1', 'n-1', 'AND', []).subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
   it('removes connections by replacing the destination rules', () => {
