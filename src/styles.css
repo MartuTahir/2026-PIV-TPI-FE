@@ -210,20 +210,3 @@ generic-tabs .tpi-tabs {
 .tpi-rail-toggle[data-tooltip]::after {
   font-family: var(--font-ui);
 }
-
-/* In arcade mode, ensure more-vertical keeps the sober appearance (three clean vector dots) */
-:root:not([data-appearance='sober']) generic-icon[name='more-vertical'] .icon:not(.line-set) svg {
-  display: none;
-}
-
-:root:not([data-appearance='sober'])
-  generic-icon[name='more-vertical']
-  .icon:not(.line-set)::before {
-  content: '';
-  display: block;
-  width: 100%;
-  height: 100%;
-  background-color: currentcolor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='5' r='1.75'/%3E%3Ccircle cx='12' cy='12' r='1.75'/%3E%3Ccircle cx='12' cy='19' r='1.75'/%3E%3C/svg%3E")
-    center / contain no-repeat;
-}

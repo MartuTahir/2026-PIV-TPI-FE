@@ -360,10 +360,7 @@ describe('RankingPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         IN_COURSE,
-        {
-          provide: RankingDataPort,
-          useValue: { getRanking: (): Observable<StaffRankingView> => ranking },
-        },
+        { provide: RankingDataPort, useValue: { getRanking: () => ranking } },
       ],
     });
     const fixture = TestBed.createComponent(RankingPageComponent);
