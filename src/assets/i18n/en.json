@@ -13703,5 +13703,14 @@
       "serviceUnavailable": "The service is currently unavailable. Please try again later.",
       "generic": "An error occurred while loading student attempts."
     }
+  },
+  "userMiniProfile": {
+    "open": "Show mini profile of {{ name }}",
+    "panel": "Mini profile of {{ name }}",
+    "viewProfile": "View profile",
+    "loading": "Loading the profile",
+    "missing": "This person is no longer available.",
+    "error": "We could not load the profile.",
+    "retry": "Try again"
   }
 }
