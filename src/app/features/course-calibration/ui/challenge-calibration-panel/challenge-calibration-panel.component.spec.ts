@@ -276,6 +276,36 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(retry).toBe(first);
   });
 
+  it('anotherChallengeStartsTheOwnCalibrationOver', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValue(of(run('RUNNING')));
+    panel.useOwn();
+    panel.applyGoldenSet();
+    panel.startRun();
+    expect(panel.step()).toBe('running');
+
+    fixture.componentRef.setInput('challengeId', 'd0000000-0000-4000-8000-000000000002');
+    fixture.detectChanges();
+
+    expect(panel.step()).toBe('idle');
+    expect(panel.run()).toBeNull();
+    expect(panel.overlay()).toBeNull();
+  });
+
+  it('dropsAnAnswerThatArrivesAfterMovingToAnotherChallenge', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    const pending = new Subject<ChallengeOverlay>();
+    api['createDraft'].mockReturnValue(pending);
+    panel.useOwn();
+
+    fixture.componentRef.setInput('challengeId', 'd0000000-0000-4000-8000-000000000002');
+    fixture.detectChanges();
+    pending.next(overlay());
+
+    expect(panel.step()).toBe('idle');
+    expect(panel.overlay()).toBeNull();
+  });
+
   it('aRetryAfterChangingTheGoldenSetStartsANewRunWithANewKey', () => {
     render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
     api['start'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));

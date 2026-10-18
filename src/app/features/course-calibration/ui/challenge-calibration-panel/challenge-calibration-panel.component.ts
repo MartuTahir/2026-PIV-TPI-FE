@@ -7,7 +7,6 @@ import {
   inject,
   input,
   linkedSignal,
-  signal,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -106,15 +105,36 @@ export class ChallengeCalibrationPanelComponent {
   readonly active = this.runs.activeResource(() => this.courseId());
   readonly goldenSetVersions = this.goldenSets.goldenSetsResource(() => this.courseId());
 
-  readonly step = signal<OwnStep>('idle');
-  readonly overlay = signal<ChallengeOverlay | null>(null);
-  readonly selectedGoldenSet = signal('');
-  readonly run = signal<CalibrationRun | null>(null);
-  readonly busy = signal(false);
-  readonly problem = signal<CalibrationErrorCode | 'GENERIC' | null>(null);
-  readonly confirmingInherit = signal(false);
+  /** The challenge this panel works on; every step below starts over when it changes. */
+  private readonly target = computed(() => `${this.courseId()}|${this.challengeId()}`);
+
+  readonly step = linkedSignal<string, OwnStep>({ source: this.target, computation: () => 'idle' });
+  readonly overlay = linkedSignal<string, ChallengeOverlay | null>({
+    source: this.target,
+    computation: () => null,
+  });
+  readonly selectedGoldenSet = linkedSignal<string, string>({
+    source: this.target,
+    computation: () => '',
+  });
+  readonly run = linkedSignal<string, CalibrationRun | null>({
+    source: this.target,
+    computation: () => null,
+  });
+  readonly busy = linkedSignal<string, boolean>({ source: this.target, computation: () => false });
+  readonly problem = linkedSignal<string, CalibrationErrorCode | 'GENERIC' | null>({
+    source: this.target,
+    computation: () => null,
+  });
+  readonly confirmingInherit = linkedSignal<string, boolean>({
+    source: this.target,
+    computation: () => false,
+  });
   /** Last outcome, read by the live region. */
-  readonly announcement = signal('');
+  readonly announcement = linkedSignal<string, string>({
+    source: this.target,
+    computation: () => '',
+  });
   /**
    * A write answered that the course has no active calibration. It clears itself when the
    * course's active calibration changes (another tab activated one).
@@ -361,15 +381,24 @@ export class ChallengeCalibrationPanelComponent {
       });
   }
 
+  /** An answer that arrives after the panel moved to another challenge is dropped. */
   private perform<T>(request: Observable<T>, done: (value: T) => void): void {
+    const target = this.target();
     this.busy.set(true);
     this.problem.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => {
+        if (this.target() !== target) {
+          return;
+        }
         this.busy.set(false);
         done(value);
       },
-      error: (failure: unknown) => this.fail(failure),
+      error: (failure: unknown) => {
+        if (this.target() === target) {
+          this.fail(failure);
+        }
+      },
     });
   }
 

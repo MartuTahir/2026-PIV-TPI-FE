@@ -97,7 +97,12 @@ export class IdempotencyKeys {
    */
   send<T>(intent: string, request: (key: string) => Observable<T>): Observable<T> {
     return request(this.for(intent)).pipe(
-      tap({ next: () => this.settle(), error: (failure: unknown) => this.settle(failure) }),
+      // `complete` also ends the intent: a request that completes without a value succeeded.
+      tap({
+        next: () => this.settle(),
+        error: (failure: unknown) => this.settle(failure),
+        complete: () => this.settle(),
+      }),
     );
   }
 }

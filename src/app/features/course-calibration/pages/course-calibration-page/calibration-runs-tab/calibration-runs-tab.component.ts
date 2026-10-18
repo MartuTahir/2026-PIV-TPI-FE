@@ -163,7 +163,7 @@ export class CalibrationRunsTabComponent {
     this.activeMissing() ? null : (this.active.value()?.calibration_run_id ?? null),
   );
 
-  /** Oldest version first, whatever order the list came in, so `.at(-1)` is the newest. */
+  /** Oldest first, whatever order the list came in, so `.at(-1)` is the newest. */
   readonly publishedRubrics = computed(() =>
     (this.rubrics.value()?.items ?? [])
       .filter(rubric => rubric.state === 'PUBLISHED')
@@ -172,8 +172,10 @@ export class CalibrationRunsTabComponent {
   readonly publishedGoldenSets = computed(() =>
     (this.goldenSets.value()?.items ?? [])
       .filter(set => set.state === 'PUBLISHED' && (set.cases?.length ?? 0) >= MIN_CASES)
+      // Versions are numbered per family (a copied base starts again at 1): the creation date
+      // decides first, the version only between sets created at the same time.
       .sort(
-        (a, b) => a.version - b.version || (a.created_at ?? '').localeCompare(b.created_at ?? ''),
+        (a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.version - b.version,
       ),
   );
   readonly rubricReady = computed(() => this.publishedRubrics().length > 0);
@@ -209,9 +211,14 @@ export class CalibrationRunsTabComponent {
    * The last groups that loaded: a failed check keeps them on screen, so a running group is still
    * followed and the next poll can recover instead of stopping for good.
    */
-  private readonly knownGroups = linkedSignal<StabilityGroup[] | undefined, StabilityGroup[]>({
-    source: () => this.groups.value()?.items,
-    computation: (items, previous) => items ?? previous?.value ?? [],
+  private readonly knownGroups = linkedSignal<
+    { courseId: string; items: StabilityGroup[] | undefined },
+    StabilityGroup[]
+  >({
+    source: () => ({ courseId: this.courseId(), items: this.groups.value()?.items }),
+    // Only the same course keeps its groups: another course starts empty until it loads.
+    computation: ({ courseId, items }, previous) =>
+      items ?? (previous?.source.courseId === courseId ? previous.value : []),
   });
 
   /** Newest group first. */

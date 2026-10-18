@@ -36,11 +36,17 @@ const rubric = (id: string, state: RubricVersion['state'], version = 1): RubricV
   state,
   revision: 1,
 });
-const goldenSet = (id: string, cases: number, version = 1): GoldenSetVersion => ({
+const goldenSet = (
+  id: string,
+  cases: number,
+  version = 1,
+  createdAt?: string,
+): GoldenSetVersion => ({
   id,
   family_id: 'g1',
   name: 'Banco',
   version,
+  created_at: createdAt,
   state: 'PUBLISHED',
   cases: Array.from({ length: cases }, (_, i) => ({ id: `case-${i}`, order: i })),
 });
@@ -256,6 +262,29 @@ describe('CalibrationRunsTabComponent', () => {
 
     expect(component.rubricId()).toBe('r-v3');
     expect(component.goldenSetId()).toBe('g-v2');
+  });
+
+  it('picksTheGoldenSetCreatedLastEvenWithALowerVersion', () => {
+    render({
+      goldenSets: [
+        goldenSet('own-v3', 3, 3, '2026-09-01T10:00:00Z'),
+        goldenSet('base-copy-v1', 3, 1, '2026-10-17T10:00:00Z'),
+      ],
+    });
+
+    expect(component.goldenSetId()).toBe('base-copy-v1');
+  });
+
+  it('anotherCourseDoesNotKeepThePreviousCoursesGroups', () => {
+    render({ groups: [group('g1', 'RUNNING')] });
+    expect(component.sortedGroups()).toHaveLength(1);
+
+    fixture.componentRef.setInput('courseId', 'c2');
+    groups.value.set(undefined);
+    TestBed.tick();
+
+    expect(component.sortedGroups()).toEqual([]);
+    expect(component.anyRunning()).toBe(false);
   });
 
   it('pollsFastForAMinuteThenSlower', () => {

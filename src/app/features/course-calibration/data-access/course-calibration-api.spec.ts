@@ -1,6 +1,7 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
@@ -18,6 +19,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   CourseRubricsService,
+  IdempotencyKeys,
 } from './course-calibration-api';
 
 const COURSE = 'c1';
@@ -28,6 +30,35 @@ const CASE: GoldenSetCaseInput = {
   reference_scores: { AUTONOMY: 80, CLARITY: 70, PROGRESSION: 75, COMPLIANCE: 90, EFFICIENCY: 60 },
   score_justifications: { AUTONOMY: 'resolvió solo' },
 };
+
+describe('IdempotencyKeys.send', () => {
+  const sent = (keys: IdempotencyKeys, result: Observable<unknown>): string => {
+    let used = '';
+    keys
+      .send('publish|gs1', key => {
+        used = key;
+        return result;
+      })
+      .subscribe({ error: () => undefined });
+    return used;
+  };
+
+  it('keeps the key after a lost answer and drops it after a success', () => {
+    const keys = new IdempotencyKeys();
+    const first = sent(
+      keys,
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    expect(sent(keys, of(undefined))).toBe(first);
+    expect(sent(keys, of(undefined))).not.toBe(first);
+  });
+
+  it('a request that completes without a value also ends the intent', () => {
+    const keys = new IdempotencyKeys();
+    const first = sent(keys, EMPTY);
+    expect(sent(keys, EMPTY)).not.toBe(first);
+  });
+});
 
 describe('course calibration rules', () => {
   it('PAR-14 needs a final MAE up to 5 and no individual error above 10', () => {
