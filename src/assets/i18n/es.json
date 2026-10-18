@@ -4815,11 +4815,7 @@
       "timeZoneOption": "GMT{{ offset }} · {{ name }}",
       "numberLocales": {
         "esAR": "Español (Argentina)",
-        "esES": "Español (España)",
-        "esMX": "Español (México)",
-        "enUS": "Inglés (Estados Unidos)",
-        "enGB": "Inglés (Reino Unido)",
-        "ptBR": "Portugués (Brasil)"
+        "enUS": "Inglés (Estados Unidos)"
       },
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {

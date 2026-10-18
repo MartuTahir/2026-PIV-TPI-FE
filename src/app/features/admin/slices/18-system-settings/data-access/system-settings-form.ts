@@ -2,6 +2,7 @@ import { formatDate } from '@angular/common';
 
 import {
   ReportLimits,
+  SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
   SystemSettingKey,
   SystemSettingValueMap,
@@ -46,15 +47,11 @@ export const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = {
   UTC: 'utc',
 };
 
-/** Number locales offered, all supported by the backend JVM. */
-export const NUMBER_LOCALES: readonly string[] = [
-  'es-AR',
-  'es-ES',
-  'es-MX',
-  'en-US',
-  'en-GB',
-  'pt-BR',
-];
+/**
+ * Number locales offered: only the ones the front can format (`SUPPORTED_NUMBER_LOCALES`). The
+ * backend accepts more, but the front would ignore a locale it has no data for.
+ */
+export const NUMBER_LOCALES: readonly string[] = SUPPORTED_NUMBER_LOCALES;
 
 /**
  * Translation key suffix of each offered number locale, under `admin.settings.numberLocales`:
@@ -62,11 +59,7 @@ export const NUMBER_LOCALES: readonly string[] = [
  */
 export const NUMBER_LOCALE_NAME_KEYS: Readonly<Record<string, string>> = {
   'es-AR': 'esAR',
-  'es-ES': 'esES',
-  'es-MX': 'esMX',
   'en-US': 'enUS',
-  'en-GB': 'enGB',
-  'pt-BR': 'ptBR',
 };
 
 /** Date patterns offered, so the admin picks how a date looks instead of typing a pattern. */
