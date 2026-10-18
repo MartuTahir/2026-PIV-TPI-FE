@@ -8278,6 +8278,85 @@
       "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
       "back": "Volver a la configuración",
       "loading": "Cargando el curso…"
+    },
+    "grades": {
+      "heading": "Calificaciones",
+      "intro": "Notas que calcula el Motor de Desafíos para cada alumno del curso. Acá solo se consultan: no se cargan ni se corrigen.",
+      "policy": "Nota final: {{ rule }}. Umbral de aprobación: {{ threshold }}.",
+      "calculatedAt": "Actualizado el {{ date }}.",
+      "rule": {
+        "AVERAGE_MANDATORY": "promedio de los desafíos obligatorios",
+        "AVERAGE_ALL": "promedio de todos los desafíos"
+      },
+      "toolbar": {
+        "label": "Filtros de calificaciones",
+        "searchLabel": "Buscar alumno",
+        "searchPlaceholder": "Nombre o legajo",
+        "clearSearch": "Borrar búsqueda",
+        "group": "Grupo",
+        "allGroups": "Todos los grupos",
+        "status": "Estado",
+        "allStatuses": "Todos los estados",
+        "onlyPending": "Solo con correcciones pendientes",
+        "viewGroup": "Vista de calificaciones",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver como tarjetas",
+        "list": "Lista",
+        "listTitle": "Ver como lista"
+      },
+      "table": {
+        "caption": "Calificaciones de los alumnos por desafío",
+        "student": "Alumno",
+        "studentNumber": "Legajo {{ number }}",
+        "noStudentNumber": "Sin legajo",
+        "final": "Nota final",
+        "status": "Estado",
+        "mandatory": "obligatorio",
+        "cellLabel": "{{ challenge }}: {{ state }}",
+        "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
+        "noScore": "Sin nota"
+      },
+      "cell": {
+        "notStarted": "Sin empezar",
+        "inProgress": "En curso",
+        "pendingCorrection": "Pendiente de corrección",
+        "passed": "Aprobado",
+        "failed": "Desaprobado"
+      },
+      "cellShort": {
+        "notStarted": "—",
+        "inProgress": "En curso",
+        "pendingCorrection": "Pendiente"
+      },
+      "status": {
+        "APPROVED": "Aprobado",
+        "FAILED": "Desaprobado",
+        "IN_PROGRESS": "En curso",
+        "NOT_STARTED": "Sin empezar"
+      },
+      "card": {
+        "passed": "{{ passed }} de {{ total }} desafíos aprobados",
+        "pending": "{{ count }} pendientes de corrección",
+        "noPending": "Sin correcciones pendientes"
+      },
+      "states": {
+        "loading": "Cargando calificaciones…",
+        "loaded": "Se muestran {{ count }} alumnos.",
+        "errorTitle": "No pudimos cargar las calificaciones",
+        "errorDescription": "Puede ser un problema de conexión o de alguno de los servicios. Probá de nuevo en unos segundos.",
+        "retry": "Reintentar",
+        "noChallengesTitle": "Todavía no hay desafíos para calificar",
+        "noChallengesDescription": "Cuando el curso tenga desafíos publicados en el roadmap, sus notas van a aparecer acá.",
+        "noStudentsTitle": "Todavía no hay alumnos en el curso",
+        "noStudentsDescription": "Las notas aparecen cuando hay alumnos con la inscripción validada.",
+        "filteredTitle": "Ningún alumno coincide con los filtros",
+        "filteredDescription": "Probá con otra búsqueda o limpiá los filtros.",
+        "clearFilters": "Limpiar filtros"
+      },
+      "pagination": {
+        "noun": "alumnos",
+        "nav": "Paginación de calificaciones"
+      }
     }
   },
   "attemptLaunch": {

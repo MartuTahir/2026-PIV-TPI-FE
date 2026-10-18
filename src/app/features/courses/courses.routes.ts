@@ -157,8 +157,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'grades',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/cohort-grades-page/cohort-grades-page.component').then(
+            m => m.CohortGradesPageComponent,
           ),
         data: {
           title: 'courses.routes.grades.title',

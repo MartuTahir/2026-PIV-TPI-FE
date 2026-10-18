@@ -1,0 +1,49 @@
+<div class="table-scroll">
+  <generic-table
+    [columns]="tableColumns()"
+    [rows]="tableRows()"
+    [caption]="'courses.grades.table.caption' | t"
+    [searchable]="false"
+    [pageSize]="singlePage"
+    rowKey="id"
+  >
+    <ng-template genericTableCell="student" let-row>
+      <span class="student">
+        <span class="student-name">{{ row['student'] }}</span>
+        <span class="student-number">
+          @if (row['studentNumber']) {
+            {{ 'courses.grades.table.studentNumber' | t: { number: row['studentNumber'] } }}
+          } @else {
+            {{ 'courses.grades.table.noStudentNumber' | t }}
+          }
+        </span>
+      </span>
+    </ng-template>
+
+    @for (column of columns(); track column.challengeId; let index = $index) {
+      <ng-template [genericTableCell]="cellKey(index)" let-row>
+        <span class="cell" aria-hidden="true">
+          <generic-badge [tone]="cellTone(row, index)" size="sm">
+            @if (cellIcon(row, index); as icon) {
+              <generic-icon [name]="icon" [size]="14" />
+            }
+            {{ cellText(row, index) }}
+          </generic-badge>
+        </span>
+        <span class="visually-hidden">{{ cellLabel(row, index) }}</span>
+      </ng-template>
+    }
+
+    <ng-template genericTableCell="final" let-row>
+      <span class="final">
+        {{ row['finalLabel'] ?? ('courses.grades.table.noScore' | t) }}
+      </span>
+    </ng-template>
+
+    <ng-template genericTableCell="status" let-row>
+      <generic-badge [tone]="statusTone(row)" size="sm">
+        {{ 'courses.grades.status.' + row['status'] | t }}
+      </generic-badge>
+    </ng-template>
+  </generic-table>
+</div>

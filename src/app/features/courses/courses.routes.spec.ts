@@ -16,7 +16,7 @@ import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
-import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
+import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 
@@ -157,17 +157,13 @@ describe('COURSES_ROUTES', () => {
     );
   });
 
-  it('lazy loads the submodule page for the generic cohort sections', async () => {
+  it('lazy loads the gradebook for the grades section', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const byPath = new Map(children.map(child => [child.path, child]));
-
-    for (const section of ['grades']) {
-      const loadComponent = byPath.get(section)?.loadComponent;
-      if (!loadComponent) {
-        throw new Error(`${section} is not lazy loaded`);
-      }
-      expect((await loadComponent()) as Type<unknown>).toBe(CohortSubmodulePageComponent);
+    const grades = children.find(child => child.path === 'grades');
+    if (!grades?.loadComponent) {
+      throw new Error('grades is not lazy loaded');
     }
+    expect((await grades.loadComponent()) as Type<unknown>).toBe(CohortGradesPageComponent);
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {

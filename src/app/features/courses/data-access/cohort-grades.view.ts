@@ -152,22 +152,38 @@ export function gradebookRows(
       finalScore: row?.finalScore ?? null,
       status: row?.status ?? 'NOT_STARTED',
       cells,
+      passedChallenges: cells.filter(cell => cell.state === 'passed').length,
       pendingCorrections: cells.filter(cell => cell.state === 'pendingCorrection').length,
     };
   });
 }
+
+/** Lower-cased text without accents, so "Pérez" matches "perez". */
+const searchable = (value: string): string =>
+  value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Narrows the visible rows; filters never change a grade. */
 export function filterGradebookRows(
   rows: GradebookRow[],
   filters: GradebookFilters,
 ): GradebookRow[] {
+  const query = searchable(filters.search.trim());
   return rows.filter(
     row =>
+      (!query ||
+        searchable(row.student.fullName).includes(query) ||
+        searchable(row.student.studentNumber ?? '').includes(query)) &&
       (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
       (!filters.status || row.status === filters.status) &&
       (!filters.onlyPendingCorrection || row.pendingCorrections > 0),
   );
+}
+
+/** Score as shown to people: Motor's 0-100 scale, at most one decimal, in the active locale. */
+export function formatGradeScore(score: number | null, locale: string): string | null {
+  return score === null
+    ? null
+    : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(score);
 }
 
 /** Challenge ids and the mandatory subset Motor needs to grade exactly the cohort's columns. */

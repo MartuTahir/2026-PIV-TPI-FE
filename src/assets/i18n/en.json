@@ -8278,6 +8278,85 @@
       "intro": "API keys of this course and which model each AI function uses in it.",
       "back": "Back to settings",
       "loading": "Loading the course…"
+    },
+    "grades": {
+      "heading": "Grades",
+      "intro": "Grades computed by the Challenge Engine for every student in the course. They can only be viewed here, not entered or corrected.",
+      "policy": "Final grade: {{ rule }}. Passing threshold: {{ threshold }}.",
+      "calculatedAt": "Updated on {{ date }}.",
+      "rule": {
+        "AVERAGE_MANDATORY": "average of the mandatory challenges",
+        "AVERAGE_ALL": "average of every challenge"
+      },
+      "toolbar": {
+        "label": "Grade filters",
+        "searchLabel": "Search student",
+        "searchPlaceholder": "Name or file number",
+        "clearSearch": "Clear search",
+        "group": "Group",
+        "allGroups": "All groups",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "onlyPending": "Only with pending corrections",
+        "viewGroup": "Grades view",
+        "cards": "Cards",
+        "cardsTitle": "Show as cards",
+        "list": "List",
+        "listTitle": "Show as list"
+      },
+      "table": {
+        "caption": "Student grades per challenge",
+        "student": "Student",
+        "studentNumber": "File number {{ number }}",
+        "noStudentNumber": "No file number",
+        "final": "Final grade",
+        "status": "Status",
+        "mandatory": "mandatory",
+        "cellLabel": "{{ challenge }}: {{ state }}",
+        "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
+        "noScore": "No grade"
+      },
+      "cell": {
+        "notStarted": "Not started",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending correction",
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "cellShort": {
+        "notStarted": "—",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending"
+      },
+      "status": {
+        "APPROVED": "Passed",
+        "FAILED": "Failed",
+        "IN_PROGRESS": "In progress",
+        "NOT_STARTED": "Not started"
+      },
+      "card": {
+        "passed": "{{ passed }} of {{ total }} challenges passed",
+        "pending": "{{ count }} pending corrections",
+        "noPending": "No pending corrections"
+      },
+      "states": {
+        "loading": "Loading grades…",
+        "loaded": "Showing {{ count }} students.",
+        "errorTitle": "We could not load the grades",
+        "errorDescription": "It may be a connection problem or one of the services. Try again in a few seconds.",
+        "retry": "Retry",
+        "noChallengesTitle": "There are no challenges to grade yet",
+        "noChallengesDescription": "Once the course has challenges published on its roadmap, their grades will show up here.",
+        "noStudentsTitle": "There are no students in the course yet",
+        "noStudentsDescription": "Grades show up once students have a validated enrollment.",
+        "filteredTitle": "No student matches the filters",
+        "filteredDescription": "Try another search or clear the filters.",
+        "clearFilters": "Clear filters"
+      },
+      "pagination": {
+        "noun": "students",
+        "nav": "Grades pagination"
+      }
     }
   },
   "attemptLaunch": {

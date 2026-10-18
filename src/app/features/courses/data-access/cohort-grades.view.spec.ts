@@ -6,9 +6,11 @@ import {
   CourseGradeMatrixCell,
   GradebookColumn,
   GradebookStudent,
+  NO_GRADEBOOK_FILTERS,
 } from './cohort-grades.models';
 import {
   filterGradebookRows,
+  formatGradeScore,
   gradeCellState,
   gradebookColumns,
   gradebookRows,
@@ -232,6 +234,7 @@ describe('gradebookRows', () => {
     expect(rows[0]).toMatchObject({
       finalScore: 75.5,
       status: 'IN_PROGRESS',
+      passedChallenges: 1,
       pendingCorrections: 1,
     });
     expect(rows[0].cells).toEqual([
@@ -264,7 +267,22 @@ describe('filterGradebookRows', () => {
     }),
   );
   const ids = (filtered: typeof rows): string[] => filtered.map(row => row.student.userId);
-  const none = { groupId: null, status: null, onlyPendingCorrection: false };
+  const none = NO_GRADEBOOK_FILTERS;
+
+  it('matches the search against name and file number, ignoring case and accents', () => {
+    const named = gradebookRows(
+      [
+        { userId: 'u1', fullName: 'Pérez, Ana', studentNumber: '41200', groupIds: [] },
+        { userId: 'u2', fullName: 'Gómez, Luis', studentNumber: null, groupIds: [] },
+      ],
+      [],
+      null,
+    );
+
+    expect(ids(filterGradebookRows(named, { ...none, search: '  PEREZ ' }))).toEqual(['u1']);
+    expect(ids(filterGradebookRows(named, { ...none, search: '412' }))).toEqual(['u1']);
+    expect(ids(filterGradebookRows(named, { ...none, search: 'gomez' }))).toEqual(['u2']);
+  });
 
   it('narrows by group, course status and pending corrections', () => {
     expect(ids(filterGradebookRows(rows, none))).toEqual(['u1', 'u2']);
@@ -273,6 +291,14 @@ describe('filterGradebookRows', () => {
     expect(ids(filterGradebookRows(rows, { ...none, onlyPendingCorrection: true }))).toEqual([
       'u1',
     ]);
+  });
+});
+
+describe('formatGradeScore', () => {
+  it('keeps at most one decimal in the active locale and leaves a missing score empty', () => {
+    expect(formatGradeScore(75.55, 'es-AR')).toBe('75,6');
+    expect(formatGradeScore(80, 'en')).toBe('80');
+    expect(formatGradeScore(null, 'es-AR')).toBeNull();
   });
 });
 

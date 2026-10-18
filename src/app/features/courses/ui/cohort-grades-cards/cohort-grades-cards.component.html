@@ -1,0 +1,49 @@
+<ul class="cards">
+  @for (card of cards(); track card.row.student.userId) {
+    <li>
+      <generic-card padding="md">
+        <article class="card">
+          <header class="card-header">
+            <h3 class="name">{{ card.row.student.fullName }}</h3>
+            <p class="student-number">
+              @if (card.row.student.studentNumber; as number) {
+                {{ 'courses.grades.table.studentNumber' | t: { number } }}
+              } @else {
+                {{ 'courses.grades.table.noStudentNumber' | t }}
+              }
+            </p>
+          </header>
+
+          <dl class="facts">
+            <div class="fact">
+              <dt>{{ 'courses.grades.table.final' | t }}</dt>
+              <dd class="final">{{ card.finalLabel ?? ('courses.grades.table.noScore' | t) }}</dd>
+            </div>
+            <div class="fact">
+              <dt>{{ 'courses.grades.table.status' | t }}</dt>
+              <dd>
+                <generic-badge [tone]="card.tone" size="sm">
+                  {{ 'courses.grades.status.' + card.row.status | t }}
+                </generic-badge>
+              </dd>
+            </div>
+          </dl>
+
+          <p class="progress">
+            {{
+              'courses.grades.card.passed'
+                | t: { passed: card.row.passedChallenges, total: challengeCount() }
+            }}
+          </p>
+          <p class="pending">
+            @if (card.row.pendingCorrections > 0) {
+              {{ 'courses.grades.card.pending' | t: { count: card.row.pendingCorrections } }}
+            } @else {
+              {{ 'courses.grades.card.noPending' | t }}
+            }
+          </p>
+        </article>
+      </generic-card>
+    </li>
+  }
+</ul>

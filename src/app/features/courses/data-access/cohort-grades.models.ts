@@ -182,15 +182,26 @@ export interface GradebookRow {
   finalScore: number | null;
   status: CourseGradeStatus;
   cells: GradebookCell[];
+  passedChallenges: number;
   pendingCorrections: number;
 }
 
 /** Gradebook filters; every one narrows the visible rows only. */
 export interface GradebookFilters {
+  /** Free text matched against the student name and file number. */
+  search: string;
   groupId: string | null;
   status: CourseGradeStatus | null;
   onlyPendingCorrection: boolean;
 }
+
+/** Filters that show every student. */
+export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
+  search: '',
+  groupId: null,
+  status: null,
+  onlyPendingCorrection: false,
+};
 
 /** Inputs of the gradebook load. */
 export interface GradebookContext {
