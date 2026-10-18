@@ -67,6 +67,19 @@ export class TermsAcceptanceComponent {
   });
 
   constructor() {
-    effect(() => this.versionResolved.emit(this.termsResource.value()?.versionCode ?? null));
+    // Once a version has resolved, a later isLoading() (the shared resource refetches on
+    // every i18n.lang() change) is skipped instead of re-emitting null through the gap.
+    // Emitting that transient `null` would overwrite a host's already-resolved versionCode -
+    // e.g. the registration forms cache it to submit with, and a mid-session language switch
+    // would otherwise block submit on "couldn't load the terms" despite the checkbox already
+    // being checked against a version that loaded fine moments earlier. Before the first
+    // resolution there is nothing to preserve, so that initial loading state still emits null.
+    let hasResolved = false;
+    effect(() => {
+      if (this.termsResource.isLoading() && hasResolved) return;
+      const versionCode = this.termsResource.value()?.versionCode ?? null;
+      if (versionCode) hasResolved = true;
+      this.versionResolved.emit(versionCode);
+    });
   }
 }

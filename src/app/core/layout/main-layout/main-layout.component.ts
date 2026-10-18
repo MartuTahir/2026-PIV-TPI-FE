@@ -68,6 +68,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           [doc]="termsNoticeDoc()"
           [dismissing]="termsNoticeDismissing()"
           [accepting]="termsNoticeAccepting()"
+          [error]="termsNoticeError()"
           (dismiss)="dismissTermsNotice()"
           (acceptNow)="acceptTermsNoticeNow()"
         />
@@ -276,6 +277,7 @@ export class MainLayoutComponent {
   );
   protected readonly termsNoticeDismissing = signal(false);
   protected readonly termsNoticeAccepting = signal(false);
+  protected readonly termsNoticeError = signal(false);
 
   protected startPanelResize(event: PointerEvent): void {
     if (event.button !== 0) return;
@@ -382,12 +384,16 @@ export class MainLayoutComponent {
   protected dismissTermsNotice(): void {
     if (this.termsNoticeDismissing()) return;
     this.termsNoticeDismissing.set(true);
+    this.termsNoticeError.set(false);
     this.termsService.dismissTermsNotice().subscribe({
       next: () => {
         this.termsNoticeDismissing.set(false);
         this.tokenStore.patchClaims({ newerTermsAvailable: false });
       },
-      error: () => this.termsNoticeDismissing.set(false),
+      error: () => {
+        this.termsNoticeDismissing.set(false);
+        this.termsNoticeError.set(true);
+      },
     });
   }
 
@@ -396,6 +402,7 @@ export class MainLayoutComponent {
     const versionCode = this.termsNoticeDoc()?.versionCode;
     if (!versionCode || this.termsNoticeAccepting()) return;
     this.termsNoticeAccepting.set(true);
+    this.termsNoticeError.set(false);
     this.termsService.acceptTerms(versionCode).subscribe({
       next: () => {
         this.termsNoticeAccepting.set(false);
@@ -404,7 +411,10 @@ export class MainLayoutComponent {
           termsReacceptanceRequired: false,
         });
       },
-      error: () => this.termsNoticeAccepting.set(false),
+      error: () => {
+        this.termsNoticeAccepting.set(false);
+        this.termsNoticeError.set(true);
+      },
     });
   }
 }

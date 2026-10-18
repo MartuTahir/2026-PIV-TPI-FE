@@ -29,6 +29,8 @@ export class TermsNoticeBannerComponent {
   readonly doc = input<TermsOfServiceDocument | undefined>(undefined);
   readonly dismissing = input(false);
   readonly accepting = input(false);
+  /** Set by the host when the last dismiss/accept request failed; cleared on the next try. */
+  readonly error = input(false);
 
   /** "Entendido": marks the notice seen without formally accepting it (scenarios 4a/5a). */
   readonly dismiss = output<void>();

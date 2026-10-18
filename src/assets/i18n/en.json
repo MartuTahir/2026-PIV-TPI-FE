@@ -20,7 +20,8 @@
     "simple": "We published a new version. Accepting it isn't mandatory yet.",
     "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
     "acceptNow": "Accept now",
-    "dismiss": "Got it"
+    "dismiss": "Got it",
+    "actionFailed": "We couldn't process that action. Please try again."
   },
   "myTermsHistory": {
     "loading": "Loading your history…",

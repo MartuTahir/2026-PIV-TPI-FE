@@ -441,7 +441,7 @@ export class LegalTermsPageComponent {
     const version = this.readingVersion();
     if (!version) return '';
     const section = version.sections[this.readingRole()];
-    return section[this.readingLocale()] ?? section[this.fallbackLocale()] ?? '';
+    return section?.[this.readingLocale()] ?? section?.[this.fallbackLocale()] ?? '';
   }
 
   protected summaryValue(): string {
@@ -605,6 +605,11 @@ export class LegalTermsPageComponent {
     }
 
     // Needs explicit accept by effectiveFrom, or auto-accepted for everyone with just a notice.
+    // enforcementDate is intentionally always effectiveFrom or null for now - there is no
+    // separate grace period, so an ACTIVE version requiring approval blocks immediately and
+    // the banner's "accept now" branch only ever fires for a still-SCHEDULED version. A
+    // configurable delay (e.g. "block N days after effectiveFrom") would need its own admin
+    // field and backend support; out of scope here.
     const enforcementDate = this.requiresApproval() ? effectiveFrom : null;
     this.scheduleError.set(null);
     this.scheduling.set(true);

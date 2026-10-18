@@ -5,13 +5,16 @@
         <p>
           {{
             'termsNotice.withDeadline'
-              | t: { date: (current.enforcementDate | date: 'dd/MM/yyyy') ?? '' }
+              | t: { date: (current.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '' }
           }}
         </p>
       } @else {
         <p>{{ 'termsNotice.simple' | t }}</p>
       }
       <p class="summary">{{ current.changeSummary }}</p>
+      @if (error()) {
+        <p class="error">{{ 'termsNotice.actionFailed' | t }}</p>
+      }
       <div class="actions">
         @if (current.enforcementDate) {
           <generic-button

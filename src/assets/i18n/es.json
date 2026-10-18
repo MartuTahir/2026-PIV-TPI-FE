@@ -20,7 +20,8 @@
     "simple": "Publicamos una nueva versión. Todavía no es obligatorio aceptarla.",
     "withDeadline": "A partir del {{ date }} vas a tener que aceptar los nuevos términos.",
     "acceptNow": "Aceptar ya mismo",
-    "dismiss": "Entendido"
+    "dismiss": "Entendido",
+    "actionFailed": "No pudimos procesar la acción. Probá de nuevo."
   },
   "myTermsHistory": {
     "loading": "Cargando tu historial…",

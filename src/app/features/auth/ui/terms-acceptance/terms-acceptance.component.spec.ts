@@ -101,6 +101,20 @@ describe('TermsAcceptanceComponent', () => {
     expect(resolved).toBeNull();
   });
 
+  it('keeps the last resolved versionCode while a later reload (e.g. a language switch) is in flight', async () => {
+    const state: { value?: TermsOfServiceDocument; isLoading?: boolean } = { value: DOC };
+    const fixture = await createFixture(fakeResource(state));
+    let resolved: string | null | undefined;
+    fixture.componentInstance.versionResolved.subscribe(value => (resolved = value));
+    fixture.detectChanges();
+    expect(resolved).toBe('v2');
+
+    state.value = undefined;
+    state.isLoading = true;
+    fixture.detectChanges();
+    expect(resolved).toBe('v2');
+  });
+
   it('hides the checkbox when showCheckbox is false', async () => {
     const fixture = await createFixture(fakeResource({ value: DOC }));
     fixture.componentRef.setInput('showCheckbox', false);
