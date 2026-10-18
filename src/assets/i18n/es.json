@@ -8449,7 +8449,7 @@
     "evaluation": {
       "grade": "Nota: {{ grade }}",
       "unavailableTitle": "No pudimos obtener el resultado",
-      "unavailableBody": "La evaluación todavía no está disponible. Volvé a intentarlo en unos minutos.",
+      "unavailableBody": "Tu entrega fue recibida y continúa en procesamiento. Podés consultar tus resultados más tarde.",
       "resultTitle": "Resultado de la entrega",
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",

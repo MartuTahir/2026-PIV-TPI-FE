@@ -75,6 +75,7 @@ describe('EvaluationResultPanelComponent', () => {
     fixture.detectChanges();
 
     expect(nativeText()).toContain('No pudimos obtener el resultado');
+    expect(nativeText()).toContain('Tu entrega fue recibida y continúa en procesamiento');
   });
 
   it('renders nothing while the evaluation result is idle', () => {
