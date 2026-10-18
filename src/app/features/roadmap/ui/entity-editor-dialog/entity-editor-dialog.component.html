@@ -6,9 +6,13 @@
 >
   <fieldset class="editor-section">
     <legend>{{ 'entityEditor.sections.general' | t }}</legend>
+    <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
     <generic-input
       [label]="'entityEditor.title' | t"
       [placeholder]="'entityEditor.titlePlaceholder' | t"
+      [required]="true"
+      [maxlength]="nameMaxLength()"
+      [error]="titleError()"
       [(value)]="title"
     />
 
@@ -315,7 +319,7 @@
     <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
       {{ 'entityEditor.cancel' | t }}
     </generic-button>
-    <generic-button size="sm" [disabled]="!title().trim()" (click)="save()">
+    <generic-button size="sm" [disabled]="!canSave()" (click)="save()">
       {{ 'entityEditor.save' | t }}
     </generic-button>
   </div>

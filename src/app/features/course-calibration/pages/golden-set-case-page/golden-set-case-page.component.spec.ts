@@ -15,6 +15,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { GoldenSetCase, GoldenSetDetail } from '../../data-access/calibration.models';
 import { CourseGoldenSetsService } from '../../data-access/course-calibration-api';
 import { GoldenSetCasePageComponent } from './golden-set-case-page.component';
+import { llmProblem } from '../../data-access/calibration-error.testing';
 
 const SCORES = { AUTONOMY: 80, CLARITY: 70, PROGRESSION: 60, COMPLIANCE: 90, EFFICIENCY: 75 };
 
@@ -216,6 +217,17 @@ describe('GoldenSetCasePageComponent', () => {
 
     expect(page.errorOf('score.EFFICIENCY')).toBe('courses.calibration.caseEditor.errors.score');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('a score rejected in a problem the interceptor wrapped is shown on its field', () => {
+    render('case-1');
+    goldenSets.updateCase.mockReturnValue(
+      throwError(() => llmProblem(400, { field: 'EFFICIENCY' })),
+    );
+
+    page.save();
+
+    expect(page.errorOf('score.EFFICIENCY')).toBe('courses.calibration.caseEditor.errors.score');
   });
 
   it('a 400 on a field that is not a dimension is a generic failure', () => {

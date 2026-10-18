@@ -28,6 +28,12 @@ describe('calibration failures wrapped by the auth interceptor', () => {
     expect(calibrationErrorCode(wrapped(409))).toBeNull();
   });
 
+  it('reads the code a resource keeps as the cause of its error', () => {
+    expect(calibrationErrorCode({ cause: wrapped(409, 'CALIBRATION_MODEL_NOT_SELECTED') })).toBe(
+      'CALIBRATION_MODEL_NOT_SELECTED',
+    );
+  });
+
   it('still reads the code of a raw failure', () => {
     const raw = new HttpErrorResponse({
       status: 409,

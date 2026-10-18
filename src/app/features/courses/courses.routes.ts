@@ -6,6 +6,7 @@ import { courseChatGuard } from './data-access/course-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
+import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 
 /**
@@ -216,6 +217,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'settings/calibration/runs/:runId',
         canActivate: [cohortProfessorGuard],
+        canDeactivate: [pendingCorrectionsGuard],
         loadComponent: () =>
           import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
             m => m.CalibrationRunPageComponent,
