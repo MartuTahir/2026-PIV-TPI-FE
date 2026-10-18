@@ -43,6 +43,17 @@
         } catch (e) {}
       })();
     </script>
+    <!-- Dyslexia mode before the first paint, so text never flashes in the default fonts.
+         DyslexiaModeService reads the same key and keeps the attribute in sync afterwards. -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('tpi-dyslexia-mode') === 'on') {
+            document.documentElement.setAttribute('data-dyslexia', 'on');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>
