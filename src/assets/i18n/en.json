@@ -3617,6 +3617,13 @@
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
     },
+    "mentions": {
+      "listLabel": "People to mention",
+      "count": "{{ count }} people to mention. Use the arrow keys to choose and Enter to confirm.",
+      "mentionOf": "Mention of {{ name }}",
+      "highlighted": "Message you were mentioned in",
+      "backToLatest": "See the latest messages"
+    },
     "presence": {
       "online": "Online",
       "offline": "Offline",

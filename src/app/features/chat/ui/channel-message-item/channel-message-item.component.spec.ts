@@ -140,6 +140,42 @@ describe('ChannelMessageItemComponent', () => {
     expect(element.textContent).not.toContain('Alumno');
   });
 
+  it('marks each mention as a focusable mark announced as a mention (HU3/16)', () => {
+    const element = render({
+      id: '6',
+      text: 'hola @Bruno Pérez, mirá',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+      mentions: ['Bruno Pérez'],
+    });
+
+    const mark = element.querySelector<HTMLElement>('mark.message__mention');
+    expect(mark?.getAttribute('tabindex')).toBe('0');
+    expect(mark?.querySelector('.message__sr-only')?.textContent?.trim()).toBe(
+      'Mención a Bruno Pérez',
+    );
+    const visible = Array.from(
+      element.querySelectorAll('.message__text > span, .message__text [aria-hidden="true"]'),
+      node => node.textContent,
+    ).join('');
+    expect(visible).toBe('hola @Bruno Pérez, mirá');
+  });
+
+  it('flags the message a mention notification opened with a text badge, not only colour', () => {
+    const element = render({
+      id: '7',
+      text: 'hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+      highlighted: true,
+    });
+
+    expect(element.querySelector('.message--highlighted')).not.toBeNull();
+    expect(element.textContent).toContain('Mensaje en el que te mencionaron');
+  });
+
   it('renders pending review indicator and opacity class when status is PENDING_REVIEW', () => {
     const element = render({
       id: '6',

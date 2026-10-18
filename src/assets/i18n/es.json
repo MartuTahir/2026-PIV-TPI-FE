@@ -3617,6 +3617,13 @@
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
     },
+    "mentions": {
+      "listLabel": "Personas para mencionar",
+      "count": "{{ count }} personas para mencionar. Usá las flechas para elegir y Enter para confirmar.",
+      "mentionOf": "Mención a {{ name }}",
+      "highlighted": "Mensaje en el que te mencionaron",
+      "backToLatest": "Ver los mensajes más recientes"
+    },
     "presence": {
       "online": "En línea",
       "offline": "Desconectado",
