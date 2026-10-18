@@ -1782,30 +1782,137 @@ export class Archipelago3dService {
       this.addKenneyPine(group, -1.8, topY, 1.0, 1.15, true);
       this.addKenneyPine(group, 1.6, topY, -1.2, 0.95, true);
     } else if (biome === 'japan') {
+      // 1. Serene Zen Garden Reflection Pond (Koi pond)
+      const pondGeo = new THREE.CircleGeometry(0.85, 20);
+      pondGeo.rotateX(-Math.PI / 2);
+      const pondMat = new THREE.MeshStandardMaterial({
+        color: 0x06b6d4,
+        roughness: 0.15,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 0.88,
+      });
+      const pond = new THREE.Mesh(pondGeo, pondMat);
+      pond.position.set(1.1, topY + 0.02, -0.6);
+      group.add(pond);
+
+      // Pond stone rim
+      const pondRimGeo = new THREE.RingGeometry(0.82, 0.96, 20);
+      pondRimGeo.rotateX(-Math.PI / 2);
+      const pondRimMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      const pondRim = new THREE.Mesh(pondRimGeo, pondRimMat);
+      pondRim.position.set(1.1, topY + 0.03, -0.6);
+      group.add(pondRim);
+
+      // 2. Traditional Curved Vermilion Wooden Bridge (Taiko-bashi) across the pond edge
+      const bridgeGroup = new THREE.Group();
+      bridgeGroup.position.set(1.1, topY + 0.08, -0.6);
+      const bridgeArch = new THREE.Mesh(
+        new THREE.TorusGeometry(0.7, 0.07, 6, 12, Math.PI * 0.7),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5, flatShading: true }),
+      );
+      bridgeArch.rotation.z = Math.PI * 0.15;
+      bridgeArch.rotation.y = 0.4;
+      bridgeArch.castShadow = true;
+      bridgeGroup.add(bridgeArch);
+      group.add(bridgeGroup);
+
+      // 3. Cherry / Plum Blossom Trees (Sakura)
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3728, roughness: 0.9 });
-      const foliageMat = new THREE.MeshStandardMaterial({
+      const sakuraMat1 = new THREE.MeshStandardMaterial({
         color: 0xf43f5e,
         roughness: 0.6,
         flatShading: true,
       });
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.0, 6), trunkMat);
-      trunk.position.set(-1.6, topY + 0.5, -1.1);
-      trunk.castShadow = true;
-      group.add(trunk);
-      const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), foliageMat);
-      foliage.position.set(-1.6, topY + 1.25, -1.1);
-      foliage.castShadow = true;
-      group.add(foliage);
-
-      const lanternMat = new THREE.MeshStandardMaterial({
-        color: 0x9ca3af,
-        roughness: 0.8,
+      const sakuraMat2 = new THREE.MeshStandardMaterial({
+        color: 0xfb7185,
+        roughness: 0.6,
         flatShading: true,
       });
-      const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.6, 0.35), lanternMat);
-      lantern.position.set(1.4, topY + 0.3, 1.2);
-      lantern.castShadow = true;
-      group.add(lantern);
+
+      // Main sakura tree near the panda
+      const trunk1 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.2, 6), trunkMat);
+      trunk1.position.set(-1.6, topY + 0.6, -1.0);
+      trunk1.castShadow = true;
+      group.add(trunk1);
+      const foliage1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.78, 0), sakuraMat1);
+      foliage1.position.set(-1.6, topY + 1.45, -1.0);
+      foliage1.castShadow = true;
+      group.add(foliage1);
+
+      // Second smaller sakura tree on the eastern cliff
+      const trunk2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.9, 6), trunkMat);
+      trunk2.position.set(1.7, topY + 0.45, 0.8);
+      trunk2.castShadow = true;
+      group.add(trunk2);
+      const foliage2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), sakuraMat2);
+      foliage2.position.set(1.7, topY + 1.05, 0.8);
+      foliage2.castShadow = true;
+      group.add(foliage2);
+
+      // 4. Authentic Stone Tōrō Lanterns with Warm Paper Light
+      const lanternMat = new THREE.MeshStandardMaterial({
+        color: 0x9ca3af,
+        roughness: 0.85,
+        flatShading: true,
+      });
+      const glowWindowMat = new THREE.MeshBasicMaterial({ color: 0xffedd5 });
+
+      for (const [lx, lz] of [
+        [-0.8, 1.3],
+        [0.8, 1.3],
+        [1.8, -0.2],
+      ]) {
+        const lGroup = new THREE.Group();
+        lGroup.position.set(lx, topY, lz);
+
+        // Pedestal
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.3), lanternMat);
+        base.position.y = 0.075;
+        base.castShadow = true;
+        lGroup.add(base);
+
+        // Shaft
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.3, 6), lanternMat);
+        shaft.position.y = 0.28;
+        lGroup.add(shaft);
+
+        // Light box with glowing window
+        const lightBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.24), glowWindowMat);
+        lightBox.position.y = 0.48;
+        lGroup.add(lightBox);
+
+        // Pagoda style stone roof
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.18, 4), lanternMat);
+        roof.position.y = 0.65;
+        roof.rotation.y = Math.PI / 4;
+        roof.castShadow = true;
+        lGroup.add(roof);
+
+        group.add(lGroup);
+      }
+
+      // 5. Zen Garden Stepping Stones (Tobi-ishi) connecting Torii to Pagoda
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        roughness: 0.9,
+        flatShading: true,
+      });
+      for (const [sx, sz, sr] of [
+        [0.0, 1.1, 0.22],
+        [-0.1, 0.65, 0.2],
+        [0.05, 0.2, 0.24],
+        [-0.05, -0.2, 0.22],
+      ]) {
+        const stone = new THREE.Mesh(new THREE.CylinderGeometry(sr, sr * 1.1, 0.06, 7), stoneMat);
+        stone.position.set(sx, topY + 0.03, sz);
+        stone.receiveShadow = true;
+        group.add(stone);
+      }
     } else if (biome === 'cemetery') {
       const graveMat = new THREE.MeshStandardMaterial({
         color: 0x9aa0ab,
@@ -2086,41 +2193,40 @@ export class Archipelago3dService {
     const group = new THREE.Group();
     group.name = 'quest-beacon';
 
-    // Outer soft glowing aura halo encircling the island perimeter at the waterline
-    const haloGeo = new THREE.RingGeometry(4.8, 5.7, 48);
-    haloGeo.rotateX(-Math.PI / 2);
-    const haloMat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.position.y = 0.32;
-    group.add(halo);
-    this.questBeaconRings.push(halo);
-
-    // Inner bright gold accent ring
-    const ringGeo = new THREE.RingGeometry(4.9, 5.08, 48);
+    // 1. Clean crisp primary red selection ring encircling the island perimeter
+    const ringGeo = new THREE.RingGeometry(5.08, 5.28, 64);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
+      color: 0xef4444,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.95,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = 0.34;
+    ring.position.y = 0.31;
     group.add(ring);
     this.questBeaconRings.push(ring);
 
-    // Soft warm point light illuminating the aura
-    const auraLight = new THREE.PointLight(0xf59e0b, 1.4, 12, 1.8);
-    auraLight.position.set(0, 0.8, 0);
+    // 2. Soft crimson outer accent glow lying strictly flat on the water
+    const glowGeo = new THREE.RingGeometry(4.96, 5.42, 64);
+    glowGeo.rotateX(-Math.PI / 2);
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xdc2626,
+      transparent: true,
+      opacity: 0.4,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const glow = new THREE.Mesh(glowGeo, glowMat);
+    glow.position.y = 0.305;
+    group.add(glow);
+    this.questBeaconRings.push(glow);
+
+    // Subtle warm red point light at water level
+    const auraLight = new THREE.PointLight(0xef4444, 1.2, 12, 1.8);
+    auraLight.position.set(0, 0.6, 0);
     group.add(auraLight);
 
     this.scene.add(group);
@@ -2372,8 +2478,13 @@ export class Archipelago3dService {
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/pagoda.glb',
         );
         if (!isAlive()) return;
-        pagoda.scale.setScalar(1.15);
-        pagoda.position.set(0, 0, 0);
+        // pagoda.glb has raw vertices with origin offset (-20245, 5772) and vertex extent >4000
+        for (const c of pagoda.children) {
+          c.position.x += 20245;
+          c.position.z += -5772;
+        }
+        pagoda.scale.setScalar(0.00034);
+        pagoda.position.set(0, 0, -0.4);
         this.applyShadows(pagoda);
         this.clearHolderPlaceholders(holder);
         holder.add(pagoda);
@@ -2382,10 +2493,21 @@ export class Archipelago3dService {
           '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/torii_gate.glb',
         );
         if (!isAlive()) return;
-        torii.scale.setScalar(0.75);
-        torii.position.set(0, 0, 1.4);
+        torii.scale.setScalar(0.42);
+        torii.position.set(0, 0, 1.6);
         this.applyShadows(torii);
         holder.add(torii);
+
+        // Cute authentic panda resting under the sakura
+        const panda = await this.assetCache.load(
+          '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/panda.glb',
+        );
+        if (!isAlive()) return;
+        panda.scale.setScalar(0.0042);
+        panda.position.set(-1.3, 0, -0.7);
+        panda.rotation.y = 0.8;
+        this.applyShadows(panda);
+        holder.add(panda);
       } catch (e) {
         this.logger.warn('[Archipelago3D] Error loading Japan hero landmark:', e);
       }
@@ -3610,14 +3732,16 @@ export class Archipelago3dService {
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
       }
 
-      // 4.6 Island Selection Aura halo rotation and breathing pulse
+      // 4.6 Red Island Selection Circle breathing pulse (kept strictly flat on water)
       if (this.questBeaconRings.length >= 2) {
-        this.questBeaconRings[0].rotation.z += 0.45 * animDt;
-        this.questBeaconRings[1].rotation.z -= 0.65 * animDt;
-        const pulse = 1.0 + Math.sin(t * 2.2) * 0.04;
-        this.questBeaconRings[0].scale.set(pulse, pulse, pulse);
+        const pulse = 1.0 + Math.sin(t * 2.5) * 0.025;
+        this.questBeaconRings[0].scale.set(pulse, 1.0, pulse);
+        const glowPulse = 1.0 + Math.sin(t * 2.5 + 0.5) * 0.035;
+        this.questBeaconRings[1].scale.set(glowPulse, 1.0, glowPulse);
         (this.questBeaconRings[0].material as THREE.MeshBasicMaterial).opacity =
-          0.45 + Math.sin(t * 2.2) * 0.18;
+          0.85 + Math.sin(t * 2.5) * 0.1;
+        (this.questBeaconRings[1].material as THREE.MeshBasicMaterial).opacity =
+          0.35 + Math.sin(t * 2.5) * 0.15;
       }
 
       // 4.7 3D Volumetric Clouds drifting along the perimeter
