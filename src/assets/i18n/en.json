@@ -1799,6 +1799,10 @@
       "width": "{{ percent }}% of the window width"
     },
     "language": "Language",
+    "languages": {
+      "es": "SPANISH",
+      "en": "ENGLISH"
+    },
     "items": {
       "dashboard": "Dashboard",
       "courses": "Courses",
@@ -2251,6 +2255,10 @@
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
       "listLabel": "Active sessions",
+      "device": "Device",
+      "actions": "Actions",
+      "othersTitle": "Other sessions",
+      "othersEmpty": "You have no other open sessions.",
       "current": "Current session",
       "close": "Close",
       "location": "Location",
@@ -2329,6 +2337,7 @@
       }
     },
     "photo": {
+      "add": "Add photo",
       "change": "Change photo",
       "uploading": "Uploading…",
       "remove": "Remove photo",
