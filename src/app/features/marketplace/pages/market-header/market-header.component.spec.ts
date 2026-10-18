@@ -75,7 +75,9 @@ describe('shared market header', () => {
       const { fixture, element } = await render(section);
       expect(element.querySelector('.wallet')?.textContent).toContain('75');
       expect(element.querySelector('.reserved')?.textContent).toContain('20');
-      expect(element.querySelector('a[href$="/inventory"]')).toBeNull();
+      expect(element.querySelector('a[href$="/inventory"]')?.textContent).toContain(
+        'Mi inventario',
+      );
 
       // The shop reloads this very account after a final order status: the header follows.
       TestBed.inject(MarketHeaderDataService).reloadAccount();

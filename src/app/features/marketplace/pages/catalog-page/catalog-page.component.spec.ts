@@ -328,6 +328,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         '/marketplace/course/COURSE_PROG4_2026/auctions',
         '/marketplace/course/COURSE_PROG4_2026/goals',
         '/marketplace/course/COURSE_PROG4_2026/chests',
+        '/marketplace/course/COURSE_PROG4_2026/inventory',
         '/marketplace/course/COURSE_PROG4_2026/orders',
       ]);
     });
@@ -756,7 +757,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   describe('page size measured from the offers area', () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    /** Renders the page in an area of the given size; `narrow` is the phone/short-window query. */
+    /** Renders the offers area; the shared media query matches fixed desktop viewports. */
     function renderIn(area: { width: number; height: number }, narrow = false): void {
       vi.stubGlobal(
         'ResizeObserver',
@@ -769,7 +770,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         },
       );
       vi.stubGlobal('matchMedia', () => ({
-        matches: narrow,
+        matches: !narrow,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       }));
