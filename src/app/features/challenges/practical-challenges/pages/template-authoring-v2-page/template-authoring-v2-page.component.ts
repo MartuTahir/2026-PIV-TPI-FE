@@ -262,6 +262,15 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
                 </generic-button>
               </generic-callout>
             }
+            @if (baselineNotice()) {
+              <generic-callout
+                id="baseline-notice"
+                tone="info"
+                [title]="'challengeProvisioning.baselineUpdatedTitle' | t"
+              >
+                <p>{{ 'challengeProvisioning.baselineUpdated' | t }}</p>
+              </generic-callout>
+            }
           </div>
           @if (saveError(); as error) {
             <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
@@ -627,6 +636,11 @@ export class TemplateAuthoringV2PageComponent {
   readonly verifyFailed = signal(false);
   /** Paths where the repository and the local draft differ and the professor must review. */
   readonly conflictPaths = signal<string[]>([]);
+  /**
+   * Visible notice for the case the repository baseline changed and the local
+   * edits were re-applied on top of it; the conflict callout covers the rest.
+   */
+  readonly baselineNotice = signal(false);
   private announceReady = false;
   private seededFor: string | undefined;
   private redirectedChallengeId: string | undefined;
@@ -728,6 +742,7 @@ export class TemplateAuthoringV2PageComponent {
         this.draftFiles.set([]);
         this.seededSource.set('REPOSITORY');
         this.conflictPaths.set([]);
+        this.baselineNotice.set(false);
         this.verifyingBaseline.set(false);
         this.verifyFailed.set(false);
       }
@@ -742,6 +757,7 @@ export class TemplateAuthoringV2PageComponent {
       if (localDraft) {
         if (this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files)) {
           draftFiles = [...localDraft.files];
+          conflicts = this.reviewableConflicts(localDraft.conflictPaths ?? [], draftFiles, files);
         } else if (localDraft.originalSource === 'SNAPSHOT') {
           // The draft was written against the template snapshot and the server now serves
           // different files (repository ready, or a newer snapshot): re-base it, never discard it.
@@ -855,6 +871,7 @@ export class TemplateAuthoringV2PageComponent {
     const selected = this.selectedPath();
     if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
     this.conflictPaths.set(result.conflictingPaths);
+    this.baselineNotice.set(result.baselineChanged && result.conflictingPaths.length === 0);
     this.seededSource.set('REPOSITORY');
     this.verifyingBaseline.set(false);
     this.announceReady = false;
@@ -916,6 +933,7 @@ export class TemplateAuthoringV2PageComponent {
       this.selectedPath.set(this.openPaths()[0] ?? null);
     this.selectedFolder.set('');
     this.cancelCreation();
+    this.conflictPaths.set([]);
     this.clearDraft();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
     this.saveError.set('');
@@ -935,6 +953,7 @@ export class TemplateAuthoringV2PageComponent {
       .subscribe({
         next: () => {
           this.baseline.set(savedFiles);
+          this.conflictPaths.set([]);
           this.clearDraft();
           this.filesResource.reload();
           this.service.contentStatus.reload();
@@ -988,6 +1007,27 @@ export class TemplateAuthoringV2PageComponent {
       new Set(originalFiles.map(file => file.path)).size === originalFiles.length &&
       originalFiles.every(file => serverContentByPath.get(file.path) === file.content)
     );
+  }
+  /**
+   * Filters the conflict paths persisted with a draft to the ones still worth a
+   * review: the path must still exist in the draft and still differ from the
+   * restored baseline. A resolution (or a local deletion) drops it without ever
+   * hiding a live conflict.
+   * @param persisted conflict paths stored with the draft
+   * @param draft files restored from the draft
+   * @param baseline files the repository serves now
+   * @returns the conflict paths to re-surface, sorted
+   */
+  private reviewableConflicts(
+    persisted: readonly string[],
+    draft: readonly WorkspaceFileDto[],
+    baseline: readonly WorkspaceFileDto[],
+  ): string[] {
+    const baselineByPath = new Map(baseline.map(file => [file.path, file.content]));
+    const draftByPath = new Map(draft.map(file => [file.path, file.content]));
+    return [...new Set(persisted)]
+      .filter(path => draftByPath.has(path) && draftByPath.get(path) !== baselineByPath.get(path))
+      .sort();
   }
   closeFile(path: string): void {
     const index = this.openPaths().indexOf(path);
@@ -1325,6 +1365,7 @@ export class TemplateAuthoringV2PageComponent {
       originalPaths: this.baseline().map(file => file.path),
       originalFiles: this.baseline().map(file => ({ ...file })),
       originalSource: this.seededSource(),
+      conflictPaths: this.conflictPaths(),
     });
   }
   private clearDraft(): void {

@@ -29,6 +29,12 @@ export interface AuthoringDraft {
    * Absent on drafts written before asynchronous provisioning.
    */
   readonly originalSource?: TemplateSource;
+  /**
+   * Paths the repository and the draft changed differently when the draft was
+   * persisted. Restored on load so the professor always keeps the "review
+   * these files" prompt; absent on drafts written before it was persisted.
+   */
+  readonly conflictPaths?: readonly string[];
 }
 
 /**
@@ -75,6 +81,13 @@ export const parseAuthoringDraft = (raw: string | null): AuthoringDraft | null =
       originalFiles: candidate.originalFiles.filter(isWorkspaceFile),
       ...(candidate.originalSource === 'SNAPSHOT' || candidate.originalSource === 'REPOSITORY'
         ? { originalSource: candidate.originalSource }
+        : {}),
+      ...(Array.isArray(candidate.conflictPaths)
+        ? {
+            conflictPaths: candidate.conflictPaths.filter(
+              (path): path is string => typeof path === 'string',
+            ),
+          }
         : {}),
     };
   } catch {

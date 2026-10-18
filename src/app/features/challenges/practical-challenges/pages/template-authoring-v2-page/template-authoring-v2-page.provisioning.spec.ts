@@ -92,15 +92,19 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   const banner = (): HTMLElement | null => host().querySelector('#provisioning-banner');
   const saveButton = (): HTMLElement =>
     host().querySelector<HTMLElement>('.challenge-actions generic-button[variant="gold"]')!;
-  const saveDisabled = (): boolean => fixture.componentInstance.canSave() === false;
+  const saveControl = (): HTMLButtonElement =>
+    saveButton().querySelector<HTMLButtonElement>('button')!;
+  const saveDisabled = (): boolean => saveControl().disabled;
 
   const render = (options: {
     files?: WorkspaceFileDto[];
     source?: TemplateSource;
     status?: ChallengeProvisioningStatus | null;
     errorCode?: string;
+    hint?: ChallengeProvisioningHint;
+    hasDetail?: boolean;
   }): void => {
-    api.challenge.hasValue = (): boolean => true;
+    api.challenge.hasValue = (): boolean => options.hasDetail ?? true;
     api.challenge.value = (): unknown => ({
       ...detail,
       ...(options.status
@@ -110,6 +114,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     api.templateFiles.hasValue = (): boolean => true;
     api.templateFiles.value = (): unknown => options.files ?? snapshot;
     api.templateSource = (): TemplateSource => options.source ?? 'REPOSITORY';
+    api.provisioningHint = (): ChallengeProvisioningHint | undefined => options.hint;
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
@@ -186,7 +191,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub...');
     expect(banner()?.querySelector('[role]')?.getAttribute('role')).toBe('status');
-    expect(saveDisabled()).toBe(true);
+    expect(saveControl().hasAttribute('disabled')).toBe(true);
     expect(saveButton().getAttribute('title')).toContain('cuando termine de crearse');
     fixture.componentInstance.save();
     expect(api.syncTemplate).not.toHaveBeenCalled();
@@ -244,6 +249,12 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(fixture.componentInstance.conflictPaths()).toEqual([]);
     expect(fixture.componentInstance.pendingChanges()).toBe(1);
     expect(saveDisabled()).toBe(false);
+    // The re-applied case needs a visible notice, not only the screen-reader status.
+    const notice = host().querySelector<HTMLElement>('.provisioning-banners #baseline-notice');
+    expect(notice).not.toBeNull();
+    expect(notice?.textContent).toContain(
+      'El repositorio tenía cambios respecto de la plantilla inicial',
+    );
   });
 
   it('keeps the draft and lists the files when the repository changed the same path', () => {
@@ -266,6 +277,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     );
     expect(host().textContent).toContain('Revisá estos archivos');
     expect(host().querySelector('.conflict-files')?.textContent).toContain(MAIN);
+    // With conflicts the review callout is the visible flow; no extra baseline notice.
+    expect(host().querySelector('#baseline-notice')).toBeNull();
 
     fixture.componentInstance.useRepositoryVersions();
     fixture.detectChanges();
@@ -404,5 +417,86 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(draft.find(f => f.path === MAIN)?.content).toBe('local edit');
     expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* repo */ }');
     expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('REPOSITORY');
+  });
+
+  it('starts the banner and polling from the create hint before the challenge detail arrives', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    render({
+      source: 'SNAPSHOT',
+      hasDetail: false,
+      hint: { challengeId: 'challenge-1', status: 'PROVISIONING', errorCode: null },
+    });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    expect(api.challenge.hasValue()).toBe(false);
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub...');
+    expect(saveDisabled()).toBe(true);
+
+    vi.advanceTimersByTime(1000);
+    expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+    expect(banner()).not.toBeNull();
+  });
+
+  it('restores the conflict review from the persisted draft after a reload', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-17T10:00:00.000Z',
+      files: [
+        { path: MAIN, content: 'class Main { int a; }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalPaths: snapshot.map(f => f.path),
+      originalFiles: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalSource: 'REPOSITORY',
+      conflictPaths: [MAIN],
+    });
+
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(host().textContent).toContain('Revisá estos archivos');
+    expect(host().querySelector('.conflict-files')?.textContent).toContain(MAIN);
+  });
+
+  it('drops a persisted conflict when its path was resolved before the reload', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-17T10:00:00.000Z',
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalPaths: snapshot.map(f => f.path),
+      originalFiles: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalSource: 'REPOSITORY',
+      conflictPaths: [MAIN],
+    });
+
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(host().textContent).not.toContain('Revisá estos archivos');
   });
 });
