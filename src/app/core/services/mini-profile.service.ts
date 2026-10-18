@@ -1,8 +1,10 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, shareReplay, tap } from 'rxjs';
 
 import { API } from '../config/api.config';
 import { HttpGenericService } from '../http';
+import { SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MiniProfile } from '../models/mini-profile.model';
 
 /** How long a card is reused. Well under the hour its presigned image URLs stay valid. */
@@ -28,8 +30,11 @@ export class MiniProfileService {
     const cached = this.cards.get(id);
     if (cached && Date.now() - cached.loadedAt < MINI_PROFILE_TTL_MS) return cached.request;
 
+    // The card says what went wrong itself, so the global error toast would only repeat it.
     const request = this.httpService
-      .get<MiniProfile>(API.miniProfile(id))
+      .get<MiniProfile>(API.miniProfile(id), {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
       .pipe(
         tap({ error: () => this.forget(id, request) }),
         shareReplay({ bufferSize: 1, refCount: false }),

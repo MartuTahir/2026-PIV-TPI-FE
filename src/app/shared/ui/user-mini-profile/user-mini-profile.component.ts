@@ -21,7 +21,14 @@ import {
 
 import { TPipe } from '../../../core/i18n';
 import { MiniProfile } from '../../../core/models/mini-profile.model';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { MiniProfileService } from '../../../core/services/mini-profile.service';
+
+/** Whether the account answered 404: it does not exist, is deactivated or is not active yet. */
+function isNotFound(error: unknown): boolean {
+  if (error instanceof ApiError) return error.problem.status === 404;
+  return error instanceof HttpErrorResponse && error.status === 404;
+}
 
 /** What the open card shows. */
 type CardState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
@@ -84,9 +91,7 @@ export class UserMiniProfileComponent {
         this.state.set('ready');
       },
       error: (error: unknown) => {
-        this.state.set(
-          error instanceof HttpErrorResponse && error.status === 404 ? 'missing' : 'error',
-        );
+        this.state.set(isNotFound(error) ? 'missing' : 'error');
       },
     });
   }

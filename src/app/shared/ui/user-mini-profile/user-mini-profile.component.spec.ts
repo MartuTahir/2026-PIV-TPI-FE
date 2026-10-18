@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../core/i18n/i18n-testing';
 import { MiniProfile } from '../../../core/models/mini-profile.model';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { MiniProfileService } from '../../../core/services/mini-profile.service';
 import { UserMiniProfileComponent } from './user-mini-profile.component';
 
@@ -98,6 +99,26 @@ describe('UserMiniProfileComponent', () => {
   it('says the person is unavailable when the account answers 404', async () => {
     await open();
     service.response.error(new HttpErrorResponse({ status: 404 }));
+    fixture.detectChanges();
+
+    expect(panelText()).toContain('Esta persona ya no está disponible.');
+  });
+
+  it('says the person is unavailable when the interceptor turns the 404 into an ApiError', async () => {
+    await open();
+    service.response.error(
+      new ApiError(
+        {
+          type: 'https://tpi.utn.frc/errors/route-not-found',
+          title: 'Route not found',
+          status: 404,
+          detail: 'The requested route does not exist.',
+          instance: '/api/users/profile/u-1/mini',
+          requestId: 'r-1',
+        },
+        null,
+      ),
+    );
     fixture.detectChanges();
 
     expect(panelText()).toContain('Esta persona ya no está disponible.');

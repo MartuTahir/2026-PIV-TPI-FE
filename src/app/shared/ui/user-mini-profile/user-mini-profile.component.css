@@ -75,6 +75,14 @@
   color: var(--tpi-text-secondary);
 }
 
+/* The popover picks its side while this is on screen: as tall as the card, so a card that
+   opens near the bottom flips upwards instead of being cut off when it arrives. */
+.message-loading {
+  align-items: center;
+  justify-content: center;
+  min-height: 17rem;
+}
+
 .message p {
   margin: 0;
 }

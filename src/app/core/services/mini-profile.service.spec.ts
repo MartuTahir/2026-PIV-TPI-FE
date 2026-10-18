@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService } from '../http';
+import { HttpGenericService, RequestOptions } from '../http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MiniProfile } from '../models/mini-profile.model';
 import { MINI_PROFILE_TTL_MS, MiniProfileService } from './mini-profile.service';
 
@@ -10,11 +11,13 @@ const CARD: MiniProfile = { id: 'u-1', firstNames: 'Ana', lastNames: 'Torres' };
 
 class HttpGenericServiceStub {
   calls: string[] = [];
+  options: RequestOptions[] = [];
   next: () => Observable<unknown> = () => of(CARD);
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options: RequestOptions = {}): Observable<T> {
     return defer(() => {
       this.calls.push(endpoint);
+      this.options.push(options);
       return this.next() as Observable<T>;
     });
   }
@@ -39,6 +42,11 @@ describe('MiniProfileService', () => {
     service.get('u 1').subscribe();
     expect(http.calls).toHaveLength(1);
     expect(http.calls[0]).toMatch(/\/api\/users\/profile\/u%201\/mini$/);
+  });
+
+  it('keeps the global error toast quiet: the card reports its own failure', () => {
+    service.get('u-1').subscribe();
+    expect(http.options[0].context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reuses the card while it is fresh', () => {
