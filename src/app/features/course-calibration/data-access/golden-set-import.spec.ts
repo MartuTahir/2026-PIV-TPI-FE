@@ -89,6 +89,20 @@ describe('golden set import parsing', () => {
       'referenceScores',
     ]);
   });
+
+  it('flags an author or statement that is not text instead of throwing', () => {
+    const odd = { ...ROW, author: 5, challengeContext: { statement: 7 } } as unknown as ImportRow;
+
+    expect(checkRow(odd)).toEqual(['context-or-author']);
+  });
+
+  it('keeps a line without a role prefix as part of the previous message', () => {
+    expect(parseTranscript('TUTOR: mirá este código\nconst a = 1;\nSTUDENT: gracias')).toEqual([
+      { role: 'TUTOR', content: 'mirá este código\nconst a = 1;', position: 0 },
+      { role: 'STUDENT', content: 'gracias', position: 1 },
+    ]);
+    expect(parseTranscript('sin rol')).toBeNull();
+  });
 });
 
 describe('evaluation status and imports (wire contract)', () => {

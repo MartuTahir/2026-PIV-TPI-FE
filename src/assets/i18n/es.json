@@ -11145,6 +11145,11 @@
     "updated": "🗺️ Archipiélago actualizado",
     "enterDock": "⛵ ZARPAR HACIA ESTA ISLA →",
     "enterIn": "⛵ ZARPAR / ENTRAR A LA ISLA →",
+    "controlsAria": "Controles del diorama",
+    "atmosphereAria": "Iluminación del archipiélago",
+    "day": "Día",
+    "sunset": "Ocaso",
+    "night": "Noche",
     "biome": {
       "desert": "Desierto",
       "snow": "Nieve",
@@ -11162,19 +11167,6 @@
       "all": "Para entrar completá las unidades: {{ names }}",
       "any": "Para entrar completá alguna de estas unidades: {{ names }}",
       "generic": "Esta unidad todavía está bloqueada: primero completá lo que piden sus nodos en otras unidades."
-    },
-    "controlsAria": "Controles del diorama",
-    "atmosphereAria": "Iluminación del archipiélago",
-    "day": "Día",
-    "sunset": "Ocaso",
-    "night": "Noche",
-    "resetZoom": "100%",
-    "resetZoomTitle": "Restablecer zoom de cámara",
-    "banner": {
-      "island": "ISLA {{ index }}: {{ title }}",
-      "locked": "🔒 BLOQUEADA",
-      "completed": "★ ★ ★ SUPERADA",
-      "inProgress": "⚔️ EN TRAVESÍA"
     }
   },
   "roadmapStore": {
@@ -12143,7 +12135,24 @@
     },
     "rankingNoteTitle": "El ranking es de todo el curso",
     "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de todo el curso, sin importar la comisión.",
-    "rankingLink": "Ver el ranking del curso"
+    "rankingLink": "Ver el ranking del curso",
+    "comparison": {
+      "title": "Comparar comisiones",
+      "tableLabel": "Comparación de avance entre comisiones",
+      "rowError": "No se pudo cargar",
+      "viewDetail": "Ver detalle",
+      "selectGroup": "Ver detalle de {{ group }}",
+      "progressLabel": "{{ percent }}% de avance promedio",
+      "xpNote": "La XP corresponde a toda la cohorte. Un alumno que pertenezca a más de una comisión suma en ambas.",
+      "columns": {
+        "group": "Comisión",
+        "students": "Alumnos",
+        "averageProgress": "Avance promedio",
+        "averageXp": "XP promedio",
+        "withoutProgress": "Sin avance",
+        "actions": "Acción"
+      }
+    }
   },
   "mentorEditor": {
     "title": "Personaje guía",
