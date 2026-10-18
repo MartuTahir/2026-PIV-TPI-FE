@@ -5126,6 +5126,14 @@
           "gemini": "Google AI Studio. URL fija: generativelanguage.googleapis.com",
           "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado."
         },
+        "presets": {
+          "groq": "Inferencia rápida. Compatible con OpenAI.",
+          "openai": "GPT y embeddings de OpenAI.",
+          "openrouter": "Un solo acceso a muchos modelos.",
+          "deepseek": "Modelos DeepSeek.",
+          "mistral": "Modelos Mistral.",
+          "custom": "Ollama u otro servidor compatible. Pedís la URL base y la clave."
+        },
         "card": {
           "actions": "Acciones",
           "active": "Activo",

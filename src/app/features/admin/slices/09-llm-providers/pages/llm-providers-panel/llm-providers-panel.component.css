@@ -40,6 +40,10 @@
   font-size: var(--fs-small);
 }
 
+.lede {
+  max-width: 80ch;
+}
+
 .strip {
   display: flex;
   flex-wrap: wrap;
@@ -83,21 +87,30 @@
   background: var(--tpi-danger);
 }
 
-.toolbar {
+.bar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bar .strip {
+  flex: 1 1 24rem;
 }
 
 .list {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.list:not(.cards) {
-  gap: var(--space-2);
+/* Cards: as many columns as fit, so the page needs less scrolling. */
+.list.cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: var(--space-3);
 }
 
 .pagination {

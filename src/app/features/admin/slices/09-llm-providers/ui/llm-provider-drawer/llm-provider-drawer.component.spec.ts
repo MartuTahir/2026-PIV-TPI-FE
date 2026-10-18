@@ -37,15 +37,20 @@ describe('LlmProviderDrawerComponent', () => {
     expect(drawer.title()).toBe('Agregar proveedor');
     expect(drawer.subtitle()).toBe('Paso 1 de 2 · protocolo');
     expect(drawer.protocolOptions().map(option => option.value)).toEqual([
-      'openai-compatible',
+      'openai-compatible:groq',
+      'openai-compatible:openai',
+      'openai-compatible:openrouter',
+      'openai-compatible:deepseek',
+      'openai-compatible:mistral',
+      'openai-compatible:custom',
       'anthropic',
     ]);
-    expect(drawer.protocolOptions()[1].description).toContain('URL fija');
+    expect(drawer.protocolOptions()[6].description).toContain('URL fija');
   });
 
   it('openAiCompatibleOffersThePresets_whichFillNameAndUrl', () => {
     render('add');
-    drawer.pickedProtocol.set('openai-compatible');
+    drawer.pickedProtocol.set('openai-compatible:groq');
     drawer.continueWithProtocol();
     fixture.detectChanges();
 
