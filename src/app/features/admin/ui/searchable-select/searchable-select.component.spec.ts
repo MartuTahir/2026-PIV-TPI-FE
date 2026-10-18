@@ -43,6 +43,13 @@ describe('SearchableSelectComponent', () => {
     fixture.detectChanges();
   }
 
+  it('layout_usesTheKitFieldAndControlClasses', () => {
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('.field')?.classList.contains('tpi-field')).toBe(true);
+    expect(element.querySelector('.control')?.classList.contains('tpi-control')).toBe(true);
+  });
+
   it('click_opensTheWholeList', () => {
     input().click();
     fixture.detectChanges();
@@ -132,7 +139,7 @@ describe('SearchableSelectComponent', () => {
       fixture.detectChanges();
 
       expect(input().getAttribute('aria-required')).toBe('true');
-      expect(host().querySelector('.field-label')?.textContent).toContain('obligatorio');
+      expect(host().querySelector('label')?.textContent).toContain('obligatorio');
     });
 
     it('requiredLabel_canBeTranslated', () => {
@@ -140,7 +147,7 @@ describe('SearchableSelectComponent', () => {
       fixture.componentRef.setInput('requiredLabel', 'required');
       fixture.detectChanges();
 
-      expect(host().querySelector('.field-label')?.textContent).toContain('required');
+      expect(host().querySelector('label')?.textContent).toContain('required');
     });
   });
 });

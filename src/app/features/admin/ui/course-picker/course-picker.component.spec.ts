@@ -264,6 +264,6 @@ describe('CoursePickerComponent', () => {
     expect(input().getAttribute('aria-required')).toBe('true');
     expect(input().getAttribute('aria-invalid')).toBe('true');
     expect(host().querySelector('.field-error')?.textContent).toContain('El curso es obligatorio.');
-    expect(host().querySelector('.field-label')?.textContent).toContain('obligatorio');
+    expect(host().querySelector('label')?.textContent).toContain('obligatorio');
   });
 });

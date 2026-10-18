@@ -46,6 +46,13 @@ describe('MultiSelectDropdownComponent', () => {
     expect(text).toContain('Todos');
   });
 
+  it('layout_usesTheKitFieldAndControlClasses', () => {
+    setInputs({ label: 'Rol', options: [{ value: 'ADMIN', label: 'Administrador' }] });
+
+    expect(host().querySelector('.field-container')?.classList.contains('tpi-field')).toBe(true);
+    expect(host().querySelector('.dropdown-trigger')?.classList.contains('tpi-control')).toBe(true);
+  });
+
   it('triggerLabel_selectionReported_showsCount', () => {
     setInputs({
       label: 'Rol',

@@ -36,15 +36,15 @@ function normalize(text: string): string {
     '(document:click)': 'onDocumentClick($event)',
   },
   template: `
-    <div class="field">
-      <label class="field-label" [for]="id + '-input'">
+    <div class="field tpi-field">
+      <label [for]="id + '-input'">
         {{ label() }}
         @if (required()) {
           <span class="field-required">({{ requiredLabel() }})</span>
         }
       </label>
       <div
-        class="control"
+        class="control tpi-control"
         [class.is-open]="isOpen()"
         [class.is-disabled]="disabled()"
         [attr.title]="disabled() ? disabledHint() || null : null"
@@ -117,16 +117,6 @@ function normalize(text: string): string {
 
     .field {
       position: relative;
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
-    }
-
-    .field-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary, #94a3b8);
-      letter-spacing: 0.01em;
     }
 
     .field-required {
@@ -147,15 +137,11 @@ function normalize(text: string): string {
       color: var(--tpi-danger);
     }
 
+    /* Height, padding, border and font come from the kit's .tpi-control: 38px like every field. */
     .control {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      min-height: 2.375rem;
-      padding: 0 0.75rem;
-      background: var(--tpi-bg, #0f172a);
-      border: 1px solid var(--tpi-border, rgb(255 255 255 / 15%));
-      border-radius: 0.5rem;
       transition: border-color 0.15s;
     }
 
@@ -176,12 +162,12 @@ function normalize(text: string): string {
     .input {
       flex: 1 1 auto;
       min-width: 0;
-      padding: 0.5rem 0;
+      height: 100%;
+      padding: 0;
       border: 0;
       background: none;
       font: inherit;
-      font-size: 0.875rem;
-      color: var(--tpi-text, #f8fafc);
+      color: inherit;
       outline: none;
       text-overflow: ellipsis;
     }
@@ -256,7 +242,7 @@ function normalize(text: string): string {
     .option {
       padding: 0.5rem 0.625rem;
       border-radius: 0.375rem;
-      font-size: 0.875rem;
+      font-size: var(--fs-ui);
       color: var(--tpi-text, #f8fafc);
       cursor: pointer;
     }
@@ -272,7 +258,7 @@ function normalize(text: string): string {
 
     .empty {
       padding: 0.5rem 0.625rem;
-      font-size: 0.875rem;
+      font-size: var(--fs-ui);
       color: var(--tpi-text-secondary, #94a3b8);
     }
   `,
