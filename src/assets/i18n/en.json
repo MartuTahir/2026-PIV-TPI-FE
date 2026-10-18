@@ -11104,7 +11104,7 @@
       "ADVANCED": "Advanced"
     },
     "difficultyOption": "{{ label }} · {{ xp }} XP",
-    "sectionQuestion": "Which unit does the node live in?",
+    "sectionQuestion": "Where does the node go?",
     "noSectionsTitle": "No units",
     "noSectionsBody": "First create a unit in the builder; the assistant will list it here.",
     "section": "Unit",
@@ -11140,6 +11140,8 @@
     "reviewDescription": "Description",
     "reviewMaterial": "Material",
     "reviewMandatory": "Mandatory",
+    "reviewPosition": "Place",
+    "positionFirstNode": "First node of the unit",
     "yes": "Yes",
     "no": "No",
     "reviewChallenge": "Challenge",

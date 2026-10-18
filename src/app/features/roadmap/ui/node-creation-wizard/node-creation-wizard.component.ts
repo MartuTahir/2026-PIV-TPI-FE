@@ -203,6 +203,21 @@ const NODE_NAME_MIN = 2;
               [(value)]="sectionId"
               [error]="sectionError()"
             />
+            <!-- Where the node goes: asked with the unit, the student walks it in this order -->
+            @if (sectionId()) {
+              @if (unitNodes().length === 0) {
+                <p class="field-hint">
+                  {{ 'nodeWizard.positionOnly' | t: { unit: sectionName() } }}
+                </p>
+              } @else {
+                <generic-select
+                  [label]="'nodeWizard.position' | t: { unit: sectionName() }"
+                  [hint]="'nodeWizard.positionHint' | t"
+                  [options]="positionOptions()"
+                  [(value)]="position"
+                />
+              }
+            }
           }
           <div class="actions">
             <span class="spacer"></span>
@@ -490,19 +505,12 @@ const NODE_NAME_MIN = 2;
                   <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
                 </div>
               }
+              <div>
+                <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
+                <dd>{{ positionLabel() }}</dd>
+              </div>
             </dl>
           </generic-card>
-          <!-- Where the node goes: the student walks the unit in this order -->
-          @if (unitNodes().length === 0) {
-            <p class="field-hint">{{ 'nodeWizard.positionOnly' | t: { unit: sectionName() } }}</p>
-          } @else {
-            <generic-select
-              [label]="'nodeWizard.position' | t: { unit: sectionName() }"
-              [hint]="'nodeWizard.positionHint' | t"
-              [options]="positionOptions()"
-              [(value)]="position"
-            />
-          }
           @if (!canCreate()) {
             <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
               {{ 'nodeWizard.missingBody' | t }}
@@ -834,6 +842,24 @@ export class NodeCreationWizardComponent implements OnInit {
     () => this.sections().find(s => s.id === this.sectionId())?.activities ?? [],
   );
 
+  /**
+   * Chosen place inside the unit. A node of another unit (the teacher changed the unit after
+   * choosing) is not a place here: the node goes last.
+   */
+  readonly effectivePosition = computed(() =>
+    this.positionOptions().some(option => option.value === this.position())
+      ? this.position()
+      : '__end',
+  );
+
+  /** The chosen place in words, for the review step. */
+  readonly positionLabel = computed(() => {
+    this.i18n.lang();
+    if (this.unitNodes().length === 0) return this.i18n.t('nodeWizard.positionFirstNode');
+    const position = this.effectivePosition();
+    return this.positionOptions().find(option => option.value === position)?.label ?? '';
+  });
+
   readonly sectionError = computed(() => {
     this.i18n.lang();
     return this.sections().length > 0 && !this.sectionId()
@@ -1057,6 +1083,6 @@ export class NodeCreationWizardComponent implements OnInit {
       contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
     };
-    this.completed.emit({ sectionId: this.sectionId(), node, position: this.position() });
+    this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
   }
 }

@@ -438,12 +438,21 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     },
   ];
 
-  it('asks where the node goes inside its unit, on the review step', async () => {
-    const fixture = await readingOfU1(UNIT_WITH_NODES);
-    const component = fixture.componentInstance;
-    component.name.set('Lectura');
-    component.contentId.set('m1');
-    component.goToStep('review');
+  /** Wizard on the unit step, before choosing a unit. */
+  async function onUnitStep(
+    sections: Section[] = UNITS,
+  ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
+    const fixture = await create(sections);
+    fixture.componentInstance.goToStep('section');
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('asks where the node goes on the unit step, once the unit is chosen', async () => {
+    const fixture = await onUnitStep(UNIT_WITH_NODES);
+    expect(text(fixture)).not.toContain('¿Dónde va el nodo dentro');
+
+    fixture.componentInstance.sectionId.set('u1');
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('¿Dónde va el nodo dentro de «Unidad 1»?');
@@ -451,15 +460,45 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   });
 
   it('says the node will be the first one when its unit is empty, without a selector', async () => {
-    const fixture = await readingOfU1();
-    const component = fixture.componentInstance;
-    component.name.set('Lectura');
-    component.contentId.set('m1');
-    component.goToStep('review');
+    const fixture = await onUnitStep();
+    fixture.componentInstance.sectionId.set('u1');
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('Va a ser el primer nodo de «Unidad 1».');
-    expect(text(fixture)).not.toContain('¿Dónde va el nodo');
+    expect(text(fixture)).not.toContain('¿Dónde va el nodo dentro');
+  });
+
+  it('shows the chosen place in the review summary', async () => {
+    const fixture = await readingOfU1(UNIT_WITH_NODES);
+    const component = fixture.componentInstance;
+    component.name.set('Lectura');
+    component.contentId.set('m1');
+    component.position.set('__start');
+    component.goToStep('review');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Ubicación');
+    expect(text(fixture)).toContain('Primero de la unidad');
+  });
+
+  it('puts the node last when the chosen place belongs to another unit', async () => {
+    const fixture = await readingOfU1([
+      ...UNIT_WITH_NODES,
+      { id: 'u2', name: 'Unidad 2', xpThreshold: 0, order: 2, activities: [] },
+    ]);
+    const component = fixture.componentInstance;
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => {
+      result = r;
+    });
+
+    component.position.set('u1-a1');
+    component.sectionId.set('u2');
+    component.name.set('Lectura');
+    component.contentId.set('m1');
+    component.create();
+
+    expect(result?.position).toBe('__end');
   });
 
   it('emits the chosen position with the node', async () => {

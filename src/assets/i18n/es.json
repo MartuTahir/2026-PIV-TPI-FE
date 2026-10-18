@@ -11104,7 +11104,7 @@
       "ADVANCED": "Avanzado"
     },
     "difficultyOption": "{{ label }} · {{ xp }} XP",
-    "sectionQuestion": "¿En qué unidad vive el nodo?",
+    "sectionQuestion": "¿Dónde va el nodo?",
     "noSectionsTitle": "Sin unidades",
     "noSectionsBody": "Creá primero una unidad en el constructor; el asistente la va a listar acá.",
     "section": "Unidad",
@@ -11140,6 +11140,8 @@
     "reviewDescription": "Descripción",
     "reviewMaterial": "Material",
     "reviewMandatory": "Obligatoria",
+    "reviewPosition": "Ubicación",
+    "positionFirstNode": "Primer nodo de la unidad",
     "yes": "Sí",
     "no": "No",
     "reviewChallenge": "Desafío",
