@@ -45,9 +45,12 @@
   font-size: 0.875rem;
 }
 
+/* The kit's pagination is a size container, so its width cannot come from its content: an `auto`
+   column gives it none and the page numbers pile up vertically. It gets a middle column with a
+   width of its own, which also keeps it centred under the table. */
 .pager-row {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr minmax(0, 2fr) 1fr;
   align-items: center;
   gap: 1rem;
 }
@@ -69,5 +72,10 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
+  }
+
+  /* Its own full row under the summary, so the page numbers have the width of the screen. */
+  .pager {
+    flex: 1 1 100%;
   }
 }
