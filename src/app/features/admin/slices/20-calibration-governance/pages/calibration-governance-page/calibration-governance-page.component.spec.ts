@@ -203,6 +203,54 @@ describe('CalibrationGovernancePageComponent', () => {
     expect(page.policyError()).toBe('admin.calibrationGovernance.errors.notFound');
   });
 
+  it('hides the form when another course is typed, so a save never goes to it', () => {
+    page.policyCourse.set(COURSE);
+    page.loadPolicy();
+    expect(page.policyEditable()).toBe(true);
+
+    page.policyCourse.set('22222222-2222-4333-8444-555555555555');
+    page.savePolicy();
+
+    expect(page.policyEditable()).toBe(false);
+    expect(service.updatePolicy).not.toHaveBeenCalled();
+  });
+
+  it('does not offer to create a policy when it could not be read', () => {
+    service.policy.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.policyCourse.set(COURSE);
+
+    page.loadPolicy();
+
+    expect(page.policyError()).toBe('admin.calibrationGovernance.errors.unavailable');
+    expect(page.policyEditable()).toBe(false);
+  });
+
+  it('reads the other pages of an audit search with the filters it was made with', () => {
+    page.auditReason.set('revisión semanal');
+    page.auditAction.set('calibration.run_started');
+    page.searchAudit();
+    page.auditAction.set('otra.accion');
+
+    page.searchAudit(1);
+
+    expect(service.auditEvents).toHaveBeenLastCalledWith({
+      reason: 'revisión semanal',
+      action: 'calibration.run_started',
+      page: 1,
+      size: 20,
+    });
+  });
+
+  it('reads the other pages of a drafts search with its reason', () => {
+    page.draftsReason.set('auditoría mensual');
+    page.searchDrafts();
+    page.draftsReason.set('otro motivo distinto');
+
+    page.searchDrafts(1);
+
+    expect(service.drafts).toHaveBeenLastCalledWith('auditoría mensual', 1, 20);
+  });
+
   it('does not ask for a policy without a valid course id', () => {
     page.policyCourse.set('no-es-un-id');
 
