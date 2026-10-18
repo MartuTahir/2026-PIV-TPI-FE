@@ -135,6 +135,36 @@ describe('GoldenSetImportModalComponent', () => {
     expect(imported).toHaveBeenCalledWith(1);
   });
 
+  it('does not report success when the second commit of a resumed batch is refused', () => {
+    render();
+    const imported = vi.fn();
+    modal.imported.subscribe(imported);
+    imports.commit
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    modal.useTemplate();
+    modal.check();
+
+    modal.importRows();
+    modal.importRows();
+
+    expect(imported).not.toHaveBeenCalled();
+    expect(modal.problem()).toBe('courses.calibration.import.failed');
+    expect(modal.open()).toBe(true);
+  });
+
+  it('creates a new batch after the service rejected the previous one', () => {
+    render();
+    imports.validate.mockReturnValueOnce(of({ id: 'b1', state: 'FAILED', rows: 0 }));
+    modal.useTemplate();
+    modal.check();
+
+    modal.importRows();
+    modal.importRows();
+
+    expect(imports.create).toHaveBeenCalledTimes(2);
+  });
+
   it('cannot be closed while the batch is being imported', () => {
     render();
     modal.busy.set(true);

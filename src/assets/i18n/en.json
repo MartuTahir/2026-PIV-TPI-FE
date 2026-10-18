@@ -11178,6 +11178,11 @@
     "updated": "🗺️ Archipelago updated",
     "enterDock": "⛵ SAIL TO THIS ISLAND →",
     "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "controlsAria": "Diorama controls",
+    "atmosphereAria": "Archipelago lighting",
+    "day": "Day",
+    "sunset": "Sunset",
+    "night": "Night",
     "biome": {
       "desert": "Desert",
       "snow": "Snow",
@@ -11195,19 +11200,6 @@
       "all": "To enter, complete the units: {{ names }}",
       "any": "To enter, complete any of these units: {{ names }}",
       "generic": "This unit is still locked: first complete what its nodes require in other units."
-    },
-    "controlsAria": "Diorama controls",
-    "atmosphereAria": "Archipelago lighting",
-    "day": "Day",
-    "sunset": "Sunset",
-    "night": "Night",
-    "resetZoom": "100%",
-    "resetZoomTitle": "Reset camera zoom",
-    "banner": {
-      "island": "ISLAND {{ index }}: {{ title }}",
-      "locked": "🔒 LOCKED",
-      "completed": "★ ★ ★ COMPLETED",
-      "inProgress": "⚔️ IN PROGRESS"
     }
   },
   "roadmapStore": {
@@ -12176,7 +12168,24 @@
     },
     "rankingNoteTitle": "The ranking covers the whole cohort",
     "rankingNote": "This view only filters the progress. The ranking and the XP belong to the whole cohort, whatever the group.",
-    "rankingLink": "See the ranking of the cohort"
+    "rankingLink": "See the ranking of the cohort",
+    "comparison": {
+      "title": "Compare groups",
+      "tableLabel": "Progress comparison across groups",
+      "rowError": "Could not be loaded",
+      "viewDetail": "View detail",
+      "selectGroup": "View details for {{ group }}",
+      "progressLabel": "{{ percent }}% average progress",
+      "xpNote": "XP belongs to the whole cohort. A student enrolled in more than one group contributes to both.",
+      "columns": {
+        "group": "Group",
+        "students": "Students",
+        "averageProgress": "Average progress",
+        "averageXp": "Average XP",
+        "withoutProgress": "No progress",
+        "actions": "Action"
+      }
+    }
   },
   "mentorEditor": {
     "title": "Guide character",
