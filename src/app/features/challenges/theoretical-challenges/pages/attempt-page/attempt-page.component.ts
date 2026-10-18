@@ -17,7 +17,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  EMPTY,
   Observable,
   Subject,
   catchError,
@@ -28,12 +27,9 @@ import {
   of,
   shareReplay,
   switchMap,
-  take,
   takeUntil,
-  takeWhile,
   tap,
   throwError,
-  timer,
 } from 'rxjs';
 
 import {
@@ -80,6 +76,7 @@ import {
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
 import { StudentPetService } from '../../data-access/student-pet';
@@ -115,29 +112,18 @@ export const SENT_MS = 1600;
  */
 export const ARCADE_SENT_MS = 10_000;
 
-/** HU102: how often the page asks for the result while the engine closes the attempt. */
-export const ENGINE_CLOSE_POLL_MS = 5000;
-
 /**
- * HU102: how many times it asks before giving up (3 minutes). The engine closes the attempt
- * about 30 seconds after the deadline; the student can always reload afterwards.
+ * HU102: how long before the deadline the last autosave has to leave, for the time the request
+ * takes. The backend takes no draft after the deadline, so a change in the last second does not
+ * wait the whole {@link AUTOSAVE_DELAY_MS}.
  */
-export const ENGINE_CLOSE_POLL_LIMIT = 36;
+export const DEADLINE_SAVE_MARGIN_MS = 300;
 
 /** Where the delivery stands: nothing going on, asking, on its way, done, or showing the result. */
 export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent' | 'result';
 
 /** Where the draft stands, for the status badge. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
-
-/**
- * HU102: whether the engine already closed the attempt after the time ran out: it was handed in
- * (SUBMIT) or closed without a submission (CLOSE).
- * @param result the attempt's result
- * @returns true once it is no longer open
- */
-const isClosedByEngine = (result: AttemptResult): boolean =>
-  result.submitted || result.status === 'CLOSED_BY_ENGINE';
 
 /**
  * Reads the backend error message, if any.
@@ -346,6 +332,19 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       } @else if (needsModeChoice()) {
         <!-- The questions wait for the choice made in the modal below. -->
       } @else {
+        <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
+             so a failed request at the deadline never leaves the student without a way out. -->
+        @if (engineNotice(); as attempt) {
+          <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
+        }
+        @if (engineWaitTimedOut() && waitingForEngine()) {
+          <generic-callout tone="info" [title]="'theoretical.attempt.engineWait.timeoutTitle' | t">
+            <p>{{ 'theoretical.attempt.engineWait.timeoutText' | t }}</p>
+            <generic-button variant="secondary" (click)="retryEngineWait()">
+              {{ 'theoretical.attempt.engineWait.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (arcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
@@ -405,17 +404,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     [detail]="showDetail()"
                     [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
-                  @if (engineWaitTimedOut() && waitingForEngine()) {
-                    <generic-callout
-                      tone="info"
-                      [title]="'theoretical.attempt.engineWait.timeoutTitle' | t"
-                    >
-                      <p>{{ 'theoretical.attempt.engineWait.timeoutText' | t }}</p>
-                      <generic-button variant="secondary" (click)="retryEngineWait()">
-                        {{ 'theoretical.attempt.engineWait.retry' | t }}
-                      </generic-button>
-                    </generic-callout>
-                  }
                   @if (attempt.submitted && !showDetail()) {
                     <div class="detail-actions">
                       <generic-button variant="ghost" (click)="openResult()">
@@ -1431,6 +1419,20 @@ export class AttemptPageComponent {
   readonly closedByEngine = computed(() => this.result()?.status === 'CLOSED_BY_ENGINE');
 
   /**
+   * HU102: the result whose notice tells what the engine does at time up. The classic view shows
+   * it in its own detail once the result says so; before that (the result still reads OPEN, for
+   * instance when every request failed) and in the arcade, which has no such detail, it comes here.
+   */
+  readonly engineNotice = computed<AttemptResult | null>(() => {
+    const result = this.result();
+    if (!result || result.submitted || (!this.waitingForEngine() && !this.closedByEngine())) {
+      return null;
+    }
+    if (result.status === 'OPEN') return { ...result, status: 'DEADLINE_PASSED' };
+    return this.arcade() ? result : null;
+  });
+
+  /**
    * HU102: the page asked for the result for the whole wait and the engine has not closed the
    * attempt yet. The student is told so and can ask again.
    */
@@ -1449,31 +1451,45 @@ export class AttemptPageComponent {
    */
   private awaitEngineClosure(): void {
     const attemptId = this.attemptId();
+    const epoch = this.attemptEpoch;
     this.engineClosing.set(true);
     this.engineWaitTimedOut.set(false);
-    timer(0, ENGINE_CLOSE_POLL_MS)
-      .pipe(
-        take(ENGINE_CLOSE_POLL_LIMIT),
-        switchMap(() => this.attempts.result(attemptId).pipe(catchError(() => EMPTY))),
-        takeWhile(result => !isClosedByEngine(result), true),
-        takeUntil(this.attemptChanged),
-        takeUntilDestroyed(this.destroyRef),
-      )
+    this.attempts
+      .awaitEngineClosure(attemptId)
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
           this.result.set(result);
-          if (!isClosedByEngine(result)) return;
-          this.engineClosing.set(false);
-          if (result.submitted) {
-            this.delivery.set('result');
+          if (isClosedByEngine(result)) {
+            this.closedAtTimeUp(attemptId, result);
           }
         },
         complete: () => {
+          // A wait cut by a change of attempt, a restart included, is not a timeout.
           const current = this.result();
-          if (attemptId !== this.attemptId() || (current && isClosedByEngine(current))) return;
+          if (epoch !== this.attemptEpoch || (current && isClosedByEngine(current))) return;
           this.engineWaitTimedOut.set(true);
         },
       });
+  }
+
+  /**
+   * HU102: the engine closed the attempt at time up. It ends like a delivery of the student: the
+   * roadmap refreshes, FORWARD_ONLY fixes every answer and, when it was handed in, the result comes
+   * up (in the arcade with a grade, after the walkway's tour back).
+   * @param attemptId the attempt
+   * @param result    the closing result
+   */
+  private closedAtTimeUp(attemptId: string, result: AttemptResult): void {
+    this.engineClosing.set(false);
+    if (!isDevAttempt(attemptId)) {
+      this.syncChannel.broadcast({ type: 'roadmap_updated' });
+    }
+    if (!result.submitted) return;
+    if (this.forward()) {
+      this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
+    }
+    this.showResultNow();
   }
 
   /**
@@ -1497,8 +1513,25 @@ export class AttemptPageComponent {
     // already on its way could drop the student's last answers.
     this.timer = setTimeout(
       () => this.flush().subscribe({ error: (error: unknown) => this.failSave(error) }),
-      AUTOSAVE_DELAY_MS,
+      this.autosaveDelay(),
     );
+  }
+
+  /**
+   * HU102: how long the autosave waits. Close to the deadline it leaves earlier, so an answer given
+   * within the time is saved before the backend stops taking the draft.
+   * @returns the wait in ms
+   */
+  private autosaveDelay(): number {
+    const view = this.view();
+    const received = this.viewReceivedAt();
+    const deadline = view?.closesAt ? Date.parse(view.closesAt) : Number.NaN;
+    const server = view?.serverTime ? Date.parse(view.serverTime) : Number.NaN;
+    if (Number.isNaN(deadline) || Number.isNaN(server) || received === null) {
+      return AUTOSAVE_DELAY_MS;
+    }
+    const left = deadline - (server + Date.now() - received);
+    return Math.max(0, Math.min(AUTOSAVE_DELAY_MS, left - DEADLINE_SAVE_MARGIN_MS));
   }
 
   /**
@@ -1633,6 +1666,8 @@ export class AttemptPageComponent {
    */
   submit(): void {
     if (this.submitting() || this.submitted() || this.loading() || !this.view()) return;
+    // HU102: the engine hands in or closes this attempt itself; a submission would get a 409.
+    if (this.waitingForEngine() || this.closedByEngine()) return;
     const canSave = this.canAnswer();
     const attemptId = this.attemptId();
     this.submitting.set(true);
@@ -1731,6 +1766,8 @@ export class AttemptPageComponent {
   private load(attemptId: string): void {
     this.attemptEpoch++;
     this.attemptChanged.next();
+    this.engineClosing.set(false);
+    this.engineWaitTimedOut.set(false);
     this.draftSave = null;
     clearTimeout(this.timer);
     clearTimeout(this.phaseTimer);

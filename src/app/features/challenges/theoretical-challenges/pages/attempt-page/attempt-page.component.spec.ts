@@ -3,12 +3,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, of, Subject, throwError } from 'rxjs';
+import { Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
+import {
+  ENGINE_CLOSE_POLL_LIMIT,
+  ENGINE_CLOSE_POLL_MS,
+  pollEngineClosure,
+} from '../../data-access/engine-closure';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
@@ -19,8 +24,6 @@ import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync
 import {
   ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
-  ENGINE_CLOSE_POLL_LIMIT,
-  ENGINE_CLOSE_POLL_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
   SENT_MS,
@@ -71,6 +74,7 @@ describe('AttemptPageComponent', () => {
     saveDraft: vi.fn(),
     submit: vi.fn(),
     challengeTitle: vi.fn(),
+    awaitEngineClosure: vi.fn(),
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
@@ -108,6 +112,10 @@ describe('AttemptPageComponent', () => {
     service.view.mockReturnValue(of(view));
     service.challengeTitle.mockReturnValue(of(null));
     service.result.mockReturnValue(of(open));
+    // The real polling, over the mocked result, so the specs count the requests it makes.
+    service.awaitEngineClosure.mockImplementation((attemptId: string) =>
+      pollEngineClosure(() => service.result(attemptId) as Observable<AttemptResult>),
+    );
     service.saveDraft.mockReturnValue(of({ savedAt: '2026-09-26T15:00:00Z' }));
     TestBed.configureTestingModule({
       providers: [
@@ -778,6 +786,153 @@ describe('AttemptPageComponent', () => {
 
       expect(page.submitted()).toBe(true);
       expect(service.submit).not.toHaveBeenCalled();
+    });
+
+    const graded: AttemptResult = {
+      ...open,
+      status: 'GRADED',
+      submitted: true,
+      grade: 100,
+      correction: 'IMMEDIATE',
+    };
+
+    it('shows the questions of the next attempt when the student moves to it during the wait', () => {
+      const OTHER = '9b2f1c3e-0000-4000-8000-000000000001';
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      expect(page.waitingForEngine()).toBe(true);
+
+      service.result.mockReturnValue(of({ ...open, attemptId: OTHER }));
+      sessionStorage.setItem(`tc.attempt-mode.${OTHER}`, 'CLASSIC');
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.waitingForEngine()).toBe(false);
+      expect(page.engineWaitTimedOut()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
+      ).not.toBeNull();
+    });
+
+    it('still says what happens and offers to retry when every request fails', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(page.result()?.status).toBe('OPEN');
+      expect(pageText()).toContain('Se está entregando');
+
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * ENGINE_CLOSE_POLL_LIMIT);
+      fixture.detectChanges();
+
+      expect(page.engineWaitTimedOut()).toBe(true);
+      expect(pageText()).toContain('theoretical.attempt.engineWait.timeoutTitle');
+      expect(pageText()).toContain('theoretical.attempt.engineWait.retry');
+    });
+
+    it('does not drop a request slower than the polling interval', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockClear();
+      service.result.mockReturnValue(timer(ENGINE_CLOSE_POLL_MS + 2000).pipe(map(() => graded)));
+
+      page.timeUp();
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS + 2000);
+
+      expect(page.submitted()).toBe(true);
+      expect(service.result).toHaveBeenCalledTimes(1);
+    });
+
+    it('a restart in the middle of the wait does not end as a timeout', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+
+      service.result.mockReturnValue(of(open));
+      page.restart();
+      vi.advanceTimersByTime(0);
+
+      expect(page.engineWaitTimedOut()).toBe(false);
+      expect(page.waitingForEngine()).toBe(false);
+    });
+
+    it('lets the roadmap refresh and fixes every answer when the engine hands the attempt in', () => {
+      service.view.mockReturnValue(
+        of({ ...view, onTimeLimit: 'SUBMIT' as const, navigation: 'FORWARD_ONLY' as const }),
+      );
+      const page = render();
+      const broadcast = vi.spyOn(TestBed.inject(SyncChannelService), 'broadcast');
+      service.result.mockReturnValue(of(graded));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+
+      expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
+      expect([...page.committed()]).toEqual([7]);
+      expect(page.delivery()).toBe('result');
+    });
+
+    it('in the arcade, says what happens, never submits, and takes the tour back with a grade', () => {
+      service.view.mockReturnValue(
+        of({ ...view, onTimeLimit: 'SUBMIT' as const, presentationMode: 'ARCADE' as const }),
+      );
+      const page = render();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(page.arcade()).toBe(true);
+      expect(pageText()).toContain('Se está entregando');
+      page.submit();
+      expect(service.submit).not.toHaveBeenCalled();
+
+      service.result.mockReturnValue(of(graded));
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+
+      expect(page.submitted()).toBe(true);
+      expect(page.delivery()).toBe('idle');
+    });
+
+    it('in the arcade, an attempt the engine closed with CLOSE says so', () => {
+      service.view.mockReturnValue(
+        of({ ...view, onTimeLimit: 'CLOSE' as const, presentationMode: 'ARCADE' as const }),
+      );
+      service.result.mockReturnValue(of({ ...open, status: 'CLOSED_BY_ENGINE' as const }));
+      render();
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('El intento se cerró');
+    });
+
+    it('autosaves at once close to the deadline, so an answer within the time is not lost', () => {
+      const serverTime = '2026-10-17T20:00:00.000Z';
+      service.view.mockReturnValue(
+        of({
+          ...view,
+          onTimeLimit: 'SUBMIT' as const,
+          serverTime,
+          closesAt: new Date(Date.parse(serverTime) + 200).toISOString(),
+        }),
+      );
+      const page = render();
+
+      page.answer(7, { value: true });
+      vi.advanceTimersByTime(0);
+
+      expect(service.saveDraft).toHaveBeenCalledTimes(1);
     });
 
     it('still submits at zero with MARK_LATE, as before', () => {
