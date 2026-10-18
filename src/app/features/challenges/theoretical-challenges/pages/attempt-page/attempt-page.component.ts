@@ -568,17 +568,20 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         /*
          * The content area of the shell is centered and capped at 1600px: on a wide screen the page
          * reaches both edges anyway, from the rail to the right edge, by taking the difference
-         * between its box and the space right of the rail. The rail and the padding are the shell's
-         * own variables, so the page follows them if the shell changes.
+         * between its box and the space right of the rail (the padding is already inside that
+         * difference: taking it off again left the scene 32px under the rail and past the right
+         * edge). The rail and the padding are the shell's own variables, so the page follows them
+         * if the shell changes.
          */
         margin: calc(-1 * var(--shell-pad-top, 22px))
-          calc((100% - 100vw + var(--shell-rail-width, 64px)) / 2 - var(--shell-pad-inline, 32px))
+          calc((100% - 100vw + var(--shell-rail-width, 64px)) / 2)
           calc(-1 * var(--shell-pad-bottom, 32px));
         padding: 0;
         /* The scene fills the window below the top bar, whose height the shell measures. */
         --walk-height: calc(100dvh - var(--shell-header-height, 3.5rem));
         --walk-frame: 0px;
         --walk-chrome: 0px;
+        --walk-ratio: auto;
       }
 
       /* The switch over the scene: a plate that reads on any backdrop. */

@@ -10,7 +10,9 @@
   position: relative;
   container-type: size;
   width: 100%;
-  aspect-ratio: 16 / 9;
+
+  /* The page gives the scene its height, so it takes no ratio there: with both, a narrow window stretched the page. */
+  aspect-ratio: var(--walk-ratio, 16 / 9);
   height: var(--walk-height, auto);
   max-height: calc(100vh - var(--walk-chrome, 11rem));
   min-height: 18rem;
