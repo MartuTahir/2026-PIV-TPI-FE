@@ -1,3 +1,4 @@
+import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { signal } from '@angular/core';
@@ -7,9 +8,8 @@ import { provideRouter } from '@angular/router';
 
 import { GenericIcon } from '@2026-p4-fe/ui';
 
-import { UserAccounting } from '../../../accounting/data-access/accounting.models';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { CourseWallet } from '../../data-access/market-header-data.service';
 import { CourseMarketComingSoonPageComponent } from './course-market-coming-soon-page.component';
 
 const contextStub: Pick<CourseMarketContextService, 'courseName' | 'canSeeOwnInventory'> = {
@@ -19,7 +19,7 @@ const contextStub: Pick<CourseMarketContextService, 'courseName' | 'canSeeOwnInv
 
 describe('CourseMarketComingSoonPageComponent', () => {
   let fixture: ComponentFixture<CourseMarketComingSoonPageComponent>;
-  const accounting = signal<UserAccounting | undefined>(undefined);
+  const accounting = signal<CourseWallet | null | undefined>(undefined);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -30,15 +30,10 @@ describe('CourseMarketComingSoonPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CourseMarketComingSoonPageComponent],
       providers: [
+        provideMarketHeaderTesting(accounting),
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CourseMarketContextService, useValue: contextStub },
-        {
-          provide: AccountingService,
-          useValue: {
-            userAccounting: { value: accounting.asReadonly(), error: signal<unknown>(undefined) },
-          },
-        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseMarketComingSoonPageComponent);
@@ -50,17 +45,14 @@ describe('CourseMarketComingSoonPageComponent', () => {
 
     const header = element().querySelector('app-course-market-header');
     expect(header?.textContent).toContain('Programación IV');
-    expect(header?.querySelectorAll('nav.tpi-tabs a').length).toBe(5);
+    expect(header?.querySelectorAll('nav.tpi-tabs a').length).toBe(7);
   });
 
   it('shows the wallet of the course in the header once the balance is known', () => {
     fixture.detectChanges();
     expect(element().querySelector('a.wallet')).toBeNull();
 
-    accounting.set({
-      userId: 'u-1',
-      courses: [{ courseId: 'c-1', coins: 1240 }],
-    } as unknown as UserAccounting);
+    accounting.set({ available: 1240, reserved: 0 });
     fixture.detectChanges();
 
     expect(element().querySelector('a.wallet')?.textContent).toContain('1.240');

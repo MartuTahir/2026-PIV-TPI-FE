@@ -228,6 +228,17 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Alertas' },
       },
+      // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
+      // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
+      {
+        path: 'legal/terms',
+        canMatch: [permissionGuard('manageTerms')],
+        loadComponent: () =>
+          import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
+            m => m.LegalTermsPageComponent,
+          ),
+        data: { sectionTitle: 'Términos y condiciones' },
+      },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {
         path: 'users',

@@ -1,3 +1,4 @@
+import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
@@ -75,6 +76,7 @@ describe('OfferDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [OfferDetailPageComponent],
       providers: [
+        provideMarketHeaderTesting(),
         provideSpanishI18n(),
         provideRouter([]),
         { provide: OfferDetailService, useValue: service },
