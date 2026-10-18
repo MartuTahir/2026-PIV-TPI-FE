@@ -6742,6 +6742,12 @@
       "regenerating": "Regenerando...",
       "regenerate": "Regenerar",
       "customize": "Personalizar",
+      "adminMenu": "Administrar curso",
+      "invitations": "Invitaciones",
+      "teamSummary": "Equipo docente: {{ lead }} + {{ count }} profesores",
+      "teamSummaryOnly": "Equipo docente: {{ lead }}",
+      "teamSeeAll": "Ver todos",
+      "teamSeeLess": "Ver menos",
       "customizeAria": "Personalizar código de invitación",
       "codeModalTitle": "Personalizar código de invitación",
       "codeModalSubtitle": "Elegí el código que van a usar tus alumnos. El código anterior deja de funcionar.",
@@ -7020,6 +7026,9 @@
       "savedTitle": "Cambios guardados",
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
+      "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
+      "moreActions": "Más acciones",
+      "dragHandle": "Arrastrá para reordenar",
       "exitReorder": "Salir de ordenar",
       "reorder": "Ordenar",
       "newSection": "Nueva sección",
@@ -7062,8 +7071,8 @@
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
       "saveOrderSuccess": "Se actualizó el orden de las unidades.",
-      "roadmapMap": "🗺️ Ver mapa del roadmap",
-      "roadmapBadges": "🏅 Insignias del curso",
+      "roadmapMap": "Ver mapa del roadmap",
+      "roadmapBadges": "Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina"
     },
@@ -7096,6 +7105,8 @@
       "subsectionsAria": "Subsecciones de {{ title }}",
       "subsections": "Subsecciones",
       "subsectionActions": "Acciones de la subsección {{ title }}",
+      "subsectionsCount": "{{ count }} subunidades",
+      "statsAria": "Resumen de {{ title }}",
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
@@ -7426,6 +7437,7 @@
     },
     "participants": {
       "viewTabsAria": "Vistas de participantes e invitaciones",
+      "invitationSectionAria": "Código de invitación del curso",
       "participantsTab": "Participantes",
       "participantsTabCount": "Participantes ({{ count }})",
       "invitationsTab": "Invitaciones",
@@ -10107,7 +10119,11 @@
     "biome": "Bioma de la unidad",
     "unitRules": "Reglas de la unidad",
     "unitRulesAria": "Reglas de la unidad {{ name }}",
-    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad.",
+    "removeConfirmTitle": "¿Eliminar este nodo?",
+    "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
+    "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
+    "removeConfirm": "Eliminar nodo"
   },
   "islandCard": {
     "complete": "✅ Completada",

@@ -6742,6 +6742,12 @@
       "regenerating": "Regenerating...",
       "regenerate": "Regenerate",
       "customize": "Customize",
+      "adminMenu": "Manage course",
+      "invitations": "Invitations",
+      "teamSummary": "Teaching team: {{ lead }} + {{ count }} professors",
+      "teamSummaryOnly": "Teaching team: {{ lead }}",
+      "teamSeeAll": "See all",
+      "teamSeeLess": "See less",
       "customizeAria": "Customize invitation code",
       "codeModalTitle": "Customize invitation code",
       "codeModalSubtitle": "Choose the code your students will use. The previous code stops working.",
@@ -7020,6 +7026,9 @@
       "savedTitle": "Changes saved",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
+      "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "moreActions": "More actions",
+      "dragHandle": "Drag to reorder",
       "exitReorder": "Stop reordering",
       "reorder": "Reorder",
       "newSection": "New section",
@@ -7062,8 +7071,8 @@
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
       "saveOrderSuccess": "Unit order updated.",
-      "roadmapMap": "🗺️ View roadmap map",
-      "roadmapBadges": "🏅 Course badges",
+      "roadmapMap": "View roadmap map",
+      "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront"
     },
@@ -7096,6 +7105,8 @@
       "subsectionsAria": "Subsections of {{ title }}",
       "subsections": "Subsections",
       "subsectionActions": "Actions for subsection {{ title }}",
+      "subsectionsCount": "{{ count }} sub-units",
+      "statsAria": "Summary of {{ title }}",
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
@@ -7426,6 +7437,7 @@
     },
     "participants": {
       "viewTabsAria": "Participants and invitations views",
+      "invitationSectionAria": "Course invitation code",
       "participantsTab": "Participants",
       "participantsTabCount": "Participants ({{ count }})",
       "invitationsTab": "Invitations",
@@ -10107,7 +10119,11 @@
     "biome": "Unit biome",
     "unitRules": "Unit rules",
     "unitRulesAria": "Rules of the unit {{ name }}",
-    "dragHint": "Drag a node to change its order in the unit."
+    "dragHint": "Drag a node to change its order in the unit.",
+    "removeConfirmTitle": "Delete this node?",
+    "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
+    "removeConfirmAria": "Confirm deleting the node {{ name }}",
+    "removeConfirm": "Delete node"
   },
   "islandCard": {
     "complete": "✅ Completed",

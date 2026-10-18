@@ -22,11 +22,13 @@ import {
   GenericButton,
   GenericIcon,
   type GenericIconName,
+  GenericModal,
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -123,9 +125,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
+    OverlayFocusDirective,
     RulesWizardComponent,
     GenericButton,
     GenericIcon,
+    GenericModal,
     GenericSelect,
     GenericTitle,
     TPipe,
@@ -341,6 +345,31 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           (completed)="onUnitRulesSave(un.id, $event)"
         />
       }
+
+      @if (pendingRemoval(); as node) {
+        <generic-modal
+          [open]="true"
+          [title]="'roadmapNodes.removeConfirmTitle' | t"
+          [subtitle]="node.name"
+          size="sm"
+          [closeLabel]="'courses.common.close' | t"
+          (closed)="cancelRemoval()"
+        >
+          <p class="remove-confirm-lead">{{ 'roadmapNodes.removeConfirmLead' | t }}</p>
+          <div class="modal-actions" footer>
+            <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
+              {{ 'courses.common.cancel' | t }}
+            </generic-button>
+            <generic-button
+              variant="danger"
+              [attr.aria-label]="'roadmapNodes.removeConfirmAria' | t: { name: node.name }"
+              (click)="confirmRemoval()"
+            >
+              {{ 'roadmapNodes.removeConfirm' | t }}
+            </generic-button>
+          </div>
+        </generic-modal>
+      }
     </ng-template>
   `,
   styles: `
@@ -463,6 +492,14 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       gap: var(--space-2);
       margin-top: var(--space-3);
     }
+    .remove-confirm-lead {
+      margin: 0 0 0.75rem;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -478,6 +515,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       .node-actions {
         grid-column: 1 / -1;
         justify-content: flex-start;
+      }
+    }
+    @media (max-width: 32rem) {
+      .modal-actions {
+        flex-direction: column-reverse;
       }
     }
   `,
@@ -564,10 +606,17 @@ export class RoadmapSectionNodesComponent {
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
 
-  /** Whether the node dialog, the assistant or the rules are open. */
+  /** Node whose removal is waiting for the confirmation modal. */
+  readonly pendingRemoval = signal<Activity | null>(null);
+
+  /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
     () =>
-      !!this.editing() || !!this.wizardSectionId() || !!this.rulesNodeId() || this.unitRulesOpen(),
+      !!this.editing() ||
+      !!this.wizardSectionId() ||
+      !!this.rulesNodeId() ||
+      !!this.pendingRemoval() ||
+      this.unitRulesOpen(),
   );
 
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
@@ -822,15 +871,30 @@ export class RoadmapSectionNodesComponent {
       .map(activity => activity.name);
   }
 
-  /** Edits the node of the row; a resource without node opens the dialog of its new reading node. */
-  /** Removes a node (from the roadmap) or a material (from Courses, when it is not a node yet). */
+  /**
+   * Removes a node (from the roadmap) or a material (from Courses, when it is not a node yet).
+   * Removing a node is destructive, so it asks for confirmation first; a material without a node
+   * is only unlinked from the section and goes straight through.
+   */
   removeRow(row: NodeRow): void {
     if (row.kind === 'node') {
-      const unit = this.unit();
-      if (unit) this.store.removeActivity(unit.id, row.node.id);
+      if (this.unit()) this.pendingRemoval.set(row.node);
       return;
     }
     this.removeResource.emit(row.resource.id);
+  }
+
+  /** Closes the removal confirmation without touching the roadmap. */
+  cancelRemoval(): void {
+    this.pendingRemoval.set(null);
+  }
+
+  /** Removes the node the confirmation was about. */
+  confirmRemoval(): void {
+    const node = this.pendingRemoval();
+    const unit = this.unit();
+    this.pendingRemoval.set(null);
+    if (node && unit) this.store.removeActivity(unit.id, node.id);
   }
 
   edit(row: NodeRow): void {

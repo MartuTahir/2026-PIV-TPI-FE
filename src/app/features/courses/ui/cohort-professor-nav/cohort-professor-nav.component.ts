@@ -147,10 +147,12 @@ export class CohortProfessorNavComponent {
 
   private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
-    { id: 'chat', label: 'courses.nav.chat', path: 'chat', icon: 'chat' },
-    { id: 'participants', label: 'courses.nav.participants', path: 'participants', icon: 'user' },
-    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
-    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+    {
+      id: 'participants',
+      label: 'courses.nav.participants',
+      path: 'participants',
+      icon: 'user',
+    },
     {
       id: 'groups',
       label: 'courses.nav.groups',
@@ -158,6 +160,9 @@ export class CohortProfessorNavComponent {
       icon: 'user',
       isGroupIcon: true,
     },
+    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
+    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+    { id: 'chat', label: 'courses.nav.chat', path: 'chat', icon: 'chat' },
     { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
   ];
 

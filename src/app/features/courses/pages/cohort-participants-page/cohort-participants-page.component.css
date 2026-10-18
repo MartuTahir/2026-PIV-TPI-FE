@@ -128,3 +128,52 @@
   color: var(--tpi-danger);
   font-weight: 500;
 }
+
+.invitation-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
+  border: 1px solid color-mix(in srgb, var(--tpi-primary) 25%, var(--tpi-border));
+  border-radius: 10px;
+}
+
+.invitation-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.invitation-heading-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.invitation-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.invitation-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.invitation-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.invitation-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
