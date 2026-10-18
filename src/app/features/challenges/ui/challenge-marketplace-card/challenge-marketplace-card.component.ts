@@ -41,12 +41,10 @@ export class ChallengeMarketplaceCardComponent {
   readonly difficultyLabel = input.required<string>();
   /** Publication date already formatted for the active language. */
   readonly sharedAtText = input.required<string>();
+  /** Author name the page resolved (or its loading/unidentified text); never the raw id. */
+  readonly authorName = input.required<string>();
   /** Heading level inside the page outline; cards sit under the page `h1` and list `h2`. */
   readonly headingLevel = input<2 | 3>(3);
-  /** Resolved author name; falls back to the challenge authorId when missing. */
-  readonly authorName = input<string>();
-  /** Display author: resolved author name or raw authorId. */
-  readonly displayAuthor = computed(() => this.authorName()?.trim() ?? this.challenge().authorId);
   /** Requests the preview for this challenge from the containing page. */
   readonly previewRequested = output<MarketplaceChallenge>();
   /** Copy flow phase of this challenge; only its own button reacts to it. */

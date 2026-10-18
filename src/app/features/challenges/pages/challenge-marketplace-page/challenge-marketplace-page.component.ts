@@ -10,6 +10,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -41,6 +42,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { challengeErrorStatus } from '../../data-access/challenge-error-message';
@@ -59,9 +61,13 @@ import {
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
 import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
+import {
+  MarketplaceAuthor,
+  distinctAuthorIds,
+  resolveMarketplaceAuthor,
+} from '../../utils/marketplace-author.util';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
-import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -97,7 +103,8 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
  * `cards` (browsing content); the cards/list choice is remembered per screen.
  * Publishing and withdrawing are separate slices; preview is loaded on demand and
  * slice F3 adds the copy flow: one logical attempt per button click, polling the
- * operation until it finishes.
+ * operation until it finishes. Authors are shown by name (G09-HU41): the page asks
+ * users-service for each distinct author of the loaded page and of the preview, once.
  */
 @Component({
   selector: 'app-challenge-marketplace-page',
@@ -124,6 +131,7 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     HelpHintComponent,
     RouterLink,
   ],
+  // Scoped to the page: the names cache lives while the catalog is open.
   providers: [UserLookupService],
   templateUrl: './challenge-marketplace-page.component.html',
   styleUrl: './challenge-marketplace-page.component.css',
@@ -133,7 +141,6 @@ export class ChallengeMarketplacePageComponent {
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
   private readonly service = inject(ChallengeMarketplaceService);
-  private readonly userLookup = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
@@ -142,6 +149,7 @@ export class ChallengeMarketplacePageComponent {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly copyService = inject(ChallengeMarketplaceCopyService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authors = inject(UserLookupService);
   private copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
@@ -238,36 +246,49 @@ export class ChallengeMarketplacePageComponent {
         this.snapshot.set(this.resource.value());
       }
     });
+    // A new page or a reload gives failed lookups another chance.
     effect(() => {
-      const ids = this.items().map(item => item.authorId);
-      const previewAuthorId = this.previewData()?.authorId;
-      const allIds = previewAuthorId ? [...ids, previewAuthorId] : ids;
-      if (allIds.length > 0) {
-        this.userLookup.request(allIds);
-      }
+      this.items();
+      untracked(() => this.authors.retryFailed());
+    });
+    // Asks for the authors on screen; ids already asked for are skipped by the lookup.
+    effect(() => {
+      this.authors.request(
+        distinctAuthorIds([
+          ...this.items().map(item => item.authorId),
+          this.previewData()?.authorId,
+        ]),
+      );
     });
     afterNextRender(() => this.heading()?.nativeElement.focus());
-  }
-
-  /** Formatted author name, or the author id when not resolved yet. */
-  authorNameFor(authorId: string | null | undefined): string {
-    if (!authorId) {
-      return '';
-    }
-    const user = this.userLookup.users().get(authorId);
-    if (!user) {
-      return authorId;
-    }
-    const fullName = `${user.firstNames} ${user.lastNames}`.trim();
-    if (fullName) {
-      return fullName;
-    }
-    return user.email ?? authorId;
   }
 
   /** Domain item behind a table row. */
   itemFor(row: GenericTableRow): MarketplaceChallenge {
     return this.itemMap().get(String(row['id']))!;
+  }
+
+  /** How the author of one shared challenge stands so far: named, loading or unidentified. */
+  authorFor(authorId: string): MarketplaceAuthor {
+    return resolveMarketplaceAuthor(authorId, {
+      users: this.authors.users(),
+      unknown: this.authors.unknown(),
+      failed: this.authors.failed(),
+    });
+  }
+
+  /** Author text shown on cards, rows and the preview; never the raw id. */
+  authorName(authorId: string): string {
+    const author = this.authorFor(authorId);
+    if (author.status === 'resolved') {
+      return author.name;
+    }
+    const keys = {
+      loading: 'challengeMarketplace.authorLoading',
+      unavailable: 'challengeMarketplace.authorUnavailable',
+      unidentified: 'challengeMarketplace.authorUnknown',
+    } as const;
+    return this.i18n.t(keys[author.status]);
   }
 
   difficultyLabel(difficulty: string): string {

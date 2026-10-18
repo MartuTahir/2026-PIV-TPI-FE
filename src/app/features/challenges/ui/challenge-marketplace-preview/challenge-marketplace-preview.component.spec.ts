@@ -57,12 +57,13 @@ describe('ChallengeMarketplacePreviewComponent', () => {
     fixture.componentRef.setInput('preview', preview);
     fixture.componentRef.setInput('difficultyLabel', 'Medio');
     fixture.componentRef.setInput('sharedAtText', '11/10/2026');
+    fixture.componentRef.setInput('authorName', 'Ana Paz');
     fixture.detectChanges();
     root = fixture.nativeElement as HTMLElement;
   });
 
   it('shows publication data, settings and student-visible question content', () => {
-    expect(root.textContent).toContain('teacher-1');
+    expect(root.textContent).toContain('Ana Paz');
     expect(root.textContent).toContain('Corrección inmediata');
     expect(root.textContent).toContain('Opción múltiple');
     expect(root.textContent).toContain('¿Qué es la recursión?');
@@ -70,11 +71,18 @@ describe('ChallengeMarketplacePreviewComponent', () => {
     expect(root.textContent).toContain('10 puntos');
   });
 
-  it('shows the resolved author name when provided instead of the raw id', () => {
-    fixture.componentRef.setInput('authorName', 'Grace Hopper');
+  it('shows the author name in the publication data instead of the raw id', () => {
+    const author = root.querySelector('.publication-meta dd.author')!;
+    expect(author.previousElementSibling?.textContent?.trim()).toBe('Autor');
+    expect(author.textContent?.trim()).toBe('Ana Paz');
+    expect(root.textContent).not.toContain('teacher-1');
+  });
+
+  it('shows the unidentified text the page resolved for an unknown author', () => {
+    fixture.componentRef.setInput('authorName', 'Profesor no identificado');
     fixture.detectChanges();
 
-    expect(root.querySelector('dd.author')?.textContent?.trim()).toBe('Grace Hopper');
+    expect(root.querySelector('dd.author')?.textContent?.trim()).toBe('Profesor no identificado');
   });
 
   it('places the contextual help button beside the questions title and never inside the heading', () => {

@@ -47,7 +47,6 @@
         [listTitle]="'challengeMarketplace.view.list' | t"
       />
     </div>
-    <p class="note">{{ 'challengeMarketplace.authorNote' | t }}</p>
     @if (resource.isLoading() && snapshot()) {
       <div class="refresh-status" aria-hidden="true">
         <generic-spinner size="sm" />
@@ -136,9 +135,9 @@
               <li>
                 <app-challenge-marketplace-card
                   [challenge]="item"
-                  [authorName]="authorNameFor(item.authorId)"
                   [difficultyLabel]="difficultyLabel(item.difficulty)"
                   [sharedAtText]="sharedAtText(item.sharedAt)"
+                  [authorName]="authorName(item.authorId)"
                   [headingLevel]="2"
                   [copyPhase]="phaseFor(item.id)"
                   (copyRequested)="copyChallenge(item)"
@@ -171,7 +170,9 @@
                 </div>
               </ng-template>
               <ng-template genericTableCell="author" let-value>
-                <span class="author">{{ authorNameFor(itemFor(value).authorId) }}</span>
+                <span class="author" aria-live="polite">
+                  {{ authorName(itemFor(value).authorId) }}
+                </span>
               </ng-template>
               <ng-template genericTableCell="sharedAt" let-value>
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
@@ -305,9 +306,9 @@
       } @else if (previewData(); as details) {
         <app-challenge-marketplace-preview
           [preview]="details"
-          [authorName]="authorNameFor(details.authorId)"
           [difficultyLabel]="difficultyLabel(details.difficulty)"
           [sharedAtText]="sharedAtText(details.sharedAt)"
+          [authorName]="authorName(details.authorId)"
         />
       } @else {
         <generic-empty-state
