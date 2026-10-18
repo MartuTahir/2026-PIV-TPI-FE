@@ -31,7 +31,8 @@
   display: none;
 }
 
-.rubric-panel {
+.rubric-panel,
+.execution-panel {
   overflow: auto;
 }
 
@@ -271,4 +272,14 @@ app-authoring-open-files {
 app-authoring-worktree {
   flex: 1;
   min-height: 0;
+}
+
+.calibration-panel {
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+
+.calibration-no-course {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }

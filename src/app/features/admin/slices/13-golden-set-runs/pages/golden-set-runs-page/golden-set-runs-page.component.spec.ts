@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
@@ -58,6 +59,7 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
   TestBed.configureTestingModule({
     imports: [GoldenSetRunsPageComponent],
     providers: [
+      provideSpanishI18n(),
       {
         provide: CalibrationRunsService,
         useValue: {
@@ -96,10 +98,13 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(host(fixture).textContent).toContain('Desaprobado');
   });
 
-  it('shows the spinner while the runs load', () => {
+  it('shows a skeleton, announced as loading, while the runs load', () => {
     const { fixture } = setup({ runs: { isLoading: true } });
 
-    expect(host(fixture).querySelector('generic-spinner')).not.toBeNull();
+    expect(host(fixture).querySelector('generic-skeleton')).not.toBeNull();
+    expect(host(fixture).querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+      'Cargando corridas…',
+    );
     expect(host(fixture).querySelector('.runs-table')).toBeNull();
   });
 
@@ -138,22 +143,33 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(component.isStarting()).toBe(false);
   });
 
-  it('tells the ADMIN when T07 is unavailable (503) on start', () => {
+  it('tells the ADMIN when the calibration cannot run now (503) on start, with the detail', () => {
     const { component, startSubject } = setup();
 
     component.startCalibration();
-    startSubject.error(new HttpErrorResponse({ status: 503 }));
+    startSubject.error(
+      new HttpErrorResponse({
+        status: 503,
+        error: { detail: 'No hay política de presupuesto para EVALUATOR' },
+      }),
+    );
 
-    expect(component.errorMessage()).toContain('no está disponible');
+    expect(component.errorMessage()).toContain('La calibración no está disponible ahora');
+    expect(component.errorMessage()).toContain('No hay política de presupuesto para EVALUATOR');
   });
 
-  it('tells the ADMIN when T07 rejected the credentials (502) on start', () => {
+  it('shows what llm-service answered when there is no candidate to calibrate (409)', () => {
     const { component, startSubject } = setup();
 
     component.startCalibration();
-    startSubject.error(new HttpErrorResponse({ status: 502 }));
+    startSubject.error(
+      new HttpErrorResponse({
+        status: 409,
+        error: { detail: 'Seleccione un modelo candidato para calibrar' },
+      }),
+    );
 
-    expect(component.errorMessage()).toContain('rechazó las credenciales');
+    expect(component.errorMessage()).toBe('Seleccione un modelo candidato para calibrar');
   });
 
   it('loads and renders the per-dimension errors of a run', () => {
@@ -171,9 +187,35 @@ describe('GoldenSetRunsPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(host(fixture).querySelector('.run-detail')).not.toBeNull();
-    expect(host(fixture).querySelectorAll('.run-detail .detail-table tbody tr').length).toBe(2);
-    expect(host(fixture).textContent).toContain('claridad');
+    expect(host(fixture).querySelector('generic-drawer')).not.toBeNull();
+    expect(host(fixture).querySelector('.dimensions')?.textContent).toContain('claridad');
+    expect(host(fixture).querySelectorAll('.dimensions dt').length).toBe(2);
+  });
+
+  it('reads a FAILED run with an explicit failure as an error, and one without it as a disapproval', () => {
+    const { component } = setup();
+
+    expect(component.verdictOf({ state: 'FAILED', failureDetail: 'Sin cuota' })).toBe('ERROR');
+    expect(component.verdictOf({ state: 'FAILED', mae: 9.1 })).toBe('FAILED');
+    expect(component.verdictOf({ state: 'FAILED' })).toBe('FAILED');
+    expect(component.failureOf({ state: 'FAILED', failure_detail: 'Sin cuota' })).toBe('Sin cuota');
+  });
+
+  it('shows why a run did not finish and closes the drawer', () => {
+    const { fixture, component, getRunMock } = setup();
+    const detailSubject = new Subject<unknown>();
+    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+
+    component.showDetail(RUNS[1]);
+    detailSubject.next({ id: 'run-2', state: 'FAILED', failureDetail: 'Sin cuota' });
+    fixture.detectChanges();
+
+    expect(host(fixture).textContent).toContain('Con error');
+    expect(host(fixture).textContent).toContain('Sin cuota');
+
+    component.closeDetail();
+    fixture.detectChanges();
+    expect(host(fixture).querySelector('generic-drawer')).toBeNull();
   });
 
   it('refuses to open the detail of a run without an id', () => {

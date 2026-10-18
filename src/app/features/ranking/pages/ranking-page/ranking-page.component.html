@@ -1,6 +1,32 @@
 <section class="ranking-page">
   <header class="page-head">
-    <h1>{{ 'ranking.page.title' | t }}</h1>
+    <div class="page-title-group">
+      <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
+      @if (courseName()) {
+        <span class="head-separator" aria-hidden="true">/</span>
+        <div class="head-meta">
+          <span class="course-chip">
+            <span class="visually-hidden">{{ 'ranking.page.course.label' | t }}:</span>
+            {{ courseName() }}
+          </span>
+          @if (groupName()) {
+            <span class="group-chip">
+              <span class="visually-hidden">{{ 'ranking.page.group.label' | t }}:</span>
+              {{ groupName() }}
+            </span>
+          }
+        </div>
+      }
+    </div>
+    @if (courseId() && groupOptions().length) {
+      <generic-select
+        class="group-select"
+        [label]="'ranking.page.group.label' | t"
+        [options]="selectOptions()"
+        [value]="selectedGroup()"
+        (valueChange)="onGroupChange($event)"
+      />
+    }
   </header>
 
   @if (!courseId()) {
@@ -30,9 +56,13 @@
         <ul>
           @for (course of choices(); track course.id) {
             <li>
-              <a class="course-link" [routerLink]="['/ranking', course.id]">
-                {{ course.name }}
-              </a>
+              <generic-content-card
+                layout="row"
+                [headingLevel]="2"
+                [title]="course.name"
+                [href]="'/ranking/' + course.id"
+                (opened)="openCourse($event, course.id)"
+              />
             </li>
           }
         </ul>
@@ -149,8 +179,7 @@
     }
 
     <!-- How the zones and the promotion work (RF-RNK-05/06/09), for students and staff alike. -->
-    <details class="how-promo">
-      <summary>{{ 'ranking.page.howPromo.summary' | t }}</summary>
+    <generic-disclosure class="how-promo" [title]="'ranking.page.howPromo.summary' | t">
       <p>{{ 'ranking.page.howPromo.intro' | t }}</p>
       <ul>
         <li>{{ 'ranking.page.howPromo.zone' | t }}</li>
@@ -160,7 +189,7 @@
       <p>{{ 'ranking.page.howPromo.risk' | t }}</p>
       <p>{{ 'ranking.tiebreak.legend' | t }}</p>
       <p class="muted">{{ 'ranking.page.howPromo.min' | t }}</p>
-    </details>
+    </generic-disclosure>
 
     @if (!zonesActive()) {
       <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>

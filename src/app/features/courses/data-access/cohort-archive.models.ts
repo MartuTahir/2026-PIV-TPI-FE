@@ -1,12 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nParams } from '../../../core/i18n';
+import { ApiError } from '../../../core/models/problem-details.model';
+
 /** Reason returned in the `code` field when a cohort cannot be archived (409). */
 export type CohortArchiveConflictCode =
   | 'COHORT_NOT_ACTIVE'
   | 'PENDING_ENROLLMENTS'
   | 'MISSING_FINAL_ACADEMIC_STATUS'
   | 'PENDING_BLOCKING_QUIZZES'
-  | 'OPEN_CHALLENGE_ATTEMPTS';
+  | 'OPEN_CHALLENGE_ATTEMPTS'
+  | 'PENDING_LLM_EVALUATIONS';
 
 const CONFLICT_CODES: readonly CohortArchiveConflictCode[] = [
   'COHORT_NOT_ACTIVE',
@@ -14,31 +18,88 @@ const CONFLICT_CODES: readonly CohortArchiveConflictCode[] = [
   'MISSING_FINAL_ACADEMIC_STATUS',
   'PENDING_BLOCKING_QUIZZES',
   'OPEN_CHALLENGE_ATTEMPTS',
+  'PENDING_LLM_EVALUATIONS',
 ];
+
+/** i18n key and interpolation params of the message shown for a failed archive. */
+export interface ArchiveErrorMessage {
+  key: string;
+  params?: I18nParams;
+}
 
 function isConflictCode(value: unknown): value is CohortArchiveConflictCode {
   return typeof value === 'string' && (CONFLICT_CODES as readonly string[]).includes(value);
 }
 
-/** Maps a failed archive request to the i18n key of a message the user can act on. */
-export function archiveErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : null;
-
-  if (error.status === 409 && isConflictCode(code)) {
-    return `courses.archiveErrors.${code}`;
+/**
+ * Status and body of the failure. A problem+json answer reaches the page as the
+ * interceptor's `ApiError` (body already camelCased); anything else stays an
+ * `HttpErrorResponse`.
+ */
+function failureOf(error: unknown): { status: number; body: Record<string, unknown> } {
+  if (error instanceof ApiError) {
+    return { status: error.problem.status, body: { ...error.problem } };
   }
-  switch (error.status) {
+  if (error instanceof HttpErrorResponse) {
+    const body: unknown = error.error;
+    return {
+      status: error.status,
+      body: typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {},
+    };
+  }
+  return { status: 0, body: {} };
+}
+
+/** Formats an instant as `DD/MM/YYYY` in the local time zone; null when it is not a date. */
+function toLocalDisplayDate(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const date = new Date(value);
+  if (isNaN(date.getTime())) {
+    return null;
+  }
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${date.getFullYear()}`;
+}
+
+/** Evaluator block: shows how many attempts wait for a grade and since when, when known. */
+function pendingEvaluationsMessage(body: Record<string, unknown>): ArchiveErrorMessage {
+  const base = 'courses.archiveErrors.PENDING_LLM_EVALUATIONS';
+  const count = body['pendingCount'];
+  if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
+    return { key: base };
+  }
+  const date = toLocalDisplayDate(body['oldestPendingAt']);
+  return date
+    ? { key: `${base}_COUNT_SINCE`, params: { count, date } }
+    : { key: `${base}_COUNT`, params: { count } };
+}
+
+/** Maps a failed archive request to a message the user can act on. */
+export function archiveErrorMessage(error: unknown): ArchiveErrorMessage {
+  const { status, body } = failureOf(error);
+  const code = body['code'];
+
+  if (status === 409 && code === 'PENDING_LLM_EVALUATIONS') {
+    return pendingEvaluationsMessage(body);
+  }
+  if (status === 409 && isConflictCode(code)) {
+    return { key: `courses.archiveErrors.${code}` };
+  }
+  switch (status) {
     case 403:
-      return 'courses.archiveErrors.forbidden';
+      return { key: 'courses.archiveErrors.forbidden' };
     case 404:
-      return 'courses.archiveErrors.notFound';
+      return { key: 'courses.archiveErrors.notFound' };
     case 409:
-      return 'courses.archiveErrors.conflict';
+      return { key: 'courses.archiveErrors.conflict' };
+    case 502:
     case 503:
-      return 'courses.archiveErrors.unavailable';
+      return { key: 'courses.archiveErrors.unavailable' };
     default:
-      return 'courses.archiveErrors.generic';
+      return { key: 'courses.archiveErrors.generic' };
   }
 }
 

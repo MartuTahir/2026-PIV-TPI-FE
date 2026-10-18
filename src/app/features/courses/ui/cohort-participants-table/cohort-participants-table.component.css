@@ -32,6 +32,55 @@
   white-space: nowrap;
 }
 
+.tpi-sortable-th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.tpi-th-content.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tpi-th-content.sort:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.tpi-sort-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
+  opacity: 0.4;
+}
+
+th[aria-sort] .tpi-sort-icon {
+  opacity: 1;
+  color: var(--tpi-primary);
+}
+
+th[aria-sort='ascending'] .tpi-sort-icon {
+  transform: rotate(180deg);
+}
+
+.tpi-th-content.sort:hover .tpi-sort-icon {
+  opacity: 0.8;
+}
+
 .participants-table td {
   padding: 0.85rem 1rem;
   border-bottom: 1px solid var(--tpi-border);

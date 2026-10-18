@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
+import { CONTENT_LINK_FAILED, NewActivity, Roadmap, RuleGroup } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { SyncChannelService } from './sync-channel.service';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -363,9 +364,9 @@ describe('RoadmapStore', () => {
   });
 
   describe('syncSections() (HU-37, T-37.2)', () => {
-    function failWith(status: number): void {
+    function failWith(status: number, code?: string): void {
       vi.spyOn(port, 'syncSections').mockReturnValue(
-        throwError(() => Object.assign(new Error('sync failed'), { status })),
+        throwError(() => Object.assign(new Error('sync failed'), { status, code })),
       );
     }
 
@@ -438,6 +439,51 @@ describe('RoadmapStore', () => {
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
     });
 
+    it('explains an inconsistent answer from Courses without jargon and without a retry (400)', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(400, 'ROADMAP_COURSES_SECTION_ORDER_INVALID');
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.retryable).toBe(false);
+      expect(state.message).toContain('inconsistente');
+    });
+
+    it('does not blame the subject for a 400 that is not the invalid section order', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(400, 'VALIDATION_ERROR');
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.retryable).toBe(false);
+      expect(state.message).not.toContain('inconsistente');
+    });
+
+    it('logs the backend trace id of a rejected sync, to correlate it with support', () => {
+      store.open(COURSE_SEED_ID);
+      const logger = TestBed.inject(LoggerService);
+      const logError = vi.spyOn(logger, 'error');
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('sync failed'), {
+            status: 400,
+            traceId: '9f5c0b7527da15548cc678675730acd1',
+          }),
+        ),
+      );
+
+      store.syncSections();
+
+      expect(logError).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ traceId: '9f5c0b7527da15548cc678675730acd1' }),
+      );
+    });
+
     it('a quiet sync says nothing on success and takes a 404 as nothing to sync', () => {
       store.open(COURSE_SEED_ID);
       const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
@@ -460,6 +506,15 @@ describe('RoadmapStore', () => {
       store.syncSections({ quiet: true });
 
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: true });
+    });
+
+    it('a quiet sync still shows an inconsistent answer from Courses, without a retry', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(400, 'ROADMAP_COURSES_SECTION_ORDER_INVALID');
+
+      store.syncSections({ quiet: true });
+
+      expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
     });
 
     it('forgets a failed sync when another course is opened', () => {
@@ -593,6 +648,68 @@ describe('RoadmapStore', () => {
     late.next({ courseCohortId: OTHER_COURSE, name: 'Tarde', sections: [], connections: [] });
 
     expect(store.roadmap()?.courseCohortId).toBe(COURSE_SEED_ID);
+  });
+
+  it('saveRules sends a rule with groups as a tree and a flat one as mode + ids', () => {
+    store.open(COURSE_SEED_ID);
+    const ids = store.sections().flatMap(s => s.activities.map(a => a.id));
+    const [a, b, c, target] = ids.slice(-4);
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [{ elementId: a }, { op: 'OR', operands: [{ elementId: b }, { elementId: c }] }],
+    };
+    const tree = vi.spyOn(port, 'updateRuleTree');
+    const flat = vi.spyOn(port, 'updateRules');
+    const onOk = vi.fn();
+
+    store.saveRules(target, { mode: 'AND', prerequisiteIds: [a, b, c], rule }, onOk);
+
+    expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, target, rule);
+    expect(flat).not.toHaveBeenCalled();
+    expect(onOk).toHaveBeenCalledOnce();
+    const saved = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(saved?.rule).toEqual(rule);
+
+    store.saveRules(target, { mode: 'OR', prerequisiteIds: [a, b] });
+
+    expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, target, 'OR', [a, b]);
+  });
+
+  it('keeps the groups of the next node when a node is inserted before it', () => {
+    store.open(COURSE_SEED_ID);
+    const section = store.sections()[0];
+    const [first, second, third] = section.activities;
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: second.id },
+        { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
+      ],
+    };
+    store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [second.id, first.id], rule });
+
+    store.addActivityAt(
+      section.id,
+      { name: 'Nuevo', type: 'theory', isMandatory: true, allowedRetries: 0 },
+      second.id,
+    );
+
+    const after = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === third.id);
+    const created = store.sectionById(section.id)?.activities[2];
+    expect(created?.name).toBe('Nuevo');
+    expect(after?.rule).toEqual({
+      op: 'AND',
+      operands: [
+        { elementId: created?.id },
+        { op: 'OR', operands: [{ elementId: first.id }, { elementId: created?.id }] },
+      ],
+    });
   });
 
   it('updateRules saves the rule, reloads and calls onOk', () => {

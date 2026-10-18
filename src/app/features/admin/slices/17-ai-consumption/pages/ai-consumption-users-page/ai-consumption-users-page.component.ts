@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -19,6 +20,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   ConsumptionRole,
   CourseBudget,
@@ -113,7 +115,12 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       </p>
 
       @if (result(); as data) {
-        <app-users-table [users]="data.items" [role]="role()" [pageSize]="pageSize" />
+        <app-users-table
+          [users]="data.items"
+          [role]="role()"
+          [pageSize]="pageSize"
+          [courseNames]="courses.names()"
+        />
 
         <div class="pager-row">
           <generic-pagination
@@ -138,6 +145,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
          has no rows but still needs its budget set (Luciano's review point 5). -->
     <app-course-pools
       [pools]="pools()"
+      [courseNames]="courses.names()"
       [disabled]="budgetSending()"
       (fixTotalRequested)="openBudget($event)"
     />
@@ -158,6 +166,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     <app-set-course-budget-drawer
       [open]="budgetOpen()"
       [courseId]="budgetCourse()"
+      [courseNames]="courses.names()"
       [sending]="budgetSending()"
       [submissionError]="budgetError()"
       [minimumUsd]="budgetMinimum()"
@@ -201,11 +210,13 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class AiConsumptionUsersPageComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
   private readonly toasts = inject(ToastService);
+  protected readonly courses = inject(CourseLookupService);
 
   /** Role of the tab on display; the query always sends it. */
   readonly role = signal<ConsumptionRole>('STUDENT');
@@ -265,6 +276,27 @@ export class AiConsumptionUsersPageComponent {
       void this.query();
       void this.reloadTick();
       this.poolsOverlay.set(new Map());
+    });
+    effect(() => {
+      const data = this.result();
+      const ids = new Set<string>();
+      for (const pool of data?.coursePools ?? []) {
+        if (pool.courseCohortId) {
+          ids.add(pool.courseCohortId);
+        }
+      }
+      for (const item of data?.items ?? []) {
+        if (item.courseCohortId) {
+          ids.add(item.courseCohortId);
+        }
+      }
+      const budgetCourse = this.budgetCourse();
+      if (budgetCourse) {
+        ids.add(budgetCourse);
+      }
+      if (ids.size > 0) {
+        untracked(() => this.courses.request(ids));
+      }
     });
   }
 

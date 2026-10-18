@@ -41,6 +41,9 @@ describe('ProfileIdentityComponent', () => {
           'profile.photo.remove': 'Quitar foto',
           'profile.banner.change': 'Cambiar banner',
           'profile.banner.remove': 'Quitar banner',
+          'profile.photo.add': 'Agregar foto',
+          'profile.photo.change': 'Cambiar foto',
+          'profile.identity.verified': 'Verificado',
         }),
       ],
     });
@@ -73,23 +76,53 @@ describe('ProfileIdentityComponent', () => {
     expect(text()).not.toContain('Legajo');
   });
 
-  it('shows the photo and offers to remove it only when there is one', () => {
-    const removeButton = (): HTMLButtonElement | undefined =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(b =>
-        b.textContent?.includes('Quitar foto'),
-      );
+  /** Opens the photo menu (rendered in a CDK overlay, outside the fixture) and returns its entry. */
+  function photoMenuItem(label: string): HTMLButtonElement | undefined {
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('generic-dropdown button')
+      ?.click();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(b =>
+      b.textContent?.includes(label),
+    );
+  }
 
+  it('does not mark a verified email', () => {
+    render({ emailVerified: true });
+
+    expect(text()).toContain('matias.peralta@frc.utn.edu.ar');
+    expect(text()).not.toContain('Verificado');
+  });
+
+  it('lets the user remove the photo from the menu only when there is one', () => {
     render({ avatarUrl: null });
-    expect(removeButton()).toBeUndefined();
+    expect(photoMenuItem('Quitar foto')?.disabled).toBe(true);
+  });
 
+  it('removes the current photo from the menu', () => {
     render({ avatarUrl: 'https://cdn.test/me.png' });
     const img = (fixture.nativeElement as HTMLElement).querySelector('generic-avatar img');
     expect(img?.getAttribute('src')).toBe('https://cdn.test/me.png');
 
     let removed = 0;
     fixture.componentInstance.photoRemove.subscribe(() => removed++);
-    removeButton()?.click();
+    photoMenuItem('Quitar foto')?.click();
     expect(removed).toBe(1);
+  });
+
+  it('opens the file picker from "Agregar foto"', () => {
+    render({});
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.photo-col [hidden] input[type="file"]',
+    );
+    let opened = 0;
+    input?.addEventListener('click', event => {
+      event.preventDefault();
+      opened++;
+    });
+
+    photoMenuItem('Agregar foto')?.click();
+    expect(opened).toBe(1);
   });
 
   it('announces a photo error', () => {
