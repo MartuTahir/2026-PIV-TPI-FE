@@ -1,5 +1,6 @@
 /**
  * Community domain models and DTOs according to the backend contracts of tpi-community.
+ * Model properties stay camelCase; the caseConverter interceptor maps to snake_case.
  */
 
 export type CohortRole = 'STUDENT' | 'PROFESSOR' | 'PROFESSOR_READ_ONLY' | 'GESTOR' | 'ADMIN';
@@ -64,4 +65,23 @@ export interface Forum {
   isArchived: boolean;
   createdByUserId: string;
   createdAt: string;
+}
+
+/** Numeric direction of a vote: 1 for upvote, -1 for downvote. */
+export type VoteValue = 1 | -1;
+
+/** Current active user vote direction: 1 (upvote), -1 (downvote), or 0 (no active vote). */
+export type UserVote = 1 | -1 | 0;
+
+/** Payload sent to cast or toggle a vote. */
+export interface VoteRequest {
+  value: VoteValue;
+}
+
+/** Response received from the backend after casting, changing, or canceling a vote. */
+export interface VoteResponse {
+  score: number;
+  upvotesCount: number;
+  downvotesCount: number;
+  myVote: UserVote;
 }

@@ -1,21 +1,14 @@
-import { TestBed } from '@angular/core/testing';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { Injector } from '@angular/core';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-try {
-  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-} catch {
-  // Already initialized
-}
-
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { CohortCommunity, CohortMe, Forum, VoteResponse } from './community.models';
 import { CommunityService } from './community.service';
-import { CohortCommunity, CohortMe, Forum } from './community.models';
 
 describe('CommunityService', () => {
   let service: CommunityService;
-  let httpMock: { get: ReturnType<typeof vi.fn> };
+  let httpMock: { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
 
   const mockCohortId = 'c1234567-89ab-cdef-0123-456789abcdef';
 
@@ -70,9 +63,10 @@ describe('CommunityService', () => {
   beforeEach(() => {
     httpMock = {
       get: vi.fn(),
+      put: vi.fn(),
     };
 
-    TestBed.configureTestingModule({
+    const injector = Injector.create({
       providers: [
         CommunityService,
         {
@@ -82,7 +76,7 @@ describe('CommunityService', () => {
       ],
     });
 
-    service = TestBed.inject(CommunityService);
+    service = injector.get(CommunityService);
   });
 
   it('fetches community by cohortId', () => {
@@ -131,5 +125,41 @@ describe('CommunityService', () => {
     });
 
     expect(httpMock.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('calls PUT /community/posts/{postId}/vote with expected value', () => {
+    const mockVoteResponse: VoteResponse = {
+      score: 1,
+      upvotesCount: 1,
+      downvotesCount: 0,
+      myVote: 1,
+    };
+    httpMock.put.mockReturnValue(of(mockVoteResponse));
+
+    let response: VoteResponse | undefined;
+    service.votePost('post-123', 1).subscribe(res => {
+      response = res;
+    });
+
+    expect(httpMock.put).toHaveBeenCalledWith('/community/posts/post-123/vote', { value: 1 });
+    expect(response).toEqual(mockVoteResponse);
+  });
+
+  it('calls PUT /community/answers/{answerId}/vote with expected value', () => {
+    const mockVoteResponse: VoteResponse = {
+      score: -1,
+      upvotesCount: 0,
+      downvotesCount: 1,
+      myVote: -1,
+    };
+    httpMock.put.mockReturnValue(of(mockVoteResponse));
+
+    let response: VoteResponse | undefined;
+    service.voteAnswer('answer-456', -1).subscribe(res => {
+      response = res;
+    });
+
+    expect(httpMock.put).toHaveBeenCalledWith('/community/answers/answer-456/vote', { value: -1 });
+    expect(response?.myVote).toBe(-1);
   });
 });

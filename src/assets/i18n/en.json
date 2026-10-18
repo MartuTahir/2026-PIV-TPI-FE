@@ -87,7 +87,8 @@
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
       "provider-unavailable": "The provider is not responding. Try again later.",
-      "community-read-only": "This community is archived and is in read-only mode."
+      "community-read-only": "This community is archived and is in read-only mode.",
+      "self-vote": "You cannot vote on your own content."
     }
   },
   "core": {
@@ -1472,6 +1473,16 @@
           "autoPeriodic": "Periodic auto push",
           "submit": "Submission push"
         }
+      }
+    },
+    "votes": {
+      "upvote": "Upvote",
+      "downvote": "Downvote",
+      "scoreAria": "Score: {{ score }}",
+      "errors": {
+        "selfVote": "You cannot vote on your own content.",
+        "locked": "This post is locked and does not accept votes.",
+        "generic": "Could not register your vote. Please try again."
       }
     }
   },
@@ -15948,5 +15959,6 @@
       "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
       "retry": "Retry check"
     }
+
   }
 }

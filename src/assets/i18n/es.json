@@ -87,7 +87,8 @@
       "provider-account-taken": "Ese proveedor ya está usado por otra cuenta.",
       "provider-not-linked": "No tenés una cuenta vinculada con ese proveedor.",
       "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde.",
-      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura."
+      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura.",
+      "self-vote": "No podés votar tu propio contenido."
     }
   },
   "core": {
@@ -1472,6 +1473,16 @@
           "autoPeriodic": "Envío automático periódico",
           "submit": "Envío de la entrega"
         }
+      }
+    },
+    "votes": {
+      "upvote": "Votar a favor",
+      "downvote": "Votar en contra",
+      "scoreAria": "Puntaje: {{ score }}",
+      "errors": {
+        "selfVote": "No podés votar tu propio contenido.",
+        "locked": "Esta publicación está bloqueada y no acepta votos.",
+        "generic": "No se pudo registrar tu voto. Probá de nuevo."
       }
     }
   },
@@ -15948,5 +15959,6 @@
       "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
       "retry": "Reintentar verificación"
     }
+
   }
 }

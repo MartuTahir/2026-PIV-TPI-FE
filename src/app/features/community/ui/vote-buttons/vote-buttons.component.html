@@ -1,0 +1,44 @@
+<div class="community-vote-pill">
+  <!-- ui-kit#N: aria-pressed support on button -->
+  <button
+    type="button"
+    genericButton
+    variant="quiet"
+    size="sm"
+    iconOnly
+    class="community-vote-btn"
+    [class.is-active-up]="effectiveVote() === 1"
+    [attr.aria-pressed]="effectiveVote() === 1"
+    [attr.aria-label]="'community.votes.upvote' | t"
+    [disabled]="disabled() || isVoting()"
+    (click)="onUpvote()"
+  >
+    <generic-icon name="arrow-up" [size]="16" />
+  </button>
+
+  <span
+    class="community-vote-score"
+    [class.is-upvoted]="effectiveVote() === 1"
+    [class.is-downvoted]="effectiveVote() === -1"
+    [attr.aria-label]="'community.votes.scoreAria' | t: { score: effectiveScore() }"
+  >
+    {{ effectiveScore() }}
+  </span>
+
+  <!-- ui-kit#N: aria-pressed support on button -->
+  <button
+    type="button"
+    genericButton
+    variant="quiet"
+    size="sm"
+    iconOnly
+    class="community-vote-btn"
+    [class.is-active-down]="effectiveVote() === -1"
+    [attr.aria-pressed]="effectiveVote() === -1"
+    [attr.aria-label]="'community.votes.downvote' | t"
+    [disabled]="disabled() || isVoting()"
+    (click)="onDownvote()"
+  >
+    <generic-icon name="arrow-down" [size]="16" />
+  </button>
+</div>

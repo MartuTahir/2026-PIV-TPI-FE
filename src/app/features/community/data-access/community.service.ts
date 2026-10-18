@@ -2,7 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { forkJoin, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
-import { CohortCommunity, CohortMe, Forum } from './community.models';
+import {
+  CohortCommunity,
+  CohortMe,
+  Forum,
+  VoteRequest,
+  VoteResponse,
+  VoteValue,
+} from './community.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -48,6 +55,26 @@ export class CommunityService {
       me: this.getMe(cohortId),
       community: this.getCommunity(cohortId),
       forums: this.getForums(cohortId),
+    });
+  }
+
+  /**
+   * Casts or toggles a vote on a post.
+   * Sending the same vote value cancels it.
+   */
+  votePost(postId: string, value: VoteValue): Observable<VoteResponse> {
+    return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/posts/${postId}/vote`, {
+      value,
+    });
+  }
+
+  /**
+   * Casts or toggles a vote on an answer.
+   * Sending the same vote value cancels it.
+   */
+  voteAnswer(answerId: string, value: VoteValue): Observable<VoteResponse> {
+    return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/answers/${answerId}/vote`, {
+      value,
     });
   }
 }
