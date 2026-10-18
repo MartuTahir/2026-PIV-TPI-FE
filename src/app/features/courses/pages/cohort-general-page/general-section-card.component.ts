@@ -275,15 +275,12 @@ export interface SectionCardAction {
           (mousedown)="$event.stopPropagation()"
         >
           <generic-dropdown
-            label="•••"
+            iconOnly
+            [label]="'courses.sectionCard.sectionActions' | t: { title: section().title }"
             align="right"
             [items]="sectionActionItems(section())"
             (itemSelect)="action.emit({ section: section(), item: $event })"
-          >
-            <span class="sr-only">
-              {{ 'courses.sectionCard.sectionActions' | t: { title: section().title } }}
-            </span>
-          </generic-dropdown>
+          />
         </div>
       }
     </article>

@@ -100,15 +100,12 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
         </div>
         @if (canWrite()) {
           <generic-dropdown
-            label="•••"
+            iconOnly
+            [label]="'courses.sectionCard.subsectionActions' | t: { title: subsection().title }"
             align="right"
             [items]="sectionActionItems(subsection())"
             (itemSelect)="action.emit({ section: subsection(), item: $event })"
-          >
-            <span class="sr-only">
-              {{ 'courses.sectionCard.subsectionActions' | t: { title: subsection().title } }}
-            </span>
-          </generic-dropdown>
+          />
         }
       </header>
 
