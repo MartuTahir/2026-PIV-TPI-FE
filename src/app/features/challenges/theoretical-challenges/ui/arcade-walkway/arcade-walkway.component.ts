@@ -111,6 +111,7 @@ import {
 } from './arcade-question-sign.component';
 import { ArcadeActorComponent } from './arcade-actor.component';
 import { ArcadeHudComponent } from './arcade-hud.component';
+import { gapColor } from './gap-colors';
 import { ArcadePromptComponent } from './arcade-prompt.component';
 import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
 import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
@@ -910,7 +911,9 @@ export class ArcadeWalkwayComponent {
             before: segment.textBefore,
             gap: segment.gap ? `${gapIndex + 1}: ${this.plankIn(index, gapIndex) ?? '___'}` : null,
             near: this.nearbyGap() === gapIndex,
+            color: gapColor(gapIndex + 1),
           })),
+          options: this.plankOptions(index),
         },
       };
     }
@@ -1223,6 +1226,21 @@ export class ArcadeWalkwayComponent {
   nearBlank(index: number, gap: number): boolean {
     const near = this.nearbySpot();
     return near?.question === index && blankOf(this.stations()[index]?.spots[near.spot]) === gap;
+  }
+
+  /**
+   * The words each hole of a bridge can take, hole by hole.
+   * @param index the question, from 0
+   * @returns the holes (from 1) with their words, in the order they lie on the floor
+   */
+  private plankOptions(index: number): { gap: number; color: string; words: string[] }[] {
+    const byGap = new Map<number, string[]>();
+    for (const spot of this.stations()[index]?.spots ?? []) {
+      if (spot.kind === 'plank') {
+        byGap.set(spot.gap + 1, [...(byGap.get(spot.gap + 1) ?? []), spot.label]);
+      }
+    }
+    return [...byGap].map(([gap, words]) => ({ gap, color: gapColor(gap), words }));
   }
 
   /**

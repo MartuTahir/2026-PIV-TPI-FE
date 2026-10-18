@@ -10,8 +10,10 @@
 }
 
 :host(.plank) {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqh;
   min-width: 12cqh;
   height: 5cqh;
   padding: 0 1cqh;
@@ -30,6 +32,15 @@
   left: 50%;
 }
 
+.plank-gap {
+  min-width: 3.4cqh;
+  padding: 0.2cqh 0.8cqh;
+  text-align: center;
+  color: var(--walk-night);
+  background: var(--walk-gold);
+}
+
+.plank-gap,
 .plank-word {
   font-family: var(--font-retro, monospace);
   font-size: 3cqh;
