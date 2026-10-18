@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
@@ -105,6 +106,9 @@ export class CalibrationGovernancePageComponent {
   readonly auditLoading = signal(false);
   readonly auditError = signal<string | null>(null);
   readonly auditReasonOk = computed(() => this.auditReason().trim().length >= MIN_REASON_LENGTH);
+  /** The filters of the last search: its other pages are read with them, not with later edits. */
+  private auditFilter: { reason: string; action?: string } | null = null;
+  private auditRequest: Subscription | null = null;
 
   readonly auditColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -134,21 +138,26 @@ export class CalibrationGovernancePageComponent {
     })),
   );
 
-  /** @param page zero-based page; a new search starts at the first one */
+  /**
+   * @param page zero-based page; a new search starts at the first one with the filters on screen,
+   *   and another page of it keeps the filters it was made with
+   */
   searchAudit(page = 0): void {
-    if (!this.auditReasonOk()) {
-      return;
+    if (page === 0 || !this.auditFilter) {
+      if (!this.auditReasonOk()) {
+        return;
+      }
+      this.auditFilter = {
+        reason: this.auditReason().trim(),
+        action: this.auditAction().trim() || undefined,
+      };
     }
     this.auditPage.set(page);
     this.auditLoading.set(true);
     this.auditError.set(null);
-    this.governance
-      .auditEvents({
-        reason: this.auditReason().trim(),
-        action: this.auditAction().trim() || undefined,
-        page,
-        size: PAGE_SIZE,
-      })
+    this.auditRequest?.unsubscribe();
+    this.auditRequest = this.governance
+      .auditEvents({ ...this.auditFilter, page, size: PAGE_SIZE })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -170,6 +179,9 @@ export class CalibrationGovernancePageComponent {
   readonly draftsLoading = signal(false);
   readonly draftsError = signal<string | null>(null);
   readonly draftsReasonOk = computed(() => this.draftsReason().trim().length >= MIN_REASON_LENGTH);
+  /** The reason of the last search, kept for its other pages. */
+  private draftsFilter: string | null = null;
+  private draftsRequest: Subscription | null = null;
 
   readonly draftColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -199,16 +211,20 @@ export class CalibrationGovernancePageComponent {
     })),
   );
 
-  /** @param page zero-based page; a new search starts at the first one */
+  /** @param page zero-based page; another page of a search keeps the reason it was made with */
   searchDrafts(page = 0): void {
-    if (!this.draftsReasonOk()) {
-      return;
+    if (page === 0 || this.draftsFilter === null) {
+      if (!this.draftsReasonOk()) {
+        return;
+      }
+      this.draftsFilter = this.draftsReason().trim();
     }
     this.draftsPage.set(page);
     this.draftsLoading.set(true);
     this.draftsError.set(null);
-    this.governance
-      .drafts(this.draftsReason().trim(), page, PAGE_SIZE)
+    this.draftsRequest?.unsubscribe();
+    this.draftsRequest = this.governance
+      .drafts(this.draftsFilter, page, PAGE_SIZE)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -234,10 +250,19 @@ export class CalibrationGovernancePageComponent {
   readonly policySaving = signal(false);
   /** Saving keeps its Idempotency-Key while a retry may repeat it. */
   private policyKey: { intent: string; key: string } | null = null;
+  /**
+   * The course whose policy the form shows: one that has it, or one that has none yet (404).
+   * Typing another course hides the form until that one is loaded, so a save never sends the
+   * settings of one course to another.
+   */
+  readonly policyLoadedFor = signal<string | null>(null);
 
   readonly courseValid = computed(() => UUID.test(this.policyCourse().trim()));
+  readonly policyEditable = computed(
+    () => this.policyLoadedFor() !== null && this.policyLoadedFor() === this.policyCourse().trim(),
+  );
   readonly policyUpdate = computed(() => ({
-    course_cohort_id: this.policyCourse().trim(),
+    course_cohort_id: this.policyLoadedFor() ?? '',
     enabled: this.policyEnabled(),
     interval_seconds: Number(this.policyInterval()),
     reason: this.policyReason().trim() || undefined,
@@ -248,28 +273,36 @@ export class CalibrationGovernancePageComponent {
     if (!this.courseValid()) {
       return;
     }
+    const course = this.policyCourse().trim();
     this.policyLoading.set(true);
     this.policyError.set(null);
+    this.policyLoadedFor.set(null);
     this.governance
-      .policy(this.policyCourse().trim())
+      .policy(course)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: policy => {
           this.policyLoading.set(false);
           this.showPolicy(policy);
+          this.policyLoadedFor.set(course);
         },
         error: (failure: unknown) => {
           this.policyLoading.set(false);
           this.policy.set(null);
-          this.policyEnabled.set(false);
-          this.policyInterval.set('86400');
           this.policyError.set(this.failureText(failure));
+          // Only a 404 means the course has no policy yet: then the form creates one.
+          if (failureStatus(failure) === 404) {
+            this.policyEnabled.set(false);
+            this.policyInterval.set('86400');
+            this.policyReason.set('');
+            this.policyLoadedFor.set(course);
+          }
         },
       });
   }
 
   savePolicy(): void {
-    if (!this.courseValid() || this.policyFormProblem() || this.policySaving()) {
+    if (!this.policyEditable() || this.policyFormProblem() || this.policySaving()) {
       return;
     }
     const update = this.policyUpdate();

@@ -1,5 +1,6 @@
 <generic-modal
   [(open)]="open"
+  [dismissable]="!busy()"
   size="xl"
   [title]="'courses.calibration.import.title' | t"
   [subtitle]="'courses.calibration.import.subtitle' | t: { room: room() }"
@@ -88,7 +89,13 @@
   </div>
 
   <div footer class="actions">
-    <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="cancel()">
+    <generic-button
+      variant="ghost"
+      size="sm"
+      cdkFocusInitial
+      [disabled]="busy()"
+      (click)="cancel()"
+    >
       {{ 'courses.calibration.import.cancel' | t }}
     </generic-button>
     <generic-button variant="primary" size="sm" [disabled]="!canImport()" (click)="importRows()">

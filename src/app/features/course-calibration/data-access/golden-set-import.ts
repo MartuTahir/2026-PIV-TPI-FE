@@ -3,6 +3,9 @@ import {
   Dimension,
   DimensionNotes,
   DimensionScores,
+  MAX_REFERENCE_SCORE,
+  MIN_REFERENCE_SCORE,
+  parseReferenceScore,
   TranscriptMessage,
 } from './calibration.models';
 
@@ -35,9 +38,6 @@ export type ImportFormat = 'CSV' | 'JSON';
 
 /** Columns of the CSV template, in order. */
 export const CSV_COLUMNS = ['author', 'statement', 'transcript', ...DIMENSIONS] as const;
-
-/** A batch never brings more rows than a Golden Set can hold. */
-export const MAX_IMPORT_ROWS = 5;
 
 const ROLE_ALIASES: Record<string, TranscriptMessage['role']> = {
   STUDENT: 'STUDENT',
@@ -128,9 +128,9 @@ export function rowsFromCsv(text: string): CheckedRow[] {
     const transcript = parseTranscript(cell('transcript'));
     const scores: DimensionScores = {};
     for (const dimension of DIMENSIONS) {
-      const value = cell(dimension);
-      if (/^\d+$/.test(value)) {
-        scores[dimension] = Number(value);
+      const value = parseReferenceScore(cell(dimension));
+      if (value !== null) {
+        scores[dimension] = value;
       }
     }
     const row: ImportRow = {
@@ -170,7 +170,8 @@ export function rowsFromJson(text: string): CheckedRow[] {
 
 /**
  * The rules llm-service applies to each row: a transcript of STUDENT/TUTOR messages with text,
- * a challenge statement and an author, and a whole score from 0 to 100 for every dimension.
+ * a challenge statement and an author, and a whole score on the reference scale for every
+ * dimension.
  *
  * @param row a row of a batch
  * @returns the reasons it would be rejected, none when it can be imported
@@ -196,7 +197,9 @@ export function checkRow(row: ImportRow): ImportIssue[] {
   if (
     DIMENSIONS.some((dimension: Dimension) => {
       const value = scores[dimension];
-      return !Number.isInteger(value) || value! < 0 || value! > 100;
+      return (
+        !Number.isInteger(value) || value! < MIN_REFERENCE_SCORE || value! > MAX_REFERENCE_SCORE
+      );
     })
   ) {
     issues.push('referenceScores');

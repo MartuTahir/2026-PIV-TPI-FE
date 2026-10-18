@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap } from 'rxjs';
+import { catchError, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import {
   GenericButton,
@@ -28,7 +28,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { MAX_CASES } from '../../data-access/calibration.models';
+import { failureAnswer, MAX_CASES } from '../../data-access/calibration.models';
 import {
   CourseGoldenSetImportsService,
   IdempotencyKeys,
@@ -86,6 +86,11 @@ export class GoldenSetImportModalComponent {
   readonly problem = signal<string | null>(null);
   /** Creating the batch keeps its Idempotency-Key while a retry may repeat it. */
   private readonly createKeys = new IdempotencyKeys();
+  /**
+   * The batch created for the rows being imported, kept until it is committed: a retry after a
+   * lost answer goes on with it instead of creating another one, which would add the cases twice.
+   */
+  private created: { intent: string; batchId: string } | null = null;
 
   readonly formatOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -193,25 +198,29 @@ export class GoldenSetImportModalComponent {
     const courseId = this.courseId();
     const versionId = this.versionId();
     const format = this.format();
+    const intent = `${versionId}|${format}|${JSON.stringify(rows)}`;
+    const resumed = this.created?.intent === intent ? this.created.batchId : null;
     this.busy.set(true);
     this.problem.set(null);
-    this.createKeys
-      .send(`${versionId}|${format}|${JSON.stringify(rows)}`, key =>
-        this.imports.create(courseId, versionId, format, rows, key),
-      )
+    const batchId$: Observable<string> = resumed
+      ? of(resumed)
+      : this.createKeys
+          .send(intent, key => this.imports.create(courseId, versionId, format, rows, key))
+          .pipe(
+            map(batch => {
+              this.created = { intent, batchId: batch.id };
+              return batch.id;
+            }),
+          );
+    batchId$
       .pipe(
-        switchMap(batch => this.imports.validate(courseId, batch.id)),
-        switchMap(batch => {
-          if (batch.state !== 'READY') {
-            throw new Error(batch.state);
-          }
-          return this.imports.commit(courseId, batch.id);
-        }),
+        switchMap(batchId => this.commitBatch(courseId, batchId, resumed !== null)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: () => {
           this.busy.set(false);
+          this.created = null;
           this.imported.emit(rows.length);
           this.reset();
           this.open.set(false);
@@ -232,6 +241,39 @@ export class GoldenSetImportModalComponent {
   cancel(): void {
     this.reset();
     this.open.set(false);
+  }
+
+  /**
+   * Validates the batch and commits it when READY. A batch resumed after a lost answer may already
+   * be READY, or even committed: the commit goes first, and when the batch state refuses it (409)
+   * the batch is validated again; one that cannot be validated either was already committed.
+   */
+  private commitBatch(courseId: string, batchId: string, resumed: boolean): Observable<void> {
+    const conflict = (failure: unknown): boolean => failureAnswer(failure)?.status === 409;
+    const validated = this.imports.validate(courseId, batchId).pipe(
+      switchMap(batch => {
+        if (batch.state !== 'READY') {
+          throw new Error(batch.state);
+        }
+        return this.imports.commit(courseId, batchId);
+      }),
+    );
+    if (!resumed) {
+      return validated;
+    }
+    return this.imports
+      .commit(courseId, batchId)
+      .pipe(
+        catchError((failure: unknown) =>
+          conflict(failure)
+            ? validated.pipe(
+                catchError((again: unknown) =>
+                  conflict(again) ? of(undefined) : throwError(() => again),
+                ),
+              )
+            : throwError(() => failure),
+        ),
+      );
   }
 
   private reset(): void {

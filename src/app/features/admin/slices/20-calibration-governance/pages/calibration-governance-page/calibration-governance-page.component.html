@@ -161,7 +161,7 @@
         }
         @if (policyLoading()) {
           <generic-skeleton variant="text" [lines]="3" />
-        } @else if (courseValid() && (policy() || policyError())) {
+        } @else if (policyEditable()) {
           @if (policy(); as current) {
             <dl class="facts">
               <div>
