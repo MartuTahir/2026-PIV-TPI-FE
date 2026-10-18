@@ -67,6 +67,7 @@ import {
   IdempotencyKeys,
   mayRetry,
 } from '../../../data-access/course-calibration-api';
+import { CalibrationContextPanelComponent } from '../../../ui/calibration-context-panel/calibration-context-panel.component';
 import { CalibrationTab } from '../course-calibration-page.component';
 
 type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
@@ -115,6 +116,7 @@ const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
 @Component({
   selector: 'app-calibration-runs-tab',
   imports: [
+    CalibrationContextPanelComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,

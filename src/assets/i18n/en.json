@@ -9407,6 +9407,39 @@
         "importing": "Importing…",
         "cancel": "Cancel",
         "done": "{{ count }} case(s) were imported into the Golden Set."
+      },
+      "context": {
+        "skills": {
+          "title": "Evaluator skills",
+          "intro": "Extra instructions the Evaluator adds to the rubric. The calibration uses the course's saved skills.",
+          "loadError": "The course skills could not be loaded. You can still start: the saved ones are used.",
+          "empty": "No skills available",
+          "emptyBody": "The Evaluator grades with the rubric only.",
+          "unsaved": "You changed the selection: save it so the next calibration uses it.",
+          "save": "Save course skills",
+          "saving": "Saving…",
+          "discard": "Discard changes",
+          "saved": "Course skills saved",
+          "unknown": "One of the chosen skills no longer exists. The list was reloaded: check the selection."
+        },
+        "estimate": {
+          "title": "Estimated context",
+          "tone": {
+            "success": "Within the limit",
+            "warning": "Close to the limit",
+            "danger": "Over the limit"
+          },
+          "total": "{{ total }} of {{ limit }} tokens",
+          "tokens": "{{ tokens }} tokens",
+          "cases": "Golden Set cases",
+          "skill": "Skill: {{ name }}",
+          "approximate": "Approximate count (about 4 characters per token): the exact number depends on the Evaluator's model.",
+          "warning": "Little room left. If the run fails for context, remove a skill.",
+          "exceeded": "With this selection the context is over the limit. Remove skills or use a Golden Set with shorter cases before starting.",
+          "loading": "Estimating the context…",
+          "error": "The context could not be estimated. You can still start: the server checks it when it runs.",
+          "retry": "Estimate again"
+        }
       }
     },
     "groupEdit": {

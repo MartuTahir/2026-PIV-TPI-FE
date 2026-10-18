@@ -83,6 +83,7 @@
       <p class="muted">
         {{ 'courses.calibration.start.thresholds' | t: { mae: maxMae, error: maxError } }}
       </p>
+      <app-calibration-context-panel [courseId]="courseId()" [goldenSetId]="goldenSetId()" />
       @if (startError(); as error) {
         <generic-callout tone="danger" [live]="true">{{ error }}</generic-callout>
       }
