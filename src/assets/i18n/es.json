@@ -4864,11 +4864,7 @@
         "studentsTab": "Alumnos",
         "professorsTab": "Profesores",
         "courseFilter": {
-          "label": "Curso",
-          "placeholder": "Identificador del curso (UUID)",
-          "invalid": "Ingresá un identificador de curso válido (UUID).",
-          "clear": "Quitar curso",
-          "hint": "Dejalo vacío para ver todos los cursos."
+          "label": "Curso"
         },
         "emptyTitle": "No hay consumo de usuarios",
         "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",

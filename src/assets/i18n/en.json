@@ -4864,11 +4864,7 @@
         "studentsTab": "Students",
         "professorsTab": "Professors",
         "courseFilter": {
-          "label": "Course",
-          "placeholder": "Course id (UUID)",
-          "invalid": "Enter a valid course id (UUID).",
-          "clear": "Clear course",
-          "hint": "Leave it empty to see every course."
+          "label": "Course"
         },
         "emptyTitle": "No user consumption",
         "emptyDescription": "No user registered AI consumption with this view and these filters.",
