@@ -28,15 +28,15 @@ export class TermsNoticeBannerComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly termsService = inject(TermsService);
 
-  private readonly currentTermsResource = this.termsService.currentTermsResource();
+  /** Whether the session claims call for the notice at all - the document is only fetched then. */
+  private readonly wanted = computed(
+    () => this.tokenStore.newerTermsAvailable() && !this.tokenStore.termsReacceptanceRequired(),
+  );
+
+  private readonly currentTermsResource = this.termsService.currentTermsResource(this.wanted);
   protected readonly doc = computed(() => this.currentTermsResource.value());
 
-  protected readonly visible = computed(
-    () =>
-      this.tokenStore.newerTermsAvailable() &&
-      !this.tokenStore.termsReacceptanceRequired() &&
-      !!this.doc(),
-  );
+  protected readonly visible = computed(() => this.wanted() && !!this.doc());
 
   protected readonly dismissing = signal(false);
   protected readonly accepting = signal(false);

@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
@@ -19,15 +19,39 @@ export class TermsService {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
 
+  /** One `enabled` predicate per live consumer of {@link currentTermsResource}. */
+  private readonly currentTermsConsumers = signal<ReadonlySet<() => boolean>>(new Set());
+
+  /**
+   * Single `GET /legal/terms` shared by every consumer: the shell's banner, the profile and
+   * each terms widget would otherwise fetch the same full legal text in parallel. Idle while
+   * no live consumer wants it, so the banner alone never downloads it just to stay hidden.
+   */
+  private readonly currentTerms = this.http.resource<TermsOfServiceDocument>(() =>
+    [...this.currentTermsConsumers()].some(enabled => enabled())
+      ? { url: API.terms, params: { locale: this.i18n.lang() } }
+      : undefined,
+  );
+
   /**
    * The active version plus the next `SCHEDULED` one, if any (DEC-T11), resolved in the
    * active language. Refetches automatically when the language changes.
+   *
+   * Must be called in an injection context: the caller stays registered as a consumer until
+   * it is destroyed, and only counts while `enabled()` is true.
    */
-  currentTermsResource(): HttpResourceRef<TermsOfServiceDocument | undefined> {
-    return this.http.resource<TermsOfServiceDocument>(() => ({
-      url: API.terms,
-      params: { locale: this.i18n.lang() },
-    }));
+  currentTermsResource(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<TermsOfServiceDocument | undefined> {
+    this.currentTermsConsumers.update(consumers => new Set(consumers).add(enabled));
+    inject(DestroyRef).onDestroy(() =>
+      this.currentTermsConsumers.update(consumers => {
+        const next = new Set(consumers);
+        next.delete(enabled);
+        return next;
+      }),
+    );
+    return this.currentTerms;
   }
 
   /** One past version by its `versionCode`, resolved in the active language. */
