@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
+import { roadmapErrorMessage } from './roadmap-error-message';
 import {
   Activity,
   CONTENT_LINK_FAILED,
@@ -1054,7 +1055,8 @@ export class RoadmapStore {
     );
   }
 
+  /** Message for a failed request: never the adapter's technical text (see `roadmapErrorMessage`). */
   private message(err: unknown, fallback: string): string {
-    return err instanceof Error && err.message ? err.message : fallback;
+    return roadmapErrorMessage(err, fallback, this.i18n);
   }
 }

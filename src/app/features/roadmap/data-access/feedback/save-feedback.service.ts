@@ -4,8 +4,8 @@ import { ToastService } from '../../../../core/services/toast.service';
 
 export type FeedbackType = 'ok' | 'error';
 
-/** Copies of the same message kept on screen at once, so a row of deletions does not stack a wall. */
-const MAX_SAME_MESSAGE = 2;
+/** Copies of the same error kept on screen at once, so a row of failures does not stack a wall. */
+const MAX_SAME_ERROR = 2;
 
 /**
  * Explicit save feedback for the teacher's view (05-design-system.md §6/§7): "no invisible
@@ -14,33 +14,27 @@ const MAX_SAME_MESSAGE = 2;
  * Delegates to the application `ToastService` (which wraps the institutional UI kit
  * `ToastService` and is rendered by the global `<generic-toast />`), so the roadmap shows no
  * bespoke toast of its own.
+ *
+ * Only one success message is on screen at a time: a new one replaces the previous, so a run of
+ * quick saves (moving a node several times) does not stack a toast per click. Errors are never
+ * replaced by another message, but at most {@link MAX_SAME_ERROR} copies of the same error stay on
+ * screen: the oldest duplicate goes first, so the latest failure is always acknowledged.
  */
 @Injectable({ providedIn: 'root' })
 export class SaveFeedbackService {
   private readonly toast = inject(ToastService);
 
+  /** Id of the success toast on screen, closed when the next one arrives. */
+  private lastOkId: string | null = null;
+
   ok(message: string): void {
-    this.show('ok', message);
+    if (this.lastOkId) this.toast.dismiss(this.lastOkId);
+    this.lastOkId = this.toast.success(message);
   }
 
   error(message: string): void {
-    this.show('error', message);
-  }
-
-  /**
-   * Shows the message while keeping at most {@link MAX_SAME_MESSAGE} copies of the same text on
-   * screen: the oldest duplicate is dismissed first, so the latest action is always acknowledged
-   * but repeated feedback (e.g. deleting several nodes) cannot fill the corner with toasts.
-   */
-  private show(kind: FeedbackType, message: string): void {
     const same = this.toast.toasts().filter(current => current.message === message);
-    if (same.length >= MAX_SAME_MESSAGE) {
-      this.toast.dismiss(same[0].id);
-    }
-    if (kind === 'ok') {
-      this.toast.success(message);
-    } else {
-      this.toast.error(message);
-    }
+    if (same.length >= MAX_SAME_ERROR) this.toast.dismiss(same[0].id);
+    this.toast.error(message);
   }
 }
