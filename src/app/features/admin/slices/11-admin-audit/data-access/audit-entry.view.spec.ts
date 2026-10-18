@@ -98,6 +98,14 @@ describe('personLabel', () => {
     expect(personLabel(other, names, { unnamed: 'Usuario sin nombre', resolving: true })).toBe('…');
   });
 
+  it('personLabel_blankName_fallsBackInsteadOfShowingAnEmptyCell', () => {
+    const blank = new Map([[ACTOR_UUID, '   ']]);
+
+    expect(
+      personLabel(ACTOR_UUID, blank, { unnamed: 'Usuario sin nombre', resolving: false }),
+    ).toBe('Usuario sin nombre');
+  });
+
   it('personLabel_codeThatIsNotAUuid_isKeptAsItCame', () => {
     expect(
       personLabel('usr-admin-1', names, { unnamed: 'Usuario sin nombre', resolving: false }),

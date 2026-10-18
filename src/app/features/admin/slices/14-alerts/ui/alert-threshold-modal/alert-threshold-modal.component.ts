@@ -57,6 +57,9 @@ export class AlertThresholdModalComponent {
   /** Whether a mutation is currently in progress. */
   readonly isSaving = input<boolean>(false);
 
+  /** Why the last save failed, shown inside the drawer, which covers the page behind it. */
+  readonly saveError = input<string | null>(null);
+
   /** Threshold being edited, or null if creating a new one. */
   readonly initialThreshold = input<AlertThreshold | null>(null);
 
@@ -298,6 +301,10 @@ export class AlertThresholdModalComponent {
   });
 
   onSave(): void {
+    // Enter in a field submits the form even while the save button is disabled.
+    if (this.isSaving()) {
+      return;
+    }
     this.showErrors.set(true);
     if (this.validationError()) {
       return;

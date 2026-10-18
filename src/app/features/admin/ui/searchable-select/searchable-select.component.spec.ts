@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { SearchableSelectComponent } from './searchable-select.component';
 
 describe('SearchableSelectComponent', () => {
@@ -48,6 +50,36 @@ describe('SearchableSelectComponent', () => {
 
     expect(element.querySelector('.field')?.classList.contains('tpi-field')).toBe(true);
     expect(element.querySelector('.control')?.classList.contains('tpi-control')).toBe(true);
+  });
+
+  it('escape_whileOpen_closesTheListWithoutReachingTheRestOfThePage', () => {
+    const reachedThePage = vi.fn();
+    document.addEventListener('keydown', reachedThePage);
+    try {
+      input().click();
+      fixture.detectChanges();
+
+      input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(options()).toEqual([]);
+      // A drawer around the picker listens to Escape on the document: it must stay open.
+      expect(reachedThePage).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', reachedThePage);
+    }
+  });
+
+  it('escape_whileClosed_isLeftToTheRestOfThePage', () => {
+    const reachedThePage = vi.fn();
+    document.addEventListener('keydown', reachedThePage);
+    try {
+      input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+      expect(reachedThePage).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', reachedThePage);
+    }
   });
 
   it('click_opensTheWholeList', () => {

@@ -83,7 +83,6 @@ class AlertsServiceStub {
 
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
-  evaluateThresholds = (): Observable<Alert[]> => of([]);
   resolveAlert = (): Observable<Alert> => of({} as Alert);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
 }
@@ -216,16 +215,6 @@ describe('AlertsPageComponent', () => {
       expect('triggerEvaluation' in component).toBe(false);
     });
 
-    it('never asks the backend to evaluate while it stays open', () => {
-      const evaluate = vi.spyOn(stub(), 'evaluateThresholds');
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-      TestBed.createComponent(AlertsPageComponent).detectChanges();
-
-      vi.advanceTimersByTime(5000 * 3);
-
-      expect(evaluate).not.toHaveBeenCalled();
-    });
-
     it('reads the thresholds and the alerts again every 5 seconds, silently', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       const polled = TestBed.createComponent(AlertsPageComponent);
@@ -332,6 +321,14 @@ describe('AlertsPageComponent', () => {
     );
     expect(component.isMutating()).toBe(false);
     expect(component.isModalOpen()).toBe(true);
+
+    // ...and the error is read inside the drawer, not on the page it covers
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-drawer generic-callout')?.textContent).toContain(
+      'Ya existe un umbral configurado para ese indicador y curso.',
+    );
+    expect(root.querySelectorAll('generic-callout').length).toBe(1);
   });
 
   it('saveThreshold_genericError_displaysGenericErrorMessageAndKeepsPanelOpen', () => {

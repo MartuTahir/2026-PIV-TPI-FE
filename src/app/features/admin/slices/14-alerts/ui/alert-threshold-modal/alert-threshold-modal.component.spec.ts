@@ -82,6 +82,35 @@ describe('AlertThresholdModalComponent', () => {
       expect(closed).toHaveBeenCalledTimes(1);
     });
 
+    it('submit_whileSaving_doesNotEmitASecondSave', () => {
+      open(threshold);
+      fixture.componentRef.setInput('isSaving', true);
+      fixture.detectChanges();
+      const saved = vi.fn();
+      component.save.subscribe(saved);
+
+      root()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('saveError_isShownInsideTheDrawer', () => {
+      open(threshold);
+      fixture.componentRef.setInput('saveError', 'Ya existe un umbral configurado.');
+      fixture.detectChanges();
+
+      const callout = root().querySelector('generic-drawer generic-callout');
+      expect(callout?.textContent).toContain('Ya existe un umbral configurado.');
+    });
+
+    it('saveError_none_showsNoCallout', () => {
+      open(threshold);
+
+      expect(root().querySelector('generic-drawer generic-callout')).toBeNull();
+    });
+
     it('save_inTheFooter_emitsTheThreshold', () => {
       open(threshold);
       const saved = vi.fn();

@@ -42,7 +42,10 @@ export function pollEvery(reload: () => void, options: PollOptions = {}): void {
   const onVisibilityChange = (): void => {
     if (document.visibilityState === 'visible' && skippedWhileHidden) {
       skippedWhileHidden = false;
-      reload();
+      // A read still running will deliver fresh data, and the next tick covers the rest.
+      if (!options.isBusy?.()) {
+        reload();
+      }
     }
   };
   document.addEventListener('visibilitychange', onVisibilityChange);

@@ -74,6 +74,19 @@ describe('pollEvery', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('polls_tabBack_whileAReadIsStillRunning_doesNotStartAnother', () => {
+    let busy = false;
+    start({ isBusy: () => busy });
+    visibility = 'hidden';
+    vi.advanceTimersByTime(DEFAULT_POLL_MS);
+    busy = true;
+
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('polls_tabBack_withoutASkippedTick_doesNotReadAgain', () => {
     start();
 

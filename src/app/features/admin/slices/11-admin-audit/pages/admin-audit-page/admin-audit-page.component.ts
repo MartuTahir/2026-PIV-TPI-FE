@@ -2,13 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   LOCALE_ID,
   computed,
   effect,
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Observable, filter, map, of, switchMap, take, timeout } from 'rxjs';
 
 import {
   GenericButton,
@@ -42,6 +44,9 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
+
+/** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
+export const EXPORT_NAMES_TIMEOUT_MS = 10_000;
 
 /** File name of an export, without extension: one per local day, the zone of the dates inside. */
 export function auditExportFileName(today: Date = new Date()): string {
@@ -80,6 +85,7 @@ export class AdminAuditPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   protected readonly userLookup = inject(UserLookupService);
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -190,7 +196,11 @@ export class AdminAuditPageComponent {
     this.exportFailure.set(null);
     this.service
       .fetchForExport(this.appliedFilters())
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        // The CSV names every actor of the export, not only the ones of the page on screen.
+        switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: result => {
           this.saveExport(result, format);
@@ -202,6 +212,33 @@ export class AdminAuditPageComponent {
           this.exporting.set(false);
         },
       });
+  }
+
+  /**
+   * Asks for the names of the accounts the export mentions and waits until each one is answered
+   * (named, unknown or failed), so the CSV does not call "unnamed" an actor whose name was simply
+   * not read yet. After {@link EXPORT_NAMES_TIMEOUT_MS} it goes on with the names it has.
+   */
+  private withNames(result: AuditExport): Observable<AuditExport> {
+    const ids = personIdsOf(result.entries);
+    this.userLookup.request(ids);
+    const answered = computed(() =>
+      ids.every(
+        id =>
+          this.userLookup.users().has(id) ||
+          this.userLookup.unknown().has(id) ||
+          this.userLookup.failed().has(id),
+      ),
+    );
+    if (answered()) {
+      return of(result);
+    }
+    return toObservable(answered, { injector: this.injector }).pipe(
+      filter(Boolean),
+      take(1),
+      timeout({ first: EXPORT_NAMES_TIMEOUT_MS, with: () => of(true) }),
+      map(() => result),
+    );
   }
 
   private saveExport(result: AuditExport, format: AuditExportFormat): void {

@@ -17,7 +17,11 @@
     (closed)="modalClosed.emit()"
   >
     <form class="threshold-form" (submit)="$event.preventDefault(); onSave()">
-      @if (showErrors() && globalError(); as error) {
+      @if (saveError(); as failure) {
+        <generic-callout tone="danger">
+          {{ failure }}
+        </generic-callout>
+      } @else if (showErrors() && globalError(); as error) {
         <generic-callout tone="danger">
           {{ error }}
         </generic-callout>

@@ -77,15 +77,12 @@ export class AlertsPageComponent {
     { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
   ]);
 
-  /** Filter by course identifier. */
-  readonly courseFilter = signal<string | null>(null);
-
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
 
-  /** Reactive resources */
-  readonly thresholdsResource = this.alertsService.thresholdsResource(this.courseFilter);
-  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter, this.courseFilter);
+  /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
+  readonly thresholdsResource = this.alertsService.thresholdsResource();
+  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter);
 
   /** Thresholds list */
   readonly thresholds = computed<AlertThreshold[]>(() => this.thresholdsResource.value() ?? []);

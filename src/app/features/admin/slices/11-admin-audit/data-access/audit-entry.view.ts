@@ -49,7 +49,12 @@ export function personLabel(
   if (!isUuid(value)) {
     return value;
   }
-  return names.get(value) ?? (naming.resolving ? '…' : naming.unnamed);
+  // A name made only of spaces (an account without names) is no name: it falls back like a missing one.
+  const name = names.get(value)?.trim();
+  if (name) {
+    return name;
+  }
+  return naming.resolving ? '…' : naming.unnamed;
 }
 
 /** Account ids an entry names (its actor and, when it is an account id, its resource). */

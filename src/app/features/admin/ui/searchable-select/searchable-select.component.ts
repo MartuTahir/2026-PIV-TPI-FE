@@ -371,6 +371,9 @@ export class SearchableSelectComponent {
       case 'Escape':
         if (this.isOpen()) {
           event.preventDefault();
+          // Closing the list is all this Escape does: a drawer or modal around the picker listens
+          // to Escape on the document and would close with the form the user is filling in.
+          event.stopPropagation();
           this.close();
         }
         break;

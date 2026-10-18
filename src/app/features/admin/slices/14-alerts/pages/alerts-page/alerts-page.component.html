@@ -20,7 +20,8 @@
     </generic-callout>
   }
 
-  @if (feedbackError(); as error) {
+  <!-- With the threshold drawer open the error shows inside it; this one would sit behind it. -->
+  @if (!isModalOpen() && feedbackError(); as error) {
     <generic-callout tone="danger">
       {{ error }}
     </generic-callout>
@@ -56,6 +57,7 @@
         <app-alert-threshold-modal
           [isOpen]="isModalOpen()"
           [isSaving]="isMutating()"
+          [saveError]="isModalOpen() ? feedbackError() : null"
           [initialThreshold]="selectedThreshold()"
           [existingThresholds]="thresholds()"
           [courseNames]="courses.names()"
