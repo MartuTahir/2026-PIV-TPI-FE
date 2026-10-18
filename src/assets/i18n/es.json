@@ -6463,7 +6463,10 @@
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
     "required": "El desafío del Motor es obligatorio.",
-    "blocked": "Elegí un desafío del Motor para continuar."
+    "blocked": "Elegí un desafío del Motor para continuar.",
+    "toggle": "Desplegar lista de desafíos",
+    "emptyFilter": "No se encontraron desafíos que coincidan con la búsqueda",
+    "clear": "Borrar la búsqueda"
   },
   "dashboard": {
     "greeting": "¡Bienvenido!",
@@ -6958,6 +6961,12 @@
       "regenerating": "Regenerando...",
       "regenerate": "Regenerar",
       "customize": "Personalizar",
+      "adminMenu": "Administrar curso",
+      "invitations": "Invitaciones",
+      "teamSummary": "Equipo docente: {{ lead }} + {{ count }} profesores",
+      "teamSummaryOnly": "Equipo docente: {{ lead }}",
+      "teamSeeAll": "Ver todos",
+      "teamSeeLess": "Ver menos",
       "customizeAria": "Personalizar código de invitación",
       "codeModalTitle": "Personalizar código de invitación",
       "codeModalSubtitle": "Elegí el código que van a usar tus alumnos. El código anterior deja de funcionar.",
@@ -7250,6 +7259,9 @@
       "savedTitle": "Cambios guardados",
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
+      "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
+      "moreActions": "Más acciones",
+      "dragHandle": "Arrastrá para reordenar",
       "exitReorder": "Salir de ordenar",
       "reorder": "Ordenar",
       "newSection": "Nueva sección",
@@ -7290,8 +7302,9 @@
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
-      "roadmapMap": "🗺️ Ver mapa del roadmap",
-      "roadmapBadges": "🏅 Insignias del curso",
+      "saveOrderSuccess": "Se actualizó el orden de las unidades.",
+      "roadmapMap": "Ver mapa del roadmap",
+      "roadmapBadges": "Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",
       "courseLinksAria": "Enlaces y canales del curso",
@@ -7328,10 +7341,13 @@
       "subsectionsAria": "Subsecciones de {{ title }}",
       "subsections": "Subsecciones",
       "subsectionActions": "Acciones de la subsección {{ title }}",
+      "subsectionsCount": "{{ count }} subunidades",
+      "statsAria": "Resumen de {{ title }}",
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
         "settings": "⚙ Configuración",
+        "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
         "delete": "Dar de baja"
@@ -7658,6 +7674,7 @@
     },
     "participants": {
       "viewTabsAria": "Vistas de participantes e invitaciones",
+      "invitationSectionAria": "Código de invitación del curso",
       "participantsTab": "Participantes",
       "participantsTabCount": "Participantes ({{ count }})",
       "invitationsTab": "Invitaciones",
@@ -10722,7 +10739,22 @@
     "noMaterial": "Sin material",
     "materialMissing": "Material no disponible en Materias",
     "materialHintFiles": "Archivos de la sección de esta unidad en Materias.",
-    "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos."
+    "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
+    "sections": {
+      "general": "Información general",
+      "theoryContent": "Contenido teórico",
+      "challengeSelection": "Selección de desafío",
+      "challengeParams": "Dificultad y XP",
+      "appearanceLives": "Apariencia y vidas",
+      "rules": "Reglas de desbloqueo"
+    },
+    "difficulty": "Dificultad del desafío",
+    "difficulties": {
+      "BASIC": "Básica",
+      "MEDIUM": "Media",
+      "ADVANCED": "Avanzada"
+    },
+    "difficultyXp": "Al superarlo da {{ xp }} XP."
   },
   "courseEditor": {
     "backToCourse": "← Volver a la materia",
@@ -10763,6 +10795,12 @@
     "editNodeHeading": "Editar nodo"
   },
   "roadmapNodes": {
+    "removeResourceConfirmTitle": "¿Eliminar este material?",
+    "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
+    "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
+    "removeResourceConfirm": "Eliminar material",
+    "hiddenUnit": "Oculta para estudiantes",
+    "hiddenUnitHint": "La unidad está oculta en Materias: conserva sus nodos, pero ningún estudiante la recibe.",
     "heading": "Nodos",
     "aria": "Nodos de {{ title }}",
     "notInRoadmap": "Esta sección todavía no es una unidad del roadmap: se suma sola al sincronizar con el roadmap.",
@@ -10776,9 +10814,11 @@
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
-    "unitRules": "Reglas de la unidad",
-    "unitRulesAria": "Reglas de la unidad {{ name }}",
-    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad.",
+    "removeConfirmTitle": "¿Eliminar este nodo?",
+    "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
+    "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
+    "removeConfirm": "Eliminar nodo"
   },
   "islandCard": {
     "complete": "✅ Completada",
@@ -10846,6 +10886,8 @@
     "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
     "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
     "syncDown": "Materias no responde, así que las unidades quedaron como estaban.",
+    "syncInconsistent": "La información de esta materia en Materias está inconsistente, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra las materias que revise las secciones.",
+    "syncRejected": "Materias rechazó la sincronización de las unidades. Reintentar no lo resuelve: si el problema continúa, avisá a quien administra la plataforma.",
     "syncFailed": "No se pudieron sincronizar las unidades con Materias.",
     "progressFailed": "No se pudo guardar el progreso. Intentá nuevamente.",
     "readingOk": "Lectura registrada ✓",
@@ -10890,6 +10932,7 @@
     "unitRulesFailed": "No se pudieron guardar las reglas de la unidad"
   },
   "rulesWizard": {
+    "misplaced": "Ya no va antes de este nodo: destildalo para sacarlo de la regla.",
     "modeQuestion": "¿Tienen que ser todos o alcanza con uno?",
     "modeAll": "Todos los marcados",
     "modeAny": "Cualquiera de los marcados",

@@ -318,7 +318,11 @@ interface SelectedCell {
       margin-top: 1.65rem;
     }
 
-    /* The matrix scrolls inside its box, with the header row and the first and last columns left in place. */
+    /*
+     * TODO(ui-kit#165): drop these ::ng-deep rules once GenericTable supports a scrollable body,
+     * sticky header and sticky columns natively.
+     * The matrix scrolls inside its box, with the header row and the first and last columns left in place.
+     */
     :host ::ng-deep .matrix .tpi-table-wrap {
       max-height: 95vh;
       overflow: auto;
@@ -331,7 +335,7 @@ interface SelectedCell {
       z-index: 2;
     }
 
-    /* The alerts table has the same height as the matrix and scrolls inside its box. */
+    /* TODO(ui-kit#165): the alerts table has the same height as the matrix and scrolls inside its box. */
     :host ::ng-deep .alerts .tpi-table-wrap {
       max-height: 60vh;
       overflow: auto;

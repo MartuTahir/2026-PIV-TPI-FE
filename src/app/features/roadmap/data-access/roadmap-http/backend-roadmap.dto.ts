@@ -84,6 +84,8 @@ export interface BackendSectionResponse {
   /** Unit rules (`prerequisite_mode` / `prerequisite_section_ids`); absent until the backend sends them. */
   prerequisiteMode?: PrerequisiteMode | null;
   prerequisiteSectionIds?: string[] | null;
+  /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
+  visible?: boolean;
   nodes: BackendNodeResponse[];
 }
 
