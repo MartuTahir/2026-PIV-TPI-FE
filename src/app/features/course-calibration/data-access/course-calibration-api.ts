@@ -3,6 +3,7 @@ import { computed, inject, Injectable, Signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ActivationPreview,
@@ -44,7 +45,7 @@ export interface CalibrationResource<T> {
  * @param ref the underlying resource
  * @returns the same resource with a `value()` that is undefined while there is no value
  */
-function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
+export function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
   return {
     value: computed(() => (ref.hasValue() ? ref.value() : undefined)),
     isLoading: ref.isLoading,
@@ -55,6 +56,12 @@ function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
 
 /** All these endpoints keep their wire casing (see `calibration.models.ts`). */
 const WIRE = { context: skipCaseConversion() };
+
+/**
+ * The wire casing, without the global error toast: for requests whose screen explains its own
+ * failures (otherwise the same failure shows twice).
+ */
+export const QUIET_WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
 
 /**
  * @param courseId the course cohort

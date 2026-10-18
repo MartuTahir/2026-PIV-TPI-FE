@@ -9650,6 +9650,39 @@
         "importing": "Importando…",
         "cancel": "Cancelar",
         "done": "Se importaron {{ count }} caso(s) al Golden Set."
+      },
+      "context": {
+        "skills": {
+          "title": "Skills del Evaluador",
+          "intro": "Instrucciones extra que el Evaluador suma a la rúbrica. La calibración usa las skills guardadas del curso.",
+          "loadError": "No se pudieron cargar las skills del curso. Podés iniciar igual: se usan las que ya tenga guardadas.",
+          "empty": "No hay skills disponibles",
+          "emptyBody": "El Evaluador corrige solo con la rúbrica.",
+          "unsaved": "Cambiaste la selección: guardala para que la próxima calibración la use.",
+          "save": "Guardar skills del curso",
+          "saving": "Guardando…",
+          "discard": "Descartar cambios",
+          "saved": "Skills del curso guardadas",
+          "unknown": "Alguna de las skills elegidas ya no existe. Se recargó la lista: revisá la selección."
+        },
+        "estimate": {
+          "title": "Contexto estimado",
+          "tone": {
+            "success": "Dentro del límite",
+            "warning": "Cerca del límite",
+            "danger": "Supera el límite"
+          },
+          "total": "{{ total }} de {{ limit }} tokens",
+          "tokens": "{{ tokens }} tokens",
+          "cases": "Casos del Golden Set",
+          "skill": "Skill: {{ name }}",
+          "approximate": "Cuenta aproximada (unos 4 caracteres por token): el número exacto depende del modelo del Evaluador.",
+          "warning": "Queda poco margen. Si la corrida falla por contexto, sacá alguna skill.",
+          "exceeded": "Con esta selección el contexto supera el límite. Sacá skills o usá un Golden Set con casos más cortos antes de iniciar.",
+          "loading": "Estimando el contexto…",
+          "error": "No se pudo estimar el contexto. Podés iniciar igual: el servidor lo controla al correr.",
+          "retry": "Estimar de nuevo"
+        }
       }
     },
     "groupEdit": {
