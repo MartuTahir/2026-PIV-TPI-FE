@@ -17,7 +17,7 @@
         variant="secondary"
         size="sm"
         [disabled]="cancellingSchedule()"
-        (click)="cancelSchedule(scheduled)"
+        (click)="requestCancelSchedule(scheduled)"
       >
         {{ 'admin.legalTerms.cancelSchedule' | t }}
       </generic-button>
@@ -99,7 +99,7 @@
                     variant="ghost"
                     size="sm"
                     [disabled]="cancellingSchedule()"
-                    (click)="cancelSchedule(version)"
+                    (click)="requestCancelSchedule(version)"
                   >
                     {{ 'admin.legalTerms.cancelSchedule' | t }}
                   </generic-button>
@@ -252,6 +252,37 @@
       </generic-button>
       <generic-button variant="danger" size="sm" [disabled]="deleting()" (click)="confirmDelete()">
         {{ 'admin.legalTerms.delete' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
+@if (cancelScheduleCandidate(); as candidate) {
+  <generic-modal
+    [open]="true"
+    [title]="'admin.legalTerms.cancelScheduleConfirmTitle' | t"
+    size="sm"
+  >
+    <p>{{ 'admin.legalTerms.cancelScheduleConfirmText' | t }}</p>
+    @if (cancelScheduleError()) {
+      <generic-callout tone="danger">{{ cancelScheduleError() }}</generic-callout>
+    }
+    <div footer class="actions">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="cancellingSchedule()"
+        (click)="cancelCancelSchedule()"
+      >
+        {{ 'admin.legalTerms.cancel' | t }}
+      </generic-button>
+      <generic-button
+        variant="danger"
+        size="sm"
+        [disabled]="cancellingSchedule()"
+        (click)="confirmCancelSchedule()"
+      >
+        {{ 'admin.legalTerms.cancelSchedule' | t }}
       </generic-button>
     </div>
   </generic-modal>

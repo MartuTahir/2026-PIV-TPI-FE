@@ -431,4 +431,19 @@ describe('LegalTermsPageComponent', () => {
 
     expect(service.deleteDraft).toHaveBeenCalledWith('d1');
   });
+
+  it('cancels a scheduled version after confirming', async () => {
+    const { fixture, service } = await createFixture([SCHEDULED]);
+    findButton(fixture, 'admin.legalTerms.cancelSchedule')?.click();
+    fixture.detectChanges();
+
+    const modal = elementOf(fixture).querySelector('generic-modal');
+    const confirmButton = Array.from(modal?.querySelectorAll('button') ?? []).find(
+      button => button.textContent?.trim() === 'admin.legalTerms.cancelSchedule',
+    );
+    confirmButton?.click();
+    fixture.detectChanges();
+
+    expect(service.cancel).toHaveBeenCalledWith('s1');
+  });
 });

@@ -4263,6 +4263,8 @@
       "confirmSchedule": "Programar",
       "deleteConfirmTitle": "¿Eliminar este borrador?",
       "deleteConfirmText": "Esta acción no se puede deshacer. Solo se puede eliminar un borrador que nunca fue programado.",
+      "cancelScheduleConfirmTitle": "¿Cancelar la versión programada?",
+      "cancelScheduleConfirmText": "La versión volverá a estar en estado borrador y no entrará en vigencia automáticamente.",
       "errors": {
         "validation": "Revisá el contenido: falta algo en el idioma de resguardo (fallback).",
         "saveFailed": "No pudimos guardar el borrador. Probá de nuevo en unos segundos.",

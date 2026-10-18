@@ -4263,6 +4263,8 @@
       "confirmSchedule": "Schedule",
       "deleteConfirmTitle": "Delete this draft?",
       "deleteConfirmText": "This cannot be undone. Only a draft that was never scheduled can be deleted.",
+      "cancelScheduleConfirmTitle": "Cancel scheduled version?",
+      "cancelScheduleConfirmText": "The version will return to draft status and will not take effect automatically.",
       "errors": {
         "validation": "Check the content: something is missing in the fallback language.",
         "saveFailed": "We couldn't save the draft. Try again in a few seconds.",

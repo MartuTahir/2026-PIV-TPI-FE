@@ -236,6 +236,7 @@ export class LegalTermsPageComponent {
   protected readonly requiresApproval = signal(false);
   protected readonly scheduling = signal(false);
   protected readonly scheduleError = signal<string | null>(null);
+  protected readonly cancelScheduleCandidate = signal<AdminTermsVersion | null>(null);
   protected readonly cancellingSchedule = signal(false);
   protected readonly cancelScheduleError = signal<string | null>(null);
 
@@ -402,11 +403,13 @@ export class LegalTermsPageComponent {
   /** The editable `X.Y.Z` portion the admin types; the `v` prefix is fixed and shown separately. */
   protected versionCodeSuffix(): string {
     const code = this.editing()?.versionCode ?? '';
-    return code.startsWith('v') ? code.slice(1) : code;
+    return code.replace(/^v/i, '');
   }
 
+  /** Strips a leading `v`/`V` the admin may paste (version codes elsewhere are shown with it). */
   protected setVersionCodeSuffix(value: string): void {
-    this.editing.update(draft => (draft ? { ...draft, versionCode: `v${value}` } : draft));
+    const suffix = value.replace(/^v/i, '');
+    this.editing.update(draft => (draft ? { ...draft, versionCode: `v${suffix}` } : draft));
   }
 
   /**
@@ -572,13 +575,24 @@ export class LegalTermsPageComponent {
     });
   }
 
-  protected cancelSchedule(version: AdminTermsVersion): void {
-    if (this.cancellingSchedule()) return;
+  protected requestCancelSchedule(version: AdminTermsVersion): void {
+    this.cancelScheduleError.set(null);
+    this.cancelScheduleCandidate.set(version);
+  }
+
+  protected cancelCancelSchedule(): void {
+    this.cancelScheduleCandidate.set(null);
+  }
+
+  protected confirmCancelSchedule(): void {
+    const version = this.cancelScheduleCandidate();
+    if (!version || this.cancellingSchedule()) return;
     this.cancellingSchedule.set(true);
     this.cancelScheduleError.set(null);
     this.adminTerms.cancel(version.id).subscribe({
       next: () => {
         this.cancellingSchedule.set(false);
+        this.cancelScheduleCandidate.set(null);
         this.versionsResource.reload();
       },
       // E.g. a 409 because the version went ACTIVE in the meantime: without this the admin

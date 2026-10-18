@@ -18,12 +18,17 @@
             variant="primary"
             size="sm"
             [disabled]="accepting()"
-            (click)="acceptNow()"
+            (click)="acceptNow.emit()"
           >
             {{ 'termsNotice.acceptNow' | t }}
           </generic-button>
         }
-        <generic-button variant="ghost" size="sm" [disabled]="dismissing()" (click)="dismiss()">
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="dismissing()"
+          (click)="dismiss.emit()"
+        >
           {{ 'termsNotice.dismiss' | t }}
         </generic-button>
       </div>
