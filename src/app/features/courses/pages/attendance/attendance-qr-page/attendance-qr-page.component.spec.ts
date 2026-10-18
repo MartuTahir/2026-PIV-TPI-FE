@@ -120,6 +120,7 @@ describe('AttendanceQrPageComponent', () => {
             settings: signal(undefined),
             statuses: signal(statuses),
             activeStatuses: signal(statuses),
+            groups: signal({ present: statuses[0], absent: statuses[1], tags: [] }),
           },
         },
         {
@@ -130,6 +131,7 @@ describe('AttendanceQrPageComponent', () => {
               isLoading: signal(false),
               error: signal(undefined),
               reload: vi.fn(),
+              set: vi.fn(),
             }),
             live: liveCall,
             resolveAlert,
@@ -191,6 +193,14 @@ describe('AttendanceQrPageComponent', () => {
     expect(liveCall).toHaveBeenCalledTimes(1);
   });
 
+  /** The alerts open collapsed: the tests that read them open them first. */
+  function openAlerts(): void {
+    (
+      fixture.componentInstance as unknown as { showAlerts: WritableSignal<boolean> }
+    ).showAlerts.set(true);
+    fixture.detectChanges();
+  }
+
   it('stops polling once the server reports the class closed', async () => {
     liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
     create();
@@ -204,10 +214,25 @@ describe('AttendanceQrPageComponent', () => {
     expect(text()).toContain('Cerrada');
   });
 
+  it('shows the alerts collapsed until the professor opens them', async () => {
+    create();
+    await advance(0);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.alert-list')).toBeNull();
+    expect(text()).not.toContain('Se siguen registrando.');
+
+    openAlerts();
+
+    expect(host.querySelector('.alert-list')).not.toBeNull();
+  });
+
   it('shows the counters, the alert with its student and the hidden alerts note', async () => {
     create();
     await advance(0);
     fixture.detectChanges();
+    openAlerts();
 
     expect(text()).toContain('Presentes');
     expect(text()).toContain('Red externa');
@@ -216,9 +241,13 @@ describe('AttendanceQrPageComponent', () => {
     expect(text()).toContain('En vivo');
   });
 
-  it('asks for the filtered alerts when a filter is chosen', async () => {
+  it('narrows only the list of alerts when a filter is chosen, never the roster', async () => {
     create();
     await advance(0);
+    fixture.detectChanges();
+    openAlerts();
+    const host = fixture.nativeElement as HTMLElement;
+    const callsBefore = liveCall.mock.calls.length;
 
     (
       fixture.componentInstance as unknown as { levelFilter: WritableSignal<string> }
@@ -226,13 +255,18 @@ describe('AttendanceQrPageComponent', () => {
     fixture.detectChanges();
     await advance(0);
 
-    expect(liveCall.mock.lastCall).toEqual(['class-1', 'HIGH', undefined]);
+    // The only alert is LOW: the list of alerts empties, but the roster keeps showing it.
+    expect(host.querySelector('.alert-list')).toBeNull();
+    expect(host.querySelector('section.roster tbody')?.textContent).toContain('Red externa');
+    // The filter is applied here, not asked of the server.
+    expect(liveCall.mock.calls.slice(callsBefore).every(call => call.length === 1)).toBe(true);
   });
 
   it('reviews an alert and takes it off the list', async () => {
     create();
     await advance(0);
     fixture.detectChanges();
+    openAlerts();
 
     button('Confirmar presente').click();
     fixture.detectChanges();
@@ -251,10 +285,52 @@ describe('AttendanceQrPageComponent', () => {
     expect(rows[0].textContent).toContain('Ana Lopez');
     expect(rows[0].querySelector('app-attendance-status-chip')?.textContent).toContain('P');
     expect(rows[0].textContent).toContain('Red externa');
-    expect(rows[1].textContent).toContain('Sin marcar');
+    // A student nobody marked is absent, not unmarked.
+    expect(rows[1].querySelector('app-attendance-status-chip')?.textContent).toContain('A');
+    expect(rows[1].textContent).not.toContain('Sin marcar');
   });
 
-  it('saves the status chosen with the keys in the table', async () => {
+  it('explains the roster in a "?" next to its title and not in a paragraph', async () => {
+    create();
+    await advance(0);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('section.roster .title-row app-attendance-help')).not.toBeNull();
+    expect(host.querySelector('section.roster p.hint')).toBeNull();
+    expect(host.textContent).not.toContain('Letras:');
+  });
+
+  it('puts a dash between the name of an alert and the students involved', async () => {
+    create();
+    await advance(0);
+    fixture.detectChanges();
+    openAlerts();
+    const copy = (fixture.nativeElement as HTMLElement).querySelector('.alert-copy')!;
+
+    expect(copy.querySelector('.dash')?.textContent?.trim()).toBe('–');
+    expect(copy.textContent).toContain('Red externa');
+  });
+
+  it('filters the roster by name from a search next to the state chips', async () => {
+    create();
+    await advance(0);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const toolbar = host.querySelector('section.roster .roster-toolbar')!;
+    const field = toolbar.querySelector<HTMLInputElement>('generic-search-field input')!;
+
+    expect(toolbar.querySelector('ul.legend')).not.toBeNull();
+    field.value = 'bruno';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    const rows = host.querySelectorAll('section.roster tbody tr');
+    expect(rows.length).toBe(1);
+    expect(rows[0].textContent).toContain('Bruno Diaz');
+  });
+
+  it('saves the mark chosen with the keys in the table', async () => {
     create();
     await advance(0);
     fixture.detectChanges();
@@ -265,11 +341,13 @@ describe('AttendanceQrPageComponent', () => {
     buttons[1].click();
     fixture.detectChanges();
     buttons[1].dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 'p', bubbles: true, cancelable: true }),
     );
     fixture.detectChanges();
 
-    expect(saveRecords).toHaveBeenCalledWith('class-1', [{ studentId: 's2', statusId: 'absent' }]);
+    expect(saveRecords).toHaveBeenCalledWith('class-1', [
+      { studentId: 's2', statusId: 'present', tagIds: [], observation: null },
+    ]);
   });
 
   it('tells the students to use the wifi of the university on the projector view', async () => {
