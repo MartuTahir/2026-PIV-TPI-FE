@@ -1686,7 +1686,7 @@
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "generic": "Something went wrong while creating the badge. Try again in a few seconds."
       },
-      "bar": "BADGE CATALOG",
+      "bar": "Badge catalog",
       "total": "{{ n }} in total",
       "back": "◀ Back to the course",
       "newTitle": "New badge",
@@ -2447,6 +2447,37 @@
       }
     }
   },
+  "groupProgress": {
+    "title": "Progress by group",
+    "lead": "Pick a group to see how far each of its students got.",
+    "openFromCourse": "Progress by group",
+    "groupLabel": "Group",
+    "groupPlaceholder": "Pick a group",
+    "pickGroup": "You have not picked a group yet.",
+    "loadingGroups": "Loading the groups...",
+    "loadingProgress": "Loading the progress...",
+    "groupsErrorTitle": "We could not load the groups",
+    "progressErrorTitle": "We could not load the progress of the group",
+    "retryHint": "Try again in a few minutes.",
+    "retry": "Retry",
+    "noGroupsTitle": "This course has no groups",
+    "noGroupsDescription": "Groups are created from the course administration.",
+    "emptyTitle": "This group has no students",
+    "emptyDescription": "When students are assigned to the group, their progress will show up here.",
+    "summary": "{{ count }} students in {{ group }}",
+    "tableLabel": "Progress of the students of {{ group }}",
+    "unknownStudent": "Student {{ id }}",
+    "nodes": "{{ completed }} of {{ total }} nodes",
+    "noNodes": "No nodes available",
+    "columns": {
+      "student": "Student",
+      "xp": "XP",
+      "progress": "Progress"
+    },
+    "rankingNoteTitle": "The ranking covers the whole cohort",
+    "rankingNote": "This view only filters the progress. The ranking and the XP belong to the whole cohort, whatever the group.",
+    "rankingLink": "See the ranking of the cohort"
+  },
   "levelHud": {
     "level": "Level",
     "max": "Max level",
@@ -2800,8 +2831,7 @@
       "pageSummary": "Page {{ page }} of {{ total }}",
       "tryLater": "Try again in a few seconds.",
       "trackingInterrupted": "We could not confirm the outcome. Your purchase is still recorded: do not repeat it.",
-      "checkStatus": "Check status",
-      "validationErrors": "Validation errors"
+      "checkStatus": "Check status"
     },
     "cancelOrder": {
       "button": "Cancel purchase",
@@ -2815,9 +2845,6 @@
       "processingLabel": "Processing",
       "processingTitle": "Purchase processing",
       "processingDetail": "Your purchase is processing…",
-      "confirmedLabel": "Confirmed",
-      "confirmedTitle": "Purchase confirmed!",
-      "confirmedDetail": "The item is now in your inventory.",
       "rejectedLabel": "Rejected",
       "rejectedTitle": "The purchase was rejected",
       "genericFailure": "We could not complete the purchase. You were not charged.",
@@ -3093,7 +3120,10 @@
         "OUT_OF_STOCK": "This offer is out of stock.",
         "COURSE_CLOSED": "The course has ended: purchases are no longer possible in this course.",
         "OFFER_EXPIRED": "This offer has expired.",
-        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now."
+        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
+        "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
+        "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
+        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
@@ -3422,6 +3452,7 @@
       "saveAndResend": "Save and resend",
       "genericSendError": "Could not send message.",
       "blockedNotice": "Your message was not sent because it breaks the community rules. If you think this was a mistake, request an appeal.",
+      "statusPendingReview": "Under moderation review",
       "pendingReviewTooltip": "Your message is being reviewed by the moderation system.",
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
@@ -3585,6 +3616,15 @@
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
+    },
+    "presence": {
+      "online": "Online",
+      "offline": "Offline",
+      "count": {
+        "none": "No one online",
+        "one": "1 person online",
+        "many": "{{ count }} people online"
+      }
     }
   },
   "theoretical": {
@@ -3599,11 +3639,11 @@
         "current": "Question {{ position }}, the one on screen",
         "answered": "Question {{ position }}, answered",
         "pending": "Question {{ position }}, not answered",
-        "fixed": "Question {{ position }}, answer fixed",
-        "sequentialHint": "You move in order with “Continue”."
+        "fixed": "Question {{ position }}, answer fixed"
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
+        "deadlinePassed": "The time of the attempt is over: what you saved before the deadline counts.",
         "save": "The draft could not be saved.",
         "submit": "The attempt could not be submitted.",
         "notFound": "This attempt does not exist. Open it again from the challenge.",
@@ -3612,7 +3652,6 @@
       },
       "header": {
         "title": "Theoretical challenge",
-        "subtitle": "Answer the questions.",
         "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
@@ -3622,9 +3661,24 @@
         "start": "Start"
       },
       "modeSwitch": {
-        "arcadeLabel": "Play in arcade mode",
-        "label": "Play in classic mode",
+        "label": "Game mode",
+        "classic": "Classic",
+        "arcade": "Arcade",
+        "help": "What changes between Classic and Arcade?",
+        "helpText": "Classic shows the questions on screen, one at a time or in lines. Arcade turns them into a game walkway. Your answers, what is saved and the grade are the same in both: you can switch whenever you want.",
         "hint": "You can go back to the arcade whenever you want."
+      },
+      "side": {
+        "label": "Questions",
+        "fold": "Hide the questions",
+        "unfold": "Show the questions"
+      },
+      "layout": {
+        "label": "How to see the questions",
+        "cards": "Card",
+        "cardsTitle": "See one question at a time",
+        "list": "Lines",
+        "listTitle": "See every question, one under the other"
       },
       "stepper": {
         "progress": "Question {{ current }} of {{ total }}",
@@ -3709,6 +3763,7 @@
         "saved": "Saved {{ time }}"
       },
       "timer": {
+        "toggle": "Show or hide the time left",
         "label": "Time left",
         "noLimit": "No time limit",
         "aria": "Time left: {{ time }}",
@@ -4807,6 +4862,8 @@
           "label": "Audit filters",
           "searchLabel": "Search the audit",
           "searchPlaceholder": "Search by user, email or resource…",
+          "entity": "Entity / Topic",
+          "allEntities": "All topics",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",
@@ -8138,6 +8195,12 @@
     "troubleTitle": "If the terminal shows an error",
     "diagnosticsIntro": "To check that Docker and WSL are ready you can run:",
     "requirementsTitle": "Your computer's requirements",
+    "requirementLabels": {
+      "os": "Operating system",
+      "docker": "Docker Desktop",
+      "wsl": "WSL and WSLg",
+      "resources": "Memory and storage"
+    },
     "requirementOs": "Windows 10 (21H2 or later) or 11.",
     "requirementDocker": "Docker Desktop installed, with the WSL 2 backend, and running.",
     "requirementWsl": "WSL updated with WSLg: \"wsl --version\" must show a WSLg version.",
@@ -8236,7 +8299,7 @@
     "liveTitle": "Open the app",
     "stepTitle": {
       "pull": "Download the app",
-      "run": "Paste this command in the same terminal and press Enter",
+      "run": "Open the attempt in the app",
       "consent": "In the app window, read and accept the consent"
     },
     "stepPullNote": "(only the first time, it can take a few minutes)",
@@ -8261,7 +8324,39 @@
     "helpTitle": "Help",
     "troubleSummary": "“docker is not recognized”, “Cannot connect to the Docker daemon”, “no display”, invalid code…",
     "requirementsSummary": "Windows 10/11 · Docker Desktop with WSL 2 · 8 GB of memory · 15 GB free",
-    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers"
+    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers",
+    "beforeStartTitle": "Before you start",
+    "beforeStartBody": "Use a Windows 10/11 computer with Docker Desktop running and updated WSL 2 with WSLg. You need at least 8 GB of memory and 15 GB of free disk space.",
+    "overview": {
+      "download": "Download the app from your terminal.",
+      "open": "Run the command to open this attempt.",
+      "connect": "Review consent in the app and start solving."
+    },
+    "generateHint": "Generate the command when Docker is ready: the pairing code is only valid for a limited time.",
+    "terminalHint": "Open {{ terminal }} on your computer. Copy and run the commands in the order shown.",
+    "pullHint": "Wait for the download to finish before continuing. If you already have the image, Docker checks whether it is available.",
+    "runHint": "Copy the entire command, paste it in the same terminal and press Enter. Keep Docker running while you work.",
+    "manualPairTitle": "Is the app already open?",
+    "manualPairSummary": "Link this attempt by entering the code in the app, without running the command again.",
+    "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
+    "fullCommand": {
+      "title": "Full command (if the short one does not work)",
+      "hint": "Use it if scripts are blocked, an antivirus stops the short one, or you want to see each step."
+    },
+    "shortCommand": {
+      "shown": "Showing the command for {{ os }}",
+      "title": "Short command",
+      "osLabel": "Operating system",
+      "os": {
+        "windows": "Windows (PowerShell)",
+        "linux": "Linux",
+        "macos": "macOS"
+      },
+      "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
+      "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
+      "macosUnsupported": "macOS is not supported yet.",
+      "unavailable": "There is no short command available for this system."
+    }
   },
   "attemptWorkspace": {
     "invalidNoticeTitle": "Invalid opening notice",
@@ -8647,6 +8742,8 @@
     "javaOnly": "For now, Java is the only supported language.",
     "prepare": "Prepare challenge",
     "preparing": "Preparing the challenge...",
+    "preparingRepository": "We're preparing your repository",
+    "preparingHint": "This may take a few seconds. You'll be able to edit the challenge content shortly.",
     "prepareFailedTitle": "The challenge could not be prepared",
     "retry": "Retry",
     "loadFailedTitle": "The challenge could not be loaded",
@@ -9179,6 +9276,40 @@
     "randomize": "Surprise me",
     "reset": "Reset"
   },
+  "mentorEditor": {
+    "title": "Guide character",
+    "intro": "Welcomes your students at the Library of every unit. Choose its name and its look.",
+    "name": "Name",
+    "nameHint": "Up to {{ max }} characters. Empty: Hernán.",
+    "hairLabel": "Hair",
+    "hair": {
+      "short": "Short",
+      "long": "Long",
+      "bald": "Bald"
+    },
+    "hairColor": "Hair color",
+    "beard": "Beard",
+    "beardColor": "Beard color",
+    "color": {
+      "white": "White",
+      "lightGrey": "Light grey",
+      "grey": "Grey",
+      "darkGrey": "Dark grey",
+      "black": "Black",
+      "brown": "Brown",
+      "blond": "Blond",
+      "red": "Red"
+    },
+    "fixed": "The robe and the book never change; each biome also adds its own accessory (a mate, a cutlass and a parrot...).",
+    "save": "Save",
+    "saving": "Saving…",
+    "restore": "Back to the original {{ name }}",
+    "saved": "Guide character saved",
+    "errorSave": "We could not save the guide character. Try again in a few minutes.",
+    "errorForbidden": "Only the professor in charge of the course can change the guide character.",
+    "previewAria": "Preview of {{ name }}",
+    "noPreview": "Your browser cannot show the 3D preview."
+  },
   "npc": {
     "name": {
       "zorg": "Zorg",
@@ -9191,7 +9322,7 @@
       "luna": "Doctor Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Archibald",
+      "archibaldo": "Hernán",
       "panda": "Master Panda"
     },
     "greeting": {
@@ -9647,7 +9778,9 @@
     "nodeOne": "1 node",
     "nodeMany": "{{ n }} nodes",
     "understood": "Got it",
-    "editInCourse": "↗ Edit the nodes in the subject"
+    "editInCourse": "↗ Edit the nodes in the subject",
+    "tabNodes": "Nodes view",
+    "tabGuide": "Guide character"
   },
   "courseBuilder": {
     "unavailable": "Not available",
@@ -9715,6 +9848,19 @@
     "updated": "🗺️ Archipelago updated",
     "enterDock": "⛵ SAIL TO THIS ISLAND →",
     "enterIn": "⛵ SAIL / ENTER THE ISLAND →",
+    "controlsAria": "Diorama controls",
+    "atmosphereAria": "Archipelago lighting",
+    "day": "Day",
+    "sunset": "Sunset",
+    "night": "Night",
+    "resetZoom": "100%",
+    "resetZoomTitle": "Reset camera zoom",
+    "banner": {
+      "island": "ISLAND {{ index }}: {{ title }}",
+      "locked": "🔒 LOCKED",
+      "completed": "★ ★ ★ COMPLETED",
+      "inProgress": "⚔️ IN PROGRESS"
+    },
     "biome": {
       "desert": "Desert",
       "snow": "Snow",
@@ -9800,6 +9946,26 @@
     "close": "Close",
     "reviewTitle": "Check before saving",
     "reviewRule": "Rule",
+    "combinedHint": "This node has combined rules (with groups): edit them from the node rules editor.",
+    "unsupportedTitle": "This rule has more levels of groups",
+    "unsupportedBody": "The editor only builds one level of groups for now. The saved rule is shown, but it cannot be changed from here.",
+    "group": {
+      "add": "Add group",
+      "hint": "A group combines several nodes with its own «all / any», for example A and (B or C).",
+      "title": "Group {{ n }}",
+      "remove": "Remove group {{ n }}",
+      "members": "Nodes of group {{ n }}",
+      "modeQuestion": "How are the nodes of group {{ n }} combined?",
+      "rootModeQuestion": "How are the ticked nodes and the groups combined?",
+      "rootAll": "All: the ticked nodes and every group",
+      "rootAny": "Any: one of the ticked nodes or one of the groups",
+      "added": "Group {{ n }} added. Tick its nodes.",
+      "removed": "Group {{ n }} removed.",
+      "errorsTitle": "Some groups are incomplete",
+      "empty": "Group {{ n }} is empty: tick at least one node or remove it.",
+      "and": "and",
+      "or": "or"
+    },
     "node": {
       "titleFor": "Rules of «{{ name }}»",
       "subtitle": "Which nodes of this unit the student has to complete before entering this one.",
@@ -9810,7 +9976,8 @@
       "open": "Open on entering the unit",
       "requiresOne": "Requires: {{ name }}",
       "requiresAll": "Requires: {{ names }} (all)",
-      "requiresAny": "Requires: {{ names }} (any)"
+      "requiresAny": "Requires: {{ names }} (any)",
+      "requiresTree": "Requires: {{ rule }}"
     },
     "unit": {
       "titleFor": "Rules of the unit «{{ name }}»",
@@ -10540,6 +10707,88 @@
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
   },
+  "notifications": {
+    "categories": {
+      "CHALLENGES": "Challenges",
+      "COURSES": "Courses",
+      "CHAT": "Messages",
+      "MARKET": "Market",
+      "ACCOUNT": "Account",
+      "SYSTEM": "System and management",
+      "OTHER": "Other"
+    },
+    "filters": {
+      "label": "Notification filters",
+      "category": "Category",
+      "allCategories": "All categories",
+      "categoriesLegend": "Categories",
+      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "unreadOnly": "Unread only",
+      "search": "Search notifications",
+      "searchPlaceholder": "Search by text or date (e.g. 10/15)",
+      "clearSearch": "Clear search",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters",
+      "invalidRange": "The \"From\" date cannot be after the \"To\" date."
+    },
+    "title": "Notifications",
+    "markAllRead": "Mark all as read",
+    "loading": "Loading notifications",
+    "loadMore": "Load more",
+    "unread": "Unread",
+    "empty": {
+      "title": "No notifications",
+      "description": "New notices will show up here.",
+      "filteredTitle": "No notifications match",
+      "filteredDescription": "Try other filters or clear them to see everything."
+    },
+    "errors": {
+      "load": "Notifications could not be loaded."
+    },
+    "bell": {
+      "trigger": "Notification center",
+      "triggerWithUnread": "Notification center, {{ count }} unread",
+      "panelLabel": "Recent notifications",
+      "seeAll": "See all"
+    },
+    "page": {
+      "lead": "Notice history of your account.",
+      "results": "{{ count }} notifications",
+      "listHeading": "Notification list",
+      "errorDescription": "Check your connection and try again.",
+      "retry": "Retry",
+      "noun": "notifications",
+      "view": {
+        "label": "History view",
+        "cards": "Cards",
+        "list": "List"
+      }
+    },
+    "card": {
+      "new": "New",
+      "read": "Read",
+      "ariaLabel": "{{ title }}. {{ body }}. Status: {{ status }}",
+      "urgentPrefix": "Urgent data retention alert:",
+      "retentionAlert": "RETENTION ALERT",
+      "finalExpiration": "URGENT - EXPIRATION",
+      "manageRetention": "Manage retention",
+      "viewDetail": "View detail",
+      "desktopTitle": "Administration notice",
+      "desktopBody": "This action needs a desktop screen to run purge or retention processes."
+    }
+  },
+  "common": {
+    "pagination": {
+      "showing": "Showing",
+      "of": "of",
+      "pageSize": "Per page",
+      "nav": "Pagination for",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page"
+    }
+  },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
     "title": "Warehouse — Code Blocks",
@@ -10616,6 +10865,30 @@
     "errors": {
       "move": "We could not process your move. Please try again.",
       "reset": "We could not restart the level. Please try again."
+    }
+  },
+  "autoGrading": {
+    "title": "Execution and limits",
+    "tab": "Execution and limits",
+    "missingFileTitle": "Configuration not available",
+    "missingFileDescription": "The tests/grading.yml file was not found in the draft.",
+    "invalidYamlTitle": "Invalid YAML file",
+    "invalidYamlDescription": "The tests/grading.yml file contains errors or is not a valid mapping.",
+    "loading": "Loading profiles...",
+    "errorTitle": "Error loading profiles",
+    "errorDescription": "Could not connect to the service.",
+    "retry": "Retry",
+    "emptyTitle": "No profiles available",
+    "emptyDescription": "No profiles found.",
+    "profile": "Execution profile",
+    "profilePlaceholder": "Select a profile",
+    "image": "Base image",
+    "timeout": "Time limit",
+    "timeoutUnit": "{{ n }} s",
+    "memory": "Memory limit",
+    "memoryUnit": "{{ n }} MB",
+    "validation": {
+      "profileRequired": "A profile must be selected"
     }
   }
 }

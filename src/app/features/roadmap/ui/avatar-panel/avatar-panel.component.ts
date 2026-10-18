@@ -479,6 +479,7 @@ const GROUPS: readonly Group[] = [
 export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
   readonly closed = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('stageCanvas');
   private readonly i18n = inject(I18nPort);
   private readonly avatarModular = inject(AvatarModularService);
@@ -524,7 +525,9 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
   private basePlayerRotY = 0;
 
   ngAfterViewInit(): void {
-    const canvas = this.canvasRef()?.nativeElement;
+    const canvas =
+      this.canvasRef()?.nativeElement ??
+      this.host.nativeElement.querySelector<HTMLCanvasElement>('canvas');
     if (!canvas) return;
 
     this.initThree(canvas);
@@ -540,6 +543,7 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
 
     this.camera = new THREE.PerspectiveCamera(this.camFov, w / h, 0.1, 100);
     this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     } catch (err) {
@@ -645,6 +649,7 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
       if (!w || !h) return;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.camera.lookAt(this.camLook);
       this.renderer.setSize(w, h, false);
     });
     this.resizeObserver.observe(canvas);

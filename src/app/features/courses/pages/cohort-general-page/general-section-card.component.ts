@@ -172,9 +172,11 @@ export interface SectionCardAction {
             <div class="section-summary-copy">
               <span class="section-heading">
                 <span class="section-title">{{ section().title }}</span>
-                <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
-                  {{ visibilityConfig(section()).label | t }}
-                </generic-badge>
+                @if (!studentView()) {
+                  <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
+                    {{ visibilityConfig(section()).label | t }}
+                  </generic-badge>
+                }
                 @if (!section().settings.navigation.displayInCourseIndex) {
                   <generic-badge tone="gold" appearance="outline" size="sm">
                     {{ 'courses.sectionCard.outOfIndex' | t }}
@@ -256,7 +258,6 @@ export interface SectionCardAction {
                   "
                 >
                   <h4>{{ 'courses.sectionCard.subsections' | t }}</h4>
-                  <div class="subsection-list">
                     @for (subsection of rootSubsections(); track subsection.id) {
                       <ng-container
                         [ngTemplateOutlet]="subsectionCardTpl"

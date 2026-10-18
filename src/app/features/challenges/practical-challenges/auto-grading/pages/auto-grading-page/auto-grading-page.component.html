@@ -1,0 +1,70 @@
+<section
+  class="auto-grading-page"
+  [attr.aria-busy]="store.profilesStatus() === 'loading' ? 'true' : null"
+>
+  <generic-title [level]="1">{{ 'autoGrading.title' | t }}</generic-title>
+
+  @switch (store.profilesStatus()) {
+    @case ('loading') {
+      <div class="auto-grading-page-loading" role="status" aria-live="polite">
+        <p class="auto-grading-page-loading-text">{{ 'autoGrading.loading' | t }}</p>
+        <div class="auto-grading-skeleton" aria-hidden="true">
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-control" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="2" class="auto-grading-skeleton-code" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-segmented" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-segmented" />
+          </div>
+        </div>
+      </div>
+    }
+    @case ('error') {
+      <generic-callout tone="danger" [title]="'autoGrading.errorTitle' | t">
+        <p class="auto-grading-page-error-text">{{ 'autoGrading.errorDescription' | t }}</p>
+        <generic-button action variant="secondary" size="sm" (click)="store.loadProfiles()">
+          {{ 'autoGrading.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    @case ('loaded') {
+      @if (isYamlInvalid()) {
+        <generic-callout tone="danger" [title]="'autoGrading.invalidYamlTitle' | t">
+          <p class="auto-grading-page-error-text">{{ 'autoGrading.invalidYamlDescription' | t }}</p>
+        </generic-callout>
+      } @else if (store.profiles().length === 0) {
+        <div class="auto-grading-page-empty" role="status" aria-live="polite">
+          <generic-empty-state
+            [title]="'autoGrading.emptyTitle' | t"
+            [description]="'autoGrading.emptyDescription' | t"
+          />
+        </div>
+      } @else {
+        <app-execution-limits-form
+          [profiles]="store.profiles()"
+          [selectedProfileId]="store.selectedProfileId()"
+          [image]="store.imageOfSelectedProfile()"
+          [timeoutSec]="store.timeoutSec()"
+          [memoryMb]="store.memoryMb()"
+          [timeoutOptions]="store.timeoutOptions()"
+          [memoryOptions]="store.memoryOptions()"
+          (profileChange)="onProfileChange($event)"
+          (timeoutChange)="onTimeoutChange($event)"
+          (memoryChange)="onMemoryChange($event)"
+        />
+      }
+    }
+  }
+</section>
