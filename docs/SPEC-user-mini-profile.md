@@ -29,6 +29,7 @@ El servicio vive en `core/services` y no en `features/profile` para que `shared/
 - `name` es el nombre que ya muestra la pantalla; nombra el disparador y el panel para lectores de pantalla.
 - Solo se envuelve cuando hay un `userId`. Sin él, se deja el texto como estaba.
 - La tarjeta se pide al abrir, nunca antes: una tabla de 50 filas no hace 50 pedidos.
+- La descripción se corta en 4 líneas con puntos suspensivos; el texto completo está en el perfil público. Así la tarjeta tiene una altura máxima conocida y el popover puede elegir de qué lado abrirse (el estado de carga reserva esa altura).
 
 ## Dónde está integrado
 

@@ -58,11 +58,18 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Four lines at most: the full text is on the public profile, and a bounded card is one the
+   popover can place on screen. */
 .description {
+  display: -webkit-box;
   margin: 0;
+  overflow: hidden;
   color: var(--tpi-text);
   overflow-wrap: anywhere;
   white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
 }
 
 .message {
@@ -80,7 +87,7 @@
 .message-loading {
   align-items: center;
   justify-content: center;
-  min-height: 17rem;
+  min-height: 22rem;
 }
 
 .message p {
