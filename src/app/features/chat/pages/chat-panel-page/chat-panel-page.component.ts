@@ -148,6 +148,12 @@ export class ChatPanelPageComponent {
     return target?.kind === 'course' ? target.courseId : null;
   });
 
+  /** Message of the group room a mention notification asked to show, if any (HU3/16). */
+  readonly courseRoomMessageId = computed(() => {
+    const target = this.state.target();
+    return target?.kind === 'course' ? (target.messageId ?? null) : null;
+  });
+
   /** A direct conversation from a notification may be newer than the loaded list: reload once. */
   private reloadedForPending = false;
 

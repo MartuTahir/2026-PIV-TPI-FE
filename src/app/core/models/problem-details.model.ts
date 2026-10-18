@@ -121,7 +121,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
-  'duplicate-roster-entry': 'Ese mail ya está en el padrón de la cohorte.',
+  'duplicate-roster-entry': 'Ese mail ya está en el padrón del curso.',
   'duplicate-legajo': 'Ya existe una cuenta con ese legajo. Revisá el número ingresado.',
   'invalid-invitation': 'La invitación no es válida o ya venció. Pedí un enlace nuevo.',
   'invitation-locked':

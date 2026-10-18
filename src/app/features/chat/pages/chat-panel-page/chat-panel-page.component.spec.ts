@@ -78,10 +78,11 @@ class DirectConversationPageStub {
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  template: '<p class="stub-course">{{ courseId() }}</p>',
+  template: '<p class="stub-course" [attr.data-message]="focusMessageId()">{{ courseId() }}</p>',
 })
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
+  readonly focusMessageId = input<string | null>(null);
 }
 
 /** Presence the page reads, with no HTTP behind it. */
@@ -663,6 +664,19 @@ describe('ChatPanelPageComponent', () => {
       expect(state.courseId()).toBe(DIRECT_ID);
       expect(state.tab()).toBe('group');
       expect(state.target()).toEqual({ kind: 'course', courseId: DIRECT_ID });
+    });
+
+    it('opens the course room on the message a mention points at (HU3/16)', async () => {
+      const messageId = '9a1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d';
+      data.courses.set([...COURSES, { id: DIRECT_ID, name: 'Química', unread: 0 }]);
+      data.status.set('ready');
+      state.openFromUrl(`/chat/courses/${DIRECT_ID}?message=${messageId}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const room = (fixture.nativeElement as HTMLElement).querySelector('.stub-course');
+      expect(room?.getAttribute('data-message')).toBe(messageId);
     });
 
     it('reloads once when the direct conversation is not known yet, then gives up', async () => {

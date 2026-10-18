@@ -5,6 +5,7 @@ import { ChatPanelTab, ChatPanelTarget } from './chat-panel.models';
 // direct conversation: the full-page chat routes the two to the same page.
 const DIRECT_URL = /^\/chat\/(?:direct\/)?([0-9a-f-]{36})$/i;
 const COURSE_URL = /^\/chat\/courses\/([0-9a-f-]{36})$/i;
+const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
 
 /** Where the chat panel has to land to show a notification target. */
 export interface ResolvedPanelTarget {
@@ -16,15 +17,22 @@ export interface ResolvedPanelTarget {
 /**
  * Conversation a chat notification points at, read from its `targetUrl`, or `null` when the
  * url is not a direct conversation or a course room (other chat urls keep navigating).
+ * A course room keeps the `?message=` a mention points at; a malformed one is dropped.
  */
 export function chatTargetFromUrl(url: string | null): ChatPanelTarget | null {
-  const path = (url ?? '').split(/[?#]/, 1)[0];
+  const [path, query = ''] = (url ?? '').split('#', 1)[0].split('?', 2);
   const direct = DIRECT_URL.exec(path);
   if (direct) {
     return { kind: 'direct', conversationId: direct[1] };
   }
   const course = COURSE_URL.exec(path);
-  return course ? { kind: 'course', courseId: course[1] } : null;
+  if (!course) {
+    return null;
+  }
+  const messageId = new URLSearchParams(query).get('message');
+  return messageId && MESSAGE_ID.test(messageId)
+    ? { kind: 'course', courseId: course[1], messageId }
+    : { kind: 'course', courseId: course[1] };
 }
 
 /**

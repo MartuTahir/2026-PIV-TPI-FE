@@ -8,7 +8,7 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import {
@@ -168,6 +168,62 @@ describe('ChallengeContentPageComponent', () => {
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
+  it('uses the shared loading component while preparing and clears it on success', () => {
+    const preparation = new Subject<typeof readyChallenge>();
+    serviceStub.ensureFromMotor.mockReturnValue(preparation);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    setChallenge();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const status = host.querySelector('generic-page-loading [role="status"]');
+    expect(status?.textContent).toContain('Estamos preparando tu repositorio');
+    expect(status?.textContent).toContain('Esto puede tardar unos segundos.');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+    expect(host.querySelector('generic-page-loading generic-spinner')).not.toBeNull();
+    expect(host.querySelectorAll('h1, [role="heading"][aria-level="1"]').length).toBe(1);
+    expect(navigate).not.toHaveBeenCalled();
+
+    preparation.next(readyChallenge);
+    preparation.complete();
+    fixture.detectChanges();
+    expect(host.querySelector('generic-page-loading [role="status"]')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.querySelector('generic-page-loading generic-spinner')).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
+  it('uses general loading copy while only the challenge files are loading', () => {
+    serviceStub.templateFiles.isLoading = (): boolean => true;
+    setChallenge();
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const status = (fixture.nativeElement as HTMLElement).querySelector('generic-page-loading');
+    expect(status?.textContent).toContain('Preparando el desafío...');
+    expect(status?.textContent).not.toContain('Estamos preparando tu repositorio');
+  });
+
+  it('keeps the live region mounted and shows recovery after preparation fails', () => {
+    const preparation = new Subject<typeof readyChallenge>();
+    serviceStub.ensureFromMotor.mockReturnValue(preparation);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const status = host.querySelector('generic-page-loading [role="status"]');
+    expect(status?.textContent?.trim()).toBe('');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+    expect(status?.textContent).toContain('Estamos preparando tu repositorio');
+    preparation.error(new Error('offline'));
+    fixture.detectChanges();
+    expect(host.querySelector('generic-page-loading [role="status"]')).toBe(status);
+    expect(status?.textContent?.trim()).toBe('');
+    expect(host.textContent).toContain('No se pudo preparar el desafío');
+    expect(host.textContent).toContain('Reintentar');
   });
 
   it('prefills the only teaching assignment but does not prepare it before confirmation', () => {

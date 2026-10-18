@@ -11,6 +11,7 @@ import {
   NewActivity,
   NewSection,
   PrerequisiteMode,
+  RuleGroup,
   prerequisiteModeOf,
   Progress,
   RetiredUnit,
@@ -20,6 +21,7 @@ import {
   SectionSyncState,
   sortOrderOf,
 } from './roadmap.models';
+import { combinedRuleOf, replaceElement, ruleLeaves } from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -616,7 +618,20 @@ export class RoadmapStore {
           if (previousId) {
             rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
           }
-          if (nextId) {
+          const nextCombined = nextActivity && combinedRuleOf(nextActivity);
+          if (nextId && nextCombined) {
+            // A rule with groups is never flattened: the new node takes the place of the previous
+            // one inside it, and a rule that did not name the previous one stays as it is.
+            if (previousId && ruleLeaves(nextCombined).includes(previousId)) {
+              rules.push(
+                this.port.updateRuleTree(
+                  courseCohortId,
+                  nextId,
+                  replaceElement(nextCombined, previousId, created.id),
+                ),
+              );
+            }
+          } else if (nextId) {
             const nextPrereqs =
               previousId && nextCurrentPrereqs.includes(previousId)
                 ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
@@ -804,6 +819,42 @@ export class RoadmapStore {
         onError(err);
       },
     });
+  }
+
+  /**
+   * Saves a rule with groups (HU-59, `A y (B o C)`). Same feedback as {@link updateRules}; a flat
+   * rule goes through `updateRules` instead, so the flat body the backend already knows is kept.
+   */
+  updateRuleTree(
+    nodeId: string,
+    rule: RuleGroup,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateRuleTree(courseCohortId, nodeId, rule).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.rulesSaved'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.rulesFailed')));
+        onError(err);
+      },
+    });
+  }
+
+  /** Saves what the rules editor produced: the tree when it has groups, the flat rule otherwise. */
+  saveRules(
+    nodeId: string,
+    choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    if (choice.rule) this.updateRuleTree(nodeId, choice.rule, onOk, onError);
+    else this.updateRules(nodeId, choice.mode, choice.prerequisiteIds, onOk, onError);
   }
 
   /**

@@ -463,3 +463,59 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
     expect(saved().biome).toBe('pirate');
   });
 });
+
+describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  async function openNode(rulesCombined: boolean): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Final');
+    fixture.componentRef.setInput('initialNodeType', 'boss');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('ruleCandidates', [
+      { id: 'a', name: 'Nodo a', blocked: false },
+      { id: 'b', name: 'Nodo b', blocked: false },
+    ]);
+    fixture.componentRef.setInput('initialRuleIds', ['a', 'b']);
+    fixture.componentRef.setInput('rulesCombined', rulesCombined);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  it('lists the prerequisites to tick when the rule is flat', async () => {
+    await openNode(false);
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(2);
+    expect(saved().ruleIds).toEqual(['a', 'b']);
+  });
+
+  it('leaves the rule alone and points to the rules editor when it has groups', async () => {
+    await openNode(true);
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(0);
+    expect(root.textContent).toContain('Este nodo tiene reglas combinadas');
+    const result = saved();
+    expect(result.ruleIds).toBeUndefined();
+    expect(result.ruleMode).toBeUndefined();
+  });
+});
