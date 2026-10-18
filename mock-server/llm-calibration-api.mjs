@@ -11,8 +11,11 @@
  * - `ok` (default): every run passes PAR-14.
  * - `fail`: the third run of every group ends out of tolerance, so the group fails.
  * - `no-model`: starting a calibration answers 409 CALIBRATION_MODEL_NOT_SELECTED.
+ * - `estimate-fail`: the context estimate answers 503 (see `llm-calibration-catalog-api.mjs`).
  */
 import { randomUUID } from 'node:crypto';
+
+import { registerLlmCalibrationCatalogMock } from './llm-calibration-catalog-api.mjs';
 
 const DIMENSIONS = ['AUTONOMY', 'CLARITY', 'PROGRESSION', 'COMPLIANCE', 'EFFICIENCY'];
 const LABELS = {
@@ -1239,4 +1242,6 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       return send(res, 200, policy);
     }),
   );
+
+  registerLlmCalibrationCatalogMock(app, { route, send, problem, scenario });
 }

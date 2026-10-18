@@ -2004,7 +2004,10 @@
       "errorDescription": "An error occurred while loading course badges.",
       "retry": "Retry",
       "otherStudentsUnavailable": "Other students' badges are not available yet",
-      "openFromCourse": "Open the ranking from one of your courses to see your badges"
+      "openFromCourse": "Open the ranking from one of your courses to see your badges",
+      "title": "My badges",
+      "earnedCount": "Earned badges ({{ n }})",
+      "pendingCount": "Pending badges ({{ n }})"
     },
     "criteria": {
       "MIN_XP": "Minimum accumulated XP",
@@ -2059,6 +2062,7 @@
       "experience": "Experience",
       "sober": "Sober",
       "colorblind": "Color blind mode",
+      "dyslexia": "Dyslexia mode",
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
@@ -2441,6 +2445,7 @@
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
       "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
+      "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
       "zoneButton": "Button",
@@ -6468,6 +6473,14 @@
     "importFailed": "The roster could not be submitted."
   },
   "accounting": {
+    "nav": {
+      "label": "Economy sections",
+      "home": "Home",
+      "breadcrumb": "Economy breadcrumb",
+      "wallet": "Wallet",
+      "market": "Market",
+      "inventory": "Inventory"
+    },
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
@@ -7623,7 +7636,7 @@
       "courseLinksAria": "Course links and channels",
       "courseLinksTitle": "Links & Channels",
       "dragHint": "Drag a unit to change its order in the course.",
-      "saveOrderSuccess": "Unit order updated."
+      "myBadges": "🏅 My badges"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",
@@ -9661,6 +9674,39 @@
         "importing": "Importing…",
         "cancel": "Cancel",
         "done": "{{ count }} case(s) were imported into the Golden Set."
+      },
+      "context": {
+        "skills": {
+          "title": "Evaluator skills",
+          "intro": "Extra instructions the Evaluator adds to the rubric. The calibration uses the course's saved skills.",
+          "loadError": "The course skills could not be loaded. You can still start: the saved ones are used.",
+          "empty": "No skills available",
+          "emptyBody": "The Evaluator grades with the rubric only.",
+          "unsaved": "You changed the selection: save it so the next calibration uses it.",
+          "save": "Save course skills",
+          "saving": "Saving…",
+          "discard": "Discard changes",
+          "saved": "Course skills saved",
+          "unknown": "One of the chosen skills no longer exists. The list was reloaded: check the selection."
+        },
+        "estimate": {
+          "title": "Estimated context",
+          "tone": {
+            "success": "Within the limit",
+            "warning": "Close to the limit",
+            "danger": "Over the limit"
+          },
+          "total": "{{ total }} of {{ limit }} tokens",
+          "tokens": "{{ tokens }} tokens",
+          "cases": "Golden Set cases",
+          "skill": "Skill: {{ name }}",
+          "approximate": "Approximate count (about 4 characters per token): the exact number depends on the Evaluator's model.",
+          "warning": "Little room left. If the run fails for context, remove a skill.",
+          "exceeded": "With this selection the context is over the limit. Remove skills or use a Golden Set with shorter cases before starting.",
+          "loading": "Estimating the context…",
+          "error": "The context could not be estimated. You can still start: the server checks it when it runs.",
+          "retry": "Estimate again"
+        }
       }
     },
     "groupEdit": {

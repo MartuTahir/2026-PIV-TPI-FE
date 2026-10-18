@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { StudentCourse } from '../../../courses/data-access/student-courses.models';
 
 /** One enrolled course card of the harbor dock: presentational, the sidebar owns the list. */
@@ -24,6 +25,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
     GenericCard,
     GenericIcon,
     TPipe,
+    VisionColorPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -34,7 +36,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
             @if (course().color) {
               <span
                 class="color-mark"
-                [style.background]="course().color"
+                [style.background]="course().color | visionColor"
                 aria-hidden="true"
               ></span>
             }

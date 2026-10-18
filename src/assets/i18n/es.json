@@ -2004,7 +2004,10 @@
       "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
       "retry": "Reintentar",
       "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
-      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias",
+      "title": "Mis insignias",
+      "earnedCount": "Insignias obtenidas ({{ n }})",
+      "pendingCount": "Insignias pendientes ({{ n }})"
     },
     "criteria": {
       "MIN_XP": "XP mínimo acumulado",
@@ -2059,6 +2062,7 @@
       "experience": "Experiencia",
       "sober": "Sobrio",
       "colorblind": "Modo daltonismo",
+      "dyslexia": "Modo dislexia",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
@@ -2441,6 +2445,7 @@
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
       "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
+      "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
       "zoneButton": "Botón",
@@ -6468,6 +6473,14 @@
     "importFailed": "No se pudo enviar el padrón."
   },
   "accounting": {
+    "nav": {
+      "label": "Secciones de Economía",
+      "home": "Inicio",
+      "breadcrumb": "Ruta de Economía",
+      "wallet": "Billetera",
+      "market": "Mercado",
+      "inventory": "Inventario"
+    },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
@@ -7623,7 +7636,7 @@
       "courseLinksAria": "Enlaces y canales del curso",
       "courseLinksTitle": "Enlaces y canales",
       "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
-      "saveOrderSuccess": "Se actualizó el orden de las unidades."
+      "myBadges": "🏅 Mis insignias"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -9661,6 +9674,39 @@
         "importing": "Importando…",
         "cancel": "Cancelar",
         "done": "Se importaron {{ count }} caso(s) al Golden Set."
+      },
+      "context": {
+        "skills": {
+          "title": "Skills del Evaluador",
+          "intro": "Instrucciones extra que el Evaluador suma a la rúbrica. La calibración usa las skills guardadas del curso.",
+          "loadError": "No se pudieron cargar las skills del curso. Podés iniciar igual: se usan las que ya tenga guardadas.",
+          "empty": "No hay skills disponibles",
+          "emptyBody": "El Evaluador corrige solo con la rúbrica.",
+          "unsaved": "Cambiaste la selección: guardala para que la próxima calibración la use.",
+          "save": "Guardar skills del curso",
+          "saving": "Guardando…",
+          "discard": "Descartar cambios",
+          "saved": "Skills del curso guardadas",
+          "unknown": "Alguna de las skills elegidas ya no existe. Se recargó la lista: revisá la selección."
+        },
+        "estimate": {
+          "title": "Contexto estimado",
+          "tone": {
+            "success": "Dentro del límite",
+            "warning": "Cerca del límite",
+            "danger": "Supera el límite"
+          },
+          "total": "{{ total }} de {{ limit }} tokens",
+          "tokens": "{{ tokens }} tokens",
+          "cases": "Casos del Golden Set",
+          "skill": "Skill: {{ name }}",
+          "approximate": "Cuenta aproximada (unos 4 caracteres por token): el número exacto depende del modelo del Evaluador.",
+          "warning": "Queda poco margen. Si la corrida falla por contexto, sacá alguna skill.",
+          "exceeded": "Con esta selección el contexto supera el límite. Sacá skills o usá un Golden Set con casos más cortos antes de iniciar.",
+          "loading": "Estimando el contexto…",
+          "error": "No se pudo estimar el contexto. Podés iniciar igual: el servidor lo controla al correr.",
+          "retry": "Estimar de nuevo"
+        }
       }
     },
     "groupEdit": {
