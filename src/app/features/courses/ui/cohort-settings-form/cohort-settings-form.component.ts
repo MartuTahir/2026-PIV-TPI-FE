@@ -273,10 +273,21 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
     </form>
   `,
   styles: `
+    :host {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
     .settings-form {
       display: grid;
       gap: 1.15rem;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
     }
 
     .group {
@@ -285,6 +296,8 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       margin: 0;
       padding: 0;
       border: 0;
+      min-width: 0;
+      max-width: 100%;
     }
 
     legend {

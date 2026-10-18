@@ -78,8 +78,7 @@
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": {
     "input": 3,
     "select": 3,
-    "button": 4,
-    "textarea": 1
+    "button": 3
   },
   "src/app/features/challenges/practical-challenges/ui/resolution-space/resolution-space.component.ts": {
     "button": 1

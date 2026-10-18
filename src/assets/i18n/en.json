@@ -3882,7 +3882,11 @@
         "expiredText": "The professor did not correct this challenge in time, so the attempt closed without a grade.",
         "viewAnswers": "See my answers",
         "close": "Close",
-        "showDetail": "Show details on this screen"
+        "showDetail": "Show details on this screen",
+        "closedTitle": "The attempt was closed",
+        "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
+        "rejectedTitle": "Late submission rejected",
+        "rejectedText": "You submitted after the deadline and this challenge does not take late submissions, so there is no grade."
       },
       "loading": "Loading your attempt...",
       "loadErrorTitle": "We could not open your attempt",
@@ -3909,6 +3913,11 @@
       },
       "walkway": {
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
+      },
+      "engineWait": {
+        "timeoutTitle": "The result has not arrived yet",
+        "timeoutText": "The time is up and the system is still closing your attempt. Try again in a while: what you saved before the deadline is kept.",
+        "retry": "Check again"
       }
     },
     "arcade": {
@@ -5042,6 +5051,57 @@
           "futureDate": "You cannot choose a future date."
         }
       }
+    },
+    "courseParameters": {
+      "title": "Course parameters",
+      "lead": "Values the course applies. Those that are not customized inherit the system value.",
+      "listLabel": "Course parameters",
+      "loading": "Loading course parameters...",
+      "errorTitle": "Course parameters could not be loaded",
+      "retry": "Retry",
+      "emptyTitle": "No parameters",
+      "emptyBody": "There are no parameters a course can customize.",
+      "readOnlyTitle": "Read only",
+      "readOnlyBody": "For now the course uses the system values. Once Courses enables customization, you will be able to change them from here.",
+      "currentValue": "Current value",
+      "systemValue": "System value (v{{ version }})",
+      "mode": {
+        "default": "Inherited from the System",
+        "overridden": "Customized",
+        "outdated": "Based on v{{ version }}"
+      },
+      "edit": "Edit",
+      "editLabel": "Edit {{ name }}",
+      "restore": "Restore system value",
+      "restoreLabel": "Restore the system value of {{ name }}",
+      "editorMode": {
+        "label": "Editing mode",
+        "visual": "Visual",
+        "json": "JSON"
+      },
+      "json": {
+        "label": "Value as JSON",
+        "hint": "It is saved exactly as written; its structure must match the current value.",
+        "syntax": "The JSON is not valid: {{ detail }}",
+        "type": "The type of the value does not match the current value.",
+        "notVisual": "This JSON has values the visual controls cannot draw. Keep editing it as JSON.",
+        "blank": "Complete these fields with a value instead of null: {{ fields }}.",
+        "fields": "This parameter keeps exactly these fields: {{ fields }}."
+      },
+      "validation": {
+        "title": "The value is not valid",
+        "unknown": "The system rejected the value.",
+        "unavailable": "The value could not be validated. Try again in a few minutes."
+      },
+      "save": "Save change",
+      "saving": "Saving...",
+      "cancel": "Cancel",
+      "saveErrorTitle": "The change could not be saved",
+      "saveError": "The value was not saved. Try again.",
+      "restoreError": "The system value could not be restored. Try again.",
+      "restoreErrorTitle": "The value could not be restored",
+      "saved": "The value of {{ name }} was saved.",
+      "restored": "{{ name }} went back to the system value."
     },
     "llm": {
       "common": {
@@ -6637,6 +6697,7 @@
       "readOnlyBody": "You have read-only access to this course: you can view its information, but not change it.",
       "loadError": "Couldn't load the course information.",
       "regenerateError": "Couldn't regenerate the invitation code.",
+      "setCodeError": "Couldn't save the invitation code.",
       "professorsLoadError": "Couldn't get the list of professors. Check that the users service is running.",
       "assignErrors": {
         "conflict": "The user is already assigned as a professor of this course.",
@@ -6671,7 +6732,21 @@
       "copyAria": "Copy invitation code {{ code }}",
       "regenerateAria": "Regenerate invitation code",
       "regenerating": "Regenerating...",
-      "regenerate": "Regenerate"
+      "regenerate": "Regenerate",
+      "customize": "Customize",
+      "customizeAria": "Customize invitation code",
+      "codeModalTitle": "Customize invitation code",
+      "codeModalSubtitle": "Choose the code your students will use. The previous code stops working.",
+      "codeLabel": "Invitation code",
+      "codePlaceholder": "E.g.: PIV-2026",
+      "codeHint": "1 to {{ max }} characters: letters, digits, - and _. Stored in upper case.",
+      "codeRequired": "Enter a code.",
+      "codeTooLong": "Use at most {{ max }} characters.",
+      "codeNoSpaces": "The code cannot contain spaces.",
+      "codeInvalidChars": "Character not allowed: {{ char }}. Use only letters, digits, - and _.",
+      "codeUnchanged": "This is the current code: type a different one to save.",
+      "codeSaveErrorTitle": "Couldn't save the code",
+      "save": "Save"
     },
     "nav": {
       "aria": "Course navigation",
@@ -6887,7 +6962,10 @@
       "deleteAria": "Delete link {{ name }}",
       "delete": "Delete",
       "nameRequired": "Enter a name for the link.",
-      "urlRequired": "Enter a URL."
+      "urlRequired": "Enter a URL.",
+      "descriptionTooLong": "Description cannot exceed {{ max }} characters.",
+      "telegramGroup": "Official Telegram group",
+      "discordGroup": "Official Discord server"
     },
     "colorPicker": {
       "palettes": "Recommended palettes",
@@ -6925,6 +7003,8 @@
     },
     "general": {
       "aria": "Course General Section",
+      "courseLinksAria": "Course links and channels",
+      "courseLinksTitle": "Links & Channels",
       "savedTitle": "Changes saved",
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
@@ -6937,6 +7017,7 @@
       "loadErrorBody": "Check that the backend is available and try again.",
       "reorderHint": "Reorder with the buttons or by dragging. Every move is saved to the backend.",
       "reorderErrorTitle": "Couldn't reorder",
+      "dragHint": "Drag a unit to change its order in the course.",
       "loadingOrder": "Loading the order...",
       "emptyTitle": "No sections yet",
       "emptyDescription": "Create the first section to organize this course's content.",
@@ -6968,6 +7049,7 @@
       "deleteError": "Couldn't remove the section.",
       "loadOrderError": "Couldn't load the sections to reorder.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
+      "saveOrderSuccess": "Unit order updated.",
       "roadmapMap": "🗺️ View roadmap map",
       "roadmapBadges": "🏅 Course badges",
       "staffActions": "Management actions",
@@ -7604,12 +7686,22 @@
       "listAria": "Course groups",
       "active": "Active group",
       "selected": "Selected",
+      "singleGroupBadge": "Viewing group",
       "manage": "Manage",
       "loadingStudents": "Loading students...",
       "studentsErrorTitle": "Couldn't load the students",
       "studentsErrorBody": "Retry to keep managing members.",
       "created": "The group “{{ name }}” was created successfully.",
       "createError": "Couldn't create the group.",
+      "edit": "Edit group",
+      "edited": "The group “{{ name }}” was updated successfully.",
+      "editError": "Couldn't update the group.",
+      "delete": "Delete group",
+      "deleted": "The group was deleted successfully.",
+      "deleteError": "Couldn't delete the group.",
+      "deleteConfirmTitle": "Delete group?",
+      "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will have no group assigned.",
+      "deleteConfirmAction": "Delete group",
       "student": "student",
       "students": "students",
       "moved": "{{ count }} {{ noun }} moved to {{ group }}.",
@@ -7631,16 +7723,29 @@
       "nameRequired": "Enter a name for the group.",
       "nameLength": "The name can't be longer than 100 characters."
     },
+    "groupEdit": {
+      "title": "Edit group",
+      "subtitle": "Change the group name in this cohort.",
+      "name": "Group name",
+      "saving": "Saving...",
+      "save": "Save changes"
+    },
     "groupMembers": {
       "eyebrow": "Manage members",
       "membersOnPage": "{{ count }} members on this page",
       "search": "Search students",
       "searchPlaceholder": "First name, last name or email",
+      "searchClear": "Clear search",
       "searchAction": "Search",
       "clear": "Clear",
       "members": "Group members",
       "moveTo": "Move selected to",
       "moveToPlaceholder": "Pick a target group",
+      "moveToOtherGroup": "Move to another group",
+      "moveModalTitle": "Move members to another group",
+      "moveModalSubtitle": "Select the target group for the {{ count }} selected students.",
+      "targetGroupLabel": "Target group",
+      "confirmMove": "Move to this group",
       "changeGroup": "Change group ({{ count }})",
       "emptyMembersTitle": "Group without members",
       "emptyMembersBody": "Select an available student and press Add.",
@@ -7651,7 +7756,8 @@
       "emptyAvailableTitle": "No available students",
       "emptyAvailableBody": "There are no matches to add on this page.",
       "paginationNoun": "students",
-      "noEmail": "No email"
+      "noEmail": "No email",
+      "noGroup": "No group"
     },
     "professorAssignment": {
       "title": "Assign professor",
@@ -8918,11 +9024,10 @@
     "loadFailedTitle": "The challenge could not be loaded",
     "loadFailedBody": "A temporary problem occurred. Please try again.",
     "statement": "Statement",
-    "statementFailedTitle": "The statement could not be saved",
-    "statementSaved": "Statement saved.",
     "statementPlaceholder": "Write the statement the student will see.",
+    "statementHint": "It is saved with the rest of the content when you press \"Save content\".",
+    "statementRequired": "Write the statement before saving: it is the first thing the student reads.",
     "saving": "Saving...",
-    "saveStatement": "Save statement",
     "codeAndTests": "Starter code and tests",
     "projectTitle": "Maven project",
     "projectStructureAria": "Required project structure",
@@ -8971,7 +9076,7 @@
       "TIMED_HACKATHON": "Timed hackathon",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
       "CODE_COMPLETION": "Code completion",
-      "BUG_HUNTING": "Bug hunting",
+      "BUG_HUNTING": "Find the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Peer code review",
       "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
@@ -9000,8 +9105,11 @@
       "publicTest": "a public test",
       "privateTests": "the private tests",
       "publicTestsOptional": "the public tests (optional)",
-      "hiddenTests": "the required hidden private tests"
-    }
+      "hiddenTests": "the required hidden private tests",
+      "answerKey": "the answer key",
+      "answerKeyProblem": "the answer key ({{ problem }})"
+    },
+    "comingSoon": "(coming soon)"
   },
   "arcadeWalkway": {
     "true": "True",
@@ -10565,6 +10673,22 @@
       "CORRECTION_EXPIRED": {
         "title": "The grading deadline passed",
         "message": "The teacher did not grade this challenge in time, so the attempt was closed without a grade."
+      },
+      "DEADLINE_PASSED_SUBMIT": {
+        "title": "Submitting",
+        "message": "The time ran out. The attempt is submitted on its own with the answers you saved before the deadline; you will see the result in a few seconds."
+      },
+      "DEADLINE_PASSED_CLOSE": {
+        "title": "The time ran out",
+        "message": "This challenge closes without a submission when the time runs out, so your answers will not be graded."
+      },
+      "CLOSED_BY_ENGINE": {
+        "title": "The attempt was closed",
+        "message": "The time ran out and this challenge closes without a submission, so there is no grade."
+      },
+      "LATE_REJECTED": {
+        "title": "Late submission rejected",
+        "message": "You submitted after the deadline and this challenge does not take late submissions, so there is no grade."
       }
     },
     "question": "Question",
@@ -10874,6 +10998,117 @@
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
     "deleted": "Item deleted: {{ path }}. Pending save."
+  },
+  "codeLines": {
+    "line": "Line {{ line }}",
+    "lineInRange": "Line {{ line }}, marked in bug {{ range }}",
+    "lineStart": "Line {{ line }}, start of the range",
+    "rangeTag": "Bug {{ range }}",
+    "startTag": "Start"
+  },
+  "inlineAuthoring": {
+    "codeTitle": "Code the student reads",
+    "codeHintBugs": "Write the code with its bugs. Then mark each bug in the same editor: click the number of its first line and then the last one; for a one-line bug, click it twice. With the keyboard: select the lines and press Alt+M.",
+    "markBug": "Mark as bug",
+    "codeHintBlanks": "Write the complete, correct code. Then select what the student has to complete and choose \"Mark as blank\" (or press Alt+M).",
+    "markBlank": "Mark as blank",
+    "removeBlank": "Remove blank",
+    "bugsTitle": "Bugs",
+    "noBugs": "No bug is marked yet.",
+    "bugDescription": "Bug {{ n }} (lines {{ lines }}): description",
+    "remove": "Remove",
+    "answerMode": "How the student answers",
+    "modeOptions": "Picks among options",
+    "modeWritten": "Writes the answer",
+    "scoringMode": "How it is graded",
+    "allOrNothing": "All or nothing: 100 when every blank is right, 0 otherwise",
+    "proportional": "Proportional to the right blanks",
+    "noBlanks": "There are no blanks yet: select a part of the code and choose \"Mark as blank\".",
+    "blankLegend": "Blank {{ n }}",
+    "option": "Option {{ n }}",
+    "addOption": "Add option",
+    "correct": "Correct option",
+    "writtenHint": "The written answer is compared with the correct one and the other accepted answers, ignoring extra spaces (i<n counts as i < n). Upper and lower case count.",
+    "expectedAnswer": "Correct answer",
+    "acceptedAnswer": "Other accepted answer {{ n }}",
+    "addAccepted": "Add another accepted answer",
+    "handWrittenTitle": "The answer key was edited by hand",
+    "handWrittenBody": "The answer key in the repository is not in the editor format. Edit it directly on the tests branch of the repository.",
+    "problems": {
+      "noBugs": "Mark at least one bug.",
+      "bugOutside": "A bug is outside the lines of the code.",
+      "noBlanks": "Add at least one blank to the code.",
+      "blankOptions": "Each blank needs at least 2 different options and a correct one.",
+      "blankAnswer": "Each blank needs its correct answer.",
+      "bugOverlap": "Some bugs share lines. Adjust their ranges before saving.",
+      "duplicateBlank": "Some blanks share an identifier. Each marker must have a different one."
+    }
+  },
+  "inlineAttempt": {
+    "loading": "Loading the challenge…",
+    "loadFailedTitle": "The attempt could not be loaded",
+    "loadFailedBody": "Check your connection and try again.",
+    "retry": "Retry",
+    "kind": {
+      "BUG_HUNTING": "Find the bug",
+      "CODE_COMPLETION": "Code completion"
+    },
+    "timeLeft": "Time left:",
+    "statement": "Statement",
+    "bugs": {
+      "title": "Where is the bug?",
+      "hint": "Pick the number of the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
+      "codeLabel": "Challenge code",
+      "pending": "A range starts at line {{ line }}: pick the last line of the bug.",
+      "cancelPending": "Cancel",
+      "marked": "Marked bugs",
+      "none": "No bug is marked yet.",
+      "range": "Bug {{ n }}: lines {{ lines }}",
+      "remove": "Remove"
+    },
+    "blanks": {
+      "title": "Complete the code",
+      "hint": "Pick the option of each blank straight in the code.",
+      "label": "Blank {{ n }}",
+      "choose": "Pick an option",
+      "hintWritten": "Write straight into each blank of the code."
+    },
+    "result": {
+      "title": "Result",
+      "quality": "Grade: {{ quality }} out of 100",
+      "bugsFound": "You found exactly the bugs.",
+      "bugsMissed": "The lines you marked do not match the bugs.",
+      "blankRight": "Blank {{ n }}: right",
+      "blankWrong": "Blank {{ n }}: wrong",
+      "loading": "Loading the result…",
+      "failed": "The result could not be loaded."
+    },
+    "submit": {
+      "title": "Submission",
+      "action": "Submit",
+      "confirm": "Submit your answer? You will not be able to change it afterwards.",
+      "cancel": "Keep editing",
+      "confirmAction": "Yes, submit",
+      "submitting": "Submitting…",
+      "failedTitle": "The submission failed",
+      "failedBody": "Try again in a few seconds.",
+      "alreadySubmitted": "This attempt was already submitted.",
+      "saveFailed": "Your latest answer could not be saved. Your edits are kept: submit again to retry."
+    },
+    "save": {
+      "idle": "Your answer saves itself while you work.",
+      "pending": "Unsaved changes…",
+      "saving": "Saving…",
+      "saved": "Answer saved.",
+      "error": "It could not be saved. It will retry with your next change.",
+      "conflict": "Your answer changed in another tab.",
+      "closed": "The attempt no longer accepts changes."
+    },
+    "conflictTitle": "There is a newer version",
+    "conflictBody": "This answer was saved from another tab. Reload to continue with the latest version.",
+    "reload": "Reload",
+    "timeUpTitle": "Time is up",
+    "timeUpBody": "The last saved answer will be submitted."
   },
   "notifications": {
     "categories": {

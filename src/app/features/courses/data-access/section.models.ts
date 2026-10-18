@@ -73,7 +73,7 @@ export const DEFAULT_SECTION_SETTINGS: SectionSettings = {
     displayStyle: 'CARD',
     accentColor: '#00E5FF',
     icon: 'book',
-    collapsedByDefault: false,
+    collapsedByDefault: true,
     collapsible: true,
     showDescription: true,
     showActivityCount: true,

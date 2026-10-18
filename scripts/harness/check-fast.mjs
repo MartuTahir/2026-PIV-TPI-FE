@@ -67,9 +67,11 @@ for (const [label, npxArgs] of steps) {
   console.log(`[check:fast] ${label} (${npxArgs.length - 1} file(s))`);
   const [command, ...rest] = npxArgs;
   if (command.startsWith('node:')) {
+    // Node processes also hit the Windows argument limit on large merges.
     for (let i = 0; i < rest.length; i += NPX_BATCH_SIZE) {
-      const batch = rest.slice(i, i + NPX_BATCH_SIZE);
-      const result = spawnSync('node', [command.slice(5), ...batch], { stdio: 'inherit' });
+      const result = spawnSync('node', [command.slice(5), ...rest.slice(i, i + NPX_BATCH_SIZE)], {
+        stdio: 'inherit',
+      });
       if (result.status !== 0) failed = true;
     }
     continue;

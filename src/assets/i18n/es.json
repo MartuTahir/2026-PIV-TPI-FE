@@ -3882,7 +3882,11 @@
         "expiredText": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
         "close": "Cerrar",
-        "showDetail": "Ver detalle en esta pantalla"
+        "showDetail": "Ver detalle en esta pantalla",
+        "closedTitle": "El intento se cerró",
+        "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
+        "rejectedTitle": "Entrega tardía rechazada",
+        "rejectedText": "Entregaste después del plazo y este desafío no acepta entregas tardías, así que no hay nota."
       },
       "loading": "Cargando tu intento...",
       "loadErrorTitle": "No pudimos abrir tu intento",
@@ -3909,6 +3913,11 @@
       },
       "walkway": {
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
+      },
+      "engineWait": {
+        "timeoutTitle": "Todavía no llegó el resultado",
+        "timeoutText": "El tiempo terminó y el sistema todavía está cerrando tu intento. Probá de nuevo en un rato: lo que guardaste antes del plazo no se pierde.",
+        "retry": "Volver a consultar"
       }
     },
     "arcade": {
@@ -5042,6 +5051,57 @@
           "futureDate": "No podés elegir una fecha futura."
         }
       }
+    },
+    "courseParameters": {
+      "title": "Parámetros del curso",
+      "lead": "Valores que aplica el curso. Los que no se personalizan heredan el valor del sistema.",
+      "listLabel": "Parámetros del curso",
+      "loading": "Cargando parámetros del curso...",
+      "errorTitle": "No se pudieron cargar los parámetros",
+      "retry": "Reintentar",
+      "emptyTitle": "Sin parámetros",
+      "emptyBody": "No hay parámetros que un curso pueda personalizar.",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyBody": "Por ahora el curso usa los valores del sistema. Cuando Cursos habilite la personalización, vas a poder modificarlos desde acá.",
+      "currentValue": "Valor vigente",
+      "systemValue": "Valor del sistema (v{{ version }})",
+      "mode": {
+        "default": "Heredado del Sistema",
+        "overridden": "Personalizado",
+        "outdated": "Basado en la v{{ version }}"
+      },
+      "edit": "Modificar",
+      "editLabel": "Modificar {{ name }}",
+      "restore": "Restaurar valor del sistema",
+      "restoreLabel": "Restaurar el valor del sistema de {{ name }}",
+      "editorMode": {
+        "label": "Modo de edición",
+        "visual": "Visual",
+        "json": "JSON"
+      },
+      "json": {
+        "label": "Valor en JSON",
+        "hint": "Se guarda tal cual está escrito; la estructura debe coincidir con la del valor vigente.",
+        "syntax": "El JSON no es válido: {{ detail }}",
+        "type": "El tipo del valor no coincide con el del valor vigente.",
+        "notVisual": "El JSON tiene valores que los controles visuales no pueden mostrar. Seguí en JSON.",
+        "blank": "Completá con un valor estos campos en lugar de null: {{ fields }}.",
+        "fields": "Este parámetro mantiene exactamente estos campos: {{ fields }}."
+      },
+      "validation": {
+        "title": "El valor no es válido",
+        "unknown": "El sistema rechazó el valor.",
+        "unavailable": "No se pudo validar el valor. Probá de nuevo en unos minutos."
+      },
+      "save": "Guardar cambio",
+      "saving": "Guardando...",
+      "cancel": "Cancelar",
+      "saveErrorTitle": "No se pudo guardar el cambio",
+      "saveError": "El valor no se guardó. Probá de nuevo.",
+      "restoreError": "No se pudo restaurar el valor del sistema. Probá de nuevo.",
+      "restoreErrorTitle": "No se pudo restaurar el valor",
+      "saved": "Se guardó el valor de {{ name }}.",
+      "restored": "{{ name }} volvió al valor del sistema."
     },
     "llm": {
       "common": {
@@ -6637,6 +6697,7 @@
       "readOnlyBody": "Tenés acceso de solo lectura en este curso: podés consultar su información, pero no modificarla.",
       "loadError": "No se pudo cargar la información del curso.",
       "regenerateError": "No se pudo regenerar el código de invitación.",
+      "setCodeError": "No se pudo guardar el código de invitación.",
       "professorsLoadError": "No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.",
       "assignErrors": {
         "conflict": "El usuario ya está asignado como profesor de este curso.",
@@ -6671,7 +6732,21 @@
       "copyAria": "Copiar código de invitación {{ code }}",
       "regenerateAria": "Regenerar código de invitación",
       "regenerating": "Regenerando...",
-      "regenerate": "Regenerar"
+      "regenerate": "Regenerar",
+      "customize": "Personalizar",
+      "customizeAria": "Personalizar código de invitación",
+      "codeModalTitle": "Personalizar código de invitación",
+      "codeModalSubtitle": "Elegí el código que van a usar tus alumnos. El código anterior deja de funcionar.",
+      "codeLabel": "Código de invitación",
+      "codePlaceholder": "Ej.: PIV-2026",
+      "codeHint": "Entre 1 y {{ max }} caracteres: letras, números, - y _. Se guarda en mayúsculas.",
+      "codeRequired": "Ingresá un código.",
+      "codeTooLong": "Usá como máximo {{ max }} caracteres.",
+      "codeNoSpaces": "El código no puede tener espacios.",
+      "codeInvalidChars": "Caracter no permitido: {{ char }}. Usá solo letras, números, - y _.",
+      "codeUnchanged": "Es el código actual: escribí uno distinto para guardar.",
+      "codeSaveErrorTitle": "No se pudo guardar el código",
+      "save": "Guardar"
     },
     "nav": {
       "aria": "Navegación del curso",
@@ -6887,7 +6962,10 @@
       "deleteAria": "Eliminar link {{ name }}",
       "delete": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
-      "urlRequired": "Ingresá una dirección URL."
+      "urlRequired": "Ingresá una dirección URL.",
+      "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres.",
+      "telegramGroup": "Grupo oficial de Telegram",
+      "discordGroup": "Servidor oficial de Discord"
     },
     "colorPicker": {
       "palettes": "Paletas recomendadas",
@@ -6925,6 +7003,8 @@
     },
     "general": {
       "aria": "Sección General del Curso",
+      "courseLinksAria": "Enlaces y canales del curso",
+      "courseLinksTitle": "Enlaces y canales",
       "savedTitle": "Cambios guardados",
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
@@ -6937,6 +7017,7 @@
       "loadErrorBody": "Verificá que el backend esté disponible y volvé a intentar.",
       "reorderHint": "Reordená con los botones o arrastrando. Cada movimiento se guarda en el backend.",
       "reorderErrorTitle": "No se pudo reordenar",
+      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
       "loadingOrder": "Cargando el orden...",
       "emptyTitle": "Todavía no hay secciones",
       "emptyDescription": "Creá la primera sección para organizar el contenido de este curso.",
@@ -6968,6 +7049,7 @@
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No se pudieron cargar las secciones para ordenar.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
+      "saveOrderSuccess": "Se actualizó el orden de las unidades.",
       "roadmapMap": "🗺️ Ver mapa del roadmap",
       "roadmapBadges": "🏅 Insignias del curso",
       "staffActions": "Acciones de gestión",
@@ -7604,12 +7686,22 @@
       "listAria": "Grupos del curso",
       "active": "Grupo activo",
       "selected": "Seleccionado",
+      "singleGroupBadge": "Grupo en visualización",
       "manage": "Administrar",
       "loadingStudents": "Cargando estudiantes...",
       "studentsErrorTitle": "No se pudieron cargar los estudiantes",
       "studentsErrorBody": "Reintentá para continuar administrando integrantes.",
       "created": "El grupo “{{ name }}” se creó correctamente.",
       "createError": "No se pudo crear el grupo.",
+      "edit": "Editar grupo",
+      "edited": "El grupo “{{ name }}” se actualizó correctamente.",
+      "editError": "No se pudo actualizar el grupo.",
+      "delete": "Eliminar grupo",
+      "deleted": "El grupo se eliminó correctamente.",
+      "deleteError": "No se pudo eliminar el grupo.",
+      "deleteConfirmTitle": "¿Eliminar grupo?",
+      "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes quedarán sin grupo asignado.",
+      "deleteConfirmAction": "Eliminar grupo",
       "student": "estudiante",
       "students": "estudiantes",
       "moved": "Se movieron {{ count }} {{ noun }} a {{ group }}.",
@@ -7631,16 +7723,29 @@
       "nameRequired": "Ingresá un nombre para el grupo.",
       "nameLength": "El nombre no puede superar los 100 caracteres."
     },
+    "groupEdit": {
+      "title": "Editar grupo",
+      "subtitle": "Modificá el nombre del grupo dentro de esta cohorte.",
+      "name": "Nombre del grupo",
+      "saving": "Guardando...",
+      "save": "Guardar cambios"
+    },
     "groupMembers": {
       "eyebrow": "Administrar integrantes",
       "membersOnPage": "{{ count }} integrantes en esta página",
       "search": "Buscar estudiantes",
       "searchPlaceholder": "Nombre, apellido o email",
+      "searchClear": "Limpiar búsqueda",
       "searchAction": "Buscar",
       "clear": "Limpiar",
       "members": "Miembros del grupo",
       "moveTo": "Mover seleccionados a",
       "moveToPlaceholder": "Elegí grupo destino",
+      "moveToOtherGroup": "Mover a otro grupo",
+      "moveModalTitle": "Mover integrantes a otro grupo",
+      "moveModalSubtitle": "Seleccioná el grupo de destino para los {{ count }} estudiantes seleccionados.",
+      "targetGroupLabel": "Grupo de destino",
+      "confirmMove": "Mover a este grupo",
       "changeGroup": "Cambiar grupo ({{ count }})",
       "emptyMembersTitle": "Grupo sin integrantes",
       "emptyMembersBody": "Seleccioná un estudiante disponible y presioná Añadir.",
@@ -7651,7 +7756,8 @@
       "emptyAvailableTitle": "Sin estudiantes disponibles",
       "emptyAvailableBody": "No hay coincidencias para añadir en esta página.",
       "paginationNoun": "estudiantes",
-      "noEmail": "Sin email"
+      "noEmail": "Sin email",
+      "noGroup": "Sin grupo"
     },
     "professorAssignment": {
       "title": "Asignar profesor",
@@ -8918,11 +9024,10 @@
     "loadFailedTitle": "No se pudo cargar el desafío",
     "loadFailedBody": "Ocurrió un problema temporal. Volvé a intentarlo.",
     "statement": "Consigna",
-    "statementFailedTitle": "No se pudo guardar la consigna",
-    "statementSaved": "Consigna guardada.",
     "statementPlaceholder": "Escribí la consigna que va a ver el alumno.",
+    "statementHint": "Se guarda junto con el resto del contenido al apretar \"Guardar contenido\".",
+    "statementRequired": "Escribí la consigna antes de guardar: es lo primero que lee el alumno.",
     "saving": "Guardando...",
-    "saveStatement": "Guardar consigna",
     "codeAndTests": "Código base y tests",
     "projectTitle": "Proyecto Maven",
     "projectStructureAria": "Estructura requerida del proyecto",
@@ -8971,7 +9076,7 @@
       "TIMED_HACKATHON": "Hackathon cronometrado",
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Arquitectura y microservicios",
       "CODE_COMPLETION": "Completar código",
-      "BUG_HUNTING": "Búsqueda de bugs",
+      "BUG_HUNTING": "Encontrar el bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Revisión de código entre pares",
       "SOKOBAN_CODE_GATES": "Depósito — Bloques de Código"
     },
@@ -9000,8 +9105,11 @@
       "publicTest": "un test público",
       "privateTests": "los tests privados",
       "publicTestsOptional": "los tests públicos (opcionales)",
-      "hiddenTests": "los tests privados obligatorios"
-    }
+      "hiddenTests": "los tests privados obligatorios",
+      "answerKey": "la clave de corrección",
+      "answerKeyProblem": "la clave de corrección ({{ problem }})"
+    },
+    "comingSoon": "(próximamente)"
   },
   "arcadeWalkway": {
     "true": "Verdadero",
@@ -10565,6 +10673,22 @@
       "CORRECTION_EXPIRED": {
         "title": "Venció el plazo de corrección",
         "message": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota."
+      },
+      "DEADLINE_PASSED_SUBMIT": {
+        "title": "Se está entregando",
+        "message": "Se terminó el tiempo. El intento se entrega solo con las respuestas que guardaste antes del plazo; en unos segundos vas a ver el resultado."
+      },
+      "DEADLINE_PASSED_CLOSE": {
+        "title": "Se terminó el tiempo",
+        "message": "Este desafío se cierra sin entrega al vencer el tiempo, así que tus respuestas no se van a corregir."
+      },
+      "CLOSED_BY_ENGINE": {
+        "title": "El intento se cerró",
+        "message": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota."
+      },
+      "LATE_REJECTED": {
+        "title": "Entrega tardía rechazada",
+        "message": "Entregaste después del plazo y este desafío no acepta entregas tardías, así que no hay nota."
       }
     },
     "question": "Pregunta",
@@ -10874,6 +10998,117 @@
     "deleteWarning": "Esta acción no se puede deshacer.",
     "cancelDelete": "Cancelar eliminación",
     "deleted": "Elemento eliminado: {{ path }}. Pendiente de guardar."
+  },
+  "codeLines": {
+    "line": "Línea {{ line }}",
+    "lineInRange": "Línea {{ line }}, marcada en el bug {{ range }}",
+    "lineStart": "Línea {{ line }}, inicio del rango",
+    "rangeTag": "Bug {{ range }}",
+    "startTag": "Inicio"
+  },
+  "inlineAuthoring": {
+    "codeTitle": "Código que lee el alumno",
+    "codeHintBugs": "Escribí el código con los bugs. Después marcá cada bug en el mismo editor: tocá el número de su primera línea y después el de la última; si ocupa una sola línea, tocalo dos veces. Con teclado: seleccioná las líneas y apretá Alt+M.",
+    "markBug": "Marcar como bug",
+    "codeHintBlanks": "Escribí el código completo y correcto. Después seleccioná lo que tiene que completar el alumno y elegí «Marcar como hueco» (o apretá Alt+M).",
+    "markBlank": "Marcar como hueco",
+    "removeBlank": "Quitar hueco",
+    "bugsTitle": "Bugs",
+    "noBugs": "Todavía no marcaste ningún bug.",
+    "bugDescription": "Bug {{ n }} (líneas {{ lines }}): descripción",
+    "remove": "Quitar",
+    "answerMode": "Cómo responde el alumno",
+    "modeOptions": "Elige entre opciones",
+    "modeWritten": "Escribe la respuesta",
+    "scoringMode": "Cómo se califica",
+    "allOrNothing": "Todo o nada: 100 si acierta todos los huecos, 0 si no",
+    "proportional": "Proporcional a los huecos correctos",
+    "noBlanks": "Todavía no hay huecos: seleccioná una parte del código y elegí «Marcar como hueco».",
+    "blankLegend": "Hueco {{ n }}",
+    "option": "Opción {{ n }}",
+    "addOption": "Agregar opción",
+    "correct": "Opción correcta",
+    "writtenHint": "La respuesta escrita se compara con la correcta y con las alternativas aceptadas, sin importar los espacios de más (i<n vale como i < n). Mayúsculas y minúsculas cuentan.",
+    "expectedAnswer": "Respuesta correcta",
+    "acceptedAnswer": "Otra respuesta aceptada {{ n }}",
+    "addAccepted": "Agregar otra respuesta aceptada",
+    "handWrittenTitle": "La clave se editó a mano",
+    "handWrittenBody": "La clave de corrección del repositorio no está en el formato del editor. Editala directamente en la rama tests del repositorio.",
+    "problems": {
+      "noBugs": "Marcá al menos un bug.",
+      "bugOutside": "Hay un bug fuera de las líneas del código.",
+      "noBlanks": "Agregá al menos un hueco al código.",
+      "blankOptions": "Cada hueco necesita al menos 2 opciones distintas y una opción correcta.",
+      "blankAnswer": "Cada hueco necesita su respuesta correcta.",
+      "bugOverlap": "Hay bugs que comparten l?neas. Ajust? sus rangos antes de guardar.",
+      "duplicateBlank": "Hay huecos con el mismo identificador. Cada marcador debe tener uno distinto."
+    }
+  },
+  "inlineAttempt": {
+    "loading": "Cargando el desafío…",
+    "loadFailedTitle": "No se pudo cargar el intento",
+    "loadFailedBody": "Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "kind": {
+      "BUG_HUNTING": "Encontrar el bug",
+      "CODE_COMPLETION": "Completar código"
+    },
+    "timeLeft": "Tiempo restante:",
+    "statement": "Consigna",
+    "bugs": {
+      "title": "¿Dónde está el bug?",
+      "hint": "Tocá el número de la primera línea del bug y después el de la última. Si es una sola línea, tocala dos veces. Marcá cada bug por separado.",
+      "codeLabel": "Código del desafío",
+      "pending": "Empezaste un rango en la línea {{ line }}: tocá la última línea del bug.",
+      "cancelPending": "Cancelar",
+      "marked": "Bugs marcados",
+      "none": "Todavía no marcaste ningún bug.",
+      "range": "Bug {{ n }}: líneas {{ lines }}",
+      "remove": "Quitar"
+    },
+    "blanks": {
+      "title": "Completá el código",
+      "hint": "Elegí la opción de cada hueco directamente en el código.",
+      "label": "Hueco {{ n }}",
+      "choose": "Elegí una opción",
+      "hintWritten": "Escribí directamente en cada hueco del código."
+    },
+    "result": {
+      "title": "Resultado",
+      "quality": "Nota: {{ quality }} de 100",
+      "bugsFound": "Encontraste exactamente los bugs.",
+      "bugsMissed": "Las líneas que marcaste no coinciden con los bugs.",
+      "blankRight": "Hueco {{ n }}: correcto",
+      "blankWrong": "Hueco {{ n }}: incorrecto",
+      "loading": "Cargando el resultado…",
+      "failed": "No se pudo cargar el resultado."
+    },
+    "submit": {
+      "title": "Entrega",
+      "action": "Entregar",
+      "confirm": "¿Entregás tu respuesta? Después no vas a poder cambiarla.",
+      "cancel": "Seguir editando",
+      "confirmAction": "Sí, entregar",
+      "submitting": "Entregando…",
+      "failedTitle": "No se pudo entregar",
+      "failedBody": "Probá de nuevo en unos segundos.",
+      "alreadySubmitted": "Este intento ya fue entregado.",
+      "saveFailed": "No se pudo guardar tu ?ltima respuesta. Conservamos tus cambios: volv? a entregar para reintentar."
+    },
+    "save": {
+      "idle": "Tu respuesta se guarda sola mientras trabajás.",
+      "pending": "Cambios sin guardar…",
+      "saving": "Guardando…",
+      "saved": "Respuesta guardada.",
+      "error": "No se pudo guardar. Vamos a reintentar con tu próximo cambio.",
+      "conflict": "Tu respuesta cambió en otra pestaña.",
+      "closed": "El intento ya no acepta cambios."
+    },
+    "conflictTitle": "Hay una versión más nueva",
+    "conflictBody": "Guardaste esta respuesta desde otra pestaña. Recargá para seguir con la última versión.",
+    "reload": "Recargar",
+    "timeUpTitle": "Se terminó el tiempo",
+    "timeUpBody": "Se va a entregar lo último que se guardó."
   },
   "notifications": {
     "categories": {

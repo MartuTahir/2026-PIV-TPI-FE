@@ -92,6 +92,17 @@ export const ROLE_HIERARCHY_LEVEL: Record<string, number> = {
 };
 
 /**
+ * Resolves the display name of a participant (full name, first + last, or fallback).
+ */
+export function getParticipantDisplayName(participant: CohortParticipant): string {
+  if (participant.fullName?.trim()) {
+    return participant.fullName.trim();
+  }
+  const parts = [participant.firstName, participant.lastName].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ').trim() : '—';
+}
+
+/**
  * Checks whether the current user is hierarchically authorized to deactivate or
  * reactivate a target participant.
  * Rules:
@@ -357,7 +368,7 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
  * Maps participant role to the i18n key of its label and badge tone (an unknown role is returned as is).
  */
 export function getParticipantRoleBadge(role: CohortParticipantRole): {
-  tone: 'cyan' | 'magenta' | 'neutral';
+  tone: 'cyan' | 'neutral';
   label: string;
 } {
   switch (role) {
@@ -366,7 +377,7 @@ export function getParticipantRoleBadge(role: CohortParticipantRole): {
     case 'PROFESSOR_READ_ONLY':
       return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR_READ_ONLY' };
     case 'GESTOR':
-      return { tone: 'magenta', label: 'courses.participantRole.GESTOR' };
+      return { tone: 'cyan', label: 'courses.participantRole.GESTOR' };
     case 'STUDENT':
       return { tone: 'neutral', label: 'courses.participantRole.STUDENT' };
     default:
