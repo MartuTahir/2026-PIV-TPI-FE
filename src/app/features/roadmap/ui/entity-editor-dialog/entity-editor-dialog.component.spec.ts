@@ -311,7 +311,9 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.challengeOptions().map(option => option.value)).toEqual([
       '22222222-2222-2222-2222-222222222222',
     ]);
-    expect(saved().challengeId).toBe('');
+    // The other modality's challenge is dropped, so the node cannot be saved until one is picked.
+    expect(component.challengeId()).toBe('');
+    expect(component.canSave()).toBe(false);
   });
 
   it('announces the loading, empty and error states with aria-live', async () => {
@@ -517,5 +519,81 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     const result = saved();
     expect(result.ruleIds).toBeUndefined();
     expect(result.ruleMode).toBeUndefined();
+  });
+});
+describe('EntityEditorDialogComponent — a challenge node needs a challenge to be saved', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  const EMPTY_POOL: ChallengePoolCatalog = {
+    PRACTICAL: { status: 'empty', challenges: [] },
+    THEORETICAL: { status: 'empty', challenges: [] },
+  };
+
+  async function openNode(pool: ChallengePoolCatalog, initialChallengeId = ''): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'CI/CD');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', initialChallengeId);
+    fixture.componentRef.setInput('challengePool', pool);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function emitted(): EditorResult | undefined {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    return result;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('does not offer saving when the Motor has no challenge of that type', async () => {
+    await openNode(EMPTY_POOL);
+
+    expect(component.canSave()).toBe(false);
+    expect(emitted()).toBeUndefined();
+  });
+
+  it('does not offer saving until a challenge is picked from the catalog', async () => {
+    await openNode(CHALLENGE_POOL);
+
+    expect(component.canSave()).toBe(false);
+    expect(emitted()).toBeUndefined();
+  });
+
+  it('saves once a challenge is chosen', async () => {
+    await openNode(CHALLENGE_POOL);
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+
+    expect(component.canSave()).toBe(true);
+    expect(emitted()?.challengeId).toBe('22222222-2222-2222-2222-222222222222');
+  });
+
+  it('keeps saving a node that already has its challenge, even if the catalog is empty now', async () => {
+    await openNode(EMPTY_POOL, '22222222-2222-2222-2222-222222222222');
+
+    expect(component.canSave()).toBe(true);
+  });
+
+  it('saves a section with just its title: the challenge rule is only for nodes', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'section');
+    fixture.componentRef.setInput('initialTitle', 'Unidad 1');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.canSave()).toBe(true);
   });
 });

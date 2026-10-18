@@ -280,6 +280,16 @@ export class EntityEditorDialogComponent {
   }
 
   /**
+   * Whether the form can be saved: it needs a title and, for a challenge node, a challenge of the
+   * Motor. Without one the backend rejects the node (400), so saving is not offered; the pool
+   * callout already says why (no challenges of that type, or the catalog did not load).
+   */
+  readonly canSave = computed(() => {
+    if (!this.title().trim()) return false;
+    return this.kind() !== 'node' || !this.isChallengeType() || !!this.challengeId();
+  });
+
+  /**
    * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
    * challenge; going back to the saved type restores the saved one.
    */
@@ -421,6 +431,7 @@ export class EntityEditorDialogComponent {
   }
 
   save(): void {
+    if (!this.canSave()) return;
     this.saveResult.emit({
       title: this.title().trim(),
       description: this.description(),
