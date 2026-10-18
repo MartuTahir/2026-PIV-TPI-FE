@@ -6831,6 +6831,22 @@
       "aiSettings": {
         "title": "Course AI",
         "description": "AI keys and models of the course"
+      },
+      "calibrationCase": {
+        "description": "Conversation, context and human scores of a reference case.",
+        "title": "Golden Set case"
+      },
+      "calibrationGoldenSet": {
+        "description": "Reference cases with human scores to calibrate the evaluator.",
+        "title": "Course Golden Set"
+      },
+      "calibrationRubric": {
+        "description": "Criteria, weights and anchors the evaluator grades the course with.",
+        "title": "Course rubric"
+      },
+      "calibration": {
+        "title": "Evaluator calibration",
+        "description": "Calibrate the course's AI evaluator with its rubric and Golden Set."
       }
     },
     "archiveErrors": {
@@ -8481,6 +8497,467 @@
       "intro": "API keys of this course and which model each AI function uses in it.",
       "back": "Back to settings",
       "loading": "Loading the course…"
+    },
+    "calibration": {
+      "challenge": {
+        "title": "Challenge calibration",
+        "intro": "A challenge uses the course calibration unless you give it its own. For now its own one only changes the Golden Set.",
+        "loading": "Loading the challenge calibration",
+        "loadError": "The calibration could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "retry": "Retry",
+        "noCourse": "This challenge is not linked to a course. Open it from the course to see its calibration.",
+        "none": {
+          "title": "This course has no active calibration yet",
+          "body": "To calibrate a challenge, first calibrate and activate the course evaluator.",
+          "goToCourse": "Go to the course calibration"
+        },
+        "governingLabel": "In use:",
+        "source": {
+          "challenge": "The challenge's own",
+          "course": "Inherited from the course"
+        },
+        "olderVersion": "It inherits an earlier version of the course calibration: its graded attempts keep it, or it was not migrated.",
+        "errors": {
+          "title": "It could not be completed",
+          "generic": "Something went wrong. Try again in a few minutes.",
+          "rebaseRequired": "The course calibration changed since you created the draft. Update it before calibrating.",
+          "challengeLocked": "This challenge already has graded attempts: it keeps the calibration they started with.",
+          "overlayChangeUnsupported": "For now a challenge's own calibration can only replace the Golden Set.",
+          "modelNotSelected": "No model has been chosen for the Evaluator yet. Ask the platform administrator to set it.",
+          "runNotPassed": "Only a passed calibration can be put in use.",
+          "draftRequired": "First create the challenge's own calibration.",
+          "versionsNotPublished": "The chosen Golden Set is not published in the course. Choose a published one."
+        },
+        "rebase": "Update draft",
+        "inherit": "Go back to the course calibration",
+        "inheritConfirm": {
+          "title": "Go back to the course calibration?",
+          "body": "The challenge stops using its own calibration. You can create it again at any time.",
+          "cancel": "Cancel",
+          "confirm": "Go back"
+        },
+        "own": {
+          "title": "Own calibration",
+          "onlyGoldenSet": "Choose a published course Golden Set for this challenge; the rubric and the rest come from the course calibration.",
+          "start": "Use an own calibration",
+          "recalibrate": "Calibrate again with another Golden Set",
+          "runCheckLost": "The state of this run cannot be read: it may no longer exist or you may not have access. We stopped checking it.",
+          "checkAgain": "Check again",
+          "noGoldenSets": "The course has no published Golden Sets yet.",
+          "goToGoldenSets": "Go to the course Golden Sets",
+          "goldenSet": "Challenge Golden Set",
+          "pickGoldenSet": "Choose a Golden Set…",
+          "goldenSetHint": "Only the course's published ones are offered.",
+          "useGoldenSet": "Use this Golden Set",
+          "readyBody": "Ready to calibrate. The server uses the course Evaluator model.",
+          "starting": "Starting…",
+          "run": "Calibrate the challenge",
+          "progress": "Calibration progress",
+          "mae": "Final mean error",
+          "maxError": "Largest individual error",
+          "versus": "{{ value }} (maximum {{ limit }})",
+          "withinTolerance": "Within tolerance: mean error up to 5 and no individual error above 10.",
+          "outOfTolerance": "Out of tolerance: the mean error must be up to 5 and no individual error above 10.",
+          "technicalFailure": "The calibration could not run. You can try again.",
+          "activate": "Put it in use",
+          "runAgain": "Calibrate again"
+        },
+        "runState": {
+          "QUEUED": "Queued",
+          "RUNNING": "Calibrating",
+          "PASSED": "Passed",
+          "FAILED": "Not passed",
+          "CANCELLED": "Cancelled",
+          "EXPIRED": "Expired"
+        },
+        "goldenSetOption": "{{ name }} · version {{ version }}",
+        "readOnly": "You can see which calibration is in use, but not change it.",
+        "announce": {
+          "goldenSetSaved": "Golden Set chosen for the challenge.",
+          "started": "Challenge calibration started.",
+          "activated": "The own calibration is now in use for the challenge.",
+          "inherited": "The challenge uses the course calibration again.",
+          "rebased": "Draft updated to the current course calibration.",
+          "passed": "The challenge calibration passed.",
+          "failed": "The challenge calibration did not pass."
+        }
+      },
+      "caseEditor": {
+        "addMessage": "Add message",
+        "back": "Back to the Golden Set",
+        "content": "Message {{ position }}",
+        "context": "Challenge context",
+        "contextEmpty": "No context",
+        "conversation": "Conversation",
+        "conversationHint": "In the order they happened. At least one message is needed.",
+        "conversationSummary": "Messages: {{ count }}",
+        "down": "Down",
+        "editTitle": "Case {{ order }}",
+        "errors": {
+          "emptyMessage": "Write the message or remove it.",
+          "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
+          "messages": "Write at least one message of the conversation.",
+          "score": "Enter a whole score from 0 to 100.",
+          "title": "Could not save"
+        },
+        "externalChallengeId": "Challenge identifier",
+        "externalChallengeIdHint": "Optional. The code you know it by.",
+        "intro": "Enter the conversation between the student and the tutor, and the score you would give in each dimension. Personal data is anonymized on save.",
+        "justification": "Why this score (optional)",
+        "loadError": "The case could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "moveDown": "Move message {{ position }} down",
+        "moveUp": "Move message {{ position }} up",
+        "newTitle": "New case",
+        "notFound": "The case does not exist",
+        "notFoundBody": "It may have been removed from the Golden Set. Go back to the Golden Set to see its cases.",
+        "readOnlyBody": "This Golden Set is already published or your role cannot edit it.",
+        "readOnlyTitle": "Read only",
+        "remove": "Remove",
+        "removeMessage": "Remove message {{ position }}",
+        "retry": "Try again",
+        "role": "Who writes message {{ position }}",
+        "roles": {
+          "STUDENT": "Student",
+          "TUTOR": "Tutor"
+        },
+        "save": "Save case",
+        "saving": "Saving…",
+        "score": "Score (0 to 100)",
+        "scores": "Reference scores",
+        "scoresHint": "The score a teacher would give. The evaluator is compared against these scores.",
+        "scoresSummary": "One score from 0 to 100 per dimension",
+        "statement": "Challenge statement",
+        "toast": {
+          "created": "Case added",
+          "saved": "Case saved"
+        },
+        "up": "Up"
+      },
+      "goldenSetEditor": {
+        "addCase": "Add case",
+        "back": "Back to calibration",
+        "cancel": "Cancel",
+        "caseCount": "Cases: {{ count }} (published with {{ min }} to {{ max }})",
+        "caseTitle": "Case {{ order }}",
+        "casesLabel": "Golden Set cases",
+        "createNext": "Create next version",
+        "edit": "Edit",
+        "editCase": "Edit case {{ order }}",
+        "emptyBody": "Add at least {{ min }} cases with the score of each dimension to publish.",
+        "emptyTitle": "No cases yet",
+        "errors": {
+          "caseCount": "To publish the Golden Set you need from {{ min }} to {{ max }} cases.",
+          "forbidden": "Your course role does not allow this change.",
+          "generic": "The action could not be completed. Try again in a few minutes.",
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
+          "incompleteScores": "Every case needs the score of each dimension before publishing.",
+          "notDraft": "This version is no longer a draft: reload to see its state.",
+          "score": "A case is missing the {{ dimension }} score, or it is not between 0 and 100.",
+          "title": "Could not complete"
+        },
+        "incomplete": "Cases missing scores: {{ count }}",
+        "intro": "Real or sample cases with the score a teacher would give them. The evaluator is calibrated by comparing its score with these.",
+        "limit": "You reached the maximum of {{ max }} cases.",
+        "loadError": "The Golden Set could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "noMessages": "No messages",
+        "publish": "Publish",
+        "publishing": "Publishing…",
+        "readOnlyNoPermission": "Your course role can view the Golden Set, not edit it.",
+        "readOnlyPublished": "This version is already published. To change it, create the next version.",
+        "readOnlyTitle": "Read only",
+        "remove": "Remove",
+        "removeBody": "Its conversation and scores are deleted from this draft. This cannot be undone.",
+        "removeCase": "Remove case {{ order }}",
+        "removeConfirm": "Remove case",
+        "removeTitle": "Remove case {{ order }}?",
+        "retry": "Try again",
+        "scoresComplete": "Scores complete",
+        "scoresMissing": "Scores missing",
+        "subject": "the Golden Set",
+        "title": "Course Golden Set",
+        "toast": {
+          "published": "Golden Set published",
+          "removed": "Case {{ order }} removed"
+        },
+        "version": "Version {{ version }}",
+        "view": "View",
+        "viewCase": "View case {{ order }}"
+      },
+      "publishConfirm": {
+        "cancel": "Cancel",
+        "consequence": "The course has an active calibration that uses this version. Publishing suspends it: the course has to be calibrated again and, until then, the course evaluator stays pending.",
+        "publish": "Publish",
+        "publishing": "Publishing…",
+        "title": "Publish {{ subject }}?",
+        "undo": "A published version cannot be edited; to change it, create the next version."
+      },
+      "rubricEditor": {
+        "anchors": "Anchors by level",
+        "anchorsPending": "anchors incomplete",
+        "back": "Back to calibration",
+        "balance": {
+          "complete": "Total: {{ total }}%",
+          "extra": "Total: {{ total }}% · {{ extra }}% over",
+          "missing": "Total: {{ total }}% · {{ missing }}% missing"
+        },
+        "behavior": "What this level looks like",
+        "createNext": "Create next version",
+        "creatingNext": "Creating version…",
+        "criterion": "What it assesses",
+        "dimensions": {
+          "AUTONOMY": "Autonomy",
+          "CLARITY": "Clarity",
+          "COMPLIANCE": "Compliance",
+          "EFFICIENCY": "Efficiency",
+          "PROGRESSION": "Progression"
+        },
+        "errors": {
+          "behavior": "Describe what this level looks like.",
+          "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state.",
+          "increasing": "Scores must go up from low to medium and from medium to high.",
+          "notDraft": "This version is no longer a draft: reload to see its state.",
+          "name": "Give the rubric a name.",
+          "publishFailed": "The draft stays as it is, but it could not be published. Try again in a few minutes.",
+          "publishTitle": "Could not publish",
+          "score": "Enter a whole-number score from 0 to 100.",
+          "title": "Could not save",
+          "weight": "The weight must be above 0 and at most 100."
+        },
+        "example": "Example (optional)",
+        "intro": "Define what the evaluator looks at in each dimension, how much it weighs and what low, medium and high performance looks like. Weights must add up to exactly 100%.",
+        "levels": {
+          "high": "High level",
+          "low": "Low level",
+          "medium": "Medium level"
+        },
+        "loadError": "The rubric could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "name": "Rubric name",
+        "noWeight": "No weight",
+        "publish": "Publish",
+        "publishing": "Publishing…",
+        "readOnlyNoPermission": "Your course role can view the rubric, not edit it.",
+        "readOnlyPublished": "This version is already published. To change it, create the next version.",
+        "readOnlyTitle": "Read only",
+        "referenceScore": "Reference score (0 to 100)",
+        "reload": "Reload the draft",
+        "retry": "Try again",
+        "save": "Save draft",
+        "saving": "Saving…",
+        "staleBody": "The draft was updated on another device; reload before saving.",
+        "staleTitle": "There are newer changes",
+        "subject": "the rubric",
+        "title": "Course rubric",
+        "toast": {
+          "published": "Rubric published",
+          "saved": "Draft saved"
+        },
+        "version": "Version {{ version }}",
+        "weight": "Weight (%)",
+        "weightHint": "From 1 to 100. It is not adjusted for you: redistribute what is missing."
+      },
+      "states": {
+        "DRAFT": "Draft",
+        "PUBLISHED": "Published",
+        "SUPERSEDED": "Superseded"
+      },
+      "title": "Evaluator calibration",
+      "intro": "Before AI grades in this course, the evaluator is compared with scores given by teachers. It needs a published rubric and a published Golden Set; then it is calibrated and activated.",
+      "back": "Back to course settings",
+      "readOnly": "You have read-only access: you can see the calibration but not change it.",
+      "loading": "Loading the course calibration",
+      "retry": "Retry",
+      "cancel": "Cancel",
+      "open": "Open",
+      "nextVersion": "New version",
+      "creating": "Creating…",
+      "settingsLink": "Evaluator calibration",
+      "goFromEvaluator": "Go to the course calibration",
+      "tabs": {
+        "calibration": "Calibration",
+        "rubric": "Rubric",
+        "goldenSet": "Golden Set"
+      },
+      "active": {
+        "title": "Active calibration",
+        "badge": "Active",
+        "since": "Active since {{ date }}.",
+        "none": "The course has no active calibration yet. Until then, AI does not grade with the course evaluator."
+      },
+      "readiness": {
+        "title": "What calibrating needs",
+        "rubric": "A published course rubric",
+        "goldenSet": "A published Golden Set with at least 3 cases",
+        "done": "Done",
+        "pending": "Missing",
+        "goToRubric": "Go to Rubric",
+        "goToGoldenSet": "Go to Golden Set"
+      },
+      "start": {
+        "title": "Start a calibration",
+        "again": "Start a new calibration",
+        "rubric": "Rubric",
+        "goldenSet": "Golden Set",
+        "versionOption": "{{ name }} · version {{ version }}",
+        "goldenSetOption": "{{ name }} · version {{ version }} · {{ count }} cases",
+        "model": "The server picks the model: the Evaluator the course chose or, if none, the platform's.",
+        "thresholds": "It runs 3 times in a row. It passes if the mean error (MAE) is at most {{ mae }} and no case deviates more than {{ error }} points.",
+        "submit": "Start calibration",
+        "submitAgain": "Start new calibration",
+        "starting": "Starting…",
+        "busy": "A calibration is running: wait until it finishes.",
+        "notReady": "First publish a course rubric and Golden Set.",
+        "started": "Calibration started",
+        "startedBody": "The 3 runs take a few minutes. This screen updates by itself."
+      },
+      "groups": {
+        "heading": "Calibrations",
+        "intro": "Each calibration is 3 runs. It can be activated when the 3 pass with similar results.",
+        "title": "Calibration of {{ date }}",
+        "empty": "No calibrations yet",
+        "emptyBody": "When you start one, its 3 runs and results show up here.",
+        "spread": "MAE difference between runs: {{ spread }}",
+        "active": "This is the active one",
+        "state": {
+          "RUNNING": "Running",
+          "STABLE_PASSED": "Passed and stable",
+          "FAILED": "Not passed"
+        }
+      },
+      "run": {
+        "label": "Run {{ n }} of {{ total }}",
+        "running": "Running {{ progress }} %",
+        "state": {
+          "QUEUED": "Queued",
+          "RUNNING": "Running",
+          "PASSED": "Passed",
+          "FAILED": "Failed",
+          "CANCELLED": "Cancelled",
+          "EXPIRED": "Expired"
+        },
+        "mae": "Mean error (MAE), at most {{ max }}",
+        "maxError": "Largest deviation of a case, at most {{ max }}",
+        "pass": "meets it",
+        "fail": "does not meet it",
+        "outOfTolerance": "The results are outside what is allowed: check which cases and dimensions.",
+        "expired": "This calibration no longer applies: the rubric or Golden Set changed, or the time limit passed. Calibrate again.",
+        "metricsTitle": "Results per case",
+        "metricsSummary": "Teacher score against the model's, case by case",
+        "metricsCaption": "Results per case of the run",
+        "metricsEmpty": "There are no results per case.",
+        "metricsError": "The results per case could not be loaded.",
+        "aboveThreshold": "Above the threshold",
+        "withinThreshold": "Within the threshold",
+        "columns": {
+          "case": "Case",
+          "dimension": "Dimension",
+          "human": "Teacher",
+          "model": "Model",
+          "error": "Deviation",
+          "threshold": "Threshold",
+          "status": "Result"
+        },
+        "failure": {
+          "MALFORMED_MODEL_RESPONSE": "The model answered in a format that could not be read.",
+          "PROVIDER_RATE_LIMIT": "The provider limited the requests. Try again in a few minutes.",
+          "PROVIDER_UNAVAILABLE": "The provider was not available.",
+          "PROVIDER_CONNECTION_FAILED": "Could not connect to the provider.",
+          "CALIBRATION_EXECUTION_FAILED": "The run could not be completed.",
+          "QUOTA_EXCEEDED": "The evaluator's quota for today ran out.",
+          "EVALUATOR_UNAVAILABLE": "The evaluator was not available.",
+          "generic": "The run could not be completed."
+        }
+      },
+      "activation": {
+        "activate": "Activate this calibration",
+        "title": "Activate the calibration",
+        "intro": "Choose which challenges move to this calibration. Those with graded attempts keep the one they started with.",
+        "migrable": "Challenges that update: {{ selected }} of {{ total }}",
+        "locked": "Challenges that do not change",
+        "lockedReason": "It already has graded attempts; it is not migrated.",
+        "noChallenges": "The course has no challenges yet: the calibration applies to the ones created later.",
+        "challenge": "Challenge {{ id }}",
+        "confirm": "Confirm activation",
+        "confirming": "Activating…",
+        "retryPreview": "Reload the list",
+        "success": "Calibration activated · {{ count }} challenges migrated"
+      },
+      "errors": {
+        "loadTitle": "Could not load",
+        "load": "Check the connection and try again.",
+        "generic": "The operation could not be completed. Try again.",
+        "versionsNotPublished": "The chosen rubric or Golden Set are not published versions of the course. Choose others.",
+        "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
+        "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension.",
+        "previewInvalid": "The calibration state changed. Review the new list and confirm again.",
+        "activationConflict": "Someone else just activated a calibration. Review the new list and confirm again.",
+        "runNotPassed": "This calibration has not passed, so it cannot be activated.",
+        "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration."
+      },
+      "rubric": {
+        "title": "Course rubrics",
+        "intro": "The rubric says what the evaluator looks at and how much each dimension weighs. A published version is not edited: the next one is created.",
+        "caption": "Versions of the course rubric",
+        "empty": "No rubrics yet",
+        "emptyBody": "Create the first one from a template.",
+        "columns": {
+          "name": "Name",
+          "version": "Version",
+          "state": "State",
+          "actions": "Actions"
+        },
+        "openAria": "Open {{ name }}, version {{ version }}",
+        "nextAria": "New version of {{ name }} from version {{ version }}",
+        "createTitle": "Create a rubric",
+        "createIntro": "It starts from a platform template; then you adjust it to your course.",
+        "template": "Template",
+        "name": "Rubric name",
+        "create": "Create rubric",
+        "required": "Choose a template and enter a name.",
+        "noTemplates": "There are no published templates. Ask an administrator."
+      },
+      "goldenSet": {
+        "title": "Course Golden Sets",
+        "intro": "The Golden Set is cases with the score a teacher would give. Publishing it needs between {{ min }} and {{ max }} cases.",
+        "caption": "Versions of the course Golden Set",
+        "empty": "No Golden Sets yet",
+        "emptyBody": "Copy the platform's or start an empty one.",
+        "columns": {
+          "name": "Name",
+          "version": "Version",
+          "state": "State",
+          "cases": "Cases",
+          "actions": "Actions"
+        },
+        "casesMissing": "{{ count }} cases · {{ missing }} missing",
+        "casesReady": "{{ count }} cases",
+        "openAria": "Open {{ name }}, version {{ version }}",
+        "nextAria": "New version of {{ name }} from version {{ version }}",
+        "delete": "Delete",
+        "deleteAria": "Delete the draft {{ name }}, version {{ version }}",
+        "deleteTitle": "Delete the draft “{{ name }}”, version {{ version }}?",
+        "deleteBody": "It is removed with its cases and cannot be undone. Published versions are not touched.",
+        "deleteConfirm": "Delete draft",
+        "deleted": "The draft “{{ name }}” was deleted.",
+        "deleteInUse": "It cannot be deleted: the Golden Set was published, calibrated or is linked to a challenge.",
+        "createTitle": "Create a Golden Set",
+        "copyTitle": "Copy the platform's",
+        "copyIntro": "You start with the platform's cases and scores, and adjust them to your course.",
+        "base": "Platform Golden Set",
+        "baseOption": "{{ name }} · version {{ version }} · {{ count }} cases",
+        "copy": "Copy",
+        "noBase": "The platform has not published a Golden Set yet.",
+        "emptyTitle": "Start an empty one",
+        "emptyIntro": "You enter the cases and scores yourself.",
+        "name": "Golden Set name",
+        "create": "Create empty",
+        "nameRequired": "Enter a name for the Golden Set.",
+        "duplicate": "The course already has a Golden Set with that name. Open it and create a new version."
+      }
     },
     "groupEdit": {
       "title": "Edit group",
@@ -10902,7 +11379,8 @@
     "tabs": {
       "label": "Authoring sections",
       "content": "Content",
-      "rubric": "Rubric"
+      "rubric": "Rubric",
+      "calibration": "Calibration"
     },
     "title": "Evaluation rubric",
     "intro": "Define how much each area weighs in the automatic grading the system computes for each submission. The weight is relative: adjust the importance of each one and the system splits the grade proportionally.",

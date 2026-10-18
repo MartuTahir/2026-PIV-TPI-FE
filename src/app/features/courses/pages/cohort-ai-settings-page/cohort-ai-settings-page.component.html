@@ -17,6 +17,7 @@
       [scope]="courseScope"
       [keysScope]="mine"
       (applied)="reloadKeys()"
+      (goToCalibration)="goToCalibration()"
     />
   } @else {
     <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">
