@@ -55,6 +55,18 @@ describe('ChangePasswordFormComponent', () => {
     expect(root().textContent).toContain('Las contraseñas no coinciden.');
   });
 
+  it('trims edge spaces from the passwords before checking and sending them', () => {
+    type(0, '  Actual1234567  ');
+    type(1, '  NuevaClave1234  ');
+    type(2, 'NuevaClave1234');
+    submit();
+
+    expect(auth.changePassword).toHaveBeenCalledWith({
+      currentPassword: 'Actual1234567',
+      newPassword: 'NuevaClave1234',
+    });
+  });
+
   it('changes the password, ends the session and goes to the login', () => {
     type(0, 'Actual1234567');
     type(1, 'NuevaClave1234');
