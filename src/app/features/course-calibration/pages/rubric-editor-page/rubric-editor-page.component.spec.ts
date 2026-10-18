@@ -15,6 +15,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import {
   ActiveCalibration,
   DIMENSIONS,
+  RubricAnchor,
   RubricDimension,
   RubricVersion,
 } from '../../data-access/calibration.models';
@@ -24,7 +25,11 @@ import {
 } from '../../data-access/course-calibration-api';
 import { RubricEditorPageComponent } from './rubric-editor-page.component';
 
-const anchor = (score: number) => ({ behavior: 'Se ve así', reference_score: score, example: '' });
+const anchor = (score: number): RubricAnchor => ({
+  behavior: 'Se ve así',
+  reference_score: score,
+  example: '',
+});
 
 function dimension(key: (typeof DIMENSIONS)[number], weight: number | null): RubricDimension {
   return {
@@ -79,9 +84,15 @@ describe('RubricEditorPageComponent', () => {
         provideRouter([]),
         {
           provide: CourseRubricsService,
-          useValue: { ...rubrics, rubricResource: () => rubricResource },
+          useValue: {
+            ...rubrics,
+            rubricResource: (): FakeResource<RubricVersion | undefined> => rubricResource,
+          },
         },
-        { provide: CourseCalibrationRunsService, useValue: { activeResource: () => active } },
+        {
+          provide: CourseCalibrationRunsService,
+          useValue: { activeResource: (): FakeResource<ActiveCalibration | undefined> => active },
+        },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'c1' }), canWrite } },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
       ],

@@ -60,7 +60,10 @@ describe('GoldenSetCasePageComponent', () => {
         provideRouter([]),
         {
           provide: CourseGoldenSetsService,
-          useValue: { ...goldenSets, detailResource: () => resource },
+          useValue: {
+            ...goldenSets,
+            detailResource: (): FakeResource<GoldenSetDetail | undefined> => resource,
+          },
         },
         {
           provide: CohortContextFacade,

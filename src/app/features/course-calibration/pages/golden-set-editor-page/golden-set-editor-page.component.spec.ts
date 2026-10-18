@@ -66,9 +66,15 @@ describe('GoldenSetEditorPageComponent', () => {
         provideRouter([]),
         {
           provide: CourseGoldenSetsService,
-          useValue: { ...goldenSets, detailResource: () => resource },
+          useValue: {
+            ...goldenSets,
+            detailResource: (): FakeResource<GoldenSetDetail | undefined> => resource,
+          },
         },
-        { provide: CourseCalibrationRunsService, useValue: { activeResource: () => active } },
+        {
+          provide: CourseCalibrationRunsService,
+          useValue: { activeResource: (): FakeResource<ActiveCalibration | undefined> => active },
+        },
         {
           provide: CohortContextFacade,
           useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
