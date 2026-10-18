@@ -1142,7 +1142,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     if (user.role !== 'ADMIN') return problem(res, 403, 'ADMIN_FORBIDDEN', 'Requiere rol ADMIN');
     handler(req, res, user);
   };
-  const reasonOk = req => typeof req.query.reason === 'string' && req.query.reason.trim() !== '';
+  const reasonOk = req =>
+    typeof req.query.reason === 'string' &&
+    req.query.reason.trim() !== '' &&
+    req.query.reason.trim().length <= 500;
   const paging = req => ({
     page: Number(req.query.page ?? 0),
     size: Number(req.query.size ?? 20),
@@ -1217,6 +1220,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       } = req.body ?? {};
       if (!Number.isInteger(interval) || interval < 60 || interval > 31_536_000)
         return problem(res, 400, 'validation_error', 'Intervalo inválido');
+      if (typeof reason === 'string' && reason.trim().length > 500)
+        return problem(res, 400, 'validation_error', 'Motivo demasiado largo');
       if (!enabled && !(typeof reason === 'string' && reason.trim()))
         return problem(res, 400, 'VERIFICATION_DISABLE_REASON_REQUIRED', 'Falta el motivo');
       const policy = {

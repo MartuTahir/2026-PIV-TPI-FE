@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -267,5 +267,71 @@ describe('CalibrationGovernancePageComponent', () => {
     expect(page.activeTab()).toBe('audit');
     expect(page.date(null)).toBe('—');
     expect(page.tabs().map(tab => tab.id)).toEqual(['audit', 'drafts', 'policy']);
+  });
+
+  it('ignores the answer of a policy load that a newer one replaced', () => {
+    const first = new Subject<VerificationPolicy>();
+    service.policy.mockReturnValueOnce(first);
+    page.policyCourse.set(COURSE);
+    page.loadPolicy();
+
+    const other = '22222222-2222-4333-8444-555555555555';
+    page.policyCourse.set(other);
+    page.loadPolicy();
+    first.next({ ...POLICY, interval_seconds: 120 });
+
+    expect(page.policyEditable()).toBe(true);
+    expect(page.policyInterval()).toBe('86400');
+  });
+
+  it('keeps the saved policy of its own course when another one was typed during a save', () => {
+    const saving = new Subject<VerificationPolicy>();
+    service.updatePolicy.mockReturnValueOnce(saving);
+    page.policyCourse.set(COURSE);
+    page.loadPolicy();
+    page.policyInterval.set('3600');
+    page.savePolicy();
+
+    page.policyCourse.set('22222222-2222-4333-8444-555555555555');
+    saving.next({ ...POLICY, interval_seconds: 3600 });
+
+    expect(toast.success).toHaveBeenCalled();
+    expect(page.policyEditable()).toBe(false);
+    expect(page.policy()?.interval_seconds).toBe(3600);
+  });
+
+  it('does not offer to create a policy when a save is rejected with a 404', () => {
+    page.policyCourse.set(COURSE);
+    page.loadPolicy();
+    service.updatePolicy.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+
+    page.savePolicy();
+
+    expect(page.policyError()).toBe('admin.calibrationGovernance.errors.saveRejected');
+  });
+
+  it('refuses a reason longer than the service accepts', () => {
+    page.auditReason.set('x'.repeat(501));
+    page.draftsReason.set('x'.repeat(501));
+
+    page.searchAudit();
+    page.searchDrafts();
+
+    expect(service.auditEvents).not.toHaveBeenCalled();
+    expect(service.drafts).not.toHaveBeenCalled();
+  });
+
+  it('drops the rows of the previous search when a new one fails', () => {
+    page.auditReason.set('revisión semanal');
+    page.searchAudit();
+    expect(page.audit()).not.toBeNull();
+
+    service.auditEvents.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.searchAudit();
+
+    expect(page.audit()).toBeNull();
+    expect(page.auditError()).toBe('admin.calibrationGovernance.errors.unavailable');
   });
 });

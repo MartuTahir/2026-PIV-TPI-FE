@@ -5690,7 +5690,7 @@
         "policy": "Verification"
       },
       "reason": "Reason for the query",
-      "reasonHint": "It is recorded with the access. At least {{ min }} characters.",
+      "reasonHint": "It is recorded with the access. Between {{ min }} and {{ max }} characters.",
       "search": "Search",
       "audit": {
         "intro": "Calibration events of every course: who did what and when, without the conversations' content.",
@@ -5753,6 +5753,7 @@
       },
       "errors": {
         "badRequest": "The query is not valid: check the reason and the filters.",
+        "saveRejected": "The change was rejected: check the interval and the reason, and that the course still exists.",
         "forbidden": "You have no permission to see this.",
         "notFound": "Not found: the course has no verification policy yet. You can create one by saving it.",
         "conflict": "Another change was saved first: reload and try again.",

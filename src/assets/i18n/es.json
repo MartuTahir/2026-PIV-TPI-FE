@@ -5690,7 +5690,7 @@
         "policy": "Verificación"
       },
       "reason": "Motivo de la consulta",
-      "reasonHint": "Queda registrado con el acceso. Mínimo {{ min }} caracteres.",
+      "reasonHint": "Queda registrado con el acceso. Entre {{ min }} y {{ max }} caracteres.",
       "search": "Consultar",
       "audit": {
         "intro": "Eventos de la calibración de todos los cursos: quién hizo qué y cuándo, sin contenido de las conversaciones.",
@@ -5753,6 +5753,7 @@
       },
       "errors": {
         "badRequest": "La consulta no es válida: revisá el motivo y los filtros.",
+        "saveRejected": "Se rechazó el cambio: revisá el intervalo y el motivo, y que el curso siga existiendo.",
         "forbidden": "No tenés permiso para ver esto.",
         "notFound": "No se encontró: el curso todavía no tiene una política de verificación. Podés crear una guardándola.",
         "conflict": "Otro cambio se guardó antes: volvé a cargar y probá de nuevo.",

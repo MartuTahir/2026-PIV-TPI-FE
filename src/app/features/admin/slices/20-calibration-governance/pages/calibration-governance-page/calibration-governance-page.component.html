@@ -23,7 +23,9 @@
         <div class="filters">
           <generic-textarea
             [label]="'admin.calibrationGovernance.reason' | t"
-            [hint]="'admin.calibrationGovernance.reasonHint' | t: { min: minReason }"
+            [hint]="
+              'admin.calibrationGovernance.reasonHint' | t: { min: minReason, max: maxReason }
+            "
             [required]="true"
             [rows]="2"
             [value]="auditReason()"
@@ -82,7 +84,9 @@
         <div class="filters">
           <generic-textarea
             [label]="'admin.calibrationGovernance.reason' | t"
-            [hint]="'admin.calibrationGovernance.reasonHint' | t: { min: minReason }"
+            [hint]="
+              'admin.calibrationGovernance.reasonHint' | t: { min: minReason, max: maxReason }
+            "
             [required]="true"
             [rows]="2"
             [value]="draftsReason()"
