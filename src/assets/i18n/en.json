@@ -7471,6 +7471,31 @@
         "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
       }
     },
+    "help": {
+      "restrictions": {
+        "title": "Access restrictions",
+        "step1": "Access restrictions are conditions a student must meet to enter this section; teachers can always enter.",
+        "step2": "You choose whether they must meet all of them or just one, and whether the section is shown locked or hidden while they do not meet them.",
+        "step3": "If you add no conditions, the section is available according to its visibility."
+      },
+      "conditions": {
+        "title": "Conditions",
+        "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
+        "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
+        "step3": "With a previous section, the student must have completed that other section first."
+      },
+      "importMetrics": {
+        "title": "Metrics",
+        "step1": "Processed are the rows of the file that had content, not counting the header or empty rows.",
+        "step2": "Added are the emails that joined the roster; duplicated and rejected rows are not loaded."
+      },
+      "skippedRows": {
+        "title": "Skipped rows",
+        "step1": "Skipped rows are the ones that were not added to the roster, each with its row number in the file.",
+        "step2": "A row is a duplicate if the email was already in the roster or repeats in the file, and rejected if the email is empty or not valid.",
+        "step3": "Fix the rejected rows and upload only those again."
+      }
+    },
     "common": {
       "retry": "Retry",
       "loading": "Loading...",

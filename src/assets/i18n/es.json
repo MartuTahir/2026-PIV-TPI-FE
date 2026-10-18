@@ -7490,6 +7490,31 @@
         }
       }
     },
+    "help": {
+      "restrictions": {
+        "title": "Restricciones de acceso",
+        "step1": "Las restricciones de acceso son condiciones que el estudiante tiene que cumplir para entrar a esta sección; los docentes entran siempre.",
+        "step2": "Elegís si tiene que cumplir todas o alcanza con una, y si la sección se le muestra bloqueada o se le oculta mientras no las cumpla.",
+        "step3": "Si no agregás condiciones, la sección queda disponible según su visibilidad."
+      },
+      "conditions": {
+        "title": "Condiciones",
+        "step1": "Cada condición es una fecha, una comisión o una sección previa, y podés agregar hasta 10.",
+        "step2": "Con una fecha, la sección se habilita dentro de ese rango; con una comisión, solo entran los estudiantes de esa comisión.",
+        "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección."
+      },
+      "importMetrics": {
+        "title": "Métricas",
+        "step1": "Procesados son las filas del archivo que tenían contenido, sin contar el encabezado ni las filas vacías.",
+        "step2": "Agregados son los emails que se sumaron al padrón; los duplicados y los rechazados no se cargan."
+      },
+      "skippedRows": {
+        "title": "Filas omitidas",
+        "step1": "Las filas omitidas son las que no se sumaron al padrón, cada una con su número de fila en el archivo.",
+        "step2": "Una fila es duplicada si el email ya estaba en el padrón o se repite en el archivo, y rechazada si el email está vacío o no es válido.",
+        "step3": "Corregí las filas rechazadas y volvé a subir solo esas."
+      }
+    },
     "common": {
       "retry": "Reintentar",
       "loading": "Cargando...",
