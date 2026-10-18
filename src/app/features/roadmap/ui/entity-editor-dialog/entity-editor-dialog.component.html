@@ -17,7 +17,7 @@
     />
 
     <generic-textarea
-      [label]="'entityEditor.description' | t"
+      [label]="'entityEditor.descriptionOptional' | t"
       [placeholder]="'entityEditor.descriptionPlaceholder' | t"
       [rows]="2"
       [(value)]="description"
@@ -96,8 +96,10 @@
             @default {
               <generic-select
                 [label]="'entityEditor.material' | t"
+                [placeholder]="'entityEditor.materialPlaceholder' | t"
                 [options]="materialOptions()"
                 [hint]="materialHint()"
+                [error]="materialError()"
                 [(value)]="contentId"
               />
             }
@@ -234,6 +236,12 @@
           [options]="difficultyOptions()"
           [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
           [(value)]="difficultyValue"
+        />
+        <generic-checkbox
+          [label]="'entityEditor.challengeMandatory' | t"
+          [description]="'entityEditor.challengeMandatoryHint' | t"
+          [checked]="isMandatory()"
+          (checkedChange)="isMandatory.set($event)"
         />
       </fieldset>
 

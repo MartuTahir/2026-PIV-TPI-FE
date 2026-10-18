@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
@@ -76,11 +77,10 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     });
   });
 
-  it('offers no material plus the files of the unit, with the linked one selected', async () => {
+  it('offers the files of the unit, without a "no material" option, with the linked one selected', async () => {
     await open(READY, 'mat-2');
 
     expect(component.materialOptions().map(option => option.label)).toEqual([
-      'Sin material',
       'Guía de lectura',
       'Apunte teórico',
     ]);
@@ -96,12 +96,41 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBe('mat-1');
   });
 
-  it('saves null to unlink when the teacher picks no material', async () => {
+  it('does not save a reading left without material, and says why', async () => {
     await open(READY, 'mat-1');
 
     component.contentId.set('');
+    fixture.detectChanges();
 
-    expect(saved().contentId).toBeNull();
+    expect(component.canSave()).toBe(false);
+    expect(text()).toContain(es.entityEditor.materialRequired);
+  });
+
+  it('does not create a new reading while the unit files cannot be listed', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Lectura nueva');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', { status: 'unmatched', materials: [] });
+    await fixture.whenStable();
+
+    expect(component.canSave()).toBe(false);
+  });
+
+  it('accepts a new reading of a course link, which travels as its URL', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Video del tema');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialUrl', 'https://example.com/video');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+
+    expect(component.canSave()).toBe(true);
   });
 
   it('keeps a linked material Courses no longer lists, flagged as unavailable', async () => {
@@ -286,6 +315,18 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     for (const key of ['baseXp', 'rewardCoins', 'allowedItems', 'startDate', 'endDate', 'isExam']) {
       expect(key in res).toBe(false);
     }
+  });
+
+  it('offers making a challenge optional, mandatory by default', async () => {
+    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+
+    expect(text()).toContain('Desafío obligatorio');
+    expect(text()).toContain(es.entityEditor.challengeMandatoryHint);
+    expect(component.isMandatory()).toBe(true);
+
+    component.isMandatory.set(false);
+    expect(saved().isMandatory).toBe(false);
   });
 
   it('filters the challenge list as the teacher types in the kit search field', async () => {
@@ -640,6 +681,9 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
     fixture.componentRef.setInput('isNew', true);
     fixture.componentRef.setInput('initialTitle', title);
     fixture.componentRef.setInput('initialNodeType', 'theory');
+    // A reading with its material, so only the name decides whether it can be saved
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('initialContentId', 'mat-1');
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -651,14 +695,24 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
     });
   });
 
-  it('warns about a 2-letter node name and does not offer saving it', async () => {
-    await open('node', 'Ci');
+  it('warns about a 1-letter node name and does not offer saving it', async () => {
+    await open('node', 'C');
 
-    expect(component.titleError()).toBe('El nombre tiene que tener entre 3 y 80 caracteres.');
+    expect(component.titleError()).toBe('El nombre tiene que tener entre 2 y 80 caracteres.');
     expect(component.canSave()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'El nombre tiene que tener entre 3 y 80 caracteres.',
+      'El nombre tiene que tener entre 2 y 80 caracteres.',
     );
+  });
+
+  it('accepts a 2-letter node name, but not for a unit', async () => {
+    await open('node', 'Ci');
+    expect(component.titleError()).toBe('');
+    expect(component.canSave()).toBe(true);
+
+    await open('section', 'Ci');
+    expect(component.titleError()).toBe('El nombre tiene que tener entre 3 y 80 caracteres.');
+    expect(component.canSave()).toBe(false);
   });
 
   it('accepts a 3-letter name and rejects one longer than 80, also for a unit', async () => {
