@@ -5251,6 +5251,22 @@
           "value": "Valor"
         }
       }
+    },
+    "teacherPanel": {
+      "notice": {
+        "open": "Enviar recordatorio",
+        "title": "Recordatorio pedagógico",
+        "reason": "Motivo",
+        "reasonPlaceholder": "Contá brevemente por qué le escribís al alumno",
+        "reasonRequired": "El motivo es obligatorio.",
+        "reasonTooLong": "El motivo no puede superar los {{ max }} caracteres.",
+        "send": "Enviar",
+        "sending": "Enviando…",
+        "sent": "Recordatorio enviado.",
+        "failed": "No pudimos enviar el recordatorio.",
+        "close": "Cerrar el recordatorio",
+        "cancel": "Cancelar"
+      }
     }
   },
   "onboarding": {
