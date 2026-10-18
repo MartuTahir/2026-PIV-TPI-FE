@@ -19,19 +19,14 @@ import { GenericSwitch } from '@2026-p4-fe/ui';
 
 /** `TermsAcceptanceComponent`/`TermsHistoryComponent`/`MyTermsHistoryComponent` have their own specs. */
 function stubTermsService(): TermsService {
-  const emptyPage = {
-    data: [],
-    pagination: { page: 0, pageSize: 10, totalItems: 0, totalPages: 0 },
-    success: true,
-    timestamp: '2026-01-01T00:00:00Z',
-  };
+  const emptyPage = { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 };
   const resource = {
     value: (): TermsOfServiceDocument | undefined => undefined,
     isLoading: (): boolean => true,
     error: (): unknown => undefined,
   };
   const pageResource = {
-    value: () => emptyPage,
+    value: (): typeof emptyPage => emptyPage,
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
   };
@@ -310,5 +305,204 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       'No se pudo guardar la preferencia',
     );
+  });
+});
+
+/** The "Próxima versión" callout: read/accept/dismiss a SCHEDULED version ahead of its effective date. */
+describe('ProfilePageComponent upcoming terms notice', () => {
+  let fixture: ComponentFixture<ProfilePageComponent>;
+  let host: HTMLElement;
+  let acceptTerms: Mock<(versionCode: string) => Observable<void>>;
+  let dismissTermsNotice: Mock<(versionCode?: string) => Observable<void>>;
+  let withdrawPreAcceptance: Mock<() => Observable<void>>;
+  let profileMe: Mock<() => Observable<MeResponse>>;
+
+  const upcomingSummary = {
+    versionCode: 'v2',
+    effectiveFrom: '2026-06-01T00:00:00Z',
+    enforcementDate: null,
+    changeSummary: 'Resumen de la próxima versión.',
+    sections: { STUDENT: '', PROFESSOR: '', GESTOR: '', ADMIN: '' },
+  };
+
+  const currentDoc: TermsOfServiceDocument = {
+    versionCode: 'v1',
+    effectiveFrom: '2025-01-01T00:00:00Z',
+    enforcementDate: null,
+    changeSummary: 'Resumen vigente.',
+    sections: { STUDENT: 'Texto vigente', PROFESSOR: '', GESTOR: '', ADMIN: '' },
+    upcoming: upcomingSummary,
+  };
+
+  const fullUpcomingDoc: TermsOfServiceDocument = {
+    ...upcomingSummary,
+    sections: { ...upcomingSummary.sections, STUDENT: 'Texto completo de la próxima versión.' },
+    upcoming: null,
+  };
+
+  function emptyPageResource(): object {
+    return {
+      value: () => ({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+      isLoading: () => false,
+      error: () => undefined,
+    };
+  }
+
+  function createFixture(meResponse: MeResponse): void {
+    acceptTerms = vi.fn(() => of(undefined));
+    dismissTermsNotice = vi.fn(() => of(undefined));
+    withdrawPreAcceptance = vi.fn(() => of(undefined));
+    profileMe = vi.fn(() => of(meResponse));
+
+    const currentResource = {
+      value: (): TermsOfServiceDocument => currentDoc,
+      isLoading: (): boolean => false,
+      error: (): unknown => undefined,
+    };
+    const upcomingResource = {
+      value: (): TermsOfServiceDocument => fullUpcomingDoc,
+      isLoading: (): boolean => false,
+      error: (): unknown => undefined,
+    };
+
+    TestBed.configureTestingModule({
+      imports: [ProfilePageComponent],
+      providers: [
+        provideRouter([{ path: 'login', component: LoginRouteStub }]),
+        provideSpanishI18n(),
+        {
+          provide: ProfileService,
+          useValue: {
+            me: (): Observable<MeResponse> => profileMe(),
+            myEnrollments: (): Observable<never[]> => of([]),
+            notificationPreferences: (): Observable<{ preferences: [] }> => of({ preferences: [] }),
+            updateNotificationPreference: (): Observable<{ preferences: [] }> =>
+              of({ preferences: [] }),
+            profileDetailsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              set: (): void => undefined,
+            }),
+          },
+        },
+        {
+          provide: GitLinkService,
+          useValue: { list: (): Observable<never[]> => of([]), takeNotice: (): null => null },
+        },
+        {
+          provide: TermsService,
+          useValue: {
+            currentTermsResource: (): unknown => currentResource,
+            versionResource: (): unknown => upcomingResource,
+            historyResource: (): unknown => emptyPageResource(),
+            myHistoryResource: (): unknown => emptyPageResource(),
+            acceptTerms: (versionCode: string): Observable<void> => acceptTerms(versionCode),
+            dismissTermsNotice: (versionCode?: string): Observable<void> =>
+              dismissTermsNotice(versionCode),
+            withdrawPreAcceptance: (): Observable<void> => withdrawPreAcceptance(),
+            revokeTerms: (): Observable<void> => of(undefined),
+          } as unknown as TermsService,
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            logout: (): Observable<void> => of(undefined),
+            setAvatarUrl: (): void => undefined,
+          },
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(ProfilePageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  function openSecurityTab(): void {
+    const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
+      item.textContent?.includes('Seguridad y sesión'),
+    );
+    tab?.click();
+    fixture.detectChanges();
+  }
+
+  function findButton(text: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === text,
+    );
+  }
+
+  it('shows read/accept/dismiss actions for the upcoming version', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(findButton('Leer')).toBeTruthy();
+    expect(findButton('Aceptar ahora')).toBeTruthy();
+    expect(findButton('Ignorar por ahora')).toBeTruthy();
+  });
+
+  it('expands the full text of the upcoming version, for the caller\'s own role, on "Leer"', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Texto completo de la próxima versión.');
+  });
+
+  it('accepts the upcoming version ahead of time and refreshes /me', () => {
+    createFixture(me);
+    openSecurityTab();
+    const callsBeforeAccepting = profileMe.mock.calls.length;
+
+    findButton('Aceptar ahora')?.click();
+    fixture.detectChanges();
+
+    expect(acceptTerms).toHaveBeenCalledWith('v2');
+    expect(profileMe.mock.calls.length).toBeGreaterThan(callsBeforeAccepting);
+  });
+
+  it("dismisses the upcoming version's notice without formally accepting it", () => {
+    createFixture(me);
+    openSecurityTab();
+
+    findButton('Ignorar por ahora')?.click();
+    fixture.detectChanges();
+
+    expect(dismissTermsNotice).toHaveBeenCalledWith('v2');
+    expect(host.textContent).toContain('Marcada como vista.');
+  });
+
+  it('shows "already accepted" with a Leer button and a withdraw button once accepted', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Ya aceptaste esta versión');
+    expect(findButton('Aceptar ahora')).toBeFalsy();
+    expect(findButton('Leer')).toBeTruthy();
+    expect(findButton('Retirar mi aceptación')).toBeTruthy();
+  });
+
+  it('can still read the full text after accepting the upcoming version early', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Texto completo de la próxima versión.');
+  });
+
+  it('withdraws the early acceptance and refreshes /me without ending the session', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+    const callsBeforeWithdrawing = profileMe.mock.calls.length;
+
+    findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+
+    expect(withdrawPreAcceptance).toHaveBeenCalled();
+    expect(profileMe.mock.calls.length).toBeGreaterThan(callsBeforeWithdrawing);
   });
 });

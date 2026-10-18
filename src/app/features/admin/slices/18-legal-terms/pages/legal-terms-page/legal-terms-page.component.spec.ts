@@ -29,8 +29,17 @@ function fakeResource<T>(value: T | undefined): FakeResource<T> {
   };
 }
 
+/** A `date` value (`YYYY-MM-DD`) `days` from right now, formatted like the component's own helper. */
+function inputDaysFromNow(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 const DRAFT: AdminTermsVersion = {
   id: 'd1',
+  versionCode: 'v2',
   status: 'DRAFT',
   sections: emptySections(),
   changeSummary: { es: 'Resumen borrador' },
@@ -72,21 +81,27 @@ function fakeAdminTermsService(
       versionsResource as unknown as HttpResourceRef<AdminTermsVersion[] | undefined>,
     settingsResource: (): HttpResourceRef<LegalSettings | undefined> =>
       settingsResource as unknown as HttpResourceRef<LegalSettings | undefined>,
-    create: vi.fn(() => of(DRAFT)),
-    update: vi.fn(() => of(DRAFT)),
-    schedule: vi.fn(() => of(SCHEDULED)),
-    cancel: vi.fn(() => of(DRAFT)),
+    // create/update/schedule/cancel mirror the real endpoints' actual (mostly empty) bodies
+    // (201 with just { id }, and three 204/200-with-no-body replies) - saveDraft()/etc. never
+    // read these values, only their next/error lifecycle, same as the real service.
+    create: vi.fn(() => of({ id: 'new1' })),
+    update: vi.fn(() => of(undefined)),
+    schedule: vi.fn(() => of(undefined)),
+    cancel: vi.fn(() => of(undefined)),
     deleteDraft: vi.fn(() => of(undefined)),
     updateSettings: vi.fn(() => of(settings)),
   } as unknown as AdminTermsService;
   return { service, versionsResource };
 }
 
-async function createFixture(versions: AdminTermsVersion[]): Promise<{
+async function createFixture(
+  versions: AdminTermsVersion[],
+  settings?: LegalSettings,
+): Promise<{
   fixture: ComponentFixture<LegalTermsPageComponent>;
   service: AdminTermsService;
 }> {
-  const { service } = fakeAdminTermsService(versions);
+  const { service } = fakeAdminTermsService(versions, settings);
   await TestBed.configureTestingModule({
     imports: [LegalTermsPageComponent],
     providers: [provideFakeI18n(), { provide: AdminTermsService, useValue: service }],
@@ -109,6 +124,12 @@ describe('LegalTermsPageComponent', () => {
   it('shows an empty state when there are no drafts', async () => {
     const { fixture } = await createFixture([]);
     expect(elementOf(fixture).querySelectorAll('generic-empty-state').length).toBeGreaterThan(0);
+  });
+
+  it("shows a draft's version code in the list, same as a published version", async () => {
+    const { fixture } = await createFixture([DRAFT]);
+    const draftRow = elementOf(fixture).querySelector('.version-row');
+    expect(draftRow?.querySelector('.version-code')?.textContent?.trim()).toBe('v2');
   });
 
   it('shows the scheduled version and blocks scheduling another draft (scenario 7c)', async () => {
@@ -171,40 +192,199 @@ describe('LegalTermsPageComponent', () => {
     expect(draft?.sections['STUDENT']['es']).toBe('Texto vigente para estudiantes');
   });
 
-  it('sends version_code on create and blocks saving without one', async () => {
-    const { fixture, service } = await createFixture([]);
+  it('has no redundant locale selector on the list screen (the navbar already has one)', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    expect(elementOf(fixture).querySelector('generic-select')).toBeNull();
+  });
+
+  it('opens a "read full text" modal for a published version, with role and locale controls', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Texto vigente para estudiantes');
+    expect(elementOf(fixture).querySelector('generic-segmented')).toBeTruthy();
+    expect(elementOf(fixture).querySelector('generic-select')).toBeTruthy();
+  });
+
+  it('pre-fills a patch-bumped semver code on "new version", editable by hand', async () => {
+    const { fixture, service } = await createFixture([ACTIVE]);
     const instance = fixture.componentInstance as unknown as {
       startCreate: () => void;
-      setVersionCode: (value: string) => void;
+      setVersionCodeSuffix: (value: string) => void;
+      saveDraft: () => void;
+      editing: () => { versionCode: string } | null;
+    };
+    instance.startCreate();
+
+    // ACTIVE is "v1" (legacy format, read as 1.0.0): the suggestion bumps its patch.
+    expect(instance.editing()?.versionCode).toBe('v1.0.1');
+
+    instance.setVersionCodeSuffix('2.0.0');
+    expect(instance.editing()?.versionCode).toBe('v2.0.0');
+
+    instance.saveDraft();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ versionCode: 'v2.0.0' }));
+  });
+
+  it('validates the typed semver: format, strictly-greater, and no skipping a major number', async () => {
+    const { fixture, service } = await createFixture([ACTIVE]);
+    const instance = fixture.componentInstance as unknown as {
+      startCreate: () => void;
+      setVersionCodeSuffix: (value: string) => void;
       saveDraft: () => void;
     };
     instance.startCreate();
+
+    instance.setVersionCodeSuffix('not-a-version');
     instance.saveDraft();
     fixture.detectChanges();
-
-    // No version code yet: must not call create(), and must surface the hint instead.
     expect(service.create).not.toHaveBeenCalled();
-    expect(textOf(fixture)).toContain('admin.legalTerms.errors.versionCodeRequired');
+    expect(textOf(fixture)).toContain('admin.legalTerms.errors.versionCodeInvalidFormat');
 
-    instance.setVersionCode('v2');
+    // ACTIVE is "1.0.0": equal or lower is regressive.
+    instance.setVersionCodeSuffix('1.0.0');
     instance.saveDraft();
+    fixture.detectChanges();
+    expect(service.create).not.toHaveBeenCalled();
+    expect(textOf(fixture)).toContain('admin.legalTerms.errors.versionCodeRegressive');
 
-    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ versionCode: 'v2' }));
+    // Jumping from major 1 straight to major 3 skips major 2.
+    instance.setVersionCodeSuffix('3.0.0');
+    instance.saveDraft();
+    fixture.detectChanges();
+    expect(service.create).not.toHaveBeenCalled();
+    expect(textOf(fixture)).toContain('admin.legalTerms.errors.versionCodeMajorSkip');
+
+    // A same-major minor/patch bump never counts as a skip.
+    instance.setVersionCodeSuffix('1.1.1');
+    instance.saveDraft();
+    expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ versionCode: 'v1.1.1' }));
   });
 
-  it('resends the current fallback locale when saving settings (backend requires it)', async () => {
-    const { fixture, service } = await createFixture([]);
+  it('schedules with enforcementDate = effectiveFrom when approval is required', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
     const instance = fixture.componentInstance as unknown as {
-      settingsMinDays: { set: (value: string) => void };
-      saveSettings: () => void;
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromInput: { set: (value: string) => void };
+      requiresApproval: { set: (value: boolean) => void };
+      confirmSchedule: () => void;
     };
-    instance.settingsMinDays.set('10');
-    instance.saveSettings();
+    instance.startSchedule(DRAFT);
+    const input = inputDaysFromNow(5);
+    instance.effectiveFromInput.set(input);
+    instance.requiresApproval.set(true);
+    instance.confirmSchedule();
 
-    expect(service.updateSettings).toHaveBeenCalledWith({
-      minDaysBetweenVersions: 10,
+    const effectiveFrom = new Date(input).toISOString();
+    expect(service.schedule).toHaveBeenCalledWith('d1', {
+      effectiveFrom,
+      enforcementDate: effectiveFrom,
+    });
+  });
+
+  it('schedules with no enforcement date (auto-approved) when approval is not required', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as {
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromInput: { set: (value: string) => void };
+      confirmSchedule: () => void;
+    };
+    instance.startSchedule(DRAFT);
+    const input = inputDaysFromNow(5);
+    instance.effectiveFromInput.set(input);
+    instance.confirmSchedule();
+
+    expect(service.schedule).toHaveBeenCalledWith('d1', {
+      effectiveFrom: new Date(input).toISOString(),
+      enforcementDate: null,
+    });
+  });
+
+  it('blocks scheduling a draft whose code is not higher than the active version', async () => {
+    // A draft can go stale even though its own code was valid when created: a different
+    // draft (v1.0.3) was scheduled and activated in the meantime, moving the active
+    // version past this one (v1.0.2) - scheduling it now would be a regression.
+    const activeHigh: AdminTermsVersion = { ...ACTIVE, id: 'a2', versionCode: 'v1.0.3' };
+    const staleDraft: AdminTermsVersion = { ...DRAFT, id: 'd2', versionCode: 'v1.0.2' };
+    const { fixture, service } = await createFixture([activeHigh, staleDraft]);
+
+    const row = Array.from(elementOf(fixture).querySelectorAll('.version-row')).find(r =>
+      r.textContent?.includes('v1.0.2'),
+    );
+    const scheduleButton = Array.from(row?.querySelectorAll('button') ?? []).find(
+      b => b.textContent?.trim() === 'admin.legalTerms.schedule',
+    );
+    expect(scheduleButton?.disabled).toBe(true);
+    expect(textOf(fixture)).toContain('admin.legalTerms.regressiveHint');
+
+    // Defensive guard inside confirmSchedule() too, for a draft that went stale between
+    // opening the modal (startSchedule) and confirming it.
+    const instance = fixture.componentInstance as unknown as {
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromInput: { set: (value: string) => void };
+      confirmSchedule: () => void;
+    };
+    instance.startSchedule(staleDraft);
+    instance.effectiveFromInput.set(inputDaysFromNow(5));
+    instance.confirmSchedule();
+    fixture.detectChanges();
+
+    expect(service.schedule).not.toHaveBeenCalled();
+    expect(textOf(fixture)).toContain('admin.legalTerms.errors.versionRegressiveSchedule');
+  });
+
+  it('bounds effectiveFrom to tomorrow-30 days when there is no ACTIVE version yet', async () => {
+    const { fixture } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as {
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromMinInput: () => string;
+      effectiveFromMaxInput: () => string;
+    };
+    instance.startSchedule(DRAFT);
+
+    expect(instance.effectiveFromMinInput()).toBe(inputDaysFromNow(1));
+    expect(instance.effectiveFromMaxInput()).toBe(inputDaysFromNow(30));
+  });
+
+  it('pushes the effectiveFrom minimum past tomorrow when the cooldown has not elapsed', async () => {
+    const recentlyActivated: AdminTermsVersion = {
+      ...ACTIVE,
+      effectiveFrom: new Date().toISOString(),
+    };
+    const { fixture } = await createFixture([recentlyActivated], {
+      minDaysBetweenVersions: 15,
       fallbackLocale: 'es',
     });
+    const instance = fixture.componentInstance as unknown as {
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromMinInput: () => string;
+    };
+    instance.startSchedule(DRAFT);
+
+    // 15-day cooldown from today beats the "tomorrow" floor.
+    expect(instance.effectiveFromMinInput()).toBe(inputDaysFromNow(15));
+  });
+
+  it('rejects an effectiveFrom outside the allowed window (e.g. today)', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as {
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromInput: { set: (value: string) => void };
+      confirmSchedule: () => void;
+    };
+    instance.startSchedule(DRAFT);
+    instance.effectiveFromInput.set(inputDaysFromNow(0)); // today: before the tomorrow floor
+    instance.confirmSchedule();
+    fixture.detectChanges();
+
+    expect(service.schedule).not.toHaveBeenCalled();
+    expect(textOf(fixture)).toContain('admin.legalTerms.errors.effectiveFromOutOfRange');
+  });
+
+  it('has no "minimum days between publications" settings UI on the page', async () => {
+    const { fixture } = await createFixture([]);
+    expect(textOf(fixture)).not.toContain('admin.legalTerms.minDaysBetweenVersions');
   });
 
   it('deletes a draft after confirming', async () => {

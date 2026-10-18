@@ -302,10 +302,79 @@
                 </div>
                 @if (upcomingTerms(); as upcoming) {
                   <generic-callout tone="info" [title]="'profile.terms.upcomingTitle' | t">
-                    {{
-                      'profile.terms.upcoming'
-                        | t: { version: upcoming.versionCode, summary: upcoming.changeSummary }
-                    }}
+                    <p>
+                      {{
+                        'profile.terms.upcoming'
+                          | t: { version: upcoming.versionCode, summary: upcoming.changeSummary }
+                      }}
+                    </p>
+
+                    @if (upcomingAlreadyAccepted()) {
+                      <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
+                      <div class="row">
+                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                          {{
+                            (readingUpcoming()
+                              ? 'profile.terms.upcomingHide'
+                              : 'profile.terms.upcomingRead'
+                            ) | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="upcomingWithdrawing()"
+                          (click)="withdrawUpcomingAcceptance()"
+                        >
+                          {{ 'profile.terms.upcomingWithdraw' | t }}
+                        </generic-button>
+                      </div>
+                    } @else if (upcomingDismissed()) {
+                      <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
+                    } @else {
+                      <div class="row">
+                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                          {{
+                            (readingUpcoming()
+                              ? 'profile.terms.upcomingHide'
+                              : 'profile.terms.upcomingRead'
+                            ) | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="primary"
+                          size="sm"
+                          [disabled]="upcomingAccepting()"
+                          (click)="acceptUpcoming()"
+                        >
+                          {{ 'profile.terms.upcomingAccept' | t }}
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [disabled]="upcomingDismissing()"
+                          (click)="dismissUpcoming()"
+                        >
+                          {{ 'profile.terms.upcomingDismiss' | t }}
+                        </generic-button>
+                      </div>
+                    }
+
+                    @if (readingUpcoming()) {
+                      @if (upcomingDocResource.isLoading()) {
+                        <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
+                      } @else if (upcomingDocResource.error()) {
+                        <generic-callout tone="danger">
+                          {{ 'profile.terms.loadError' | t }}
+                        </generic-callout>
+                      } @else if (upcomingDocResource.value(); as doc) {
+                        <div class="upcoming-text">{{ doc.sections[me.role] }}</div>
+                      }
+                    }
+
+                    @if (upcomingActionError()) {
+                      <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>
+                    }
                   </generic-callout>
                 }
                 <app-terms-acceptance [role]="me.role" [showCheckbox]="false" />

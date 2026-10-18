@@ -43,6 +43,13 @@
   color: var(--tpi-text-secondary);
 }
 
+.regressive-hint {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--tpi-warning);
+  font-size: var(--fs-micro);
+}
+
 .row-actions {
   display: flex;
   gap: var(--space-2);
@@ -59,12 +66,6 @@
 .field {
   display: grid;
   gap: var(--space-1);
-}
-
-.field.inline {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
 }
 
 .locale-row {
@@ -84,8 +85,56 @@
   font-size: var(--fs-micro);
 }
 
+.field-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+/*
+ * The fixed "v" prefix is rendered as a ::before on the kit's own input box
+ * (.control-slot), not as a sibling element flexed alongside the whole
+ * labelled field - that broke at larger zoom levels, because centering
+ * against the *whole* generic-input (label + input + wrapping hint, whose
+ * height varies with zoom/width) drifts away from the input's own box as
+ * soon as the hint wraps to a different number of lines. Anchoring directly
+ * to .control-slot ties "v" to the actual input, at any zoom or line count.
+ */
+.version-code-field ::ng-deep .control-slot {
+  position: relative;
+}
+
+.version-code-field ::ng-deep .control-slot::before {
+  content: 'v';
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  pointer-events: none;
+}
+
+.version-code-field ::ng-deep .tpi-control {
+  padding-left: 1.75rem;
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.reading-summary {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  color: var(--tpi-text-secondary);
+}
+
+.reading-text {
+  max-height: 60vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
 }

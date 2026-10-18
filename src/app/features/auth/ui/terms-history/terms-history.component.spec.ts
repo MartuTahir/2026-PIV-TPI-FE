@@ -4,15 +4,15 @@ import { describe, expect, it } from 'vitest';
 
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { PaginatedResponse } from '../../../../core/models/api-response.model';
 import {
+  TermsHistoryPageResponse,
   TermsOfServiceDocument,
   TermsVersionHistoryEntry,
 } from '../../../../core/models/auth.model';
 import { TermsService } from '../../data-access/terms.service';
 import { TermsHistoryComponent } from './terms-history.component';
 
-type HistoryPage = PaginatedResponse<TermsVersionHistoryEntry>;
+type HistoryPage = TermsHistoryPageResponse;
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -33,12 +33,7 @@ function fakeResource<T>(state: {
 }
 
 function historyPage(entries: TermsVersionHistoryEntry[]): HistoryPage {
-  return {
-    data: entries,
-    pagination: { page: 0, pageSize: 10, totalItems: entries.length, totalPages: 1 },
-    success: true,
-    timestamp: '2026-01-01T00:00:00Z',
-  };
+  return { content: entries, page: 0, size: 10, totalElements: entries.length, totalPages: 1 };
 }
 
 const ENTRY: TermsVersionHistoryEntry = {

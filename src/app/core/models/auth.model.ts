@@ -151,6 +151,21 @@ export interface TermsVersionHistoryEntry {
   changeSummary: string;
 }
 
+/**
+ * `GET /legal/terms/history` response page. Like every other `*PageResponse` in this backend
+ * (`WhitelistPageResponse`, `UserDirectoryPageResponse`, ...), it is `content`/`totalElements`,
+ * NOT the unrelated `data`/`pagination.totalItems` envelope `ApiResponse`/`PaginatedResponse`
+ * describe - those don't apply here, and using them silently broke this screen (`.data` was
+ * `undefined`, so the list rendered as if the history were always empty).
+ */
+export interface TermsHistoryPageResponse {
+  content: TermsVersionHistoryEntry[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 export type TermsAcceptanceEventType = 'ACCEPTED' | 'REVOKED';
 
 /** One row of `GET /me/terms/history` — the caller's own acceptance log (DEC-T13/T14). */
@@ -160,8 +175,22 @@ export interface TermsHistoryEvent {
   occurredAt: string;
 }
 
+/** `GET /me/terms/history` response page - same `content`/`totalElements` shape as above. */
+export interface MyTermsHistoryPageResponse {
+  content: TermsHistoryEvent[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
 export interface AcceptTermsRequest {
   termsVersion: string;
+}
+
+/** Body of `POST /me/terms/dismiss-notice` - omit/undefined means the current ACTIVE version. */
+export interface DismissTermsNoticeRequest {
+  versionCode?: string;
 }
 
 export interface MeResponse {
@@ -201,6 +230,8 @@ export interface MeResponse {
   termsReacceptanceRequired?: boolean;
   /** True when `currentTermsVersion` differs from what this account accepted/dismissed. */
   newerTermsAvailable?: boolean;
+  /** versionCode accepted early while still SCHEDULED, pending its own activation; null/absent otherwise. */
+  preAcceptedTermsVersion?: string | null;
 }
 
 /**

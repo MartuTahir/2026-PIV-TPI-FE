@@ -40,6 +40,13 @@
   justify-content: flex-end;
 }
 
+.upcoming-text {
+  margin-top: var(--space-2);
+  max-height: 40vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
 /* Appearance: modes in a quiet box, as in the mock. */
 .modes {
   display: grid;

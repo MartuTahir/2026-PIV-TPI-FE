@@ -28,15 +28,6 @@
         <generic-button variant="primary" size="sm" (click)="startCreate()">
           {{ 'admin.legalTerms.newDraft' | t }}
         </generic-button>
-        <div class="locale-row">
-          <span class="field-label">{{ 'admin.legalTerms.viewLocale' | t }}</span>
-          <generic-segmented
-            [label]="'admin.legalTerms.locale' | t"
-            [options]="localeSegmentOptions()"
-            [value]="viewLocale()"
-            (valueChange)="setViewLocale($event)"
-          />
-        </div>
       </div>
 
       <h2>{{ 'admin.legalTerms.draftsTitle' | t }}</h2>
@@ -46,8 +37,16 @@
         <ul class="versions">
           @for (draft of drafts(); track draft.id) {
             <li class="version-row">
-              <generic-badge tone="secondary" size="sm">{{ draft.status }}</generic-badge>
-              <span class="summary">{{ viewSummary(draft) }}</span>
+              <generic-badge tone="secondary" size="sm">
+                {{ 'admin.legalTerms.status.' + draft.status | t }}
+              </generic-badge>
+              <span class="version-code">{{ draft.versionCode ?? draft.id }}</span>
+              <span class="summary">
+                {{ viewSummary(draft) }}
+                @if (isRegressiveVersion(draft)) {
+                  <span class="regressive-hint">{{ 'admin.legalTerms.regressiveHint' | t }}</span>
+                }
+              </span>
               <div class="row-actions">
                 <generic-button variant="ghost" size="sm" (click)="startEdit(draft)">
                   {{ 'admin.legalTerms.edit' | t }}
@@ -55,7 +54,7 @@
                 <generic-button
                   variant="secondary"
                   size="sm"
-                  [disabled]="!!scheduledVersion()"
+                  [disabled]="!!scheduledVersion() || isRegressiveVersion(draft)"
                   (click)="startSchedule(draft)"
                 >
                   {{ 'admin.legalTerms.schedule' | t }}
@@ -76,16 +75,21 @@
         <ul class="versions">
           @for (version of published(); track version.id) {
             <li class="version-row">
-              <generic-badge tone="secondary" size="sm">{{ version.status }}</generic-badge>
+              <generic-badge tone="secondary" size="sm">
+                {{ 'admin.legalTerms.status.' + version.status | t }}
+              </generic-badge>
               <span class="version-code">{{ version.versionCode ?? version.id }}</span>
               <span class="summary">{{ viewSummary(version) }}</span>
-              @if (version.status === 'SCHEDULED') {
-                <div class="row-actions">
+              <div class="row-actions">
+                <generic-button variant="ghost" size="sm" (click)="openReading(version)">
+                  {{ 'admin.legalTerms.view' | t }}
+                </generic-button>
+                @if (version.status === 'SCHEDULED') {
                   <generic-button variant="ghost" size="sm" (click)="cancelSchedule(version)">
                     {{ 'admin.legalTerms.cancelSchedule' | t }}
                   </generic-button>
-                </div>
-              }
+                }
+              </div>
             </li>
           }
         </ul>
@@ -104,12 +108,13 @@
         }
 
         @if (!editing()?.id) {
-          <div class="field">
+          <div class="field version-code-field">
             <generic-input
               [label]="'admin.legalTerms.versionCode' | t"
               [hint]="'admin.legalTerms.versionCodeHint' | t"
-              [value]="editing()?.versionCode ?? ''"
-              (valueChange)="setVersionCode($event)"
+              placeholder="1.0.0"
+              [value]="versionCodeSuffix()"
+              (valueChange)="setVersionCodeSuffix($event)"
             />
           </div>
         }
@@ -117,9 +122,9 @@
         <div class="field">
           <div class="locale-row">
             <span class="field-label">{{ 'admin.legalTerms.changeSummary' | t }}</span>
-            <generic-segmented
+            <generic-select
               [label]="'admin.legalTerms.locale' | t"
-              [options]="localeSegmentOptions()"
+              [options]="localeSelectOptions()"
               [value]="summaryLocale()"
               (valueChange)="setSummaryLocale($event)"
             />
@@ -136,9 +141,9 @@
           <div class="field">
             <div class="locale-row">
               <span class="field-label">{{ roleLabel(role) }}</span>
-              <generic-segmented
+              <generic-select
                 [label]="'admin.legalTerms.locale' | t"
-                [options]="localeSegmentOptions()"
+                [options]="localeSelectOptions()"
                 [value]="editingLocale()[role]"
                 (valueChange)="setEditingLocale(role, $event)"
               />
@@ -173,50 +178,27 @@
       </div>
     }
   }
-
-  <h2>{{ 'admin.legalTerms.settingsTitle' | t }}</h2>
-  @if (settingsResource.isLoading()) {
-    <generic-spinner size="sm" [label]="'admin.legalTerms.loading' | t" />
-  } @else {
-    <div class="field inline">
-      <generic-input
-        type="number"
-        [label]="'admin.legalTerms.minDaysBetweenVersions' | t"
-        [value]="settingsMinDays() || (settingsResource.value()?.minDaysBetweenVersions ?? 0) + ''"
-        (valueChange)="settingsMinDays.set($event)"
-      />
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="settingsSaving()"
-        (click)="saveSettings()"
-      >
-        {{ 'admin.legalTerms.saveSettings' | t }}
-      </generic-button>
-    </div>
-    @if (settingsError()) {
-      <generic-callout tone="danger">{{ settingsError() }}</generic-callout>
-    }
-  }
 </section>
 
 @if (schedulingId()) {
   <generic-modal [open]="true" [title]="'admin.legalTerms.scheduleTitle' | t" size="md">
     <div class="field">
       <generic-input
-        type="datetime-local"
+        type="date"
         [label]="'admin.legalTerms.effectiveFrom' | t"
+        [hint]="'admin.legalTerms.effectiveFromHint' | t"
+        [min]="effectiveFromMinInput()"
+        [max]="effectiveFromMaxInput()"
         [value]="effectiveFromInput()"
         (valueChange)="effectiveFromInput.set($event)"
       />
     </div>
     <div class="field">
-      <generic-input
-        type="datetime-local"
-        [label]="'admin.legalTerms.enforcementDate' | t"
-        [hint]="'admin.legalTerms.enforcementDateHint' | t"
-        [value]="enforcementDateInput()"
-        (valueChange)="enforcementDateInput.set($event)"
+      <generic-checkbox
+        [label]="'admin.legalTerms.requiresApproval' | t"
+        [description]="'admin.legalTerms.requiresApprovalHint' | t"
+        [checked]="requiresApproval()"
+        (checkedChange)="requiresApproval.set($event)"
       />
     </div>
     @if (scheduleError()) {
@@ -247,6 +229,39 @@
       </generic-button>
       <generic-button variant="danger" size="sm" [disabled]="deleting()" (click)="confirmDelete()">
         {{ 'admin.legalTerms.delete' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
+@if (readingVersion(); as version) {
+  <generic-modal
+    [open]="true"
+    [title]="version.versionCode ?? version.id"
+    size="lg"
+    (closed)="closeReading()"
+  >
+    <div class="field">
+      <div class="locale-row">
+        <generic-segmented
+          [label]="'admin.legalTerms.role' | t"
+          [options]="roleSegmentOptions()"
+          [value]="readingRole()"
+          (valueChange)="setReadingRole($event)"
+        />
+        <generic-select
+          [label]="'admin.legalTerms.locale' | t"
+          [options]="localeSelectOptions()"
+          [value]="readingLocale()"
+          (valueChange)="setReadingLocale($event)"
+        />
+      </div>
+    </div>
+    <p class="reading-summary">{{ readingSummary() }}</p>
+    <div class="reading-text">{{ readingText() }}</div>
+    <div footer class="actions">
+      <generic-button variant="ghost" size="sm" (click)="closeReading()">
+        {{ 'admin.legalTerms.close' | t }}
       </generic-button>
     </div>
   </generic-modal>

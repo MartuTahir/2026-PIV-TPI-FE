@@ -201,6 +201,23 @@ export class ProfilePageComponent {
   /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
   protected readonly currentTermsResource = this.termsService.currentTermsResource();
   protected readonly upcomingTerms = computed(() => this.currentTermsResource.value()?.upcoming);
+
+  /** Whether the upcoming version's full text is expanded; fetched lazily only then. */
+  protected readonly readingUpcoming = signal(false);
+  protected readonly upcomingDocResource = this.termsService.versionResource(() =>
+    this.readingUpcoming() ? (this.upcomingTerms()?.versionCode ?? null) : null,
+  );
+  /** True once the caller already accepted the upcoming version ahead of its effective date. */
+  protected readonly upcomingAlreadyAccepted = computed(() => {
+    const upcoming = this.upcomingTerms();
+    return !!upcoming && this.me()?.preAcceptedTermsVersion === upcoming.versionCode;
+  });
+  protected readonly upcomingAccepting = signal(false);
+  protected readonly upcomingDismissing = signal(false);
+  protected readonly upcomingDismissed = signal(false);
+  protected readonly upcomingWithdrawing = signal(false);
+  protected readonly upcomingActionError = signal<string | null>(null);
+
   protected readonly revokeConfirmOpen = signal(false);
   protected readonly revoking = signal(false);
   protected readonly revokeError = signal<string | null>(null);
@@ -581,6 +598,75 @@ export class ProfilePageComponent {
   /** Navigates to an in-app route from a button, which renders no link of its own. */
   protected navigate(url: string): void {
     void this.router.navigateByUrl(url);
+  }
+
+  /** Toggles reading the upcoming version's full text for the caller's own role. */
+  protected toggleReadUpcoming(): void {
+    this.readingUpcoming.update(open => !open);
+  }
+
+  /** Accepts the upcoming SCHEDULED version ahead of its effective date, so it never blocks. */
+  protected acceptUpcoming(): void {
+    const upcoming = this.upcomingTerms();
+    if (!upcoming || this.upcomingAccepting()) return;
+    this.upcomingAccepting.set(true);
+    this.upcomingActionError.set(null);
+    this.termsService.acceptTerms(upcoming.versionCode).subscribe({
+      next: () => {
+        this.upcomingAccepting.set(false);
+        this.refreshMe();
+      },
+      error: () => {
+        this.upcomingAccepting.set(false);
+        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingAcceptFailed'));
+      },
+    });
+  }
+
+  /** Marks the upcoming version's notice as seen (DEC-T15, scenario 4a/5a) without accepting it. */
+  protected dismissUpcoming(): void {
+    const upcoming = this.upcomingTerms();
+    if (!upcoming || this.upcomingDismissing()) return;
+    this.upcomingDismissing.set(true);
+    this.upcomingActionError.set(null);
+    this.termsService.dismissTermsNotice(upcoming.versionCode).subscribe({
+      next: () => {
+        this.upcomingDismissing.set(false);
+        this.upcomingDismissed.set(true);
+        this.readingUpcoming.set(false);
+      },
+      error: () => {
+        this.upcomingDismissing.set(false);
+        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingDismissFailed'));
+      },
+    });
+  }
+
+  /** Withdraws an early acceptance of the upcoming version (DEC-T01), without ending the session. */
+  protected withdrawUpcomingAcceptance(): void {
+    if (this.upcomingWithdrawing()) return;
+    this.upcomingWithdrawing.set(true);
+    this.upcomingActionError.set(null);
+    this.termsService.withdrawPreAcceptance().subscribe({
+      next: () => {
+        this.upcomingWithdrawing.set(false);
+        this.refreshMe();
+      },
+      error: () => {
+        this.upcomingWithdrawing.set(false);
+        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingWithdrawFailed'));
+      },
+    });
+  }
+
+  /** Reloads `/me` after accepting ahead of time, so `termsVersion` reflects it right away. */
+  private refreshMe(): void {
+    this.profileService
+      .me()
+      .pipe(catchError(() => of(null)))
+      .subscribe(me => {
+        if (me) this.me.set(me);
+      });
   }
 
   protected requestRevoke(): void {

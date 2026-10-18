@@ -1,20 +1,30 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericEmptyState,
   GenericInput,
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
   GenericSpinner,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { I18nPort, LangCode, SUPPORTED_LANGS, TPipe } from '../../../../../../core/i18n';
+import {
+  I18nParams,
+  I18nPort,
+  LangCode,
+  SUPPORTED_LANGS,
+  TPipe,
+} from '../../../../../../core/i18n';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
@@ -62,27 +72,87 @@ function draftCopyOf(version: AdminTermsVersion): Draft {
   return { ...draftFrom(version), id: null, versionCode: '' };
 }
 
-/** Converts a `datetime-local` input value (admin's local time) to a UTC ISO instant. */
-function localInputToUtcIso(value: string): string | null {
+/**
+ * Converts a `date` input value (`YYYY-MM-DD`, no time of day) to a UTC ISO instant
+ * (that calendar day's UTC midnight - a plain date input never carries a timezone, and
+ * a `date`-only string is itself parsed as UTC midnight, so no local/UTC conversion is
+ * needed here, unlike `datetime-local`). A native date picker closes as soon as a day
+ * is picked, unlike `datetime-local`'s, which stays open for the time-of-day step.
+ */
+function dateInputToUtcIso(value: string): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-/** Converts a UTC ISO instant to the value a `datetime-local` input expects, in local time. */
-function utcIsoToLocalInput(value: string | null): string {
+/** Formats a `Date` as the value a `date` input expects (`YYYY-MM-DD`), using its local calendar day. */
+function formatLocalDateInput(date: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Formats a `Date` as the value a `date` input expects, using its UTC calendar day. */
+function formatUtcDateInput(date: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+/** Converts a UTC ISO instant to the value a `date` input expects, keeping the same calendar day. */
+function utcIsoToDateInput(value: string | null): string {
   if (!value) return '';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return Number.isNaN(date.getTime()) ? '' : formatUtcDateInput(date);
+}
+
+/** `date` value for the admin's local "today", shifted by `days` whole days. */
+function dateInputDaysFromNow(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return formatLocalDateInput(date);
+}
+
+/** `date` value for a UTC ISO instant, shifted by `days` whole days (local calendar arithmetic). */
+function dateInputDaysAfterIso(iso: string, days: number): string {
+  const date = new Date(iso);
+  date.setDate(date.getDate() + days);
+  return formatLocalDateInput(date);
+}
+
+/** A parsed semantic version (`major.minor.patch`). */
+interface SemVer {
+  major: number;
+  minor: number;
+  patch: number;
+}
+
+/**
+ * Parses a version code into `{major, minor, patch}`. Accepts the full `vX.Y.Z` form
+ * (the "v" prefix is optional on input - the UI always supplies it) and, for backward
+ * compatibility with versions created before this format existed, a bare `vN` as `N.0.0`.
+ */
+function parseSemVer(code: string): SemVer | null {
+  const trimmed = code.trim();
+  const full = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(trimmed);
+  if (full) {
+    return { major: Number(full[1]), minor: Number(full[2]), patch: Number(full[3]) };
+  }
+  const legacy = /^v?(\d+)$/i.exec(trimmed);
+  return legacy ? { major: Number(legacy[1]), minor: 0, patch: 0 } : null;
+}
+
+/** Negative when `a` < `b`, positive when `a` > `b`, 0 when equal. */
+function compareSemVer(a: SemVer, b: SemVer): number {
+  return a.major - b.major || a.minor - b.minor || a.patch - b.patch;
+}
+
+function formatSemVer(v: SemVer): string {
+  return `v${v.major}.${v.minor}.${v.patch}`;
 }
 
 /**
  * TyC admin panel (DEC-T07, ADMIN only — `manageTerms`). Create/edit a draft with every
  * role's text in every supported locale, schedule/cancel it (scenario 7c: only one
- * `SCHEDULED` at a time), delete a draft that never left `DRAFT`, and tune the cooldown
- * settings (DEC-T05/T12).
+ * `SCHEDULED` at a time), delete a draft that never left `DRAFT`.
  */
 @Component({
   selector: 'app-legal-terms-page',
@@ -92,10 +162,12 @@ function utcIsoToLocalInput(value: string | null): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericEmptyState,
     GenericInput,
     GenericModal,
     GenericSegmented,
+    GenericSelect,
     GenericSpinner,
     GenericTextarea,
     TPipe,
@@ -139,8 +211,6 @@ export class LegalTermsPageComponent {
     ADMIN: this.fallbackLocale(),
   });
   protected readonly summaryLocale = signal<LangCode>(this.fallbackLocale());
-  /** Locale the published/drafts lists display their summary in — independent of the app's own language. */
-  protected readonly viewLocale = signal<LangCode>(this.fallbackLocale());
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
@@ -159,23 +229,87 @@ export class LegalTermsPageComponent {
 
   protected readonly schedulingId = signal<string | null>(null);
   protected readonly effectiveFromInput = signal('');
-  protected readonly enforcementDateInput = signal('');
+  /**
+   * Whether this version needs an explicit accept before `effectiveFromInput` (blocking,
+   * `enforcementDate = effectiveFrom`) or is auto-accepted for everyone and only surfaces
+   * as a notification (`enforcementDate = null`).
+   */
+  protected readonly requiresApproval = signal(false);
   protected readonly scheduleError = signal<string | null>(null);
+
+  /**
+   * Earliest selectable `effectiveFrom`: tomorrow at the soonest, but never before the
+   * cooldown (`legal_settings.minDaysBetweenVersions`) from the currently ACTIVE version's
+   * own `effectiveFrom` has elapsed - the backend rejects anything earlier than that (DEC-T05)
+   * with a 409, so picking it here keeps the date field itself from offering a doomed date.
+   */
+  protected effectiveFromMinInput(): string {
+    const tomorrow = dateInputDaysFromNow(1);
+    const active = this.activeVersion();
+    if (!active?.effectiveFrom) return tomorrow;
+    const cooldownDays = this.settingsResource.value()?.minDaysBetweenVersions ?? 0;
+    const cooldownFloor = dateInputDaysAfterIso(active.effectiveFrom, cooldownDays);
+    return cooldownFloor > tomorrow ? cooldownFloor : tomorrow;
+  }
+
+  /** Latest selectable `effectiveFrom`: 30 days from now. */
+  protected effectiveFromMaxInput(): string {
+    return dateInputDaysFromNow(30);
+  }
+
+  /** Highest semantic version among every version ever created (`v0.0.0` when none parse). */
+  private readonly maxSemVer = computed<SemVer>(() =>
+    this.versions().reduce<SemVer>(
+      (max, version) => {
+        const parsed = version.versionCode ? parseSemVer(version.versionCode) : null;
+        return parsed && compareSemVer(parsed, max) > 0 ? parsed : max;
+      },
+      { major: 0, minor: 0, patch: 0 },
+    ),
+  );
+
+  /** Suggested next code: the current max with its patch bumped by one. Always editable by hand. */
+  protected readonly suggestedVersionCode = computed(() => {
+    const max = this.maxSemVer();
+    return formatSemVer({ ...max, patch: max.patch + 1 });
+  });
 
   protected readonly deleteCandidate = signal<AdminTermsVersion | null>(null);
   protected readonly deleting = signal(false);
 
-  protected readonly settingsMinDays = signal<string>('');
-  protected readonly settingsSaving = signal(false);
-  protected readonly settingsError = signal<string | null>(null);
+  /** The published version currently open in the "read full text" modal, or none. */
+  protected readonly readingVersion = signal<AdminTermsVersion | null>(null);
+  protected readonly readingRole = signal<Role>('STUDENT');
+  protected readonly readingLocale = signal<LangCode>(this.fallbackLocale());
+
+  /**
+   * `true` when `version`'s code is not strictly greater than the currently ACTIVE one -
+   * scheduling it would move the platform backwards. A draft can go stale this way even
+   * though its own code was valid when created: a *different* draft may have been
+   * scheduled and activated since, moving the active version past it.
+   */
+  protected isRegressiveVersion(version: AdminTermsVersion): boolean {
+    const active = this.activeVersion();
+    if (!active?.versionCode || !version.versionCode) return false;
+    const activeParsed = parseSemVer(active.versionCode);
+    const candidateParsed = parseSemVer(version.versionCode);
+    if (!activeParsed || !candidateParsed) return false;
+    return compareSemVer(candidateParsed, activeParsed) <= 0;
+  }
 
   protected roleLabel(role: Role): string {
     this.i18n.lang();
     return this.i18n.t(`navbar.roles.${role}`);
   }
 
-  protected localeSegmentOptions(): GenericSegmentedOption[] {
+  /** One option per supported locale (DEC-T16: may grow beyond `es`/`en` without a UI change). */
+  protected localeSelectOptions(): GenericSelectOption[] {
     return SUPPORTED_LANGS.map(lang => ({ value: lang, label: lang.toUpperCase() }));
+  }
+
+  /** One tab per role - a fixed, closed set, unlike locales, so a segmented control fits it. */
+  protected roleSegmentOptions(): GenericSegmentedOption[] {
+    return ROLES.map(role => ({ value: role, label: this.roleLabel(role) }));
   }
 
   /** True when a locale other than the fallback is missing this role's text (shows the fallback instead of nothing). */
@@ -207,15 +341,48 @@ export class LegalTermsPageComponent {
     this.summaryLocale.set(lang as LangCode);
   }
 
-  protected setViewLocale(lang: string): void {
-    this.viewLocale.set(lang as LangCode);
+  /** The list row's summary in the navbar's current language, falling back when missing. */
+  protected viewSummary(version: AdminTermsVersion): string {
+    const lang = this.i18n.lang();
+    return version.changeSummary[lang] ?? version.changeSummary[this.fallbackLocale()] ?? '';
   }
 
-  /** The list row's summary in `viewLocale()`, falling back to the fallback locale when missing. */
-  protected viewSummary(version: AdminTermsVersion): string {
+  /** Opens the "read full text" modal for a published version, in the navbar's current language. */
+  protected openReading(version: AdminTermsVersion): void {
+    this.readingRole.set('STUDENT');
+    this.readingLocale.set(this.i18n.lang());
+    this.readingVersion.set(version);
+  }
+
+  protected closeReading(): void {
+    this.readingVersion.set(null);
+  }
+
+  protected setReadingRole(role: string): void {
+    this.readingRole.set(role as Role);
+  }
+
+  protected setReadingLocale(lang: string): void {
+    this.readingLocale.set(lang as LangCode);
+  }
+
+  /** The reading modal's change summary, falling back to the fallback locale when missing. */
+  protected readingSummary(): string {
+    const version = this.readingVersion();
+    if (!version) return '';
     return (
-      version.changeSummary[this.viewLocale()] ?? version.changeSummary[this.fallbackLocale()] ?? ''
+      version.changeSummary[this.readingLocale()] ??
+      version.changeSummary[this.fallbackLocale()] ??
+      ''
     );
+  }
+
+  /** The reading modal's section text for the selected role, falling back when missing. */
+  protected readingText(): string {
+    const version = this.readingVersion();
+    if (!version) return '';
+    const section = version.sections[this.readingRole()];
+    return section[this.readingLocale()] ?? section[this.fallbackLocale()] ?? '';
   }
 
   protected summaryValue(): string {
@@ -229,8 +396,39 @@ export class LegalTermsPageComponent {
     );
   }
 
-  protected setVersionCode(value: string): void {
-    this.editing.update(draft => (draft ? { ...draft, versionCode: value } : draft));
+  /** The editable `X.Y.Z` portion the admin types; the `v` prefix is fixed and shown separately. */
+  protected versionCodeSuffix(): string {
+    const code = this.editing()?.versionCode ?? '';
+    return code.startsWith('v') ? code.slice(1) : code;
+  }
+
+  protected setVersionCodeSuffix(value: string): void {
+    this.editing.update(draft => (draft ? { ...draft, versionCode: `v${value}` } : draft));
+  }
+
+  /**
+   * `null` when `code` is fine to create with; otherwise the i18n key (plus any interpolation
+   * params) of the error to show. Three checks, in order: well-formed `X.Y.Z`, strictly greater
+   * than the current max (DEC: never equal or regressive), and the major number doesn't skip
+   * ahead past the next one still available (DEC: e.g. v1.x.x -> v3.x.x is not allowed, but
+   * v1.x.x -> v2.x.x, or any same-major minor/patch bump, is).
+   */
+  private versionCodeError(code: string): { key: string; params?: I18nParams } | null {
+    const parsed = parseSemVer(code);
+    if (!parsed) {
+      return { key: 'admin.legalTerms.errors.versionCodeInvalidFormat' };
+    }
+    const max = this.maxSemVer();
+    if (compareSemVer(parsed, max) <= 0) {
+      return { key: 'admin.legalTerms.errors.versionCodeRegressive' };
+    }
+    if (parsed.major > max.major + 1) {
+      return {
+        key: 'admin.legalTerms.errors.versionCodeMajorSkip',
+        params: { nextMajor: max.major + 1 },
+      };
+    }
+    return null;
   }
 
   /**
@@ -242,7 +440,8 @@ export class LegalTermsPageComponent {
   protected startCreate(): void {
     this.saveError.set(null);
     const active = this.activeVersion();
-    this.editing.set(active ? draftCopyOf(active) : emptyDraft());
+    const draft = active ? draftCopyOf(active) : emptyDraft();
+    this.editing.set({ ...draft, versionCode: this.suggestedVersionCode() });
   }
 
   protected startEdit(version: AdminTermsVersion): void {
@@ -259,16 +458,19 @@ export class LegalTermsPageComponent {
     if (!draft || this.saving()) return;
     // Only create needs it: edit keeps the version's own code via the {id} in the URL,
     // and the backend rejects it changing after the fact.
-    if (!draft.id && !draft.versionCode.trim()) {
-      this.saveError.set(this.i18n.t('admin.legalTerms.errors.versionCodeRequired'));
-      return;
+    if (!draft.id) {
+      const error = this.versionCodeError(draft.versionCode);
+      if (error) {
+        this.saveError.set(this.i18n.t(error.key, error.params));
+        return;
+      }
     }
     this.saving.set(true);
     this.saveError.set(null);
     const body = { sections: draft.sections, changeSummary: draft.changeSummary };
-    const request = draft.id
+    const request: Observable<unknown> = draft.id
       ? this.adminTerms.update(draft.id, body)
-      : this.adminTerms.create({ ...body, versionCode: draft.versionCode.trim() });
+      : this.adminTerms.create({ ...body, versionCode: draft.versionCode });
     request.subscribe({
       next: () => {
         this.saving.set(false);
@@ -289,19 +491,42 @@ export class LegalTermsPageComponent {
   protected startSchedule(version: AdminTermsVersion): void {
     this.scheduleError.set(null);
     this.schedulingId.set(version.id);
-    this.effectiveFromInput.set(utcIsoToLocalInput(version.effectiveFrom));
-    this.enforcementDateInput.set(utcIsoToLocalInput(version.enforcementDate));
+    this.effectiveFromInput.set(utcIsoToDateInput(version.effectiveFrom));
+    this.requiresApproval.set(version.enforcementDate !== null);
   }
 
   protected cancelScheduleForm(): void {
     this.schedulingId.set(null);
+    this.requiresApproval.set(false);
   }
 
   protected confirmSchedule(): void {
     const id = this.schedulingId();
-    const effectiveFrom = localInputToUtcIso(this.effectiveFromInput());
+    const effectiveFrom = dateInputToUtcIso(this.effectiveFromInput());
     if (!id || !effectiveFrom) return;
-    const enforcementDate = localInputToUtcIso(this.enforcementDateInput());
+
+    // Re-checks isRegressiveVersion() here too: the "Programar" button is disabled for a
+    // stale draft, but the active version could change between opening this modal and
+    // confirming it (another admin schedules/activates something in the meantime).
+    const draft = this.versions().find(version => version.id === id);
+    if (draft && this.isRegressiveVersion(draft)) {
+      this.scheduleError.set(
+        this.i18n.t('admin.legalTerms.errors.versionRegressiveSchedule', {
+          active: this.activeVersion()?.versionCode ?? '',
+        }),
+      );
+      return;
+    }
+
+    // Guards the picker's own min/max in case a typed value bypassed them.
+    const input = this.effectiveFromInput();
+    if (input < this.effectiveFromMinInput() || input > this.effectiveFromMaxInput()) {
+      this.scheduleError.set(this.i18n.t('admin.legalTerms.errors.effectiveFromOutOfRange'));
+      return;
+    }
+
+    // Needs explicit accept by effectiveFrom, or auto-accepted for everyone with just a notice.
+    const enforcementDate = this.requiresApproval() ? effectiveFrom : null;
     this.scheduleError.set(null);
     this.adminTerms.schedule(id, { effectiveFrom, enforcementDate }).subscribe({
       next: () => {
@@ -347,26 +572,5 @@ export class LegalTermsPageComponent {
         this.deleting.set(false);
       },
     });
-  }
-
-  protected saveSettings(): void {
-    const minDays = Number(this.settingsMinDays());
-    if (!Number.isFinite(minDays) || minDays < 0 || this.settingsSaving()) return;
-    this.settingsSaving.set(true);
-    this.settingsError.set(null);
-    // The backend requires fallbackLocale on every PATCH (it is not optional server-side,
-    // even though this screen has no UI to change it yet) - resend the current one unchanged.
-    this.adminTerms
-      .updateSettings({ minDaysBetweenVersions: minDays, fallbackLocale: this.fallbackLocale() })
-      .subscribe({
-        next: () => {
-          this.settingsSaving.set(false);
-          this.settingsResource.reload();
-        },
-        error: () => {
-          this.settingsSaving.set(false);
-          this.settingsError.set(this.i18n.t('admin.legalTerms.errors.settingsFailed'));
-        },
-      });
   }
 }

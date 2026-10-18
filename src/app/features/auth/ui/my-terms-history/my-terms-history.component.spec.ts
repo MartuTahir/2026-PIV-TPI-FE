@@ -4,12 +4,11 @@ import { describe, expect, it } from 'vitest';
 
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { PaginatedResponse } from '../../../../core/models/api-response.model';
-import { TermsHistoryEvent } from '../../../../core/models/auth.model';
+import { MyTermsHistoryPageResponse, TermsHistoryEvent } from '../../../../core/models/auth.model';
 import { TermsService } from '../../data-access/terms.service';
 import { MyTermsHistoryComponent } from './my-terms-history.component';
 
-type EventsPage = PaginatedResponse<TermsHistoryEvent>;
+type EventsPage = MyTermsHistoryPageResponse;
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -30,12 +29,7 @@ function fakeResource<T>(state: {
 }
 
 function eventsPage(events: TermsHistoryEvent[]): EventsPage {
-  return {
-    data: events,
-    pagination: { page: 0, pageSize: 10, totalItems: events.length, totalPages: 1 },
-    success: true,
-    timestamp: '2026-01-01T00:00:00Z',
-  };
+  return { content: events, page: 0, size: 10, totalElements: events.length, totalPages: 1 };
 }
 
 async function createFixture(

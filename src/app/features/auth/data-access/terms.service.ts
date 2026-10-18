@@ -5,12 +5,12 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
 import { I18nPort } from '../../../core/i18n';
-import { PaginatedResponse } from '../../../core/models/api-response.model';
 import {
   AcceptTermsRequest,
-  TermsHistoryEvent,
+  DismissTermsNoticeRequest,
+  MyTermsHistoryPageResponse,
+  TermsHistoryPageResponse,
   TermsOfServiceDocument,
-  TermsVersionHistoryEntry,
 } from '../../../core/models/auth.model';
 
 /** Data access for the versionable terms of service (DEC-T01..T16). */
@@ -46,8 +46,8 @@ export class TermsService {
   historyResource(
     page: () => number,
     pageSize = 10,
-  ): HttpResourceRef<PaginatedResponse<TermsVersionHistoryEntry> | undefined> {
-    return this.http.resource<PaginatedResponse<TermsVersionHistoryEntry>>(() => ({
+  ): HttpResourceRef<TermsHistoryPageResponse | undefined> {
+    return this.http.resource<TermsHistoryPageResponse>(() => ({
       url: API.termsHistory,
       params: { locale: this.i18n.lang(), page: page(), size: pageSize },
     }));
@@ -57,8 +57,8 @@ export class TermsService {
   myHistoryResource(
     page: () => number,
     pageSize = 10,
-  ): HttpResourceRef<PaginatedResponse<TermsHistoryEvent> | undefined> {
-    return this.http.resource<PaginatedResponse<TermsHistoryEvent>>(() => ({
+  ): HttpResourceRef<MyTermsHistoryPageResponse | undefined> {
+    return this.http.resource<MyTermsHistoryPageResponse>(() => ({
       url: API.myTermsHistory,
       params: { page: page(), size: pageSize },
     }));
@@ -68,13 +68,28 @@ export class TermsService {
     return this.http.post<void, AcceptTermsRequest>(API.acceptTerms, { termsVersion });
   }
 
-  /** Marks the current notice as seen without formally accepting it (scenarios 4a/5a). */
-  dismissTermsNotice(): Observable<void> {
-    return this.http.post<void, Record<string, never>>(API.dismissTermsNotice, {});
+  /**
+   * Marks a notice as seen without formally accepting it (scenarios 4a/5a). Defaults to
+   * the current ACTIVE version; pass the upcoming SCHEDULED version's own code to mark
+   * that one seen instead, so its "a new version is coming" notice stops nagging.
+   */
+  dismissTermsNotice(versionCode?: string): Observable<void> {
+    return this.http.post<void, DismissTermsNoticeRequest>(API.dismissTermsNotice, {
+      versionCode,
+    });
   }
 
   /** Voluntary withdrawal: clears the acceptance and ends the session (DEC-T10). */
   revokeTerms(): Observable<void> {
     return this.http.post<void, Record<string, never>>(API.revokeTerms, {});
+  }
+
+  /**
+   * Withdraws an early acceptance of the upcoming SCHEDULED version (DEC-T01).
+   * Unlike {@link revokeTerms}, this never ends the session: the ACTIVE
+   * version's own acceptance was never touched by accepting early.
+   */
+  withdrawPreAcceptance(): Observable<void> {
+    return this.http.post<void, Record<string, never>>(API.withdrawPreAcceptance, {});
   }
 }
