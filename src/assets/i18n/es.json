@@ -1339,7 +1339,8 @@
     "page": "Página",
     "reset": "Limpiar filtros",
     "showing": "Mostrando",
-    "of": "de"
+    "of": "de",
+    "studentAttempts": "Ver intentos por alumno"
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",

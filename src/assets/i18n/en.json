@@ -1339,7 +1339,8 @@
     "page": "Page",
     "reset": "Clear filters",
     "showing": "Showing",
-    "of": "of"
+    "of": "of",
+    "studentAttempts": "View student attempts"
   },
   "submissionTracking": {
     "title": "Submission tracking",
