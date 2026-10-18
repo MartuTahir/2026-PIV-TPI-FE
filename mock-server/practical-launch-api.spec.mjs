@@ -22,6 +22,10 @@ test('launch fixtures require a session and expose preview states without a real
     fetch(`${base}${path}`, { method, headers: { cookie: 'preview=1' } });
   try {
     assert.equal((await fetch(`${base}/attempts/demo-launch`)).status, 401);
+    assert.equal((await fetch(`${base}/attempts/demo-launch/inline`)).status, 401);
+    const inlineProbe = await request('/attempts/demo-launch/inline');
+    assert.equal(inlineProbe.status, 409);
+    assert.equal((await inlineProbe.json()).type.split('/').pop(), 'not-inline-attempt');
     const code = await (
       await request('/assessment/attempts/demo-launch/pairing-codes', 'POST')
     ).json();

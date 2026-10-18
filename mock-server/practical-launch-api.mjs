@@ -66,6 +66,14 @@ export function registerPracticalLaunchMock(app, requireSession) {
       SLOW_START_MS,
     );
   });
+  // The attempt route probes inline support before rendering the desktop launch page.
+  app.get(`${base}/attempts/:id/inline`, (req, res) => {
+    res.status(409).json({
+      type: 'https://tpi.utn.frc/errors/not-inline-attempt',
+      title: 'This attempt uses the desktop app',
+      status: 409,
+    });
+  });
   app.get(`${base}/attempts/:id`, (req, res) => {
     res.json({
       id: req.params.id,
