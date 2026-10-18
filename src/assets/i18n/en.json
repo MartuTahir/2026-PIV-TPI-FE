@@ -2356,6 +2356,7 @@
       "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
       "cancelledNoticeTitle": "Launch cancelled",
       "cancelledNoticeBody": "The launch of version {{ cancelled }} was cancelled. You're staying on the current version ({{ continuing }}).",
+      "cancelledNoticeBodyNoContinuing": "The launch of version {{ cancelled }} was cancelled. Nothing changes in your terms.",
       "cancelledNoticeDismiss": "Got it",
       "cancelledNoticeDismissFailed": "We couldn't record that you saw it. Try again in a few seconds.",
       "upcomingTitle": "Next version",
@@ -4579,6 +4580,7 @@
         "versionCodeMajorSkip": "You can't skip a major version number directly. The next allowed major is v{{ nextMajor }}.0.0 (or raise minor/patch within the current major).",
         "versionRegressiveSchedule": "This version isn't higher than the active one ({{ active }}). It can't be scheduled.",
         "enforcementDateBeforeEffectiveFrom": "The deadline to accept can't be earlier than the active date.",
+        "enforcementDateRequired": "Set the deadline to accept.",
         "enforcementDateOutOfRange": "The deadline to accept is invalid or too far from the active date."
       }
     },

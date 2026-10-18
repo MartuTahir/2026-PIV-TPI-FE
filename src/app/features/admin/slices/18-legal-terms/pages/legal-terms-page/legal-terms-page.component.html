@@ -209,7 +209,7 @@
         [min]="effectiveFromMinInput()"
         [max]="effectiveFromMaxInput()"
         [value]="effectiveFromInput()"
-        (valueChange)="effectiveFromInput.set($event)"
+        (valueChange)="setEffectiveFrom($event)"
       />
     </div>
     <div class="field">
@@ -229,7 +229,7 @@
           [min]="enforcementDateMinInput()"
           [max]="enforcementDateMaxInput()"
           [value]="enforcementDateInput()"
-          (valueChange)="enforcementDateInput.set($event)"
+          (valueChange)="setEnforcementDate($event)"
         />
       </div>
     }
@@ -258,7 +258,12 @@
 }
 
 @if (scheduleConfirmPending()) {
-  <generic-modal [open]="true" [title]="'admin.legalTerms.scheduleConfirmTitle' | t" size="sm">
+  <generic-modal
+    [open]="true"
+    [title]="'admin.legalTerms.scheduleConfirmTitle' | t"
+    size="sm"
+    (closed)="cancelScheduleConfirm()"
+  >
     <p>{{ 'admin.legalTerms.scheduleConfirmText' | t }}</p>
     @if (scheduleError()) {
       <generic-callout tone="danger">{{ scheduleError() }}</generic-callout>

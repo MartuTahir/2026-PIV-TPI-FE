@@ -527,8 +527,22 @@ describe('ProfilePageComponent cancelled launch notice', () => {
     );
   }
 
-  function createFixture(meResponse: MeResponse): void {
-    dismissCancelledTermsNotice = vi.fn(() => of(undefined));
+  function createFixture(
+    meResponse: MeResponse,
+    options: { dismissFails?: boolean; current?: TermsOfServiceDocument } = {},
+  ): void {
+    dismissCancelledTermsNotice = vi.fn(() =>
+      options.dismissFails ? throwError(() => new Error('boom')) : of(undefined),
+    );
+    const termsStub = stubTermsService() as unknown as Record<string, unknown>;
+    if (options.current) {
+      const current = options.current;
+      termsStub['currentTermsResource'] = (): unknown => ({
+        value: (): TermsOfServiceDocument => current,
+        isLoading: (): boolean => false,
+        error: (): unknown => undefined,
+      });
+    }
 
     TestBed.configureTestingModule({
       imports: [ProfilePageComponent],
@@ -557,7 +571,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
         {
           provide: TermsService,
           useValue: {
-            ...stubTermsService(),
+            ...termsStub,
             dismissCancelledTermsNotice: (versionCode: string): Observable<void> =>
               dismissCancelledTermsNotice(versionCode),
           } as unknown as TermsService,
@@ -608,5 +622,69 @@ describe('ProfilePageComponent cancelled launch notice', () => {
 
     expect(dismissCancelledTermsNotice).toHaveBeenCalledWith('v2');
     expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('keeps the notice and shows an error when dismissing fails', () => {
+    createFixture(
+      { ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' },
+      { dismissFails: true },
+    );
+    openSecurityTab();
+
+    findButton('Entendido')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('No pudimos registrar que lo viste');
+    expect(findButton('Entendido')?.disabled).toBe(false);
+  });
+
+  it('omits the "staying on" clause when no current version is reported', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2' });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('v2');
+    expect(host.textContent).not.toContain('Seguís con la versión actual');
+    expect(host.textContent).not.toContain('()');
+  });
+
+  describe('grace period callout', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const graceDoc = (enforcementDate: string): TermsOfServiceDocument => ({
+      versionCode: 'v2',
+      effectiveFrom: '2026-01-01T00:00:00Z',
+      enforcementDate,
+      changeSummary: 'Resumen del cambio.',
+      sections: { STUDENT: '', PROFESSOR: '', GESTOR: '', ADMIN: '' },
+      upcoming: null,
+    });
+
+    it('shows the callout while the deadline is still ahead', () => {
+      createFixture(
+        { ...me, termsVersion: 'v1' },
+        { current: graceDoc(new Date(Date.now() + 7 * DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).toContain('Nuevos términos vigentes');
+    });
+
+    it('hides the callout when the deadline already passed (stale /me or terms resource)', () => {
+      createFixture(
+        { ...me, termsVersion: 'v1' },
+        { current: graceDoc(new Date(Date.now() - DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nuevos términos vigentes');
+    });
+
+    it('hides the callout for an account with no accepted version', () => {
+      createFixture(
+        { ...me },
+        { current: graceDoc(new Date(Date.now() + 7 * DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nuevos términos vigentes');
+    });
   });
 });

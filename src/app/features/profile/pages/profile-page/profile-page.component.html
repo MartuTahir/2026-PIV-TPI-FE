@@ -312,14 +312,17 @@
                 @if (cancelledNotice(); as cancelled) {
                   <generic-callout tone="info" [title]="'profile.terms.cancelledNoticeTitle' | t">
                     <p>
-                      {{
-                        'profile.terms.cancelledNoticeBody'
-                          | t
-                            : {
-                                cancelled: cancelled.cancelledVersion,
-                                continuing: cancelled.continuingVersion ?? '',
-                              }
-                      }}
+                      @if (cancelled.continuingVersion; as continuing) {
+                        {{
+                          'profile.terms.cancelledNoticeBody'
+                            | t: { cancelled: cancelled.cancelledVersion, continuing }
+                        }}
+                      } @else {
+                        {{
+                          'profile.terms.cancelledNoticeBodyNoContinuing'
+                            | t: { cancelled: cancelled.cancelledVersion }
+                        }}
+                      }
                     </p>
                     @if (cancelledNoticeError()) {
                       <generic-callout tone="danger">{{ cancelledNoticeError() }}</generic-callout>

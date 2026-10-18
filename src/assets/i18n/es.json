@@ -2356,6 +2356,7 @@
       "graceAcceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos.",
       "cancelledNoticeTitle": "Lanzamiento cancelado",
       "cancelledNoticeBody": "Se canceló el lanzamiento de la versión {{ cancelled }}. Seguís con la versión actual ({{ continuing }}).",
+      "cancelledNoticeBodyNoContinuing": "Se canceló el lanzamiento de la versión {{ cancelled }}. No hay cambios en tus términos.",
       "cancelledNoticeDismiss": "Entendido",
       "cancelledNoticeDismissFailed": "No pudimos registrar que lo viste. Probá de nuevo en unos segundos.",
       "upcomingTitle": "Próxima versión",
@@ -4579,6 +4580,7 @@
         "versionCodeMajorSkip": "No podés saltear un número mayor de versión directo. El siguiente mayor permitido es v{{ nextMajor }}.0.0 (o subí minor/patch dentro de la versión actual).",
         "versionRegressiveSchedule": "Esta versión no es mayor a la vigente ({{ active }}). No se puede programar.",
         "enforcementDateBeforeEffectiveFrom": "La fecha límite para aceptar no puede ser anterior a la fecha de publicación.",
+        "enforcementDateRequired": "Indicá la fecha límite para aceptar.",
         "enforcementDateOutOfRange": "La fecha límite para aceptar no es válida o está demasiado lejos de la fecha de publicación."
       }
     },

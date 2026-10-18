@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  WritableSignal,
   afterNextRender,
   computed,
   effect,
@@ -210,15 +211,21 @@ export class ProfilePageComponent {
 
   /**
    * The ACTIVE version, only while its grace period is still running: it has an
-   * `enforcementDate` (DEC-T01) and the caller hasn't accepted it yet. Once the gate
-   * guard sees `termsReacceptanceRequired` it redirects away from `/profile` before this
-   * ever renders, so getting here already means the deadline hasn't been crossed.
+   * `enforcementDate` (DEC-T01) and the caller hasn't accepted it yet. The gate guard
+   * normally redirects away from `/profile` once the deadline is crossed, but it doesn't
+   * cover a stale `/me` / current-terms resource (page left open across the deadline, a
+   * failed refresh), so the deadline is compared with the clock here too. An account with
+   * no accepted version at all isn't in a grace period: its first acceptance is gated
+   * elsewhere, so there's nothing to "re-accept early".
    */
   protected readonly currentGracePending = computed(() => {
     const current = this.currentTermsResource.value();
     const me = this.me();
     if (!current || !me || current.enforcementDate == null) return null;
-    return me.termsVersion === current.versionCode ? null : current;
+    if (!me.termsVersion || me.termsVersion === current.versionCode) return null;
+    const deadline = Date.parse(current.enforcementDate);
+    if (Number.isNaN(deadline) || deadline <= Date.now()) return null;
+    return current;
   });
   protected readonly currentGraceAccepting = signal(false);
   protected readonly currentGraceError = signal<string | null>(null);
@@ -667,89 +674,92 @@ export class ProfilePageComponent {
   protected acceptUpcoming(): void {
     const upcoming = this.upcomingTerms();
     if (!upcoming || this.upcomingAccepting()) return;
-    this.upcomingAccepting.set(true);
-    this.upcomingActionError.set(null);
-    this.termsService.acceptTerms(upcoming.versionCode).subscribe({
-      next: () => {
-        this.upcomingAccepting.set(false);
-        this.refreshMe();
-      },
-      error: () => {
-        this.upcomingAccepting.set(false);
-        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingAcceptFailed'));
-      },
-    });
+    this.runTermsAction(
+      this.termsService.acceptTerms(upcoming.versionCode),
+      this.upcomingAccepting,
+      this.upcomingActionError,
+      'profile.terms.upcomingAcceptFailed',
+      () => this.refreshMe(),
+    );
   }
 
   /** Accepts the currently ACTIVE version early, before its grace period's deadline. */
   protected acceptCurrentGrace(): void {
     const current = this.currentGracePending();
     if (!current || this.currentGraceAccepting()) return;
-    this.currentGraceAccepting.set(true);
-    this.currentGraceError.set(null);
-    this.termsService.acceptTerms(current.versionCode).subscribe({
-      next: () => {
-        this.currentGraceAccepting.set(false);
-        this.refreshMe();
-      },
-      error: () => {
-        this.currentGraceAccepting.set(false);
-        this.currentGraceError.set(this.i18n.t('profile.terms.graceAcceptFailed'));
-      },
-    });
+    this.runTermsAction(
+      this.termsService.acceptTerms(current.versionCode),
+      this.currentGraceAccepting,
+      this.currentGraceError,
+      'profile.terms.graceAcceptFailed',
+      () => this.refreshMe(),
+    );
   }
 
   /** Dismisses the cancelled-launch notice (DEC-T24). */
   protected dismissCancelledNotice(): void {
     const notice = this.cancelledNotice();
     if (!notice || this.cancelledNoticeDismissing()) return;
-    this.cancelledNoticeDismissing.set(true);
-    this.cancelledNoticeError.set(null);
-    this.termsService.dismissCancelledTermsNotice(notice.cancelledVersion).subscribe({
-      next: () => {
-        this.cancelledNoticeDismissing.set(false);
-        this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me));
-      },
-      error: () => {
-        this.cancelledNoticeDismissing.set(false);
-        this.cancelledNoticeError.set(this.i18n.t('profile.terms.cancelledNoticeDismissFailed'));
-      },
-    });
+    this.runTermsAction(
+      this.termsService.dismissCancelledTermsNotice(notice.cancelledVersion),
+      this.cancelledNoticeDismissing,
+      this.cancelledNoticeError,
+      'profile.terms.cancelledNoticeDismissFailed',
+      () => this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me)),
+    );
   }
 
   /** Marks the upcoming version's notice as seen (DEC-T15, scenario 4a/5a) without accepting it. */
   protected dismissUpcoming(): void {
     const upcoming = this.upcomingTerms();
     if (!upcoming || this.upcomingDismissing()) return;
-    this.upcomingDismissing.set(true);
-    this.upcomingActionError.set(null);
-    this.termsService.dismissTermsNotice(upcoming.versionCode).subscribe({
-      next: () => {
-        this.upcomingDismissing.set(false);
+    this.runTermsAction(
+      this.termsService.dismissTermsNotice(upcoming.versionCode),
+      this.upcomingDismissing,
+      this.upcomingActionError,
+      'profile.terms.upcomingDismissFailed',
+      () => {
         // Same value the backend just stored, without waiting for another GET /me.
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: upcoming.versionCode } : me));
         this.readingUpcoming.set(false);
       },
-      error: () => {
-        this.upcomingDismissing.set(false);
-        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingDismissFailed'));
-      },
-    });
+    );
   }
 
   /** Withdraws an early acceptance of the upcoming version (DEC-T01), without ending the session. */
   protected withdrawUpcomingAcceptance(): void {
     if (this.upcomingWithdrawing()) return;
-    this.upcomingWithdrawing.set(true);
-    this.upcomingActionError.set(null);
-    this.termsService.withdrawPreAcceptance().subscribe({
+    this.runTermsAction(
+      this.termsService.withdrawPreAcceptance(),
+      this.upcomingWithdrawing,
+      this.upcomingActionError,
+      'profile.terms.upcomingWithdrawFailed',
+      () => this.refreshMe(),
+    );
+  }
+
+  /**
+   * Shared shape of the terms buttons: raise the busy flag, clear the error, run the call and
+   * either hand over to `onSuccess` or show `errorKey`. Callers keep their own early-return
+   * guard (missing target / already busy) before invoking it.
+   */
+  private runTermsAction(
+    source$: Observable<unknown>,
+    busy: WritableSignal<boolean>,
+    error: WritableSignal<string | null>,
+    errorKey: string,
+    onSuccess: () => void,
+  ): void {
+    busy.set(true);
+    error.set(null);
+    source$.subscribe({
       next: () => {
-        this.upcomingWithdrawing.set(false);
-        this.refreshMe();
+        busy.set(false);
+        onSuccess();
       },
       error: () => {
-        this.upcomingWithdrawing.set(false);
-        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingWithdrawFailed'));
+        busy.set(false);
+        error.set(this.i18n.t(errorKey));
       },
     });
   }

@@ -249,14 +249,19 @@ export class LegalTermsPageComponent {
    * (immediate blocking) but the admin can push it later.
    */
   protected readonly enforcementDateInput = signal('');
-  /** True once the form validated and the mass-notification warning is showing. */
-  protected readonly scheduleConfirmPending = signal(false);
   /** The validated request, held while the admin confirms (or cancels) the warning. */
   protected readonly pendingSchedule = signal<{
     id: string;
     effectiveFrom: string;
     enforcementDate: string | null;
   } | null>(null);
+  /** True once the form validated and the mass-notification warning is showing. */
+  protected readonly scheduleConfirmPending = computed(() => this.pendingSchedule() !== null);
+  /**
+   * Whether the admin picked `enforcementDateInput` by hand. While it's still untouched it
+   * follows `effectiveFromInput` (immediate blocking) instead of drifting out of range.
+   */
+  private readonly enforcementDateTouched = signal(false);
   protected readonly scheduling = signal(false);
   protected readonly scheduleError = signal<string | null>(null);
   protected readonly cancelScheduleCandidate = signal<AdminTermsVersion | null>(null);
@@ -303,6 +308,31 @@ export class LegalTermsPageComponent {
     if (checked && !this.enforcementDateInput()) {
       this.enforcementDateInput.set(this.effectiveFromInput());
     }
+  }
+
+  /**
+   * Keeps the deadline coherent when `effectiveFrom` moves after the checkbox was ticked: an
+   * untouched (or now out-of-range) deadline follows the new date, so the admin never gets a
+   * "deadline earlier than the active date" error on a field they never edited, nor a grace
+   * period nobody chose.
+   */
+  protected setEffectiveFrom(value: string): void {
+    this.effectiveFromInput.set(value);
+    if (!this.requiresApproval()) return;
+    const current = this.enforcementDateInput();
+    const outOfRange =
+      !!current &&
+      !!value &&
+      (current < this.enforcementDateMinInput() || current > this.enforcementDateMaxInput());
+    if (!current || !this.enforcementDateTouched() || outOfRange) {
+      this.enforcementDateInput.set(value);
+      this.enforcementDateTouched.set(false);
+    }
+  }
+
+  protected setEnforcementDate(value: string): void {
+    this.enforcementDateInput.set(value);
+    this.enforcementDateTouched.set(true);
   }
 
   /** The configured cooldown (DEC-T05), to spell it out in the date field's hint. */
@@ -609,13 +639,14 @@ export class LegalTermsPageComponent {
     this.enforcementDateInput.set(
       utcIsoToDateInput(version.enforcementDate) || this.effectiveFromInput(),
     );
+    this.enforcementDateTouched.set(false);
   }
 
   protected cancelScheduleForm(): void {
     this.schedulingId.set(null);
     this.requiresApproval.set(false);
     this.enforcementDateInput.set('');
-    this.scheduleConfirmPending.set(false);
+    this.enforcementDateTouched.set(false);
     this.pendingSchedule.set(null);
   }
 
@@ -661,8 +692,14 @@ export class LegalTermsPageComponent {
       // Guards the picker's own min/max too, same as effectiveFromInput above: below the
       // min (< effectiveFrom) gets the specific message, above the max (or unparseable)
       // gets the generic one, same split effectiveFromInput's own check doesn't need
-      // because it only has one message either way.
-      const enforcementInput = this.enforcementDateInput() || input;
+      // because it only has one message either way. An empty field is an error of its own:
+      // falling back to effectiveFrom would silently turn a cleared deadline into immediate
+      // blocking (plus a mass notification).
+      const enforcementInput = this.enforcementDateInput();
+      if (!enforcementInput) {
+        this.scheduleError.set(this.i18n.t('admin.legalTerms.errors.enforcementDateRequired'));
+        return;
+      }
       if (enforcementInput < this.enforcementDateMinInput()) {
         this.scheduleError.set(
           this.i18n.t('admin.legalTerms.errors.enforcementDateBeforeEffectiveFrom'),
@@ -677,11 +714,9 @@ export class LegalTermsPageComponent {
     }
     this.scheduleError.set(null);
     this.pendingSchedule.set({ id, effectiveFrom, enforcementDate });
-    this.scheduleConfirmPending.set(true);
   }
 
   protected cancelScheduleConfirm(): void {
-    this.scheduleConfirmPending.set(false);
     this.pendingSchedule.set(null);
   }
 
@@ -701,7 +736,6 @@ export class LegalTermsPageComponent {
       .subscribe({
         next: () => {
           this.scheduling.set(false);
-          this.scheduleConfirmPending.set(false);
           this.pendingSchedule.set(null);
           this.schedulingId.set(null);
           this.versionsResource.reload();
@@ -709,8 +743,9 @@ export class LegalTermsPageComponent {
         error: (error: unknown) => {
           this.scheduling.set(false);
           // Goes back to the form (not the confirm step) so the error shows next to the
-          // fields it's about, same as every other validation error in this form.
-          this.scheduleConfirmPending.set(false);
+          // fields it's about, same as every other validation error in this form. Dropping
+          // pendingSchedule also keeps a stray confirmScheduleNotify() from resubmitting it.
+          this.pendingSchedule.set(null);
           this.scheduleError.set(
             error instanceof ApiError
               ? error.message
