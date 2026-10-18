@@ -12,6 +12,17 @@ export interface GroupProgressSummary {
   averageXp: number;
   /** Count of students who have completed 0 nodes. */
   studentsWithoutProgress: number;
+  error?: false;
+}
+
+/** Row item for the comparison table (either successful summary or error state). */
+export interface GroupComparisonRow {
+  group: ProgressGroup;
+  totalStudents?: number;
+  averageProgress?: number;
+  averageXp?: number;
+  studentsWithoutProgress?: number;
+  error?: boolean;
 }
 
 /**
