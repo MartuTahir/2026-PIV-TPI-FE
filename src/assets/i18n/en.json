@@ -6426,7 +6426,8 @@
         "active": "The course must be active.",
         "noPending": "No pending enrollment requests.",
         "finalStatus": "Every student has a final academic status.",
-        "quizzes": "Blocking quizzes submitted and no open challenges."
+        "quizzes": "Blocking quizzes submitted and no open challenges.",
+        "evaluations": "No attempts waiting for a grade in the evaluator."
       },
       "alreadyArchived": "The course is already archived.",
       "noPermission": "Only a Manager or a professor with edit permission can archive.",
@@ -6807,10 +6808,13 @@
       "MISSING_FINAL_ACADEMIC_STATUS": "Some students have no final academic status. Set it for everyone before archiving.",
       "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
       "OPEN_CHALLENGE_ATTEMPTS": "There are challenges with open or ungraded attempts in the Challenge Engine.",
+      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving.",
+      "PENDING_LLM_EVALUATIONS_COUNT": "The evaluator still has {{ count }} attempt(s) without a published grade. Wait until they are graded before archiving.",
+      "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "The evaluator still has {{ count }} attempt(s) without a published grade, the oldest since {{ date }}. Wait until they are graded before archiving.",
       "forbidden": "You don't have permission to archive this course.",
       "notFound": "The course doesn't exist or was removed.",
       "conflict": "The course doesn't meet the requirements to be archived yet.",
-      "unavailable": "The Challenge Engine is unavailable, so we can't confirm there are no open challenges. Try again later.",
+      "unavailable": "The Challenge Engine or the evaluator is unavailable, so we can't confirm there are no open challenges or ungraded attempts. Try again later.",
       "generic": "Couldn't archive the course. Try again in a few minutes."
     },
     "settings": {
@@ -9659,6 +9663,7 @@
     }
   },
   "hexWorld": {
+    "pageHeading": "Roadmap unit",
     "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",

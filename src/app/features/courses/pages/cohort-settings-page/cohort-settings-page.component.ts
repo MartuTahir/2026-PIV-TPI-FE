@@ -24,7 +24,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  archiveErrorKey,
+  archiveErrorMessage,
   endsAfter,
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
@@ -834,9 +834,10 @@ export class CohortSettingsPageComponent {
           });
           this.cohortList.reload();
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(false);
-          this.archiveError.set(this.i18n.t(archiveErrorKey(error)));
+          const message = archiveErrorMessage(error);
+          this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });
   }

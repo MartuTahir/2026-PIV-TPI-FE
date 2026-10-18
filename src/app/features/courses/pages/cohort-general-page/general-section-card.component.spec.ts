@@ -127,7 +127,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('app-roadmap-section-nodes')).not.toBeNull();
-    expect(text('app-roadmap-section-nodes h4')).toContain('Nodos');
+    expect(text('app-roadmap-section-nodes .nodes-heading')).toContain('Nodos');
   });
 
   it('opens the challenge dialog of the section from «Añadir contenido», without leaving the page', () => {

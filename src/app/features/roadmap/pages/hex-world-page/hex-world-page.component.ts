@@ -112,12 +112,14 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
   type GenericMenuItem,
   GenericPopover,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 /** How long the controls line stays on screen after entering the unit. */
@@ -139,9 +141,11 @@ const HINT_MS = 8000;
     NpcDialogueComponent,
     HexNpcPromptComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericDropdown,
     GenericPopover,
     GenericSpinner,
+    GenericTitle,
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
