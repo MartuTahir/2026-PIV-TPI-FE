@@ -5313,6 +5313,14 @@
           "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
           "onnx-local": "Runs inside llm-service, no key. Installed by default."
         },
+        "presets": {
+          "groq": "Fast inference. OpenAI compatible.",
+          "openai": "OpenAI GPT and embeddings.",
+          "openrouter": "One access to many models.",
+          "deepseek": "DeepSeek models.",
+          "mistral": "Mistral models.",
+          "custom": "Ollama or another compatible server. You provide the base URL and key."
+        },
         "card": {
           "actions": "Actions",
           "active": "Active",
@@ -5561,7 +5569,6 @@
       },
       "runs": {
         "title": "Calibration runs",
-        "subtitle": "Start an institutional calibration of the evaluator candidate and review the runs with their errors by dimension.",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
         "started": "Calibration started. It is running with the evaluator candidate.",
@@ -5578,20 +5585,31 @@
         "showDetail": "See detail",
         "detailTitle": "Run detail",
         "dimensionsTitle": "Errors by dimension",
-        "emptyDimensions": "No errors by dimension.",
         "noDimensions": "The run has no errors by dimension.",
-        "otherFieldsTitle": "Other fields",
-        "emptyOtherFields": "No other fields.",
         "noState": "No state",
         "columns": {
           "state": "State",
           "mae": "MAE",
-          "date": "Date",
-          "id": "Id",
-          "dimension": "Dimension",
-          "error": "Error",
-          "field": "Field",
-          "value": "Value"
+          "date": "Date"
+        },
+        "lede": "Check whether the evaluator candidate grades like a person would: each run compares it with the reference grades of the institutional golden set.",
+        "help": {
+          "title": "How to read a run",
+          "summary": "A lower MAE is better",
+          "mae": "MAE: average difference between the model's grade and the reference grade. The lower, the better.",
+          "PASSED": "Approved: the model grades within the accepted margin and can be used as evaluator.",
+          "FAILED": "Failed: the model strays too far from the reference grades. Try another model.",
+          "ERROR": "Errored: the run could not finish (the reason is in the detail). It says nothing about the model.",
+          "RUNNING": "Running: the calibration is still executing.",
+          "QUEUED": "Queued: waiting for its turn to run."
+        },
+        "close": "Close",
+        "failureTitle": "Why it did not finish",
+        "facts": {
+          "mae": "MAE",
+          "maxError": "Largest single error",
+          "started": "Started",
+          "finished": "Finished"
         }
       }
     },
@@ -7043,6 +7061,14 @@
       "calibration": {
         "title": "Evaluator calibration",
         "description": "Calibrate the course's AI evaluator with its rubric and Golden Set."
+      },
+      "calibrationHistory": {
+        "title": "Calibration history",
+        "description": "Every calibration run of the course"
+      },
+      "calibrationRun": {
+        "title": "Run detail",
+        "description": "State, results per case and score corrections of a run"
       }
     },
     "archiveErrors": {
@@ -9161,6 +9187,108 @@
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
         "duplicate": "The course already has a Golden Set with that name. Open it and create a new version."
+      },
+      "history": {
+        "link": "View history",
+        "back": "Back to calibration",
+        "title": "Calibration history",
+        "intro": "Every run of the course, newest first.",
+        "refresh": "Refresh",
+        "loadError": "The run history could not be loaded.",
+        "emptyTitle": "No runs yet",
+        "emptyBody": "When you start a calibration, its runs show up here.",
+        "filterLabel": "Filter runs by state",
+        "filterHint": "The filter applies to the page on screen ({{ page }} of {{ pages }}, {{ total }} runs in all).",
+        "noMatchTitle": "No results on this page",
+        "noMatchBody": "No run on this page has that state.",
+        "noMatchOtherPages": "No run on this page has that state. The history has {{ pages }} pages: the others may have such runs.",
+        "caption": "Calibration runs of the course",
+        "open": "View detail",
+        "noun": "runs",
+        "showing": "Showing",
+        "of": "of",
+        "nav": "Pages of the history of",
+        "previous": "Previous page",
+        "next": "Next page",
+        "pageLabel": "Page",
+        "filters": {
+          "ALL": "All",
+          "QUEUED": "Queued",
+          "RUNNING": "Running",
+          "PASSED": "Passed",
+          "FAILED": "Failed"
+        },
+        "columns": {
+          "created": "Started",
+          "state": "State",
+          "mae": "MAE",
+          "maxError": "Largest error",
+          "rubric": "Rubric",
+          "goldenSet": "Golden Set",
+          "detail": "Detail"
+        }
+      },
+      "runDetail": {
+        "open": "View detail",
+        "back": "Back to the history",
+        "title": "Run detail",
+        "intro": "The state of the run and its results case by case. A run cannot be cancelled.",
+        "loadError": "The run could not be loaded",
+        "loadErrorBody": "It may not exist, or you may have no access to this course.",
+        "progress": "Progress",
+        "following": "The page refreshes on its own until the run finishes.",
+        "created": "Started",
+        "finished": "Finished",
+        "steps": {
+          "finished": "Finished"
+        },
+        "review": "Review",
+        "reviewHint": "If a reference score of the Golden Set is wrong, review it: the corrections are published together as a new version.",
+        "reviewAction": "Review score",
+        "corrections": "Golden Set corrections ({{ count }})",
+        "correction": "Case {{ n }} · {{ dimension }}:",
+        "removeCorrection": "Remove",
+        "publishNote": "Publishing creates a new version of the Golden Set with these changes and their reasons. The current version and the previous runs do not change. Calibrate again afterwards.",
+        "publish": "Publish new version",
+        "publishing": "Publishing…",
+        "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
+        "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again.",
+        "publishConflict": "This Golden Set already has a draft or a newer version than the one the run used. Check it in the Golden Set tab before correcting again.",
+        "publishDraftLeft": "Publishing failed and a draft (version {{ version }}) was left that could not be removed. Remove it from the Golden Set tab and try again.",
+        "newerVersion": "This Golden Set already has version {{ version }}, newer than the one this run used. Corrections are made on the latest version: calibrate with it or edit it from the Golden Set tab.",
+        "newerDraft": "This Golden Set already has a draft (version {{ version }}). Publish or remove it from the Golden Set tab before correcting scores from a run.",
+        "leave": {
+          "title": "Leave without publishing the corrections?",
+          "body": "You have {{ count }} corrections not yet published. If you leave, they are lost.",
+          "stay": "Stay",
+          "confirm": "Leave and discard"
+        }
+      },
+      "review": {
+        "title": "Case {{ n }} · {{ dimension }}",
+        "human": "Teacher score",
+        "model": "Model score",
+        "transcript": "Conversation",
+        "noTranscript": "The conversation of this case could not be loaded.",
+        "role": {
+          "STUDENT": "Student",
+          "TUTOR": "Tutor"
+        },
+        "anchors": "Rubric anchors",
+        "level": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "newScore": "New reference score",
+        "newScoreHint": "A whole number from 0 to 100.",
+        "dropsPending": "This is the original score: confirming removes the pending correction.",
+        "drop": "Remove correction",
+        "scoreInvalid": "Enter a whole number from 0 to 100.",
+        "reason": "Reason for the change",
+        "reasonHint": "It is kept with the new version. At least {{ min }} characters.",
+        "cancel": "Cancel",
+        "add": "Add correction"
       }
     },
     "groupEdit": {
@@ -11839,7 +11967,24 @@
     },
     "rankingNoteTitle": "The ranking covers the whole cohort",
     "rankingNote": "This view only filters the progress. The ranking and the XP belong to the whole cohort, whatever the group.",
-    "rankingLink": "See the ranking of the cohort"
+    "rankingLink": "See the ranking of the cohort",
+    "comparison": {
+      "title": "Compare groups",
+      "tableLabel": "Progress comparison across groups",
+      "rowError": "Could not be loaded",
+      "viewDetail": "View detail",
+      "selectGroup": "View details for {{ group }}",
+      "progressLabel": "{{ percent }}% average progress",
+      "xpNote": "XP belongs to the whole cohort. A student enrolled in more than one group contributes to both.",
+      "columns": {
+        "group": "Group",
+        "students": "Students",
+        "averageProgress": "Average progress",
+        "averageXp": "Average XP",
+        "withoutProgress": "No progress",
+        "actions": "Action"
+      }
+    }
   },
   "mentorEditor": {
     "title": "Guide character",

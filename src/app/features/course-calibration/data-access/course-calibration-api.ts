@@ -16,6 +16,7 @@ import {
   GoldenSetDetail,
   GoldenSetVersion,
   GoverningCalibration,
+  HistoryPage,
   Page,
   RubricDimension,
   RubricVersion,
@@ -253,6 +254,14 @@ export class CourseGoldenSetsService {
     );
   }
 
+  /** @returns one version with its full cases, read once (the editors use `detailResource`) */
+  detail(courseId: string, versionId: string): Observable<GoldenSetDetail> {
+    return this.http.get<GoldenSetDetail>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
+      WIRE,
+    );
+  }
+
   /** Published platform versions the course may copy with `copyFromBase`. */
   baseVersionsResource(
     courseId: () => string | undefined,
@@ -367,6 +376,24 @@ export class CourseCalibrationRunsService {
         const id = courseId();
         return id
           ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Every run of the course, newest first, one zero-based page at a time. */
+  historyResource(
+    query: () => { courseId: string; page: number; size: number } | undefined,
+  ): CalibrationResource<HistoryPage> {
+    return safe(
+      this.http.resource<HistoryPage>(() => {
+        const value = query();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibration-history`,
+              params: { page: value.page, size: value.size },
+              context: WIRE.context,
+            }
           : undefined;
       }),
     );

@@ -187,9 +187,35 @@ describe('GoldenSetRunsPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(host(fixture).querySelector('.run-detail')).not.toBeNull();
-    expect(host(fixture).querySelectorAll('.run-detail .detail-table tbody tr').length).toBe(2);
-    expect(host(fixture).textContent).toContain('claridad');
+    expect(host(fixture).querySelector('generic-drawer')).not.toBeNull();
+    expect(host(fixture).querySelector('.dimensions')?.textContent).toContain('claridad');
+    expect(host(fixture).querySelectorAll('.dimensions dt').length).toBe(2);
+  });
+
+  it('reads a FAILED run with an explicit failure as an error, and one without it as a disapproval', () => {
+    const { component } = setup();
+
+    expect(component.verdictOf({ state: 'FAILED', failureDetail: 'Sin cuota' })).toBe('ERROR');
+    expect(component.verdictOf({ state: 'FAILED', mae: 9.1 })).toBe('FAILED');
+    expect(component.verdictOf({ state: 'FAILED' })).toBe('FAILED');
+    expect(component.failureOf({ state: 'FAILED', failure_detail: 'Sin cuota' })).toBe('Sin cuota');
+  });
+
+  it('shows why a run did not finish and closes the drawer', () => {
+    const { fixture, component, getRunMock } = setup();
+    const detailSubject = new Subject<unknown>();
+    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+
+    component.showDetail(RUNS[1]);
+    detailSubject.next({ id: 'run-2', state: 'FAILED', failureDetail: 'Sin cuota' });
+    fixture.detectChanges();
+
+    expect(host(fixture).textContent).toContain('Con error');
+    expect(host(fixture).textContent).toContain('Sin cuota');
+
+    component.closeDetail();
+    fixture.detectChanges();
+    expect(host(fixture).querySelector('generic-drawer')).toBeNull();
   });
 
   it('refuses to open the detail of a run without an id', () => {
