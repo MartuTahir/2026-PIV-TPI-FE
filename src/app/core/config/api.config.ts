@@ -59,6 +59,7 @@ export const API = {
   myTermsHistory: `${API_BASE}/api/users/me/terms/history`,
   acceptTerms: `${API_BASE}/api/users/me/terms/accept`,
   dismissTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-notice`,
+  dismissCancelledTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-cancelled-notice`,
   revokeTerms: `${API_BASE}/api/users/me/terms/revoke`,
   withdrawPreAcceptance: `${API_BASE}/api/users/me/terms/withdraw-pre-acceptance`,
   adminTermsVersions: `${API_BASE}/api/users/admin/legal/terms-versions`,

@@ -7,6 +7,7 @@ import { API } from '../../../core/config/api.config';
 import { I18nPort } from '../../../core/i18n';
 import {
   AcceptTermsRequest,
+  DismissCancelledTermsNoticeRequest,
   DismissTermsNoticeRequest,
   MyTermsHistoryPageResponse,
   TermsHistoryPageResponse,
@@ -101,6 +102,14 @@ export class TermsService {
     return this.http.post<void, DismissTermsNoticeRequest>(API.dismissTermsNotice, {
       versionCode,
     });
+  }
+
+  /** Marks a cancelled launch's notice as seen (DEC-T24), so it stops showing once acknowledged. */
+  dismissCancelledTermsNotice(versionCode: string): Observable<void> {
+    return this.http.post<void, DismissCancelledTermsNoticeRequest>(
+      API.dismissCancelledTermsNotice,
+      { versionCode },
+    );
   }
 
   /** Voluntary withdrawal: clears the acceptance and ends the session (DEC-T10). */

@@ -193,6 +193,11 @@ export interface DismissTermsNoticeRequest {
   versionCode?: string;
 }
 
+/** Body of `POST /me/terms/dismiss-cancelled-notice` (DEC-T24) - required, unlike the above. */
+export interface DismissCancelledTermsNoticeRequest {
+  versionCode: string;
+}
+
 export interface MeResponse {
   id: string;
   firstNames: string;
@@ -234,6 +239,12 @@ export interface MeResponse {
   preAcceptedTermsVersion?: string | null;
   /** Newest versionCode whose non-blocking notice this account dismissed ("Entendido"); null/absent if none. */
   termsLastSeenVersion?: string | null;
+  /**
+   * versionCode of the most recently cancelled SCHEDULED launch this account hasn't
+   * acknowledged yet (DEC-T24), or null/absent if none is pending. `currentTermsVersion`
+   * is what continues in its place.
+   */
+  cancelledTermsVersion?: string | null;
 }
 
 /**
