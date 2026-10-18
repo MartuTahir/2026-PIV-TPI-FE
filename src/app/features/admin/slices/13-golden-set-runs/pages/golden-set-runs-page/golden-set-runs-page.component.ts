@@ -13,7 +13,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
+  GenericDataItem,
+  GenericDataList,
+  GenericDisclosure,
+  GenericDrawer,
   GenericEmptyState,
   GenericSkeleton,
   GenericTable,
@@ -32,8 +35,9 @@ import {
   readRunDate,
   readRunId,
   readRunMae,
+  readRunNumber,
+  readRunText,
   readRunVerdict,
-  readScalarFields,
   toCalibrationRuns,
 } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
@@ -44,24 +48,6 @@ const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
 
 /** Score format: one to two decimals. */
 const SCORE_FORMAT = '1.0-2';
-
-/** Run fields already rendered in the card, hidden from the generic detail list. */
-const RENDERED_RUN_KEYS = [
-  'id',
-  'runId',
-  'run_id',
-  'state',
-  'verdict',
-  'status',
-  'mae',
-  'maeFinal',
-  'mae_final',
-  'errorsByDimension',
-  'errors_by_dimension',
-  'errors',
-  'createdAt',
-  'created_at',
-];
 
 /**
  * Golden set runs page (S13, HU06): the ADMIN starts an institutional (base)
@@ -74,7 +60,9 @@ const RENDERED_RUN_KEYS = [
   imports: [
     GenericButton,
     GenericCallout,
-    GenericCard,
+    GenericDataList,
+    GenericDisclosure,
+    GenericDrawer,
     GenericEmptyState,
     GenericSkeleton,
     GenericTable,
@@ -104,20 +92,7 @@ export class GoldenSetRunsPageComponent {
     { key: 'verdict', header: this.column('state') },
     { key: 'mae', header: this.column('mae') },
     { key: 'date', header: this.column('date') },
-    { key: 'id', header: this.column('id') },
     { key: 'actions', header: '' },
-  ]);
-
-  /** Columns of the per-dimension errors table. */
-  readonly dimensionColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'dimension', header: this.column('dimension') },
-    { key: 'value', header: this.column('error') },
-  ]);
-
-  /** Columns of the other-fields table. */
-  readonly fieldColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'key', header: this.column('field') },
-    { key: 'value', header: this.column('value') },
   ]);
 
   /** Normalized run rows for the table. */
@@ -130,7 +105,6 @@ export class GoldenSetRunsPageComponent {
       verdict: this.verdictOf(run),
       mae: this.maeOf(run),
       date: this.dateOf(run),
-      id: this.idOf(run),
     })),
   );
 
@@ -158,23 +132,35 @@ export class GoldenSetRunsPageComponent {
     return run ? readDimensionErrors(run) : [];
   });
 
-  /** Rows of the per-dimension errors table. */
-  readonly dimensionRows = computed<GenericTableRow[]>(() =>
+  /** Label–value pairs of the per-dimension errors of the selected run. */
+  readonly dimensionItems = computed<GenericDataItem[]>(() =>
     this.selectedDimensionErrors().map(error => ({
-      dimension: error.dimension,
+      label: error.dimension,
       value: this.formatValue(error.value),
     })),
   );
 
-  /** Rows of the other-fields table. */
-  readonly fieldRows = computed<GenericTableRow[]>(() =>
-    this.selectedOtherFields().map(field => ({ key: field.key, value: field.value })),
-  );
-
-  /** Scalar fields of the selected run not already shown in the card. */
-  readonly selectedOtherFields = computed<{ key: string; value: string }[]>(() => {
+  /** Label–value pairs with the key facts of the selected run. */
+  readonly facts = computed<GenericDataItem[]>(() => {
     const run = this.selectedRun();
-    return run ? readScalarFields(run, RENDERED_RUN_KEYS) : [];
+    if (!run) {
+      return [];
+    }
+    const maxError = readRunNumber(run, 'maxIndividualError', 'max_individual_error');
+    const finished = readRunText(run, 'finishedAt', 'finished_at');
+    return [
+      { label: this.fact('mae'), value: this.maeOf(run) },
+      {
+        label: this.fact('maxError'),
+        value: maxError === undefined ? null : formatNumber(maxError, this.locale, SCORE_FORMAT),
+      },
+      { label: this.fact('started'), value: this.dateOf(run) },
+      {
+        label: this.fact('finished'),
+        value: finished ? formatDate(finished, RUN_DATE_FORMAT, this.locale) : null,
+      },
+      { label: this.fact('id'), value: this.idOf(run) },
+    ];
   });
 
   /**
@@ -253,14 +239,48 @@ export class GoldenSetRunsPageComponent {
       });
   }
 
+  /** Closes the detail drawer; a response still in flight is dropped. */
+  closeDetail(): void {
+    this.detailRequestId++;
+    this.selectedRun.set(null);
+  }
+
   /**
-   * Verdict to render for a run, with a stable fallback for the open schema.
+   * Verdict to render for a run, with a stable fallback for the open schema. A
+   * run that FAILED without an error score never got to be judged, so it reads
+   * `ERROR` ("Con error") instead of "Desaprobado", which would blame the model.
    *
    * @param run the run.
    * @returns the verdict, or a translated fallback.
    */
   verdictOf(run: CalibrationRun): string {
-    return readRunVerdict(run) ?? this.i18n.t('admin.calibration.runs.noState');
+    const verdict = readRunVerdict(run);
+    if (verdict === 'FAILED' && (this.failureOf(run) || readRunMae(run) === undefined)) {
+      return 'ERROR';
+    }
+    return verdict ?? this.i18n.t('admin.calibration.runs.noState');
+  }
+
+  /**
+   * Plain-language explanation of what a verdict means for the ADMIN.
+   *
+   * @param run the run.
+   * @returns the explanation, or an empty string when the state has none.
+   */
+  verdictHelp(run: CalibrationRun): string {
+    const key = `admin.calibration.runs.help.${this.verdictOf(run)}`;
+    const text = this.i18n.t(key);
+    return text === key ? '' : text;
+  }
+
+  /**
+   * Why a run did not finish, as llm-service reports it.
+   *
+   * @param run the run.
+   * @returns the failure text, or undefined when the run did not fail.
+   */
+  failureOf(run: CalibrationRun): string | undefined {
+    return readRunText(run, 'failureDetail', 'failure_detail', 'failureCode', 'failure_code');
   }
 
   /**
@@ -305,6 +325,16 @@ export class GoldenSetRunsPageComponent {
     return typeof value === 'number'
       ? formatNumber(value, this.locale, SCORE_FORMAT)
       : String(value);
+  }
+
+  /**
+   * Label of a detail fact in the active language.
+   *
+   * @param key fact key under `admin.calibration.runs.facts`.
+   * @returns the label.
+   */
+  private fact(key: string): string {
+    return this.i18n.t(`admin.calibration.runs.facts.${key}`);
   }
 
   /**

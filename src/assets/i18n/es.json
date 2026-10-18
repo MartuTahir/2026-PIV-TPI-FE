@@ -5382,7 +5382,6 @@
       },
       "runs": {
         "title": "Corridas de calibración",
-        "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
         "operationFailed": "No se pudo completar la operación",
         "successTitle": "Calibración",
         "started": "Calibración iniciada. Se está ejecutando con el candidato a evaluador.",
@@ -5399,20 +5398,32 @@
         "showDetail": "Ver detalle",
         "detailTitle": "Detalle de la corrida",
         "dimensionsTitle": "Errores por dimensión",
-        "emptyDimensions": "Sin errores por dimensión.",
         "noDimensions": "La corrida no tiene errores por dimensión.",
-        "otherFieldsTitle": "Otros campos",
-        "emptyOtherFields": "Sin otros campos.",
         "noState": "Sin estado",
         "columns": {
           "state": "Estado",
           "mae": "MAE",
-          "date": "Fecha",
-          "id": "Id",
-          "dimension": "Dimensión",
-          "error": "Error",
-          "field": "Campo",
-          "value": "Valor"
+          "date": "Fecha"
+        },
+        "lede": "Comprobá si el modelo candidato a evaluador califica parecido a una persona: cada corrida lo compara con las notas de referencia del golden set institucional.",
+        "help": {
+          "title": "¿Cómo leer una corrida?",
+          "summary": "MAE más bajo es mejor",
+          "mae": "MAE: diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
+          "PASSED": "Aprobado: el modelo califica dentro del margen aceptado y puede usarse como evaluador.",
+          "FAILED": "Desaprobado: el modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
+          "ERROR": "Con error: la corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
+          "RUNNING": "En proceso: la calibración todavía se está ejecutando.",
+          "QUEUED": "En cola: espera su turno para ejecutarse."
+        },
+        "close": "Cerrar",
+        "failureTitle": "Por qué no terminó",
+        "facts": {
+          "mae": "MAE",
+          "maxError": "Mayor error individual",
+          "started": "Inicio",
+          "finished": "Fin",
+          "id": "Id"
         }
       }
     },
