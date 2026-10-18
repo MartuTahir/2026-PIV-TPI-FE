@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
-  agreedMessageKey,
   ApiError,
+  errorMessageKey,
   type ErrorTypeSlug,
 } from '../../../core/models/problem-details.model';
 
@@ -192,7 +192,7 @@ export function toAccountingLoadError(error: unknown): AccountingLoadError {
 
 /**
  * Interceptor error type of each failure common to every service: the page shows the message
- * agreed for it (`apiErrors.<slug>`, the one `authInterceptor` uses) instead of its own copy.
+ * agreed for it (`errors.byType.<slug>`, the one `authInterceptor` uses) instead of its own copy.
  * The failures that only Accounting knows (no account, provisioning, inactive, busy) keep theirs.
  */
 const GENERAL_SLUG_BY_KIND: Partial<Record<AccountingLoadErrorKind, ErrorTypeSlug>> = {
@@ -204,7 +204,7 @@ const GENERAL_SLUG_BY_KIND: Partial<Record<AccountingLoadErrorKind, ErrorTypeSlu
 /** i18n key of the interceptor message for a failure common to every service; else `undefined`. */
 export function generalErrorMessageKey(kind: AccountingLoadErrorKind): string | undefined {
   const slug = GENERAL_SLUG_BY_KIND[kind];
-  return slug ? agreedMessageKey(slug) : undefined;
+  return slug ? errorMessageKey(slug) : undefined;
 }
 
 /** One instance the equipment save could not equip, as `PUT .../me/items/equipped` returns it. */

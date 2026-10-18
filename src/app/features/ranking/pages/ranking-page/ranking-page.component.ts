@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -33,6 +34,8 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericProgress,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -50,6 +53,7 @@ import {
 } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
+  RankingGroup,
   RankingRow,
   TiebreakCriterion,
 } from '../../data-access/ranking.models';
@@ -175,6 +179,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericEmptyState,
     GenericPagination,
     GenericProgress,
+    GenericSelect,
     GenericSkeleton,
     GenericTitle,
     OverlayFocusDirective,
@@ -207,9 +212,9 @@ export class RankingPageComponent {
     initialValue: null,
   });
 
-  /** Courses of the user, read only while no course is chosen. */
+  /** Courses of the user, read always so the active course name can be displayed. */
   protected readonly myCourses = inject(HttpGenericService).resource<CourseCohortPageResponse>(
-    () => (this.courseId() ? undefined : MY_COURSES_URL),
+    () => MY_COURSES_URL,
   );
 
   /** Courses to pick from, by the name the course shows everywhere else. */
@@ -219,6 +224,20 @@ export class RankingPageComponent {
       name: cohortDisplayName(course),
     })),
   );
+
+  /** Name of the course currently being viewed; null when not found in myCourses. */
+  protected readonly courseName = computed(() => {
+    const id = this.courseId();
+    if (!id) return null;
+    return this.choices().find(c => c.id === id)?.name ?? null;
+  });
+
+  /** Name of the commission currently selected; null when 'All course' or not found. */
+  protected readonly groupName = computed(() => {
+    const groupId = this.selectedGroup();
+    if (!groupId) return null;
+    return this.groupOptions().find(g => g.id === groupId)?.name ?? null;
+  });
 
   constructor() {
     // With a single course there is nothing to choose: go straight to its ranking.
@@ -285,9 +304,17 @@ export class RankingPageComponent {
   /** One placeholder row per row of a full page. */
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
+  protected readonly selectedGroup = toSignal(
+    this.route.queryParamMap.pipe(
+      map(q => q.get('group') ?? ''),
+      distinctUntilChanged(),
+    ),
+    { initialValue: '' },
+  );
+
   /**
    * The ranking, or why it failed; `undefined` while loading. Refetches (back to loading, first
-   * page) when `:courseId` changes or the user retries.
+   * page) when `:courseId` changes, group changes, or the user retries.
    */
   private readonly result = toSignal(
     combineLatest([
@@ -295,13 +322,17 @@ export class RankingPageComponent {
         map(p => p.get('courseId')),
         distinctUntilChanged(),
       ),
+      this.route.queryParamMap.pipe(
+        map(q => q.get('group')),
+        distinctUntilChanged(),
+      ),
       toObservable(this.reloadCount),
     ]).pipe(
       tap(() => this.page.set(0)),
       // Without a course there is no ranking to read: the course picker shows instead.
-      switchMap(([id]) =>
+      switchMap(([id, group]) =>
         id
-          ? this.data.getRanking(id).pipe(
+          ? this.data.getRanking(id, group).pipe(
               catchError((error: unknown) =>
                 of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
               ),
@@ -322,6 +353,38 @@ export class RankingPageComponent {
     return result && 'failure' in result ? FAILURE_TEXT[result.failure] : null;
   });
   protected readonly loading = computed(() => this.result() === undefined);
+
+  /** Last received available groups, preserved across reloads and failures. */
+  protected readonly groupOptions = linkedSignal<
+    { courseId: string | null; groups: RankingGroup[] | undefined },
+    RankingGroup[]
+  >({
+    source: () => ({ courseId: this.courseId(), groups: this.view()?.availableGroups }),
+    computation: (source, prev) => {
+      if (prev && prev.source.courseId !== source.courseId) {
+        return source.groups ?? [];
+      }
+      return source.groups ?? prev?.value ?? [];
+    },
+  });
+
+  /** Dropdown options: "Whole course" option first, then one option per group. */
+  protected readonly selectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const allLabel = this.i18n.t('ranking.page.group.all');
+    return [
+      { value: '', label: allLabel },
+      ...this.groupOptions().map(g => ({ value: g.id, label: g.name })),
+    ];
+  });
+
+  protected onGroupChange(value: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { group: value || null },
+      queryParamsHandling: 'merge',
+    });
+  }
 
   /**
    * Notice above the table when the backend could not build a full, current view (T-45.7):

@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../../courses/data-access/student-courses.models';
 import { HarborCourseCardComponent } from './harbor-course-card.component';
 
@@ -35,7 +36,7 @@ describe('HarborCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HarborCourseCardComponent],
-      providers: [provideFakeI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HarborCourseCardComponent);
@@ -69,5 +70,16 @@ describe('HarborCourseCardComponent', () => {
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('generic-button')!.click();
     expect(openedSpy).toHaveBeenCalledWith('c-1');
+  });
+
+  it('renders a ranking link with /ranking/:id and accessible label (T-45.9)', () => {
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a[href="/ranking/c-1"]',
+    );
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute('aria-label')).toBe('Ver el ranking de Programación IV');
+    expect(link?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
   });
 });

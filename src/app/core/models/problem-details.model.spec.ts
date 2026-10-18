@@ -6,7 +6,9 @@ import { FakeI18nPort } from '../i18n/i18n-testing';
 import {
   ApiError,
   ERROR_MESSAGES,
+  ErrorTypeSlug,
   ProblemDetails,
+  errorMessageKey,
   problemTypeSlug,
   translatedAgreedMessage,
 } from './problem-details.model';
@@ -39,23 +41,40 @@ describe('ApiError message', () => {
   });
 });
 
+describe('errorMessageKey', () => {
+  it('builds the i18n key that holds the agreed message', () => {
+    expect(errorMessageKey('not-authenticated')).toBe('errors.byType.not-authenticated');
+  });
+});
+
+describe('Spanish error dictionary', () => {
+  const byType = (es as { errors: { byType: Record<string, string> } }).errors.byType;
+
+  it('has exactly the agreed slugs', () => {
+    expect(Object.keys(byType).sort()).toEqual(Object.keys(ERROR_MESSAGES).sort());
+  });
+
+  it('mirrors the agreed message of every slug', () => {
+    for (const [slug, message] of Object.entries(ERROR_MESSAGES)) {
+      expect(byType[slug]).toBe(message);
+    }
+  });
+});
+
 describe('translated agreed messages', () => {
+  const byType: Record<string, string> = en.errors.byType;
   const english = new FakeI18nPort(
     Object.fromEntries(
-      Object.entries(en.apiErrors).map(([slug, text]) => [`apiErrors.${slug}`, text]),
+      Object.entries(byType).map(([slug, text]) => [errorMessageKey(slug as ErrorTypeSlug), text]),
     ),
   );
 
-  it('keeps the Spanish dictionary equal to the Spanish fallback', () => {
-    expect(es.apiErrors).toEqual(ERROR_MESSAGES);
-  });
-
   it('translates every agreed message to English', () => {
-    expect(Object.keys(en.apiErrors).sort()).toEqual(Object.keys(ERROR_MESSAGES).sort());
+    expect(Object.keys(byType).sort()).toEqual(Object.keys(ERROR_MESSAGES).sort());
   });
 
   it('gives the agreed message in the active language', () => {
-    expect(translatedAgreedMessage(english, 'access-denied')).toBe(en.apiErrors['access-denied']);
+    expect(translatedAgreedMessage(english, 'access-denied')).toBe(byType['access-denied']);
   });
 
   it('gives nothing for a type without an agreed message or without the i18n layer', () => {

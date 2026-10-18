@@ -5,10 +5,10 @@ import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
 import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
 import { I18nPort } from '../i18n/i18n.port';
-import { provideFakeI18n } from '../i18n/i18n-testing';
 import en from '../../../assets/i18n/en.json';
 
 describe('authInterceptor', () => {
@@ -42,6 +42,7 @@ describe('authInterceptor', () => {
         { provide: AuthService, useValue: authServiceSpy },
         { provide: Router, useValue: routerSpy },
         { provide: ToastService, useValue: toastSpy },
+        provideFakeI18n(),
       ],
     });
 
@@ -457,7 +458,7 @@ describe('authInterceptor in the language the user picked', () => {
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
         { provide: ToastService, useValue: toastSpy },
-        provideFakeI18n({ 'apiErrors.edit-conflict': en.apiErrors['edit-conflict'] }),
+        provideFakeI18n({ 'errors.byType.edit-conflict': en.errors.byType['edit-conflict'] }),
       ],
     });
     await TestBed.inject(I18nPort).setLang('en');
@@ -484,7 +485,7 @@ describe('authInterceptor in the language the user picked', () => {
       { status: 409, statusText: 'Conflict' },
     );
 
-    expect(toastSpy.error).toHaveBeenCalledWith(en.apiErrors['edit-conflict']);
-    expect((caught as ApiError).message).toBe(en.apiErrors['edit-conflict']);
+    expect(toastSpy.error).toHaveBeenCalledWith(en.errors.byType['edit-conflict']);
+    expect((caught as ApiError).message).toBe(en.errors.byType['edit-conflict']);
   });
 });

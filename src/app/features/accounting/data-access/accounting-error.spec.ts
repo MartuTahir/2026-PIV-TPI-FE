@@ -241,9 +241,9 @@ describe('equipmentSaveErrorKey', () => {
 
 describe('generalErrorMessageKey', () => {
   it('reuses the interceptor message for the failures common to every service', () => {
-    expect(generalErrorMessageKey('session-expired')).toBe('apiErrors.not-authenticated');
-    expect(generalErrorMessageKey('forbidden')).toBe('apiErrors.access-denied');
-    expect(generalErrorMessageKey('unavailable')).toBe('apiErrors.service-unavailable');
+    expect(generalErrorMessageKey('session-expired')).toBe('errors.byType.not-authenticated');
+    expect(generalErrorMessageKey('forbidden')).toBe('errors.byType.access-denied');
+    expect(generalErrorMessageKey('unavailable')).toBe('errors.byType.service-unavailable');
   });
 
   it('leaves the failures only Accounting knows to its own copy', () => {

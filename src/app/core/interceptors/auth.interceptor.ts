@@ -8,18 +8,19 @@ import {
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
+import { I18nPort } from '../i18n';
 import {
   ApiError,
+  ErrorTypeSlug,
   ProblemDetails,
   problemTypeSlug,
   translatedAgreedMessage,
 } from '../models/problem-details.model';
-import { I18nPort } from '../i18n/i18n.port';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from '../auth/auth.service';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
-const INLINE_HANDLED = new Set([
+const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'validation',
   'whitelist-request-expired',
   'invalid-code',
@@ -191,7 +192,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       default:
-        if (!INLINE_HANDLED.has(slug ?? '') && !currentReq.context.get(SKIP_ERROR_TOAST)) {
+        if (!(slug && INLINE_HANDLED.has(slug)) && !currentReq.context.get(SKIP_ERROR_TOAST)) {
           toast.error(apiError.message);
         }
         return throwError(() => apiError);
