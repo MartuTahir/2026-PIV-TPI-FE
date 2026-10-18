@@ -20,7 +20,7 @@ export class SaveFeedbackService {
   private readonly toast = inject(ToastService);
 
   ok(message: string): void {
-    this.show('success', message);
+    this.show('ok', message);
   }
 
   error(message: string): void {
