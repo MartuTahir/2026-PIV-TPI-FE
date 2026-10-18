@@ -100,7 +100,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                 [levelXp]="course().levelXp"
                 [level]="null"
                 [xpLabel]="xpLabel()"
-                caption="XP"
+                [caption]="'accounting.stats.xp' | t"
               />
             </div>
             <p class="res-sub">

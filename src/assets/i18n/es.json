@@ -6457,6 +6457,14 @@
     "importFailed": "No se pudo enviar el padrón."
   },
   "accounting": {
+    "nav": {
+      "label": "Secciones de Economía",
+      "home": "Inicio",
+      "breadcrumb": "Ruta de Economía",
+      "wallet": "Billetera",
+      "market": "Mercado",
+      "inventory": "Inventario"
+    },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
