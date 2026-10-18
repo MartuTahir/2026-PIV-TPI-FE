@@ -71,6 +71,12 @@ h3 {
   text-decoration: none;
 }
 
+/* The four cards of the band are as tall as the tallest one: the link fills its grid cell and the
+   kit's stat fills the link, whether or not a card has a hint under its number. */
+.stat > generic-stat {
+  height: 100%;
+}
+
 .stat:hover {
   filter: brightness(1.08);
 }
