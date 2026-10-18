@@ -107,7 +107,8 @@ export class GoldenSetEditorPageComponent {
     () =>
       `/courses/${this.courseId() ?? ''}/settings/calibration/golden-sets/${this.versionId()}/cases`,
   );
-  readonly state = computed(() => this.detail.value()?.state ?? 'DRAFT');
+  /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
+  readonly state = computed(() => this.detail.value()?.state ?? null);
   readonly cases = computed(() => this.detail.value()?.cases ?? []);
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.facade.canWrite() && this.state() === 'PUBLISHED');

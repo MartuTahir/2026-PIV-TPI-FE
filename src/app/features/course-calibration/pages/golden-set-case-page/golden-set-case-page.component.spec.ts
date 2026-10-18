@@ -240,6 +240,18 @@ describe('GoldenSetCasePageComponent', () => {
     expect(host.textContent).toContain('courses.calibration.caseEditor.readOnlyBody');
   });
 
+  it('a case is not editable until its Golden Set is known to be a draft', () => {
+    render('case-1');
+    resource.value.set(undefined);
+    resource.error.set(new Error('down'));
+    TestBed.tick();
+
+    page.save();
+
+    expect(page.editable()).toBe(false);
+    expect(goldenSets.updateCase).not.toHaveBeenCalled();
+  });
+
   it('an unknown case says so', () => {
     const host = render('case-404');
 

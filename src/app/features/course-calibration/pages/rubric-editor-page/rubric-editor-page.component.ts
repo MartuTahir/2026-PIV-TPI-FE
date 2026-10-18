@@ -151,7 +151,8 @@ export class RubricEditorPageComponent {
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
   );
-  readonly state = computed(() => this.rubric.value()?.state ?? 'DRAFT');
+  /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
+  readonly state = computed(() => this.rubric.value()?.state ?? null);
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.facade.canWrite() && this.state() === 'PUBLISHED');
   /**
@@ -400,7 +401,7 @@ export class RubricEditorPageComponent {
 
   /**
    * The publish check of the backend, done first so the teacher sees where: name, five weights
-   * above 0 adding up to 100, and complete increasing anchors. The first invalid field is
+   * above 0 adding up to 100, and complete increasing anchors with whole-number scores. The first invalid field is
    * revealed and focused.
    *
    * @returns whether the rubric can be published
@@ -424,7 +425,13 @@ export class RubricEditorPageComponent {
           );
         }
         const score = anchor.reference_score;
-        if (score === null || score === undefined || score < 0 || score > 100) {
+        if (
+          score === null ||
+          score === undefined ||
+          !Number.isInteger(score) ||
+          score < 0 ||
+          score > 100
+        ) {
           errors[`${dimension.key}.${level}.reference_score`] = this.i18n.t(
             'courses.calibration.rubricEditor.errors.score',
           );

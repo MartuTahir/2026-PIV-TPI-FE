@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -119,7 +120,10 @@ export class RubricVersionsTabComponent {
 
   /** @param id published version the next draft starts from */
   nextVersion(id: string): void {
-    this.run(this.api.nextVersion(this.courseId(), id));
+    this.run(
+      this.api.nextVersion(this.courseId(), id),
+      'courses.calibration.rubricEditor.errors.nextConflict',
+    );
   }
 
   create(): void {
@@ -137,7 +141,14 @@ export class RubricVersionsTabComponent {
     );
   }
 
-  private run(request: ReturnType<CourseRubricsService['nextVersion']>): void {
+  /**
+   * @param request the write that creates a version
+   * @param conflictKey what a 409 means for it, when it has its own message
+   */
+  private run(
+    request: ReturnType<CourseRubricsService['nextVersion']>,
+    conflictKey?: string,
+  ): void {
     if (this.busy()) {
       return;
     }
@@ -148,9 +159,12 @@ export class RubricVersionsTabComponent {
         this.busy.set(false);
         this.openVersion(created.id);
       },
-      error: () => {
+      error: (failure: unknown) => {
         this.busy.set(false);
-        this.error.set(this.i18n.t('courses.calibration.errors.generic'));
+        const conflict = failure instanceof HttpErrorResponse && failure.status === 409;
+        this.error.set(
+          this.i18n.t(conflict && conflictKey ? conflictKey : 'courses.calibration.errors.generic'),
+        );
       },
     });
   }

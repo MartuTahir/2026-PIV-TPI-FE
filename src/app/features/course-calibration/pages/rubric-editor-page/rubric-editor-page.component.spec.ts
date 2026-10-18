@@ -150,6 +150,32 @@ describe('RubricEditorPageComponent', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('rejects a decimal anchor score before saving, since the backend only takes whole numbers', () => {
+    render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+    page.setAnchor('AUTONOMY', 'medium', 'reference_score', '60.5');
+
+    page.requestPublish();
+
+    expect(page.errorOf('AUTONOMY.medium.reference_score')).toBe(
+      'courses.calibration.rubricEditor.errors.score',
+    );
+    expect(rubrics.save).not.toHaveBeenCalled();
+    expect(rubrics.publish).not.toHaveBeenCalled();
+  });
+
+  it('nothing is editable while the version loads or after it failed to load', () => {
+    render(rubric('PUBLISHED', [20, 20, 20, 20, 20]));
+    rubricResource.value.set(undefined);
+    rubricResource.isLoading.set(true);
+    TestBed.tick();
+    expect(page.editable()).toBe(false);
+
+    rubricResource.isLoading.set(false);
+    rubricResource.error.set(new HttpErrorResponse({ status: 502 }));
+    TestBed.tick();
+    expect(page.editable()).toBe(false);
+  });
+
   it('rejects anchors whose scores do not increase', () => {
     const version = rubric('DRAFT', [20, 20, 20, 20, 20]);
     version.dimensions![0].anchors!.medium = anchor(10);

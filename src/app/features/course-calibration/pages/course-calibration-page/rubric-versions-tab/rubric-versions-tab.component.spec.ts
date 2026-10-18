@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -103,6 +104,17 @@ describe('RubricVersionsTabComponent', () => {
 
     expect(fixture.componentInstance.error()).toBe('courses.calibration.errors.generic');
     expect(fixture.componentInstance.busy()).toBe(false);
+  });
+
+  it('aConflictOnTheNextVersionSaysWhatHappened', () => {
+    render();
+    api['nextVersion'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    fixture.componentInstance.nextVersion('r1');
+
+    expect(fixture.componentInstance.error()).toBe(
+      'courses.calibration.rubricEditor.errors.nextConflict',
+    );
   });
 
   it('aReadOnlyTeacherDoesNotLoadTemplatesNorSeeTheForm', () => {

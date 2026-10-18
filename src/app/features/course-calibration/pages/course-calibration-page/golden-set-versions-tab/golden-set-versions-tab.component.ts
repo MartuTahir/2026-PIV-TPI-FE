@@ -161,7 +161,10 @@ export class GoldenSetVersionsTabComponent {
 
   /** @param id published version the next draft starts from */
   nextVersion(id: string): void {
-    this.create(this.api.nextVersion(this.courseId(), id));
+    this.create(
+      this.api.nextVersion(this.courseId(), id),
+      'courses.calibration.goldenSetEditor.errors.nextConflict',
+    );
   }
 
   createEmpty(): void {
@@ -239,7 +242,14 @@ export class GoldenSetVersionsTabComponent {
       });
   }
 
-  private create(request: Observable<GoldenSetVersion>): void {
+  /**
+   * @param request the write that creates a version
+   * @param conflictKey what a 409 means for it: by default, a name the course already uses
+   */
+  private create(
+    request: Observable<GoldenSetVersion>,
+    conflictKey = 'courses.calibration.goldenSet.duplicate',
+  ): void {
     if (this.busy()) {
       return;
     }
@@ -252,13 +262,8 @@ export class GoldenSetVersionsTabComponent {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        // A course has one Golden Set family per name: copying the same base twice collides.
         this.error.set(
-          this.i18n.t(
-            isConflict(failure)
-              ? 'courses.calibration.goldenSet.duplicate'
-              : 'courses.calibration.errors.generic',
-          ),
+          this.i18n.t(isConflict(failure) ? conflictKey : 'courses.calibration.errors.generic'),
         );
       },
     });

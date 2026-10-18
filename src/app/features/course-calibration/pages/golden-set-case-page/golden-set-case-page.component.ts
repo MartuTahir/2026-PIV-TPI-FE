@@ -105,7 +105,7 @@ export class GoldenSetCasePageComponent {
   );
   readonly notFound = computed(() => !this.isNew() && !!this.detail.value() && !this.loaded());
   readonly editable = computed(
-    () => this.facade.canWrite() && (this.detail.value()?.state ?? 'DRAFT') === 'DRAFT',
+    () => this.facade.canWrite() && this.detail.value()?.state === 'DRAFT',
   );
 
   private nextKey = 0;

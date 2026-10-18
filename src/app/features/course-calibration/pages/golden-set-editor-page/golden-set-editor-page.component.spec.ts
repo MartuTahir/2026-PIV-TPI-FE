@@ -235,6 +235,21 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(page.canAdd()).toBe(false);
   });
 
+  it('nothing is editable while the version loads or after it failed to load', () => {
+    const host = render(detail('PUBLISHED', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    resource.value.set(undefined);
+    resource.isLoading.set(true);
+    fixture.detectChanges();
+    expect(page.editable()).toBe(false);
+    expect(page.canAdd()).toBe(false);
+
+    resource.isLoading.set(false);
+    resource.error.set(new HttpErrorResponse({ status: 502 }));
+    fixture.detectChanges();
+    expect(page.editable()).toBe(false);
+    expect(host.textContent).not.toContain('courses.calibration.goldenSetEditor.addCase');
+  });
+
   it('a published version is read-only and changes by creating the next version', () => {
     const host = render(detail('PUBLISHED', [goldenCase(0), goldenCase(1), goldenCase(2)]));
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
