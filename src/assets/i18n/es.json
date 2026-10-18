@@ -3882,7 +3882,11 @@
         "expiredText": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
         "close": "Cerrar",
-        "showDetail": "Ver detalle en esta pantalla"
+        "showDetail": "Ver detalle en esta pantalla",
+        "closedTitle": "El intento se cerró",
+        "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
+        "rejectedTitle": "Entrega tardía rechazada",
+        "rejectedText": "Entregaste después del plazo y este desafío no acepta entregas tardías, así que no hay nota."
       },
       "loading": "Cargando tu intento...",
       "loadErrorTitle": "No pudimos abrir tu intento",
@@ -3909,6 +3913,11 @@
       },
       "walkway": {
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
+      },
+      "engineWait": {
+        "timeoutTitle": "Todavía no llegó el resultado",
+        "timeoutText": "El tiempo terminó y el sistema todavía está cerrando tu intento. Probá de nuevo en un rato: lo que guardaste antes del plazo no se pierde.",
+        "retry": "Volver a consultar"
       }
     },
     "arcade": {
@@ -10567,6 +10576,22 @@
       "CORRECTION_EXPIRED": {
         "title": "Venció el plazo de corrección",
         "message": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota."
+      },
+      "DEADLINE_PASSED_SUBMIT": {
+        "title": "Se está entregando",
+        "message": "Se terminó el tiempo. El intento se entrega solo con las respuestas que guardaste antes del plazo; en unos segundos vas a ver el resultado."
+      },
+      "DEADLINE_PASSED_CLOSE": {
+        "title": "Se terminó el tiempo",
+        "message": "Este desafío se cierra sin entrega al vencer el tiempo, así que tus respuestas no se van a corregir."
+      },
+      "CLOSED_BY_ENGINE": {
+        "title": "El intento se cerró",
+        "message": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota."
+      },
+      "LATE_REJECTED": {
+        "title": "Entrega tardía rechazada",
+        "message": "Entregaste después del plazo y este desafío no acepta entregas tardías, así que no hay nota."
       }
     },
     "question": "Pregunta",
