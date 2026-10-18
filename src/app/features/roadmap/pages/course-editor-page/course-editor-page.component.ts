@@ -4,7 +4,13 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 
-import { GenericBadge, GenericButtonStyle, GenericSkeleton, GenericTabs } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericSkeleton,
+  GenericTabs,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -34,6 +40,7 @@ const GUIDE_TAB_PARAM = 'guia';
   selector: 'app-course-editor-page',
   standalone: true,
   imports: [
+    GenericTitle,
     RouterLink,
     RouterOutlet,
     RoadmapCourseStatusComponent,

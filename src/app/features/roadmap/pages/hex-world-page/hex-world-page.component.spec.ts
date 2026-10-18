@@ -778,6 +778,64 @@ describe('PlayComponent', () => {
     expect(html.textContent).not.toContain('Ciudad 3D');
   });
 
+  it('has one level 1 heading and the HUD panels below it at level 2 (a11y, T-26.2)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.contentsOpen.set(true);
+    fixture.detectChanges();
+
+    const html = fixture.nativeElement as HTMLElement;
+    const pageHeadings = html.querySelectorAll('[role="heading"][aria-level="1"]');
+    const panelHeadings = [...html.querySelectorAll('.hud-title [role="heading"]')];
+    expect(pageHeadings).toHaveLength(1);
+    expect(pageHeadings[0].textContent?.trim()).not.toBe('');
+    expect(panelHeadings.length).toBeGreaterThan(0);
+    expect(panelHeadings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
+  });
+
   it('toggles the visual effects when clicking the FX button', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),

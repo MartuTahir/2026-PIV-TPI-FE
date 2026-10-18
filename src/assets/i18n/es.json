@@ -9658,6 +9658,7 @@
     }
   },
   "hexWorld": {
+    "pageHeading": "Unidad del roadmap",
     "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",

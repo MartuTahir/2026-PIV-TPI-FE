@@ -9658,6 +9658,7 @@
     }
   },
   "hexWorld": {
+    "pageHeading": "Roadmap unit",
     "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",

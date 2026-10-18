@@ -83,7 +83,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(store.courseCohortId()).toBe(COURSE_SEED_ID);
     expect(page.querySelector('.editor-title')?.textContent).toContain('Programación IV');
     expect(page.querySelector('.editor-title')?.textContent).not.toContain(COURSE_SEED_ID);
-    expect(page.textContent).toContain(`🌍 ${store.sections().length} unidades`);
+    expect(page.textContent).toContain(`${store.sections().length} unidades`);
     expect(page.textContent).toContain('map view');
   });
 

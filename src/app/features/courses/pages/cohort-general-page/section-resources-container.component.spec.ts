@@ -145,7 +145,9 @@ describe('SectionResourcesContainerComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('app-section-resource-list')).toBeNull();
-    expect(host.querySelector('app-roadmap-section-nodes h4')?.textContent).toContain('Nodos');
+    expect(host.querySelector('app-roadmap-section-nodes .nodes-heading')?.textContent).toContain(
+      'Nodos',
+    );
     expect(fixture.componentInstance.resources()).toEqual([
       {
         id: FILE_CONTENT.id,
