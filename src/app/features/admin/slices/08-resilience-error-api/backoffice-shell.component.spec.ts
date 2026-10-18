@@ -203,7 +203,27 @@ describe('BackofficeShellComponent', () => {
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
       const { host } = await renderAt('/admin/reports/teacher', [allowing(['viewTeacherPanel'])]);
 
-      expect(tabButtons(host).map(tabName)).toEqual(['Panel docente']);
+      // A lone section needs no tab to be chosen: the breadcrumb already says where the user is.
+      expect(tabButtons(host)).toEqual([]);
+      expect(trail(host)).toBe('Backoffice / Monitoreo / Panel docente');
+      expect(host.textContent).not.toContain('Alertas');
+    });
+
+    it('draws no tab bar when only one section of the group is left to the user', async () => {
+      // The configuration also holds the terms and conditions, which needs its own capability.
+      const { host } = await renderAt('/admin/parameters', [allowing(['editGlobalConfig'])]);
+
+      expect(tabButtons(host)).toEqual([]);
+      expect(host.querySelector('generic-tabs')).toBeNull();
+      expect(host.querySelector('[role="tabpanel"]')).toBeNull();
+      expect(trail(host)).toBe('Backoffice / Configuración / Parámetros');
+    });
+
+    it('keeps the tab bar for a group with several sections', async () => {
+      const { host } = await renderAt('/admin/users', [allowing('all')]);
+
+      expect(tabButtons(host).length).toBeGreaterThan(1);
+      expect(host.querySelector('[role="tabpanel"]')).not.toBeNull();
     });
 
     it('links the routed screen to the selected tab', async () => {

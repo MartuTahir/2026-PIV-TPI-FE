@@ -65,12 +65,15 @@ const HOME_ROUTE = '/admin';
           (homeClick)="goTo(homeRoute)"
           (itemClick)="goTo($event.id)"
         />
-        <generic-tabs
-          [idPrefix]="tabsIdPrefix"
-          [tabs]="tabs()"
-          [activeId]="activeRoute()"
-          (tabChange)="goTo($event.id)"
-        />
+        <!-- One section left to choose from is no choice: the breadcrumb already says where it is. -->
+        @if (tabs().length > 1) {
+          <generic-tabs
+            [idPrefix]="tabsIdPrefix"
+            [tabs]="tabs()"
+            [activeId]="activeRoute()"
+            (tabChange)="goTo($event.id)"
+          />
+        }
       </header>
     }
     <app-admin-notification-center />
