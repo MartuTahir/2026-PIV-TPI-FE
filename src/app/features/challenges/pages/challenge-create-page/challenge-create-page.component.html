@@ -111,8 +111,10 @@
 
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="0"
+            [step]="1"
             [label]="'challengeForm.fields.retries' | t"
             [hint]="
               settingsContext().retries === 0
@@ -129,8 +131,11 @@
         </div>
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="0"
+            [max]="maximumThreshold()"
+            [step]="1"
             [label]="'challengeForm.fields.threshold' | t: { maximum: maximumThreshold() }"
             [hint]="'challengeForm.fields.thresholdHint' | t"
             [required]="true"
@@ -262,7 +267,12 @@
   </form>
   <footer class="page-actions">
     @if (openingDateUnavailable()) {
-      <p class="create-blocked" role="status">{{ 'challengeForm.saveBlockedOpening' | t }}</p>
+      <p class="create-blocked" role="status">{{ openingDateBlockedKey() | t }}</p>
+      @if (openingResource.error()) {
+        <generic-button type="button" variant="ghost" size="sm" (click)="retryOpeningDate()">
+          {{ 'teacherCatalog.retry' | t }}
+        </generic-button>
+      }
     }
     @if (!isReadOnly() && showCreateBlocked()) {
       <p class="create-blocked" role="status">{{ createBlockedKey() | t }}</p>
