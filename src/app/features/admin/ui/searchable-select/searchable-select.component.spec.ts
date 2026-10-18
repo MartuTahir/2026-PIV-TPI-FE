@@ -86,4 +86,61 @@ describe('SearchableSelectComponent', () => {
 
     expect(fixture.componentInstance.text()).toBe('Bases de Datos');
   });
+
+  describe('hint, error and required', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('noHintNoError_leavesTheInputWithoutValidationAttributes', () => {
+      expect(input().getAttribute('aria-invalid')).toBeNull();
+      expect(input().getAttribute('aria-describedby')).toBeNull();
+      expect(input().getAttribute('aria-required')).toBeNull();
+      expect(host().querySelector('.field-hint, .field-error')).toBeNull();
+    });
+
+    it('hint_isShownAndDescribesTheInput', () => {
+      fixture.componentRef.setInput('hint', 'Dejalo vacío para ver todos.');
+      fixture.detectChanges();
+
+      const hint = host().querySelector('.field-hint');
+      expect(hint?.textContent?.trim()).toBe('Dejalo vacío para ver todos.');
+      expect(input().getAttribute('aria-describedby')).toBe(hint?.id ?? null);
+      expect(input().getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('error_marksTheInputInvalidAndIsAnnouncedAsAnAlert', () => {
+      fixture.componentRef.setInput('error', 'El curso es obligatorio.');
+      fixture.detectChanges();
+
+      const error = host().querySelector('.field-error');
+      expect(error?.textContent?.trim()).toBe('El curso es obligatorio.');
+      expect(error?.getAttribute('role')).toBe('alert');
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+      expect(input().getAttribute('aria-describedby')).toBe(error?.id ?? null);
+    });
+
+    it('error_replacesTheHintInsteadOfStackingBoth', () => {
+      fixture.componentRef.setInput('hint', 'Una ayuda.');
+      fixture.componentRef.setInput('error', 'Un error.');
+      fixture.detectChanges();
+
+      expect(host().querySelector('.field-hint')).toBeNull();
+      expect(host().querySelectorAll('.field-error').length).toBe(1);
+    });
+
+    it('required_isSaidInTextAndToAssistiveTechnology', () => {
+      fixture.componentRef.setInput('required', true);
+      fixture.detectChanges();
+
+      expect(input().getAttribute('aria-required')).toBe('true');
+      expect(host().querySelector('.field-label')?.textContent).toContain('obligatorio');
+    });
+
+    it('requiredLabel_canBeTranslated', () => {
+      fixture.componentRef.setInput('required', true);
+      fixture.componentRef.setInput('requiredLabel', 'required');
+      fixture.detectChanges();
+
+      expect(host().querySelector('.field-label')?.textContent).toContain('required');
+    });
+  });
 });

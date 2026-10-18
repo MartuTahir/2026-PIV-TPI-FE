@@ -37,7 +37,12 @@ function normalize(text: string): string {
   },
   template: `
     <div class="field">
-      <label class="field-label" [for]="id + '-input'">{{ label() }}</label>
+      <label class="field-label" [for]="id + '-input'">
+        {{ label() }}
+        @if (required()) {
+          <span class="field-required">({{ requiredLabel() }})</span>
+        }
+      </label>
       <div
         class="control"
         [class.is-open]="isOpen()"
@@ -58,6 +63,9 @@ function normalize(text: string): string {
           [attr.aria-expanded]="isOpen()"
           [attr.aria-controls]="id + '-list'"
           [attr.aria-activedescendant]="activeOptionId()"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          [attr.aria-required]="required() ? 'true' : null"
+          [attr.aria-describedby]="describedBy()"
           [placeholder]="placeholder()"
           [disabled]="disabled()"
           [value]="text()"
@@ -94,6 +102,12 @@ function normalize(text: string): string {
           }
         </ul>
       }
+
+      @if (error()) {
+        <p class="field-error" role="alert" [id]="id + '-error'">{{ error() }}</p>
+      } @else if (hint()) {
+        <p class="field-hint" [id]="id + '-hint'">{{ hint() }}</p>
+      }
     </div>
   `,
   styles: `
@@ -113,6 +127,24 @@ function normalize(text: string): string {
       font-weight: 600;
       color: var(--tpi-text-secondary, #94a3b8);
       letter-spacing: 0.01em;
+    }
+
+    .field-required {
+      font-weight: 400;
+    }
+
+    .field-hint,
+    .field-error {
+      margin: 0;
+      font-size: var(--fs-small);
+    }
+
+    .field-hint {
+      color: var(--tpi-text-secondary);
+    }
+
+    .field-error {
+      color: var(--tpi-danger);
     }
 
     .control {
@@ -258,6 +290,14 @@ export class SearchableSelectComponent {
   readonly disabled = input(false);
   /** Why the picker is disabled, shown as its tooltip (e.g. there is nothing to pick yet). */
   readonly disabledHint = input('');
+  /** Help under the field; it gives way to the error while there is one. */
+  readonly hint = input('');
+  /** What is wrong with the choice; marks the field invalid and is announced. */
+  readonly error = input('');
+  /** Whether a choice is mandatory, said in text and to assistive technology. */
+  readonly required = input(false);
+  /** The word that says it, so the host can translate it. */
+  readonly requiredLabel = input('obligatorio');
 
   /** Emits the value of the option the user picks. */
   readonly valueChange = output<string>();
@@ -285,6 +325,14 @@ export class SearchableSelectComponent {
   readonly activeOptionId = computed(() =>
     this.isOpen() && this.filtered().length > 0 ? `${this.id}-option-${this.activeIndex()}` : null,
   );
+
+  /** The message that describes the input: the error, or else the hint. */
+  readonly describedBy = computed(() => {
+    if (this.error()) {
+      return `${this.id}-error`;
+    }
+    return this.hint() ? `${this.id}-hint` : null;
+  });
 
   openList(): void {
     if (this.disabled() || this.isOpen()) {

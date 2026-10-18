@@ -4493,6 +4493,16 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "courseCatalog": {
+      "unnamed": "Unnamed course",
+      "allPlatform": "Whole platform",
+      "allCourses": "All courses",
+      "search": "Search course…",
+      "noResults": "No course matches",
+      "none": "No courses",
+      "noneHint": "There are no courses to pick yet.",
+      "required": "required"
+    },
     "legalTerms": {
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",

@@ -4493,6 +4493,16 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "courseCatalog": {
+      "unnamed": "Curso sin nombre",
+      "allPlatform": "Toda la plataforma",
+      "allCourses": "Todos los cursos",
+      "search": "Buscar curso…",
+      "noResults": "Ningún curso coincide",
+      "none": "Sin cursos",
+      "noneHint": "Todavía no hay cursos para elegir.",
+      "required": "obligatorio"
+    },
     "legalTerms": {
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",

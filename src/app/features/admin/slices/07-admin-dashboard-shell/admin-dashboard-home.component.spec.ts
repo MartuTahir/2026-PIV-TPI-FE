@@ -228,15 +228,19 @@ describe('AdminDashboardHomeComponent', () => {
       ]);
     });
 
-    it('keeps the id of a course whose name T02 (Cursos) does not give', async () => {
+    it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
       create('all');
       await settle();
 
-      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
-        'Curso C-1',
-        'Curso C-2',
+      expect(fixture.componentInstance.courseOptions().map(option => option.value)).toEqual([
+        'C-1',
+        'C-2',
       ]);
-      expect(fixture.componentInstance.selectedCourseName()).toBe('C-1');
+      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
+        'Curso Curso sin nombre',
+        'Curso Curso sin nombre',
+      ]);
+      expect(fixture.componentInstance.selectedCourseName()).toBe('Curso sin nombre');
     });
 
     it('reads the panel of another course when the admin picks it', async () => {
@@ -318,7 +322,7 @@ describe('AdminDashboardHomeComponent', () => {
           ?.closest('section')
           ?.querySelectorAll('generic-progress') ?? [],
       ).map(row => (row.textContent ?? '').replace(/\s+/g, ' ').trim());
-      expect(rows).toEqual(['C-270%', 'C-190%']);
+      expect(rows).toEqual(['Curso sin nombre70%', 'Curso sin nombre90%']);
     });
 
     it('shows a stale source with the word that says so', async () => {
