@@ -21,7 +21,7 @@ import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
   styles: [
     `
       .language-switcher {
-        width: 5.5rem;
+        width: 8.5rem;
       }
     `,
   ],
@@ -30,9 +30,14 @@ import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
 export class LanguageSwitcherComponent {
   protected readonly i18n = inject(I18nPort);
 
-  /** One option per available language, labelled with its uppercase code. */
+  /** Each language's full name, in the active language ("ESPAÑOL" / "SPANISH"). */
+  private readonly names = this.i18n.availableLangs.map(lang => ({
+    lang,
+    label: this.i18n.translate(`navbar.languages.${lang}`),
+  }));
+
   readonly options = computed<GenericSelectOption[]>(() =>
-    this.i18n.availableLangs.map(lang => ({ value: lang, label: lang.toUpperCase() })),
+    this.names.map(({ lang, label }) => ({ value: lang, label: label() })),
   );
 
   protected onChange(value: string): void {

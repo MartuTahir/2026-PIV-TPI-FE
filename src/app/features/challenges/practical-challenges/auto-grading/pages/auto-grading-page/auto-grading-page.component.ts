@@ -2,9 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   OnDestroy,
+  computed,
   effect,
   inject,
   input,
+  output,
+  signal,
   untracked,
 } from '@angular/core';
 
@@ -19,6 +22,7 @@ import {
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 
 /**
@@ -47,6 +51,13 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
 
   readonly challengeId = input<string | null>(null);
+  readonly gradingYaml = input<string | null>(null);
+  readonly gradingYamlChange = output<string>();
+
+  readonly patchError = signal(false);
+  readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
+
+  private lastEmittedYaml: string | null = null;
 
   constructor() {
     let previousId: string | null | undefined = undefined;
@@ -58,14 +69,93 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       }
       previousId = currentId;
       untracked(() => {
+        this.patchError.set(false);
         this.store.reset();
+        this.store.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();
       });
+    });
+
+    let previousYaml: string | null | undefined = undefined;
+    effect(() => {
+      const yaml = this.gradingYaml();
+      if (previousYaml === undefined) {
+        previousYaml = yaml;
+        return;
+      }
+      if (yaml !== previousYaml) {
+        previousYaml = yaml;
+        this.patchError.set(false);
+        if (yaml !== this.lastEmittedYaml) {
+          this.lastEmittedYaml = null;
+          untracked(() => {
+            this.store.applyGradingYaml(yaml);
+          });
+        }
+      }
     });
   }
 
   ngOnDestroy(): void {
+    this.patchError.set(false);
     this.store.reset();
+  }
+
+  onProfileChange(profileId: string): void {
+    const previous = this.store.selectedProfileId();
+    this.store.selectProfile(profileId);
+    this.emitPatch(() => {
+      if (previous) {
+        this.store.selectProfile(previous);
+      }
+    });
+  }
+
+  onTimeoutChange(timeoutSec: number): void {
+    const previous = this.store.timeoutSec();
+    this.store.setTimeoutSec(timeoutSec);
+    this.emitPatch(() => {
+      if (previous !== null) {
+        this.store.setTimeoutSec(previous);
+      }
+    });
+  }
+
+  onMemoryChange(memoryMb: number): void {
+    const previous = this.store.memoryMb();
+    this.store.setMemoryMb(memoryMb);
+    this.emitPatch(() => {
+      if (previous !== null) {
+        this.store.setMemoryMb(previous);
+      }
+    });
+  }
+
+  private emitPatch(revert: () => void): void {
+    const profile = this.store.selectedProfileId();
+    const timeoutSec = this.store.timeoutSec();
+    const memoryMb = this.store.memoryMb();
+    if (!profile || timeoutSec === null || memoryMb === null) {
+      return;
+    }
+    const currentYaml = this.gradingYaml();
+    try {
+      const patched = patchGradingExecution(currentYaml, {
+        profile,
+        timeoutSec,
+        memoryMb,
+      });
+      this.lastEmittedYaml = patched;
+      this.patchError.set(false);
+      this.gradingYamlChange.emit(patched);
+    } catch (error) {
+      if (error instanceof GradingYamlParseError) {
+        revert();
+        this.patchError.set(true);
+        return;
+      }
+      throw error;
+    }
   }
 
   /**

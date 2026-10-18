@@ -81,6 +81,15 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     title: 'theoretical.attempt.result.expiredTitle',
     text: 'theoretical.attempt.result.expiredText',
   },
+  // HU102: the review asks for a delivery, so it does not come up today; it says the same if it does.
+  CLOSED_BY_ENGINE: {
+    title: 'theoretical.attempt.result.closedTitle',
+    text: 'theoretical.attempt.result.closedText',
+  },
+  LATE_REJECTED: {
+    title: 'theoretical.attempt.result.rejectedTitle',
+    text: 'theoretical.attempt.result.rejectedText',
+  },
 };
 
 /**

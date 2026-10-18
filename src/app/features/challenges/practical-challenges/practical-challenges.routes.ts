@@ -3,16 +3,17 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
 import { I18nPort } from '../../../core/i18n';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 
-import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-launch-page.component';
+import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
 
 /**
  * Routes for the practical challenges (G05) slice, mounted by the challenges
  * hub under `/challenges/practical`.
  *
- * An attempt opens the launch page: coding happens in the desktop assessment
- * app, and the page pairs it with the attempt (G05-HU-57). The attempt id is a
+ * An attempt opens the practical attempt page. An inline attempt (bug hunting
+ * or code completion) is solved there, in the browser; any other attempt is
+ * coded in the desktop assessment app, and the launch page the entry renders
+ * pairs it with the attempt (G05-HU-57). The attempt id is a
  * path parameter; the challenge and student ids that the roadmap still sends
  * as query parameters are not needed and are ignored. The Monaco web workspace
  * (`AttemptWorkspacePageComponent`) is deprecated and no longer routed. The
@@ -21,7 +22,7 @@ import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-
  * so the authoring pages never add weight to opening an attempt.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
-  { path: 'attempts/:attemptId', component: AttemptLaunchPageComponent },
+  { path: 'attempts/:attemptId', component: PracticalAttemptPageComponent },
   {
     path: 'attempts/:intentoId/evidence',
     canMatch: [permissionGuard('viewAttemptEvidence')],
@@ -57,15 +58,6 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/challenge-content-page/challenge-content-page.component').then(
         m => m.ChallengeContentPageComponent,
-      ),
-  },
-  {
-    path: 'auto-grading/:challengeId',
-    canMatch: [permissionGuard('authorChallenges'), permissionGuard('configureAutoGrading')],
-    canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
-      import('./auto-grading/pages/auto-grading-page/auto-grading-page.component').then(
-        m => m.AutoGradingPageComponent,
       ),
   },
 ];

@@ -122,6 +122,8 @@ import {
             [initialValue]="offer()"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
+            [cohortEndDate]="cohortEndDate()"
+            [cohortName]="courseName()"
             (formSubmit)="onSubmit($event)"
             (cancelled)="goBack()"
           />
@@ -156,6 +158,7 @@ export class EditOfferPageComponent {
   readonly canMutate = this.context.canMutate(() => this.courseId());
 
   readonly courseName = this.context.courseName(() => this.courseId());
+  readonly cohortEndDate = this.context.courseEndDate(() => this.courseId());
 
   /** The cohort lookup failed: without it nobody knows what may be changed here. */
   readonly contextFailed = this.context.courseFailed(() => this.courseId());

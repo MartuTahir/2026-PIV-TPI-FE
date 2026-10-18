@@ -6,7 +6,6 @@ import { map } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericButton,
   GenericButtonStyle,
   GenericSkeleton,
   GenericTabs,
@@ -42,13 +41,12 @@ const GUIDE_TAB_PARAM = 'guia';
   standalone: true,
   imports: [
     GenericTitle,
-    GenericButtonStyle,
     RouterLink,
     RouterOutlet,
     RoadmapCourseStatusComponent,
     MentorEditorComponent,
     GenericBadge,
-    GenericButton,
+    GenericButtonStyle,
     GenericSkeleton,
     GenericTabs,
     TPipe,

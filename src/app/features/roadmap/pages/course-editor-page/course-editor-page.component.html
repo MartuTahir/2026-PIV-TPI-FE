@@ -1,10 +1,4 @@
 <div class="rm-page">
-  <div class="rm-bar">
-    <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
-      {{ 'courseEditor.backToCourse' | t }}
-    </a>
-  </div>
-
   <header class="editor-head">
     <generic-title [level]="1" class="editor-title">
       🗺️
@@ -28,20 +22,30 @@
         </generic-badge>
       </div>
     }
-    <a class="manage-units" [routerLink]="courseLink()">
-      {{ 'courseEditor.editInCourse' | t }}
-    </a>
   </header>
 
   <app-roadmap-course-status [courseCohortId]="courseCohortId()" />
 
-  <generic-tabs
-    class="editor-tabs"
-    idPrefix="course-editor"
-    [tabs]="tabs()"
-    [activeId]="activeTab()"
-    (activeIdChange)="selectTab($event)"
-  />
+  <!-- Tabs on the left; the way back to the course (and, on the nodes view, to edit them there) on the right -->
+  <div class="editor-tabbar">
+    <generic-tabs
+      class="editor-tabs"
+      idPrefix="course-editor"
+      [tabs]="tabs()"
+      [activeId]="activeTab()"
+      (activeIdChange)="selectTab($event)"
+    />
+    <div class="editor-tabbar-actions">
+      @if (activeTab() === 'nodes') {
+        <a genericButton variant="ghost" size="sm" class="manage-units" [routerLink]="courseLink()">
+          {{ 'courseEditor.editInCourse' | t }}
+        </a>
+      }
+      <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
+        {{ 'courseEditor.backToCourse' | t }}
+      </a>
+    </div>
+  </div>
 
   <!-- The map stays mounted while the guide tab is open, so it keeps its zoom and position -->
   <section

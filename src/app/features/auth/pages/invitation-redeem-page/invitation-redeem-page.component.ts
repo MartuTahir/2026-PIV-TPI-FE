@@ -33,11 +33,7 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
   imports: [AuthShell, GenericButton, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-shell
-      [title]="'invitation.redeem.title' | t"
-      [subtitle]="subtitle()"
-      [maxWidth]="480"
-    >
+    <app-auth-shell [title]="'invitation.redeem.title' | t" [subtitle]="subtitle()">
       <div class="field">
         <generic-input
           [label]="'invitation.redeem.code' | t"

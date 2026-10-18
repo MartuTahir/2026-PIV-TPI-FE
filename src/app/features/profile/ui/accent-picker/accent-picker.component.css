@@ -8,7 +8,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: var(--space-3);
-  align-items: start;
+  align-items: stretch;
 }
 
 .col {
@@ -23,7 +23,9 @@
   font-weight: 700;
 }
 
+/* Pushes the preview down so the sandbox ends where the free picker next to it ends. */
 .block-title.small {
+  margin-top: auto;
   font-size: var(--fs-micro);
   color: var(--text-muted);
 }
