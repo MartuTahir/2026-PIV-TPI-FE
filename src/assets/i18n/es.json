@@ -9692,7 +9692,7 @@
     "optional": "Opcional"
   },
   "nodeWizard": {
-    "title": "🧩 Asistente de nodo",
+    "title": "Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
       "kind": "1. Qué crear",
@@ -9705,8 +9705,8 @@
     "kindQuestion": "¿Qué querés crear?",
     "kindLabel": "Crear",
     "kind": {
-      "node": "🧩 Un nodo",
-      "section": "🗂️ Una unidad"
+      "node": "Un nodo",
+      "section": "Una unidad"
     },
     "kindDesc": {
       "node": "Un contenido o desafío dentro de una unidad.",
@@ -9726,14 +9726,14 @@
     "sectionRulesHint": "Unidades que el alumno debe completar antes de empezar esta.",
     "sectionBiome": "Bioma",
     "sectionXp": "XP de la unidad",
-    "createSection": "✓ Crear unidad",
+    "createSection": "Crear unidad",
     "back": "← Volver",
     "type": {
-      "theory": "📄 Lectura",
-      "theoretical-challenge": "✏️ Desafío teórico",
-      "practical-challenge": "🧪 Desafío práctico",
-      "boss": "👹 Jefe",
-      "milestone": "🏁 Hito"
+      "theory": "Lectura",
+      "theoretical-challenge": "Desafío teórico",
+      "practical-challenge": "Desafío práctico",
+      "boss": "Jefe",
+      "milestone": "Hito"
     },
     "typeDesc": {
       "theory": "Material de lectura con enlace externo, sin evaluación ni XP.",
@@ -9789,7 +9789,7 @@
     "missingTitle": "Falta algo",
     "missingBody": "Volvé al detalle: el nombre (3 a 80) y el desafío son obligatorios.",
     "backDetail": "← Detalle",
-    "create": "✓ Crear nodo",
+    "create": "Crear nodo",
     "position": "Ubicación en la unidad",
     "positionStart": "Al inicio",
     "positionAfter": "Después de «{{ name }}»",
@@ -9803,16 +9803,16 @@
     "zoomOut": "Alejar",
     "reset": "Restablecer",
     "unavailable": "No disponible",
-    "nodesCount": "🎯 {{ n }} nodos",
-    "visitedCount": "⭐ {{ n }} visitados",
-    "edit": "✏️ Editar",
-    "delete": "🗑 Borrar",
+    "nodesCount": "{{ n }} nodos",
+    "visitedCount": "{{ n }} visitados",
+    "edit": "Editar",
+    "delete": "Borrar",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
     "newNodeHere": "+ Nodo en esta unidad",
     "expandBranch": "Expandir rama",
     "collapseBranch": "Colapsar rama",
-    "mapView": "🗺 Vista de Mapa",
+    "mapView": "Vista de Mapa",
     "mapHint": "Selecciona cualquier nodo para ver sus propiedades y gestionarlo en tiempo real.",
     "summary": "{{ nodes }} nodos · {{ edges }} ramas",
     "notFound": "Asignatura no encontrada",
@@ -9873,9 +9873,9 @@
   "courseEditor": {
     "backToCourse": "← Volver a la materia",
     "newCourse": "Curso nuevo",
-    "unitsBadge": "🌍 {{ n }} unidades",
-    "nodesBadge": "🎯 {{ n }} nodos",
-    "prereqBadge": "🔗 {{ n }} prerrequisitos",
+    "unitsBadge": "{{ n }} unidades",
+    "nodesBadge": "{{ n }} nodos",
+    "prereqBadge": "{{ n }} prerrequisitos",
     "syncing": "Actualizando las unidades desde Materias…",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
@@ -9899,9 +9899,9 @@
     "moveUp": "Subir nodo",
     "moveDown": "Bajar nodo",
     "edit": "Editar",
-    "rules": "🔗 Reglas",
+    "rules": "Reglas",
     "noNodes": "Todavía no hay nodos en esta unidad.",
-    "wizard": "🧩 Asistente",
+    "wizard": "Asistente",
     "noMaterial": "Sin material",
     "loadingMaterial": "cargando…",
     "materialMissing": "no disponible en Materias",
@@ -9922,7 +9922,7 @@
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
-    "unitRules": "🔒 Reglas de la unidad",
+    "unitRules": "Reglas de la unidad",
     "unitRulesAria": "Reglas de la unidad {{ name }}",
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad."
   },
@@ -10040,7 +10040,7 @@
     "modeAll": "Todos los marcados",
     "modeAny": "Cualquiera de los marcados",
     "cancel": "Cancelar",
-    "save": "✓ Guardar reglas",
+    "save": "Guardar reglas",
     "step": {
       "prerequisites": "1. Prerrequisitos",
       "mode": "2. Modo",
@@ -10073,7 +10073,7 @@
       "or": "o"
     },
     "node": {
-      "titleFor": "🔗 Reglas de «{{ name }}»",
+      "titleFor": "Reglas de «{{ name }}»",
       "subtitle": "Qué nodos de esta unidad tiene que completar el alumno antes de entrar a este.",
       "question": "¿Qué nodos de la unidad tiene que completar antes?",
       "firstTitle": "Es el primer nodo de la unidad",
@@ -10086,7 +10086,7 @@
       "requiresTree": "Requiere: {{ rule }}"
     },
     "unit": {
-      "titleFor": "🔒 Reglas de la unidad «{{ name }}»",
+      "titleFor": "Reglas de la unidad «{{ name }}»",
       "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
       "question": "¿Qué unidades tiene que completar antes?",
       "firstTitle": "Es la primera unidad",
@@ -10139,7 +10139,7 @@
   },
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
-    "heading": "🎮 Roadmap — constructor de cursos",
+    "heading": "Roadmap — constructor de cursos",
     "lead": "Elegí una asignatura para editar sus nodos y su orden.",
     "loading": "Cargando asignaturas...",
     "errorTitle": "No se pudieron cargar las asignaturas",
@@ -10149,8 +10149,8 @@
     "unitMany": "{{ n }} unidades",
     "nodeOne": "{{ n }} nodo",
     "nodeMany": "{{ n }} nodos",
-    "edit": "🧩 Editar roadmap",
-    "badges": "🏅 Insignias",
+    "edit": "Editar roadmap",
+    "badges": "Insignias",
     "emptyTitle": "Aún no tenés asignaturas",
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },

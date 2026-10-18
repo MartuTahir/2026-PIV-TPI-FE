@@ -132,7 +132,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
   template: `
     <section class="nodes" [attr.aria-label]="'roadmapNodes.aria' | t: { title: sectionTitle() }">
       @let un = unit();
-      @if (un) {
+      @if (canWrite() && un) {
         <div class="unit-head">
           <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
           <generic-select
@@ -158,7 +158,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       }
 
       <h4>{{ 'roadmapNodes.heading' | t }}</h4>
-      @if (un && rows().length > 1) {
+      @if (canWrite() && un && rows().length > 1) {
         <p class="drag-hint">{{ 'roadmapNodes.dragHint' | t }}</p>
       }
 
@@ -172,15 +172,15 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           @let resource = row.resource;
           <li
             [class.pending]="!node"
-            [class.dragging]="!!dragRow() && rowKey(dragRow()!) === rowKey(row)"
-            [class.drop-before]="dropKey() === rowKey(row) && dropBefore()"
-            [class.drop-after]="dropKey() === rowKey(row) && !dropBefore()"
-            draggable="true"
-            (mousedown)="onRowMouseDown($event)"
-            (dragstart)="onRowDragStart($event, row)"
-            (dragover)="onRowDragOver($event, row)"
-            (drop)="un && onRowDrop(un.id, row)"
-            (dragend)="onRowDragEnd()"
+            [class.dragging]="canWrite() && !!dragRow() && rowKey(dragRow()!) === rowKey(row)"
+            [class.drop-before]="canWrite() && dropKey() === rowKey(row) && dropBefore()"
+            [class.drop-after]="canWrite() && dropKey() === rowKey(row) && !dropBefore()"
+            [draggable]="canWrite() && !isDropping()"
+            (mousedown)="canWrite() && onRowMouseDown($event)"
+            (dragstart)="canWrite() && onRowDragStart($event, row)"
+            (dragover)="canWrite() && onRowDragOver($event, row)"
+            (drop)="canWrite() && un && onRowDrop(un.id, row)"
+            (dragend)="canWrite() && onRowDragEnd()"
           >
             <span class="node-icon" aria-hidden="true">
               <generic-icon [name]="iconOf(row)" [size]="20" />
@@ -201,52 +201,62 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
                   {{ node?.name ?? resource?.title }}
                   <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
                 </a>
+              } @else if (node?.challengeId) {
+                <generic-button
+                  class="node-title-link"
+                  variant="link"
+                  size="sm"
+                  (click)="openChallenge.emit(node!)"
+                >
+                  {{ node!.name }}
+                </generic-button>
               } @else {
                 <span class="node-title">{{ node?.name }}</span>
               }
-              <span class="node-details">{{ detailsOf(row) }}</span>
             </span>
-            <span class="node-actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!node || !un || !canMoveUp(row)"
-                [ariaLabel]="'courseBuilder.moveUp' | t"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'up')"
-              >
-                ↑
-              </generic-button>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!node || !un || !canMoveDown(row)"
-                [ariaLabel]="'courseBuilder.moveDown' | t"
-                (click)="node && un && store.moveActivity(un.id, node.id, 'down')"
-              >
-                ↓
-              </generic-button>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                (click)="edit(row)"
-              >
-                {{ 'courseBuilder.edit' | t }}
-              </generic-button>
-              <generic-button
-                variant="secondary"
-                size="sm"
-                [disabled]="node ? !un : false"
-                [ariaLabel]="
-                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
-                    | t: { name: titleOf(row) }
-                "
-                (click)="removeRow(row)"
-              >
-                ✕
-              </generic-button>
-            </span>
+            @if (canWrite()) {
+              <span class="node-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="!node || !un || !canMoveUp(row) || isDropping()"
+                  [ariaLabel]="'courseBuilder.moveUp' | t"
+                  (click)="node && un && moveNode(un.id, node.id, 'up')"
+                >
+                  ↑
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="!node || !un || !canMoveDown(row) || isDropping()"
+                  [ariaLabel]="'courseBuilder.moveDown' | t"
+                  (click)="node && un && moveNode(un.id, node.id, 'down')"
+                >
+                  ↓
+                </generic-button>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="!un"
+                  [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
+                  (click)="edit(row)"
+                >
+                  {{ 'courseBuilder.edit' | t }}
+                </generic-button>
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="node ? !un : false"
+                  [ariaLabel]="
+                    (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
+                      | t: { name: titleOf(row) }
+                  "
+                  (click)="removeRow(row)"
+                >
+                  ✕
+                </generic-button>
+              </span>
+            }
           </li>
         } @empty {
           <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
@@ -435,10 +445,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       color: var(--tpi-primary);
       text-decoration: underline;
     }
-    .node-details {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-    }
     .node-actions {
       display: flex;
       flex-wrap: wrap;
@@ -478,6 +484,11 @@ export class RoadmapSectionNodesComponent {
   /** Motor challenge pool (HU-47) read for the node dialog and the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
 
+  /** Whether the user can edit nodes: false for students (read-only without actions or drag). */
+  readonly canWrite = input(true);
+  /** Emitted when a challenge node is clicked (typically by a student). */
+  readonly openChallenge = output<Activity>();
+
   /** Title of the Courses section: the roadmap unit is the one named after it. */
   readonly sectionTitle = input.required<string>();
   /** Files and links of the section: each one is a reading node of the unit. */
@@ -486,7 +497,7 @@ export class RoadmapSectionNodesComponent {
   readonly openResource = output<string>();
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
-  readonly materialsOf = (sectionId: string): MaterialChoices =>
+  readonly materialsOf = (sectionId: string): ReturnType<RoadmapStore['materialChoicesOf']> =>
     this.store.materialChoicesOf(sectionId);
 
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
@@ -498,12 +509,12 @@ export class RoadmapSectionNodesComponent {
   /** Biome of a unit that never chose one, as the worlds draw it. */
   protected readonly defaultBiome: Biome = 'Forest';
 
-  /** Every biome the roadmap draws, with its icon and name. */
+  /** Every biome the roadmap draws, with its name. */
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
       value: biome,
-      label: `${BIOME_LABEL[biome].icon} ${this.i18n.t(BIOME_LABEL[biome].label)}`,
+      label: this.i18n.t(BIOME_LABEL[biome].label),
     }));
   });
 
@@ -629,11 +640,12 @@ export class RoadmapSectionNodesComponent {
   /** Row the dragged item hovers, and the half of it (before/after) it would land on. */
   readonly dropKey = signal<string | null>(null);
   readonly dropBefore = signal(true);
+  readonly isDropping = signal(false);
 
   onRowDragStart(event: DragEvent, row: NodeRow): void {
     // The row is draggable, so a press that starts on the action buttons (arrows, edit, rules,
     // remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
-    if (this.pressedOnActions) {
+    if (this.pressedOnActions || this.isDropping()) {
       event.preventDefault();
       return;
     }
@@ -676,6 +688,10 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!dragged || unit?.id !== sectionId) return;
     if (this.rowKey(dragged) === this.rowKey(target)) return;
+    if (this.isDropping()) return;
+
+    this.isDropping.set(true);
+    const reset = (): void => this.isDropping.set(false);
 
     // Node ids in order, to resolve where a material lands.
     const nodeIds: string[] = [];
@@ -684,11 +700,15 @@ export class RoadmapSectionNodesComponent {
     if (dragged.kind === 'node') {
       if (target.kind === 'node') {
         // Before/after the target node, by its own order (works with sort_order gaps).
-        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before);
+        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before, reset, reset);
       } else {
         // Dropped onto a material row: send it to the end of the unit.
         const last = nodeIds[nodeIds.length - 1];
-        if (last) this.store.moveActivityTo(sectionId, dragged.node.id, last, false);
+        if (last) {
+          this.store.moveActivityTo(sectionId, dragged.node.id, last, false, reset, reset);
+        } else {
+          reset();
+        }
       }
       return;
     }
@@ -697,10 +717,23 @@ export class RoadmapSectionNodesComponent {
     if (target.kind === 'node') {
       const index = nodeIds.indexOf(target.node.id);
       const afterId = before ? nodeIds[index - 1] : target.node.id;
-      this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), afterId ?? '__start');
+      this.store.addActivityAt(
+        sectionId,
+        readingNodeOf(dragged.resource),
+        afterId ?? '__start',
+        reset,
+        reset,
+      );
       return;
     }
-    this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end');
+    this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end', reset, reset);
+  }
+
+  moveNode(sectionId: string, nodeId: string, direction: 'up' | 'down'): void {
+    if (this.isDropping()) return;
+    this.isDropping.set(true);
+    const reset = (): void => this.isDropping.set(false);
+    this.store.moveActivity(sectionId, nodeId, direction, reset, reset);
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */

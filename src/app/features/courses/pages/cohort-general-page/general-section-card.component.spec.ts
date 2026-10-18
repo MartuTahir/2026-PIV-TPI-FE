@@ -296,4 +296,65 @@ describe('GeneralSectionCardComponent', () => {
       { section: SUBSECTION, item },
     ]);
   });
+
+  it('renders nested subsections up to 5 levels with subsection add action', () => {
+    const sub1: SectionResponse = {
+      ...SECTION,
+      id: 'sub-1',
+      parentSectionId: SECTION.id,
+      title: 'Nivel 1',
+    };
+    const sub2: SectionResponse = {
+      ...SECTION,
+      id: 'sub-2',
+      parentSectionId: 'sub-1',
+      title: 'Nivel 2',
+    };
+    const sub3: SectionResponse = {
+      ...SECTION,
+      id: 'sub-3',
+      parentSectionId: 'sub-2',
+      title: 'Nivel 3',
+    };
+    const sub4: SectionResponse = {
+      ...SECTION,
+      id: 'sub-4',
+      parentSectionId: 'sub-3',
+      title: 'Nivel 4',
+    };
+    const sub5: SectionResponse = {
+      ...SECTION,
+      id: 'sub-5',
+      parentSectionId: 'sub-4',
+      title: 'Nivel 5',
+    };
+
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('allSections', [SECTION, sub1, sub2, sub3, sub4, sub5]);
+    fixture.detectChanges();
+
+    expect(text('.subsections')).toContain('Nivel 1');
+    expect(text('.subsections')).toContain('Nivel 2');
+    expect(text('.subsections')).toContain('Nivel 3');
+    expect(text('.subsections')).toContain('Nivel 4');
+    expect(text('.subsections')).toContain('Nivel 5');
+
+    const component = fixture.componentInstance;
+    expect(component.depthOf(SECTION)).toBe(1);
+    expect(component.depthOf(sub1)).toBe(2);
+    expect(component.depthOf(sub2)).toBe(3);
+    expect(component.depthOf(sub3)).toBe(4);
+    expect(component.depthOf(sub4)).toBe(5);
+    expect(component.depthOf(sub5)).toBe(6);
+
+    expect(component.canAddSubsection(SECTION)).toBe(true);
+    expect(component.canAddSubsection(sub1)).toBe(true);
+    expect(component.canAddSubsection(sub4)).toBe(true);
+    expect(component.canAddSubsection(sub5)).toBe(false);
+
+    const emitted: SectionCardAction[] = [];
+    component.action.subscribe(e => emitted.push(e));
+    component.addSubsection(sub1);
+    expect(emitted).toEqual([{ section: sub1, item: { id: 'add-subsection', label: '' } }]);
+  });
 });

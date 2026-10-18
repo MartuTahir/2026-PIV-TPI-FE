@@ -443,14 +443,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    */
   override reorderActivity(
     courseCohortId: string,
-    _sectionId: string,
+    sectionId: string,
     activityId: string,
     targetActivityId: string,
     before: boolean,
   ): Observable<void> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const activities = section
+          ? section.activities
+          : roadmap.sections.flatMap((s: Section) => s.activities);
         const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
         const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
         const dragged = activities[draggedIndex];
