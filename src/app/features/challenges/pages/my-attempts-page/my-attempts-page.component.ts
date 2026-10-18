@@ -193,16 +193,6 @@ export class MyAttemptsPageComponent {
       };
     });
   });
-  readonly announcement = computed(() => {
-    if (this.resource.isLoading()) return this.i18n.t('myAttempts.loading');
-    if (this.resource.error()) return this.i18n.t('myAttempts.errorTitle');
-    if (this.outOfRange()) {
-      return this.i18n.t('myAttempts.outOfRangeAnnouncement', { total: this.total() });
-    }
-    const from = this.total() ? this.query().page * this.query().size + 1 : 0;
-    const to = Math.min((this.query().page + 1) * this.query().size, this.total());
-    return this.i18n.t('myAttempts.range', { from, to, total: this.total() });
-  });
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));

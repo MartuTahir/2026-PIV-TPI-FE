@@ -122,7 +122,7 @@ describe('MyAttemptsPageComponent', () => {
   it('shows loading and a distinct empty history', () => {
     loading.set(true);
     fixture.detectChanges();
-    expect(root().textContent).toContain('myAttempts.loading');
+    expect(root().querySelector('.skeletons')).not.toBeNull();
     loading.set(false);
     value.set({ ...data, data: [], pagination: { ...data.pagination, totalItems: 0 } });
     fixture.detectChanges();
@@ -137,11 +137,12 @@ describe('MyAttemptsPageComponent', () => {
       fixture.componentInstance.setMode(mode);
       fixture.detectChanges();
       expect(root().textContent).toContain('myAttempts.outOfRangeTitle');
-      expect(root().textContent).toContain('myAttempts.outOfRangeAnnouncement');
+      expect(root().textContent).toContain('myAttempts.outOfRangeBody');
       expect(root().textContent).not.toContain('myAttempts.emptyTitle');
       expect(root().textContent).not.toContain('myAttempts.filteredTitle');
       expect(root().textContent).not.toContain('myAttempts.range');
       expect(root().querySelector('generic-pagination')).toBeNull();
+      expect(root().querySelector('.result-count')).toBeNull();
     }
     root().querySelector<HTMLButtonElement>('generic-empty-state button')?.click();
     expect(navigate).toHaveBeenCalledWith(

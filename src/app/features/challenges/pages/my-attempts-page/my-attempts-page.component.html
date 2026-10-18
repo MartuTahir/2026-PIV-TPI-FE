@@ -39,7 +39,6 @@
     />
   </div>
 
-  <p class="result-count" role="status">{{ announcement() }}</p>
   <div class="results" [attr.aria-busy]="resource.isLoading()">
     @if (resource.isLoading()) {
       <div class="skeletons" aria-hidden="true">
