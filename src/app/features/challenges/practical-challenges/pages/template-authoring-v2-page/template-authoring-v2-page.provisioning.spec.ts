@@ -255,6 +255,33 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(notice?.textContent).toContain(
       'El repositorio tenía cambios respecto de la plantilla inicial',
     );
+
+    // Discarding drops the notice with the edits it announced.
+    fixture.componentInstance.cancelChanges();
+    fixture.detectChanges();
+    expect(host().querySelector('#baseline-notice')).toBeNull();
+  });
+
+  it('clears the baseline notice after a successful save', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main {}' },
+        { path: UTIL, content: 'class Util { /* from repo */ }' },
+      ]),
+    );
+    api.syncTemplate.mockReturnValue(of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }));
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(host().querySelector('#baseline-notice')).not.toBeNull();
+
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+
+    expect(host().querySelector('#baseline-notice')).toBeNull();
   });
 
   it('keeps the draft and lists the files when the repository changed the same path', () => {
@@ -421,8 +448,10 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('starts the banner and polling from the create hint before the challenge detail arrives', () => {
     api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    // REPOSITORY source: the seeding effect never observes provisioning on its own,
+    // so only the create hint can start the banner and the polling here.
     render({
-      source: 'SNAPSHOT',
+      source: 'REPOSITORY',
       hasDetail: false,
       hint: { challengeId: 'challenge-1', status: 'PROVISIONING', errorCode: null },
     });
@@ -469,6 +498,72 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     );
     expect(host().textContent).toContain('Revisá estos archivos');
     expect(host().querySelector('.conflict-files')?.textContent).toContain(MAIN);
+  });
+
+  it('keeps the "keep mine" resolution after a reload', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ]),
+    );
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+
+    fixture.componentInstance.keepConflictingChanges();
+    fixture.detectChanges();
+    expect(readAuthoringDraft(storage, 'challenge-1')?.conflictPaths).toEqual([]);
+
+    fixture.destroy();
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(host().textContent).not.toContain('Revisá estos archivos');
+  });
+
+  it('leaves no conflict behind when the draft is discarded before the reload', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ]),
+    );
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+
+    fixture.componentInstance.cancelChanges();
+    fixture.detectChanges();
+    // Discarding removes the whole draft, so the stored conflict list goes with it.
+    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+
+    fixture.destroy();
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(host().textContent).not.toContain('Revisá estos archivos');
   });
 
   it('drops a persisted conflict when its path was resolved before the reload', () => {

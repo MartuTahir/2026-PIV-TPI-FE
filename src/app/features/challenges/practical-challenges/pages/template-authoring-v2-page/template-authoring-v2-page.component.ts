@@ -887,6 +887,9 @@ export class TemplateAuthoringV2PageComponent {
   /** Accepts the local version of every conflicting path. */
   keepConflictingChanges(): void {
     this.conflictPaths.set([]);
+    // The resolution must survive a reload: the draft keeps the kept content, so the
+    // stored conflict list has to be cleared with it.
+    this.persistDraft();
   }
   /** Replaces every conflicting path with the repository version. */
   useRepositoryVersions(): void {
@@ -934,6 +937,8 @@ export class TemplateAuthoringV2PageComponent {
     this.selectedFolder.set('');
     this.cancelCreation();
     this.conflictPaths.set([]);
+    this.baselineNotice.set(false);
+    // Discarding deletes the whole draft, so no stored conflict list can survive it.
     this.clearDraft();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
     this.saveError.set('');
@@ -954,6 +959,7 @@ export class TemplateAuthoringV2PageComponent {
         next: () => {
           this.baseline.set(savedFiles);
           this.conflictPaths.set([]);
+          this.baselineNotice.set(false);
           this.clearDraft();
           this.filesResource.reload();
           this.service.contentStatus.reload();
