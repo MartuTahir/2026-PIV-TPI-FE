@@ -309,6 +309,33 @@
                     }
                   </span>
                 </div>
+                @if (cancelledNotice(); as cancelled) {
+                  <generic-callout tone="info" [title]="'profile.terms.cancelledNoticeTitle' | t">
+                    <p>
+                      {{
+                        'profile.terms.cancelledNoticeBody'
+                          | t
+                            : {
+                                cancelled: cancelled.cancelledVersion,
+                                continuing: cancelled.continuingVersion ?? '',
+                              }
+                      }}
+                    </p>
+                    @if (cancelledNoticeError()) {
+                      <generic-callout tone="danger">{{ cancelledNoticeError() }}</generic-callout>
+                    }
+                    <div class="row end">
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="cancelledNoticeDismissing()"
+                        (click)="dismissCancelledNotice()"
+                      >
+                        {{ 'profile.terms.cancelledNoticeDismiss' | t }}
+                      </generic-button>
+                    </div>
+                  </generic-callout>
+                }
                 @if (currentGracePending(); as current) {
                   <generic-callout tone="warning" [title]="'profile.terms.graceTitle' | t">
                     <p>

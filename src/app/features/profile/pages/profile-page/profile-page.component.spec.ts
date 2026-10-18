@@ -514,3 +514,99 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(profileMe.mock.calls.length).toBeGreaterThan(callsBeforeWithdrawing);
   });
 });
+
+/** The cancelled-launch notice (DEC-T24): tells a user a scheduled version isn't coming after all. */
+describe('ProfilePageComponent cancelled launch notice', () => {
+  let fixture: ComponentFixture<ProfilePageComponent>;
+  let host: HTMLElement;
+  let dismissCancelledTermsNotice: Mock<(versionCode: string) => Observable<void>>;
+
+  function findButton(text: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === text,
+    );
+  }
+
+  function createFixture(meResponse: MeResponse): void {
+    dismissCancelledTermsNotice = vi.fn(() => of(undefined));
+
+    TestBed.configureTestingModule({
+      imports: [ProfilePageComponent],
+      providers: [
+        provideRouter([{ path: 'login', component: LoginRouteStub }]),
+        provideSpanishI18n(),
+        {
+          provide: ProfileService,
+          useValue: {
+            me: (): Observable<MeResponse> => of(meResponse),
+            myEnrollments: (): Observable<never[]> => of([]),
+            notificationPreferences: (): Observable<{ preferences: [] }> => of({ preferences: [] }),
+            updateNotificationPreference: (): Observable<{ preferences: [] }> =>
+              of({ preferences: [] }),
+            profileDetailsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              set: (): void => undefined,
+            }),
+          },
+        },
+        {
+          provide: GitLinkService,
+          useValue: { list: (): Observable<never[]> => of([]), takeNotice: (): null => null },
+        },
+        {
+          provide: TermsService,
+          useValue: {
+            ...stubTermsService(),
+            dismissCancelledTermsNotice: (versionCode: string): Observable<void> =>
+              dismissCancelledTermsNotice(versionCode),
+          } as unknown as TermsService,
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            logout: (): Observable<void> => of(undefined),
+            setAvatarUrl: (): void => undefined,
+          },
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(ProfilePageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  function openSecurityTab(): void {
+    const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
+      item.textContent?.includes('Seguridad y sesión'),
+    );
+    tab?.click();
+    fixture.detectChanges();
+  }
+
+  it('shows no notice when nothing was cancelled', () => {
+    createFixture(me);
+    openSecurityTab();
+    expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('shows which launch was cancelled and what continues', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('v2');
+    expect(host.textContent).toContain('v1');
+  });
+
+  it('dismisses the cancelled-launch notice and stops showing it', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+
+    findButton('Entendido')?.click();
+    fixture.detectChanges();
+
+    expect(dismissCancelledTermsNotice).toHaveBeenCalledWith('v2');
+    expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+});

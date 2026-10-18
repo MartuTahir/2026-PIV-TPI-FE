@@ -223,6 +223,20 @@ export class ProfilePageComponent {
   protected readonly currentGraceAccepting = signal(false);
   protected readonly currentGraceError = signal<string | null>(null);
 
+  /**
+   * The cancelled version this account hasn't acknowledged yet (DEC-T24), paired with
+   * whatever continues in its place - `/me` already resolved whether it's pending, so
+   * this just reads the two version codes straight off it.
+   */
+  protected readonly cancelledNotice = computed(() => {
+    const me = this.me();
+    const cancelledVersion = me?.cancelledTermsVersion;
+    if (!me || !cancelledVersion) return null;
+    return { cancelledVersion, continuingVersion: me.currentTermsVersion ?? null };
+  });
+  protected readonly cancelledNoticeDismissing = signal(false);
+  protected readonly cancelledNoticeError = signal<string | null>(null);
+
   /** Whether the upcoming version's full text is expanded; fetched lazily only then. */
   protected readonly readingUpcoming = signal(false);
   protected readonly upcomingDocResource = this.termsService.versionResource(() =>
@@ -681,6 +695,24 @@ export class ProfilePageComponent {
       error: () => {
         this.currentGraceAccepting.set(false);
         this.currentGraceError.set(this.i18n.t('profile.terms.graceAcceptFailed'));
+      },
+    });
+  }
+
+  /** Dismisses the cancelled-launch notice (DEC-T24). */
+  protected dismissCancelledNotice(): void {
+    const notice = this.cancelledNotice();
+    if (!notice || this.cancelledNoticeDismissing()) return;
+    this.cancelledNoticeDismissing.set(true);
+    this.cancelledNoticeError.set(null);
+    this.termsService.dismissCancelledTermsNotice(notice.cancelledVersion).subscribe({
+      next: () => {
+        this.cancelledNoticeDismissing.set(false);
+        this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me));
+      },
+      error: () => {
+        this.cancelledNoticeDismissing.set(false);
+        this.cancelledNoticeError.set(this.i18n.t('profile.terms.cancelledNoticeDismissFailed'));
       },
     });
   }
