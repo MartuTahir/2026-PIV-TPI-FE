@@ -1339,7 +1339,8 @@
     "page": "Página",
     "reset": "Limpiar filtros",
     "showing": "Mostrando",
-    "of": "de"
+    "of": "de",
+    "studentAttempts": "Ver intentos por alumno"
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",
@@ -11325,6 +11326,12 @@
         "step1": "Son las preguntas visibles para el alumno en la versión compartida del desafío, con su tipo, puntaje y opciones.",
         "step2": "La vista previa muestra solo el enunciado y las opciones de respuesta, sin exponer las respuestas correctas.",
         "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío."
+      },
+      "studentAttempts": {
+        "title": "Intentos de alumnos",
+        "step1": "Muestra el registro de todos los intentos iniciados y entregados por los estudiantes en este desafío.",
+        "step2": "Detalla el resultado obtenido, el tiempo empleado, el número de intento y las fechas de apertura y entrega.",
+        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega."
       }
     }
   },
@@ -11350,6 +11357,113 @@
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "Debe seleccionar un perfil"
+    }
+  },
+  "studentAttempts": {
+    "title": "Intentos por alumno",
+    "noun": "intentos",
+    "loadingAttempts": "Cargando intentos de los alumnos...",
+    "filterResultsAnnouncement": "{{ count }} intentos encontrados",
+    "backToCatalog": "Volver al catálogo",
+    "courseLabel": "Curso",
+    "challengeIdLabel": "ID del desafío",
+    "filtersLabel": "Filtros y búsqueda de intentos",
+    "searchPlaceholder": "Buscar por nombre o legajo...",
+    "unknownStudent": "Alumno desconocido ({{ id }})",
+    "legajo": "Legajo",
+    "versionAria": "Versión {{ version }}",
+    "namesUnavailableTitle": "Nombres no disponibles",
+    "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que ves legajos o identificadores en lugar de los nombres. Los intentos se muestran igual.",
+    "late": "Entrega tardía",
+    "baseScoreAbbr": "base: {{ score }}",
+    "durationMinutes": "{{ count }} min",
+    "tableAriaLabel": "Tabla de intentos por alumno",
+    "noAttemptsTitle": "No se encontraron intentos",
+    "noAttemptsDescription": "No hay intentos registrados para los filtros seleccionados.",
+    "selectCoursePlaceholder": "Seleccionar curso...",
+    "selectCoursePromptTitle": "Seleccioná un curso",
+    "selectCoursePromptDescription": "Elegí uno de los cursos asignados para ver el seguimiento de intentos de los estudiantes.",
+    "noCoursesAssigned": "Sin cursos asignados",
+    "noCoursesAssignedTitle": "Desafío sin cursos asignados",
+    "noCoursesAssignedDescription": "Este desafío todavía no fue asignado a ninguna cohorte o curso.",
+    "modal": {
+      "title": "Seleccionar curso",
+      "subtitle": "Elige la cohorte o curso para consultar los intentos del desafío",
+      "close": "Cerrar",
+      "challengeLabel": "Desafío",
+      "loadError": "Error al cargar los cursos asignados",
+      "errorTitle": "Error",
+      "loadingCohorts": "Cargando cursos...",
+      "noCoursesTitle": "Sin cursos asignados",
+      "noCoursesMessage": "No tienes cursos o cohortes asignadas con permisos docentes.",
+      "selectCourseLabel": "Curso / Cohorte",
+      "selectCoursePlaceholder": "Selecciona un curso",
+      "manualCourseIdLabel": "ID del curso",
+      "manualCourseIdPlaceholder": "UUID del curso",
+      "switchToSelect": "Volver a la lista de cursos",
+      "switchToManual": "Cargar el ID manualmente",
+      "cancel": "Cancelar",
+      "confirm": "Ver intentos"
+    },
+    "filters": {
+      "statusLabel": "Filtrar por estado",
+      "allStatuses": "Todos los estados"
+    },
+    "filterStatuses": {
+      "ALL": "Todos los estados",
+      "PASSED": "Aprobado",
+      "NOT_PASSED": "No aprobado",
+      "AWAITING_CORRECTION": "Esperando corrección",
+      "STARTED": "En curso",
+      "CLOSED": "Cerrado"
+    },
+    "closureReasons": {
+      "CANCELLED": "Anulado",
+      "EXPIRED": "Vencido",
+      "TIMEOUT": "Tiempo agotado",
+      "ABANDONED": "Abandonado"
+    },
+    "statuses": {
+      "PROVISIONING": "En curso",
+      "STARTED": "En curso",
+      "SUBMITTED": "Esperando corrección",
+      "EVALUATING": "Esperando corrección",
+      "COMPLETED": "Aprobado",
+      "PENDING_MANUAL": "Esperando corrección",
+      "FAILED": "Cerrado",
+      "CLOSED": "Cerrado",
+      "PASSED": "Aprobado",
+      "NOT_PASSED": "No aprobado",
+      "AWAITING_CORRECTION": "Esperando corrección",
+      "CLOSED_WITHOUT_RESULT": "Cerrado"
+    },
+    "verdicts": {
+      "PASSED": "Aprobado",
+      "FAILED": "Desaprobado",
+      "PENDING": "Pendiente",
+      "CLOSED_EXTRAORDINARY": "Cierre extraordinario"
+    },
+    "dates": {
+      "opened": "Apertura",
+      "submitted": "Entrega",
+      "started": "Apertura",
+      "finished": "Entrega"
+    },
+    "columns": {
+      "student": "Alumno",
+      "attemptNumber": "Intento",
+      "status": "Estado",
+      "score": "Calificación",
+      "verdict": "Veredicto",
+      "duration": "Duración",
+      "dates": "Fechas"
+    },
+    "errors": {
+      "title": "Error al cargar intentos",
+      "forbidden": "No tienes permisos docentes sobre este curso",
+      "notFound": "El desafío o curso no fue encontrado",
+      "serviceUnavailable": "El servicio no está disponible en este momento. Intente más tarde.",
+      "generic": "Ocurrió un error al cargar los intentos de los alumnos."
     }
   }
 }

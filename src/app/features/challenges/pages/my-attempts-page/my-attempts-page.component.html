@@ -14,8 +14,9 @@
         [label]="'myAttempts.search' | t"
         [placeholder]="'myAttempts.searchPlaceholder' | t"
         [clearLabel]="'myAttempts.clearSearch' | t"
-        [value]="query().search"
-        (valueChange)="setFilter('search', $event)"
+        [value]="searchQuery()"
+        (valueChange)="onSearchChange($event)"
+        (keydown.enter)="applySearch()"
       />
     </div>
     <generic-select
@@ -41,7 +42,6 @@
     />
   </div>
 
-  <p class="result-count" role="status">{{ announcement() }}</p>
   <div class="results" [attr.aria-busy]="resource.isLoading()">
     @if (resource.isLoading()) {
       <div class="skeletons" aria-hidden="true">
@@ -181,6 +181,7 @@
   @if (!resource.isLoading() && !resource.error() && !outOfRange() && total() > 0) {
     <div class="pagination">
       <generic-pagination
+        class="pager"
         [page]="query().page"
         (pageChange)="setPage($event)"
         [pageSize]="query().size"
