@@ -177,6 +177,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
+  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
+  readonly opening = this.challengeAttempts.opening;
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
   private readonly document = inject(DOCUMENT);

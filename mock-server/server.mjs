@@ -45,7 +45,7 @@ import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
-const PORT = Number(process.env.MOCK_AUTH_PORT ?? 8001);
+const PORT = Number(process.env.MOCK_SERVER_PORT || process.env.MOCK_AUTH_PORT || 8001);
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;

@@ -11,6 +11,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
@@ -61,6 +62,7 @@ class CourseContentServiceStub {
 describe('SectionResourcesContainerComponent', () => {
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let service: CourseContentServiceStub;
+  const attemptOpening = signal(false);
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -70,6 +72,7 @@ describe('SectionResourcesContainerComponent', () => {
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         { provide: CourseContentService, useValue: service },
+        { provide: ChallengeAttemptService, useValue: { opening: attemptOpening, open: vi.fn() } },
       ],
     }).compileComponents();
 
@@ -79,7 +82,22 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    attemptOpening.set(false);
+    vi.restoreAllMocks();
+  });
+
+  it('announces that the challenge is opening only while the attempt service is busy', () => {
+    const status = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="challenge-opening"]');
+    expect(status()?.getAttribute('role')).toBe('status');
+    expect(status()?.textContent?.trim()).toBe('');
+
+    attemptOpening.set(true);
+    fixture.detectChanges();
+
+    expect(status()?.textContent).toContain('Abriendo el desafío');
+  });
 
   it('loads ready resources for the supplied cohort and section', () => {
     expect(service.cohortIdSignal?.()).toBe('cohort-1');

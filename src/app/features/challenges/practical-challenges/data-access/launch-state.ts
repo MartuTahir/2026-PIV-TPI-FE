@@ -7,8 +7,9 @@ import { AssessmentSessionStatus } from './assessment-pairing.models';
  * - `live`: a code is active and its commands are on screen.
  * - `expired`: the code on screen is no longer valid.
  * - `connected`: the desktop app reports being connected.
+ * - `preparing`: the attempt is still being created, so there is no attempt (nor code) yet.
  */
-export type LaunchState = 'closed' | 'empty' | 'live' | 'expired' | 'connected';
+export type LaunchState = 'closed' | 'empty' | 'live' | 'expired' | 'connected' | 'preparing';
 
 /** Facts the launch state is derived from. */
 export interface LaunchStateFacts {

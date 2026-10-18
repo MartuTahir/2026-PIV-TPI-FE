@@ -5,7 +5,7 @@
 // with asynchronous repository provisioning. The target port comes from MOCK_AUTH_PORT.
 //
 // See mock-server/practical-authoring-api.md for the full recipe.
-const port = process.env.MOCK_AUTH_PORT ?? '8001';
+const port = process.env.MOCK_SERVER_PORT || process.env.MOCK_AUTH_PORT || '8001';
 
 module.exports = {
   '/api': {

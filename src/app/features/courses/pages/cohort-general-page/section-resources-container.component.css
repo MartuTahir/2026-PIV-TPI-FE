@@ -65,3 +65,11 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
 }
+
+.challenge-status {
+  margin: 0 0 0.75rem;
+}
+
+.challenge-status:empty {
+  display: none;
+}

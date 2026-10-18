@@ -5,6 +5,7 @@ import { permissionGuard } from '../../../core/guards/permission.guard';
 import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
+import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/attempt-preparing-page.component';
 
 /**
  * Routes for the practical challenges (G05) slice, mounted by the challenges
@@ -20,8 +21,12 @@ import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/pr
  * Sokoban "code gates" minigame (`sokoban/:challengeId`) is played by the student
  * on its own lazy loaded screen. The professor authoring routes are lazy loaded,
  * so the authoring pages never add weight to opening an attempt.
+ *
+ * Creating the attempt takes seconds, so the student first lands on `launch/:desafioId`, which
+ * needs no attempt id, and is moved to `attempts/:attemptId` (replacing the entry) when it exists.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
+  { path: 'launch/:desafioId', component: AttemptPreparingPageComponent },
   { path: 'attempts/:attemptId', component: PracticalAttemptPageComponent },
   {
     path: 'attempts/:intentoId/evidence',

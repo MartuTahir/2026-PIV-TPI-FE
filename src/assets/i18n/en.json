@@ -11346,6 +11346,26 @@
     "emptyTitle": "You have no subjects yet",
     "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
+  "attemptPreparing": {
+    "statusTitle": "We're preparing your attempt",
+    "statusBody": "This takes a few seconds. Stay on this page: as soon as it is ready we show you the command that opens the app.",
+    "commandTitle": "Your command to open the app",
+    "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
+    "commandLoading": "Waiting for the command",
+    "failedTitle": "We couldn't open the attempt",
+    "retry": "Try again",
+    "opening": "Opening the challenge…"
+  },
+  "workspaceStatus": {
+    "chip": {
+      "PROVISIONING": "Repository: preparing",
+      "READY": "Repository: ready",
+      "FAILED": "Repository: error"
+    },
+    "failedTitle": "We couldn't prepare your repository",
+    "failedBody": "Your attempt was not used up. Go back to the web and start again.",
+    "failedAction": "Start again"
+  },
   "attemptGate": {
     "sessionRequired": "Sign in to start the challenge.",
     "prerequisite_pending": "You still need to complete a previous node",

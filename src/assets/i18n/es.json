@@ -11346,6 +11346,26 @@
     "emptyTitle": "Aún no tenés asignaturas",
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
+  "attemptPreparing": {
+    "statusTitle": "Estamos preparando tu intento",
+    "statusBody": "Esto tarda unos segundos. Quedate en esta página: apenas esté listo, te mostramos el comando para abrir la app.",
+    "commandTitle": "Tu comando para abrir la app",
+    "commandBody": "Cuando tu intento esté listo, acá aparece el comando para abrir la app de evaluación en tu computadora.",
+    "commandLoading": "Esperando el comando",
+    "failedTitle": "No pudimos abrir el intento",
+    "retry": "Reintentar",
+    "opening": "Abriendo el desafío…"
+  },
+  "workspaceStatus": {
+    "chip": {
+      "PROVISIONING": "Repositorio: preparando",
+      "READY": "Repositorio: listo",
+      "FAILED": "Repositorio: con error"
+    },
+    "failedTitle": "No pudimos preparar tu repositorio",
+    "failedBody": "Tu intento no se consumió. Volvé a la web y empezá de nuevo.",
+    "failedAction": "Empezar de nuevo"
+  },
   "attemptGate": {
     "sessionRequired": "Iniciá sesión para abrir el desafío.",
     "prerequisite_pending": "Te falta completar un nodo previo",
