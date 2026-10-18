@@ -254,8 +254,28 @@ describe('CalibrationRunPageComponent', () => {
     page.publish();
 
     expect(page.pending()).toHaveLength(1);
-    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishFailed');
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishConflict');
     expect(page.publishing()).toBe(false);
+  });
+
+  it('says publishing failed when the failure is not a conflict', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.pending()).toHaveLength(1);
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishFailed');
   });
 
   it('checks the run again while it runs', () => {

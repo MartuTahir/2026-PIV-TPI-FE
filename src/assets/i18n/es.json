@@ -9233,7 +9233,8 @@
         "publish": "Publicar versión nueva",
         "publishing": "Publicando…",
         "published": "Se publicó la versión {{ version }} del Golden Set. Ya podés calibrar con ella.",
-        "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo."
+        "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo.",
+        "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo."
       },
       "review": {
         "title": "Caso {{ n }} · {{ dimension }}",

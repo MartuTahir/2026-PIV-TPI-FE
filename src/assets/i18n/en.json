@@ -9233,7 +9233,8 @@
         "publish": "Publish new version",
         "publishing": "Publishing…",
         "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
-        "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again."
+        "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again.",
+        "publishConflict": "This Golden Set already has a draft or a newer version than the one the run used. Check it in the Golden Set tab before correcting again."
       },
       "review": {
         "title": "Case {{ n }} · {{ dimension }}",
