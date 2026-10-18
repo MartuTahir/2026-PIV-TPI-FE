@@ -19,8 +19,8 @@ import { CardErrors, countCardErrors } from '../../data-access/cards/card-valida
 import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import {
   METHODS_CARD_TYPE_ID,
+  SCORING_MODES,
   TestCard,
-  TestCardScoring,
 } from '../../data-access/cards/test-card.model';
 import {
   countClassMethodsErrors,
@@ -28,8 +28,6 @@ import {
 } from '../../data-access/test-tree/class-methods-validation';
 import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { ClassMethodsSelectorComponent } from '../class-methods-selector/class-methods-selector.component';
-
-const SCORING_MODES: readonly TestCardScoring[] = ['proportional', 'all_or_nothing'];
 
 /** i18n key (under `autoGrading.cards.errors`) of each local field error. */
 const ERROR_KEYS: {

@@ -1,4 +1,4 @@
-import { TestCard, TestCardScoring } from './test-card.model';
+import { SCORING_MODES, TestCard, TestCardScoring } from './test-card.model';
 import { MAX_SLUG_LENGTH } from './slug';
 
 /**
@@ -47,11 +47,6 @@ export type CardErrorsByUid = Readonly<Record<string, CardErrors>>;
  * Suite id format accepted by the Sandbox.
  */
 const SUITE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-
-/**
- * Scoring modes the Sandbox accepts.
- */
-const SCORING_MODES: readonly TestCardScoring[] = ['proportional', 'all_or_nothing'];
 
 /**
  * Validates the fields of every card locally. Ids are compared without case, like `uniqueSlug`,

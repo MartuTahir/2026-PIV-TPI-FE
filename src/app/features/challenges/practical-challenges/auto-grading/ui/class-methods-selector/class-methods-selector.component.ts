@@ -18,6 +18,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { METHODS_CARD_TYPE_ID } from '../../data-access/cards/test-card.model';
 import {
   MethodsError,
   validateClassMethods,
@@ -58,7 +59,7 @@ export class ClassMethodsSelectorComponent {
   readonly errors = computed(() =>
     validateClassMethods(
       {
-        typeId: this.selectsMethods() ? 'methods' : 'class',
+        typeId: this.selectsMethods() ? METHODS_CARD_TYPE_ID : 'class',
         className: this.className(),
         methods: this.methods(),
       },

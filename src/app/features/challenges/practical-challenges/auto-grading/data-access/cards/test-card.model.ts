@@ -9,6 +9,9 @@ export const METHODS_CARD_TYPE_ID = 'methods';
  */
 export type TestCardScoring = 'proportional' | 'all_or_nothing';
 
+/** Scoring modes the Sandbox accepts, in the order the card offers them. */
+export const SCORING_MODES: readonly TestCardScoring[] = ['proportional', 'all_or_nothing'];
+
 /**
  * How much of a suite the student sees: every test, only the status, or only the score.
  */
