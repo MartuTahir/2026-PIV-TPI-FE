@@ -12,15 +12,16 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+
 import { Observable, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
   GenericTextarea,
+  GenericPageLoading,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
@@ -65,6 +66,7 @@ import {
 } from '../../data-access/inline-answer-key';
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 
 /**
@@ -111,6 +113,7 @@ const PRACTICAL_TYPES: readonly ChallengeType[] = [
   ChallengeType.CodeCompletion,
   ChallengeType.BugHunting,
   ChallengeType.VirtualPeerCodeReview,
+  ChallengeType.SokobanCodeGates,
 ];
 
 /**
@@ -121,6 +124,7 @@ const SUPPORTED_TYPES: readonly ChallengeType[] = [
   ChallengeType.AlgorithmsWithAutomaticTests,
   ChallengeType.BugHunting,
   ChallengeType.CodeCompletion,
+  ChallengeType.SokobanCodeGates,
 ];
 
 /**
@@ -385,16 +389,22 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
     GenericTextarea,
     InlineKeyEditorComponent,
+    GenericPageLoading,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
     TPipe,
   ],
   template: `
     <section class="content">
-      <a routerLink="/challenges" class="content__back">{{ 'contentPage.back' | t }}</a>
+      <a [routerLink]="backTarget()" class="content__back">{{ backLabelKey() | t }}</a>
+
+      <generic-page-loading
+        [loading]="pageLoading()"
+        [title]="(ensuring() ? 'contentPage.preparingRepository' : 'contentPage.preparing') | t"
+        [description]="ensuring() ? ('contentPage.preparingHint' | t) : ''"
+      />
 
       @if (needsCourse()) {
         <section class="card">
@@ -463,8 +473,8 @@ const writeEditorHeight = (key: string, height: number): void => {
             </generic-button>
           </form>
         </section>
-      } @else if (ensuring() || challenge.isLoading() || filesResource.isLoading()) {
-        <generic-spinner [label]="'contentPage.preparing' | t" />
+      } @else if (pageLoading()) {
+        <!-- The loading status stays mounted above so assistive technology can observe updates. -->
       } @else if (ensureError(); as message) {
         <generic-callout tone="red" [title]="'contentPage.prepareFailedTitle' | t">
           <p>{{ message }}</p>
@@ -974,9 +984,32 @@ export class ChallengeContentPageComponent implements OnDestroy {
 
   private readonly router = inject(Router);
 
+  private readonly route = inject(ActivatedRoute);
+
   private readonly storage = inject(DRAFT_STORAGE);
 
   private readonly themeService = inject(ThemeService);
+
+  /** Query parameters of the entry URL, so the authoring context stays current. */
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /** Course context carried by the entry link (`origin=course`). */
+  private readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  /** Back destination: the safe course return URL, or the catalog standalone. */
+  readonly backTarget = computed<readonly string[] | UrlTree>(() => {
+    const returnUrl = this.authoringContext().returnUrl;
+    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+  });
+
+  /** Translation key of the back link, which names the course it returns to. */
+  readonly backLabelKey = computed(() =>
+    this.authoringContext().returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back',
+  );
 
   /**
    * Challenge identifier carried by the route parameter.
@@ -1368,6 +1401,11 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * challenge.
    */
   readonly ensuring = signal(false);
+  readonly pageLoading = computed(
+    () =>
+      !this.needsCourse() &&
+      (this.ensuring() || this.challenge.isLoading() || this.filesResource.isLoading()),
+  );
 
   /**
    * Message of the last Motor hand-off failure, or undefined once it succeeds.
@@ -1730,11 +1768,18 @@ export class ChallengeContentPageComponent implements OnDestroy {
 
   /**
    * Commits the template content and, when the save succeeds, returns to the
-   * challenge catalog.
+   * course the flow came from, or to the challenge catalog when standalone.
    */
   saveAndReturnToCatalog(): void {
     this.savingContent.set(true);
-    this.commitContent(() => void this.router.navigate(['/challenges']));
+    this.commitContent(() => {
+      const returnUrl = this.authoringContext().returnUrl;
+      if (returnUrl) {
+        void this.router.navigateByUrl(returnUrl).catch(() => undefined);
+      } else {
+        void this.router.navigate(['/challenges']);
+      }
+    });
   }
 
   /**
@@ -1826,9 +1871,15 @@ export class ChallengeContentPageComponent implements OnDestroy {
           return;
         }
         this.service.select(id);
-        // An inline challenge stays here: its answer key editor lives on this page.
+        // Inline challenges keep their answer key editor on this page.
         if (!isInlineType(type)) {
-          void this.router.navigate(['/challenges/practical/edit', id]).catch(() => undefined);
+          const context = this.authoringContext();
+          const navigation = Object.keys(context).length
+            ? this.router.navigate(['/challenges/practical/edit', id], {
+                queryParams: { ...context },
+              })
+            : this.router.navigate(['/challenges/practical/edit', id]);
+          void navigation.catch(() => undefined);
         }
       },
       error: (error: unknown) => {
@@ -1880,17 +1931,20 @@ export class ChallengeContentPageComponent implements OnDestroy {
 
   /**
    * Persists the chosen course (and the optional cohort) as query parameters of
-   * the current URL, so a reload of the authoring page keeps the context and
-   * does not ask for them again.
+   * the current URL, keeping the authoring context, so a reload of the
+   * authoring page does not ask for them again.
    * @param course the chosen course id
    * @param cohort the chosen cohort id, or undefined
    */
   private rememberCourseInUrl(course: string, cohort: string | undefined): void {
-    const queryParams: Record<string, string> = { courseId: course };
-    if (cohort) {
-      queryParams['cohortId'] = cohort;
-    }
-    void this.router.navigate([], { queryParams, replaceUrl: true }).catch(() => undefined);
+    const nextQueryParams = {
+      ...this.authoringContext(),
+      courseId: course,
+      ...(cohort ? { cohortId: cohort } : {}),
+    };
+    void this.router
+      .navigate([], { queryParams: nextQueryParams, replaceUrl: true })
+      .catch(() => undefined);
   }
 
   /**

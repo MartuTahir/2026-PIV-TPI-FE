@@ -75,7 +75,10 @@
     </fieldset>
   }
 
-  <!-- Code the student reads to answer: it travels inside the statement, never run. -->
+  <!--
+    Code belongs to the practical challenges, so a theoretical question no longer adds it. A
+    question saved with code still shows it, so the professor can edit or remove it.
+  -->
   @if (hasCode()) {
     <fieldset class="form-section statement-code">
       <legend class="section-legend">{{ 'theoryForm.code' | t }}</legend>
@@ -98,10 +101,6 @@
         (valueChange)="codeSource.set($event)"
       />
     </fieldset>
-  } @else {
-    <generic-button class="add-code" variant="ghost" size="sm" (click)="addCode()">
-      {{ 'theoryForm.addCode' | t }}
-    </generic-button>
   }
 </div>
 
@@ -112,8 +111,10 @@
       <app-theory-choice-editor
         [options]="mcOptions()"
         [mode]="mcMode()"
+        [kind]="mcKind()"
         [modeOptions]="mcModeOptions()"
         [modeHelp]="mcModeHelp()"
+        [partial]="mcPartial()"
         [penaltyLabel]="mcPenaltyLabel()"
         [penalty]="penalty()"
         [usesWeights]="mcUsesWeights()"
@@ -123,15 +124,18 @@
         [invalidWeightRange]="mcHasInvalidWeightRange()"
         [weightsValid]="mcWeightsValid()"
         [weights]="mcWeights()"
+        [weightLocks]="mcWeightLocks()"
         [correctIndexes]="mcCorrectSet()"
         [correctIndex]="mcCorrectIndex()"
         [errors]="fieldErrors()"
-        (modeChanged)="setMcMode($event)"
+        (kindChanged)="setMcKind($event)"
+        (partialChanged)="setMcPartial($event)"
         (penaltyChanged)="penalty.set($event)"
         (splitWeights)="splitMcWeightsEvenly()"
         (correctToggled)="toggleMcCorrectOption($event)"
         (optionChanged)="updateMcOption($event.index, $event.value)"
         (weightChanged)="updateMcWeight($event.index, $event.value)"
+        (weightLockToggled)="toggleMcWeightLock($event)"
         (optionRemoved)="removeMcOption($event)"
         (optionAdded)="addMcOption()"
       />

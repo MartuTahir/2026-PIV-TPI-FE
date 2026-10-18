@@ -124,7 +124,7 @@ describe('CohortRosterPageComponent', () => {
   });
 
   it('renders the page title and a search control with an accessible label', () => {
-    expect(compiled.querySelector('h1')?.textContent).toContain('Padrón de la cohorte');
+    expect(compiled.querySelector('h1')?.textContent).toContain('Padrón del curso');
 
     const input = fixture.debugElement.query(By.css('generic-input'));
     expect(input).not.toBeNull();

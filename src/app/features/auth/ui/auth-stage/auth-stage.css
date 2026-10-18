@@ -56,10 +56,6 @@
   top: 12px;
   right: 12px;
   z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 
 .wrap {
@@ -76,6 +72,15 @@
 
 .rig.plain {
   padding-top: 0;
+}
+
+/* The mascot sits behind the top edge of the card, so the card hides its lower body. */
+app-mascot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 0;
+  transform: translateX(-50%);
 }
 
 .rig.spin {
@@ -134,7 +139,7 @@
 
 @media (width <= 520px) {
   .stage {
-    padding: 84px 10px 40px;
+    padding: 84px 16px 40px;
   }
 
   .card {

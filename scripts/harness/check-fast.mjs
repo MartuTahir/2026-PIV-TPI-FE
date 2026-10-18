@@ -60,17 +60,34 @@ if (steps.length === 0) {
   process.exit(0);
 }
 
+const NPX_BATCH_SIZE = 40;
+
 let failed = false;
 for (const [label, npxArgs] of steps) {
   console.log(`[check:fast] ${label} (${npxArgs.length - 1} file(s))`);
   const [command, ...rest] = npxArgs;
-  const result = command.startsWith('node:')
-    ? spawnSync('node', [command.slice(5), ...rest], { stdio: 'inherit' })
-    : spawnSync('npx', ['--no-install', command, ...rest], {
+  if (command.startsWith('node:')) {
+    // Node processes also hit the Windows argument limit on large merges.
+    for (let i = 0; i < rest.length; i += NPX_BATCH_SIZE) {
+      const result = spawnSync('node', [command.slice(5), ...rest.slice(i, i + NPX_BATCH_SIZE)], {
         stdio: 'inherit',
-        shell: process.platform === 'win32',
       });
-  if (result.status !== 0) failed = true;
+      if (result.status !== 0) failed = true;
+    }
+    continue;
+  }
+  // On Windows npx runs through cmd.exe, whose command line caps at ~8 KB: a merge that
+  // stages a hundred files overflows it, so the files go in batches.
+  const flags = rest.filter(arg => arg.startsWith('-'));
+  const targets = rest.filter(arg => !arg.startsWith('-'));
+  for (let i = 0; i < targets.length; i += NPX_BATCH_SIZE) {
+    const batch = targets.slice(i, i + NPX_BATCH_SIZE);
+    const result = spawnSync('npx', ['--no-install', command, ...flags, ...batch], {
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
+    if (result.status !== 0) failed = true;
+  }
 }
 
 if (failed) {

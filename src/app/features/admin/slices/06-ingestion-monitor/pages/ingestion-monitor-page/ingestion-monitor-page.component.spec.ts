@@ -138,7 +138,7 @@ describe('IngestionMonitorPageComponent', () => {
     await createFixture({ value: [stats] }, { value: [event] });
 
     // WHEN
-    element().querySelector<HTMLButtonElement>('.source-card')?.click();
+    element().querySelector<HTMLButtonElement>('.source-open')?.click();
     fixture.detectChanges();
 
     // THEN
@@ -165,6 +165,33 @@ describe('IngestionMonitorPageComponent', () => {
 
     // THEN
     expect(element().querySelector('.view-head')?.textContent).toContain('Al día');
+  });
+
+  it('detail_header_showsTheSameHealthLightAsTheCardWithItsRule', async () => {
+    // GIVEN
+    const degraded: SourceIngestionStats = {
+      ...stats,
+      eventsLastHour: 8,
+      errorRatio: 0.2,
+      healthStatus: 'DEGRADED',
+    };
+    await createFixture({ value: [degraded] }, { value: [event] });
+    const cardLight = element()
+      .querySelector('.source-card app-source-health-badge')
+      ?.textContent?.trim();
+
+    // WHEN
+    openSource();
+    const trigger = element().querySelector('.view-head app-source-health-badge button');
+    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(cardLight).toBe('Con errores');
+    expect(trigger?.textContent?.trim()).toBe(cardLight);
+    expect(element().querySelector('.view-head [role="tooltip"]')?.textContent).toBe(
+      'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
+    );
   });
 
   it('overview_freshnessLoading_showsASpinner', async () => {

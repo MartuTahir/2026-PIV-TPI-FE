@@ -21,9 +21,8 @@ export interface GlobalParameter {
 }
 
 /**
- * The 6 external and suspended parameters, shown as static reference only
- * Parameters completed with default references (RF-CFG-04, Sprint 2).
- * All 24 parameters are enabled and editable in the unified catalog.
+ * External parameters not seeded by Backoffice, shown with default references
+ * (RF-CFG-04, Sprint 2). All of them are enabled and editable in the unified catalog.
  */
 export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
   {
@@ -66,16 +65,6 @@ export const EXTERNAL_PARAMETERS: GlobalParameter[] = [
     status: 'CONFIRMED',
     category: 'ECONOMY',
     sourceTeam: 'Tema 08 (Banco)',
-  },
-  {
-    key: 'PAR-21',
-    name: 'Límite de apelaciones consecutivas',
-    description: 'Máximo de apelaciones permitidas por alumno en una ventana',
-    value: 3,
-    version: 1,
-    status: 'CONFIRMED',
-    category: 'EVALUATION',
-    sourceTeam: 'Tema 05 (Prácticos)',
   },
   {
     key: 'PAR-24',

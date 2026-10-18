@@ -44,6 +44,18 @@ export interface Conversation {
   readonly canWrite: boolean;
   readonly archive: ArchiveFlags;
   readonly memberIds: readonly string[];
+  /** Whether the signed-in person silenced the notices of this room (HU3/17). */
+  readonly muted: boolean;
+}
+
+/**
+ * Answer of `PUT /api/notifications/chat/channels/{channelId}/mute`.
+ * The case converter reads the `channel_id` wire key as camelCase. The call is
+ * idempotent: asking for the state a channel already has answers the same way.
+ */
+export interface ChannelMuteState {
+  readonly channelId: string;
+  readonly muted: boolean;
 }
 
 /** One person the caller already knows and offers to chat. */
@@ -86,22 +98,6 @@ export interface OpenConversationRequest {
   readonly reason?: string | null;
 }
 
-/** Spanish label for a room kind. */
-export function conversationKindLabel(kind: ConversationKind): string {
-  switch (kind) {
-    case 'STUDENT_PAIR':
-      return 'Compañeros';
-    case 'STUDENT_TEACHER':
-      return 'Alumno y docente';
-    case 'STAFF':
-      return 'Equipo docente';
-    case 'ADMIN_DIRECT':
-      return 'Administración';
-    case 'GROUP':
-      return 'Sala grupal';
-  }
-}
-
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
@@ -109,6 +105,8 @@ export interface ChannelMessage {
   readonly authorRole: string;
   readonly content: string;
   readonly createdAt: string;
+  /** People the message mentions (HU3/16); absent on older backends and plain messages. */
+  readonly mentions?: readonly string[];
 }
 
 /** Newest-first page of a channel the caller belongs to. */
@@ -124,6 +122,8 @@ export interface ChatLiveMessage {
   readonly authorId: string;
   readonly body: string;
   readonly createdAt: string;
+  /** People the message mentions (HU3/16), when there are any. */
+  readonly mentions?: readonly string[];
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */
@@ -259,6 +259,8 @@ export interface LocalChatMessage {
   readonly blockedAt?: string;
   /** Error detail if network transport failed. */
   readonly errorMessage?: string;
+  /** People this message mentions, kept so a retry sends them again. */
+  readonly mentions?: readonly string[];
 }
 
 /**
@@ -271,6 +273,8 @@ export interface SendStompChatMessagePayload {
   readonly content: string;
   /** Client correlation id. Wire key: `client_message_id`. */
   readonly clientMessageId: string;
+  /** People the message mentions (HU3/16), absent when it mentions nobody. Wire key: `mentions`. */
+  readonly mentions?: readonly string[];
 }
 
 /**
@@ -331,4 +335,24 @@ export interface StompSubscriptionHandle {
   readonly destination: string;
   /** Method to unsubscribe and release listeners. */
   readonly unsubscribe: () => void;
+}
+
+/** Unread count of one channel, from `GET /api/notifications/chat/unread`. */
+export interface ChatUnreadChannel {
+  /** Channel or conversation identifier. */
+  readonly channelId: string;
+  /** Messages the caller has not read in that channel. */
+  readonly count: number;
+}
+
+/**
+ * Per-channel unread counts for the signed-in person.
+ * `GET /api/notifications/chat/unread`. The case converter reads the snake_case wire,
+ * so `channel_id` and the `channels` collection arrive camelCase.
+ */
+export interface ChatUnreadBreakdown {
+  /** Total unread messages across every channel. */
+  readonly total: number;
+  /** One entry per channel with unread messages. */
+  readonly channels: readonly ChatUnreadChannel[];
 }

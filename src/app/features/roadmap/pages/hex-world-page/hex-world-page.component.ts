@@ -2,14 +2,15 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
+  effect,
   ElementRef,
   HostListener,
-  OnDestroy,
-  computed,
-  effect,
   inject,
   input,
   linkedSignal,
+  OnDestroy,
   signal,
   untracked,
   viewChild,
@@ -34,10 +35,16 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
-import { worldUnlockOf } from '../../domain/world-unlock';
+import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
-import { sectionLockState, unitLockMessage, unitLockOf } from '../../domain/unlock-rules';
+import {
+  prerequisitesOf,
+  sectionLockState,
+  unitLockMessage,
+  unitLockOf,
+  unitLockReasonKey,
+} from '../../domain/unlock-rules';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -48,7 +55,9 @@ import {
   type ModulePlaced,
   type NpcSpot,
   type WorldLayout,
+  withCourseMentor,
 } from '../../domain/world-gen/world-gen';
+import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
 import { genQuestion, type Question } from '../../domain/quiz/math';
 import { World3dService } from '../../engine/world-3d.service';
 import { AudioService } from '../../engine/audio.service';
@@ -71,6 +80,7 @@ import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
 } from '../../ui/npc-dialogue/npc-dialogue.component';
+import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
   afterReadingLine,
   annexIdOf,
@@ -78,6 +88,7 @@ import {
   departureLine,
   LIBRARIAN,
   librarianTalk,
+  npcName,
   towerHint,
   type LibrarianContext,
   type NpcAnnex,
@@ -99,19 +110,37 @@ import {
   unitNodeEntriesOf,
 } from '../../data-access/roadmap/unit-content';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericDropdown,
+  GenericEmptyState,
+  type GenericMenuItem,
+  GenericPopover,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
+
+/** How long the controls line stays on screen after entering the unit. */
+const HINT_MS = 8000;
 
 @Component({
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
+  host: {
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     RouterLink,
     TPipe,
     MarketAccessComponent,
     ShopInteriorComponent,
     NpcDialogueComponent,
+    HexNpcPromptComponent,
     GenericButton,
+    GenericDropdown,
+    GenericPopover,
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
@@ -140,6 +169,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private world3d = inject(World3dService);
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
+  /** The course's guide: name and look its teacher chose (T-69.2). */
+  private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
   private auth = inject(AuthService);
@@ -210,6 +241,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         challengesPassed: towers.filter(id => this.towerPassed(id)).length,
         challengesTotal: towers.length,
       },
+      // The keepers name the course's librarian (T-69.2: the name its teacher gave it)
+      librarian: this.layout?.npcs.find(n => n.role === 'librarian')?.character,
     };
   }
 
@@ -482,6 +515,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
   /** Every node of the unit only reveals it exists: the world is shown, but locked (HU-05 CA2). */
   protected readonly unitLocked = computed(() => isUnitLocked(this.unitEntries()));
+  /** Every node locked for lack of lives: the unit says so instead of "it will unlock later". */
+  protected readonly unitOutOfLives = computed(
+    () =>
+      this.unitLocked() &&
+      this.unitEntries().every(entry => 'blockReason' in entry && entry.blockReason === 'no_lives'),
+  );
   /**
    * Set when the unit waits for others (its rules or an entry prerequisite from another unit): the
    * biome is not shown, only which units to complete. Reaching it by URL ends here too, not only
@@ -496,13 +535,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const roadmap = this.store.roadmap();
     const progress = this.store.progress();
     if (!section || !roadmap || !progress) return null;
-    if (!sectionLockState(section, roadmap, progress).locked) return null;
+    const state = sectionLockState(section, roadmap, progress);
+    if (!state.locked) return null;
     const lock = unitLockOf(this.store.sections(), progress, section.id);
     if (lock) {
       const message = unitLockMessage(lock);
       return this.i18n.t(message.key, message.params);
     }
-    return this.i18n.t('worldsPage.unitLocked.generic');
+    return this.i18n.t(unitLockReasonKey(state.reason));
   });
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
@@ -554,6 +594,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>('free');
+  /** Settings that are set once and need no room in the bar: camera, effects, the character. */
+  protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const camera = this.i18n.t(
+      this.view() === 'third'
+        ? 'hexWorld.camThird'
+        : this.view() === 'first'
+          ? 'hexWorld.camFirst'
+          : 'hexWorld.camFree',
+    );
+    const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
+    const items: GenericMenuItem[] = [
+      { id: 'camera', label: this.i18n.t('hexWorld.settingsCamera', { mode: camera }) },
+      { id: 'effects', label: `✨ ${effects}` },
+    ];
+    if (this.avatarName()) {
+      items.push({
+        id: 'avatar',
+        label: this.i18n.t('hexWorld.settingsAvatar', { name: this.avatarName() }),
+        disabled: true,
+      });
+    }
+    return items;
+  });
+
+  protected onSetting(item: GenericMenuItem): void {
+    if (item.id === 'camera') this.toggleView();
+    if (item.id === 'effects') this.toggleEffects();
+  }
+
+  /** The controls line shows for a few seconds on arrival, then only behind the HUD's "?". */
+  protected readonly hintVisible = signal(true);
+  private readonly hintTimer = setTimeout(() => this.hintVisible.set(false), HINT_MS);
+  private readonly clearHintTimer = inject(DestroyRef).onDestroy(() =>
+    clearTimeout(this.hintTimer),
+  );
+
   /** Movement help according to the view (in 3rd person A/D turn, they do not strafe). */
   readonly hint = computed(() => {
     this.i18n.lang();
@@ -582,6 +659,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
+  readonly currentLayout = signal<WorldLayout | null>(null);
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
   /** The reading text is the node's own description; a node with none shows only its material. */
   textReading = (m: AttachmentMarker): string => m.description?.trim() ?? '';
@@ -627,6 +705,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
+    });
+    effect(() => {
+      const obj = this.nextObjective();
+      this.world3d.setGuideNode?.(obj?.nodeId ?? null, obj?.status ?? 'ready');
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
@@ -711,6 +793,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
+    // The course's guide (T-69.2: name and look the teacher chose), asked alongside the avatar;
+    // it never fails: without an answer the world keeps Hernán.
+    const mentor = this.mentors.mentorOf(id);
     this.store.open(id);
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
@@ -718,6 +803,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.activeUnitId.set(u.id);
     this.title.set(u.title);
     this.layout = genSectionWorld(u, id);
+    this.currentLayout.set(this.layout);
     this.currentBiome.set(this.layout.biome ?? 'meadow');
     this.layoutIds.set({
       chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
@@ -739,6 +825,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         avatarSpec = 'Knight';
       }
     }
+    this.layout = withCourseMentor(this.layout, await mentor);
+    this.currentLayout.set(this.layout);
 
     this.world3d
       .init(
@@ -915,12 +1003,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
+   * Next target for the character's navigation ring (arrow).
+   * Respects the prerequisite graph and fog frontier (`worldUnlock().open`) so it never points
+   * to a stretch still hidden under the fog.
+   * Status `'blocked'` (red / segmented ring + stop bar) indicates that the challenge tower of
+   * the current open stretch is blocked by this unread required annex; once all annexes of the
+   * stretch are read, status `'ready'` (green / continuous ring + double chevron) points to the
+   * unlocked challenge tower itself.
+   */
+  readonly nextObjective = computed((): { nodeId: string; status: 'blocked' | 'ready' } | null => {
+    // Read the layout signal first: `towerIds()`/`allComplete()` use the plain `layout` field, and
+    // bailing out before touching a signal would freeze this computed at null for good.
+    const layout = this.currentLayout();
+    if (!layout) return null;
+    const open = this.worldUnlock().open;
+    const visited = new Set(this.visitedIds());
+    const passed = new Set(this.passedIds());
+    const attachments = layout.attachments ?? [];
+
+    for (const towerId of this.towerIds()) {
+      if (!open.has(towerId)) continue;
+      const unread = attachments.find(a => a.moduleId === towerId && !visited.has(a.attachmentId));
+      if (unread) return { nodeId: unread.attachmentId, status: 'blocked' };
+      if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
+    }
+
+    const unreadOpen = attachments.find(a => open.has(a.moduleId) && !visited.has(a.attachmentId));
+    return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
+  });
+
+  /**
    * Stretches the fog reveals, from the teacher's prerequisite graph (HU-13) and the student's real
    * progress, instead of the old "previous tower complete" array rule. `frontier` is the first
    * stretch still under the fog, which is where the world anchors the wall.
    */
   private readonly worldUnlock = computed(() => {
-    const attachments = this.layout?.attachments ?? [];
+    const layout = this.currentLayout() ?? this.layout;
+    const attachments = layout?.attachments ?? [];
     const towerIds = this.towerIds();
     // A teacher/gestor preview reveals the whole world: no fog, no blocked stretches.
     if (!this.isStudentSession()) {
@@ -941,15 +1060,30 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         return activity ? prerequisiteModeOf(activity) : 'AND';
       },
     });
-    // The backend resolves each node's gate (prerequisites, mandatory content read and lives), so
-    // when it reports this unit's nodes the fog follows its status: a stretch is open when its node
-    // is not locked (a node without a row reads as locked), and the wall sits at the first locked
-    // one. The front's own derivation is the fallback for a world with no such progress data.
+    // When the backend reported this unit's nodes the fog follows their status, without trapping
+    // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    const open = new Set(towerIds.filter(id => (rowById.get(id)?.status ?? 'locked') !== 'locked'));
-    return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };
+    return worldUnlockWithProgress(towerIds, rowById, derived);
   });
+
+  /**
+   * Name of the first node the fogged stretch still waits for, outside the stretch itself; undefined
+   * when there is none to name (the generic "previous challenge" message is shown then).
+   */
+  private fogBlockerTitle(frontier: string | null): string | undefined {
+    if (!frontier) return undefined;
+    const attachments = this.layout?.attachments ?? [];
+    const own = new Set([
+      frontier,
+      ...attachments.filter(a => a.moduleId === frontier).map(a => a.attachmentId),
+    ]);
+    const done = new Set([...this.visitedIds(), ...this.passedIds()]);
+    const pending = prerequisitesOf(this.store.connections(), frontier).find(
+      id => !own.has(id) && !done.has(id),
+    );
+    return pending ? this.activityOf(pending)?.name : undefined;
+  }
 
   /** Number of stretches the fog already revealed (its wall hides the rest). */
   unlockedCount(): number {
@@ -980,9 +1114,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private goToNode(nodeId: string): void {
     const trip = this.world3d.goToNode(nodeId);
     if (trip === 'fogged') {
-      // The wall sits in front of the first stretch whose prerequisites are still pending.
-      const blocking = this.worldUnlock().frontier;
-      const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
+      // The wall sits in front of the first stretch whose prerequisites are still pending; the
+      // message names what to complete first, outside that stretch, not the fogged stretch itself.
+      const title = this.fogBlockerTitle(this.worldUnlock().frontier);
       this.showToast(
         title
           ? this.i18n.t('hexWorld.toast.fogBlockedBy', { title })
@@ -1063,7 +1197,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (holder) {
         this.world3d.highlightNpc(holder.moduleId);
         this.showToast(
-          this.i18n.t('hexWorld.toast.talkFirst', { name: this.i18n.t(holder.character.name) }),
+          this.i18n.t('hexWorld.toast.talkFirst', { name: npcName(this.i18n, holder.character) }),
         );
         return;
       }

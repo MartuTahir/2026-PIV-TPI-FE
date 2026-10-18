@@ -8,7 +8,14 @@
     <div class="title-block">
       <generic-title [level]="1">{{ pageTitleKey() | t }}</generic-title>
       <p class="page-subtitle">
-        {{ (isEditing() ? 'challengeForm.editSubtitle' : 'challengeForm.createSubtitle') | t }}
+        {{
+          (isReadOnly()
+            ? 'challengeForm.viewSubtitle'
+            : isEditing()
+              ? 'challengeForm.editSubtitle'
+              : 'challengeForm.createSubtitle'
+          ) | t
+        }}
       </p>
     </div>
   </header>
@@ -43,38 +50,46 @@
         <p>{{ errorMessage() }}</p>
       </generic-callout>
     }
+    @if (isReadOnly()) {
+      <generic-callout tone="info" [title]="'challengeForm.viewNoticeTitle' | t">
+        <p>{{ 'challengeForm.viewNotice' | t }}</p>
+      </generic-callout>
+    }
     <section class="form-section" data-form-view="basic" aria-labelledby="challenge-basic-title">
       <generic-title [level]="2" id="challenge-basic-title">
         {{ 'challengeForm.basicInformation' | t }}
       </generic-title>
-      <generic-input
-        [label]="'challengeForm.fields.title' | t"
-        [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
-        [required]="true"
-        [maxlength]="100"
-        [(value)]="title"
-        [error]="titleError()"
-        [disabled]="fieldsDisabled()"
-      />
-      <generic-textarea
-        [label]="'challengeForm.fields.description' | t"
-        [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
-        [maxLength]="descriptionMax"
-        [showCount]="true"
-        [rows]="3"
-        [(value)]="description"
-        [error]="descriptionError()"
-        [disabled]="fieldsDisabled()"
-      />
+      <div class="intro-grid">
+        <generic-input
+          [label]="'challengeForm.fields.title' | t"
+          [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
+          [required]="true"
+          [maxlength]="100"
+          [(value)]="title"
+          [error]="titleError()"
+          [disabled]="fieldsDisabled()"
+        />
+        <generic-textarea
+          [label]="'challengeForm.fields.description' | t"
+          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+          [maxLength]="descriptionMax"
+          [showCount]="true"
+          [rows]="2"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="fieldsDisabled()"
+        />
+      </div>
 
       <div class="form-grid">
         <generic-select
           [label]="'challengeForm.fields.type' | t"
+          [hint]="isTypeLocked() ? ('challengeForm.fields.typeLockedHint' | t) : ''"
           [required]="true"
           [options]="typeOptions()"
           [(value)]="type"
           [error]="typeError()"
-          [disabled]="fieldsDisabled() || isEditing()"
+          [disabled]="fieldsDisabled() || isEditing() || isTypeLocked()"
         />
         <div class="field-with-help">
           <generic-select
@@ -121,73 +136,73 @@
           <app-field-help class="field-help-slot" field="approvalThreshold" />
         </div>
 
-        <div class="deadline-inputs">
-          <generic-input
-            type="date"
-            [label]="'challengeForm.fields.deadlineDate' | t"
-            [hint]="'challengeForm.fields.deadlineDateHint' | t"
-            [required]="true"
-            [(value)]="deadlineDate"
-            [error]="deadlineError()"
-            [disabled]="fieldsDisabled()"
-          />
-          <generic-input
-            type="time"
-            [label]="'challengeForm.fields.deadlineTime' | t"
-            [hint]="'challengeForm.fields.deadlineTimeHint' | t"
-            [(value)]="deadlineTime"
-            [disabled]="fieldsDisabled() || !deadlineDate()"
-          />
-        </div>
         <div class="deadline-inputs opens-inputs">
           <generic-input
-            type="date"
+            [type]="isReadOnly() && !opensDate() ? 'text' : 'date'"
             [label]="'challengeForm.fields.opensDate' | t"
-            [hint]="'challengeForm.fields.opensDateHint' | t"
-            [(value)]="opensDate"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.opensDateHint' | t)"
+            [value]="
+              isReadOnly() && !opensDate() ? ('challengeForm.fields.noDate' | t) : opensDate()
+            "
+            (valueChange)="opensDate.set($event)"
             [error]="opensAtError()"
             [disabled]="fieldsDisabled()"
           />
           <generic-input
-            type="time"
+            [type]="isReadOnly() && !opensTime() ? 'text' : 'time'"
             [label]="'challengeForm.fields.opensTime' | t"
-            [hint]="'challengeForm.fields.opensTimeHint' | t"
-            [(value)]="opensTime"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.opensTimeHint' | t)"
+            [value]="
+              isReadOnly() && !opensTime() ? ('challengeForm.fields.noTime' | t) : opensTime()
+            "
+            (valueChange)="opensTime.set($event)"
             [disabled]="fieldsDisabled() || !opensDate()"
           />
         </div>
-        <div class="mandatory-check-cell">
-          <div class="field-with-help">
+        <div class="deadline-inputs">
+          <generic-input
+            [type]="isReadOnly() && !deadlineDate() ? 'text' : 'date'"
+            [label]="'challengeForm.fields.deadlineDate' | t"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.deadlineDateHint' | t)"
+            [value]="
+              isReadOnly() && !deadlineDate() ? ('challengeForm.fields.noDate' | t) : deadlineDate()
+            "
+            (valueChange)="deadlineDate.set($event)"
+            [error]="deadlineError()"
+            [disabled]="fieldsDisabled()"
+          />
+          <generic-input
+            [type]="isReadOnly() && !deadlineTime() ? 'text' : 'time'"
+            [label]="'challengeForm.fields.deadlineTime' | t"
+            [hint]="isReadOnly() ? '' : ('challengeForm.fields.deadlineTimeHint' | t)"
+            [value]="
+              isReadOnly() && !deadlineTime() ? ('challengeForm.fields.noTime' | t) : deadlineTime()
+            "
+            (valueChange)="deadlineTime.set($event)"
+            [disabled]="fieldsDisabled() || !deadlineDate()"
+          />
+        </div>
+        @if (!isReadOnly()) {
+          <div class="advanced-toggle-block">
             <generic-checkbox
-              [label]="'challengeForm.fields.mandatory' | t"
-              [description]="'challengeForm.fields.mandatoryHint' | t"
-              [checked]="mandatory()"
-              (checkedChange)="mandatory.set($event)"
+              [label]="'challengeForm.advancedSettings.switchLabel' | t"
+              [checked]="isAdvancedMode() && !showResetModal()"
+              (checkedChange)="toggleAdvancedMode($event)"
               [disabled]="fieldsDisabled()"
             />
-            <app-field-help class="field-help-slot" field="mandatory" />
+
+            @if (!isAdvancedMode()) {
+              <p class="standard-summary">
+                <span class="standard-summary-title">
+                  {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
+                </span>
+                {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
+                {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
+                {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
+                {{ 'challengeForm.advancedSettings.summaryResults' | t }}
+              </p>
+            }
           </div>
-        </div>
-      </div>
-
-      <div class="advanced-toggle-block">
-        <generic-checkbox
-          [label]="'challengeForm.advancedSettings.switchLabel' | t"
-          [checked]="isAdvancedMode() && !showResetModal()"
-          (checkedChange)="toggleAdvancedMode($event)"
-          [disabled]="fieldsDisabled()"
-        />
-
-        @if (!isAdvancedMode()) {
-          <p class="standard-summary">
-            <span class="standard-summary-title">
-              {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
-            </span>
-            {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
-            {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
-            {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
-            {{ 'challengeForm.advancedSettings.summaryResults' | t }}
-          </p>
         }
       </div>
     </section>
@@ -205,7 +220,7 @@
             variant="link"
             size="sm"
             type="button"
-            [disabled]="fieldsDisabled()"
+            [disabled]="submitting()"
             (click)="toggleAllSections()"
           >
             {{

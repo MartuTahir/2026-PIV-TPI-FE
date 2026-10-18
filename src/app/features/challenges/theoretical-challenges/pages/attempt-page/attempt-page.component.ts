@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,6 +19,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   Observable,
   Subject,
+  catchError,
   defer,
   finalize,
   forkJoin,
@@ -27,15 +29,21 @@ import {
   switchMap,
   takeUntil,
   tap,
+  throwError,
 } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
+  GenericIcon,
   GenericSpinner,
-  GenericSubtitle,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericTitle,
+  GenericTooltip,
+  GenericViewToggle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -43,7 +51,12 @@ import {
   challengeErrorMessage,
   challengeErrorStatus,
 } from '../../../data-access/challenge-error-message';
-import { unansweredCount } from '../../data-access/answer-completeness';
+import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
+import {
+  AttemptLayout,
+  readAttemptLayout,
+  storeAttemptLayout,
+} from '../../data-access/attempt-layout';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import {
@@ -52,32 +65,35 @@ import {
   loadDevAttempts,
   loadedDevAttempts,
 } from '../../data-access/dev-attempts';
-import { DEV_GATE } from '../../data-access/dev-attempts';
 import { FORWARD_ONLY_KEY, hasBackendProblem } from '../../data-access/theory-bank.models';
 import {
   AttemptResult,
   DraftSaved,
   StudentAnswer,
   StudentContent,
+  isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
+import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
-import {
-  ChallengeWorldService,
-  DEFAULT_WORLD,
-  RoadmapWorld,
-} from '../../data-access/roadmap-world';
-import { PET_KINDS, StudentPetService } from '../../data-access/student-pet';
-import { petArt } from '../../ui/arcade-walkway/pet-art';
-import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
+import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
+import { StudentPetService } from '../../data-access/student-pet';
+import { ModeChoiceDialogComponent } from '../../ui/mode-choice-dialog/mode-choice-dialog.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
-import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
+import { PresentationMode } from '../../data-access/content-catalog.models';
+import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptResultDialogComponent } from '../../ui/attempt-delivery/attempt-result-dialog.component';
 import { SubmitConfirmDialogComponent } from '../../ui/attempt-delivery/submit-confirm-dialog.component';
 import { SubmitSentDialogComponent } from '../../ui/attempt-delivery/submit-sent-dialog.component';
+import {
+  AttemptNavItem,
+  AttemptQuestionNavComponent,
+} from '../../ui/attempt-question-nav/attempt-question-nav.component';
+import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
+import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
@@ -109,34 +125,35 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 const messageOf = (error: unknown, fallback: string): string =>
   challengeErrorMessage(error, fallback);
 
-/** The mode the student switched to inside the attempt: CLASSIC, or null for the content's own (HU74). */
-type ModeOverride = 'CLASSIC' | null;
+/** The view the student picked for this attempt, or null while they have not (HU97). */
+type ChosenMode = PresentationMode | null;
 
 /** The session key where the student's mode for one attempt is kept. */
 const modeKey = (attemptId: string): string => `tc.attempt-mode.${attemptId}`;
 
 /**
- * Reads the mode the student chose in this attempt. Without storage (private window, blocked
- * site data) it is null: the content's own mode.
+ * Reads the view the student picked in this attempt. Without storage (private window, blocked
+ * site data) it is null and the student is asked again.
  * @param attemptId the attempt
- * @returns `CLASSIC` when the student left the arcade in this attempt, else null
+ * @returns the picked view, or null when there is none
  */
-const storedMode = (attemptId: string): ModeOverride => {
+const storedMode = (attemptId: string): ChosenMode => {
   try {
-    return sessionStorage.getItem(modeKey(attemptId)) === 'CLASSIC' ? 'CLASSIC' : null;
+    const stored = sessionStorage.getItem(modeKey(attemptId));
+    return stored === 'CLASSIC' || stored === 'ARCADE' ? stored : null;
   } catch {
-    // Sin storage el modo queda solo en memoria: al recargar vuelve el del contenido.
+    // Sin storage la elección queda solo en memoria: al recargar se vuelve a preguntar.
     return null;
   }
 };
 
 /**
- * Keeps the mode the student chose in this attempt, so a reload stays on it. Without storage
+ * Keeps the view the student picked in this attempt, so a reload stays on it. Without storage
  * the choice only lasts while the page is open.
  * @param attemptId the attempt
- * @param mode      `CLASSIC`, or null to forget it
+ * @param mode      the picked view, or null to forget it
  */
-const storeMode = (attemptId: string, mode: ModeOverride): void => {
+const storeMode = (attemptId: string, mode: ChosenMode): void => {
   try {
     if (mode) {
       sessionStorage.setItem(modeKey(attemptId), mode);
@@ -161,66 +178,140 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
   selector: 'app-attempt-page',
   imports: [
     ArcadeWalkwayComponent,
+    ModeChoiceDialogComponent,
     AttemptResultComponent,
     AttemptResultDialogComponent,
+    AttemptLinesComponent,
+    AttemptQuestionNavComponent,
     AttemptStepperComponent,
+    AttemptTimerComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericIcon,
+    GenericSegmented,
     GenericSpinner,
-    GenericSubtitle,
     GenericTitle,
+    GenericTooltip,
+    GenericViewToggle,
     SubmitConfirmDialogComponent,
     SubmitSentDialogComponent,
-    ToggleSwitchComponent,
     TPipe,
+    NgTemplateOutlet,
   ],
-  host: { '[class.arcade]': 'arcade()' },
+  host: {
+    '[class.arcade]': 'arcade()',
+    '[class.with-side]': 'stageShown()',
+    '[class.side-folded]': '!sideOpen()',
+  },
   template: `
     <section class="attempt-page" [class.wide]="arcade()">
       @if (arcade()) {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
-        <h1 class="visually-hidden">{{ 'theoretical.attempt.header.title' | t }}</h1>
+        <h1 class="visually-hidden">{{ title() }}</h1>
       }
-      <header class="attempt-header" [class.toolbar]="arcade()">
-        @if (!arcade()) {
-          <div class="titles">
-            <generic-title [level]="1">{{ 'theoretical.attempt.header.title' | t }}</generic-title>
-            <generic-subtitle>{{ 'theoretical.attempt.header.subtitle' | t }}</generic-subtitle>
-            @if (forward()) {
-              <generic-subtitle>
-                {{ 'theoretical.attempt.header.forwardOnly' | t }}
-              </generic-subtitle>
+      <!-- The time and the save status: in the header, or over the scene in the arcade. -->
+      <ng-template #status>
+        @if ((view() && !submitted()) || showSaveBadge()) {
+          <div class="header-status">
+            @if (view() && !submitted()) {
+              <!-- The eye shows or hides the time; hidden, it keeps counting and still ends the attempt. -->
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                iconOnly
+                type="button"
+                class="eye-toggle"
+                [class.is-off]="!timerShown()"
+                [attr.aria-pressed]="timerShown()"
+                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
+                (click)="timerShown.set(!timerShown())"
+              >
+                <generic-icon name="eye" [size]="18" />
+              </button>
+              <!-- Counts against the backend's deadline: a reload does not start it over. -->
+              <app-attempt-timer
+                [class.visually-hidden]="!timerShown()"
+                [closesAt]="view()?.closesAt ?? null"
+                [serverTime]="view()?.serverTime ?? null"
+                [stopped]="submitting()"
+                (expired)="timeUp()"
+              />
+            }
+            @if (showSaveBadge()) {
+              <generic-badge [tone]="saveTone()" appearance="outline">
+                {{ saveLabel() }}
+              </generic-badge>
             }
           </div>
         }
-        @if (roadmapLink) {
-          <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-            {{ 'theoretical.attempt.header.backToRoadmap' | t }}
-          </generic-button>
+      </ng-template>
+      <!-- HU97: Clásico or Arcade while answering, the same control in the header and over the scene.
+           The pressed option moves at once, so the click is seen before the view changes. -->
+      <ng-template #modeControl>
+        @if (canSwitchMode()) {
+          <span class="mode-tool">
+            <!-- The same small "?" as "Repartir parejo" in the composer, left of the control: what
+                 each view is. -->
+            <generic-tooltip
+              [text]="'theoretical.attempt.modeSwitch.helpText' | t"
+              position="bottom"
+            >
+              <button
+                genericButton
+                variant="quiet"
+                size="sm"
+                iconOnly
+                type="button"
+                class="help-dot"
+                [attr.aria-label]="'theoretical.attempt.modeSwitch.help' | t"
+              >
+                ?
+              </button>
+            </generic-tooltip>
+            <generic-segmented
+              class="mode-switch"
+              size="sm"
+              [label]="'theoretical.attempt.modeSwitch.label' | t"
+              [options]="modeOptions()"
+              [value]="chosenMode() ?? 'CLASSIC'"
+              (valueChange)="pickMode($event)"
+            />
+          </span>
         }
-        @if (arcadeContent() && !submitted()) {
-          <!-- HU74: the student can leave the arcade for the classic view, and come back, while answering. -->
-          <app-toggle-switch
-            class="mode-switch"
-            [label]="'theoretical.attempt.modeSwitch.label' | t"
-            [checked]="!arcade()"
-            (checkedChange)="switchMode($event ? 'CLASSIC' : 'ARCADE')"
-          />
-        }
-        @if (dev() && arcade()) {
-          <!-- Development only: go through every pet and every scene, to compare them. -->
-          <generic-button variant="ghost" (click)="nextPet()">
-            {{ 'theoretical.attempt.dev.player' | t: { name: petLabel() } }}
-          </generic-button>
-          <generic-button variant="ghost" (click)="nextWorld()">
-            {{ 'theoretical.attempt.dev.world' | t: { name: worldLabel() } }}
-          </generic-button>
-        }
-        @if (showSaveBadge()) {
-          <generic-badge [tone]="saveTone()" appearance="outline">{{ saveLabel() }}</generic-badge>
-        }
-      </header>
+      </ng-template>
+
+      @if (!arcade()) {
+        <!-- No panel: one row under the navbar with the way back, the challenge's title in the middle
+             and the time and the view on the right, all at the same height. -->
+        <header class="attempt-header">
+          <div class="header-start">
+            @if (roadmapLink) {
+              <!-- In the top left corner, right by the sidebar and the navbar. -->
+              <generic-button
+                class="corner-back"
+                variant="ghost"
+                size="lg"
+                (click)="backToRoadmap()"
+              >
+                {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+              </generic-button>
+            }
+          </div>
+          <div class="titles">
+            <generic-title [level]="1">{{ title() }}</generic-title>
+            @if (forward()) {
+              <p class="forward-note">{{ 'theoretical.attempt.header.forwardOnly' | t }}</p>
+            }
+          </div>
+          <div class="header-side">
+            <ng-container [ngTemplateOutlet]="status" />
+            <ng-container [ngTemplateOutlet]="modeControl" />
+          </div>
+        </header>
+      }
 
       @if (loading()) {
         <generic-spinner [label]="'theoretical.attempt.loading' | t" />
@@ -228,6 +319,8 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         <generic-callout tone="red" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
+      } @else if (needsModeChoice()) {
+        <!-- The questions wait for the choice made in the modal below. -->
       } @else {
         @if (arcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
@@ -245,11 +338,26 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
               [gradeLabel]="gradeLabel()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
+              [startIndex]="currentIndex()"
+              (current)="arcadeIndex.set($event)"
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
               (exit)="submit()"
               (detail)="openResult()"
-            />
+            >
+              <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
+              <div sceneCorner class="scene-controls">
+                @if (roadmapLink) {
+                  <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+                    {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+                  </generic-button>
+                }
+                <ng-container [ngTemplateOutlet]="modeControl" />
+              </div>
+              <div sceneCornerEnd class="scene-controls">
+                <ng-container [ngTemplateOutlet]="status" />
+              </div>
+            </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
@@ -296,21 +404,88 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
           }
           @if (currentQuestion(); as question) {
             @if (!submitted() || delivery() !== 'idle') {
-              <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
+              <!-- One question at a time in the middle of the screen, or all of them in lines (HU101). -->
               <div class="stage">
-                <app-attempt-stepper
-                  [question]="question"
-                  [position]="currentIndex() + 1"
-                  [total]="view()?.questions?.length ?? 1"
-                  [response]="answers()[question.itemVersionId]"
-                  [gradeScale]="gradeScale()"
-                  [disabled]="!canAnswer() || isFixed(question.itemVersionId)"
-                  [canGoBack]="canGoBack()"
-                  (responseChange)="answer(question.itemVersionId, $event)"
-                  (back)="back()"
-                  (next)="next()"
-                  (deliver)="askToSubmit()"
-                />
+                <!-- The questions as a left sidebar, next to the platform's own, folded to a strip. -->
+                <aside
+                  id="attempt-questions"
+                  class="stage-nav"
+                  [class.is-folded]="!sideOpen()"
+                  [attr.aria-label]="'theoretical.attempt.side.label' | t"
+                >
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    iconOnly
+                    type="button"
+                    class="side-toggle"
+                    aria-controls="attempt-questions"
+                    [attr.aria-expanded]="sideOpen()"
+                    [attr.aria-label]="
+                      (sideOpen()
+                        ? 'theoretical.attempt.side.fold'
+                        : 'theoretical.attempt.side.unfold'
+                      ) | t
+                    "
+                    (click)="toggleSide()"
+                  >
+                    <span
+                      class="chevron"
+                      [class.points-left]="sideOpen()"
+                      [class.points-right]="!sideOpen()"
+                    >
+                      <generic-icon name="chevron" [size]="16" />
+                    </span>
+                  </button>
+                  @if (sideOpen()) {
+                    <app-attempt-question-nav
+                      [items]="navItems()"
+                      [current]="currentIndex()"
+                      [free]="!forward()"
+                      (go)="goTo($event)"
+                    />
+                  }
+                  @if (sideOpen() && canChooseLayout()) {
+                    <!-- HU101: next to the questions it lays out; only visual, the answers stay. -->
+                    <generic-view-toggle
+                      class="layout-switch"
+                      [mode]="layout()"
+                      [groupLabel]="'theoretical.attempt.layout.label' | t"
+                      [cardsLabel]="'theoretical.attempt.layout.cards' | t"
+                      [cardsTitle]="'theoretical.attempt.layout.cardsTitle' | t"
+                      [listLabel]="'theoretical.attempt.layout.list' | t"
+                      [listTitle]="'theoretical.attempt.layout.listTitle' | t"
+                      (modeChange)="setLayout($event)"
+                    />
+                  }
+                </aside>
+                @if (lines()) {
+                  <app-attempt-lines
+                    class="stage-question"
+                    [questions]="view()?.questions ?? []"
+                    [answers]="answers()"
+                    [gradeScale]="gradeScale()"
+                    [disabled]="!canAnswer()"
+                    (responseChange)="answer($event.itemVersionId, $event.response)"
+                    (deliver)="askToSubmit()"
+                  />
+                } @else {
+                  <app-attempt-stepper
+                    class="stage-question"
+                    [question]="question"
+                    [position]="currentIndex() + 1"
+                    [total]="view()?.questions?.length ?? 1"
+                    [response]="answers()[question.itemVersionId]"
+                    [gradeScale]="gradeScale()"
+                    [disabled]="!canAnswer() || isFixed(question.itemVersionId)"
+                    [canGoBack]="canGoBack()"
+                    (responseChange)="answer(question.itemVersionId, $event)"
+                    (back)="back()"
+                    (next)="next()"
+                    (deliver)="askToSubmit()"
+                  />
+                }
               </div>
             }
           }
@@ -329,6 +504,16 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
           }
         </footer>
       }
+
+      <!-- HU97: the student picks the view when the attempt opens; the professor does not. -->
+      <app-mode-choice-dialog
+        [open]="needsModeChoice()"
+        [(value)]="pendingMode"
+        [world]="worlds.world()"
+        [canLeave]="!!roadmapLink"
+        (chosen)="chooseMode($event)"
+        (left)="backToRoadmap()"
+      />
 
       <!-- Delivery: confirm, on its way, done, and the result. The arcade uses the same ones. -->
       <app-submit-confirm-dialog
@@ -358,8 +543,21 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
   styles: [
     `
       :host {
+        /* HU101: the questions' sidebar, open or folded to a strip. */
+        --side-width: 15rem;
+        /* The page's own top and bottom margin: the classic height below takes it off too. */
+        --page-pad-block: 1.5rem;
         display: block;
-        padding: 1.5rem;
+        padding: var(--page-pad-block) 1rem;
+      }
+
+      :host(.side-folded) {
+        --side-width: 3rem;
+      }
+
+      /* With the questions' sidebar on screen, the page starts right after it. */
+      :host(.with-side:not(.arcade)) {
+        padding-inline-start: calc(var(--side-width) + 1rem);
       }
 
       /*
@@ -367,48 +565,180 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
        * the page cancels the padding of the shell's content area and the scene loses its own frame.
        */
       :host(.arcade) {
-        margin: -22px -32px -32px;
+        /*
+         * The content area of the shell is centered and capped at 1600px: on a wide screen the page
+         * reaches both edges anyway, from the rail to the right edge, by taking the difference
+         * between its box and the space right of the rail. The rail and the padding are the shell's
+         * own variables, so the page follows them if the shell changes.
+         */
+        margin: calc(-1 * var(--shell-pad-top, 22px))
+          calc((100% - 100vw + var(--shell-rail-width, 64px)) / 2 - var(--shell-pad-inline, 32px))
+          calc(-1 * var(--shell-pad-bottom, 32px));
         padding: 0;
+        /* The scene fills the window below the top bar, whose height the shell measures. */
+        --walk-height: calc(100dvh - var(--shell-header-height, 3.5rem));
         --walk-frame: 0px;
-        --walk-chrome: 8rem;
+        --walk-chrome: 0px;
+      }
+
+      /* The switch over the scene: a plate that reads on any backdrop. */
+      .scene-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.35rem 0.6rem;
+        border-radius: 0.5rem;
+        background: color-mix(in srgb, var(--tpi-bg) 82%, transparent);
+        color: var(--tpi-text);
       }
 
       @media (width <= 820px) {
         :host(.arcade) {
-          margin: -18px -16px 0;
+          margin: calc(-1 * var(--shell-pad-top, 18px)) calc(-1 * var(--shell-pad-inline, 16px)) 0;
         }
       }
 
+      /* HU101: the attempt takes the whole width of the content area; the host padding is its margin. */
+      /*
+       * The classic attempt takes exactly the window under the navbar and scrolls inside itself, so
+       * its header row (way back, title, time, view) never leaves the screen. The shell's padding and
+       * the page's own come off the height, or the whole page would scroll a little.
+       */
       .attempt-page {
         display: grid;
-        gap: 1.25rem;
-        max-width: 56rem;
-        margin-inline: auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 2rem;
+        height: calc(
+          100dvh - var(--shell-header-height, 3.5rem) - var(--shell-pad-top, 22px) - var(
+              --shell-pad-bottom,
+              32px
+            ) -
+            2 * var(--page-pad-block)
+        );
+        overflow-y: auto;
+        /* Reaching its end does not hand the wheel over to the window. */
+        overscroll-behavior: contain;
       }
 
       .attempt-page.wide {
-        max-width: none;
+        grid-template-rows: none;
         gap: 0;
+        height: auto;
+        overflow: visible;
       }
 
-      /* At 200% zoom the header wraps instead of cutting anything off the right edge. */
+      /*
+       * The classic header, without a panel: the way back on the left, the title in the middle and
+       * the time and the view on the right, on one row. At 200% zoom it wraps instead of cutting
+       * anything off the right edge.
+       */
       .attempt-header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 0.75rem 1rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.75rem 3rem;
+        /* Always in sight: it stays under the navbar while the rest of the page scrolls. */
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding-block: 1rem 1.25rem;
+        border-block-end: 1px solid var(--tpi-border);
+        background: var(--tpi-bg);
+      }
+
+      /* Its button lives in the window's corner, so it takes no column of the row. */
+      .header-start {
+        display: contents;
+      }
+
+      /*
+       * Out of the row and into the window's corner, just right of the sidebar and under the navbar
+       * (the shell's own sizes), without widening anything.
+       */
+      .corner-back {
+        position: fixed;
+        top: calc(var(--shell-header-height, 3.5rem) + 0.5rem);
+        left: calc(var(--shell-rail-width, 64px) + 0.5rem);
+        z-index: 3;
+      }
+
+      :host(.with-side) .corner-back {
+        left: calc(var(--shell-rail-width, 64px) + var(--side-width) + 0.5rem);
       }
 
       .titles {
+        display: grid;
+        gap: 0.2rem;
         min-width: 0;
+        justify-self: start;
       }
 
-      /* The arcade's header is a slim bar over the scene: the switch and the save status, on the left. */
-      .attempt-header.toolbar {
-        justify-content: flex-start;
+      .forward-note {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .header-status {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
         align-items: center;
-        padding: 0.4rem 1rem;
+      }
+
+      @media (width <= 900px) {
+        .attempt-header {
+          grid-template-columns: minmax(0, 1fr);
+          justify-items: start;
+        }
+
+        .header-side {
+          justify-self: stretch;
+        }
+      }
+
+      /* Clásico / Arcade with its small "?", as "Repartir parejo" in the composer. */
+      .mode-tool {
+        display: inline-flex;
+        gap: 0.35rem;
+        align-items: center;
+      }
+
+      .help-dot {
+        display: grid;
+        place-items: center;
+        width: 1.15rem;
+        height: 1.15rem;
+        padding: 0;
+        border: 1px solid var(--tpi-border);
+        border-radius: 50%;
+        background: transparent;
+        color: var(--tpi-text-secondary);
+        cursor: help;
+        font: inherit;
+        font-size: var(--fs-micro);
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      .help-dot:hover,
+      .help-dot:focus-visible {
+        border-color: var(--tpi-primary);
+        color: var(--tpi-text);
+      }
+
+      .help-dot:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+
+      /* The right of the header: the time and, next to it, the view. */
+      .header-side {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 1.5rem;
+        align-items: center;
+        justify-content: flex-end;
       }
 
       .visually-hidden {
@@ -420,11 +750,125 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         white-space: nowrap;
       }
 
-      /* The classic attempt: one question, in the middle of the screen. */
+      /*
+       * The classic attempt: one panel, the questions in a side column and the question on screen
+       * beside them, split by a line.
+       */
       .stage {
         display: grid;
-        place-items: center;
-        min-height: 55vh;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'question';
+        align-items: stretch;
+        /*
+         * The panel fills the window down to its bottom and scrolls inside, so the row above (way back,
+         * title, time and view) stays in place.
+         */
+        min-height: 22rem;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-lg);
+        background: var(--tpi-surface);
+      }
+
+      /* The side column: the grid of questions and, under it, how they are laid out (HU101). */
+      /*
+       * A left sidebar of its own: from the navbar down to the bottom of the window, right of the
+       * platform's sidebar (the shell's sizes). Folded, only the strip with its button remains.
+       */
+      .stage-nav {
+        position: fixed;
+        top: var(--shell-header-height, 3.5rem);
+        bottom: 0;
+        left: var(--shell-rail-width, 64px);
+        z-index: 2;
+        display: grid;
+        gap: 1.25rem;
+        align-content: center;
+        width: var(--side-width);
+        overflow: visible;
+        padding: 1.25rem;
+        border-inline-end: 1px solid var(--tpi-border);
+        background: color-mix(in srgb, var(--tpi-bg) 45%, var(--tpi-surface));
+      }
+
+      .stage-nav.is-folded {
+        justify-items: center;
+        padding-inline: 0.5rem;
+      }
+
+      /* A tab hanging off the sidebar's edge, at mid height, out of the content: it folds and unfolds it. */
+      .side-toggle {
+        position: absolute;
+        /* Centred without a transform: the button's own press transform would make it jump away. */
+        top: calc(50% - 1.75rem);
+        left: 100%;
+        z-index: 1;
+        width: 1.25rem;
+        height: 3.5rem;
+        padding: 0;
+        border: 1px solid var(--tpi-border);
+        border-inline-start: 0;
+        border-radius: 0 var(--tpi-radius-md, 8px) var(--tpi-radius-md, 8px) 0;
+        background: color-mix(in srgb, var(--tpi-bg) 45%, var(--tpi-surface));
+        color: var(--tpi-text-secondary);
+        transition:
+          color 0.15s,
+          background 0.15s;
+      }
+
+      .side-toggle:active {
+        transform: none;
+      }
+
+      .side-toggle:hover {
+        background: var(--tpi-surface);
+        color: var(--tpi-primary);
+      }
+
+      /* The kit's chevron points right (unfold): its wrapper turns it left to fold. */
+      .chevron {
+        display: inline-flex;
+        transition: transform 0.2s;
+      }
+
+      .points-left {
+        transform: rotate(180deg);
+      }
+
+      /* The eye of the time, crossed out while the time is hidden. */
+      .eye-toggle {
+        position: relative;
+      }
+
+      .eye-toggle.is-off::after {
+        position: absolute;
+        inset: 50% 15%;
+        height: 2px;
+        border-radius: 1px;
+        background: currentcolor;
+        transform: rotate(-35deg);
+        content: '';
+      }
+
+      .stage-question {
+        /*
+         * The box of anything absolute inside (the kit's hidden radio legends): without it they hang
+         * from the page, slip past this scroll's clip and stretch the window in Líneas.
+         */
+        position: relative;
+        grid-area: question;
+        width: 100%;
+        min-height: 0;
+        overflow-y: auto;
+        /* At the last question the wheel stops here: it never scrolls the page around the panel. */
+        overscroll-behavior: contain;
+        padding: 1.25rem 1.5rem 0;
+      }
+
+      /* Narrow screens: the numbers go in a band above the question. */
+      @media (width <= 720px) {
+        .stage-question {
+          padding: 1rem;
+        }
       }
 
       .attempt-footer {
@@ -478,6 +922,14 @@ export class AttemptPageComponent {
   /** The questions and the saved draft. */
   readonly view = signal<StudentContent | null>(null);
 
+  /** The title of the challenge, from the engine; null until it arrives or when it does not. */
+  readonly challengeTitle = signal<string | null>(null);
+
+  /** The heading of the page: the challenge's own title, or a generic one while there is none. */
+  readonly title = computed(
+    () => this.challengeTitle() ?? this.i18n.t('theoretical.attempt.header.title'),
+  );
+
   /** Whether and how the attempt was submitted. */
   readonly result = signal<AttemptResult | null>(null);
 
@@ -501,14 +953,52 @@ export class AttemptPageComponent {
    */
   readonly committed = signal<ReadonlySet<number>>(new Set());
 
-  /** The mode the student switched to in this attempt; null keeps the content's own (HU74). */
-  readonly modeOverride = signal<ModeOverride>(null);
+  /** The question the player reached on the walkway, from 0: the classic view opens on it (HU97). */
+  readonly arcadeIndex = signal(0);
+
+  /** The view the student picked when the attempt opened; null until they do (HU97). */
+  readonly chosenMode = signal<ChosenMode>(null);
+
+  /**
+   * The card selected in the modal, before the student starts: it begins on the last view the
+   * student used in any attempt, and on the classic one the first time (HU97).
+   */
+  readonly pendingMode = signal<PresentationMode>('CLASSIC');
 
   /** Whether this is a local test attempt, graded in the front. */
   readonly dev = computed(() => isDevAttempt(this.attemptId()));
 
   /** The question the student is on in the classic view of a free navigation, from 0. */
   readonly freeStep = signal(0);
+
+  /**
+   * How the classic view lays the questions out (HU101): one at a time or in lines. It starts on the
+   * one picked in this attempt, else on the last one used, else one at a time.
+   */
+  readonly layout = signal<AttemptLayout>('cards');
+
+  /** Whether the questions' sidebar is open; folded it leaves only its strip (HU101). */
+  readonly sideOpen = signal(true);
+
+  /** Whether the time shows; the student can hide it with the eye and it keeps counting. */
+  readonly timerShown = signal(true);
+
+  /** Opens or folds the questions' sidebar. */
+  toggleSide(): void {
+    this.sideOpen.update(open => !open);
+  }
+
+  /** Whether the classic stage (sidebar and question) is on screen. */
+  readonly stageShown = computed(
+    () =>
+      !this.arcade() &&
+      !this.loading() &&
+      !this.needsModeChoice() &&
+      !!this.currentQuestion() &&
+      (!this.submitted() || this.delivery() !== 'idle'),
+  );
+
+  private readonly linesView = viewChild(AttemptLinesComponent);
 
   /** Bumped by "Jugar de nuevo", to start the walkway over. */
   readonly run = signal(0);
@@ -562,14 +1052,52 @@ export class AttemptPageComponent {
    */
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
-  /** Whether the professor chose the arcade mode for this content (HU74). */
-  readonly arcadeContent = computed(() => this.view()?.presentationMode === 'ARCADE');
+  /** Whether the arcade view is offered at all (HU97). */
+  private readonly arcadeEnabled = inject(ARCADE_ENABLED);
 
-  /** Whether the walkway is shown: the content's arcade mode, unless the student left it (HU74). */
-  readonly arcade = computed(() => this.arcadeContent() && this.modeOverride() !== 'CLASSIC');
+  /**
+   * Whether the student still has to pick how to play: the view is the student's to choose, so
+   * the attempt opens on the picker, once, and the questions come after (HU97).
+   */
+  readonly needsModeChoice = computed(
+    () =>
+      this.arcadeEnabled &&
+      !this.loading() &&
+      this.view() !== null &&
+      !this.submitted() &&
+      this.chosenMode() === null,
+  );
+
+  /** Whether the student can switch views while answering: after the first pick (HU97). */
+  readonly canSwitchMode = computed(
+    () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
+  );
+
+  /** The two views of the mode control, in the language of the page (HU97). */
+  readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'CLASSIC', label: this.i18n.t('theoretical.attempt.modeSwitch.classic') },
+      { value: 'ARCADE', label: this.i18n.t('theoretical.attempt.modeSwitch.arcade') },
+    ];
+  });
+
+  /** Whether the walkway is shown: the student picked the arcade view (HU97). */
+  readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
 
   /** Whether the answers are fixed once the student moves past them (HU74). */
   readonly forward = computed(() => this.view()?.navigation === 'FORWARD_ONLY');
+
+  /**
+   * Whether the student can pick the layout of the classic view (HU101): while answering, and only
+   * in a free navigation. A sequential one fixes each answer on "Continuar", so it stays one at a time.
+   */
+  readonly canChooseLayout = computed(
+    () => !!this.view() && !this.arcade() && !this.forward() && !this.submitted(),
+  );
+
+  /** Whether the classic view shows every question in lines (HU101). */
+  readonly lines = computed(() => this.layout() === 'list' && !this.forward());
 
   /**
    * The index of the question the student is on in the classic `FORWARD_ONLY` list: the first one
@@ -609,6 +1137,14 @@ export class AttemptPageComponent {
 
   /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
   readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
+
+  /** The side grid: whether each question has its whole answer and whether it is fixed. */
+  readonly navItems = computed<AttemptNavItem[]>(() =>
+    (this.view()?.questions ?? []).map(question => ({
+      answered: isQuestionAnswered(question, this.answers()[question.itemVersionId]),
+      fixed: this.isFixed(question.itemVersionId),
+    })),
+  );
 
   /** How many questions have no whole answer, for the warning before delivering. */
   readonly unanswered = computed(() =>
@@ -661,11 +1197,11 @@ export class AttemptPageComponent {
   );
 
   /**
-   * Whether the save status shows. "Sin cambios" is a development aid: a production build only
-   * shows it once there is something to say (saving, saved, failed).
+   * Whether the save status shows: only once there is something to say (saving, saved, failed).
+   * There is no "Sin cambios" badge.
    */
   readonly showSaveBadge = computed(
-    () => this.canAnswer() && !!this.view() && (this.saveState() !== 'idle' || DEV_GATE.isOpen()),
+    () => this.canAnswer() && !!this.view() && this.saveState() !== 'idle',
   );
 
   /** Status badge text. */
@@ -773,6 +1309,30 @@ export class AttemptPageComponent {
     this.freeStep.set(Math.min(this.currentIndex() + 1, last));
   }
 
+  /**
+   * A square of the side grid: jumps to that question. Only a free navigation moves this way; a
+   * sequential one keeps going with "Continuar".
+   * @param index the question, from 0
+   */
+  goTo(index: number): void {
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    if (!this.forward() && index >= 0 && index <= last) {
+      this.freeStep.set(index);
+      // In lines every question is on screen: the square takes the student to it.
+      if (this.lines()) this.linesView()?.reveal(index);
+    }
+  }
+
+  /**
+   * The student picked how the classic view lays the questions out (HU101). Only visual: the
+   * answers and the pending autosave stay as they are.
+   * @param layout the picked layout
+   */
+  setLayout(layout: AttemptLayout): void {
+    this.layout.set(layout);
+    storeAttemptLayout(this.attemptId(), layout);
+  }
+
   /** "Volver" in the classic view: only a free navigation has it (HU74). */
   back(): void {
     if (this.canGoBack()) {
@@ -788,6 +1348,16 @@ export class AttemptPageComponent {
   /** "Seguir respondiendo": the student does not deliver yet. */
   cancelSubmit(): void {
     this.delivery.set('idle');
+  }
+
+  /**
+   * The time is up: what is pending is saved and the attempt is submitted without asking. The
+   * confirmation, if it was open, gives way to the delivery.
+   */
+  timeUp(): void {
+    if (!this.submitted() && !this.submitting()) {
+      this.submit();
+    }
   }
 
   /**
@@ -816,15 +1386,20 @@ export class AttemptPageComponent {
   }
 
   /**
-   * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) is translated by its key; any
-   * other error shows what the backend said.
+   * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) and the one of the deadline
+   * (HU102) are translated by their key; any other error shows what the backend said.
    * @param error the failed call
    * @param fallback what to show when the backend said nothing
    * @returns the message
    */
   private errorText(error: unknown, fallback: string): string {
-    return hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)
-      ? this.i18n.t('theoretical.attempt.errors.forwardOnly')
+    if (hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)) {
+      return this.i18n.t('theoretical.attempt.errors.forwardOnly');
+    }
+    // The backend's text for the deadline is for logs ("el plazo del intento ya paso"): the
+    // student reads ours, which also says what counts (HU102).
+    return isDeadlinePassed(error)
+      ? this.i18n.t('theoretical.attempt.errors.deadlinePassed')
       : messageOf(error, fallback);
   }
 
@@ -834,64 +1409,55 @@ export class AttemptPageComponent {
   }
 
   /**
-   * Moves between the arcade and the list inside the attempt (HU74). The pending answers are
+   * Moves between the arcade and the list inside the attempt (HU97). The pending answers are
    * saved first; the answers stay the same in both modes.
    * @param mode the presentation to show
    */
   switchMode(mode: 'ARCADE' | 'CLASSIC'): void {
     if (!this.canAnswer()) return;
+    // The classic view opens on the question the player reached (the free navigation can go there).
+    if (mode === 'CLASSIC' && this.arcade()) {
+      this.goTo(this.arcadeIndex());
+    }
     const epoch = this.attemptEpoch;
     clearTimeout(this.timer);
     this.flush()
       .pipe(
         takeUntil(this.attemptChanged),
         finalize(() => {
-          if (epoch === this.attemptEpoch) this.setMode(mode === 'CLASSIC' ? 'CLASSIC' : null);
+          if (epoch === this.attemptEpoch) this.setMode(mode);
         }),
       )
       .subscribe({ error: (error: unknown) => this.failSave(error) });
   }
 
-  private setMode(override: ModeOverride): void {
-    this.modeOverride.set(override);
-    storeMode(this.attemptId(), override);
+  /**
+   * The student pressed a view in the mode control (HU97). Pressing the one already shown does nothing.
+   * @param value the pressed option, `CLASSIC` or `ARCADE`
+   */
+  pickMode(value: string): void {
+    if ((value === 'CLASSIC' || value === 'ARCADE') && value !== this.chosenMode()) {
+      this.switchMode(value);
+    }
   }
 
-  /** Who plays a test attempt: the pet's name. */
-  protected readonly petLabel = computed(() => {
-    this.i18n.lang();
-    const pet = this.pets.pet();
-    return pet && petArt(pet) ? this.i18n.t(`arcadeAssets.pet.${pet.kind}`) : '';
-  });
-
   /**
-   * Test attempts only: plays with the next pet, and after the last one with the first again.
-   * The scene's own character is not offered: the student always plays as a pet.
+   * The student picked a view in the picker that opens the attempt.
+   * @param mode the picked view
    */
-  nextPet(): void {
-    const current = this.pets.pet();
-    const next = current ? (PET_KINDS.indexOf(current.kind) + 1) % PET_KINDS.length : 0;
-    this.pets.use({ kind: PET_KINDS[next] });
+  chooseMode(mode: PresentationMode): void {
+    this.setMode(mode);
   }
 
-  /** The name of the scene a test attempt is drawn in. */
-  protected readonly worldLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`arcadeAssets.scene.${sceneArt(this.worlds.world()).key}`);
-  });
-
-  /**
-   * Test attempts only: moves to the next world that has a scene, and after the last one back to
-   * the first. The scene's characters, which ask the questions, change with it.
-   */
-  nextWorld(): void {
-    const worlds = Object.keys(ARCADE_SCENES) as RoadmapWorld[];
-    const next = (worlds.indexOf(this.worlds.world()) + 1) % worlds.length;
-    this.worlds.use(worlds[next]);
+  private setMode(mode: ChosenMode): void {
+    this.chosenMode.set(mode);
+    storeMode(this.attemptId(), mode);
+    if (mode) storePreferredMode(mode);
   }
 
   /** Starts a test attempt over, with no answers. */
   restart(): void {
+    loadedDevAttempts()?.resetDevDeadline(this.attemptId());
     this.showDetail.set(false);
     this.delivery.set('idle');
     this.freeStep.set(0);
@@ -969,7 +1535,17 @@ export class AttemptPageComponent {
         ? of(devData.gradeDevAttempt(attemptId, this.answers()))
         : this.attempts.submit(attemptId),
     );
-    const saved$ = canSave ? this.flush(true) : of(null);
+    // HU102: a save that arrives after the deadline is rejected, but the delivery still goes:
+    // what was saved before the deadline is what counts.
+    const saved$ = canSave
+      ? this.flush(true).pipe(
+          catchError((error: unknown) => {
+            if (!isDeadlinePassed(error)) return throwError(() => error);
+            this.saveState.set('idle');
+            return of(null);
+          }),
+        )
+      : of(null);
 
     // Not cancelled when the page is destroyed: aborting the request could lose the student's
     // delivery, and the callbacks only write signals of a component that is gone.
@@ -1058,11 +1634,23 @@ export class AttemptPageComponent {
     this.freeStep.set(0);
     this.loadError.set(null);
     this.saveError.set(null);
-    this.modeOverride.set(storedMode(attemptId));
+    this.chosenMode.set(storedMode(attemptId));
+    this.pendingMode.set(readPreferredMode() ?? 'CLASSIC');
+    this.layout.set(readAttemptLayout(attemptId));
+    this.challengeTitle.set(null);
     if (isDevAttempt(attemptId)) {
       this.loadDevAttempt(attemptId);
       return;
     }
+    // The title is only the heading: when the engine cannot say it, the generic one stays.
+    this.attempts
+      .challengeTitle(attemptId)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntil(this.attemptChanged),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(title => this.challengeTitle.set(title));
     forkJoin({
       view: this.attempts.view(attemptId),
       result: this.attempts.result(attemptId),
@@ -1128,7 +1716,10 @@ export class AttemptPageComponent {
   private showDevAttempt(data: DevAttemptsData, attemptId: string): void {
     this.answers.set({});
     this.committed.set(new Set());
-    this.view.set(data.devContent(attemptId));
+    const content = data.devContent(attemptId);
+    this.view.set(content);
+    // The test attempts of the arcade open with the arcade card selected, to save a click.
+    if (content.presentationMode === 'ARCADE') this.pendingMode.set('ARCADE');
     this.worlds.use(data.devWorld(attemptId) ?? DEFAULT_WORLD);
     this.result.set(data.devOpenResult(attemptId));
     this.saveState.set('idle');

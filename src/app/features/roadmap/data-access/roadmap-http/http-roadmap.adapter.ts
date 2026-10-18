@@ -15,6 +15,7 @@ import {
   NewSection,
   NodeDetail,
   NodeRules,
+  RuleGroup,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -25,6 +26,7 @@ import {
   StudentLevel,
   sortOrderOf,
 } from '../roadmap/roadmap.models';
+import { isNestedRule, ruleLeaves } from '../../domain/rule-tree';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
   BackendAvailabilityRequest,
@@ -58,6 +60,7 @@ import {
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  toBackendRuleTreeBody,
   toBackendSectionRulesBody,
   fromBackendBiome,
   toBackendSectionBody,
@@ -574,6 +577,18 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('addConnection', 404, 'node.not-found', nodeDestinationId),
           );
         }
+        if (destination.rule && isNestedRule(destination.rule)) {
+          // Adding an edge rewrites the rules as a flat list, which would drop the groups.
+          return throwError(
+            () =>
+              new RoadmapApiError(
+                'addConnection',
+                409,
+                'node.rule-combined',
+                `${nodeDestinationId} has combined rules: edit them in the rules editor`,
+              ),
+          );
+        }
         const origins = roadmap.connections
           .filter((connection: Connection) => connection.nodeDestinationId === nodeDestinationId)
           .map((connection: Connection) => connection.nodeOriginId);
@@ -614,6 +629,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         if (!destination) {
           return throwError(
             () => new RoadmapApiError('removeConnection', 404, 'node.not-found', nodeDestinationId),
+          );
+        }
+        if (destination.rule && isNestedRule(destination.rule)) {
+          return throwError(
+            () =>
+              new RoadmapApiError(
+                'removeConnection',
+                409,
+                'node.rule-combined',
+                `${nodeDestinationId} has combined rules: edit them in the rules editor`,
+              ),
           );
         }
         const remaining = roadmap.connections
@@ -667,6 +693,26 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendRulesToNodeRules(nodeId, response.data, prerequisiteNodeIds),
         ),
         this.fail('updateRules'),
+      );
+  }
+
+  /** Rule tree (PATCH /nodes/{nodeId}/rules with `{ rule }`): nested AND / OR groups of nodes. */
+  override updateRuleTree(
+    courseCohortId: string,
+    nodeId: string,
+    rule: RuleGroup,
+  ): Observable<NodeRules> {
+    void courseCohortId;
+    return this.http
+      .patch<ApiResponse<BackendRulesResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
+        toBackendRuleTreeBody(rule),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendRulesResponse>) =>
+          backendRulesToNodeRules(nodeId, response.data, ruleLeaves(rule)),
+        ),
+        this.fail('updateRuleTree'),
       );
   }
 

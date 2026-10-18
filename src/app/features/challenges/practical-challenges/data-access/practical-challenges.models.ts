@@ -36,6 +36,7 @@ export enum ChallengeType {
   CodeCompletion = 'CODE_COMPLETION',
   BugHunting = 'BUG_HUNTING',
   VirtualPeerCodeReview = 'VIRTUAL_PEER_CODE_REVIEW',
+  SokobanCodeGates = 'SOKOBAN_CODE_GATES',
 }
 
 /**

@@ -130,14 +130,11 @@ export interface SettingsContext {
   retries: number | null;
   /** Approval threshold typed, or null while the field holds no whole number. */
   approvalThreshold: number | null;
-  /** Whether the challenge is mandatory, which decides the standard coin amount. */
-  mandatory: boolean;
 }
 
 export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
   retries: null,
   approvalThreshold: null,
-  mandatory: true,
 };
 
 /** Retries 0 means one attempt only: nothing is waited for, penalized or chosen between. */

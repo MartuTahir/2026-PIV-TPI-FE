@@ -71,9 +71,9 @@ describe('formatChallengeDate', () => {
 describe('dueDateProblem', () => {
   const now = new Date('2026-10-12T10:00').getTime();
 
-  it('requires a due date even when the loaded version had none', () => {
-    expect(dueDateProblem('', null, now)).toBe('deadlineRequired');
-    expect(dueDateProblem('', '2026-10-20T18:00:00', now)).toBe('deadlineRequired');
+  it('accepts an empty due date, with or without a loaded one, and clears it (G09-HU39)', () => {
+    expect(dueDateProblem('', null, now)).toBe('');
+    expect(dueDateProblem('', '2026-10-20T18:00:00', now)).toBe('');
   });
 
   it('accepts a new or moved due date only when it lies after now', () => {
@@ -115,18 +115,16 @@ describe('wholeNumberOrNull', () => {
 
 describe('settingsContext', () => {
   it('turns the basic fields into the context the settings need', () => {
-    expect(settingsContext('0', '70', false)).toEqual({
+    expect(settingsContext('0', '70')).toEqual({
       retries: 0,
       approvalThreshold: 70,
-      mandatory: false,
     });
   });
 
   it('keeps null for the fields that hold no number yet', () => {
-    expect(settingsContext('', 'abc', true)).toEqual({
+    expect(settingsContext('', 'abc')).toEqual({
       retries: null,
       approvalThreshold: null,
-      mandatory: true,
     });
   });
 });

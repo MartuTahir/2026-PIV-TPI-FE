@@ -12,7 +12,6 @@ import {
   NavigationMode,
   PresentationMode,
 } from './content-catalog.models';
-import { DEFAULT_GRADE_SCALE, GradeScale } from './grade-scale';
 
 /**
  * API path of the "Mis cuestionarios" resource, shared by the listing and the
@@ -57,7 +56,6 @@ export class ContentCatalogService {
    * Composes a new content from the professor's own bank (HU60 CA2/CA3).
    * @param challengeId the engine challenge this content belongs to (HU64)
    * @param items the questions, already in their final order and with their points on 100
-   * @param gradeScale the scale the professor loaded the points in (HU71)
    * @param presentationMode how the student sees it (HU74)
    * @param navigation whether the student can go back to answered questions (HU74)
    * @param levelKind the shape of the arcade level (HU74)
@@ -66,7 +64,6 @@ export class ContentCatalogService {
   compose(
     challengeId: string,
     items: readonly ComposeQuestionRequest[],
-    gradeScale: GradeScale = DEFAULT_GRADE_SCALE,
     presentationMode: PresentationMode = 'CLASSIC',
     navigation: NavigationMode = 'FREE',
     levelKind: LevelKind = 'WALKWAY',
@@ -74,7 +71,6 @@ export class ContentCatalogService {
     const request: ComposeContentRequest = {
       challengeId,
       items: [...items],
-      gradeScale,
       presentationMode,
       navigation,
       levelKind,
