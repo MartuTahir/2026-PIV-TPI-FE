@@ -36,7 +36,7 @@ describe('insigniaColorOf', () => {
   it('never uses the roadmap theme variables, which turn black out of the roadmap pages', () => {
     const codes = [...Object.keys(BADGE_ICONS), ...Object.keys(GENERIC_ICONS)];
     for (const code of codes) {
-      expect(insigniaColorOf(code), code).toMatch(/^var(--(accent|text)-/);
+      expect(insigniaColorOf(code), code).toMatch(/^var\(--(accent|text)-/);
     }
   });
 
