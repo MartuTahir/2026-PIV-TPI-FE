@@ -5224,7 +5224,8 @@
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
           "copyTrace": "Copiar traza",
           "copyTraceOf": "Copiar traza {{ id }}",
-          "copied": "Copiado"
+          "copied": "Copiado",
+          "unnamedPerson": "Usuario sin nombre"
         },
         "filters": {
           "label": "Filtros de la auditoría",

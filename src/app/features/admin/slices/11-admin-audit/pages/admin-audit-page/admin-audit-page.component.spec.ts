@@ -7,6 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
@@ -85,7 +86,18 @@ describe('AdminAuditPageComponent', () => {
     exportToCsv: ReturnType<typeof vi.fn>;
   };
 
+  let lookupStub: {
+    users: ReturnType<typeof signal<ReadonlyMap<string, UserLookup>>>;
+    pending: ReturnType<typeof signal<boolean>>;
+    request: ReturnType<typeof vi.fn>;
+  };
+
   async function createFixture(state: FakeResourceState<AuditPage>): Promise<void> {
+    lookupStub = {
+      users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
+      pending: signal(false),
+      request: vi.fn(),
+    };
     resource = stubResource(state);
     exportFilters = [];
     exportResult = of({ entries: [entry], truncated: false });
@@ -107,7 +119,12 @@ describe('AdminAuditPageComponent', () => {
         { provide: ExportService, useValue: exportService },
         provideSpanishI18n(),
       ],
-    }).compileComponents();
+    })
+      // The lookup is provided by the page itself: swap it for a stub that records the ids asked.
+      .overrideComponent(AdminAuditPageComponent, {
+        set: { providers: [{ provide: UserLookupService, useValue: lookupStub }] },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(AdminAuditPageComponent);
     fixture.detectChanges();
   }
@@ -149,6 +166,51 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('app-admin-audit-filters')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
     expect(element().textContent).toContain('Mostrando 1–1 de 1');
+  });
+
+  describe('names instead of ids', () => {
+    const ACTOR_UUID = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+    const uuidEntry: AuditEntry = { ...entry, actorId: ACTOR_UUID };
+
+    it('page_entriesWithAccountIds_asksForTheirNames', async () => {
+      await createFixture({ value: { items: [uuidEntry, entry], total: 2, nextOffset: null } });
+
+      expect(lookupStub.request).toHaveBeenCalledWith([ACTOR_UUID]);
+    });
+
+    it('page_nameRead_theTableShowsItInsteadOfTheUuid', async () => {
+      await createFixture({ value: { items: [uuidEntry], total: 1, nextOffset: null } });
+
+      lookupStub.users.set(
+        new Map([
+          [ACTOR_UUID, { id: ACTOR_UUID, firstNames: 'Ana', lastNames: 'Pérez', email: null }],
+        ]),
+      );
+      fixture.detectChanges();
+
+      const text = element().textContent ?? '';
+      expect(text).toContain('Ana Pérez');
+      expect(text).not.toContain(ACTOR_UUID);
+    });
+
+    it('exportHistory_csv_namesTheActorAndKeepsTheIdInItsColumn', async () => {
+      await createFixture({ value: { items: [uuidEntry], total: 1, nextOffset: null } });
+      exportResult = of({ entries: [uuidEntry], truncated: false });
+      lookupStub.users.set(
+        new Map([
+          [ACTOR_UUID, { id: ACTOR_UUID, firstNames: 'Ana', lastNames: 'Pérez', email: null }],
+        ]),
+      );
+
+      fixture.componentInstance.exportHistory('csv');
+
+      const rows = exportService.exportToCsv.mock.calls[0][0] as {
+        actor: string;
+        actorId: string;
+      }[];
+      expect(rows[0].actor).toBe('Ana Pérez');
+      expect(rows[0].actorId).toBe(ACTOR_UUID);
+    });
   });
 
   it('init_nullItemsAndTotal_defaultsToEmptyListWithoutRange', async () => {

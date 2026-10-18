@@ -64,7 +64,11 @@
           }
         </generic-callout>
       }
-      <app-admin-audit-table [entries]="entries()" />
+      <app-admin-audit-table
+        [entries]="entries()"
+        [names]="personNames()"
+        [resolving]="userLookup.pending()"
+      />
       <!-- Summary left, page numbers centred: one row under the table, as on the users list.
            The kit's own summary is blanked so it is not said twice. -->
       <div class="pager-row">

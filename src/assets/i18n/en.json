@@ -5224,7 +5224,8 @@
           "emptyDescription": "There are no administrative actions for the chosen filters.",
           "copyTrace": "Copy trace",
           "copyTraceOf": "Copy trace {{ id }}",
-          "copied": "Copied"
+          "copied": "Copied",
+          "unnamedPerson": "Unnamed user"
         },
         "filters": {
           "label": "Audit filters",

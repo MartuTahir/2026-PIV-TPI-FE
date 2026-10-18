@@ -4,6 +4,7 @@ import {
   DestroyRef,
   LOCALE_ID,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -17,6 +18,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AuditExport,
@@ -27,7 +30,11 @@ import {
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
 import { AdminAuditService } from '../../data-access/admin-audit.service';
-import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
+import {
+  AUDIT_CSV_COLUMNS,
+  personIdsOf,
+  toAuditExportRow,
+} from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
@@ -61,6 +68,8 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
   ],
+  // The page owns the lookup, so the names it has read live as long as the page does.
+  providers: [UserLookupService],
   templateUrl: './admin-audit-page.component.html',
   styleUrl: './admin-audit-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +79,8 @@ export class AdminAuditPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
+  protected readonly userLookup = inject(UserLookupService);
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
@@ -84,6 +95,22 @@ export class AdminAuditPageComponent {
   readonly entries = computed(() => this.auditResource.value()?.items ?? []);
   readonly total = computed(() => this.auditResource.value()?.total ?? null);
   readonly nextOffset = computed(() => this.auditResource.value()?.nextOffset ?? null);
+
+  /** Full name of each account the page has read, by account id: the screen never shows the id. */
+  readonly personNames = computed<ReadonlyMap<string, string>>(
+    () =>
+      new Map(
+        [...this.userLookup.users()].map(([id, user]) => [
+          id,
+          `${user.firstNames} ${user.lastNames}`.trim(),
+        ]),
+      ),
+  );
+
+  constructor() {
+    // The actors (and account-id resources) of the page on screen are asked for by name.
+    effect(() => this.userLookup.request(personIdsOf(this.entries())));
+  }
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
@@ -183,7 +210,11 @@ export class AdminAuditPageComponent {
       this.exportService.exportToJson(result.entries, fileName);
       return;
     }
-    const rows = result.entries.map(entry => toAuditExportRow(entry, this.locale));
+    const naming = {
+      names: this.personNames(),
+      unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
+    };
+    const rows = result.entries.map(entry => toAuditExportRow(entry, this.locale, naming));
     this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
   }
 }
