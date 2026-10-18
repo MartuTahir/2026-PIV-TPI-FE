@@ -48,7 +48,6 @@ import {
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   editedNodeFromEditor,
