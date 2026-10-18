@@ -89,6 +89,13 @@
                 : 'courses.calibration.runDetail.newerVersion'
               ) | t: { version: newer.version }
             }}
+            @if (pending().length > 0) {
+              <generic-button variant="ghost" size="sm" (click)="discardPending()">
+                {{
+                  'courses.calibration.runDetail.discardPending' | t: { count: pending().length }
+                }}
+              </generic-button>
+            }
           </generic-callout>
         }
         @if (metrics.isLoading() && !metrics.value()) {

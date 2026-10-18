@@ -2,18 +2,30 @@
   display: block;
 }
 
+/* Left: who it is and what uses it. Right: its key and status, on the opposite side. */
 .provider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
 }
 
-.head {
+.main {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.identity-row {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-3);
   align-items: center;
-  padding: var(--space-3) var(--space-4);
+  min-width: 0;
 }
 
 .logo {
@@ -22,7 +34,6 @@
 
 .identity {
   display: grid;
-  flex: 1 1 180px;
   gap: var(--space-1);
   min-width: 0;
 }
@@ -30,6 +41,7 @@
 .name {
   margin: 0;
   font-size: var(--fs-h3);
+  overflow-wrap: anywhere;
 }
 
 .meta,
@@ -40,20 +52,31 @@
   color: var(--tpi-text-secondary);
 }
 
+.none {
+  margin: 0;
+}
+
 .mono,
 .mask {
   font-family: var(--font-mono, ui-monospace, monospace);
   overflow-wrap: anywhere;
 }
 
+.aside {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: end;
+  text-align: right;
+}
+
 .key {
   display: grid;
   gap: var(--space-1);
+  justify-items: end;
 }
 
 .mask {
-  justify-self: start;
-  padding: var(--space-1) var(--space-1);
+  padding: var(--space-1) var(--space-2);
   font-size: var(--fs-small);
   color: var(--tpi-text);
   white-space: nowrap;
@@ -66,7 +89,6 @@
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  margin-left: auto;
 }
 
 .status {
@@ -77,44 +99,53 @@
 }
 
 .uses {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  align-items: center;
-  padding: var(--space-2) var(--space-4) var(--space-3);
-  font-size: var(--fs-small);
-  border-top: 1px solid var(--tpi-border);
-}
-
-.uses-title {
-  margin-right: var(--space-1);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
 }
 
 .use {
-  display: inline-flex;
-  gap: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   align-items: center;
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
   font-size: var(--fs-small);
-  border: 1px solid var(--tpi-border);
-  border-radius: 999px; /* ui-review: pill shape; the kit has no pill radius token */
 }
 
 .use .mono {
   color: var(--tpi-text-secondary);
 }
 
-.row .head {
+/* List view: one dense line, key and status on the right. */
+.row {
+  grid-template-columns: minmax(0, 1fr) auto;
   padding-block: var(--space-2);
 }
 
-.row .uses {
-  padding-block: var(--space-1) var(--space-2);
+.row .aside {
+  grid-auto-flow: column;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+@media (width <= 40rem) {
+  .provider,
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aside,
+  .row .aside {
+    grid-auto-flow: row;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .key {
+    justify-items: start;
+  }
 }
 
 .visually-hidden {
