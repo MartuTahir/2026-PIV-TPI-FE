@@ -7610,7 +7610,8 @@
       "manageMarketplace": "Gestionar vitrina",
       "courseLinksAria": "Enlaces y canales del curso",
       "courseLinksTitle": "Enlaces y canales",
-      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso."
+      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
+      "myBadges": "🏅 Mis insignias"
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",

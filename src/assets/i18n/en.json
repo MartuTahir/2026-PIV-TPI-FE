@@ -7610,7 +7610,8 @@
       "manageMarketplace": "Manage storefront",
       "courseLinksAria": "Course links and channels",
       "courseLinksTitle": "Links & Channels",
-      "dragHint": "Drag a unit to change its order in the course."
+      "dragHint": "Drag a unit to change its order in the course.",
+      "myBadges": "🏅 My badges"
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",

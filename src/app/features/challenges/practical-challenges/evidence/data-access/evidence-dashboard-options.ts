@@ -79,13 +79,13 @@ export function evidenceCompositionOptions(items: readonly EvidenceChartDatum[])
   };
 }
 
-/** Static horizontal Bar Race-inspired ranking, with names revealed only in tooltips. */
+/** Static horizontal Bar Race-inspired ranking, with the category names on the axis. */
 export function evidenceCompositionBarOptions(items: readonly EvidenceChartDatum[]): EChartsOption {
   // Stable ties retain catalog order; sorting must not mutate the shared doughnut/legend data.
   const ranked = [...items].sort((first, second) => second.value - first.value);
   return {
     animation: false,
-    grid: { left: 8, right: 40, top: 8, bottom: 8 },
+    grid: { left: 8, right: 40, top: 8, bottom: 8, containLabel: true },
     tooltip: {
       trigger: 'item',
       renderMode: 'richText',
@@ -103,10 +103,14 @@ export function evidenceCompositionBarOptions(items: readonly EvidenceChartDatum
       max: 'dataMax',
       show: false,
     },
+    // Category names on the axis: each bar is identified by text, not only by its color.
     yAxis: {
       type: 'category',
       inverse: true,
-      show: false,
+      show: true,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: 'var(--tpi-text-secondary)' },
       data: ranked.map(item => item.name),
     },
     series: [

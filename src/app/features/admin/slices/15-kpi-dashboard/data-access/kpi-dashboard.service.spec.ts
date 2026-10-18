@@ -72,6 +72,22 @@ describe('KpiDashboardService', () => {
     expect(service.kpi()?.responses).toBe(CONSOLIDATED.responses);
   });
 
+  it('exposes no course KPI while the platform view is empty', () => {
+    expect(service.courseKpis()).toEqual([]);
+  });
+
+  it('exposes one KPI per course, without the consolidated platform entry', () => {
+    httpService.value.set([CONSOLIDATED, COURSE_KPI, { ...COURSE_KPI, courseId: 'C-102' }]);
+
+    expect(service.courseKpis().map(entry => entry.courseId)).toEqual(['C-101', 'C-102']);
+  });
+
+  it('does not take the entry of the whole platform for a course', () => {
+    httpService.value.set([{ ...CONSOLIDATED, courseId: null }, CONSOLIDATED, COURSE_KPI]);
+
+    expect(service.courseKpis().map(entry => entry.courseId)).toEqual(['C-101']);
+  });
+
   it('falls back to the first entry when no entry carries the platform marker', () => {
     httpService.value.set([COURSE_KPI]);
 

@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -11,6 +18,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { pollEvery } from '../../../../../../core/utils/poll-every';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   Alert,
   AlertNotificationRequest,
@@ -48,28 +57,32 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
   templateUrl: './alerts-page.component.html',
   styleUrl: './alerts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class AlertsPageComponent {
   private readonly alertsService = inject(AlertsService);
 
+  /** Names the courses of the thresholds and the alerts, which come with ids only. */
+  protected readonly courses = inject(CourseLookupService);
+
   /** Active tab: thresholds or alerts. */
   readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
 
-  /** Tabs of the page, with the number of thresholds and of active alerts. */
+  /**
+   * Tabs of the page. The alerts tab lists every alert, the resolved ones too, so it is not called
+   * "active alerts"; its count is the alerts that are still active.
+   */
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
-    { id: 'alerts', label: 'Alertas activas', count: this.activeAlertsCount() },
+    { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
   ]);
-
-  /** Filter by course identifier. */
-  readonly courseFilter = signal<string | null>(null);
 
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
 
-  /** Reactive resources */
-  readonly thresholdsResource = this.alertsService.thresholdsResource(this.courseFilter);
-  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter, this.courseFilter);
+  /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
+  readonly thresholdsResource = this.alertsService.thresholdsResource();
+  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter);
 
   /** Thresholds list */
   readonly thresholds = computed<AlertThreshold[]>(() => this.thresholdsResource.value() ?? []);
@@ -77,35 +90,19 @@ export class AlertsPageComponent {
   /** Alerts list */
   readonly alerts = computed<Alert[]>(() => this.alertsResource.value() ?? []);
 
-  /** Loading signals */
+  /**
+   * Whether the page has nothing to show yet. A read that runs again over data already on screen
+   * (the 5-second refresh, a reload after saving) does not count: the tab stays as it is, and so
+   * does an open form.
+   */
   readonly isLoading = computed(
-    () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+    () =>
+      (this.thresholdsResource.isLoading() && !this.thresholdsResource.hasValue()) ||
+      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()),
   );
 
   /** Mutation in progress */
   readonly isMutating = signal<boolean>(false);
-
-  /** Evaluation in progress */
-  readonly isEvaluating = signal<boolean>(false);
-
-  /** Whether at least one threshold is currently enabled for evaluation. */
-  readonly hasEnabledThresholds = computed<boolean>(() => this.thresholds().some(t => t.enabled));
-
-  /** Whether the evaluation action is disabled. */
-  readonly isEvaluationDisabled = computed<boolean>(
-    () => this.isEvaluating() || this.isLoading() || !this.hasEnabledThresholds(),
-  );
-
-  /** Descriptive tooltip / accessible title explaining why evaluation is disabled. */
-  readonly evaluationButtonTitle = computed<string | undefined>(() => {
-    if (this.isEvaluating() || this.isLoading()) {
-      return undefined;
-    }
-    if (!this.hasEnabledThresholds()) {
-      return 'No hay umbrales habilitados para evaluar.';
-    }
-    return undefined;
-  });
 
   /** Modal control */
   readonly isModalOpen = signal<boolean>(false);
@@ -130,6 +127,22 @@ export class AlertsPageComponent {
   readonly activeAlertsCount = computed(
     () => this.alerts().filter(a => a.status === 'ACTIVE').length,
   );
+
+  constructor() {
+    // A course is shown by its name: ask for the name of each one the page lists.
+    effect(() => {
+      const ids = [
+        ...this.thresholds().map(threshold => threshold.courseId),
+        ...this.alerts().map(alert => alert.courseId),
+      ].filter((id): id is string => !!id);
+      this.courses.request(ids);
+    });
+    // The backend evaluates the thresholds on its own schedule: the page only reads the result
+    // again, silently, so what the admin sees is always current. No button, no message.
+    pollEvery(() => this.reloadAll(), {
+      isBusy: () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+    });
+  }
 
   /**
    * Switches the visible tab.
@@ -221,24 +234,6 @@ export class AlertsPageComponent {
       error: () => {
         this.isMutating.set(false);
         this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
-      },
-    });
-  }
-
-  triggerEvaluation(): void {
-    this.isEvaluating.set(true);
-    this.feedbackError.set(null);
-    this.feedbackSuccess.set(null);
-
-    this.alertsService.evaluateThresholds().subscribe({
-      next: () => {
-        this.isEvaluating.set(false);
-        this.feedbackSuccess.set('Evaluación de umbrales ejecutada con éxito.');
-        this.alertsResource.reload();
-      },
-      error: () => {
-        this.isEvaluating.set(false);
-        this.feedbackError.set('Error al solicitar la evaluación manual de umbrales.');
       },
     });
   }

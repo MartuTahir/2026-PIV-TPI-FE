@@ -1,6 +1,6 @@
 import type { HttpResourceRef } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
-import type { WritableSignal } from '@angular/core';
+import type { ResourceRef, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -13,7 +13,10 @@ import type {
 } from '../../../courses/data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { GroupProgressDataPort } from '../../data-access/group-progress/group-progress-data.port';
-import type { GroupProgress } from '../../data-access/group-progress/group-progress.models';
+import type {
+  GroupProgress,
+  GroupProgressResult,
+} from '../../data-access/group-progress/group-progress.models';
 import { GroupProgressPageComponent } from './group-progress-page.component';
 
 const COURSE = 'course-1';
@@ -43,14 +46,14 @@ type Answer = GroupProgress | 'loading' | 'error';
 type AnswerFn = (groupId: string, attempt: number) => Answer;
 
 interface FakePort {
-  port: Pick<GroupProgressDataPort, 'groupProgress'>;
+  port: GroupProgressDataPort;
   /** `[course, group]` of every query the page made, in order. */
   asked: [string, string][];
   reload: ReturnType<typeof vi.fn>;
 }
 
 /** Reactive stand-in for the port: re-evaluates when the page changes the group or reloads. */
-function fakePort(answer: AnswerFn): FakePort {
+function fakePort(answer: AnswerFn, cohortAnswer?: AnswerFn): FakePort {
   const asked: [string, string][] = [];
   const attempt = signal(0);
   const reload = vi.fn(() => attempt.update(count => count + 1));
@@ -75,6 +78,34 @@ function fakePort(answer: AnswerFn): FakePort {
         reload,
       } as unknown as HttpResourceRef<GroupProgress | undefined>;
     },
+    cohortGroupsProgress: (courseCohortId, groupIds) => {
+      const value = computed(() => {
+        if (!cohortAnswer) return undefined;
+        const course = courseCohortId();
+        const groups = groupIds();
+        if (!course || !groups) return undefined;
+        const results = groups
+          .map(gId => {
+            const ans = cohortAnswer(gId, attempt());
+            if (ans === 'error') {
+              return { group: { id: gId, name: '' }, error: true as const };
+            }
+            if (typeof ans === 'object') {
+              return ans;
+            }
+            return undefined;
+          })
+          .filter((r): r is GroupProgressResult => r !== undefined);
+        return results.length === groups.length ? results : undefined;
+      });
+      return {
+        value,
+        isLoading: computed(() => false),
+        error: computed(() => undefined),
+        hasValue: () => value() !== undefined,
+        reload,
+      } as unknown as ResourceRef<GroupProgressResult[] | undefined>;
+    },
   };
   return { port, asked, reload };
 }
@@ -84,6 +115,7 @@ interface Setup {
   /** Pages of the roster of Courses, in order. */
   roster?: CohortParticipantPageResponse[];
   answer?: AnswerFn;
+  cohort?: AnswerFn;
 }
 
 interface Created {
@@ -94,7 +126,7 @@ interface Created {
 }
 
 function create(setup: Setup = {}): Created {
-  const roadmap = fakePort(setup.answer ?? ((): Answer => 'loading'));
+  const roadmap = fakePort(setup.answer ?? ((): Answer => 'loading'), setup.cohort);
   const rosterPages: number[] = [];
   const pages = setup.roster ?? [{ content: [] }];
   TestBed.configureTestingModule({
@@ -151,7 +183,11 @@ function text(fixture: ComponentFixture<GroupProgressPageComponent>): string {
 }
 
 function bodyRows(fixture: ComponentFixture<GroupProgressPageComponent>): HTMLElement[] {
-  return [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('tbody tr')];
+  return [
+    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.detail-container tbody tr',
+    ),
+  ];
 }
 
 describe('GroupProgressPageComponent', () => {
@@ -361,5 +397,102 @@ describe('GroupProgressPageComponent', () => {
 
     expect(text(fixture)).toContain('El ranking es de todo el curso');
     expect(link?.getAttribute('href')).toBe(`/ranking/${COURSE}`);
+  });
+
+  it('shows the comparison table with N rows when there are at least 2 groups', async () => {
+    const { fixture } = create({
+      cohort: groupId =>
+        groupId === G_2W1.id
+          ? progressOf(G_2W1, [
+              { studentId: 'u-ana', xpTotal: 900, completedNodes: 5, totalNodes: 6 },
+            ])
+          : progressOf(G_2W2, [
+              { studentId: 'u-beto', xpTotal: 300, completedNodes: 2, totalNodes: 6 },
+            ]),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const comparisonTable = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-group-comparison-table',
+    );
+    expect(comparisonTable).not.toBeNull();
+
+    const rows = comparisonTable?.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(2);
+    expect(rows?.[0].textContent).toContain('2W1');
+    expect(rows?.[1].textContent).toContain('2W2');
+  });
+
+  it('does not show the comparison table when there is only 1 group', async () => {
+    const { fixture } = create({
+      groups: resource([G_2W1]),
+      cohort: () =>
+        progressOf(G_2W1, [{ studentId: 'u-ana', xpTotal: 900, completedNodes: 5, totalNodes: 6 }]),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const comparisonTable = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-group-comparison-table',
+    );
+    expect(comparisonTable).toBeNull();
+  });
+
+  it('sets groupId and moves focus to the student detail when a comparison row is selected', async () => {
+    const { fixture, roadmap } = create({
+      cohort: groupId =>
+        groupId === G_2W1.id
+          ? progressOf(G_2W1, [
+              { studentId: 'u-ana', xpTotal: 900, completedNodes: 5, totalNodes: 6 },
+            ])
+          : progressOf(G_2W2, [
+              { studentId: 'u-beto', xpTotal: 300, completedNodes: 2, totalNodes: 6 },
+            ]),
+      answer: groupId =>
+        progressOf(groupId === G_2W1.id ? G_2W1 : G_2W2, [
+          { studentId: 'u-ana', xpTotal: 900, completedNodes: 5, totalNodes: 6 },
+        ]),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const selectButtons = (
+      fixture.nativeElement as HTMLElement
+    ).querySelectorAll<HTMLButtonElement>('app-group-comparison-table tbody tr button');
+    expect(selectButtons.length).toBeGreaterThanOrEqual(2);
+
+    selectButtons[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(internals(fixture.componentInstance).groupId()).toBe(G_2W1.id);
+    expect(roadmap.asked.at(-1)).toEqual([COURSE, G_2W1.id]);
+    expect(text(fixture)).toContain('1 alumnos en 2W1');
+  });
+
+  it('keeps remaining groups visible when one group fails to load', async () => {
+    const { fixture } = create({
+      cohort: groupId =>
+        groupId === G_2W1.id
+          ? progressOf(G_2W1, [
+              { studentId: 'u-ana', xpTotal: 900, completedNodes: 5, totalNodes: 6 },
+            ])
+          : 'error',
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const comparisonTable = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-group-comparison-table',
+    );
+    expect(comparisonTable).not.toBeNull();
+
+    const rows = comparisonTable?.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(2);
+    expect(rows?.[0].textContent).toContain('2W1');
+    expect(rows?.[0].textContent).toContain('83% de avance promedio');
+    expect(rows?.[1].textContent).toContain('2W2');
+    expect(rows?.[1].textContent).toContain('No se pudo cargar');
   });
 });

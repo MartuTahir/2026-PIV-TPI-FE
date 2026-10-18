@@ -115,6 +115,16 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
+      // 20-calibration-governance (ADMIN-only): audit trail, drafts and verification policy
+      {
+        path: 'llm/golden-set/governance',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component').then(
+            m => m.CalibrationGovernancePageComponent,
+          ),
+        data: { sectionTitle: 'Gobierno de la calibración' },
+      },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {

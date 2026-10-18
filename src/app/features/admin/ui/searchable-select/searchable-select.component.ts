@@ -36,10 +36,15 @@ function normalize(text: string): string {
     '(document:click)': 'onDocumentClick($event)',
   },
   template: `
-    <div class="field">
-      <label class="field-label" [for]="id + '-input'">{{ label() }}</label>
+    <div class="field tpi-field">
+      <label [for]="id + '-input'">
+        {{ label() }}
+        @if (required()) {
+          <span class="field-required">({{ requiredLabel() }})</span>
+        }
+      </label>
       <div
-        class="control"
+        class="control tpi-control"
         [class.is-open]="isOpen()"
         [class.is-disabled]="disabled()"
         [attr.title]="disabled() ? disabledHint() || null : null"
@@ -58,6 +63,9 @@ function normalize(text: string): string {
           [attr.aria-expanded]="isOpen()"
           [attr.aria-controls]="id + '-list'"
           [attr.aria-activedescendant]="activeOptionId()"
+          [attr.aria-invalid]="error() ? 'true' : null"
+          [attr.aria-required]="required() ? 'true' : null"
+          [attr.aria-describedby]="describedBy()"
           [placeholder]="placeholder()"
           [disabled]="disabled()"
           [value]="text()"
@@ -94,6 +102,12 @@ function normalize(text: string): string {
           }
         </ul>
       }
+
+      @if (error()) {
+        <p class="field-error" role="alert" [id]="id + '-error'">{{ error() }}</p>
+      } @else if (hint()) {
+        <p class="field-hint" [id]="id + '-hint'">{{ hint() }}</p>
+      }
     </div>
   `,
   styles: `
@@ -103,27 +117,31 @@ function normalize(text: string): string {
 
     .field {
       position: relative;
-      display: flex;
-      flex-direction: column;
-      gap: 0.375rem;
     }
 
-    .field-label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--tpi-text-secondary, #94a3b8);
-      letter-spacing: 0.01em;
+    .field-required {
+      font-weight: 400;
     }
 
+    .field-hint,
+    .field-error {
+      margin: 0;
+      font-size: var(--fs-small);
+    }
+
+    .field-hint {
+      color: var(--tpi-text-secondary);
+    }
+
+    .field-error {
+      color: var(--tpi-danger);
+    }
+
+    /* Height, padding, border and font come from the kit's .tpi-control: 38px like every field. */
     .control {
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      min-height: 2.375rem;
-      padding: 0 0.75rem;
-      background: var(--tpi-bg, #0f172a);
-      border: 1px solid var(--tpi-border, rgb(255 255 255 / 15%));
-      border-radius: 0.5rem;
       transition: border-color 0.15s;
     }
 
@@ -144,12 +162,12 @@ function normalize(text: string): string {
     .input {
       flex: 1 1 auto;
       min-width: 0;
-      padding: 0.5rem 0;
+      height: 100%;
+      padding: 0;
       border: 0;
       background: none;
       font: inherit;
-      font-size: 0.875rem;
-      color: var(--tpi-text, #f8fafc);
+      color: inherit;
       outline: none;
       text-overflow: ellipsis;
     }
@@ -224,7 +242,7 @@ function normalize(text: string): string {
     .option {
       padding: 0.5rem 0.625rem;
       border-radius: 0.375rem;
-      font-size: 0.875rem;
+      font-size: var(--fs-ui);
       color: var(--tpi-text, #f8fafc);
       cursor: pointer;
     }
@@ -240,7 +258,7 @@ function normalize(text: string): string {
 
     .empty {
       padding: 0.5rem 0.625rem;
-      font-size: 0.875rem;
+      font-size: var(--fs-ui);
       color: var(--tpi-text-secondary, #94a3b8);
     }
   `,
@@ -258,6 +276,14 @@ export class SearchableSelectComponent {
   readonly disabled = input(false);
   /** Why the picker is disabled, shown as its tooltip (e.g. there is nothing to pick yet). */
   readonly disabledHint = input('');
+  /** Help under the field; it gives way to the error while there is one. */
+  readonly hint = input('');
+  /** What is wrong with the choice; marks the field invalid and is announced. */
+  readonly error = input('');
+  /** Whether a choice is mandatory, said in text and to assistive technology. */
+  readonly required = input(false);
+  /** The word that says it, so the host can translate it. */
+  readonly requiredLabel = input('obligatorio');
 
   /** Emits the value of the option the user picks. */
   readonly valueChange = output<string>();
@@ -285,6 +311,14 @@ export class SearchableSelectComponent {
   readonly activeOptionId = computed(() =>
     this.isOpen() && this.filtered().length > 0 ? `${this.id}-option-${this.activeIndex()}` : null,
   );
+
+  /** The message that describes the input: the error, or else the hint. */
+  readonly describedBy = computed(() => {
+    if (this.error()) {
+      return `${this.id}-error`;
+    }
+    return this.hint() ? `${this.id}-hint` : null;
+  });
 
   openList(): void {
     if (this.disabled() || this.isOpen()) {
@@ -337,6 +371,9 @@ export class SearchableSelectComponent {
       case 'Escape':
         if (this.isOpen()) {
           event.preventDefault();
+          // Closing the list is all this Escape does: a drawer or modal around the picker listens
+          // to Escape on the document and would close with the form the user is filling in.
+          event.stopPropagation();
           this.close();
         }
         break;

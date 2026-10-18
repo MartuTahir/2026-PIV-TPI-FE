@@ -5,7 +5,7 @@
     [class.status-draft]="cohort().status === 'DRAFT'"
     [class.status-archived]="cohort().status === 'ARCHIVED'"
     [class.has-color]="!!color()"
-    [style.--cohort-color]="color() || null"
+    [style.--cohort-color]="color() | visionColor"
     tabindex="0"
     role="article"
     [attr.aria-labelledby]="'cohort-title-' + cohort().id"
@@ -16,7 +16,11 @@
         <div class="row-title-group">
           <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
             @if (color()) {
-              <span class="color-mark" [style.background]="color()" aria-hidden="true"></span>
+              <span
+                class="color-mark"
+                [style.background]="color() | visionColor"
+                aria-hidden="true"
+              ></span>
             }
             {{ displayName() }}
           </h2>
@@ -117,7 +121,7 @@
     [class.status-draft]="cohort().status === 'DRAFT'"
     [class.status-archived]="cohort().status === 'ARCHIVED'"
     [class.has-color]="!!color()"
-    [style.--cohort-color]="color() || null"
+    [style.--cohort-color]="color() | visionColor"
     tabindex="0"
     role="article"
     [attr.aria-labelledby]="'cohort-title-' + cohort().id"
@@ -127,7 +131,11 @@
       <div class="header-main">
         <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
           @if (color()) {
-            <span class="color-mark" [style.background]="color()" aria-hidden="true"></span>
+            <span
+              class="color-mark"
+              [style.background]="color() | visionColor"
+              aria-hidden="true"
+            ></span>
           }
           {{ displayName() }}
         </h2>

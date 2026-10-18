@@ -10,7 +10,7 @@ import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -26,7 +26,6 @@ import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
-import { COURSE_APPLY_DELAY_MS } from '../../ui/course-form/course-form.component';
 import {
   FRESHNESS_REFRESH_MS,
   PANEL_REFRESH_MS,
@@ -136,7 +135,8 @@ describe('TeacherPanelPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeI18n(),
+        // The course picker words its own texts; the rest of the page echoes its keys.
+        provideFakeI18n(spanishSubset('admin.courseCatalog')),
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -1336,20 +1336,46 @@ describe('TeacherPanelPageComponent', () => {
     await settle();
 
     // THEN
-    expect(element().querySelector('app-teacher-panel-course-form generic-select')).not.toBeNull();
+    expect(
+      element().querySelector('app-teacher-panel-course-form app-course-picker'),
+    ).not.toBeNull();
+    expect(pickerOptions()).toEqual(['Programación IV']);
   });
+
+  /** The input of the course picker, where the course on screen is shown by its name. */
+  function pickerInput(): HTMLInputElement {
+    const input = element().querySelector<HTMLInputElement>(
+      'app-teacher-panel-course-form app-course-picker input',
+    );
+    if (!input) {
+      throw new Error('The course picker was not rendered');
+    }
+    return input;
+  }
+
+  /** Opens the list of the course picker and reads the names it offers, in order. */
+  function pickerOptions(): string[] {
+    pickerInput().click();
+    fixture.detectChanges();
+    return Array.from(element().querySelectorAll('[role="option"]')).map(
+      option => option.textContent?.trim() ?? '',
+    );
+  }
+
+  /** Opens the list and picks a course by the name it shows. */
+  function pickCourse(name: string): void {
+    pickerOptions();
+    Array.from(element().querySelectorAll<HTMLElement>('[role="option"]'))
+      .find(option => option.textContent?.trim() === name)
+      ?.click();
+    fixture.detectChanges();
+  }
 
   describe('course picker', () => {
     // A role T02 serves `/course-cohorts/me` to.
     beforeEach(() => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
     });
-
-    /** Texts of the options of the kit select, without its placeholder. */
-    const optionTexts = (): string[] =>
-      Array.from(element().querySelectorAll('generic-select option'))
-        .filter(option => (option as HTMLOptionElement).value !== '')
-        .map(option => option.textContent?.trim() ?? '');
 
     it('should ask for the courses of the user once, whatever the route', async () => {
       // GIVEN / WHEN
@@ -1364,77 +1390,67 @@ describe('TeacherPanelPageComponent', () => {
       await settle();
     });
 
-    it('should offer the courses of the user in a list, running ones first', async () => {
+    it('should offer the courses of the user by name, in alphabetical order', async () => {
       // GIVEN
       fixture.detectChanges();
       answerMyCourses([
-        cohort({ id: 'OLD', courseBaseName: 'Programación III', status: 'ARCHIVED' }),
+        cohort({ id: 'OLD', courseBaseName: 'Redes', status: 'ARCHIVED' }),
         cohort({ id: 'CURS-1', courseBaseName: 'Programación IV' }),
+        cohort({ id: 'CURS-2', courseBaseName: 'Bases de Datos' }),
       ]);
 
       // WHEN
       await settle();
 
-      // THEN
-      expect(optionTexts()).toEqual([
-        'Programación IV · En curso · 03/08/2026 – 27/11/2026',
-        'Programación III · Finalizado · 03/08/2026 – 27/11/2026',
-      ]);
+      // THEN: alphabetical, not running-first; an identifier is never typed nor shown
+      expect(pickerOptions()).toEqual(['Bases de Datos', 'Programación IV', 'Redes']);
       expect(element().querySelector('app-teacher-panel-course-form generic-input')).toBeNull();
       expect(element().textContent).toContain(
-        'Elegí un curso de la lista o indicá su identificador',
+        'Elegí un curso de la lista para ver el panel de sus alumnos.',
       );
+      expect(element().textContent).not.toContain('identificador');
     });
 
-    it('should keep the typed identifier when the user has no courses', async () => {
+    it('should tell the user has no courses to pick, instead of asking for an identifier', async () => {
       // GIVEN / WHEN: settle() answers with no courses
       await settle();
 
       // THEN
-      const form = element().querySelector('app-teacher-panel-course-form');
-      expect(form?.querySelector('generic-input')).not.toBeNull();
-      expect(form?.querySelector('generic-select')).toBeNull();
-      expect(element().textContent).toContain(
-        'Indicá el identificador del curso para ver el panel de sus alumnos.',
-      );
+      expect(pickerInput().disabled).toBe(true);
+      expect(
+        element().querySelector('app-teacher-panel-course-form .control')?.getAttribute('title'),
+      ).toBe('Todavía no hay cursos para elegir.');
     });
 
-    it('should keep the typed identifier, and the panel working, when the courses cannot be read', async () => {
+    it('should keep the panel working, with the course unnamed, when the courses cannot be read', async () => {
       // GIVEN
       openCourse();
       const courses = http.expectOne(req => req.url.startsWith(MY_COURSES_URL));
-      // The picker is optional, so its failure must not raise the global toast.
+      // The list is optional, so its failure must not raise the global toast.
       expect(courses.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       courses.flush({ message: 'down' }, { status: 503, statusText: 'x' });
 
       // WHEN
       await answer(panel());
 
-      // THEN
-      expect(element().querySelector('app-teacher-panel-course-form generic-input')).not.toBeNull();
+      // THEN: no list to pick from, but the course of the route still opens its panel, and the
+      // field says it has no name instead of showing the identifier
+      expect(pickerInput().value).toBe('Curso sin nombre');
+      expect(pickerOptions()).toEqual(['Curso sin nombre']);
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
+      expect(element().textContent).not.toContain('CURS-1');
     });
 
-    it('should navigate to the panel of the course picked in the list once the picks pause', async () => {
+    it('should navigate to the panel of the course picked in the list at once', async () => {
       // GIVEN
       fixture.detectChanges();
-      answerMyCourses([cohort({ id: 'CURS-5' })]);
+      answerMyCourses([cohort({ id: 'CURS-5', courseBaseName: 'Redes' })]);
       await settle();
-      const select = element().querySelector<HTMLSelectElement>('generic-select select');
-      if (!select) {
-        throw new Error('The kit select was not rendered');
-      }
 
-      // WHEN: choosing it is enough, there is no button to confirm, and the pause passes
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      select.value = 'CURS-5';
-      select.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-      const beforeThePause = navigate.mock.calls.length;
-      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS);
+      // WHEN: choosing it is enough, there is no button to confirm and no pause to wait
+      pickCourse('Redes');
 
       // THEN
-      expect(beforeThePause).toBe(0);
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-5']);
     });
@@ -1461,27 +1477,6 @@ describe('TeacherPanelPageComponent', () => {
 
   const retryButton = (): HTMLElement | null =>
     element().querySelector<HTMLElement>('generic-callout generic-button');
-
-  /** The real field of the course form. */
-  function courseField(): HTMLInputElement {
-    const input = element().querySelector<HTMLInputElement>('app-teacher-panel-course-form input');
-    if (!input) {
-      throw new Error('The course field was not rendered');
-    }
-    return input;
-  }
-
-  /** Types the course and sends it with Enter, which is a native submit of the form. */
-  function submitCourse(value: string): void {
-    const input = courseField();
-    input.value = value;
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    element()
-      .querySelector('app-teacher-panel-course-form form')
-      ?.dispatchEvent(new Event('submit', { cancelable: true }));
-    fixture.detectChanges();
-  }
 
   it('should show a spinner and announce the loading while the panel is first read', async () => {
     // GIVEN / WHEN: the request is out and nothing answered yet
@@ -2434,22 +2429,15 @@ describe('TeacherPanelPageComponent', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('should show the course of the route, trimmed, in the course field', async () => {
+  it('should show the course of the route, trimmed, by its name in the course field', async () => {
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
     fixture.componentRef.setInput('courseId', '  CURS-1  ');
     fixture.detectChanges();
+    answerMyCourses([cohort({ courseBaseName: 'Programación IV' })]);
 
     await answer(panel());
 
-    expect(courseField().value).toBe('CURS-1');
-  });
-
-  it('should navigate to the course typed in the form, without its spaces', async () => {
-    await settle();
-
-    submitCourse('  CURS-9 ');
-
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
+    expect(pickerInput().value).toBe('Programación IV');
   });
 
   describe('name of the course on screen', () => {
@@ -2484,7 +2472,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(heading()?.querySelector('code')).toBeNull();
     });
 
-    it('should show an ADMIN the id, with no read by id, when the course is not in their list', async () => {
+    it('should say the course has no name, with no read by id, when an ADMIN looks at one the list lacks', async () => {
       // GIVEN: an ADMIN looking at a cohort beyond the list of `/me`
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       openCourse();
@@ -2494,9 +2482,13 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
 
       // THEN: T02 would answer the read by id with a 403 (tpi-course#139), so it is not sent; the
-      // panel still works and the course is named by its id
+      // panel still works and the course says it has no name, never its id
       http.expectNone(request => isCohortRead(request.url));
-      expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+        'Curso sin nombre',
+      );
+      expect(heading()?.querySelector('code')).toBeNull();
+      expect(heading()?.textContent).not.toContain('CURS-1');
       expect(heading()?.textContent).toContain('No se pudo leer el nombre del curso.');
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
     });
@@ -2533,7 +2525,7 @@ describe('TeacherPanelPageComponent', () => {
     });
 
     for (const status of [403, 404, 500]) {
-      it(`should show the id, as code, and say the name could not be read on a ${status}`, async () => {
+      it(`should say the course has no name, and why, on a ${status}, never showing its id`, async () => {
         // GIVEN
         TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
         openCourse();
@@ -2543,14 +2535,17 @@ describe('TeacherPanelPageComponent', () => {
         answerCohort(status);
         await answer(panel());
 
-        // THEN: the panel still works; the course is named by its id
-        expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+        // THEN: the panel still works; the course says it has no name
+        expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+          'Curso sin nombre',
+        );
+        expect(heading()?.textContent).not.toContain('CURS-1');
         expect(heading()?.textContent).toContain('No se pudo leer el nombre del curso.');
         expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
       });
     }
 
-    it('should show the id when T02 sends the cohort without a name', async () => {
+    it('should say the course has no name when T02 sends the cohort without one', async () => {
       // GIVEN
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
       openCourse();
@@ -2561,7 +2556,10 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
 
       // THEN
-      expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+        'Curso sin nombre',
+      );
+      expect(heading()?.textContent).not.toContain('CURS-1');
     });
 
     it('should name the course from the list of a PROFESSOR, with no extra request', async () => {
