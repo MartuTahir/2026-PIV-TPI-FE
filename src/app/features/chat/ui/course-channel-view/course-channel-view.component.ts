@@ -309,13 +309,15 @@ export class CourseChannelViewComponent {
 
   readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
 
-  readonly canSend = computed(
-    () =>
-      Boolean(this.draft().trim()) &&
-      this.draft().length <= CHAT_MESSAGE_MAX_LENGTH &&
+  readonly canSend = computed(() => {
+    const trimmed = this.draft().trim();
+    return (
+      Boolean(trimmed) &&
+      trimmed.length <= CHAT_MESSAGE_MAX_LENGTH &&
       !this.readOnly() &&
-      !this.sending(),
-  );
+      !this.sending()
+    );
+  });
 
   /** Moves focus into the text field; used on load and by the accessible shortcut. */
   focusComposer(): void {

@@ -275,5 +275,12 @@ describe('CourseChannelViewComponent', () => {
         genericInput?.getAttribute('ng-reflect-maxlength');
       expect(attr).toBe('2000');
     });
+
+    it('allows sending when draft trimmed length is within 2000 chars even with trailing spaces', () => {
+      fixture.detectChanges();
+      fixture.componentInstance.draft.set('a'.repeat(2000) + '   ');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canSend()).toBe(true);
+    });
   });
 });
