@@ -26,6 +26,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
@@ -69,6 +70,7 @@ const SCORE_FORMAT = '1.0-2';
     GenericTableCell,
     GenericTitle,
     CalibrationVerdictBadgeComponent,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './golden-set-runs-page.component.html',
