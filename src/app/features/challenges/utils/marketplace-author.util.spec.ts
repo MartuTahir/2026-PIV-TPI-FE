@@ -89,9 +89,9 @@ describe('resolveMarketplaceAuthor', () => {
     });
   });
 
-  it('is unidentified when the lookup failed', () => {
+  it('is unavailable when the lookup failed', () => {
     expect(resolveMarketplaceAuthor('teacher-1', directory([], [], ['teacher-1']))).toEqual({
-      status: 'unidentified',
+      status: 'unavailable',
     });
   });
 
@@ -114,7 +114,7 @@ describe('resolveMarketplaceAuthor', () => {
       status: 'resolved',
       name: 'Ana Paz',
     });
-    expect(resolveMarketplaceAuthor('teacher-2', mixed)).toEqual({ status: 'unidentified' });
+    expect(resolveMarketplaceAuthor('teacher-2', mixed)).toEqual({ status: 'unavailable' });
   });
 
   it('never returns the raw id as the name', () => {

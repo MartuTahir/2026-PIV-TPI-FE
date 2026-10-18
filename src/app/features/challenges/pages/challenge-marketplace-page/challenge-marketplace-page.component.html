@@ -165,7 +165,9 @@
                 </div>
               </ng-template>
               <ng-template genericTableCell="author" let-value>
-                <span class="author">{{ authorName(itemFor(value).authorId) }}</span>
+                <span class="author" aria-live="polite">
+                  {{ authorName(itemFor(value).authorId) }}
+                </span>
               </ng-template>
               <ng-template genericTableCell="sharedAt" let-value>
                 @let item = itemFor(value);

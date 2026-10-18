@@ -403,16 +403,34 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(shownAuthors()).toEqual(['Profesor no identificado']);
     });
 
-    it('shows the unidentified text when the lookup fails, without an error callout', async () => {
+    it('shows the unavailable text when the lookup fails, without an error callout', async () => {
       await respond([recursion]);
       TestBed.tick();
       openAuthorLookups()[0].flush({}, { status: 503, statusText: 'Unavailable' });
       await fixture.whenStable();
       fixture.detectChanges();
 
-      expect(shownAuthors()).toEqual(['Profesor no identificado']);
+      expect(shownAuthors()).toEqual(['Autor no disponible por ahora']);
       expect(root.querySelector('generic-callout[tone="danger"]')).toBeNull();
       expect(root.querySelectorAll('app-challenge-marketplace-card').length).toBe(1);
+    });
+
+    it('asks again for an author whose lookup failed when the next page loads', async () => {
+      await respond([recursion], 0, 30);
+      TestBed.tick();
+      openAuthorLookups()[0].flush({}, { status: 503, statusText: 'Unavailable' });
+      await fixture.whenStable();
+
+      component.changePage(1);
+      await respond([sameAuthor], 1, 30);
+      TestBed.tick();
+
+      const lookups = openAuthorLookups();
+      expect(lookups.map(lookup => profileId(lookup.request.url))).toEqual(['teacher-c1']);
+      answer(lookups);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(shownAuthors()).toEqual(['Ana Paz']);
     });
 
     it('shows the unidentified text for an account without a name', async () => {
@@ -439,7 +457,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      expect(shownAuthors()).toEqual(['Profesor no identificado', 'Luis Soria']);
+      expect(shownAuthors()).toEqual(['Autor no disponible por ahora', 'Luis Soria']);
     });
 
     it('shows the names in the author column of the list view', async () => {

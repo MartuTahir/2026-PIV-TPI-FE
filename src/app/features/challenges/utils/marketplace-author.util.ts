@@ -12,11 +12,14 @@ export interface MarketplaceAuthorDirectory {
 
 /**
  * How the author of a shared challenge is shown (G09-HU41): by name once users-service
- * answers, as loading while the lookup is in flight, and unidentified when there is no
- * account, no name or the lookup failed. The raw id is never shown to the professor.
+ * answers, as loading while the lookup is in flight, unidentified when there is no
+ * account or no name, and unavailable when the lookup itself failed (worth a retry). The raw id is never shown to the professor.
  */
 export type MarketplaceAuthor =
-  { status: 'resolved'; name: string } | { status: 'loading' } | { status: 'unidentified' };
+  | { status: 'resolved'; name: string }
+  | { status: 'loading' }
+  | { status: 'unidentified' }
+  | { status: 'unavailable' };
 
 /** Joins first and last names, dropping blanks and repeated spaces; empty when both are blank. */
 export function authorFullName(
@@ -42,8 +45,11 @@ export function resolveMarketplaceAuthor(
     const name = authorFullName(user.firstNames, user.lastNames);
     return name === '' ? { status: 'unidentified' } : { status: 'resolved', name };
   }
-  if (directory.unknown.has(authorId) || directory.failed.has(authorId)) {
+  if (directory.unknown.has(authorId)) {
     return { status: 'unidentified' };
+  }
+  if (directory.failed.has(authorId)) {
+    return { status: 'unavailable' };
   }
   return { status: 'loading' };
 }

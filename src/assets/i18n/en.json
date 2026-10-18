@@ -4041,6 +4041,7 @@
     "allDifficulties": "All difficulties",
     "authorLoading": "Loading author…",
     "authorUnknown": "Unidentified professor",
+    "authorUnavailable": "Author unavailable right now",
     "loading": "Loading shared challenges…",
     "results": "{{ count }} shared challenges",
     "errorTitle": "We couldn't load the shared catalog",

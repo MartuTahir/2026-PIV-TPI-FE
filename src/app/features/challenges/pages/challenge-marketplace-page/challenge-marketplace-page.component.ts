@@ -10,6 +10,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -239,6 +240,11 @@ export class ChallengeMarketplacePageComponent {
         this.snapshot.set(this.resource.value());
       }
     });
+    // A new page or a reload gives failed lookups another chance.
+    effect(() => {
+      this.items();
+      untracked(() => this.authors.retryFailed());
+    });
     // Asks for the authors on screen; ids already asked for are skipped by the lookup.
     effect(() => {
       this.authors.request(
@@ -271,11 +277,12 @@ export class ChallengeMarketplacePageComponent {
     if (author.status === 'resolved') {
       return author.name;
     }
-    return this.i18n.t(
-      author.status === 'loading'
-        ? 'challengeMarketplace.authorLoading'
-        : 'challengeMarketplace.authorUnknown',
-    );
+    const keys = {
+      loading: 'challengeMarketplace.authorLoading',
+      unavailable: 'challengeMarketplace.authorUnavailable',
+      unidentified: 'challengeMarketplace.authorUnknown',
+    } as const;
+    return this.i18n.t(keys[author.status]);
   }
 
   difficultyLabel(difficulty: string): string {

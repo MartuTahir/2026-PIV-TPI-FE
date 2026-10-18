@@ -4041,6 +4041,7 @@
     "allDifficulties": "Todas las dificultades",
     "authorLoading": "Cargando autor…",
     "authorUnknown": "Profesor no identificado",
+    "authorUnavailable": "Autor no disponible por ahora",
     "loading": "Cargando desafíos compartidos…",
     "results": "{{ count }} desafíos compartidos",
     "errorTitle": "No pudimos cargar el catálogo compartido",
