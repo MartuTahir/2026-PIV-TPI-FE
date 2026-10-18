@@ -258,6 +258,7 @@ export interface SectionCardAction {
                   "
                 >
                   <h4>{{ 'courses.sectionCard.subsections' | t }}</h4>
+                  <div class="subsection-list">
                     @for (subsection of rootSubsections(); track subsection.id) {
                       <ng-container
                         [ngTemplateOutlet]="subsectionCardTpl"
