@@ -168,12 +168,11 @@
   margin-top: auto;
 }
 
+/* Same grid as the student card: Adventure Mode + ranking on top, the course button below. */
 .tile-foot .actions {
-  justify-content: space-between;
-}
-
-.tile-foot .actions .action-roadmap {
-  margin-right: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
 }
 
 .actions-end {
@@ -181,6 +180,15 @@
   align-items: center;
   gap: 0.5rem;
   margin-left: auto;
+}
+
+.tile-foot .actions-end {
+  grid-column: 1 / -1;
+  margin-left: 0;
+}
+
+.tile-foot .actions-end generic-button {
+  flex: 1;
 }
 
 .arrow-icon {

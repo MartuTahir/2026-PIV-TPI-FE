@@ -17,13 +17,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericCard,
-  GenericSwitch,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericCard, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
@@ -44,6 +38,7 @@ import {
   socialLinkError,
 } from '../../data-access/profile-details.models';
 import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
+import { formatRelative } from '../../data-access/relative-time';
 import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
@@ -61,25 +56,6 @@ interface SocialRow {
 interface AccessMoment {
   relative: string;
   exact: string;
-}
-
-const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
-  ['year', 365 * 24 * 3600],
-  ['month', 30 * 24 * 3600],
-  ['week', 7 * 24 * 3600],
-  ['day', 24 * 3600],
-  ['hour', 3600],
-  ['minute', 60],
-];
-
-/** "2 hours ago" in the given locale; under a minute reads as "now". */
-function formatRelative(date: Date, locale: string, now: number): string {
-  const seconds = Math.round((date.getTime() - now) / 1000);
-  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const match = RELATIVE_UNITS.find(([, size]) => Math.abs(seconds) >= size);
-  return match
-    ? formatter.format(Math.trunc(seconds / match[1]), match[0])
-    : formatter.format(0, 'second');
 }
 
 /** Current time in an IANA zone, or `null` when the browser does not know the zone. */
@@ -113,7 +89,6 @@ const CLOCK_INTERVAL_MS = 60_000;
     GenericCallout,
     GenericCard,
     GenericSwitch,
-    GenericTitle,
     TPipe,
     SocialNetworkIconComponent,
   ],

@@ -11,6 +11,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PanelRow } from '../../data-access/chat-panel.logic';
+import type { PresenceStatus } from '../../data-access/presence.models';
 import { ChatPanelListComponent } from './chat-panel-list.component';
 
 const INDIVIDUAL_ROWS: readonly PanelRow[] = [
@@ -18,6 +19,7 @@ const INDIVIDUAL_ROWS: readonly PanelRow[] = [
     key: 'direct:1',
     target: { kind: 'direct', conversationId: '1' },
     title: 'Ana Pérez',
+    peerId: 'u-ana',
     isGroup: false,
     isProfessor: false,
     memberCount: null,
@@ -28,6 +30,7 @@ const INDIVIDUAL_ROWS: readonly PanelRow[] = [
     key: 'direct:2',
     target: { kind: 'direct', conversationId: '2' },
     title: 'Bruno Gómez',
+    peerId: 'u-bruno',
     isGroup: false,
     isProfessor: true,
     memberCount: null,
@@ -41,6 +44,7 @@ const GROUP_ROWS: readonly PanelRow[] = [
     key: 'course:1',
     target: { kind: 'course', courseId: '1' },
     title: null,
+    peerId: null,
     isGroup: true,
     isProfessor: false,
     memberCount: 5,
@@ -203,6 +207,7 @@ describe('ChatPanelListComponent', () => {
         key: 'direct:9',
         target: { kind: 'direct', conversationId: '9' },
         title: null,
+        peerId: null,
         isGroup: false,
         isProfessor: false,
         memberCount: null,
@@ -213,5 +218,66 @@ describe('ChatPanelListComponent', () => {
     fixture.detectChanges();
 
     expect(items()[0].textContent).toContain('Persona');
+  });
+
+  // ── Presence (HU3/18 T07) ──────────────────────────────────────────────────
+
+  describe('presence', () => {
+    function withPresence(entries: readonly [string, PresenceStatus][]): void {
+      fixture.componentRef.setInput('presence', new Map(entries));
+      fixture.detectChanges();
+    }
+
+    function dots(): readonly Element[] {
+      return Array.from(element.querySelectorAll('app-presence-dot .presence'));
+    }
+
+    it('shows a dot next to a person who is online', () => {
+      withPresence([['u-ana', 'ONLINE']]);
+
+      const dot = items()[0].querySelector('app-presence-dot .presence');
+      expect(dot).not.toBeNull();
+      expect(dot?.classList.contains('presence-online')).toBe(true);
+    });
+
+    it('states "En línea" in text next to the name, not only a colour', () => {
+      withPresence([['u-ana', 'ONLINE']]);
+
+      expect(items()[0].textContent).toContain('En línea');
+    });
+
+    it('shows the offline state for a person who is offline', () => {
+      withPresence([['u-ana', 'OFFLINE']]);
+
+      const dot = items()[0].querySelector('app-presence-dot .presence');
+      expect(dot?.classList.contains('presence-offline')).toBe(true);
+      expect(items()[0].textContent).toContain('Desconectado');
+    });
+
+    it('shows NO indicator for a person whose presence is UNKNOWN', () => {
+      withPresence([['u-ana', 'UNKNOWN']]);
+
+      expect(items()[0].querySelector('app-presence-dot .presence')).toBeNull();
+    });
+
+    it('shows no indicator at all while nothing is known, so an outage draws no grey dots', () => {
+      withPresence([]);
+
+      expect(dots()).toHaveLength(0);
+      expect(element.textContent).not.toContain('Desconectado');
+    });
+
+    it('leaves a person the backend omitted without an indicator', () => {
+      withPresence([['u-ana', 'ONLINE']]);
+
+      expect(items()[1].querySelector('app-presence-dot .presence')).toBeNull();
+    });
+
+    it('never shows a presence dot on the group room row', () => {
+      fixture.componentRef.setInput('tab', 'group');
+      withPresence([['u-ana', 'ONLINE']]);
+
+      expect(element.querySelector('app-presence-dot')).toBeNull();
+    });
   });
 });

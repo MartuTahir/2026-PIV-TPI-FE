@@ -417,11 +417,14 @@ export class ChallengeSettingsFormComponent {
     };
   });
 
-  /** The standard coin amount depends on whether the challenge is mandatory. */
+  /**
+   * The engine keeps the standard coin amount while this stays empty. Obligatoriness is not part
+   * of the catalog any more (G09-HU39): Roadmap decides it per attempt, so the placeholder cannot
+   * name an amount tied to the challenge.
+   */
   readonly coinsPlaceholder = computed(() => {
     this.i18n.lang();
-    const key = this.context().mandatory ? 'coinsMandatory' : 'coinsOptional';
-    return this.i18n.t('challengeSettings.placeholders.' + key);
+    return this.i18n.t('challengeSettings.placeholders.coinsStandard');
   });
 
   /** The score scale cannot end below the approval threshold set in the basic fields. */

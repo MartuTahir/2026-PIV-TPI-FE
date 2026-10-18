@@ -21,6 +21,9 @@ import {
 
 const CHAT_API = '/notifications/chat';
 
+/** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
+export const AROUND_PAGE_SIZE = 31;
+
 /**
  * Data-access for Tema 11 chat.
  * Models stay camelCase. `caseConverterInterceptor` writes snake_case on the wire.
@@ -59,14 +62,25 @@ export class ChatService {
   /**
    * Newest-first history of one channel the caller belongs to.
    * The case converter reads `messages` and `next_cursor` as camelCase.
+   * With a message to focus, it asks for the lines around it instead of the newest ones, so a
+   * mention notification opens on that message however old it is (HU3/16).
    */
-  history(channelId: () => string | undefined): HttpResourceRef<ChannelMessagePage | undefined> {
+  history(
+    channelId: () => string | undefined,
+    aroundMessageId: () => string | null | undefined = () => null,
+  ): HttpResourceRef<ChannelMessagePage | undefined> {
     return this.http.resource<ChannelMessagePage>(() => {
       const id = channelId();
       if (!id) {
         return undefined;
       }
-      return { url: `${CHAT_API}/channels/${id}/messages` };
+      const around = aroundMessageId();
+      return around
+        ? {
+            url: `${CHAT_API}/channels/${id}/messages`,
+            params: { around, size: AROUND_PAGE_SIZE },
+          }
+        : { url: `${CHAT_API}/channels/${id}/messages` };
     });
   }
 

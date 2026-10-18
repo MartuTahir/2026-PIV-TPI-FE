@@ -44,6 +44,8 @@ export interface ArchipelagoCallbacks {
   onSelect: (sectionId: string) => void;
   onDock: (sectionId: string) => void;
   onHover?: (sectionId: string | null, screenX: number, screenY: number) => void;
+  /** A click that hits no island (the sea, the sky): the page closes the unit's card. */
+  onDeselect?: () => void;
 }
 
 interface HexTileDef {
@@ -4278,6 +4280,9 @@ export class Archipelago3dService {
         return;
       }
     }
+
+    // Anywhere but an island closes the unit's card (the boat still sails where the sea was hit)
+    this.ngZone.run(() => this.callbacks?.onDeselect?.());
 
     const oceanHits = this.raycaster.intersectObject(this.oceanMesh, false);
     if (oceanHits.length > 0) {

@@ -52,15 +52,18 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 
-type AuthoringTab = 'content' | 'rubric';
+type AuthoringTab = 'content' | 'rubric' | 'execution';
 
+const GRADING_YAML_PATH = 'tests/grading.yml';
 const MAIN_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
 const PUBLIC_TESTS_PATH = 'src/test/java/ar/edu/utn/visible/';
 const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
@@ -84,6 +87,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericTabs,
     OverlayFocusDirective,
     RubricAuthoringTabComponent,
+    AutoGradingPageComponent,
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
@@ -106,7 +110,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </a>
             <h1>{{ challengeTitle() }}</h1>
           </div>
-          <div class="challenge-actions" [hidden]="activeTab() !== 'content'">
+          <div class="challenge-actions" [hidden]="activeTab() === 'rubric'">
             <span class="status" [class.status-dirty]="isDirty()">
               <span class="status-dot" aria-hidden="true"></span>
               {{
@@ -145,16 +149,6 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
           (tabChange)="selectTab($event.id)"
         />
-        @if (activeTab() === 'rubric') {
-          <section
-            class="tab-panel rubric-panel"
-            role="tabpanel"
-            [id]="authoringTabs.panelId('rubric')"
-            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
-          >
-            <app-rubric-authoring-tab [challengeId]="challengeId()" />
-          </section>
-        }
         <div
           class="tab-panel"
           role="tabpanel"
@@ -355,6 +349,37 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </section>
           }
         </div>
+        @if (permissions.can('configureAutoGrading')) {
+          <section
+            class="tab-panel execution-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'execution'"
+            [id]="authoringTabs.panelId('execution')"
+            [attr.aria-labelledby]="authoringTabs.tabId('execution')"
+          >
+            @if (gradingFile(); as file) {
+              <app-auto-grading-page
+                [challengeId]="challengeId()"
+                [gradingYaml]="file.content"
+                (gradingYamlChange)="editContent($event, file.path)"
+              />
+            } @else {
+              <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
+                <p>{{ 'autoGrading.missingFileDescription' | t }}</p>
+              </generic-callout>
+            }
+          </section>
+        }
+        @if (activeTab() === 'rubric') {
+          <section
+            class="tab-panel rubric-panel"
+            role="tabpanel"
+            [id]="authoringTabs.panelId('rubric')"
+            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
+          >
+            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+          </section>
+        }
         @if (contextPoint(); as point) {
           <app-authoring-context-menu
             class="context-menu"
@@ -409,6 +434,7 @@ export class TemplateAuthoringV2PageComponent {
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
+  readonly permissions = inject(PermissionsService);
 
   /** Query parameters of the entry URL, kept so context survives back and recovery. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -438,10 +464,14 @@ export class TemplateAuthoringV2PageComponent {
   readonly activeTab = signal<AuthoringTab>('content');
   readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return [
+    const tabs: GenericTabItem[] = [
       { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
-      { id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') },
     ];
+    if (this.permissions.can('configureAutoGrading')) {
+      tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
+    }
+    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    return tabs;
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
@@ -543,6 +573,9 @@ export class TemplateAuthoringV2PageComponent {
   readonly selectedFile = computed(() =>
     this.draftFiles().find(file => file.path === this.selectedPath()),
   );
+  readonly gradingFile = computed(() =>
+    this.draftFiles().find(file => file.path === GRADING_YAML_PATH),
+  );
   isDirty(path?: string): boolean {
     const baseline = this.baseline();
     const draft = this.draftFiles();
@@ -643,7 +676,11 @@ export class TemplateAuthoringV2PageComponent {
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric') this.activeTab.set(id);
+    if (id === 'content' || id === 'rubric') {
+      this.activeTab.set(id);
+    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+      this.activeTab.set(id);
+    }
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;

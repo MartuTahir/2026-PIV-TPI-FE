@@ -60,10 +60,11 @@ class DirectConversationPageStub {
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  template: '<p class="stub-course">{{ courseId() }}</p>',
+  template: '<p class="stub-course" [attr.data-message]="focusMessageId()">{{ courseId() }}</p>',
 })
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
+  readonly focusMessageId = input<string | null>(null);
 }
 
 class CoursesServiceStub {

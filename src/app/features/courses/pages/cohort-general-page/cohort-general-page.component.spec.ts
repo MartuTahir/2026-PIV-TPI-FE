@@ -308,6 +308,29 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('shows the section visibility badge to the teaching staff', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.section-heading generic-badge')?.textContent).toContain(
+      'Visible',
+    );
+  });
+
+  it('hides the section visibility badge from students', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.textContent).toContain('Unidad 1');
+    expect(compiled.querySelector('.section-heading generic-badge')).toBeNull();
+  });
+
   it('persists a student completion and reloads the complete sections tree', () => {
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -583,6 +606,33 @@ describe('CohortGeneralPageComponent', () => {
     });
     expect(component.subsectionParent()).toBeNull();
     expect(component.sectionSuccess()).toContain('subsección');
+  });
+
+  it('allows creating subsections under subsections up to 5 levels and stops at depth > 5', () => {
+    const component = fixture.componentInstance;
+    const root = sectionsService.section;
+    const sub1: SectionResponse = { ...root, id: 'sub-1', parentSectionId: root.id };
+    const sub2: SectionResponse = { ...root, id: 'sub-2', parentSectionId: 'sub-1' };
+    const sub3: SectionResponse = { ...root, id: 'sub-3', parentSectionId: 'sub-2' };
+    const sub4: SectionResponse = { ...root, id: 'sub-4', parentSectionId: 'sub-3' };
+    const sub5: SectionResponse = { ...root, id: 'sub-5', parentSectionId: 'sub-4' };
+
+    sectionsService.sectionItems.set([root, sub1, sub2, sub3, sub4, sub5]);
+    fixture.detectChanges();
+
+    expect(component.depthOf(root)).toBe(1);
+    expect(component.depthOf(sub1)).toBe(2);
+    expect(component.depthOf(sub4)).toBe(5);
+    expect(component.depthOf(sub5)).toBe(6);
+
+    component.openCreateSubsection(sub4);
+    expect(component.isCreateSectionOpen()).toBe(true);
+    expect(component.subsectionParent()).toBe(sub4);
+
+    component.closeCreateSection();
+
+    component.openCreateSubsection(sub5);
+    expect(component.isCreateSectionOpen()).toBe(false);
   });
 
   it('opens the resources tab for a subsection', () => {

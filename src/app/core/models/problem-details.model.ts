@@ -83,12 +83,26 @@ export type ErrorTypeSlug =
   | 'invalid-google-credential'
   | 'google-not-linked'
   | 'google-email-unusable'
-  | 'google-unavailable';
+  | 'google-unavailable'
+  | 'provider-invalid-identity'
+  | 'invalid-avatar'
+  | 'avatar-not-uploaded'
+  | 'storage-unavailable'
+  | 'invalid-password'
+  | 'totp-already-active'
+  | 'totp-not-active'
+  | 'totp-setup-required'
+  | 'totp-setup-conflict';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
   const slug = problem.type.split('/').pop();
   return (slug as ErrorTypeSlug) ?? null;
+}
+
+/** i18n key holding the agreed user-facing message for `slug`. */
+export function errorMessageKey(slug: ErrorTypeSlug): string {
+  return `errors.byType.${slug}`;
 }
 
 /**
@@ -117,7 +131,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
-  'duplicate-roster-entry': 'Ese mail ya está en el padrón de la cohorte.',
+  'duplicate-roster-entry': 'Ese mail ya está en el padrón del curso.',
   'duplicate-legajo': 'Ya existe una cuenta con ese legajo. Revisá el número ingresado.',
   'invalid-invitation': 'La invitación no es válida o ya venció. Pedí un enlace nuevo.',
   'invitation-locked':
