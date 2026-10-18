@@ -41,6 +41,8 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+
 import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
@@ -57,6 +59,7 @@ import {
 } from '../../types/challenge-marketplace-copy';
 import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
 import { ChallengeMarketplacePreviewComponent } from '../../ui/challenge-marketplace-preview/challenge-marketplace-preview.component';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
@@ -117,6 +120,7 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     GenericTableCell,
     GenericTitle,
     GenericViewToggle,
+    HelpHintComponent,
     RouterLink,
   ],
   templateUrl: './challenge-marketplace-page.component.html',
@@ -124,6 +128,8 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeMarketplacePageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
