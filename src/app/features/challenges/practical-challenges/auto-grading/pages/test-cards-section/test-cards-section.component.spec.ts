@@ -82,6 +82,20 @@ describe('TestCardsSectionComponent', () => {
     expect(host.textContent).toContain('Elegí un perfil de ejecución para agregar pruebas.');
   });
 
+  it('labels each section instance with its own title id', () => {
+    const other = TestBed.createComponent(TestCardsSectionComponent);
+    other.detectChanges();
+    fixture.detectChanges();
+
+    const ids = [fixture, other].map(instance => {
+      const element = instance.nativeElement as HTMLElement;
+      const labelledBy = element.querySelector('section')?.getAttribute('aria-labelledby') ?? '';
+      expect(element.querySelector(`generic-title[id="${labelledBy}"]`)).not.toBeNull();
+      return labelledBy;
+    });
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
   it('lists the profile card types and adds a card named after the count', async () => {
     await loadProfiles();
 

@@ -1,5 +1,5 @@
-<section class="test-cards-section" aria-labelledby="test-cards-section-title">
-  <generic-title id="test-cards-section-title" tabindex="-1" [level]="2">
+<section class="test-cards-section" [attr.aria-labelledby]="titleId">
+  <generic-title [id]="titleId" tabindex="-1" [level]="2">
     {{ 'autoGrading.cards.sectionTitle' | t }}
   </generic-title>
 

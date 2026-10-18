@@ -26,6 +26,8 @@ import { testTreeResource } from '../../data-access/test-tree/test-tree.resource
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
 
+let nextSectionId = 0;
+
 /**
  * Container of the "2. Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
  * cards from `AutoGradingStore`, the test tree of the challenge, and turns the card events into
@@ -52,6 +54,9 @@ export class TestCardsSectionComponent {
   private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+
+  /** Id of the section title, unique per instance; focused after a card is removed. */
+  readonly titleId = `test-cards-section-${nextSectionId++}-title`;
 
   /** Challenge whose test repository provides the classes and methods. */
   readonly challengeId = input<string | null>(null);
@@ -104,7 +109,7 @@ export class TestCardsSectionComponent {
    */
   onRemove(uid: string): void {
     this.store.removeCard(uid);
-    this.focusAfterRender(() => this.document.getElementById('test-cards-section-title'));
+    this.focusAfterRender(() => this.document.getElementById(this.titleId));
   }
 
   /**
