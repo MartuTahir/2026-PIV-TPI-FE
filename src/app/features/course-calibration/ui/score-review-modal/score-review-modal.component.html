@@ -57,10 +57,15 @@
     <generic-input
       type="number"
       inputmode="numeric"
-      [min]="0"
-      [max]="100"
+      [min]="minScore"
+      [max]="maxScore"
       [label]="'courses.calibration.review.newScore' | t"
-      [hint]="'courses.calibration.review.newScoreHint' | t"
+      [hint]="
+        (dropsPending()
+          ? 'courses.calibration.review.dropsPending'
+          : 'courses.calibration.review.newScoreHint'
+        ) | t
+      "
       [error]="scoreInvalid() ? ('courses.calibration.review.scoreInvalid' | t) : ''"
       [(value)]="score"
     />
@@ -78,7 +83,9 @@
       {{ 'courses.calibration.review.cancel' | t }}
     </generic-button>
     <generic-button variant="primary" size="sm" [disabled]="!canConfirm()" (click)="confirm()">
-      {{ 'courses.calibration.review.add' | t }}
+      {{
+        (dropsPending() ? 'courses.calibration.review.drop' : 'courses.calibration.review.add') | t
+      }}
     </generic-button>
   </div>
 </generic-modal>

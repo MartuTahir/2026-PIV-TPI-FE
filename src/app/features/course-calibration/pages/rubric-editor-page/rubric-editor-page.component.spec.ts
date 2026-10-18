@@ -24,6 +24,7 @@ import {
   CourseRubricsService,
 } from '../../data-access/course-calibration-api';
 import { RubricEditorPageComponent } from './rubric-editor-page.component';
+import { llmProblem } from '../../data-access/calibration-error.testing';
 
 const anchor = (score: number): RubricAnchor => ({
   behavior: 'Se ve así',
@@ -228,6 +229,15 @@ describe('RubricEditorPageComponent', () => {
     expect(rubrics.save).toHaveBeenCalled();
     expect(rubrics.publish).toHaveBeenCalledWith('c1', 'r1', expect.any(String));
     expect(rubricResource.reload).toHaveBeenCalled();
+  });
+
+  it('a 409 the interceptor wrapped on save also offers to reload', () => {
+    render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+    rubrics.save.mockReturnValue(throwError(() => llmProblem(409)));
+
+    page.save();
+
+    expect(page.stale()).toBe(true);
   });
 
   it('a 409 on publish says the version is no longer a draft and offers to reload', () => {
