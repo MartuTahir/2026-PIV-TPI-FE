@@ -40,11 +40,13 @@ import cookieParser from 'cookie-parser';
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
+import { resolveMockPort } from './mock-port.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
-// MOCK_SERVER_PORT lets a second preview run beside the default one (8001 when unset).
-const PORT = Number(process.env.MOCK_SERVER_PORT) || 8001;
+// MOCK_SERVER_PORT (launch preview) or MOCK_AUTH_PORT (authoring preview) let a second mock run
+// beside the default one; see mock-port.mjs. 8001 when neither is set.
+const PORT = resolveMockPort();
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;

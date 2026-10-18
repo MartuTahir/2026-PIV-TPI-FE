@@ -32,8 +32,11 @@ Those commands are placeholders: do not execute them.
 
 ## Instant launch and repository chip
 
-To run beside another preview, set `MOCK_SERVER_PORT` (default 8001) before starting the mock and the
-dev server; the proxy profile reads it too, and `ng serve --port` picks the front-end port:
+To run beside another preview, set the mock port (default 8001) before starting the mock and the
+dev server; the proxy profile reads it too, and `ng serve --port` picks the front-end port. Two
+env names are accepted, so this recipe and the practical authoring preview keep working when the
+branches meet: `MOCK_SERVER_PORT` (this preview) and `MOCK_AUTH_PORT` (the authoring preview);
+`MOCK_SERVER_PORT` wins when both are set.
 
 ```powershell
 $env:PRACTICAL_LAUNCH_MOCK = '1'; $env:MOCK_SERVER_PORT = '8302'
