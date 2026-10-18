@@ -37,10 +37,20 @@ function inputDaysFromNow(days: number): string {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
-/** Same as `inputDaysFromNow`, but on the UTC calendar - how `effectiveFrom` is stored and sent. */
+/**
+ * Same as `inputDaysFromNow`, but on the UTC calendar - how `effectiveFrom` is stored and
+ * sent - rounded up a day whenever `iso` isn't already UTC midnight, mirroring the
+ * production rounding for the one version whose `effectiveFrom` isn't admin-picked.
+ */
 function utcInputDaysAfter(iso: string, days: number): string {
   const date = new Date(iso);
-  date.setUTCDate(date.getUTCDate() + days);
+  const hadTimeOfDay =
+    date.getUTCHours() !== 0 ||
+    date.getUTCMinutes() !== 0 ||
+    date.getUTCSeconds() !== 0 ||
+    date.getUTCMilliseconds() !== 0;
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + days + (hadTimeOfDay ? 1 : 0));
   return date.toISOString().slice(0, 10);
 }
 
@@ -391,6 +401,28 @@ describe('LegalTermsPageComponent', () => {
       // The backend's cooldown ends 2026-10-31T00:00Z. Local calendar arithmetic in UTC-3
       // read the active date as Sep 30 and offered 2026-10-30, which then failed with a 409.
       expect(instance.effectiveFromMinInput()).toBe('2026-10-31');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rounds the cooldown floor up a day when the active version is not UTC midnight (DEC-T08 seed)', async () => {
+    // The seed migration stamps effectiveFrom with the exact migration instant, not
+    // midnight - unlike every admin-scheduled version, which is always UTC midnight.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-18T10:00:00Z'));
+    try {
+      const { fixture } = await createFixture(
+        [{ ...ACTIVE, effectiveFrom: '2026-10-18T03:45:17.912Z' }],
+        { minDaysBetweenVersions: 7, fallbackLocale: 'es' },
+      );
+      const instance = fixture.componentInstance as unknown as {
+        effectiveFromMinInput: () => string;
+      };
+
+      // Naive calendar-day arithmetic would offer 2026-10-25, whose UTC midnight the
+      // backend's instant-based cooldown (2026-10-25T03:45:17.912Z) still rejects.
+      expect(instance.effectiveFromMinInput()).toBe('2026-10-26');
     } finally {
       vi.useRealTimers();
     }

@@ -106,14 +106,24 @@ function dateInputDaysFromNow(days: number): string {
 }
 
 /**
- * `date` value for a UTC ISO instant, shifted by `days` whole days. UTC calendar arithmetic on
- * purpose: `effectiveFrom` is stored as a UTC midnight and `dateInputToUtcIso` sends one back,
- * so reading it with the local calendar would land a day early west of UTC (in UTC-3,
- * `2026-10-01T00:00Z` is still Sep 30) and offer a date the backend's cooldown rejects.
+ * `date` value for a UTC ISO instant, shifted by `days` whole days, rounded UP to the next
+ * whole day whenever the instant itself isn't already UTC midnight. UTC calendar arithmetic
+ * on purpose: reading it with the local calendar would land a day early west of UTC (in
+ * UTC-3, `2026-10-01T00:00Z` is still Sep 30). The round-up on top of that covers the one
+ * version whose `effectiveFrom` isn't admin-picked (and so isn't UTC midnight): the DEC-T08
+ * seed, stamped with the exact migration instant. A version scheduled from this same picker
+ * is always already UTC midnight, so the round-up is a no-op for every later reschedule -
+ * this only ever trims a day off the one-time seed edge case, never off normal use.
  */
 function dateInputDaysAfterIso(iso: string, days: number): string {
   const date = new Date(iso);
-  date.setUTCDate(date.getUTCDate() + days);
+  const hadTimeOfDay =
+    date.getUTCHours() !== 0 ||
+    date.getUTCMinutes() !== 0 ||
+    date.getUTCSeconds() !== 0 ||
+    date.getUTCMilliseconds() !== 0;
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(date.getUTCDate() + days + (hadTimeOfDay ? 1 : 0));
   return formatUtcDateInput(date);
 }
 
