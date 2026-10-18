@@ -261,7 +261,7 @@ describe('GoldenSetEditorPageComponent', () => {
 
     page.createNextVersion();
 
-    expect(goldenSets.nextVersion).toHaveBeenCalledWith('c1', 'gs1');
+    expect(goldenSets.nextVersion).toHaveBeenCalledWith('c1', 'gs1', expect.any(String));
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',

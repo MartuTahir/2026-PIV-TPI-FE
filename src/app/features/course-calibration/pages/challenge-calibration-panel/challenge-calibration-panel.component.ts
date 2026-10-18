@@ -44,6 +44,7 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
   IdempotencyKeys,
+  mayRetry,
 } from '../../data-access/course-calibration-api';
 
 /** Where the teacher is in "use an own calibration". */
@@ -157,6 +158,14 @@ export class ChallengeCalibrationPanelComponent {
     const runId = this.checkedRunId();
     return runId ? { courseId: this.courseId(), runId } : undefined;
   });
+  /**
+   * The checks of the run fail in a way that asking again will not fix (a 403 or a 404): polling
+   * stops, and the teacher can check again by hand.
+   */
+  readonly runCheckLost = computed(() => {
+    const failure = this.checkedRun.error();
+    return !!failure && !mayRetry(failure);
+  });
   /** The current draft, read only when the server asked to rebase it. */
   readonly draft = this.challenges.draftResource(() =>
     this.problem() === 'CALIBRATION_REBASE_REQUIRED'
@@ -238,7 +247,7 @@ export class ChallengeCalibrationPanelComponent {
     // Leaving the tab clears the timer.
     effect(onCleanup => {
       const run = this.run();
-      if (!run || isFinalRun(run.state) || this.checkedRun.isLoading()) {
+      if (!run || isFinalRun(run.state) || this.checkedRun.isLoading() || this.runCheckLost()) {
         return;
       }
       const first = this.checkedRunId() !== run.id;
@@ -249,7 +258,7 @@ export class ChallengeCalibrationPanelComponent {
       onCleanup(() => clearTimeout(timer));
     });
     // A check of the followed run updates it; a check of a run no longer followed is dropped.
-    // A failed check keeps the run as it was and the next tick asks again.
+    // A failed check keeps the run as it was; the next tick asks again unless it cannot pass.
     effect(() => {
       const checked = this.checkedRun.value();
       untracked(() => {
@@ -383,6 +392,11 @@ export class ChallengeCalibrationPanelComponent {
     this.courseWithoutCalibration.set(false);
     this.governing.reload();
     this.active.reload();
+  }
+
+  /** Checks the followed run again after its checks stopped. */
+  checkRunAgain(): void {
+    this.checkedRun.reload();
   }
 
   /** After a failed or out-of-tolerance run, the only next step is another run. */

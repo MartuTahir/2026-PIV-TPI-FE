@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -977,6 +978,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
       memberships.getMembership.mockReturnValue(of(membership('other-course', true)));
       coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
 
+      expect(openCalibration().canWrite()).toBe(false);
+    });
+
+    it('without a membership record, follows the teacher role in the course like the course page', () => {
+      memberships.getMembership.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR' }),
+      );
+      expect(openCalibration().canWrite()).toBe(true);
+
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR_READ_ONLY' }),
+      );
       expect(openCalibration().canWrite()).toBe(false);
     });
 

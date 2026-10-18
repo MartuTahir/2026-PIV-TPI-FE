@@ -121,7 +121,9 @@ export class RubricVersionsTabComponent {
   /** @param id published version the next draft starts from */
   nextVersion(id: string): void {
     this.run(
-      this.api.nextVersion(this.courseId(), id),
+      this.createKeys.send(`next|${this.courseId()}|${id}`, key =>
+        this.api.nextVersion(this.courseId(), id, key),
+      ),
       'courses.calibration.rubricEditor.errors.nextConflict',
     );
   }

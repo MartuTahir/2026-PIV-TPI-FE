@@ -8542,6 +8542,8 @@
           "onlyGoldenSet": "Elegí un Golden Set publicado del curso para este desafío; la rúbrica y el resto vienen de la calibración del curso.",
           "start": "Usar una calibración propia",
           "recalibrate": "Calibrar de nuevo con otro Golden Set",
+          "runCheckLost": "No se puede consultar el estado de esta corrida: puede que ya no exista o que no tengas acceso. Dejamos de consultarla.",
+          "checkAgain": "Consultar de nuevo",
           "noGoldenSets": "El curso no tiene Golden Sets publicados todavía.",
           "goToGoldenSets": "Ir a los Golden Sets del curso",
           "goldenSet": "Golden Set del desafío",

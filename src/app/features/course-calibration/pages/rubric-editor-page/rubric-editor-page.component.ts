@@ -147,6 +147,8 @@ export class RubricEditorPageComponent {
   readonly confirmOpen = signal(false);
   /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
   private readonly publishKeys = new IdempotencyKeys();
+  /** Creating the next version keeps its key too, for the same reason. */
+  private readonly nextKeys = new IdempotencyKeys();
 
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
@@ -330,8 +332,9 @@ export class RubricEditorPageComponent {
       return;
     }
     this.creatingNext.set(true);
-    this.rubrics
-      .nextVersion(courseId, this.versionId())
+    const versionId = this.versionId();
+    this.nextKeys
+      .send(`${courseId}|${versionId}`, key => this.rubrics.nextVersion(courseId, versionId, key))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: created => {

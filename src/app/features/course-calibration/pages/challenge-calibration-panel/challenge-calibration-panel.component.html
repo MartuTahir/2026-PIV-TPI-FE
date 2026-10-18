@@ -179,6 +179,18 @@
                   [showPercent]="true"
                 />
               </div>
+              @if (runCheckLost()) {
+                <generic-callout
+                  tone="warning"
+                  [title]="'courses.calibration.challenge.errors.title' | t"
+                  [live]="true"
+                >
+                  <p>{{ 'courses.calibration.challenge.own.runCheckLost' | t }}</p>
+                  <generic-button variant="secondary" size="sm" (click)="checkRunAgain()">
+                    {{ 'courses.calibration.challenge.own.checkAgain' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
             }
           }
           @case ('finished') {

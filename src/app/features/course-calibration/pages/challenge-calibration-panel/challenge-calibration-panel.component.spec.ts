@@ -270,6 +270,31 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(checked.reload).toHaveBeenCalledTimes(1);
   });
 
+  it('aCheckThatCannotPassStopsPollingUntilTheTeacherAsksAgain', () => {
+    vi.useFakeTimers();
+    const host = render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValue(of(run('RUNNING')));
+    panel.startRun();
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_FAST_MS);
+    TestBed.tick();
+
+    checked.isLoading.set(true);
+    TestBed.tick();
+    checked.error.set(new HttpErrorResponse({ status: 404 }));
+    checked.isLoading.set(false);
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_SLOW_MS * 10);
+    fixture.detectChanges();
+
+    expect(checked.reload).not.toHaveBeenCalled();
+    expect(panel.runCheckLost()).toBe(true);
+    expect(host.textContent).toContain('courses.calibration.challenge.own.runCheckLost');
+
+    panel.checkRunAgain();
+    expect(checked.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('aCheckThatArrivesAfterInheritingDoesNotBringTheRunBack', () => {
     vi.useFakeTimers();
     render({ source: 'CHALLENGE', calibration_run_id: 'r9' });

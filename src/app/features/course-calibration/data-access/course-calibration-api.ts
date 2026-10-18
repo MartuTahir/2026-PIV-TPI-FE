@@ -112,8 +112,11 @@ export class IdempotencyKeys {
   }
 }
 
-/** @returns whether the server may have done the work without the answer reaching the page */
-function mayRetry(failure: unknown): boolean {
+/**
+ * @returns whether the failure may pass on its own (no answer, 5xx, 408, 429): the server may have
+ *   done the work without the answer reaching the page, and asking again makes sense
+ */
+export function mayRetry(failure: unknown): boolean {
   if (!(failure instanceof HttpErrorResponse)) {
     return true;
   }
@@ -203,11 +206,15 @@ export class CourseRubricsService {
     );
   }
 
-  nextVersion(courseId: string, versionId: string): Observable<RubricVersion> {
+  nextVersion(
+    courseId: string,
+    versionId: string,
+    idempotencyKey?: string,
+  ): Observable<RubricVersion> {
     return this.http.post<RubricVersion>(
       `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/next-version`,
       null,
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 }
@@ -321,11 +328,19 @@ export class CourseGoldenSetsService {
     );
   }
 
-  nextVersion(courseId: string, versionId: string): Observable<GoldenSetVersion> {
+  /**
+   * The key is sent like on every other write, so a retry of a lost answer can be recognized.
+   * TODO(llm-service): the 3.21.0 contract does not read it yet for this operation.
+   */
+  nextVersion(
+    courseId: string,
+    versionId: string,
+    idempotencyKey?: string,
+  ): Observable<GoldenSetVersion> {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/next-version`,
       null,
-      WIRE,
+      idempotent(idempotencyKey),
     );
   }
 

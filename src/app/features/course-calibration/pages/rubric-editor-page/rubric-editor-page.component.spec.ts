@@ -327,7 +327,7 @@ describe('RubricEditorPageComponent', () => {
 
     page.createNextVersion();
 
-    expect(rubrics.nextVersion).toHaveBeenCalledWith('c1', 'r1');
+    expect(rubrics.nextVersion).toHaveBeenCalledWith('c1', 'r1', expect.any(String));
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',

@@ -73,7 +73,7 @@ describe('RubricVersionsTabComponent', () => {
 
     fixture.componentInstance.nextVersion('r1');
 
-    expect(api['nextVersion']).toHaveBeenCalledWith('c1', 'r1');
+    expect(api['nextVersion']).toHaveBeenCalledWith('c1', 'r1', expect.any(String));
     expect(navigate).toHaveBeenCalledWith(['rubrics', 'next'], { relativeTo: route });
   });
 
@@ -104,6 +104,18 @@ describe('RubricVersionsTabComponent', () => {
 
     expect(fixture.componentInstance.error()).toBe('courses.calibration.errors.generic');
     expect(fixture.componentInstance.busy()).toBe(false);
+  });
+
+  it('aNextVersionWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {
+    render();
+    api['nextVersion'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+    fixture.componentInstance.nextVersion('r1');
+    fixture.componentInstance.nextVersion('r1');
+
+    const [first, second] = api['nextVersion'].mock.calls;
+    expect(first[2]).toEqual(expect.any(String));
+    expect(second[2]).toBe(first[2]);
   });
 
   it('aConflictOnTheNextVersionSaysWhatHappened', () => {

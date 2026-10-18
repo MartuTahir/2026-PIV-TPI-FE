@@ -8542,6 +8542,8 @@
           "onlyGoldenSet": "Choose a published course Golden Set for this challenge; the rubric and the rest come from the course calibration.",
           "start": "Use an own calibration",
           "recalibrate": "Calibrate again with another Golden Set",
+          "runCheckLost": "The state of this run cannot be read: it may no longer exist or you may not have access. We stopped checking it.",
+          "checkAgain": "Check again",
           "noGoldenSets": "The course has no published Golden Sets yet.",
           "goToGoldenSets": "Go to the course Golden Sets",
           "goldenSet": "Challenge Golden Set",

@@ -104,6 +104,18 @@ describe('GoldenSetVersionsTabComponent', () => {
     expect(component.error()).toBe('courses.calibration.goldenSet.duplicate');
   });
 
+  it('aNextVersionWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {
+    render();
+    api['nextVersion'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+    component.nextVersion('gs1');
+    component.nextVersion('gs1');
+
+    const [first, second] = api['nextVersion'].mock.calls;
+    expect(first[2]).toEqual(expect.any(String));
+    expect(second[2]).toBe(first[2]);
+  });
+
   it('aConflictOnTheNextVersionSaysWhatHappenedNotADuplicateName', () => {
     render();
     api['nextVersion'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));

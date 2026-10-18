@@ -12,8 +12,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+import { catchError, of, throwError } from 'rxjs';
 import {
   GenericButton,
   GenericButtonStyle,
@@ -29,6 +31,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -64,6 +67,7 @@ import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 
 type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
 
@@ -520,40 +524,50 @@ export class TemplateAuthoringV2PageComponent {
   });
   private readonly memberships = inject(CohortMembershipService);
   private readonly courses = inject(CoursesService);
+  private readonly auth = inject(AuthService);
   /** The course whose permission the calibration tab needs, once the tab has been opened. */
   private readonly calibrationPermissionCourse = computed(() =>
     this.calibrationVisited() ? (this.calibrationCourseId() ?? undefined) : undefined,
   );
   /**
    * The teacher's own membership in that course, read for it. The shared course context is not
-   * used: it can still hold the membership of another course the teacher opened before.
+   * used: it can still hold the membership of another course the teacher opened before. A 404 means
+   * no membership record, and the course rule then falls back to the teacher's role in the course.
    */
   private readonly calibrationMembership = rxResource({
     params: () => this.calibrationPermissionCourse(),
-    stream: ({ params }) => this.memberships.getMembership(params),
+    stream: ({ params }) =>
+      this.memberships
+        .getMembership(params)
+        .pipe(
+          catchError((failure: unknown) =>
+            failure instanceof HttpErrorResponse && failure.status === 404
+              ? of(null)
+              : throwError(() => failure),
+          ),
+        ),
   });
-  /** The course itself, to know whether it is archived. */
+  /** The course itself, for the teacher's role in it and whether it is archived. */
   private readonly calibrationCohort = rxResource({
     params: () => this.calibrationPermissionCourse(),
     stream: ({ params }) => this.courses.getCohortById(params),
   });
   /**
-   * Whether the teacher may change the calibration: a membership that can write in that very
-   * course, and the course not archived. Until both are known, or if either fails, it only reads.
+   * Whether the teacher may change the calibration, by the same rule as the course's own
+   * calibration page ({@link canWriteCohort}), applied to that very course. Until both reads
+   * answer, or if either fails, it only reads.
    */
   readonly calibrationCanWrite = computed(() => {
     const courseId = this.calibrationCourseId();
-    const membership = this.calibrationMembership.hasValue()
-      ? this.calibrationMembership.value()
-      : undefined;
-    const cohort = this.calibrationCohort.hasValue() ? this.calibrationCohort.value() : undefined;
-    return (
-      !!courseId &&
-      membership?.courseCohortId === courseId &&
-      membership.canWrite &&
-      cohort?.id === courseId &&
-      cohort.status !== 'ARCHIVED'
-    );
+    if (!courseId || !this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+      return false;
+    }
+    const membership = this.calibrationMembership.value();
+    const cohort = this.calibrationCohort.value();
+    if (cohort.id !== courseId || (membership && membership.courseCohortId !== courseId)) {
+      return false;
+    }
+    return canWriteCohort(membership, cohort, this.auth.currentUser()?.role);
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
