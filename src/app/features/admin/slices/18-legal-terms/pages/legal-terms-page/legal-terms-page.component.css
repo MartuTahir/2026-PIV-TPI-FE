@@ -63,6 +63,18 @@
   border-radius: var(--radius-card);
 }
 
+/* One locale picker for the whole editor, top-right next to the draft's own title. */
+.editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.editor-header h2 {
+  margin: 0;
+}
+
 .field {
   display: grid;
   gap: var(--space-1);
@@ -71,12 +83,8 @@
 .locale-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-2);
-}
-
-.field-label {
-  font-weight: 600;
 }
 
 .hint {

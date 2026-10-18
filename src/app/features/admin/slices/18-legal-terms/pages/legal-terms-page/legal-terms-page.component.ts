@@ -6,6 +6,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericDisclosure,
   GenericEmptyState,
   GenericInput,
   GenericModal,
@@ -172,6 +173,7 @@ function formatSemVer(v: SemVer): string {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericDisclosure,
     GenericEmptyState,
     GenericInput,
     GenericModal,
@@ -213,13 +215,10 @@ export class LegalTermsPageComponent {
   );
 
   protected readonly editing = signal<Draft | null>(null);
-  protected readonly editingLocale = signal<Record<Role, LangCode>>({
-    STUDENT: this.fallbackLocale(),
-    PROFESSOR: this.fallbackLocale(),
-    GESTOR: this.fallbackLocale(),
-    ADMIN: this.fallbackLocale(),
-  });
-  protected readonly summaryLocale = signal<LangCode>(this.fallbackLocale());
+  /** One locale for the whole editor - every field is read/edited in the same language at once. */
+  protected readonly editingLocale = signal<LangCode>(this.fallbackLocale());
+  /** Whether the change-summary disclosure is open; starts closed, like every role section. */
+  protected readonly summaryOpen = signal(false);
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
@@ -316,6 +315,51 @@ export class LegalTermsPageComponent {
     return compareSemVer(candidateParsed, activeParsed) <= 0;
   }
 
+  /** Role sections the admin has open; every section starts closed, consistently. */
+  protected readonly openSections = signal<ReadonlySet<Role>>(new Set<Role>());
+
+  protected isSectionOpen(role: Role): boolean {
+    return this.openSections().has(role);
+  }
+
+  protected setSectionOpen(role: Role, open: boolean): void {
+    this.openSections.update(current => {
+      const next = new Set(current);
+      if (open) {
+        next.add(role);
+      } else {
+        next.delete(role);
+      }
+      return next;
+    });
+  }
+
+  /** Same idea as {@link sectionSummary}, for the change-summary field. */
+  protected changeSummarySummary(): string {
+    this.i18n.lang();
+    const lang = this.editingLocale();
+    if (lang !== this.fallbackLocale() && !this.editing()?.changeSummary[lang]?.trim()) {
+      return this.i18n.t('admin.legalTerms.sectionSummaryMissing');
+    }
+    const length = this.summaryValue().trim().length;
+    return length > 0
+      ? this.i18n.t('admin.legalTerms.sectionSummaryChars', { count: length })
+      : this.i18n.t('admin.legalTerms.sectionSummaryEmpty');
+  }
+
+  /** One line per role, shown while its section is closed. */
+  protected sectionSummary(role: Role): string {
+    this.i18n.lang();
+    const lang = this.editingLocale();
+    if (this.sectionMissing(role, lang)) {
+      return this.i18n.t('admin.legalTerms.sectionSummaryMissing');
+    }
+    const length = this.sectionValue(role).trim().length;
+    return length > 0
+      ? this.i18n.t('admin.legalTerms.sectionSummaryChars', { count: length })
+      : this.i18n.t('admin.legalTerms.sectionSummaryEmpty');
+  }
+
   protected roleLabel(role: Role): string {
     this.i18n.lang();
     return this.i18n.t(`navbar.roles.${role}`);
@@ -336,17 +380,17 @@ export class LegalTermsPageComponent {
     return lang !== this.fallbackLocale() && !this.editing()?.sections[role][lang]?.trim();
   }
 
-  protected setEditingLocale(role: Role, lang: string): void {
-    this.editingLocale.update(current => ({ ...current, [role]: lang as LangCode }));
+  protected setEditingLocale(lang: string): void {
+    this.editingLocale.set(lang as LangCode);
   }
 
   protected sectionValue(role: Role): string {
-    const lang = this.editingLocale()[role];
+    const lang = this.editingLocale();
     return this.editing()?.sections[role][lang] ?? '';
   }
 
   protected setSectionValue(role: Role, value: string): void {
-    const lang = this.editingLocale()[role];
+    const lang = this.editingLocale();
     this.editing.update(draft => {
       if (!draft) return draft;
       return {
@@ -354,10 +398,6 @@ export class LegalTermsPageComponent {
         sections: { ...draft.sections, [role]: { ...draft.sections[role], [lang]: value } },
       };
     });
-  }
-
-  protected setSummaryLocale(lang: string): void {
-    this.summaryLocale.set(lang as LangCode);
   }
 
   /** The list row's summary in the navbar's current language, falling back when missing. */
@@ -405,11 +445,11 @@ export class LegalTermsPageComponent {
   }
 
   protected summaryValue(): string {
-    return this.editing()?.changeSummary[this.summaryLocale()] ?? '';
+    return this.editing()?.changeSummary[this.editingLocale()] ?? '';
   }
 
   protected setSummaryValue(value: string): void {
-    const lang = this.summaryLocale();
+    const lang = this.editingLocale();
     this.editing.update(draft =>
       draft ? { ...draft, changeSummary: { ...draft.changeSummary, [lang]: value } } : draft,
     );
@@ -473,20 +513,15 @@ export class LegalTermsPageComponent {
   }
 
   /**
-   * Opens every editor tab on the backend's fallback locale. Done here rather than in the
-   * field initializers: those run before `settingsResource` loads, so they would always pick
-   * the `'es'` default - and a locale chosen while editing one draft shouldn't carry over to
-   * the next one either.
+   * Opens the editor on the backend's fallback locale, every section collapsed. Done here
+   * rather than in the field initializers: those run before `settingsResource` loads, so they
+   * would always pick the `'es'` default - and state left over while editing one draft
+   * shouldn't carry over to the next one either.
    */
   private resetEditorLocales(): void {
-    const fallback = this.fallbackLocale();
-    this.editingLocale.set({
-      STUDENT: fallback,
-      PROFESSOR: fallback,
-      GESTOR: fallback,
-      ADMIN: fallback,
-    });
-    this.summaryLocale.set(fallback);
+    this.editingLocale.set(this.fallbackLocale());
+    this.summaryOpen.set(false);
+    this.openSections.set(new Set<Role>());
   }
 
   protected cancelEdit(): void {

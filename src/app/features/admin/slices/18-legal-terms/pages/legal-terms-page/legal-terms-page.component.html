@@ -112,9 +112,17 @@
     } @else {
       <!-- Draft editor -->
       <div class="editor">
-        <h2>
-          {{ (editing()?.id ? 'admin.legalTerms.editDraft' : 'admin.legalTerms.newDraft') | t }}
-        </h2>
+        <div class="editor-header">
+          <h2>
+            {{ (editing()?.id ? 'admin.legalTerms.editDraft' : 'admin.legalTerms.newDraft') | t }}
+          </h2>
+          <generic-select
+            [label]="'admin.legalTerms.locale' | t"
+            [options]="localeSelectOptions()"
+            [value]="editingLocale()"
+            (valueChange)="setEditingLocale($event)"
+          />
+        </div>
 
         @if (missingLocales().length > 0) {
           <generic-callout tone="warning">
@@ -134,45 +142,41 @@
           </div>
         }
 
-        <div class="field">
-          <div class="locale-row">
-            <span class="field-label">{{ 'admin.legalTerms.changeSummary' | t }}</span>
-            <generic-select
-              [label]="'admin.legalTerms.locale' | t"
-              [options]="localeSelectOptions()"
-              [value]="summaryLocale()"
-              (valueChange)="setSummaryLocale($event)"
+        <generic-disclosure
+          [title]="'admin.legalTerms.changeSummary' | t"
+          [summary]="changeSummarySummary()"
+          [open]="summaryOpen()"
+          (openChange)="summaryOpen.set($event)"
+        >
+          <div class="field">
+            <generic-textarea
+              [label]="'admin.legalTerms.sectionContent' | t"
+              [value]="summaryValue()"
+              (valueChange)="setSummaryValue($event)"
+              [rows]="2"
             />
           </div>
-          <generic-textarea
-            [label]="'admin.legalTerms.changeSummary' | t"
-            [value]="summaryValue()"
-            (valueChange)="setSummaryValue($event)"
-            [rows]="2"
-          />
-        </div>
+        </generic-disclosure>
 
         @for (role of roles; track role) {
-          <div class="field">
-            <div class="locale-row">
-              <span class="field-label">{{ roleLabel(role) }}</span>
-              <generic-select
-                [label]="'admin.legalTerms.locale' | t"
-                [options]="localeSelectOptions()"
-                [value]="editingLocale()[role]"
-                (valueChange)="setEditingLocale(role, $event)"
+          <generic-disclosure
+            [title]="roleLabel(role)"
+            [summary]="sectionSummary(role)"
+            [open]="isSectionOpen(role)"
+            (openChange)="setSectionOpen(role, $event)"
+          >
+            <div class="field">
+              @if (sectionMissing(role, editingLocale())) {
+                <p class="hint">{{ 'admin.legalTerms.localeMissingHint' | t }}</p>
+              }
+              <generic-textarea
+                [label]="'admin.legalTerms.sectionContent' | t"
+                [value]="sectionValue(role)"
+                (valueChange)="setSectionValue(role, $event)"
+                [rows]="8"
               />
             </div>
-            @if (sectionMissing(role, editingLocale()[role])) {
-              <p class="hint">{{ 'admin.legalTerms.localeMissingHint' | t }}</p>
-            }
-            <generic-textarea
-              [label]="roleLabel(role)"
-              [value]="sectionValue(role)"
-              (valueChange)="setSectionValue(role, $event)"
-              [rows]="8"
-            />
-          </div>
+          </generic-disclosure>
         }
 
         @if (saveError()) {

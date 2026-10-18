@@ -276,6 +276,26 @@
               </section>
             </generic-card>
             <generic-card>
+              <section class="panel danger" aria-labelledby="profile-signout-title">
+                <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
+                <p class="lead">{{ 'profile.signOut.lead' | t }}</p>
+                <div class="row">
+                  <span class="muted note">{{ 'profile.signOut.note' | t }}</span>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [destructive]="true"
+                    (click)="requestLogout()"
+                  >
+                    {{ 'navbar.account.signOut' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+          </div>
+
+          <div class="security-row">
+            <generic-card>
               <section class="panel" aria-labelledby="profile-terms-title">
                 <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
                 <p class="lead">{{ 'profile.terms.lead' | t }}</p>
@@ -300,7 +320,7 @@
 
                     @if (upcomingAlreadyAccepted()) {
                       <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
-                      <div class="row">
+                      <div class="row end">
                         <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
                           {{
                             (readingUpcoming()
@@ -321,7 +341,7 @@
                     } @else if (upcomingDismissed()) {
                       <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
                     } @else {
-                      <div class="row">
+                      <div class="row end">
                         <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
                           {{
                             (readingUpcoming()
@@ -331,20 +351,20 @@
                           }}
                         </generic-button>
                         <generic-button
-                          variant="primary"
-                          size="sm"
-                          [disabled]="upcomingAccepting()"
-                          (click)="acceptUpcoming()"
-                        >
-                          {{ 'profile.terms.upcomingAccept' | t }}
-                        </generic-button>
-                        <generic-button
                           variant="ghost"
                           size="sm"
                           [disabled]="upcomingDismissing()"
                           (click)="dismissUpcoming()"
                         >
                           {{ 'profile.terms.upcomingDismiss' | t }}
+                        </generic-button>
+                        <generic-button
+                          variant="primary"
+                          size="sm"
+                          [disabled]="upcomingAccepting()"
+                          (click)="acceptUpcoming()"
+                        >
+                          {{ 'profile.terms.upcomingAccept' | t }}
                         </generic-button>
                       </div>
                     }
@@ -374,23 +394,6 @@
                 </div>
                 <app-terms-history [role]="me.role" />
                 <app-my-terms-history />
-              </section>
-            </generic-card>
-            <generic-card>
-              <section class="panel danger" aria-labelledby="profile-signout-title">
-                <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
-                <p class="lead">{{ 'profile.signOut.lead' | t }}</p>
-                <div class="row">
-                  <span class="muted note">{{ 'profile.signOut.note' | t }}</span>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [destructive]="true"
-                    (click)="requestLogout()"
-                  >
-                    {{ 'navbar.account.signOut' | t }}
-                  </generic-button>
-                </div>
               </section>
             </generic-card>
           </div>
