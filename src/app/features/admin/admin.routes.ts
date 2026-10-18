@@ -115,6 +115,16 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
+      // 20-calibration-governance (ADMIN-only): audit trail, drafts and verification policy
+      {
+        path: 'llm/golden-set/governance',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component').then(
+            m => m.CalibrationGovernancePageComponent,
+          ),
+        data: { sectionTitle: 'Gobierno de la calibración' },
+      },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {
@@ -227,6 +237,17 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AlertsPageComponent,
           ),
         data: { sectionTitle: 'Alertas' },
+      },
+      // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
+      // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
+      {
+        path: 'legal/terms',
+        canMatch: [permissionGuard('manageTerms')],
+        loadComponent: () =>
+          import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
+            m => m.LegalTermsPageComponent,
+          ),
+        data: { sectionTitle: 'Términos y condiciones' },
       },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {

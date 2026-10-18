@@ -10,13 +10,16 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject } from 'rxjs';
+import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import {
   Capability,
   PermissionsService,
 } from '../../../../../../core/services/permissions.service';
 
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -115,13 +118,14 @@ describe('ReportBuilderPageComponent', () => {
   let component: ReportBuilderPageComponent;
   let service: ReportBuilderServiceStub;
 
-  async function render(isAdmin: boolean): Promise<void> {
+  async function render(isAdmin = true): Promise<void> {
     service = new ReportBuilderServiceStub();
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: ReportBuilderService, useValue: service },
         {
           provide: PermissionsService,
@@ -130,11 +134,28 @@ describe('ReportBuilderPageComponent', () => {
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(ReportBuilderPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: {
+                names: signal(new Map<string, string>()),
+                request: vi.fn(),
+                label: vi.fn((id: string) => id),
+              },
+            },
+          ],
+        },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(ReportBuilderPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   const text = (): string => {
     fixture.detectChanges();
@@ -494,6 +515,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -633,6 +655,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
       providers: [
         provideHttpClient(withInterceptors(interceptors)),
         provideHttpClientTesting(),
+        provideSpanishI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -818,5 +841,28 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(text()).toContain('Access denied: insufficient permissions');
     expect(text()).not.toContain('Plantilla «');
     http.expectNone(TEMPLATES_URL);
+  });
+
+  it('run_groupedByCourse_resolvesTheCourseNameFromT02', async () => {
+    // GIVEN
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+    await render();
+
+    // WHEN: a run grouped by COURSE returns a course UUID
+    component.onConfigSubmitted({ ...CONFIG, groupBy: ['COURSE'] });
+    await settle();
+    http.expectOne(RUN_URL).flush({
+      ...RESPONSE,
+      groupBy: ['COURSE'],
+      rows: [{ dimensions: { COURSE: courseId }, values: { APPROVAL_RATE: 88 } }],
+    });
+    await settle();
+
+    // THEN: CourseLookupService queries T02 and the table renders the resolved name
+    http
+      .expectOne(`/api/course/course-cohorts/${courseId}`)
+      .flush({ courseBaseName: 'Programación IV' });
+    await settle();
+    expect(text()).toContain('Programación IV');
   });
 });

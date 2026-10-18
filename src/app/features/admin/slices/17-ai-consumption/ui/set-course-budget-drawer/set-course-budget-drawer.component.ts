@@ -155,6 +155,9 @@ export class SetCourseBudgetDrawerComponent {
   /** Course whose total is being set. */
   readonly courseId = input('');
 
+  /** Resolved course names by id, when the caller has them. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
+
   /** Whether the mutation is in flight (the buttons disable while it runs). */
   readonly sending = input(false);
 
@@ -221,7 +224,9 @@ export class SetCourseBudgetDrawerComponent {
   }
 
   /** Short label of the course, so the drawer does not repeat the whole UUID. */
-  protected readonly courseLabel = computed(() => courseLabelOf(this.courseId()));
+  protected readonly courseLabel = computed(() =>
+    courseLabelOf(this.courseId(), this.courseNames()),
+  );
 
   /**
    * Emits the payload when the client-side validation passes. A submission already in flight is

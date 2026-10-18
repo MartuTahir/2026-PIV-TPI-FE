@@ -35,7 +35,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders navigation bar with accessible role and label', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const nav = compiled.querySelector('nav');
-    expect(nav?.getAttribute('aria-label')).toBe('Navegación de la cohorte');
+    expect(nav?.getAttribute('aria-label')).toBe('Navegación del curso');
 
     const menubar = compiled.querySelector('ul.nav-list');
     expect(menubar?.getAttribute('role')).toBe('menubar');

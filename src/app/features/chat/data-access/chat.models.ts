@@ -4,6 +4,9 @@
  * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
 
+/** Maximum character length allowed for a chat message payload. */
+export const CHAT_MESSAGE_MAX_LENGTH = 2000;
+
 /**
  * Channel returned by `GET /api/notifications/chat/channels`.
  * The HTTP interceptor turns the snake_case wire into these camelCase fields.
@@ -105,6 +108,8 @@ export interface ChannelMessage {
   readonly authorRole: string;
   readonly content: string;
   readonly createdAt: string;
+  /** People the message mentions (HU3/16); absent on older backends and plain messages. */
+  readonly mentions?: readonly string[];
 }
 
 /** Newest-first page of a channel the caller belongs to. */
@@ -120,6 +125,8 @@ export interface ChatLiveMessage {
   readonly authorId: string;
   readonly body: string;
   readonly createdAt: string;
+  /** People the message mentions (HU3/16), when there are any. */
+  readonly mentions?: readonly string[];
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */
@@ -255,6 +262,8 @@ export interface LocalChatMessage {
   readonly blockedAt?: string;
   /** Error detail if network transport failed. */
   readonly errorMessage?: string;
+  /** People this message mentions, kept so a retry sends them again. */
+  readonly mentions?: readonly string[];
 }
 
 /**
@@ -267,6 +276,8 @@ export interface SendStompChatMessagePayload {
   readonly content: string;
   /** Client correlation id. Wire key: `client_message_id`. */
   readonly clientMessageId: string;
+  /** People the message mentions (HU3/16), absent when it mentions nobody. Wire key: `mentions`. */
+  readonly mentions?: readonly string[];
 }
 
 /**

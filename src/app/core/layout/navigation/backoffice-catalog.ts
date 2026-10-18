@@ -61,6 +61,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/parameters',
         capability: 'editGlobalConfig',
       },
+      {
+        id: 'legal-terms',
+        labelKey: `${NAV}.legalTerms`,
+        route: '/admin/legal/terms',
+        capability: 'manageTerms',
+      },
     ],
   },
   {
@@ -196,6 +202,8 @@ export const SUB_SCREENS: readonly {
   sectionId: string;
   labelKey: string;
   paramLabelPrefix?: string;
+  /** The value is a course id: the screen receives the name of that course, never the id. */
+  paramIsCourse?: boolean;
 }[] = [
   {
     segments: ['admin', 'parameters', ':key', 'history'],
@@ -222,6 +230,7 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'reports', 'teacher', ':courseId'],
     sectionId: 'teacher-panel',
     labelKey: 'admin.backoffice.screens.course',
+    paramIsCourse: true,
   },
   {
     segments: ['admin', 'users', 'new'],

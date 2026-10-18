@@ -1,0 +1,96 @@
+:host {
+  display: block;
+}
+
+.rk-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.rk-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* The kit renders avatar images pixelated (made for the pixel sprite): photos look jagged. */
+.rk-detail-avatar ::ng-deep generic-avatar .img {
+  image-rendering: auto;
+}
+
+/* The kit avatar sizes itself (xl = 72px): the box only keeps it centred and unshrunk. */
+.rk-detail-avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.rk-detail-who {
+  min-width: 0;
+}
+
+/* Long names wrap inside the drawer instead of overflowing it. */
+.rk-detail-name {
+  overflow-wrap: anywhere;
+}
+
+.rk-detail-file,
+.rk-detail-position {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.rk-detail-position strong {
+  color: var(--text-primary);
+}
+
+.rk-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-2);
+}
+
+.rk-detail-label {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.rk-detail-closing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.rk-detail-checklist {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rk-detail-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.rk-detail-check-text {
+  display: grid;
+}
+
+.rk-detail-check-text small {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.rk-detail-badges {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

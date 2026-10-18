@@ -31,15 +31,6 @@ const PROCESSING_VIEW: OrderStatusView = {
   busy: true,
 };
 
-const CONFIRMED_VIEW: OrderStatusView = {
-  badgeTone: 'success',
-  calloutTone: 'success',
-  label: 'Confirmada',
-  title: '¡Compra confirmada!',
-  detail: 'El ítem ya está en tu inventario.',
-  busy: false,
-};
-
 /** Rejected, cancelled and expired orders all end without the purchase being completed. */
 const REJECTED_VIEW: OrderStatusView = {
   badgeTone: 'danger',
@@ -110,9 +101,6 @@ const STATUS_TEXT_KEYS: Record<string, string> = {
   'En proceso': 'marketplace.orderStatus.processingLabel',
   'Compra en proceso': 'marketplace.orderStatus.processingTitle',
   'Tu compra está en proceso…': 'marketplace.orderStatus.processingDetail',
-  Confirmada: 'marketplace.orderStatus.confirmedLabel',
-  '¡Compra confirmada!': 'marketplace.orderStatus.confirmedTitle',
-  'El ítem ya está en tu inventario.': 'marketplace.orderStatus.confirmedDetail',
   Rechazada: 'marketplace.orderStatus.rejectedLabel',
   'La compra fue rechazada': 'marketplace.orderStatus.rejectedTitle',
   'No pudimos completar la compra. No se te cobró nada.': 'marketplace.orderStatus.genericFailure',
@@ -156,9 +144,9 @@ function failureDetail(reason: string | undefined): string {
  * The texts are Spanish source strings; `translateOrderStatus` returns them in the
  * active language.
  */
-export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
+export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView | null {
   if (event.status === 'CONFIRMED') {
-    return CONFIRMED_VIEW;
+    return null;
   }
   if (event.status === 'SETTLED_UNCREDITED') {
     return SETTLED_UNCREDITED_VIEW;
@@ -203,10 +191,28 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
  * status banner and the result step of the purchase dialog.
  * @param i18n translation port, read in the active language
  * @param event the order status event
- * @returns the translated view
+ * @param includeConfirmed whether the purchase history also needs the successful status
+ * @returns the translated view, or null if the status is not shown
  */
-export function translateOrderStatus(i18n: I18nPort, event: OrderStatusEvent): OrderStatusView {
+export function translateOrderStatus(
+  i18n: I18nPort,
+  event: OrderStatusEvent,
+  includeConfirmed = false,
+): OrderStatusView | null {
+  if (includeConfirmed && event.status === 'CONFIRMED') {
+    return {
+      badgeTone: 'success',
+      calloutTone: 'success',
+      label: i18n.t('marketplace.orderStatus.confirmedLabel'),
+      title: i18n.t('marketplace.orderStatus.confirmedTitle'),
+      detail: i18n.t('marketplace.orderStatus.confirmedDetail'),
+      busy: false,
+    };
+  }
   const view = describeOrderStatus(event);
+  if (!view) {
+    return null;
+  }
   const translate = (text: string): string =>
     Object.hasOwn(STATUS_TEXT_KEYS, text) ? i18n.t(STATUS_TEXT_KEYS[text]) : text;
   return {

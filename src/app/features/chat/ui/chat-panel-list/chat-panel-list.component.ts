@@ -23,6 +23,9 @@ import type { GenericTabItem } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChatPanelTab } from '../../data-access/chat-panel.models';
 import { PanelRow } from '../../data-access/chat-panel.logic';
+import { statusFor } from '../../data-access/presence.logic';
+import type { PresenceStatus } from '../../data-access/presence.models';
+import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 const TAB_INDIVIDUAL: ChatPanelTab = 'individual';
 const TAB_GROUP: ChatPanelTab = 'group';
@@ -45,6 +48,7 @@ const ID_PREFIX = 'chat-panel';
     GenericIcon,
     GenericSkeleton,
     GenericTabs,
+    PresenceDotComponent,
     TPipe,
   ],
   templateUrl: './chat-panel-list.component.html',
@@ -58,6 +62,11 @@ export class ChatPanelListComponent {
   readonly individualUnread = input(0);
   readonly groupUnread = input(0);
   readonly status = input.required<'loading' | 'ready' | 'error'>();
+  /**
+   * Presence of the people listed, keyed by user id (HU3/18 T07). A person who
+   * is not in the map is unknown, not offline, and gets no indicator.
+   */
+  readonly presence = input<ReadonlyMap<string, PresenceStatus>>(new Map());
 
   /** Placeholder rows shown while the list loads. */
   protected readonly skeletonRows: readonly number[] = [0, 1, 2];
@@ -116,6 +125,14 @@ export class ChatPanelListComponent {
   /** Maps the kit's tab item back to the panel tab and bubbles it up. */
   onTabChange(item: GenericTabItem): void {
     this.tabChange.emit(item.id === TAB_GROUP ? TAB_GROUP : TAB_INDIVIDUAL);
+  }
+
+  /**
+   * Presence of a row's counterpart. A group row has no counterpart, so it is
+   * always `UNKNOWN` and the dot renders nothing for it.
+   */
+  presenceOf(row: PanelRow): PresenceStatus {
+    return statusFor(this.presence(), row.peerId);
   }
 
   /** Row label: the group room name, the counterpart name, or the unknown-person fallback. */

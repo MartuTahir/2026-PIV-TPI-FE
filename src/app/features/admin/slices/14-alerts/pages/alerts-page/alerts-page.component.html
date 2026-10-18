@@ -8,20 +8,6 @@
     </div>
 
     <div class="header-actions">
-      <generic-button
-        variant="ghost"
-        size="md"
-        [disabled]="isEvaluationDisabled()"
-        [title]="evaluationButtonTitle()"
-        (click)="triggerEvaluation()"
-      >
-        @if (isEvaluating()) {
-          Evaluando…
-        } @else {
-          Ejecutar evaluación
-        }
-      </generic-button>
-
       <generic-button variant="primary" size="md" (click)="openCreateModal()">
         Nuevo umbral
       </generic-button>
@@ -34,7 +20,8 @@
     </generic-callout>
   }
 
-  @if (feedbackError(); as error) {
+  <!-- With the threshold drawer open the error shows inside it; this one would sit behind it. -->
+  @if (!isModalOpen() && feedbackError(); as error) {
     <generic-callout tone="danger">
       {{ error }}
     </generic-callout>
@@ -60,28 +47,30 @@
       </div>
     } @else {
       @if (activeTab() === 'thresholds') {
-        <div class="thresholds-layout">
-          <app-alert-threshold-table
-            class="layout-main"
-            [thresholds]="thresholds()"
-            (edit)="openEditModal($event)"
-            (delete)="requestDeleteThreshold($event)"
-          />
-          @if (isModalOpen()) {
-            <aside class="side-panel-area">
-              <app-alert-threshold-modal
-                [isOpen]="true"
-                [isSaving]="isMutating()"
-                [initialThreshold]="selectedThreshold()"
-                [existingThresholds]="thresholds()"
-                (save)="saveThreshold($event)"
-                (modalClosed)="closeModal()"
-              />
-            </aside>
-          }
-        </div>
+        <app-alert-threshold-table
+          [thresholds]="thresholds()"
+          [courseNames]="courses.names()"
+          (edit)="openEditModal($event)"
+          (delete)="requestDeleteThreshold($event)"
+        />
+        <!-- Create and edit open the same drawer over the table. -->
+        <app-alert-threshold-modal
+          [isOpen]="isModalOpen()"
+          [isSaving]="isMutating()"
+          [saveError]="isModalOpen() ? feedbackError() : null"
+          [initialThreshold]="selectedThreshold()"
+          [existingThresholds]="thresholds()"
+          [courseNames]="courses.names()"
+          (save)="saveThreshold($event)"
+          (modalClosed)="closeModal()"
+        />
       } @else {
-        <app-active-alerts-list [alerts]="alerts()" (resolve)="resolveAlert($event)" />
+        <app-active-alerts-list
+          [alerts]="alerts()"
+          [courseNames]="courses.names()"
+          (resolve)="resolveAlert($event)"
+          (notify)="openNotifyModal($event)"
+        />
       }
     }
   </section>
@@ -110,4 +99,13 @@
       </generic-button>
     </div>
   </generic-modal>
+
+  <app-alert-notify-modal
+    [open]="isNotifyModalOpen()"
+    [alert]="alertToNotify()"
+    [courseNames]="courses.names()"
+    [sending]="isNotifying()"
+    (confirmed)="confirmNotification($event)"
+    (closed)="closeNotifyModal()"
+  />
 </div>

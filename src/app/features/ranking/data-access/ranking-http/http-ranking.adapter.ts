@@ -114,10 +114,12 @@ export class HttpRankingAdapter extends RankingDataPort {
   private readonly auth = inject(AuthService);
   private readonly avatars = inject(AvatarService);
 
-  override getRanking(courseCohortId: string): Observable<RankingView> {
+  override getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView> {
+    const trimmed = groupId?.trim();
+    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
     return this.http
       .get<ApiResponse<BackendRankingView>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/ranking`,
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/ranking${query}`,
         quiet(),
       )
       .pipe(

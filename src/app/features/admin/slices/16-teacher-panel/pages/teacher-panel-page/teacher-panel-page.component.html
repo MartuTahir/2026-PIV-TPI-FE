@@ -19,26 +19,16 @@
     }
   </header>
 
-  <generic-card padding="md">
-    <app-teacher-panel-course-form
-      [courseId]="course()"
-      [courses]="courseOptions()"
-      (courseSelected)="onCourseSelected($event)"
-    />
-  </generic-card>
+  <!-- The course is picked in the page, not in a card of its own: it is one field. -->
+  <app-teacher-panel-course-form
+    [courseId]="course()"
+    (courseSelected)="onCourseSelected($event)"
+  />
 
   @if (courseHeading(); as heading) {
-    <!-- The course by its name, not the UUID an ADMIN typed; the UUID only when no name could be
-         read, as code so it is not taken for a name. -->
+    <!-- The course by its name; when no name could be read it says so, never the identifier. -->
     <div class="course-heading">
-      <generic-title [level]="3">
-        @if (heading.hasName) {
-          {{ heading.name }}
-        } @else {
-          Curso
-          <code class="course-id">{{ heading.name }}</code>
-        }
-      </generic-title>
+      <generic-title [level]="3">{{ heading.name }}</generic-title>
       <p class="course-detail">{{ heading.detail }}</p>
     </div>
   }
@@ -46,11 +36,7 @@
   @if (!course()) {
     <generic-empty-state
       title="Elegí un curso"
-      [description]="
-        courseOptions().length > 0
-          ? 'Elegí un curso de la lista o indicá su identificador para ver el panel de sus alumnos.'
-          : 'Indicá el identificador del curso para ver el panel de sus alumnos.'
-      "
+      description="Elegí un curso de la lista para ver el panel de sus alumnos."
     />
   } @else if (panelResource.isLoading() && !panel()) {
     <generic-spinner label="Cargando el panel del curso..." />
@@ -172,7 +158,19 @@
     }
   }
 
-  <app-teacher-panel-student-detail [row]="selectedRow()" (closed)="closeDetail()" />
+  <app-teacher-panel-student-detail
+    [row]="selectedRow()"
+    (closed)="closeDetail()"
+    (remind)="openRemindModal($event)"
+  />
+
+  <app-manual-notice-modal
+    [open]="remindModalOpen()"
+    [studentName]="remindStudent()?.name ?? ''"
+    [sending]="remindSending()"
+    (closed)="closeRemindModal()"
+    (confirmed)="confirmRemindNotice($event)"
+  />
 
   <p class="visually-hidden" aria-live="polite">{{ status() }}</p>
 </section>

@@ -1,7 +1,7 @@
 <generic-card padding="md" class="profile-card">
   <header class="card-header">
     <div class="card-heading">
-      <generic-title [level]="3">{{ 'profile.details.title' | t }}</generic-title>
+      <h2 class="section-title">{{ 'profile.details.title' | t }}</h2>
       <p class="card-subtitle">{{ 'profile.details.subtitle' | t }}</p>
     </div>
     @if (!editing()) {
@@ -202,9 +202,9 @@
     <section class="activity" aria-labelledby="profile-activity-title">
       <header class="card-header">
         <div class="card-heading">
-          <generic-title [level]="3" id="profile-activity-title">
+          <h3 class="section-title" id="profile-activity-title">
             {{ 'profile.activity.title' | t }}
-          </generic-title>
+          </h3>
         </div>
         @if (historyEnabled()) {
           <generic-button variant="ghost" size="md" (click)="historyRequested.emit()">

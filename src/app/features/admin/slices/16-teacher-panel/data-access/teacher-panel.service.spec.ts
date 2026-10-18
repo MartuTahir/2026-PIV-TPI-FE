@@ -1,22 +1,34 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom, Observable, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { Capability, PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { SOURCES_FRESHNESS_ENDPOINT } from './teacher-panel.models';
-import { MY_COURSES_PAGE_SIZE, TeacherPanelService } from './teacher-panel.service';
+import { TeacherPanelService } from './teacher-panel.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
+  lastPost: { url: string; body: unknown; options?: unknown } | null = null;
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
   ): HttpResourceRef<T | undefined> {
     this.capturedRequestFns.push(urlOrRequestFn);
     return {} as HttpResourceRef<T | undefined>;
+  }
+
+  post<T>(url: string, body: unknown, options?: unknown): Observable<T> {
+    this.lastPost = { url, body, options };
+    return of({
+      noticeId: 'notice-1',
+      eventId: 'event-1',
+      createdAt: '2026-10-16T21:00:00Z',
+      replayed: false,
+    } as unknown as T);
   }
 }
 
@@ -119,30 +131,6 @@ describe('TeacherPanelService', () => {
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('myCoursesResource_roleT02Serves_asksForTheFirstPageOfTheUsersCohortsInEveryStatus', () => {
-    // GIVEN: a PROFESSOR, GESTOR, STUDENT or ADMIN
-    canPickCourse.set(true);
-
-    // WHEN
-    service.myCoursesResource();
-
-    // THEN: one page big enough for anyone, with no status filter
-    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe(`/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`);
-  });
-
-  it('myCoursesResource_roleT02Serves_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
-    // GIVEN: the picker is a convenience; without it the form keeps the typed identifier
-    canPickCourse.set(true);
-
-    // WHEN
-    service.myCoursesResource();
-
-    // THEN
-    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
   it('courseResource_withACourse_readsThatCohortOfT02', () => {
     // GIVEN
     const courseId = signal<string | undefined>('  CURS-2W2 ');
@@ -201,17 +189,6 @@ describe('TeacherPanelService', () => {
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('myCoursesResource_roleT02DoesNotServe_requestsNothing', () => {
-    // GIVEN: a session without a role T02 serves `/me` to, whose 403 would end up as a toast
-    canPickCourse.set(false);
-
-    // WHEN
-    service.myCoursesResource();
-
-    // THEN: the resource stays idle
-    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
-  });
-
   it('courseResource_roleT02DoesNotServe_requestsNothing', () => {
     // GIVEN: an ADMIN, whom T02 answers the read by id with a 403 until tpi-course#139
     canReadCohort.set(false);
@@ -257,5 +234,34 @@ describe('TeacherPanelService', () => {
 
     // THEN: the resource stays idle
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+  });
+
+  it('sendManualNotice_callsPostWithNoticesEndpointAndHeaders', async () => {
+    // GIVEN
+    const courseId = 'COH-1';
+    const studentId = 'stu-1';
+    const reason = 'Refuerzo de práctica';
+    const idempotencyKey = 'key-123';
+
+    // WHEN
+    const res = await firstValueFrom(
+      service.sendManualNotice(courseId, studentId, reason, idempotencyKey),
+    );
+
+    // THEN
+    expect(res.noticeId).toBe('notice-1');
+    expect(httpService.lastPost).toEqual({
+      url: '/backoffice/reports/notices',
+      body: {
+        courseId: 'COH-1',
+        studentId: 'stu-1',
+        reason: 'Refuerzo de práctica',
+      },
+      options: {
+        headers: {
+          'Idempotency-Key': 'key-123',
+        },
+      },
+    });
   });
 });

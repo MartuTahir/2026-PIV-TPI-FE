@@ -9,14 +9,22 @@
       (valueChange)="search.set($event)"
     />
 
-    <!-- 2. Event Type Multi-Select Dropdown -->
-    <div class="field-container event-field">
-      <span class="field-label" id="eventTypeLabel">
+    <!-- 2. Entity / Theme Select -->
+    <generic-select
+      [label]="'admin.backoffice.audit.filters.entity' | t"
+      [options]="entityOptions()"
+      [value]="entity()"
+      (valueChange)="setEntity($event)"
+    />
+
+    <!-- 3. Event Type Multi-Select Dropdown -->
+    <div class="field-container event-field tpi-field">
+      <span id="eventTypeLabel">
         {{ 'admin.backoffice.audit.filters.eventType' | t }}
       </span>
       <button
         type="button"
-        class="dropdown-trigger"
+        class="dropdown-trigger tpi-control"
         aria-labelledby="eventTypeLabel"
         [attr.aria-expanded]="isEventMenuOpen()"
         aria-haspopup="listbox"
@@ -61,8 +69,8 @@
             </button>
           </div>
 
-          <div class="popover-body">
-            @for (category of groupedCategories; track category.nameKey) {
+          <div class="popover-body" aria-live="polite">
+            @for (category of visibleCategories(); track category.nameKey) {
               <div class="category-header">── {{ category.nameKey | t }} ──</div>
               @for (item of category.events; track item.value) {
                 <label class="checkbox-option">
@@ -92,13 +100,13 @@
     <!-- 4. Action Buttons -->
     <div class="toolbar-actions">
       @if (hasFilters()) {
-        <generic-button variant="ghost" size="sm" (click)="clear()">
+        <generic-button variant="ghost" size="md" (click)="clear()">
           {{ 'admin.backoffice.audit.filters.clear' | t }}
         </generic-button>
       }
       <generic-button
         variant="primary"
-        size="sm"
+        size="md"
         [disabled]="rangeError() !== ''"
         (click)="apply()"
       >
@@ -113,14 +121,14 @@
   @if (isCustomPeriod()) {
     <div class="custom-range-row">
       <span class="custom-range-title">{{ 'admin.backoffice.audit.filters.customRange' | t }}</span>
-      <div class="date-field">
-        <label for="customFrom" class="date-label">
+      <div class="date-field tpi-field">
+        <label for="customFrom">
           {{ 'admin.backoffice.audit.filters.from' | t }}
         </label>
         <input
           id="customFrom"
           type="date"
-          class="native-date-input"
+          class="native-date-input tpi-control"
           [value]="customFrom()"
           [attr.max]="customTo() || today()"
           [attr.aria-invalid]="rangeError() ? 'true' : null"
@@ -129,14 +137,14 @@
           (input)="customFrom.set($any($event.target).value)"
         />
       </div>
-      <div class="date-field">
-        <label for="customTo" class="date-label">
+      <div class="date-field tpi-field">
+        <label for="customTo">
           {{ 'admin.backoffice.audit.filters.to' | t }}
         </label>
         <input
           id="customTo"
           type="date"
-          class="native-date-input"
+          class="native-date-input tpi-control"
           [value]="customTo()"
           [attr.min]="customFrom() || null"
           [attr.max]="today()"

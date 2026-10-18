@@ -12,8 +12,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+import { catchError, of, throwError } from 'rxjs';
 import {
   GenericButton,
   GenericButtonStyle,
@@ -29,6 +31,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -52,15 +55,23 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import { isInlineType } from '../../data-access/inline-attempt.models';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
+import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 
-type AuthoringTab = 'content' | 'rubric';
+type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
 
+const GRADING_YAML_PATH = 'tests/grading.yml';
 const MAIN_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
 const PUBLIC_TESTS_PATH = 'src/test/java/ar/edu/utn/visible/';
 const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
@@ -84,6 +95,8 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericTabs,
     OverlayFocusDirective,
     RubricAuthoringTabComponent,
+    AutoGradingPageComponent,
+    ChallengeCalibrationPanelComponent,
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
@@ -106,7 +119,10 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </a>
             <h1>{{ challengeTitle() }}</h1>
           </div>
-          <div class="challenge-actions" [hidden]="activeTab() !== 'content'">
+          <div
+            class="challenge-actions"
+            [hidden]="activeTab() === 'rubric' || activeTab() === 'calibration'"
+          >
             <span class="status" [class.status-dirty]="isDirty()">
               <span class="status-dot" aria-hidden="true"></span>
               {{
@@ -145,14 +161,25 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
           (tabChange)="selectTab($event.id)"
         />
-        @if (activeTab() === 'rubric') {
+        @if (calibrationVisited()) {
           <section
-            class="tab-panel rubric-panel"
+            class="tab-panel calibration-panel"
             role="tabpanel"
-            [id]="authoringTabs.panelId('rubric')"
-            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
+            [hidden]="activeTab() !== 'calibration'"
+            [id]="authoringTabs.panelId('calibration')"
+            [attr.aria-labelledby]="authoringTabs.tabId('calibration')"
           >
-            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+            @if (calibrationCourseId(); as courseId) {
+              <app-challenge-calibration-panel
+                [courseId]="courseId"
+                [challengeId]="challengeId()"
+                [canWrite]="calibrationCanWrite()"
+              />
+            } @else {
+              <p class="calibration-no-course">
+                {{ 'courses.calibration.challenge.noCourse' | t }}
+              </p>
+            }
           </section>
         }
         <div
@@ -355,6 +382,37 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </section>
           }
         </div>
+        @if (permissions.can('configureAutoGrading')) {
+          <section
+            class="tab-panel execution-panel"
+            role="tabpanel"
+            [hidden]="activeTab() !== 'execution'"
+            [id]="authoringTabs.panelId('execution')"
+            [attr.aria-labelledby]="authoringTabs.tabId('execution')"
+          >
+            @if (gradingFile(); as file) {
+              <app-auto-grading-page
+                [challengeId]="challengeId()"
+                [gradingYaml]="file.content"
+                (gradingYamlChange)="editContent($event, file.path)"
+              />
+            } @else {
+              <generic-callout tone="warning" [title]="'autoGrading.missingFileTitle' | t">
+                <p>{{ 'autoGrading.missingFileDescription' | t }}</p>
+              </generic-callout>
+            }
+          </section>
+        }
+        @if (activeTab() === 'rubric') {
+          <section
+            class="tab-panel rubric-panel"
+            role="tabpanel"
+            [id]="authoringTabs.panelId('rubric')"
+            [attr.aria-labelledby]="authoringTabs.tabId('rubric')"
+          >
+            <app-rubric-authoring-tab [challengeId]="challengeId()" />
+          </section>
+        }
         @if (contextPoint(); as point) {
           <app-authoring-context-menu
             class="context-menu"
@@ -409,6 +467,7 @@ export class TemplateAuthoringV2PageComponent {
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
+  readonly permissions = inject(PermissionsService);
 
   /** Query parameters of the entry URL, kept so context survives back and recovery. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -436,12 +495,79 @@ export class TemplateAuthoringV2PageComponent {
   readonly service = inject(ChallengeAuthoringService);
   readonly filesResource = this.service.templateFiles;
   readonly activeTab = signal<AuthoringTab>('content');
+  /**
+   * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
+   * so a run being followed and the draft survive switching tabs.
+   */
+  readonly calibrationVisited = signal(false);
   readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return [
+    const tabs: GenericTabItem[] = [
       { id: 'content', label: this.i18n.t('rubricAuthoring.tabs.content') },
-      { id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') },
     ];
+    if (this.permissions.can('configureAutoGrading')) {
+      tabs.push({ id: 'execution', label: this.i18n.t('autoGrading.tab') });
+    }
+    tabs.push({ id: 'rubric', label: this.i18n.t('rubricAuthoring.tabs.rubric') });
+    tabs.push({ id: 'calibration', label: this.i18n.t('rubricAuthoring.tabs.calibration') });
+    return tabs;
+  });
+
+  /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
+  readonly calibrationCourseId = computed(() => {
+    const fromUrl = this.authoringContext().courseCohortId;
+    if (fromUrl) return fromUrl;
+    const challenge = this.service.challenge.hasValue()
+      ? this.service.challenge.value()
+      : undefined;
+    return challenge?.courseCohortId ?? null;
+  });
+  private readonly memberships = inject(CohortMembershipService);
+  private readonly courses = inject(CoursesService);
+  private readonly auth = inject(AuthService);
+  /** The course whose permission the calibration tab needs, once the tab has been opened. */
+  private readonly calibrationPermissionCourse = computed(() =>
+    this.calibrationVisited() ? (this.calibrationCourseId() ?? undefined) : undefined,
+  );
+  /**
+   * The teacher's own membership in that course, read for it. The shared course context is not
+   * used: it can still hold the membership of another course the teacher opened before. A 404 means
+   * no membership record, and the course rule then falls back to the teacher's role in the course.
+   */
+  private readonly calibrationMembership = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) =>
+      this.memberships
+        .getMembership(params)
+        .pipe(
+          catchError((failure: unknown) =>
+            failure instanceof HttpErrorResponse && failure.status === 404
+              ? of(null)
+              : throwError(() => failure),
+          ),
+        ),
+  });
+  /** The course itself, for the teacher's role in it and whether it is archived. */
+  private readonly calibrationCohort = rxResource({
+    params: () => this.calibrationPermissionCourse(),
+    stream: ({ params }) => this.courses.getCohortById(params),
+  });
+  /**
+   * Whether the teacher may change the calibration, by the same rule as the course's own
+   * calibration page ({@link canWriteCohort}), applied to that very course. Until both reads
+   * answer, or if either fails, it only reads.
+   */
+  readonly calibrationCanWrite = computed(() => {
+    const courseId = this.calibrationCourseId();
+    if (!courseId || !this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+      return false;
+    }
+    const membership = this.calibrationMembership.value();
+    const cohort = this.calibrationCohort.value();
+    if (cohort.id !== courseId || (membership && membership.courseCohortId !== courseId)) {
+      return false;
+    }
+    return canWriteCohort(membership, cohort, this.auth.currentUser()?.role);
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
@@ -543,6 +669,9 @@ export class TemplateAuthoringV2PageComponent {
   readonly selectedFile = computed(() =>
     this.draftFiles().find(file => file.path === this.selectedPath()),
   );
+  readonly gradingFile = computed(() =>
+    this.draftFiles().find(file => file.path === GRADING_YAML_PATH),
+  );
   isDirty(path?: string): boolean {
     const baseline = this.baseline();
     const draft = this.draftFiles();
@@ -640,10 +769,39 @@ export class TemplateAuthoringV2PageComponent {
         : this.router.navigate(['/challenges/practical/setup', id]);
       void navigation.catch(() => undefined);
     });
+    // An inline challenge (bug hunting, code completion) is authored with its
+    // answer key editor, which lives on the setup page, not as loose files.
+    effect(() => {
+      const id = this.challengeId();
+      const challenge = this.service.challenge.hasValue()
+        ? this.service.challenge.value()
+        : undefined;
+      if (
+        challenge?.id !== id ||
+        !isInlineType(challenge.type) ||
+        this.redirectedChallengeId === id
+      ) {
+        return;
+      }
+      this.redirectedChallengeId = id;
+      void this.router
+        .navigate(['/challenges/practical/setup', id], {
+          replaceUrl: true,
+          ...(Object.keys(this.authoringContext()).length
+            ? { queryParams: { ...this.authoringContext() } }
+            : {}),
+        })
+        .catch(() => undefined);
+    });
   }
 
   selectTab(id: string): void {
-    if (id === 'content' || id === 'rubric') this.activeTab.set(id);
+    if (id === 'content' || id === 'rubric' || id === 'calibration') {
+      this.activeTab.set(id);
+    } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
+      this.activeTab.set(id);
+    }
+    if (id === 'calibration') this.calibrationVisited.set(true);
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;

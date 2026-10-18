@@ -33,8 +33,10 @@
 
 @media (width >= 960px) {
   .toolbar-grid {
-    grid-template-columns: minmax(14rem, 2fr) minmax(13rem, 1.3fr) minmax(11rem, 1fr) auto;
-    gap: 1.25rem 1.75rem;
+    grid-template-columns:
+      minmax(12rem, 1.6fr) minmax(10rem, 1fr) minmax(11rem, 1fr) minmax(9rem, 0.9fr)
+      auto;
+    gap: 1rem 1.25rem;
   }
 
   .toolbar-search {
@@ -47,31 +49,15 @@
 }
 
 .field-container {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
   position: relative;
 }
 
-.field-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--tpi-text-secondary, #94a3b8);
-  letter-spacing: 0.01em;
-}
-
+/* Height, padding, border and font come from the kit's .tpi-control: 38px like every field. */
 .dropdown-trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  min-height: 2.375rem;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  color: var(--tpi-text, #f8fafc);
-  background: var(--tpi-bg, #0f172a);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 15%));
-  border-radius: 0.5rem;
+  text-align: start;
   cursor: pointer;
   transition:
     border-color 0.15s,
@@ -174,14 +160,13 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
-  min-height: 2.375rem;
 }
 
-/* Custom Date Row */
+/* Custom Date Row: label above each date, like every other field, all on the same baseline. */
 .custom-range-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 1rem;
   margin-top: 1rem;
   padding-top: 0.875rem;
@@ -189,38 +174,21 @@
 }
 
 .custom-range-title {
-  font-size: 0.75rem;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-primary, #38bdf8);
 }
 
 .date-field {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  width: 11rem;
 }
 
-.date-label {
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #94a3b8);
-}
-
-.native-date-input {
-  background: var(--tpi-bg, #0f172a);
-  border: 1px solid var(--tpi-border, rgb(255 255 255 / 15%));
-  border-radius: 0.375rem;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.8125rem;
-  color: var(--tpi-text, #f8fafc);
+/* The native date control draws its icon and popup with the browser scheme, not the app theme. */
+:host-context([data-theme='dark']) .native-date-input {
   color-scheme: dark;
 }
 
-.native-date-input:focus-visible {
-  outline: 2px solid var(--tpi-primary, #38bdf8);
-  outline-offset: 1px;
-}
-
 .range-error {
-  font-size: 0.75rem;
+  font-size: var(--fs-small);
   color: var(--tpi-danger, #ef4444);
 }

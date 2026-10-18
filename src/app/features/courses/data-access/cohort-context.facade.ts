@@ -6,7 +6,7 @@ import { I18nPort } from '../../../core/i18n';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CohortRole, MembershipRole } from './course-cohort.models';
+import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
 
@@ -42,6 +42,12 @@ export class CohortContextFacade {
   /** Error message if the last code regeneration request failed. */
   readonly regenerateCodeError = signal<string>('');
 
+  /** Whether a custom invitation code is being saved. */
+  readonly isSavingCode = signal<boolean>(false);
+
+  /** Error message if the last custom invitation code request failed. */
+  readonly saveCodeError = signal<string>('');
+
   /** Whether a cohort is currently loaded in context. */
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
@@ -51,45 +57,17 @@ export class CohortContextFacade {
   /**
    * Whether the authenticated user is an enrolled student in this cohort.
    */
-  readonly isStudent = computed<boolean>(() => {
-    const memRole = this.membership()?.role;
-    if (memRole === MembershipRole.Student) {
-      return true;
-    }
-    if (
-      memRole === MembershipRole.Manager ||
-      memRole === MembershipRole.Professor ||
-      memRole === MembershipRole.ReadOnlyProfessor
-    ) {
-      return false;
-    }
-    const legacyRole = this.cohort()?.professorRole;
-    if (legacyRole) {
-      return false;
-    }
-    const authRole = this.authService.currentUser()?.role?.toUpperCase();
-    return authRole === 'STUDENT';
-  });
+  readonly isStudent = computed<boolean>(() =>
+    isCohortStudent(this.membership(), this.cohort(), this.authService.currentUser()?.role),
+  );
 
   /**
    * Whether the role of the authenticated professor allows changes.
    * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
    */
-  readonly hasWriteRole = computed<boolean>(() => {
-    if (this.isStudent()) {
-      return false;
-    }
-    const mem = this.membership();
-    if (mem) {
-      return mem.canWrite;
-    }
-    const cohortItem = this.cohort();
-    if (cohortItem?.professorRole) {
-      const role = cohortItem.professorRole;
-      return role === CohortRole.Manager || role === CohortRole.Professor;
-    }
-    return true;
-  });
+  readonly hasWriteRole = computed<boolean>(() =>
+    hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role),
+  );
 
   /** Whether the user can change the cohort: a write role on a cohort that is not archived. */
   readonly canWrite = computed<boolean>(() => this.hasWriteRole() && !this.isArchived());
@@ -211,6 +189,8 @@ export class CohortContextFacade {
     this.membership.set(null);
     this.error.set(null);
     this.isLoading.set(false);
+    this.isSavingCode.set(false);
+    this.saveCodeError.set('');
   }
 
   /**
@@ -219,7 +199,7 @@ export class CohortContextFacade {
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
-    if (!cohortId || !this.canWrite() || this.isRegeneratingCode()) {
+    if (!cohortId || !this.canWrite() || this.isRegeneratingCode() || this.isSavingCode()) {
       return;
     }
 
@@ -229,26 +209,9 @@ export class CohortContextFacade {
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(
-        tap(updated => {
-          // CourseCohortResponse carries no professorRole/courseBaseName: merge the
-          // new fields over the already loaded detail instead of replacing it
-          // outright, so the header does not lose those fields.
-          this.cohort.update(current => (current ? { ...current, ...updated } : current));
-          if (updated.invitationCode) {
-            try {
-              const facade = this.injector.get(CohortFacade, null, { optional: true });
-              facade?.updateInvitationCode(cohortId, updated.invitationCode);
-            } catch {
-              // Ignore in isolated test environments where CohortFacade is not provided
-            }
-          }
-        }),
+        tap(updated => this.applyInvitationCode(cohortId, updated)),
         catchError((err: unknown) => {
-          let message = this.i18n.t('courses.layout.regenerateError');
-          if (err instanceof ApiError) {
-            message = err.problem.detail ?? message;
-          }
-          this.regenerateCodeError.set(message);
+          this.regenerateCodeError.set(this.errorMessage(err, 'courses.layout.regenerateError'));
           return of(null);
         }),
         finalize(() => {
@@ -257,4 +220,133 @@ export class CohortContextFacade {
       )
       .subscribe();
   }
+
+  /**
+   * Replaces the invitation code of the active cohort with one typed by the
+   * professor or manager. The backend trims and upper-cases it; the previous
+   * code stops working. `onSaved` runs only when the backend accepts it.
+   */
+  setInvitationCode(code: string, onSaved?: () => void): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId || !this.canWrite() || this.isSavingCode() || this.isRegeneratingCode()) {
+      return;
+    }
+
+    this.isSavingCode.set(true);
+    this.saveCodeError.set('');
+
+    this.coursesService
+      .setInvitationCode(cohortId, code)
+      .pipe(
+        tap(updated => {
+          this.applyInvitationCode(cohortId, updated);
+          // The callback belongs to the cohort the request was sent for.
+          if (this.cohort()?.id === cohortId) {
+            onSaved?.();
+          }
+        }),
+        catchError((err: unknown) => {
+          if (this.cohort()?.id === cohortId) {
+            this.saveCodeError.set(this.errorMessage(err, 'courses.layout.setCodeError'));
+          }
+          return of(null);
+        }),
+        finalize(() => {
+          this.isSavingCode.set(false);
+        }),
+      )
+      .subscribe();
+  }
+
+  /** Clears the error left by a previous custom code attempt. */
+  clearSaveCodeError(): void {
+    this.saveCodeError.set('');
+  }
+
+  private applyInvitationCode(cohortId: string, updated: CourseCohortResponse): void {
+    // CourseCohortResponse carries no professorRole/courseBaseName: merge the
+    // new fields over the already loaded detail instead of replacing it
+    // outright, so the header does not lose those fields. Skip it if the user
+    // moved to another cohort while the request was in flight.
+    this.cohort.update(current =>
+      current?.id === cohortId ? { ...current, ...updated } : current,
+    );
+    if (updated.invitationCode) {
+      try {
+        const facade = this.injector.get(CohortFacade, null, { optional: true });
+        facade?.updateInvitationCode(cohortId, updated.invitationCode);
+      } catch {
+        // Ignore in isolated test environments where CohortFacade is not provided
+      }
+    }
+  }
+
+  private errorMessage(err: unknown, fallbackKey: string): string {
+    const fallback = this.i18n.t(fallbackKey);
+    return err instanceof ApiError ? (err.problem.detail ?? fallback) : fallback;
+  }
+}
+
+/** What the write rule reads from a cohort. */
+type CohortForAccess = Pick<CourseCohortDetail, 'status' | 'professorRole'>;
+
+/**
+ * @param membership the user's membership in the cohort, when known
+ * @param cohort the cohort, when known
+ * @param authRole the role of the signed-in user
+ * @returns whether the user takes part in the cohort as a student
+ */
+export function isCohortStudent(
+  membership: CohortMembershipResponse | null | undefined,
+  cohort: CohortForAccess | null | undefined,
+  authRole: string | null | undefined,
+): boolean {
+  const memRole = membership?.role;
+  if (memRole === MembershipRole.Student) {
+    return true;
+  }
+  if (
+    memRole === MembershipRole.Manager ||
+    memRole === MembershipRole.Professor ||
+    memRole === MembershipRole.ReadOnlyProfessor
+  ) {
+    return false;
+  }
+  if (cohort?.professorRole) {
+    return false;
+  }
+  return authRole?.toUpperCase() === 'STUDENT';
+}
+
+/**
+ * The write rule of a cohort, shared by every screen that edits it.
+ * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
+ *
+ * @returns whether the user's role allows changes, archived or not
+ */
+export function hasCohortWriteRole(
+  membership: CohortMembershipResponse | null | undefined,
+  cohort: CohortForAccess | null | undefined,
+  authRole: string | null | undefined,
+): boolean {
+  if (isCohortStudent(membership, cohort, authRole)) {
+    return false;
+  }
+  if (membership) {
+    return membership.canWrite;
+  }
+  if (cohort?.professorRole) {
+    const role = cohort.professorRole;
+    return role === CohortRole.Manager || role === CohortRole.Professor;
+  }
+  return true;
+}
+
+/** @returns whether the user can change the cohort: a write role on a cohort that is not archived */
+export function canWriteCohort(
+  membership: CohortMembershipResponse | null | undefined,
+  cohort: CohortForAccess | null | undefined,
+  authRole: string | null | undefined,
+): boolean {
+  return hasCohortWriteRole(membership, cohort, authRole) && cohort?.status !== 'ARCHIVED';
 }

@@ -64,25 +64,23 @@
           }
         </generic-callout>
       }
-      <app-admin-audit-table [entries]="entries()" />
-      <!-- Summary left, page numbers centred: one row under the table, as on the users list.
-           The kit's own summary is blanked so it is not said twice. -->
-      <div class="pager-row">
-        <p class="pager-summary" aria-live="polite">{{ rangeLabel() }}</p>
-        @if (entries().length > 0) {
-          <generic-pagination
-            class="pager"
-            noun="registros"
-            summaryText=" "
-            navLabel="Paginación de la auditoría"
-            [page]="pageIndex()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="pagerTotal()"
-            (pageChange)="goToPage($event)"
-          />
-        }
-      </div>
+      <app-admin-audit-table
+        [entries]="entries()"
+        [names]="personNames()"
+        [resolving]="userLookup.pending()"
+      />
+      @if (entries().length > 0) {
+        <generic-pagination
+          noun="registros"
+          [summaryText]="rangeLabel()"
+          navLabel="Paginación de la auditoría"
+          [page]="pageIndex()"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="[]"
+          [total]="pagerTotal()"
+          (pageChange)="goToPage($event)"
+        />
+      }
     }
   }
 </section>

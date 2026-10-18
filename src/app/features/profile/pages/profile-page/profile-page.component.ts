@@ -26,8 +26,8 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericEmptyState,
   GenericDrawer,
+  GenericEmptyState,
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
@@ -45,7 +45,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigation/navigation';
-import { MeResponse, TermsOfService } from '../../../../core/models/auth.model';
+import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -79,6 +79,11 @@ import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/seco
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
+import { TermsService } from '../../../auth/data-access/terms.service';
+import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
+import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
+import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
+import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -116,8 +121,8 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericEmptyState,
     GenericDrawer,
+    GenericEmptyState,
     GenericModal,
     GenericSegmented,
     GenericSpinner,
@@ -136,7 +141,11 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
+    TermsAcceptanceComponent,
+    TermsHistoryComponent,
+    MyTermsHistoryComponent,
     BannerCropDialogComponent,
+    ChangePasswordFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -192,9 +201,38 @@ export class ProfilePageComponent {
   /** Image picked for the banner, waiting for the user to choose which part to show. */
   protected readonly bannerDraft = signal<File | null>(null);
 
-  protected readonly termsOpen = signal(false);
-  /** Terms text: `undefined` until loaded, `null` if the request failed. */
-  protected readonly terms = signal<TermsOfService | null | undefined>(undefined);
+  private readonly termsService = inject(TermsService);
+  /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
+  protected readonly currentTermsResource = this.termsService.currentTermsResource();
+  protected readonly upcomingTerms = computed(() => this.currentTermsResource.value()?.upcoming);
+
+  /** Whether the upcoming version's full text is expanded; fetched lazily only then. */
+  protected readonly readingUpcoming = signal(false);
+  protected readonly upcomingDocResource = this.termsService.versionResource(() =>
+    this.readingUpcoming() ? (this.upcomingTerms()?.versionCode ?? null) : null,
+  );
+  /** True once the caller already accepted the upcoming version ahead of its effective date. */
+  protected readonly upcomingAlreadyAccepted = computed(() => {
+    const upcoming = this.upcomingTerms();
+    return !!upcoming && this.me()?.preAcceptedTermsVersion === upcoming.versionCode;
+  });
+  protected readonly upcomingAccepting = signal(false);
+  protected readonly upcomingDismissing = signal(false);
+  /**
+   * True once the caller marked the upcoming version's notice as seen. Read from `/me` rather
+   * than kept as local state, so it survives a reload or coming back to the profile.
+   */
+  protected readonly upcomingDismissed = computed(() => {
+    const upcoming = this.upcomingTerms();
+    return !!upcoming && this.me()?.termsLastSeenVersion === upcoming.versionCode;
+  });
+  protected readonly upcomingWithdrawing = signal(false);
+  protected readonly upcomingActionError = signal<string | null>(null);
+
+  protected readonly revokeConfirmOpen = signal(false);
+  protected readonly revoking = signal(false);
+  protected readonly revokeError = signal<string | null>(null);
+  protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
@@ -249,7 +287,10 @@ export class ProfilePageComponent {
   });
 
   constructor() {
-    const requestedTab = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const requestedTab = query.get('tab');
+    // Coming back from /profile/sessions: land on the card the user left from, not the top.
+    let returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
     if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
@@ -271,6 +312,18 @@ export class ProfilePageComponent {
       .subscribe(me => {
         this.me.set(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
+        if (me && returnToSessions) {
+          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
+          returnToSessions = false;
+          afterNextRender(
+            () =>
+              document
+                .getElementById('profile-sessions-title')
+                ?.closest('generic-card')
+                ?.scrollIntoView({ block: 'center' }),
+            { injector: this.injector },
+          );
+        }
       });
 
     if (this.permissions.can('manageWhitelist')) {
@@ -574,15 +627,104 @@ export class ProfilePageComponent {
     void this.router.navigateByUrl(url);
   }
 
-  /** Opens the terms in a modal, loading their text the first time. */
-  protected openTerms(): void {
-    this.termsOpen.set(true);
-    if (this.terms()) return;
-    this.terms.set(undefined);
-    this.authService
-      .terms()
+  /** Toggles reading the upcoming version's full text for the caller's own role. */
+  protected toggleReadUpcoming(): void {
+    this.readingUpcoming.update(open => !open);
+  }
+
+  /** Accepts the upcoming SCHEDULED version ahead of its effective date, so it never blocks. */
+  protected acceptUpcoming(): void {
+    const upcoming = this.upcomingTerms();
+    if (!upcoming || this.upcomingAccepting()) return;
+    this.upcomingAccepting.set(true);
+    this.upcomingActionError.set(null);
+    this.termsService.acceptTerms(upcoming.versionCode).subscribe({
+      next: () => {
+        this.upcomingAccepting.set(false);
+        this.refreshMe();
+      },
+      error: () => {
+        this.upcomingAccepting.set(false);
+        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingAcceptFailed'));
+      },
+    });
+  }
+
+  /** Marks the upcoming version's notice as seen (DEC-T15, scenario 4a/5a) without accepting it. */
+  protected dismissUpcoming(): void {
+    const upcoming = this.upcomingTerms();
+    if (!upcoming || this.upcomingDismissing()) return;
+    this.upcomingDismissing.set(true);
+    this.upcomingActionError.set(null);
+    this.termsService.dismissTermsNotice(upcoming.versionCode).subscribe({
+      next: () => {
+        this.upcomingDismissing.set(false);
+        // Same value the backend just stored, without waiting for another GET /me.
+        this.me.update(me => (me ? { ...me, termsLastSeenVersion: upcoming.versionCode } : me));
+        this.readingUpcoming.set(false);
+      },
+      error: () => {
+        this.upcomingDismissing.set(false);
+        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingDismissFailed'));
+      },
+    });
+  }
+
+  /** Withdraws an early acceptance of the upcoming version (DEC-T01), without ending the session. */
+  protected withdrawUpcomingAcceptance(): void {
+    if (this.upcomingWithdrawing()) return;
+    this.upcomingWithdrawing.set(true);
+    this.upcomingActionError.set(null);
+    this.termsService.withdrawPreAcceptance().subscribe({
+      next: () => {
+        this.upcomingWithdrawing.set(false);
+        this.refreshMe();
+      },
+      error: () => {
+        this.upcomingWithdrawing.set(false);
+        this.upcomingActionError.set(this.i18n.t('profile.terms.upcomingWithdrawFailed'));
+      },
+    });
+  }
+
+  /** Reloads `/me` after accepting ahead of time, so `termsVersion` reflects it right away. */
+  private refreshMe(): void {
+    this.profileService
+      .me()
       .pipe(catchError(() => of(null)))
-      .subscribe(terms => this.terms.set(terms));
+      .subscribe(me => {
+        if (me) this.me.set(me);
+      });
+  }
+
+  protected requestRevoke(): void {
+    this.revokeError.set(null);
+    this.revokeConfirmOpen.set(true);
+  }
+
+  protected cancelRevoke(): void {
+    this.revokeConfirmOpen.set(false);
+  }
+
+  /**
+   * Voluntary withdrawal (DEC-T10): clears the acceptance server-side, which ends the
+   * session immediately — same cycle as a forced rejection (2a) on the next login.
+   */
+  protected confirmRevoke(): void {
+    if (this.revoking()) return;
+    this.revoking.set(true);
+    this.termsService.revokeTerms().subscribe({
+      next: () => {
+        this.revoking.set(false);
+        this.revokeConfirmOpen.set(false);
+        this.authService.clearLocalSession();
+        void this.router.navigateByUrl('/login');
+      },
+      error: () => {
+        this.revoking.set(false);
+        this.revokeError.set(this.i18n.t('profile.terms.revokeFailed'));
+      },
+    });
   }
 
   /** Translated message for a failed request: the key of its problem slug, or the fallback. */

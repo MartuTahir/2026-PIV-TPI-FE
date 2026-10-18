@@ -7,7 +7,7 @@
   <dl class="publication-meta">
     <div>
       <dt>{{ 'challengeMarketplace.author' | t }}</dt>
-      <dd class="author">{{ preview().authorId }}</dd>
+      <dd class="author" aria-live="polite">{{ authorName() }}</dd>
     </div>
     <div>
       <dt>{{ 'challengeMarketplace.sharedAt' | t }}</dt>
@@ -66,9 +66,12 @@
     </generic-disclosure>
 
     <section class="questions" aria-labelledby="preview-questions-heading">
-      <generic-title id="preview-questions-heading" [level]="2">
-        {{ 'challengeMarketplace.preview.questionsTitle' | t }}
-      </generic-title>
+      <div class="title-row">
+        <generic-title id="preview-questions-heading" [level]="2">
+          {{ 'challengeMarketplace.preview.questionsTitle' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.marketplacePreviewQuestions" />
+      </div>
 
       @if (questions().length === 0) {
         <generic-empty-state

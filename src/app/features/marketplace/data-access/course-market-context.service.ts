@@ -19,6 +19,7 @@ import { isCohortClosed } from './catalog-manage-eligibility';
 /** What the market hub knows about a course, from its cohort. */
 interface CourseContext {
   readonly name: string;
+  readonly endDate: string;
   readonly closed: boolean;
   readonly readOnlyProfessor: boolean;
 }
@@ -47,6 +48,11 @@ export class CourseMarketContextService {
   private readonly retries = signal(0);
 
   private readonly contexts = new Map<string, WritableSignal<CourseContext | null>>();
+
+  /** Calendar end date from the same cached cohort lookup. */
+  courseEndDate(courseId: () => string | undefined): Signal<string | null> {
+    return this.fromContext(courseId, context => context?.endDate ?? null);
+  }
 
   /**
    * Display name of the course of `courseId()` (its configured name, or the
@@ -142,6 +148,7 @@ export class CourseMarketContextService {
         this.setFailed(courseId, false);
         context.set({
           name: cohortDisplayName(cohort),
+          endDate: cohort.endDate,
           closed: isCohortClosed(cohort),
           readOnlyProfessor: cohort.professorRole === CohortRole.ReadOnlyProfessor,
         });

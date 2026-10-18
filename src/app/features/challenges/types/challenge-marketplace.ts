@@ -11,7 +11,7 @@ export interface MarketplaceChallenge {
   difficulty: ChallengeDifficulty;
   /** Only `THEORETICAL` is shared in this delivery. */
   type: ChallengeType;
-  /** Authoring professor UUID; the author name is not resolved in this delivery. */
+  /** Authoring professor UUID; the page resolves it to a name through users-service (G09-HU41). */
   authorId: string;
   /** Version number frozen when the challenge was published; a copy starts from it. */
   sourceVersion: number;

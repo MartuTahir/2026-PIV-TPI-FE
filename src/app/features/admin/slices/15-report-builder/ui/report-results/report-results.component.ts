@@ -25,6 +25,9 @@ import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
 
+/** Said of a course whose name nobody could read, instead of showing a piece of its id. */
+const UNNAMED_COURSE = 'Curso sin nombre';
+
 /**
  * Presentational result of a report run (15-T8): one page of rows, the data
  * freshness and the metrics whose source contract is not available yet.
@@ -44,6 +47,9 @@ export class ReportResultsComponent {
   /** True while another page is loading. */
   readonly loading = input(false);
 
+  /** Resolved course names by id, when the caller has them. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
+
   /** Emitted with the zero-based page the user asks for. */
   readonly pageRequested = output<number>();
 
@@ -62,10 +68,11 @@ export class ReportResultsComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     const { groupBy, metrics, rows } = this.response();
+    const courseNames = this.courseNames();
     return rows.map(row => {
       const cells: GenericTableRow = {};
       for (const dimension of groupBy) {
-        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension]);
+        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension], courseNames);
       }
       for (const metric of metrics) {
         cells[metric] = row.values[metric] ?? MISSING_VALUE;
@@ -112,14 +119,26 @@ export class ReportResultsComponent {
 
 /**
  * Text of a dimension cell: a risk level shows the same words as the teacher
- * panel ("Riesgo alto"), any other dimension its raw value (week, challenge, course).
+ * panel ("Riesgo alto"), a course shows its resolved name (or short id until
+ * resolved), and any other dimension its raw value (week, challenge).
  */
-function dimensionCell(dimension: ReportDimension, value: string | undefined): string {
-  if (value === undefined) {
+function dimensionCell(
+  dimension: ReportDimension,
+  value: string | null | undefined,
+  courseNames: ReadonlyMap<string, string>,
+): string {
+  if (value == null || value.trim() === '') {
     return MISSING_VALUE;
   }
-  if (dimension === 'RISK_LEVEL' && value in RISK_LEVEL_LABELS) {
-    return RISK_LEVEL_LABELS[value as RiskLevel];
+  const trimmed = value.trim();
+  if (dimension === 'RISK_LEVEL' && trimmed in RISK_LEVEL_LABELS) {
+    return RISK_LEVEL_LABELS[trimmed as RiskLevel];
   }
-  return value;
+  if (dimension === 'COURSE') {
+    if (trimmed.toUpperCase() === 'ALL') {
+      return 'Todos los cursos';
+    }
+    return courseNames.get(trimmed) ?? UNNAMED_COURSE;
+  }
+  return trimmed;
 }

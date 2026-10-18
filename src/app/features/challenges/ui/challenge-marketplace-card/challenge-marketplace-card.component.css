@@ -11,7 +11,7 @@ generic-card {
 
 .card {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
   color: var(--tpi-text);
 }
@@ -33,12 +33,12 @@ generic-card {
 .badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .meta {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
 }
 
@@ -48,11 +48,10 @@ generic-card {
 }
 
 .meta dd {
-  margin: 0.125rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
 .author {
-  font-family: var(--font-mono);
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }
@@ -61,9 +60,9 @@ generic-card {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 2rem;
   border-top: 1px solid var(--tpi-border);
-  padding-top: 0.75rem;
+  padding-top: var(--space-3);
   margin-top: auto;
 }

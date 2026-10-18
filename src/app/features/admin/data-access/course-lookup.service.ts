@@ -1,12 +1,14 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, Signal, inject, signal } from '@angular/core';
+import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, catchError, map, mergeMap, of } from 'rxjs';
+import { Subject, catchError, map, mergeMap, of, timeout } from 'rxjs';
 
+import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
+import { AdminCourseCatalogService } from './admin-course-catalog.service';
 
 /** Lookups in flight at once: a screen with a dozen courses never sends a burst. */
 export const COURSE_LOOKUP_CONCURRENCY = 4;
@@ -37,8 +39,8 @@ function nameOf(cohort: CohortNameResponse): string {
 }
 
 /**
- * Whether T02 (Cursos) gave a final answer for the course: it is not readable by this caller (403)
- * or there is no such cohort (404). Anything else (5xx, network) may pass, so it is asked again.
+ * Whether T02 (Cursos) gave a final answer for the course: client error 400, 403, or 404.
+ * Anything else (401 token refresh, 408/429 transient, 5xx, network) may pass, so it is asked again.
  */
 function isFinalAnswer(error: unknown): boolean {
   const status =
@@ -47,24 +49,26 @@ function isFinalAnswer(error: unknown): boolean {
       : error instanceof HttpErrorResponse
         ? error.status
         : undefined;
-  return status === 403 || status === 404;
+  return status === 400 || status === 403 || status === 404;
 }
 
 /**
- * Short form of a course id, for the course whose name cannot be read: the start of the id
- * followed by an ellipsis, so it still tells two courses apart.
+ * Short form of a course id. A screen never shows it as the name of a course: it is a piece of an
+ * identifier, so it tells a person nothing. It is only kept for a tooltip, or to tell two courses
+ * apart that have no name.
  */
 export function shortCourseId(id: string): string {
   return id.length > COURSE_ID_VISIBLE ? `${id.slice(0, COURSE_ID_VISIBLE)}…` : id;
 }
 
 /**
- * Resolves course ids into course names one id at a time (T02 `GET /course/course-cohorts/{id}`),
- * so a screen that holds only ids can show the name of each course.
+ * Resolves course ids into course names, so a screen that holds only ids can show the name of each
+ * course. A name comes from the course catalog (the cohorts T02 lists to the user, which is the only
+ * source for an ADMIN) or, failing that, from T02 `GET /course/course-cohorts/{id}` one id at a time.
  *
- * Every lookup is optional: it carries `SKIP_ERROR_TOAST`, and an id that cannot be read (404, a
- * 403 for a role T02 does not serve, 5xx, network) only falls back to a short form of the id while
- * the others keep their names. An id is asked for once when it is resolved or T02 gave a final answer
+ * Every by-id lookup is optional: it carries `SKIP_ERROR_TOAST`, and an id that cannot be read (404,
+ * a 403 for a role T02 does not serve, 5xx, network) is shown as an unnamed course while the others
+ * keep their names. An id is asked for once when it is resolved or T02 gave a final answer
  * (403, 404); after a transient failure (5xx, network) the next `request` asks for it again.
  *
  * It is not provided in root on purpose: a page lists it in its own `providers`, so the cache lives
@@ -73,14 +77,18 @@ export function shortCourseId(id: string): string {
 @Injectable()
 export class CourseLookupService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly catalog = inject(AdminCourseCatalogService);
+  private readonly i18n = inject(I18nPort);
 
   /** Ids already asked for, whatever came of them. */
   private readonly asked = new Set<string>();
   private readonly queue = new Subject<string>();
   private readonly resolvedNames = signal<ReadonlyMap<string, string>>(new Map());
 
-  /** Names resolved so far, keyed by the id that was asked for. It only grows. */
-  readonly names: Signal<ReadonlyMap<string, string>> = this.resolvedNames.asReadonly();
+  /** Names known so far, keyed by course id: the catalog's and the ones read by id. */
+  readonly names: Signal<ReadonlyMap<string, string>> = computed(
+    () => new Map([...this.catalog.names(), ...this.resolvedNames()]),
+  );
 
   constructor() {
     this.queue
@@ -92,6 +100,7 @@ export class CourseLookupService {
                 context: new HttpContext().set(SKIP_ERROR_TOAST, true),
               })
               .pipe(
+                timeout(5000),
                 map(cohort => ({ id, name: nameOf(cohort), retry: false })),
                 catchError((error: unknown) => of({ id, name: '', retry: !isFinalAnswer(error) })),
               ),
@@ -114,8 +123,11 @@ export class CourseLookupService {
    * is safe to call with the same list again (e.g. from an effect).
    */
   request(ids: Iterable<string>): void {
-    for (const id of ids) {
-      if (id.trim() !== '' && !this.asked.has(id)) {
+    this.catalog.ensureLoaded();
+    const known = this.catalog.names();
+    for (const rawId of ids) {
+      const id = rawId.trim();
+      if (id !== '' && id.toUpperCase() !== 'ALL' && !this.asked.has(id) && !known.has(id)) {
         this.asked.add(id);
         this.queue.next(id);
       }
@@ -123,10 +135,15 @@ export class CourseLookupService {
   }
 
   /**
-   * What a screen shows for a course: its name once read, or the short form of its id until then
-   * (and for good when the name cannot be read). Reads a signal, so a computed re-runs on arrival.
+   * What a screen shows for a course: its name, or "unnamed course" while it is on its way and for
+   * good when it cannot be read. Never a piece of the id. Reads a signal, so a computed re-runs on
+   * arrival.
    */
   label(id: string): string {
-    return this.resolvedNames().get(id) ?? shortCourseId(id);
+    const trimmed = id.trim();
+    if (trimmed === '') {
+      return '';
+    }
+    return this.names().get(trimmed) ?? this.i18n.t('admin.courseCatalog.unnamed');
   }
 }

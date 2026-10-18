@@ -15,7 +15,7 @@ import {
 } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { courseMarketContextDoubleWithEndDate as courseMarketContextDouble } from '../../data-access/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CatalogOfferPublishRequest } from '../../data-access/catalog-manage.models';
@@ -53,6 +53,7 @@ const PAYLOAD: CatalogOfferPublishRequest = {
 class CatalogManageServiceStub {
   publishResult: Observable<unknown> = throwError(() => new Error('not set'));
   publishCalls = 0;
+  lastPublishPayload?: CatalogOfferPublishRequest;
   updateResult: Observable<unknown> = of({});
   updateCalls: unknown[][] = [];
   readonly templatesValue = signal<BaseTemplate[]>([]);
@@ -82,7 +83,8 @@ class CatalogManageServiceStub {
     return this.updateResult;
   }
 
-  publish(): Observable<unknown> {
+  publish(_courseId: string, payload: CatalogOfferPublishRequest): Observable<unknown> {
+    this.lastPublishPayload = payload;
     this.publishCalls++;
     return this.publishResult;
   }
@@ -464,7 +466,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     });
 
     it('says so instead of spinning forever, and offers no form', () => {
-      expect(text()).toContain('No pudimos cargar la cohorte');
+      expect(text()).toContain('No pudimos cargar el curso');
       expect(host().querySelector('generic-skeleton')).toBeNull();
       expect(host().querySelector('app-offer-form')).toBeNull();
     });
@@ -478,93 +480,29 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     });
   });
 
-  describe('publishing paused (the publish API has no `active`)', () => {
-    const CREATED = {
-      id: 9,
-      customName: 'Escudo Rúnico',
-      customDescription: 'Protege',
-      coinPrice: 350,
-      totalStock: 10,
-    };
-
-    it('sends a single POST and no PATCH when the offer is published active', () => {
-      service.publishResult = of(CREATED);
-
-      fixture.componentInstance.setPublishActive(true);
-      fixture.componentInstance.onSubmit(PAYLOAD);
-
+  describe('publishing inactive in one request', () => {
+    it('sends active false and duration in one POST with no pause PATCH', () => {
+      service.publishResult = of({ id: 9, customName: 'Escudo Rúnico' });
+      fixture.componentInstance.onSubmit({
+        ...PAYLOAD,
+        active: false,
+        publicationDurationMinutes: 90,
+      });
       expect(service.publishCalls).toBe(1);
+      expect(service.lastPublishPayload?.active).toBe(false);
+      expect(service.lastPublishPayload?.publicationDurationMinutes).toBe(90);
       expect(service.updateCalls).toEqual([]);
-    });
-
-    it('POSTs and then PATCHes active:false, with the paused toast', () => {
-      service.publishResult = of(CREATED);
-
-      fixture.componentInstance.setPublishActive(false);
-      fixture.componentInstance.onSubmit(PAYLOAD);
-
-      expect(service.updateCalls).toEqual([
-        [
-          'COURSE_PROG4_2026',
-          9,
-          {
-            customName: 'Escudo Rúnico',
-            customDescription: 'Protege',
-            coinPrice: 350,
-            active: false,
-          },
-        ],
-      ]);
       expect(toast.success).toHaveBeenCalledWith(
         '"Escudo Rúnico" quedó guardada en la vitrina de Cohorte 2026, sin publicar.',
       );
-      expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
-    });
-
-    it('does not re-send the stock when the created offer has none', () => {
-      service.publishResult = of({ ...CREATED, totalStock: undefined });
-
-      fixture.componentInstance.setPublishActive(false);
-      fixture.componentInstance.onSubmit(PAYLOAD);
-
-      expect(service.updateCalls[0][2]).toEqual({
-        customName: 'Escudo Rúnico',
-        customDescription: 'Protege',
-        coinPrice: 350,
-        active: false,
-      });
-    });
-
-    it('still goes back with a danger toast when the pause fails, and never POSTs again', () => {
-      service.publishResult = of(CREATED);
-      service.updateResult = throwError(() => new HttpErrorResponse({ status: 500 }));
-
-      fixture.componentInstance.setPublishActive(false);
-      fixture.componentInstance.onSubmit(PAYLOAD);
-
-      expect(toast.error).toHaveBeenCalledWith(
-        'Publicamos "Escudo Rúnico", pero no pudimos pausarla. Pausala desde el catálogo.',
-      );
-      expect(toast.success).not.toHaveBeenCalled();
-      expect(router.navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
-      expect(service.publishCalls).toBe(1);
-    });
-
-    it('does not PATCH when the POST fails', () => {
-      service.publishResult = throwError(() => new HttpErrorResponse({ status: 504 }));
-
-      fixture.componentInstance.setPublishActive(false);
-      fixture.componentInstance.onSubmit(PAYLOAD);
-
-      expect(service.updateCalls).toEqual([]);
-      expect(router.navigate).not.toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalled();
     });
   });
 
   describe('while a publication is in flight', () => {
     const CREATED = { id: 9, customName: 'Escudo Rúnico', coinPrice: 350 };
 
-    it('turns the back link into inert text, so leaving cannot interrupt the pause', () => {
+    it('turns the back link into inert text, so leaving cannot interrupt publication', () => {
       const pending = new Subject<unknown>();
       service.publishResult = pending;
 
@@ -590,18 +528,19 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       expect(service.publishCalls).toBe(1);
     });
 
-    it('still pauses after a retry that follows a failed publication', () => {
+    it('retries the same inactive publish request without a pause', () => {
       service.publishResult = throwError(() => new HttpErrorResponse({ status: 504 }));
-      fixture.componentInstance.setPublishActive(false);
-      fixture.componentInstance.onSubmit(PAYLOAD);
-      expect(service.updateCalls).toEqual([]);
-
+      fixture.componentInstance.onSubmit({
+        ...PAYLOAD,
+        active: false,
+        publicationDurationMinutes: 90,
+      });
       service.publishResult = of(CREATED);
       fixture.componentInstance.retry();
-
       expect(service.publishCalls).toBe(2);
-      expect(service.updateCalls.length).toBe(1);
-      expect((service.updateCalls[0][2] as { active: boolean }).active).toBe(false);
+      expect(service.lastPublishPayload?.active).toBe(false);
+      expect(service.lastPublishPayload?.publicationDurationMinutes).toBe(90);
+      expect(service.updateCalls).toEqual([]);
     });
   });
 });

@@ -120,6 +120,12 @@
   border-top: 1px solid var(--tpi-border);
 }
 
+/* The page selector gets a row of its own above the buttons: squeezed between them it stacks up. */
+.panel-foot generic-pagination {
+  flex-basis: 100%;
+  order: -1;
+}
+
 /* Back to the quiz, always in the bottom right corner. */
 .panel-foot .back-button {
   margin-left: auto;

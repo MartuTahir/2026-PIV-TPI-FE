@@ -44,7 +44,8 @@ import {
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { todayIsoDate } from '../../../../utils/date-range.util';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
@@ -141,6 +142,7 @@ interface FilterTabItem {
 @Component({
   selector: 'app-report-config-form',
   imports: [
+    CoursePickerComponent,
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
@@ -160,6 +162,9 @@ export class ReportConfigFormComponent {
 
   /** True for a non-ADMIN: the platform scope (no course) is ADMIN only. */
   readonly requiresCourse = input(false);
+
+  /** Names of the courses by id: the summary says the course by its name, never by its id. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** True while a report is running, to block a second submit. */
   readonly running = input(false);
@@ -194,9 +199,15 @@ export class ReportConfigFormComponent {
   ]);
   readonly groupBy = linkedSignal<ReportDimension[]>(() => [...(this.preset()?.groupBy ?? [])]);
   readonly riskLevels = linkedSignal<RiskLevel[]>(() => [...(this.preset()?.riskLevels ?? [])]);
-  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. */
-  readonly from = linkedSignal(() => this.preset()?.from ?? '');
-  readonly to = linkedSignal(() => this.preset()?.to ?? '');
+  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. Default to the last 7 days. */
+  readonly from = linkedSignal(() => {
+    const value = this.preset()?.from;
+    return value && value.trim() !== '' ? value : weekAgoIsoDate();
+  });
+  readonly to = linkedSignal(() => {
+    const value = this.preset()?.to;
+    return value && value.trim() !== '' ? value : todayIsoDate();
+  });
 
   /** Local today (`yyyy-MM-dd`): caps the pickers; refreshed when a date field takes focus. */
   readonly today = signal(todayIsoDate());
@@ -296,6 +307,14 @@ export class ReportConfigFormComponent {
     () => this.tabs().find(tab => tab.id === this.activeTab())?.label ?? '',
   );
 
+  /** The course of the definition as the summary says it: its name, or the whole platform. */
+  private courseSummary(): string {
+    const courseId = this.config().courseId;
+    return courseId === null
+      ? 'toda la plataforma'
+      : (this.courseNames().get(courseId) ?? 'un curso sin nombre');
+  }
+
   /** Every choice in one line, also read by screen readers (aria-live). */
   readonly summary = computed(() => {
     const metrics = this.selectedMetrics().length;
@@ -311,7 +330,7 @@ export class ReportConfigFormComponent {
             .map(level => RISK_LEVEL_LABELS[level].toLowerCase())
             .join(', ')
         : 'todos los niveles de riesgo',
-      this.config().courseId ?? 'toda la plataforma',
+      this.courseSummary(),
     ];
     return parts.join(' · ');
   });
@@ -327,7 +346,9 @@ export class ReportConfigFormComponent {
   }));
 
   /** Every rule of the report definition the current choices break. */
-  readonly configErrors = computed<ReportConfigError[]>(() => validateReportConfig(this.config()));
+  readonly configErrors = computed<ReportConfigError[]>(() =>
+    validateReportConfig(this.config(), this.today()),
+  );
 
   /** Every rule the current definition breaks, as messages for the user. */
   readonly errors = computed<string[]>(() => {
@@ -387,7 +408,7 @@ export class ReportConfigFormComponent {
     if (value === '') {
       return '';
     }
-    if (value > todayIsoDate()) {
+    if (value > this.today()) {
       return FUTURE_DATE_MESSAGE;
     }
     if (other === '') {
