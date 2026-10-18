@@ -1741,6 +1741,10 @@
       "width": "{{ percent }} % del ancho de la ventana"
     },
     "language": "Idioma",
+    "languages": {
+      "es": "ESPAÑOL",
+      "en": "INGLÉS"
+    },
     "items": {
       "dashboard": "Inicio",
       "courses": "Cursos",
@@ -2023,7 +2027,6 @@
       }
     },
     "identity": {
-      "verified": "Verificado",
       "unverified": "Mail sin verificar",
       "legajo": "Legajo",
       "memberSince": "Miembro desde"
@@ -2193,6 +2196,10 @@
       "emptyTitle": "No hay sesiones activas",
       "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
       "listLabel": "Sesiones activas",
+      "device": "Dispositivo",
+      "actions": "Acciones",
+      "othersTitle": "Otras sesiones",
+      "othersEmpty": "No tenés otras sesiones abiertas.",
       "current": "Sesión actual",
       "close": "Cerrar",
       "location": "Ubicación",
@@ -2271,6 +2278,7 @@
       }
     },
     "photo": {
+      "add": "Agregar foto",
       "change": "Cambiar foto",
       "uploading": "Subiendo…",
       "remove": "Quitar foto",
