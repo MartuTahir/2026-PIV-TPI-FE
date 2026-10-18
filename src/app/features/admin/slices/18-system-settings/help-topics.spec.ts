@@ -28,39 +28,57 @@ describe('SYSTEM_SETTINGS_HELP_TOPICS', () => {
   const topics = Object.values(SYSTEM_SETTINGS_HELP_TOPICS);
 
   it('has a help for exactly the concepts the person approved', () => {
-    expect(Object.keys(SYSTEM_SETTINGS_HELP_TOPICS).sort()).toEqual([
-      'formats',
-      'overview',
-      'region',
-      'reportPeriod',
-    ]);
+    // GIVEN / WHEN
+    const topicKeys = Object.keys(SYSTEM_SETTINGS_HELP_TOPICS).sort();
+
+    // THEN
+    expect(topicKeys).toEqual(['formats', 'overview', 'region', 'reportPeriod']);
   });
 
   for (const topic of topics) {
     it(`has the title and each step of "${topic.id}" written in Spanish and in English`, () => {
+      // GIVEN
       const keys = [topic.titleKey, ...topic.stepKeys];
-      expect(keys.filter(key => textOf(es, key) === '')).toEqual([]);
-      expect(keys.filter(key => textOf(en, key) === '')).toEqual([]);
+
+      // WHEN
+      const missingSpanish = keys.filter(key => textOf(es, key) === '');
+      const missingEnglish = keys.filter(key => textOf(en, key) === '');
+
+      // THEN
+      expect(missingSpanish).toEqual([]);
+      expect(missingEnglish).toEqual([]);
     });
 
     it(`keeps "${topic.id}" brief (one to three steps) and backs it with a source`, () => {
-      expect(topic.stepKeys.length).toBeGreaterThanOrEqual(1);
-      expect(topic.stepKeys.length).toBeLessThanOrEqual(3);
+      // GIVEN
       const sources =
         SYSTEM_SETTINGS_HELP_SOURCES[topic.id as keyof typeof SYSTEM_SETTINGS_HELP_SOURCES];
-      expect(sources.length).toBeGreaterThanOrEqual(1);
+
+      // WHEN / THEN
+      expect(topic.stepKeys.length).toBeGreaterThanOrEqual(1);
+      expect(topic.stepKeys.length).toBeLessThanOrEqual(3);
+      expect(sources).toBeDefined();
+      expect(sources?.length).toBeGreaterThanOrEqual(1);
     });
   }
 
   it('has sources for the topics that exist and for no other', () => {
-    expect(Object.keys(SYSTEM_SETTINGS_HELP_SOURCES).sort()).toEqual(
-      Object.keys(SYSTEM_SETTINGS_HELP_TOPICS).sort(),
-    );
+    // GIVEN
+    const sourceKeys = Object.keys(SYSTEM_SETTINGS_HELP_SOURCES).sort();
+    const topicKeys = Object.keys(SYSTEM_SETTINGS_HELP_TOPICS).sort();
+
+    // THEN
+    expect(sourceKeys).toEqual(topicKeys);
   });
 
   it('does not repeat the id or the keys of another topic', () => {
-    const keys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
-    expect(new Set(topics.map(topic => topic.id)).size).toBe(topics.length);
-    expect(new Set(keys).size).toBe(keys.length);
+    // GIVEN
+    const uniqueIds = new Set(topics.map(topic => topic.id));
+    const allKeys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
+    const uniqueKeys = new Set(allKeys);
+
+    // THEN
+    expect(uniqueIds.size).toBe(topics.length);
+    expect(uniqueKeys.size).toBe(allKeys.length);
   });
 });
