@@ -28,19 +28,19 @@ import { CalibrationRunsTabComponent } from './calibration-runs-tab.component';
 
 const COURSE = 'c1';
 
-const rubric = (id: string, state: RubricVersion['state']): RubricVersion => ({
+const rubric = (id: string, state: RubricVersion['state'], version = 1): RubricVersion => ({
   id,
   family_id: 'f1',
-  version: 1,
+  version,
   name: 'Rúbrica',
   state,
   revision: 1,
 });
-const goldenSet = (id: string, cases: number): GoldenSetVersion => ({
+const goldenSet = (id: string, cases: number, version = 1): GoldenSetVersion => ({
   id,
   family_id: 'g1',
   name: 'Banco',
-  version: 1,
+  version,
   state: 'PUBLISHED',
   cases: Array.from({ length: cases }, (_, i) => ({ id: `case-${i}`, order: i })),
 });
@@ -73,7 +73,12 @@ describe('CalibrationRunsTabComponent', () => {
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   function render(
-    options: { groups?: StabilityGroup[]; active?: ActiveCalibration | 'none' } = {},
+    options: {
+      groups?: StabilityGroup[];
+      active?: ActiveCalibration | 'none';
+      rubrics?: RubricVersion[];
+      goldenSets?: GoldenSetVersion[];
+    } = {},
   ): HTMLElement {
     groups = fakeResource<Page<StabilityGroup> | undefined>({ items: options.groups ?? [] });
     active = fakeResource<ActiveCalibration | undefined>(
@@ -112,14 +117,21 @@ describe('CalibrationRunsTabComponent', () => {
           provide: CourseRubricsService,
           useValue: {
             rubricsResource: (): FakeResource<Page<RubricVersion>> =>
-              fakeResource({ items: [rubric('r-draft', 'DRAFT'), rubric('r-pub', 'PUBLISHED')] }),
+              fakeResource({
+                items: options.rubrics ?? [
+                  rubric('r-draft', 'DRAFT'),
+                  rubric('r-pub', 'PUBLISHED'),
+                ],
+              }),
           },
         },
         {
           provide: CourseGoldenSetsService,
           useValue: {
             goldenSetsResource: (): FakeResource<Page<GoldenSetVersion>> =>
-              fakeResource({ items: [goldenSet('g-small', 2), goldenSet('g-ok', 3)] }),
+              fakeResource({
+                items: options.goldenSets ?? [goldenSet('g-small', 2), goldenSet('g-ok', 3)],
+              }),
           },
         },
         { provide: ToastService, useValue: toast },
@@ -214,6 +226,36 @@ describe('CalibrationRunsTabComponent', () => {
     TestBed.tick();
     vi.advanceTimersByTime(60_000);
     expect(groups.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('aFailedCheckKeepsFollowingTheRunningGroup', () => {
+    vi.useFakeTimers();
+    render({ groups: [group('g1', 'RUNNING')] });
+    TestBed.tick();
+    vi.advanceTimersByTime(nextPollDelay(0));
+    expect(groups.reload).toHaveBeenCalledTimes(1);
+
+    // Like httpResource when the check answers a 502: loading, then no value and an error.
+    groups.isLoading.set(true);
+    TestBed.tick();
+    groups.value.set(undefined);
+    groups.error.set(new HttpErrorResponse({ status: 502 }));
+    groups.isLoading.set(false);
+    TestBed.tick();
+    vi.advanceTimersByTime(POLL_SLOW_MS);
+
+    expect(component.anyRunning()).toBe(true);
+    expect(groups.reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('picksTheNewestPublishedVersionsWhateverOrderTheListComesIn', () => {
+    render({
+      rubrics: [rubric('r-v3', 'PUBLISHED', 3), rubric('r-v1', 'PUBLISHED', 1)],
+      goldenSets: [goldenSet('g-v2', 3, 2), goldenSet('g-v1', 3, 1)],
+    });
+
+    expect(component.rubricId()).toBe('r-v3');
+    expect(component.goldenSetId()).toBe('g-v2');
   });
 
   it('pollsFastForAMinuteThenSlower', () => {

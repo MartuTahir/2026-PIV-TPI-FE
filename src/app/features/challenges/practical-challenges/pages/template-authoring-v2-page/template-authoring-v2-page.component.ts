@@ -157,10 +157,11 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             <app-rubric-authoring-tab [challengeId]="challengeId()" />
           </section>
         }
-        @if (activeTab() === 'calibration') {
+        @if (calibrationVisited()) {
           <section
             class="tab-panel calibration-panel"
             role="tabpanel"
+            [hidden]="activeTab() !== 'calibration'"
             [id]="authoringTabs.panelId('calibration')"
             [attr.aria-labelledby]="authoringTabs.tabId('calibration')"
           >
@@ -457,6 +458,11 @@ export class TemplateAuthoringV2PageComponent {
   readonly service = inject(ChallengeAuthoringService);
   readonly filesResource = this.service.templateFiles;
   readonly activeTab = signal<AuthoringTab>('content');
+  /**
+   * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
+   * so a run being followed and the draft survive switching tabs.
+   */
+  readonly calibrationVisited = signal(false);
   readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
@@ -676,6 +682,7 @@ export class TemplateAuthoringV2PageComponent {
 
   selectTab(id: string): void {
     if (id === 'content' || id === 'rubric' || id === 'calibration') this.activeTab.set(id);
+    if (id === 'calibration') this.calibrationVisited.set(true);
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;

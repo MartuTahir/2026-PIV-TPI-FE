@@ -28,6 +28,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   GoldenSetCase,
+  isDimension,
   MAX_CASES,
   MIN_CASES,
   scoresComplete,
@@ -35,6 +36,7 @@ import {
 import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
+  IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
 
@@ -94,6 +96,8 @@ export class GoldenSetEditorPageComponent {
   readonly confirmOpen = signal(false);
   /** Why the last action failed, already readable; null when nothing failed. */
   readonly problem = signal<string | null>(null);
+  /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
+  private readonly publishKeys = new IdempotencyKeys();
 
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=golden-set`,
@@ -205,8 +209,9 @@ export class GoldenSetEditorPageComponent {
       return;
     }
     this.busy.set(true);
-    this.goldenSets
-      .publish(courseId, this.versionId())
+    const versionId = this.versionId();
+    this.publishKeys
+      .send(`${courseId}|${versionId}`, key => this.goldenSets.publish(courseId, versionId, key))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -258,7 +263,8 @@ export class GoldenSetEditorPageComponent {
   private describe(failure: unknown, action: 'remove' | 'publish' | 'next'): string {
     if (failure instanceof HttpErrorResponse) {
       const field = (failure.error as { field?: unknown } | null)?.field;
-      if (failure.status === 400 && typeof field === 'string') {
+      // Only a dimension key names a score; any other field gets the generic text.
+      if (failure.status === 400 && isDimension(field)) {
         return this.i18n.t('courses.calibration.goldenSetEditor.errors.score', {
           dimension: this.i18n.t(`courses.calibration.rubricEditor.dimensions.${field}`),
         });

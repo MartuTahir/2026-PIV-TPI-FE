@@ -193,6 +193,16 @@ describe('RubricEditorPageComponent', () => {
     expect(rubricResource.reload).toHaveBeenCalled();
   });
 
+  it('a 409 on publish says the version changed elsewhere and offers to reload', () => {
+    render(rubric('DRAFT', [20, 20, 20, 20, 20]));
+    rubrics.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    page.requestPublish();
+
+    expect(page.stale()).toBe(true);
+    expect(page.saveError()).toBe(false);
+  });
+
   it('asks to confirm the consequence when an active calibration would be suspended', () => {
     render(rubric('DRAFT', [20, 20, 20, 20, 20]), {
       course_id: 'c1',

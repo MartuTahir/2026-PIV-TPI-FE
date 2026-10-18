@@ -781,6 +781,26 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
   });
 
+  it('keeps the calibration panel mounted when the teacher switches tabs', () => {
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+    const before = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+    const hidden = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
+    expect(hidden.componentInstance).toBe(before.componentInstance);
+    expect((hidden.nativeElement as HTMLElement).closest('section')!.hidden).toBe(true);
+
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+    const after = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
+    expect(after.componentInstance).toBe(before.componentInstance);
+  });
+
   it('explains the tab when the challenge has no course at all', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);

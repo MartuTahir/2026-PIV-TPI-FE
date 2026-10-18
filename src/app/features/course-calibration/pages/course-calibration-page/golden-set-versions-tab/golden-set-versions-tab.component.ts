@@ -38,7 +38,10 @@ import {
   MIN_CASES,
   VersionState,
 } from '../../../data-access/calibration.models';
-import { CourseGoldenSetsService } from '../../../data-access/course-calibration-api';
+import {
+  CourseGoldenSetsService,
+  IdempotencyKeys,
+} from '../../../data-access/course-calibration-api';
 import { versionTone } from '../rubric-versions-tab/rubric-versions-tab.component';
 
 /** A draft the teacher asked to remove, waiting for confirmation. */
@@ -108,6 +111,8 @@ export class GoldenSetVersionsTabComponent {
   readonly error = signal<string | null>(null);
   readonly pendingDelete = signal<PendingDelete | null>(null);
   readonly deleteOpen = signal(false);
+  /** Creating or copying keeps its Idempotency-Key while a retry may repeat it. */
+  private readonly createKeys = new IdempotencyKeys();
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -165,14 +170,25 @@ export class GoldenSetVersionsTabComponent {
       this.error.set(this.i18n.t('courses.calibration.goldenSet.nameRequired'));
       return;
     }
-    this.create(this.api.create(this.courseId(), name));
+    const courseId = this.courseId();
+    this.create(
+      this.createKeys.send(`create|${courseId}|${name}`, key =>
+        this.api.create(courseId, name, key),
+      ),
+    );
   }
 
   copyBase(): void {
     if (!this.baseId()) {
       return;
     }
-    this.create(this.api.copyFromBase(this.courseId(), this.baseId()));
+    const courseId = this.courseId();
+    const baseId = this.baseId();
+    this.create(
+      this.createKeys.send(`copy|${courseId}|${baseId}`, key =>
+        this.api.copyFromBase(courseId, baseId, key),
+      ),
+    );
   }
 
   /** @param row the draft to remove, after the teacher confirms */

@@ -117,7 +117,7 @@ describe('GoldenSetEditorPageComponent', () => {
     page.requestPublish();
 
     expect(page.confirmOpen()).toBe(false);
-    expect(goldenSets.publish).toHaveBeenCalledWith('c1', 'gs1');
+    expect(goldenSets.publish).toHaveBeenCalledWith('c1', 'gs1', expect.any(String));
     expect(resource.reload).toHaveBeenCalled();
   });
 
@@ -152,6 +152,31 @@ describe('GoldenSetEditorPageComponent', () => {
     page.requestPublish();
 
     expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.score');
+  });
+
+  it('a 400 on a field that is not a dimension gets the generic text', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.publish.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { field: 'transcript' } })),
+    );
+
+    page.requestPublish();
+
+    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.generic');
+  });
+
+  it('a publish whose answer was lost is retried with the same key', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.publish.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+
+    page.requestPublish();
+    page.requestPublish();
+
+    const [first, retry] = goldenSets.publish.mock.calls.map(call => call[2] as string);
+    expect(first).toEqual(expect.any(String));
+    expect(retry).toBe(first);
   });
 
   it('removing a case asks for confirmation first', () => {

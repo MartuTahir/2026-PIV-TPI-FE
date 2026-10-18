@@ -1,4 +1,4 @@
-import { formatDate, formatNumber } from '@angular/common';
+import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -37,8 +37,11 @@ import {
   CalibrationErrorCode,
   calibrationErrorCode,
   CalibrationRun,
+  errorWithinPar14,
+  formatScore,
   isFinalRun,
   isNotFound,
+  maeWithinPar14,
   MAX_FINAL_MAE,
   MAX_INDIVIDUAL_ERROR,
   MIN_CASES,
@@ -160,13 +163,18 @@ export class CalibrationRunsTabComponent {
     this.activeMissing() ? null : (this.active.value()?.calibration_run_id ?? null),
   );
 
+  /** Oldest version first, whatever order the list came in, so `.at(-1)` is the newest. */
   readonly publishedRubrics = computed(() =>
-    (this.rubrics.value()?.items ?? []).filter(rubric => rubric.state === 'PUBLISHED'),
+    (this.rubrics.value()?.items ?? [])
+      .filter(rubric => rubric.state === 'PUBLISHED')
+      .sort((a, b) => a.version - b.version),
   );
   readonly publishedGoldenSets = computed(() =>
-    (this.goldenSets.value()?.items ?? []).filter(
-      set => set.state === 'PUBLISHED' && (set.cases?.length ?? 0) >= MIN_CASES,
-    ),
+    (this.goldenSets.value()?.items ?? [])
+      .filter(set => set.state === 'PUBLISHED' && (set.cases?.length ?? 0) >= MIN_CASES)
+      .sort(
+        (a, b) => a.version - b.version || (a.created_at ?? '').localeCompare(b.created_at ?? ''),
+      ),
   );
   readonly rubricReady = computed(() => this.publishedRubrics().length > 0);
   readonly goldenSetReady = computed(() => this.publishedGoldenSets().length > 0);
@@ -197,11 +205,18 @@ export class CalibrationRunsTabComponent {
   readonly starting = signal(false);
   readonly startError = signal<string | null>(null);
 
+  /**
+   * The last groups that loaded: a failed check keeps them on screen, so a running group is still
+   * followed and the next poll can recover instead of stopping for good.
+   */
+  private readonly knownGroups = linkedSignal<StabilityGroup[] | undefined, StabilityGroup[]>({
+    source: () => this.groups.value()?.items,
+    computation: (items, previous) => items ?? previous?.value ?? [],
+  });
+
   /** Newest group first. */
   readonly sortedGroups = computed<StabilityGroup[]>(() =>
-    [...(this.groups.value()?.items ?? [])].sort((a, b) =>
-      (b.created_at ?? '').localeCompare(a.created_at ?? ''),
-    ),
+    [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   );
   readonly anyRunning = computed(() =>
     this.sortedGroups().some(group => group.state === 'RUNNING'),
@@ -348,14 +363,12 @@ export class CalibrationRunsTabComponent {
 
   /** @param run a run @returns whether its final MAE meets PAR-14 */
   maeOk(run: CalibrationRun): boolean {
-    return run.mae_final !== undefined && run.mae_final <= MAX_FINAL_MAE;
+    return maeWithinPar14(run);
   }
 
   /** @param run a run @returns whether no case went past the individual threshold */
   errorOk(run: CalibrationRun): boolean {
-    return (
-      run.max_individual_error !== undefined && run.max_individual_error <= MAX_INDIVIDUAL_ERROR
-    );
+    return errorWithinPar14(run);
   }
 
   /** @param run a failed run @returns why it failed, from its stable code when known */
@@ -498,7 +511,7 @@ export class CalibrationRunsTabComponent {
 
   /** @param value a PAR-14 number @returns it with up to two decimals in the active language */
   score(value: number | undefined): string {
-    return value === undefined ? '—' : formatNumber(value, this.i18n.locale(), '1.0-2');
+    return formatScore(value, this.i18n.locale());
   }
 
   /** @param key a dimension key (or subcriterion id) @returns its translated name */

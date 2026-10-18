@@ -1,3 +1,4 @@
+import { formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
 /**
@@ -15,6 +16,11 @@ export const DIMENSIONS = [
   'EFFICIENCY',
 ] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
+
+/** @param value a value from the wire (e.g. a 400's `field`) @returns whether it names a dimension */
+export function isDimension(value: unknown): value is Dimension {
+  return typeof value === 'string' && (DIMENSIONS as readonly string[]).includes(value);
+}
 
 /** PAR-14: a run passes with a final MAE up to 5 and no individual error above 10. */
 export const MAX_FINAL_MAE = 5;
@@ -299,12 +305,26 @@ export const nextPollDelay = (elapsedMs: number): number =>
 export function meetsPar14(
   run: Pick<CalibrationRun, 'mae_final' | 'max_individual_error'>,
 ): boolean {
-  return (
-    run.mae_final !== undefined &&
-    run.max_individual_error !== undefined &&
-    run.mae_final <= MAX_FINAL_MAE &&
-    run.max_individual_error <= MAX_INDIVIDUAL_ERROR
-  );
+  return maeWithinPar14(run) && errorWithinPar14(run);
+}
+
+/** @param run a finished run @returns whether its final MAE is at most 5 */
+export function maeWithinPar14(run: Pick<CalibrationRun, 'mae_final'>): boolean {
+  return run.mae_final !== undefined && run.mae_final <= MAX_FINAL_MAE;
+}
+
+/** @param run a finished run @returns whether no case went past the individual error of 10 */
+export function errorWithinPar14(run: Pick<CalibrationRun, 'max_individual_error'>): boolean {
+  return run.max_individual_error !== undefined && run.max_individual_error <= MAX_INDIVIDUAL_ERROR;
+}
+
+/**
+ * @param value a PAR-14 number (MAE, error, spread)
+ * @param locale the active language
+ * @returns it with up to two decimals, or a dash when there is none yet
+ */
+export function formatScore(value: number | undefined, locale: string): string {
+  return value === undefined ? '—' : formatNumber(value, locale, '1.0-2');
 }
 
 /** @returns whether no more state changes are expected for the run */

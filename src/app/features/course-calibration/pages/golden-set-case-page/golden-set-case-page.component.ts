@@ -38,9 +38,10 @@ import {
   DIMENSIONS,
   GoldenSetCase,
   GoldenSetCaseInput,
+  isDimension,
   TranscriptRole,
 } from '../../data-access/calibration.models';
-import { CourseGoldenSetsService } from '../../data-access/course-calibration-api';
+import { CourseGoldenSetsService, IdempotencyKeys } from '../../data-access/course-calibration-api';
 
 /** The route's `caseId` that creates a case instead of editing one. */
 export const NEW_CASE = 'new';
@@ -126,6 +127,8 @@ export class GoldenSetCasePageComponent {
   readonly errors = signal<Readonly<Record<string, string>>>({});
   readonly saving = signal(false);
   readonly saveError = signal(false);
+  /** A new case keeps its Idempotency-Key while a retry of the same body may repeat it. */
+  private readonly addKeys = new IdempotencyKeys();
 
   readonly roleOptions = computed<GenericSelectOption[]>(() => [
     { value: 'STUDENT', label: this.i18n.t('courses.calibration.caseEditor.roles.STUDENT') },
@@ -234,7 +237,9 @@ export class GoldenSetCasePageComponent {
     this.saving.set(true);
     this.saveError.set(false);
     const request = this.isNew()
-      ? this.goldenSets.addCase(courseId, this.versionId(), body)
+      ? this.addKeys.send(`${courseId}|${this.versionId()}|${JSON.stringify(body)}`, key =>
+          this.goldenSets.addCase(courseId, this.versionId(), body, key),
+        )
       : this.goldenSets.updateCase(courseId, this.versionId(), this.caseId(), body);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -254,11 +259,8 @@ export class GoldenSetCasePageComponent {
           failure instanceof HttpErrorResponse
             ? (failure.error as { field?: unknown } | null)?.field
             : null;
-        if (
-          failure instanceof HttpErrorResponse &&
-          failure.status === 400 &&
-          typeof field === 'string'
-        ) {
+        // Only a dimension key points to a score input; any other field is a generic failure.
+        if (failure instanceof HttpErrorResponse && failure.status === 400 && isDimension(field)) {
           this.errors.set({
             [`score.${field}`]: this.i18n.t('courses.calibration.caseEditor.errors.score'),
           });

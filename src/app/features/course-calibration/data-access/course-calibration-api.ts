@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { computed, inject, Injectable, Signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
@@ -86,6 +86,19 @@ export class IdempotencyKeys {
     if (!failure || !mayRetry(failure)) {
       this.current = null;
     }
+  }
+
+  /**
+   * Sends a request with the key of its intent and settles the intent with its outcome.
+   *
+   * @param intent what the request does (its ids, or its body)
+   * @param request builds the request with the key to send
+   * @returns the request, settling the key when it answers
+   */
+  send<T>(intent: string, request: (key: string) => Observable<T>): Observable<T> {
+    return request(this.for(intent)).pipe(
+      tap({ next: () => this.settle(), error: (failure: unknown) => this.settle(failure) }),
+    );
   }
 }
 
@@ -227,19 +240,24 @@ export class CourseGoldenSetsService {
     );
   }
 
-  create(courseId: string, name: string): Observable<GoldenSetVersion> {
+  /** A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). */
+  create(courseId: string, name: string, idempotencyKey?: string): Observable<GoldenSetVersion> {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets`,
       { name },
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 
-  copyFromBase(courseId: string, baseVersionId: string): Observable<GoldenSetVersion> {
+  copyFromBase(
+    courseId: string,
+    baseVersionId: string,
+    idempotencyKey?: string,
+  ): Observable<GoldenSetVersion> {
     return this.http.post<GoldenSetVersion>(
       `${coursePath(courseId)}/golden-sets/copy-from-base/${encodeURIComponent(baseVersionId)}`,
       null,
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 
@@ -247,11 +265,12 @@ export class CourseGoldenSetsService {
     courseId: string,
     versionId: string,
     input: GoldenSetCaseInput,
+    idempotencyKey?: string,
   ): Observable<GoldenSetCaseSummary> {
     return this.http.post<GoldenSetCaseSummary>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases`,
       input,
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 
@@ -276,11 +295,11 @@ export class CourseGoldenSetsService {
     );
   }
 
-  publish(courseId: string, versionId: string): Observable<void> {
+  publish(courseId: string, versionId: string, idempotencyKey?: string): Observable<void> {
     return this.http.post<void>(
       `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/publish`,
       null,
-      idempotent(),
+      idempotent(idempotencyKey),
     );
   }
 

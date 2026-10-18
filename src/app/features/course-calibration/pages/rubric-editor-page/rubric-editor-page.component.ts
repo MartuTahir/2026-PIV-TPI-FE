@@ -280,10 +280,12 @@ export class RubricEditorPageComponent {
             this.rubric.reload();
           }
         },
-        error: () => {
+        // A 409 means the version changed elsewhere (published or saved on another device):
+        // offer the reload, like a stale save, instead of the generic failure.
+        error: (failure: unknown) => {
           this.publishing.set(false);
           this.confirmOpen.set(false);
-          this.saveError.set(true);
+          this.handleSaveError(failure);
         },
       });
   }

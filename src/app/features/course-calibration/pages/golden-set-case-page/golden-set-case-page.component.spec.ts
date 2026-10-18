@@ -169,7 +169,26 @@ describe('GoldenSetCasePageComponent', () => {
         metadata: null,
         score_justifications: null,
       }),
+      expect.any(String),
     );
+  });
+
+  it('a new case whose answer was lost is retried with the same key', () => {
+    render('new', version('DRAFT', []));
+    goldenSets.addCase.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 504 })),
+    );
+    page.setContent(0, 'Mi código no termina nunca');
+    for (const [key, value] of Object.entries(SCORES)) {
+      page.setScore(key as keyof typeof SCORES, String(value));
+    }
+
+    page.save();
+    page.save();
+
+    const [first, retry] = goldenSets.addCase.mock.calls.map(call => call[3] as string);
+    expect(first).toEqual(expect.any(String));
+    expect(retry).toBe(first);
   });
 
   it('does not save without a message or with a missing score, and points to the field', () => {
@@ -194,6 +213,18 @@ describe('GoldenSetCasePageComponent', () => {
 
     expect(page.errorOf('score.EFFICIENCY')).toBe('courses.calibration.caseEditor.errors.score');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('a 400 on a field that is not a dimension is a generic failure', () => {
+    render('case-1');
+    goldenSets.updateCase.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { field: 'transcript' } })),
+    );
+
+    page.save();
+
+    expect(page.saveError()).toBe(true);
+    expect(page.errorOf('score.transcript')).toBe('');
   });
 
   it('a case of a published Golden Set is read-only', () => {

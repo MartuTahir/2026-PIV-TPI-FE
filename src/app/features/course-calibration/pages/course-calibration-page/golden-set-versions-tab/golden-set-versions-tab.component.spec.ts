@@ -83,7 +83,7 @@ describe('GoldenSetVersionsTabComponent', () => {
 
     component.copyBase();
 
-    expect(api['copyFromBase']).toHaveBeenCalledWith('c1', 'base-1');
+    expect(api['copyFromBase']).toHaveBeenCalledWith('c1', 'base-1', expect.any(String));
     expect(navigate).toHaveBeenCalledWith(['golden-sets', 'copy'], { relativeTo: route });
   });
 
@@ -104,6 +104,18 @@ describe('GoldenSetVersionsTabComponent', () => {
     expect(component.error()).toBe('courses.calibration.goldenSet.duplicate');
   });
 
+  it('aCopyWhoseAnswerWasLostIsRetriedWithTheSameKey', () => {
+    render();
+    api['copyFromBase'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })));
+
+    component.copyBase();
+    component.copyBase();
+
+    const [first, retry] = api['copyFromBase'].mock.calls.map(call => call[2] as string);
+    expect(first).toEqual(expect.any(String));
+    expect(retry).toBe(first);
+  });
+
   it('anEmptyGoldenSetNeedsAName', () => {
     render();
     component.createEmpty();
@@ -111,7 +123,7 @@ describe('GoldenSetVersionsTabComponent', () => {
 
     component.name.set('Casos de recursión');
     component.createEmpty();
-    expect(api['create']).toHaveBeenCalledWith('c1', 'Casos de recursión');
+    expect(api['create']).toHaveBeenCalledWith('c1', 'Casos de recursión', expect.any(String));
   });
 
   it('deletingADraftAsksFirstThenRemovesIt', () => {

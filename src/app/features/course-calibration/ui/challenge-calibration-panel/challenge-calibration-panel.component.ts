@@ -1,4 +1,3 @@
-import { formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,12 +6,13 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import {
   GenericBadge,
@@ -32,6 +32,7 @@ import {
   calibrationErrorCode,
   CalibrationRun,
   ChallengeOverlay,
+  formatScore,
   isFinalRun,
   isNotFound,
   MAX_FINAL_MAE,
@@ -114,8 +115,14 @@ export class ChallengeCalibrationPanelComponent {
   readonly confirmingInherit = signal(false);
   /** Last outcome, read by the live region. */
   readonly announcement = signal('');
-  /** A write answered that the course has no active calibration. */
-  private readonly courseWithoutCalibration = signal(false);
+  /**
+   * A write answered that the course has no active calibration. It clears itself when the
+   * course's active calibration changes (another tab activated one).
+   */
+  private readonly courseWithoutCalibration = linkedSignal({
+    source: () => this.active.value()?.calibration_run_id,
+    computation: () => false,
+  });
   private followStartedAt = 0;
   /** The run start keeps its Idempotency-Key while a retry may repeat it. */
   private readonly startKeys = new IdempotencyKeys();
@@ -238,12 +245,13 @@ export class ChallengeCalibrationPanelComponent {
 
   /** "Calibrar el desafío": one run, followed until it ends. */
   startRun(): void {
-    const key = this.startKeys.for(this.challengeId());
-    const request = this.challenges.start(this.courseId(), this.challengeId(), key).pipe(
-      tap({
-        next: () => this.startKeys.settle(),
-        error: (failure: unknown) => this.startKeys.settle(failure),
-      }),
+    // The intent includes the Golden Set: after a lost answer and a new Golden Set, the retry
+    // must start a new run instead of replaying the one of the previous set.
+    const courseId = this.courseId();
+    const challengeId = this.challengeId();
+    const request = this.startKeys.send(
+      `${courseId}|${challengeId}|${this.overlay()?.goldenSetVersionId ?? ''}`,
+      key => this.challenges.start(courseId, challengeId, key),
     );
     this.perform(request, run => {
       this.followStartedAt = Date.now();
@@ -311,6 +319,8 @@ export class ChallengeCalibrationPanelComponent {
   }
 
   retry(): void {
+    // The reloads decide again whether the course has an active calibration.
+    this.courseWithoutCalibration.set(false);
     this.governing.reload();
     this.active.reload();
   }
@@ -386,6 +396,6 @@ export class ChallengeCalibrationPanelComponent {
 
   /** @param value a PAR-14 number @returns it with up to two decimals in the active language */
   score(value: number | undefined): string {
-    return value === undefined ? '—' : formatNumber(value, this.i18n.locale(), '1.0-2');
+    return formatScore(value, this.i18n.locale());
   }
 }

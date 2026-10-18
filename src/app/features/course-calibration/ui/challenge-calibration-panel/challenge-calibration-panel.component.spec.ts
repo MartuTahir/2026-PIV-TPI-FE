@@ -276,6 +276,23 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(retry).toBe(first);
   });
 
+  it('aRetryAfterChangingTheGoldenSetStartsANewRunWithANewKey', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['start'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    panel.useOwn();
+    panel.pickGoldenSet('g1');
+    panel.applyGoldenSet();
+    panel.startRun();
+
+    api['useGoldenSet'].mockReturnValue(of(overlay({ goldenSetVersionId: 'g3' })));
+    panel.pickGoldenSet('g3');
+    panel.applyGoldenSet();
+    panel.startRun();
+
+    const [first, retry] = api['start'].mock.calls.map(call => call[2] as string);
+    expect(retry).not.toBe(first);
+  });
+
   it('withoutAnActiveCourseCalibrationThe404AloneShowsTheEmptyState', () => {
     const host = render(
       { source: 'COURSE', calibration_run_id: 'older-run' },
@@ -323,6 +340,36 @@ describe('ChallengeCalibrationPanelComponent', () => {
     fixture.detectChanges();
 
     expect(text(host)).toContain('courses.calibration.challenge.none.title');
+  });
+
+  it('theNoCalibrationStateClearsOnceTheCourseActivatesOne', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['createDraft'].mockReturnValue(
+      throwError(() => conflict('CALIBRATION_PRECONDITION_REQUIRED')),
+    );
+    panel.useOwn();
+    expect(panel.withoutCourseCalibration()).toBe(true);
+
+    active.value.set({
+      course_id: COURSE,
+      calibration_run_id: 'a0000000-0000-4000-8000-000000000002',
+      activated_at: '2026-10-18T12:00:00Z',
+    });
+
+    expect(panel.withoutCourseCalibration()).toBe(false);
+  });
+
+  it('retryAsksAgainWhetherTheCourseHasACalibration', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    api['createDraft'].mockReturnValue(
+      throwError(() => conflict('CALIBRATION_PRECONDITION_REQUIRED')),
+    );
+    panel.useOwn();
+
+    panel.retry();
+
+    expect(panel.withoutCourseCalibration()).toBe(false);
+    expect(active.reload).toHaveBeenCalled();
   });
 
   it('anUnknownCodeShowsTheGenericText', () => {
