@@ -10,6 +10,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -25,21 +26,22 @@ import {
   AlertThresholdRequest,
   OPERATIONAL_ALERT_INDICATORS,
 } from '../../data-access/alerts.models';
-import { SidePanelComponent } from '../../../../../../core/ui/side-panel/side-panel.component';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 
 /**
- * Presentational form to create or edit an alert threshold, shown in the side panel next to
- * the thresholds table (the page lays them out side by side).
+ * Presentational form to create or edit an alert threshold, shown in a drawer over the page
+ * (the thresholds table stays behind it).
  */
 @Component({
   selector: 'app-alert-threshold-modal',
   standalone: true,
   imports: [
     CoursePickerComponent,
-    SidePanelComponent,
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericInput,
     GenericSelect,
     GenericSwitch,

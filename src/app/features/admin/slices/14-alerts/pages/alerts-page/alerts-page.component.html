@@ -46,28 +46,22 @@
       </div>
     } @else {
       @if (activeTab() === 'thresholds') {
-        <div class="thresholds-layout">
-          <app-alert-threshold-table
-            class="layout-main"
-            [thresholds]="thresholds()"
-            [courseNames]="courses.names()"
-            (edit)="openEditModal($event)"
-            (delete)="requestDeleteThreshold($event)"
-          />
-          @if (isModalOpen()) {
-            <aside class="side-panel-area">
-              <app-alert-threshold-modal
-                [isOpen]="true"
-                [isSaving]="isMutating()"
-                [initialThreshold]="selectedThreshold()"
-                [existingThresholds]="thresholds()"
-                [courseNames]="courses.names()"
-                (save)="saveThreshold($event)"
-                (modalClosed)="closeModal()"
-              />
-            </aside>
-          }
-        </div>
+        <app-alert-threshold-table
+          [thresholds]="thresholds()"
+          [courseNames]="courses.names()"
+          (edit)="openEditModal($event)"
+          (delete)="requestDeleteThreshold($event)"
+        />
+        <!-- Create and edit open the same drawer over the table. -->
+        <app-alert-threshold-modal
+          [isOpen]="isModalOpen()"
+          [isSaving]="isMutating()"
+          [initialThreshold]="selectedThreshold()"
+          [existingThresholds]="thresholds()"
+          [courseNames]="courses.names()"
+          (save)="saveThreshold($event)"
+          (modalClosed)="closeModal()"
+        />
       } @else {
         <app-active-alerts-list
           [alerts]="alerts()"

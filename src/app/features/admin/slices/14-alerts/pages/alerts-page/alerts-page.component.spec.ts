@@ -355,7 +355,7 @@ describe('AlertsPageComponent', () => {
     expect(component.isModalOpen()).toBe(true);
   });
 
-  it('openCreateModal_rendersCreationSidePanelWithProperLabelWithoutRedundantLandmark', () => {
+  it('openCreateModal_rendersTheThresholdFormInADrawerOverTheTable', () => {
     // GIVEN
     expect(component.isModalOpen()).toBe(false);
 
@@ -366,11 +366,25 @@ describe('AlertsPageComponent', () => {
     // THEN
     expect(component.isModalOpen()).toBe(true);
     expect(component.selectedThreshold()).toBeNull();
-    const aside = (fixture.nativeElement as HTMLElement).querySelector('aside.side-panel-area');
-    expect(aside).toBeTruthy();
-    expect(aside?.getAttribute('aria-label')).toBeNull();
-    const sidePanel = (fixture.nativeElement as HTMLElement).querySelector('app-side-panel');
-    expect(sidePanel?.getAttribute('aria-label')).toBe('Nuevo umbral de alerta');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-drawer')).toBeTruthy();
+    expect(root.querySelector('aside.side-panel-area')).toBeNull();
+    expect(root.querySelector('app-alert-threshold-table')).toBeTruthy();
+    expect(root.textContent).toContain('Nuevo umbral de alerta');
+  });
+
+  it('openEditModal_editsTheThresholdInADrawer', () => {
+    // GIVEN
+    const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+
+    // WHEN
+    component.openEditModal(stub.thresholdsSignal()[0]);
+    fixture.detectChanges();
+
+    // THEN
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-drawer')).toBeTruthy();
+    expect(root.textContent).toContain('Editar umbral de alerta');
   });
 
   it('opens notification modal when openNotifyModal is called', () => {

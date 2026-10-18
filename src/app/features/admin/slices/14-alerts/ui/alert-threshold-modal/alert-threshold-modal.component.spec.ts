@@ -28,6 +28,76 @@ describe('AlertThresholdModalComponent', () => {
     component = fixture.componentInstance;
   });
 
+  describe('drawer', () => {
+    const threshold: AlertThreshold = {
+      id: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: null,
+      minValue: 10,
+      maxValue: 80,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    };
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    function open(initial: AlertThreshold | null): void {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', initial);
+      fixture.detectChanges();
+    }
+
+    it('editing_opensTheFormInsideADrawer', () => {
+      open(threshold);
+
+      expect(root().querySelector('generic-drawer')).not.toBeNull();
+      expect(root().querySelector('app-side-panel')).toBeNull();
+      expect(root().textContent).toContain('Editar umbral de alerta');
+    });
+
+    it('creating_usesTheSameDrawerWithItsOwnTitle', () => {
+      open(null);
+
+      expect(root().querySelector('generic-drawer')).not.toBeNull();
+      expect(root().textContent).toContain('Nuevo umbral de alerta');
+    });
+
+    it('closed_nothingIsRendered', () => {
+      fixture.componentRef.setInput('isOpen', false);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-drawer')).toBeNull();
+    });
+
+    it('cancel_inTheFooter_closesIt', () => {
+      open(threshold);
+      const closed = vi.fn();
+      component.modalClosed.subscribe(closed);
+
+      const cancel = Array.from(root().querySelectorAll('[footer] button')).find(
+        button => button.textContent?.trim() === 'Cancelar',
+      ) as HTMLButtonElement;
+      cancel.click();
+
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('save_inTheFooter_emitsTheThreshold', () => {
+      open(threshold);
+      const saved = vi.fn();
+      component.save.subscribe(saved);
+
+      const save = Array.from(root().querySelectorAll('[footer] button')).find(
+        button => button.textContent?.trim() === 'Guardar',
+      ) as HTMLButtonElement;
+      save.click();
+
+      expect(saved).toHaveBeenCalledWith(
+        expect.objectContaining({ indicator: 'FAILURE_RATE', minValue: 10, maxValue: 80 }),
+      );
+    });
+  });
+
   it('validate_minGreaterThanMax_returnsError', () => {
     // GIVEN
     component.minValue.set(50);
@@ -374,7 +444,7 @@ describe('AlertThresholdModalComponent', () => {
 
     // WHEN
     const submitBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[type="submit"]',
+      '[footer] generic-button[variant="primary"] button',
     );
 
     // THEN
@@ -399,7 +469,7 @@ describe('AlertThresholdModalComponent', () => {
 
     // WHEN
     const submitBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[type="submit"]',
+      '[footer] generic-button[variant="primary"] button',
     );
 
     // THEN
