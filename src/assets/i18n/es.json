@@ -9788,8 +9788,6 @@
     "day": "Día",
     "sunset": "Ocaso",
     "night": "Noche",
-    "resetZoom": "100%",
-    "resetZoomTitle": "Restablecer zoom de cámara",
     "banner": {
       "island": "ISLA {{ index }}: {{ title }}",
       "locked": "🔒 BLOQUEADA",

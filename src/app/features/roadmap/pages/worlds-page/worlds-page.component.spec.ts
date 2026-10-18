@@ -42,7 +42,6 @@ describe('WorldsComponent (island map)', () => {
     resize: vi.fn(),
     destroy: vi.fn(),
     setAtmosphere: vi.fn(),
-    resetCameraZoom: vi.fn(),
   };
 
   beforeEach(() => {

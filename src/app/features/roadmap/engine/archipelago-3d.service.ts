@@ -350,10 +350,6 @@ export class Archipelago3dService {
   // 3D Clouds along the perimeter
   private clouds3d: { group: THREE.Group; speed: number; minX: number; maxX: number }[] = [];
 
-  // Framed Archipelago Camera Zoom (showing the full nautical map frame)
-  private targetZoom = 1.0;
-  private currentZoom = 1.0;
-
   init(
     canvas: HTMLCanvasElement,
     sections: ArchipelagoSection[],
@@ -421,9 +417,11 @@ export class Archipelago3dService {
     this.scene.background = new THREE.Color(0x1a120b);
     this.scene.fog = new THREE.FogExp2(0x1a120b, 0.005);
 
-    // Camera framing the entire nautical board with its frame and brass corners
+    // Camera framing the entire nautical board with its frame and brass corners.
+    // On narrow screens (aspect < 1.3), expand FOV adaptively so islands remain well-framed and never too small.
     const aspect = canvas.clientWidth / (canvas.clientHeight || 1);
-    this.camera = new THREE.PerspectiveCamera(34, aspect, 0.5, 600);
+    const fov = aspect < 1.3 ? 34 + (1.3 - aspect) * 16 : 34;
+    this.camera = new THREE.PerspectiveCamera(fov, aspect, 0.5, 600);
     this.camera.position.set(0, 68, 62);
     this.camera.lookAt(0, 0, 0);
 
@@ -2193,11 +2191,11 @@ export class Archipelago3dService {
     const group = new THREE.Group();
     group.name = 'quest-beacon';
 
-    // 1. Clean crisp primary red selection ring encircling the island perimeter
+    // 1. Clean crisp primary gold selection ring encircling the island perimeter
     const ringGeo = new THREE.RingGeometry(5.08, 5.28, 64);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xef4444,
+      color: 0xf59e0b,
       transparent: true,
       opacity: 0.95,
       side: THREE.DoubleSide,
@@ -2208,13 +2206,13 @@ export class Archipelago3dService {
     group.add(ring);
     this.questBeaconRings.push(ring);
 
-    // 2. Soft crimson outer accent glow lying strictly flat on the water
+    // 2. Soft golden outer accent glow lying strictly flat on the water
     const glowGeo = new THREE.RingGeometry(4.96, 5.42, 64);
     glowGeo.rotateX(-Math.PI / 2);
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xdc2626,
+      color: 0xfde047,
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.45,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -2224,8 +2222,8 @@ export class Archipelago3dService {
     group.add(glow);
     this.questBeaconRings.push(glow);
 
-    // Subtle warm red point light at water level
-    const auraLight = new THREE.PointLight(0xef4444, 1.2, 12, 1.8);
+    // Subtle warm golden beacon light at water level
+    const auraLight = new THREE.PointLight(0xf59e0b, 1.2, 12, 1.8);
     auraLight.position.set(0, 0.6, 0);
     group.add(auraLight);
 
@@ -3732,7 +3730,7 @@ export class Archipelago3dService {
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
       }
 
-      // 4.6 Red Island Selection Circle breathing pulse (kept strictly flat on water)
+      // 4.6 Golden Island Selection Circle breathing pulse (kept strictly flat on water)
       if (this.questBeaconRings.length >= 2) {
         const pulse = 1.0 + Math.sin(t * 2.5) * 0.025;
         this.questBeaconRings[0].scale.set(pulse, 1.0, pulse);
@@ -3892,9 +3890,6 @@ export class Archipelago3dService {
         p.needsUpdate = true;
       }
     }
-
-    // 4.13 Smooth Camera Zoom Lerp
-    this.currentZoom += (this.targetZoom - this.currentZoom) * 0.1;
 
     // 5. Smooth elevation and scale on hover over an island
     for (const group of this.islandGroups) {
@@ -4064,8 +4059,8 @@ export class Archipelago3dService {
 
     const camTargetX = this.boatPos.x * 0.2;
     const camTargetZ = this.boatPos.z * 0.2;
-    const baseCamY = 68 / this.currentZoom;
-    const baseCamZ = 62 / this.currentZoom;
+    const baseCamY = 68;
+    const baseCamZ = 62;
     this.camera.position.x += (camTargetX - this.camera.position.x) * 0.05;
     this.camera.position.y += (baseCamY - this.camera.position.y) * 0.08;
     this.camera.position.z += (baseCamZ + camTargetZ - this.camera.position.z) * 0.05;
@@ -4858,18 +4853,16 @@ export class Archipelago3dService {
     this.isPointerDown = false;
   };
 
+  // Prevent accidental page scroll when cursor is over the 3D diorama canvas
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
-    // Camera is locked at optimal close-up zoom framing without mouse scroll zoom
   };
-
-  resetCameraZoom(): void {
-    this.targetZoom = 1.0;
-  }
 
   resize(w: number, h: number): void {
     if (!this.renderer || !this.camera) return;
-    this.camera.aspect = w / (h || 1);
+    const aspect = w / (h || 1);
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect < 1.3 ? 34 + (1.3 - aspect) * 16 : 34;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
   }
