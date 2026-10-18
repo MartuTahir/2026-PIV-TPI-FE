@@ -263,6 +263,7 @@
       [initialIsMandatory]="d.isMandatory ?? true"
       [initialIconKey]="d.iconKey"
       [initialContentId]="d.contentId"
+      [initialDifficulty]="d.difficulty"
       [materials]="store.materialChoicesOf(d.sectionId)"
       [challengePool]="challengePoolStore.catalog()"
       (retryMaterials)="store.loadMaterials()"
