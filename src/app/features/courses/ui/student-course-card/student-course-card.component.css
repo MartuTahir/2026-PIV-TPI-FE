@@ -156,19 +156,13 @@
   display: block;
 }
 
+/* Two even rows: Adventure Mode + ranking, then Enter + Chat; the right column shares one width. */
 .tile-foot {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
   gap: 0.5rem;
   margin-top: auto;
-}
-
-/* Auto margins on both sides center the ranking button between Adventure Mode and Enter. */
-.tile-foot .action-roadmap,
-.tile-foot .action-ranking {
-  margin-right: auto;
 }
 
 .tile-foot generic-button,
