@@ -5,6 +5,7 @@ import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from
 
 import { HttpGenericService } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
+import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
@@ -63,6 +64,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort, { optional: true });
 
   /** Retrieves the active Institution used to create Course Bases. */
   getInstitutionByName(name: string): Observable<InstitutionResponse> {
@@ -617,6 +619,7 @@ export class CoursesService {
       this.httpService.getBlob(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
       ),
+      this.i18n,
     );
   }
 }

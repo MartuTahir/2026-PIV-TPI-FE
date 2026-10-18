@@ -5916,13 +5916,8 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
     },
     "errors": {
-      "session-expired": {
-        "title": "Tu sesión venció",
-        "description": "Volvé a iniciar sesión para ver tu economía."
-      },
-      "forbidden": {
-        "title": "No podés ver esta economía",
-        "description": "Esta sección es solo para los alumnos del curso."
+      "general": {
+        "title": "No pudimos cargar tu economía"
       },
       "no-account": {
         "title": "Todavía no tenés cuenta en este curso",
@@ -5940,10 +5935,6 @@
         "title": "Hay otra operación en curso",
         "description": "Tu cuenta está ocupada con otra operación. Probá de nuevo en unos segundos.",
         "wait": "Tu cuenta está ocupada con otra operación. Probá de nuevo en {{ seconds }} segundos."
-      },
-      "unavailable": {
-        "title": "El servicio no está disponible",
-        "description": "No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos."
       },
       "client-error": {
         "title": "No pudimos cargar tu economía",

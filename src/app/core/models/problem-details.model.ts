@@ -1,3 +1,5 @@
+import type { I18nPort } from '../i18n/i18n.port';
+
 /** application/problem+json shape returned by the API Gateway for every error. */
 export interface ProblemDetails {
   type: string;
@@ -109,6 +111,8 @@ export function errorMessageKey(slug: ErrorTypeSlug): string {
  * Agreed user-facing message per error type (T-4223). Replaces the backend's
  * technical title/detail. `validation` is left out on purpose: its `detail`
  * names the offending field, which is more useful than a generic text.
+ * The dictionaries translate each one under `errors.byType.<slug>`; this Spanish copy is
+ * only the fallback for an `ApiError` built without the i18n layer.
  */
 export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'invalid-code': 'El código es incorrecto o venció.',
@@ -171,12 +175,34 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
 };
 
+/** Whether an error type has an agreed message, and so a translation under `errors.byType`. */
+export function hasAgreedMessage(slug: ErrorTypeSlug | null): slug is ErrorTypeSlug {
+  return slug !== null && slug in ERROR_MESSAGES;
+}
+
+/**
+ * Agreed message of an error type in the language the user picked, or `undefined` when the
+ * type has none or the dictionary is not loaded yet (then `ApiError` falls back to Spanish).
+ */
+export function translatedAgreedMessage(
+  i18n: I18nPort | null,
+  slug: ErrorTypeSlug | null,
+): string | undefined {
+  if (!i18n || !hasAgreedMessage(slug)) return undefined;
+  const key = errorMessageKey(slug);
+  return i18n.has(key) ? i18n.t(key) : undefined;
+}
+
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
 export class ApiError extends Error {
+  /** `message`: the agreed message already translated; the Spanish one when left out. */
   constructor(
     public readonly problem: ProblemDetails,
     public readonly slug: ErrorTypeSlug | null,
+    message?: string,
   ) {
-    super((slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title));
+    super(
+      message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title),
+    );
   }
 }
