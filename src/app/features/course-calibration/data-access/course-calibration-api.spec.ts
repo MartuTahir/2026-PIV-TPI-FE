@@ -1,0 +1,233 @@
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
+
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  anchorsComplete,
+  calibrationErrorCode,
+  GoldenSetCaseInput,
+  isFinalRun,
+  RubricAnchor,
+  meetsPar14,
+  scoresComplete,
+  weightBalance,
+} from './calibration.models';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+  IdempotencyKeys,
+} from './course-calibration-api';
+
+const COURSE = 'c1';
+const CASE: GoldenSetCaseInput = {
+  transcript: [{ role: 'STUDENT', content: '¿Cómo corto la recursión?', position: 0 }],
+  challengeContext: { externalChallengeId: 'd-1', statement: 'Recursión' },
+  metadata: { source: 'real' },
+  reference_scores: { AUTONOMY: 80, CLARITY: 70, PROGRESSION: 75, COMPLIANCE: 90, EFFICIENCY: 60 },
+  score_justifications: { AUTONOMY: 'resolvió solo' },
+};
+
+describe('IdempotencyKeys.send', () => {
+  const sent = (keys: IdempotencyKeys, result: Observable<unknown>): string => {
+    let used = '';
+    keys
+      .send('publish|gs1', key => {
+        used = key;
+        return result;
+      })
+      .subscribe({ error: () => undefined });
+    return used;
+  };
+
+  it('keeps the key after a lost answer and drops it after a success', () => {
+    const keys = new IdempotencyKeys();
+    const first = sent(
+      keys,
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    expect(sent(keys, of(undefined))).toBe(first);
+    expect(sent(keys, of(undefined))).not.toBe(first);
+  });
+
+  it('a request that completes without a value also ends the intent', () => {
+    const keys = new IdempotencyKeys();
+    const first = sent(keys, EMPTY);
+    expect(sent(keys, EMPTY)).not.toBe(first);
+  });
+});
+
+describe('course calibration rules', () => {
+  it('PAR-14 needs a final MAE up to 5 and no individual error above 10', () => {
+    expect(meetsPar14({ mae_final: 5, max_individual_error: 10 })).toBe(true);
+    expect(meetsPar14({ mae_final: 5.1, max_individual_error: 3 })).toBe(false);
+    expect(meetsPar14({ mae_final: 2, max_individual_error: 11 })).toBe(false);
+    expect(meetsPar14({})).toBe(false);
+  });
+
+  it('weights report what is missing or left over instead of completing it', () => {
+    const five = (weights: number[]): { weight: number }[] => weights.map(weight => ({ weight }));
+
+    expect(weightBalance(five([20, 20, 20, 20, 15]))).toEqual({
+      total: 95,
+      missing: 5,
+      valid: false,
+    });
+    expect(weightBalance(five([30, 20, 20, 20, 15]))).toEqual({
+      total: 105,
+      missing: -5,
+      valid: false,
+    });
+    expect(weightBalance(five([20, 20, 20, 20, 20])).valid).toBe(true);
+    expect(weightBalance(five([0, 25, 25, 25, 25])).valid).toBe(false);
+  });
+
+  it('anchors need the three levels with strictly increasing reference scores', () => {
+    const level = (score: number): RubricAnchor => ({
+      behavior: 'b',
+      reference_score: score,
+      example: null,
+    });
+
+    expect(anchorsComplete({ low: level(20), medium: level(50), high: level(90) })).toBe(true);
+    expect(anchorsComplete({ low: level(50), medium: level(50), high: level(90) })).toBe(false);
+    expect(anchorsComplete({ low: level(20), medium: null, high: level(90) })).toBe(false);
+  });
+
+  it('a case needs an integer 0 to 100 in every dimension', () => {
+    expect(scoresComplete(CASE.reference_scores)).toBe(true);
+    expect(scoresComplete({ ...CASE.reference_scores, CLARITY: 101 })).toBe(false);
+    expect(scoresComplete({ AUTONOMY: 80 })).toBe(false);
+  });
+
+  it('decides by the stable code and ignores unknown ones', () => {
+    const failure = (code: string): HttpErrorResponse =>
+      new HttpErrorResponse({ status: 409, error: { code, detail: 'texto' } });
+
+    expect(calibrationErrorCode(failure('CALIBRATION_REBASE_REQUIRED'))).toBe(
+      'CALIBRATION_REBASE_REQUIRED',
+    );
+    expect(calibrationErrorCode(failure('OTRO'))).toBeNull();
+    expect(calibrationErrorCode(new Error('x'))).toBeNull();
+    expect(isFinalRun('RUNNING')).toBe(false);
+    expect(isFinalRun('EXPIRED')).toBe(true);
+  });
+});
+
+describe('course calibration services (wire contract)', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('saves a rubric draft with If-Match and keeps the dimension keys as the backend names them', () => {
+    TestBed.inject(CourseRubricsService)
+      .save(COURSE, 'r1', 4, {
+        name: 'Rúbrica',
+        dimensions: [
+          { key: 'AUTONOMY', label: 'Autonomía', criterion: null, anchors: null, weight: 20 },
+        ],
+      })
+      .subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/rubrics/r1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.headers.get('If-Match')).toBe('4');
+    const body = request.request.body as { dimensions: { key: string }[] };
+    expect(body.dimensions[0].key).toBe('AUTONOMY');
+    request.flush({});
+  });
+
+  it('creates a rubric from a template in snake_case', () => {
+    TestBed.inject(CourseRubricsService).createFromTemplate(COURSE, 't1', 'Mi rúbrica').subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/rubrics');
+    expect(request.request.body).toEqual({ template_version_id: 't1', name: 'Mi rúbrica' });
+    request.flush({});
+  });
+
+  it('sends a case untouched: challengeContext in camelCase and the scores keyed by dimension', () => {
+    TestBed.inject(CourseGoldenSetsService).updateCase(COURSE, 'g1', 'case-1', CASE).subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/golden-sets/g1/cases/case-1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual(CASE);
+    request.flush({});
+  });
+
+  it('removes a case, copies a base and publishes with an idempotency key', () => {
+    const service = TestBed.inject(CourseGoldenSetsService);
+    service.deleteCase(COURSE, 'g1', 'case-1').subscribe();
+    service.copyFromBase(COURSE, 'base-1').subscribe();
+    service.publish(COURSE, 'g1').subscribe();
+
+    expect(http.expectOne('/api/llm/courses/c1/golden-sets/g1/cases/case-1').request.method).toBe(
+      'DELETE',
+    );
+    const copy = http.expectOne('/api/llm/courses/c1/golden-sets/copy-from-base/base-1');
+    const publish = http.expectOne('/api/llm/courses/c1/golden-sets/g1/publish');
+    expect(copy.request.headers.has('Idempotency-Key')).toBe(true);
+    expect(publish.request.headers.has('Idempotency-Key')).toBe(true);
+    copy.flush({});
+    publish.flush(null);
+  });
+
+  it('starts a calibration with a fresh key per action and activates with the preview token', () => {
+    const service = TestBed.inject(CourseCalibrationRunsService);
+    service.start(COURSE, 'r1', 'g1').subscribe();
+    service.start(COURSE, 'r1', 'g1').subscribe();
+    service.activate(COURSE, 'run-1', 'token', ['d-1']).subscribe();
+
+    const starts = http.match('/api/llm/courses/c1/calibrations');
+    expect(starts.map(request => request.request.body as unknown)).toEqual([
+      { rubric_version_id: 'r1', golden_set_version_id: 'g1' },
+      { rubric_version_id: 'r1', golden_set_version_id: 'g1' },
+    ]);
+    expect(starts[0].request.headers.get('Idempotency-Key')).not.toBe(
+      starts[1].request.headers.get('Idempotency-Key'),
+    );
+    const activate = http.expectOne('/api/llm/courses/c1/calibrations/run-1/activate');
+    expect(activate.request.body).toEqual({ preview_token: 'token', challenge_ids: ['d-1'] });
+    starts.forEach(request => request.flush({}));
+    activate.flush({});
+  });
+
+  it('drives a challenge calibration on its own resource', () => {
+    const service = TestBed.inject(ChallengeCalibrationService);
+    service.createDraft(COURSE, 'd-1', 'run-1').subscribe();
+    service.useGoldenSet(COURSE, 'd-1', 'g1').subscribe();
+    service.rebase(COURSE, 'd-1', 'run-2', 3).subscribe();
+    service.inherit(COURSE, 'd-1').subscribe();
+
+    expect(http.expectOne('/api/llm/courses/c1/challenge-calibrations').request.body).toEqual({
+      challenge_id: 'd-1',
+      baseline_run_id: 'run-1',
+    });
+    expect(
+      http.expectOne('/api/llm/courses/c1/challenge-calibrations/d-1/draft').request.body,
+    ).toEqual({
+      golden_set_version_id: 'g1',
+    });
+    expect(
+      http.expectOne('/api/llm/courses/c1/challenge-calibrations/d-1/rebase').request.body,
+    ).toEqual({
+      baseline_run_id: 'run-2',
+      expected_revision: 3,
+    });
+    expect(
+      http.expectOne('/api/llm/courses/c1/challenge-calibrations/d-1/activation').request.method,
+    ).toBe('DELETE');
+  });
+});

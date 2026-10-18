@@ -15,6 +15,8 @@ export interface UserNotification {
   deliveryStatus?: string | null;
   moderationStatus?: string | null;
   notificationType?: string | null;
+  /** Category code from the admin catalog, `OTHER` when the type has none. */
+  category?: string | null;
 }
 
 /** One page of the notification history. */
@@ -25,6 +27,22 @@ export interface UserNotificationsPage {
   total: number;
   totalPages: number;
   hasNext: boolean;
+}
+
+/** One entry of `GET /api/notifications/categories`: a category the user has notifications in. */
+export interface NotificationCategorySummary {
+  /** Stable key; the label is translated from `notifications.categories.<code>`. */
+  code: string;
+  /** Spanish label sent by the backend, shown when the dictionary has no translation. */
+  defaultLabel: string;
+  sortOrder: number;
+  total: number;
+  unread: number;
+}
+
+/** Body of `GET /api/notifications/categories`. */
+export interface NotificationCategoriesResponse {
+  categories: NotificationCategorySummary[];
 }
 
 /** Live events pushed by `GET /api/notifications/stream`. */

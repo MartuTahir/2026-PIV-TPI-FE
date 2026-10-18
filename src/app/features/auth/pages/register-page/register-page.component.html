@@ -1,4 +1,4 @@
-<app-auth-shell title="Creá tu cuenta" subtitle="Elegí tu perfil para empezar" [maxWidth]="520">
+<app-auth-shell title="Creá tu cuenta" subtitle="Elegí tu perfil para empezar">
   <generic-tabs
     #roleTabs
     class="tabs"
@@ -98,39 +98,18 @@
           <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
         </div>
 
-        <generic-checkbox
-          label="Acepto los Términos y Condiciones"
+        <app-terms-acceptance
+          role="STUDENT"
           [checked]="studentForm.controls.acceptTerms.value"
           (checkedChange)="studentForm.controls.acceptTerms.setValue($event)"
-          (focusout)="studentForm.controls.acceptTerms.markAsTouched()"
+          (checkboxBlur)="studentForm.controls.acceptTerms.markAsTouched()"
+          (versionResolved)="termsVersion.set($event)"
           [error]="
             studentForm.controls.acceptTerms.invalid && studentForm.controls.acceptTerms.touched
-              ? 'Tenés que aceptar los términos y condiciones.'
+              ? ('auth.register.termsRequired' | t)
               : ''
           "
         />
-        <button
-          type="button"
-          genericButton
-          variant="link"
-          size="sm"
-          class="terms-link"
-          (click)="showTerms.set(!showTerms())"
-        >
-          Ver términos
-          @if (terms(); as t) {
-            (versión {{ t.version }})
-          }
-        </button>
-        @if (showTerms()) {
-          <div class="terms-box">
-            @if (terms(); as t) {
-              <p class="terms-text">{{ t.texto }}</p>
-            } @else {
-              No pudimos cargar los términos. Recargá la página.
-            }
-          </div>
-        }
 
         @if (errorMessage()) {
           <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
@@ -209,39 +188,18 @@
           <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
         </div>
 
-        <generic-checkbox
-          label="Acepto los Términos y Condiciones"
+        <app-terms-acceptance
+          role="PROFESSOR"
           [checked]="professorForm.controls.acceptTerms.value"
           (checkedChange)="professorForm.controls.acceptTerms.setValue($event)"
-          (focusout)="professorForm.controls.acceptTerms.markAsTouched()"
+          (checkboxBlur)="professorForm.controls.acceptTerms.markAsTouched()"
+          (versionResolved)="termsVersion.set($event)"
           [error]="
             professorForm.controls.acceptTerms.invalid && professorForm.controls.acceptTerms.touched
-              ? 'Tenés que aceptar los términos y condiciones.'
+              ? ('auth.register.termsRequired' | t)
               : ''
           "
         />
-        <button
-          type="button"
-          genericButton
-          variant="link"
-          size="sm"
-          class="terms-link"
-          (click)="showTerms.set(!showTerms())"
-        >
-          Ver términos
-          @if (terms(); as t) {
-            (versión {{ t.version }})
-          }
-        </button>
-        @if (showTerms()) {
-          <div class="terms-box">
-            @if (terms(); as t) {
-              <p class="terms-text">{{ t.texto }}</p>
-            } @else {
-              No pudimos cargar los términos. Recargá la página.
-            }
-          </div>
-        }
 
         @if (errorMessage()) {
           <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
@@ -320,39 +278,18 @@
           <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
         </div>
 
-        <generic-checkbox
-          label="Acepto los Términos y Condiciones"
+        <app-terms-acceptance
+          role="GESTOR"
           [checked]="gestorForm.controls.acceptTerms.value"
           (checkedChange)="gestorForm.controls.acceptTerms.setValue($event)"
-          (focusout)="gestorForm.controls.acceptTerms.markAsTouched()"
+          (checkboxBlur)="gestorForm.controls.acceptTerms.markAsTouched()"
+          (versionResolved)="termsVersion.set($event)"
           [error]="
             gestorForm.controls.acceptTerms.invalid && gestorForm.controls.acceptTerms.touched
-              ? 'Tenés que aceptar los términos y condiciones.'
+              ? ('auth.register.termsRequired' | t)
               : ''
           "
         />
-        <button
-          type="button"
-          genericButton
-          variant="link"
-          size="sm"
-          class="terms-link"
-          (click)="showTerms.set(!showTerms())"
-        >
-          Ver términos
-          @if (terms(); as t) {
-            (versión {{ t.version }})
-          }
-        </button>
-        @if (showTerms()) {
-          <div class="terms-box">
-            @if (terms(); as t) {
-              <p class="terms-text">{{ t.texto }}</p>
-            } @else {
-              No pudimos cargar los términos. Recargá la página.
-            }
-          </div>
-        }
 
         @if (errorMessage()) {
           <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>

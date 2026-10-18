@@ -78,7 +78,7 @@ describe('ReportExportPanelComponent', () => {
   it('offers the three reports in Spanish', () => {
     const labels = Array.from(select().options).map(option => option.textContent?.trim());
 
-    expect(labels).toEqual(['Resumen de cohorte', 'Panel docente', 'Métricas dinámicas']);
+    expect(labels).toEqual(['Resumen de curso', 'Panel docente', 'Métricas dinámicas']);
   });
 
   it('requests a per-course report with the typed course', () => {
@@ -209,7 +209,7 @@ describe('ReportExportPanelComponent', () => {
       const notice = readyNotice();
       expect(notice?.getAttribute('role')).toBe('status');
       expect(notice?.textContent).toContain('Tu archivo está listo');
-      expect(notice?.textContent).toContain('Resumen de cohorte · CURS-2W2 (CSV)');
+      expect(notice?.textContent).toContain('Resumen de curso · CURS-2W2 (CSV)');
       expect(notice?.textContent).toContain('disponible hasta el 05/10 15:30');
     });
 

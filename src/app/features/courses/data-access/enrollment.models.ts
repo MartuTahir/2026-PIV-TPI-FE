@@ -9,13 +9,16 @@ export type EnrollmentStatus = 'PENDING' | 'VALIDATED' | 'REJECTED';
  * `studentId` is an opaque identifier: this microservice does not resolve
  * student names or emails, that belongs to the Users domain. `studentNumber`
  * is the legajo declared when enrolling; it is null on enrollments created
- * before this field existed on the backend.
+ * before this field existed on the backend. `institutionalEmail` is the
+ * address the enrollment was created for and the only stable join key with
+ * the roster when the legajo is missing.
  */
 export interface EnrollmentResponse {
   id: string;
   courseCohortId: string;
   studentId: string;
   studentNumber?: string;
+  institutionalEmail?: string;
   status: EnrollmentStatus;
   enrollmentType: string;
   finalAcademicStatus?: string;

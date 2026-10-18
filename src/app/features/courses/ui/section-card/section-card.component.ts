@@ -114,7 +114,7 @@ interface VisibilityAction {
             {{ 'courses.sectionListCard.edit' | t }}
           </generic-button>
           <generic-button
-            variant="magenta"
+            variant="danger"
             size="sm"
             [disabled]="busy()"
             [attr.aria-label]="'courses.sectionListCard.deleteAria' | t: { title: section().title }"

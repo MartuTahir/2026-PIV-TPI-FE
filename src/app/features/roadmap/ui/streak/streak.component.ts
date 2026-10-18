@@ -41,7 +41,7 @@ export const FIRE_COLORS: Record<number, string> = {
     .streak {
       display: inline-flex;
       align-items: center;
-      gap: 0.25rem;
+      gap: var(--space-1);
     }
     .streak-count {
       color: var(--accent-gold);

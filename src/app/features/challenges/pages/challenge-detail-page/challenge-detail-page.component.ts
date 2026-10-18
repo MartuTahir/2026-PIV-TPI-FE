@@ -25,7 +25,7 @@ import {
   GenericModal,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericCheckbox,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -91,7 +91,7 @@ import {
     GenericInput,
     GenericModal,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericCheckbox,
     GenericTextarea,
     OverlayFocusDirective,
@@ -123,11 +123,10 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal<string>('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
-  readonly mandatory = signal<boolean>(true);
   readonly retries = signal<string>('2');
   readonly approvalThreshold = signal<string>('70');
   readonly baseVersion = signal<number>(1);
-  /** Engine due date (HU33), as the local value a datetime-local input handles. */
+  /** Engine due date (G09-HU39), as the local value a datetime-local input handles. */
   readonly deadline = signal<string>('');
   /** Due date of the loaded version as the engine sent it; keeping it is always allowed. */
   private readonly loadedDueDate = signal<string | null>(null);
@@ -159,7 +158,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
   /** What the advanced settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+    settingsContext(this.retries(), this.approvalThreshold()),
   );
 
   /** Form status and UX signals */
@@ -182,7 +181,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     title: string;
     description: string;
     difficulty: ChallengeDifficulty;
-    mandatory: boolean;
     retries: string;
     approvalThreshold: string;
     deadline: string;
@@ -205,7 +203,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         title: string;
         description: string;
         difficulty: ChallengeDifficulty;
-        mandatory: boolean;
         retries: number;
         approvalThreshold: number;
         settings: ChallengeSettings;
@@ -228,7 +225,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       title: latestVersion.title,
       description: latestVersion.description ?? '',
       difficulty: latestVersion.difficulty,
-      mandatory: latestVersion.mandatory,
       retries: latestVersion.retries,
       approvalThreshold: latestVersion.approvalThreshold,
       settings: resolveChallengeSettings(latestVersion.settings),
@@ -393,7 +389,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     return this.refusal('approvalThreshold', this.approvalThreshold());
   });
 
-  /** The engine refuses an edit without a due date, or with a new one that already passed. */
+  /** The engine refuses only a new or moved due date that already passed (G09-HU39). */
   readonly deadlineError = computed<string>(() => {
     this.i18n.lang();
     const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
@@ -475,7 +471,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.title() !== baseline.title ||
       this.description() !== baseline.description ||
       this.difficulty() !== baseline.difficulty ||
-      this.mandatory() !== baseline.mandatory ||
       this.retries() !== baseline.retries ||
       this.approvalThreshold() !== baseline.approvalThreshold ||
       this.deadline() !== baseline.deadline ||
@@ -490,7 +485,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       title: this.title(),
       description: this.description(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: this.retries(),
       approvalThreshold: this.approvalThreshold(),
       deadline: this.deadline(),
@@ -524,7 +518,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.savedChallengeTitle.set(challenge.title);
         this.description.set(challenge.description);
         this.difficulty.set(challenge.difficulty);
-        this.mandatory.set(challenge.mandatory);
         this.retries.set(String(challenge.retries));
         this.approvalThreshold.set(String(challenge.approvalThreshold));
         this.deadline.set(toDateTimeLocal(challenge.deadline));
@@ -680,7 +673,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       title: this.title().trim(),
       description: this.description().trim(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
@@ -706,7 +698,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.savedChallengeTitle.set(updated.title);
         this.description.set(updated.description ?? '');
         this.difficulty.set(updated.difficulty);
-        this.mandatory.set(updated.mandatory);
         this.retries.set(String(updated.retries));
         this.approvalThreshold.set(String(updated.approvalThreshold));
         this.deadline.set(toDateTimeLocal(updated.dueDate));

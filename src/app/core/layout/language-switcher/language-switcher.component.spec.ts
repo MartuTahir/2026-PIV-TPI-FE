@@ -16,7 +16,9 @@ describe('LanguageSwitcherComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [LanguageSwitcherComponent],
-      providers: [provideFakeI18n()],
+      providers: [
+        provideFakeI18n({ 'navbar.languages.es': 'ESPAÑOL', 'navbar.languages.en': 'INGLÉS' }),
+      ],
     });
     fixture = TestBed.createComponent(LanguageSwitcherComponent);
     i18n = TestBed.inject(I18nPort);
@@ -27,10 +29,10 @@ describe('LanguageSwitcherComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders one option per available language with the active one selected', () => {
+  it('names each language in full, in the active language, with the active one selected', () => {
     const labels = Array.from(getSelect().options).map(option => option.textContent?.trim());
 
-    expect(labels).toEqual(['ES', 'EN']);
+    expect(labels).toEqual(['ESPAÑOL', 'INGLÉS']);
     expect(getSelect().value).toBe('es');
   });
 

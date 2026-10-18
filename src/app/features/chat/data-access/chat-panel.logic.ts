@@ -27,6 +27,11 @@ export interface PanelRow {
   readonly target: ChatPanelTarget;
   /** Counterpart name, or null when the directory does not know them. */
   readonly title: string | null;
+  /**
+   * Counterpart user id of a direct row, or null for the group row and when the
+   * signed-in person is unknown. The presence lookup (HU3/18 T07) needs it.
+   */
+  readonly peerId: string | null;
   /** Whether the row is the course group room. */
   readonly isGroup: boolean;
   /** Whether the counterpart holds the professor role. */
@@ -35,6 +40,8 @@ export interface PanelRow {
   readonly memberCount: number | null;
   /** Unread messages of the row. */
   readonly unread: number;
+  /** Whether the person silenced the notices of the room (HU3/17). */
+  readonly muted: boolean;
 }
 
 /** Everything the individual tab needs to build its rows. */
@@ -47,6 +54,8 @@ export interface IndividualRowsArgs {
   readonly conversations: readonly Conversation[];
   /** Unread count per channel id. */
   readonly unread: ReadonlyMap<string, number>;
+  /** Mute flag per channel id, local changes included; it wins over the loaded room. */
+  readonly muted: ReadonlyMap<string, boolean>;
   /** Directory lookup for a person name. */
   readonly nameOf: (userId: string) => string | null;
   /** Directory lookup for a person role. */
@@ -61,6 +70,8 @@ export interface GroupRowsArgs {
   readonly channel: CourseChannel | null;
   /** Unread count per channel id. */
   readonly unread: ReadonlyMap<string, number>;
+  /** Mute flag per channel id, local changes included. */
+  readonly muted: ReadonlyMap<string, boolean>;
 }
 
 /** Flattens the unread breakdown into a channel-id to count map. */
@@ -125,10 +136,12 @@ export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
       key: `direct:${conversation.id}`,
       target: { kind: 'direct', conversationId: conversation.id },
       title: counterpartId ? args.nameOf(counterpartId) : null,
+      peerId: counterpartId,
       isGroup: false,
       isProfessor: counterpartId ? args.roleOf(counterpartId) === 'PROFESSOR' : false,
       memberCount: null,
       unread: args.unread.get(conversation.id) ?? 0,
+      muted: args.muted.get(conversation.id) ?? conversation.muted,
     });
   }
   return rows.sort(compareRows);
@@ -142,10 +155,12 @@ export function groupRows(args: GroupRowsArgs): readonly PanelRow[] {
       key: `course:${args.courseId}`,
       target: { kind: 'course', courseId: args.courseId },
       title: null,
+      peerId: null,
       isGroup: true,
       isProfessor: false,
       memberCount: channel ? channel.members.length : null,
       unread: channel ? (args.unread.get(channel.id) ?? 0) : 0,
+      muted: channel ? (args.muted.get(channel.id) ?? false) : false,
     },
   ];
 }

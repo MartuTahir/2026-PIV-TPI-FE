@@ -1,0 +1,198 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { GROQ_CARD, PROTOCOLS } from '../../data-access/llm-provider.fixture';
+import { NewProvider } from '../../data-access/llm-provider.models';
+import {
+  LlmProviderDrawerComponent,
+  ProviderChanges,
+  ProviderDrawerMode,
+} from './llm-provider-drawer.component';
+
+describe('LlmProviderDrawerComponent', () => {
+  let fixture: ComponentFixture<LlmProviderDrawerComponent>;
+  let drawer: LlmProviderDrawerComponent;
+
+  function render(mode: ProviderDrawerMode, extra: Record<string, unknown> = {}): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [LlmProviderDrawerComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(LlmProviderDrawerComponent);
+    drawer = fixture.componentInstance;
+    fixture.componentRef.setInput('mode', mode);
+    fixture.componentRef.setInput('protocols', PROTOCOLS);
+    for (const [name, value] of Object.entries(extra)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return document.body;
+  }
+
+  afterEach(() => fixture?.destroy());
+
+  it('addStartsByPickingAnInstalledProtocol_andSkipsBuiltInsAlreadyPresent', () => {
+    render('add', { present: ['onnx-local'] });
+
+    expect(drawer.title()).toBe('Agregar proveedor');
+    expect(drawer.subtitle()).toBe('Paso 1 de 2 · protocolo');
+    expect(drawer.protocolOptions().map(option => option.value)).toEqual([
+      'anthropic',
+      'openai-compatible:groq',
+      'openai-compatible:openai',
+      'openai-compatible:openrouter',
+      'openai-compatible:deepseek',
+      'openai-compatible:mistral',
+      'openai-compatible:custom',
+    ]);
+    expect(drawer.protocolOptions()[0].description).toContain('URL fija');
+  });
+
+  it('openAiCompatibleOffersThePresets_whichFillNameAndUrl', () => {
+    render('add');
+    drawer.pickedProtocol.set('openai-compatible:groq');
+    drawer.continueWithProtocol();
+    fixture.detectChanges();
+
+    expect(drawer.title()).toBe('Agregar proveedor OpenAI compatible');
+    expect(drawer.value('displayName')).toBe('Groq');
+    expect(drawer.value('baseUrl')).toBe('https://api.groq.com/openai/v1');
+    expect(drawer.keyPlaceholder()).toBe('gsk_…');
+
+    drawer.applyPreset('openrouter');
+    expect(drawer.value('displayName')).toBe('OpenRouter');
+    expect(drawer.value('baseUrl')).toBe('https://openrouter.ai/api/v1');
+
+    drawer.applyPreset('custom');
+    expect(drawer.value('displayName')).toBe('');
+    expect(drawer.presetOptions().at(-1)?.label).toBe('Otro');
+  });
+
+  it('requiresTheKeyAndAnHttpsUrlBeforeAdding', () => {
+    render('add');
+    const added: NewProvider[] = [];
+    drawer.added.subscribe(provider => added.push(provider));
+    drawer.pickedProtocol.set('openai-compatible');
+    drawer.continueWithProtocol();
+    drawer.setValue('baseUrl', 'http://insecure.example/v1');
+
+    drawer.submit();
+
+    expect(added).toEqual([]);
+    expect(drawer.fieldError('baseUrl')).toBe('Tiene que ser una URL HTTPS.');
+    expect(drawer.fieldError('apiKey')).toBe('Completá este campo.');
+  });
+
+  it('aUrlWithBlanksAfterTheHostIsNotHttps_andOnlyTheUrlHasAnExample', () => {
+    render('add');
+    drawer.pickedProtocol.set('openai-compatible');
+    drawer.continueWithProtocol();
+    drawer.setValue('baseUrl', 'https://api.groq.com/openai/v1 extra');
+    drawer.setValue('apiKey', 'gsk_secret');
+
+    drawer.submit();
+
+    expect(drawer.fieldError('baseUrl')).toBe('Tiene que ser una URL HTTPS.');
+    const [url, key] = drawer.configFields().concat(drawer.secretFields());
+    expect(drawer.fieldPlaceholder(url)).toBe('https://…/v1');
+    expect(drawer.fieldPlaceholder(key)).toBe('');
+  });
+
+  it('emitsTheNewProviderWithItsSecretsApart', () => {
+    render('add');
+    const added: NewProvider[] = [];
+    const tested: unknown[] = [];
+    drawer.added.subscribe(provider => added.push(provider));
+    drawer.testRequested.subscribe(provider => tested.push(provider));
+    drawer.pickedProtocol.set('openai-compatible');
+    drawer.continueWithProtocol();
+    drawer.setValue('apiKey', ' gsk_secret ');
+
+    drawer.requestTest();
+    drawer.submit();
+
+    const expected = {
+      providerKey: 'openai-compatible',
+      configuration: { baseUrl: 'https://api.groq.com/openai/v1' },
+      secrets: { apiKey: 'gsk_secret' },
+    };
+    expect(tested).toEqual([expected]);
+    expect(added).toEqual([{ ...expected, displayName: 'Groq' }]);
+  });
+
+  it('aFixedUrlProtocolShowsWhereItCalls', () => {
+    render('add');
+    drawer.pickedProtocol.set('anthropic');
+    drawer.continueWithProtocol();
+
+    expect(drawer.title()).toBe('Agregar Anthropic');
+    expect(drawer.fixedUrl()).toBe('https://api.anthropic.com/v1');
+    expect(drawer.value('displayName')).toBe('Anthropic');
+  });
+
+  it('goingBackForgetsWhatWasTyped', () => {
+    render('add');
+    drawer.pickedProtocol.set('anthropic');
+    drawer.continueWithProtocol();
+    drawer.setValue('apiKey', 'sk-ant-secret');
+
+    drawer.back();
+
+    expect(drawer.protocol()).toBeUndefined();
+    expect(drawer.value('apiKey')).toBe('');
+  });
+
+  it('editChangesNameAndUrlButNeverTheKey', () => {
+    render('edit', { card: GROQ_CARD });
+    const edited: ProviderChanges[] = [];
+    drawer.edited.subscribe(changes => edited.push(changes));
+
+    expect(drawer.title()).toBe('Editar Groq');
+    drawer.setValue('displayName', 'Groq prod');
+    drawer.submit();
+
+    expect(edited).toEqual([
+      { displayName: 'Groq prod', configuration: { baseUrl: 'https://api.groq.com/openai/v1' } },
+    ]);
+  });
+
+  it('rotateSendsOnlyTheNewKey_andListsWhatStays', () => {
+    render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR', 'EVALUATOR'] });
+    const rotated: unknown[] = [];
+    drawer.rotated.subscribe(secrets => rotated.push(secrets));
+    const text = document.body.textContent ?? '';
+
+    expect(drawer.title()).toBe('Rotar clave de Groq');
+    expect(text).toContain('Las funciones que lo usan: Tutor, Evaluador');
+    expect(text).toContain('La calibración del evaluador');
+    expect(drawer.keyDate()).toBe('Rotada el 02/10/2026');
+
+    drawer.submit();
+    expect(rotated).toEqual([]);
+
+    drawer.setValue('apiKey', 'gsk_new');
+    drawer.submit();
+    expect(rotated).toEqual([{ apiKey: 'gsk_new' }]);
+  });
+
+  it('showsTheBackErrorsWhereTheyBelong', () => {
+    render('add', {
+      fieldErrors: { displayName: 'Ya hay un proveedor con ese nombre.' },
+      error: { title: 'La clave no es válida (422)', body: 'No se guardó nada.' },
+      test: { status: 'error', message: 'Rechazada por el proveedor' },
+    });
+    drawer.pickedProtocol.set('anthropic');
+    drawer.continueWithProtocol();
+    fixture.detectChanges();
+    const text = document.body.textContent ?? '';
+
+    expect(drawer.fieldError('displayName')).toBe('Ya hay un proveedor con ese nombre.');
+    expect(text).toContain('La clave no es válida (422)');
+    expect(drawer.testText()).toBe('Rechazada por el proveedor');
+  });
+
+  it('labelsThePrimaryButtonWhileBusy', () => {
+    render('rotate', { card: GROQ_CARD, busy: true });
+    expect(drawer.submitLabel()).toBe('Probando y rotando…');
+  });
+});

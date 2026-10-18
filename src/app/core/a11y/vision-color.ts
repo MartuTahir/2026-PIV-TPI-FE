@@ -2,8 +2,8 @@ import { hexToHsv, normalizeHex } from '../accent/accent-color';
 
 /**
  * Tones a custom color is mapped to in color blind mode. They are ui-kit tokens that the kit
- * remaps and checks under `data-vision` (ui-kit#106): they stay distinct from each other for
- * protanopia and deuteranopia, in light and dark.
+ * remaps and checks under `data-vision` (ui-kit#106, ui-kit#142): they stay distinct from each
+ * other for protanopia, deuteranopia and tritanopia, in light and dark.
  */
 const SAFE_TONES = {
   primary: 'var(--accent-primary-fill)',

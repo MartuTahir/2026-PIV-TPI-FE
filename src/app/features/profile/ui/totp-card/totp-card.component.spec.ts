@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TotpSetup, TotpStatus } from '../../data-access/totp.api';
 import { TotpCardComponent } from './totp-card.component';
@@ -101,6 +102,40 @@ describe('TotpCardComponent', () => {
     click('Ya la agregué');
     expect(host.textContent).toContain('muestra la app');
     expect(button('Confirmar')?.disabled).toBe(true);
+  });
+
+  it('draws the otpauth link as a QR code and keeps the key as text for who cannot scan', () => {
+    create();
+    click('Activar');
+    set('setup', SETUP);
+
+    const qr = host.querySelector('generic-qr-code svg');
+    expect(qr?.getAttribute('role')).toBe('img');
+    expect(qr?.getAttribute('aria-label')).toBe(es.profile.totp.qrLabel);
+    expect(host.textContent).toContain(es.profile.totp.keyLeadScan);
+    expect(host.textContent).toContain(es.profile.totp.keyManual);
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
+  });
+
+  it('asks to type the key, and not to scan, when the setup has no link', () => {
+    create();
+    click('Activar');
+    set('setup', { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: '' });
+
+    expect(host.querySelector('generic-qr-code')).toBeNull();
+    expect(host.textContent).toContain(es.profile.totp.keyLead);
+    expect(host.textContent).not.toContain(es.profile.totp.keyLeadScan);
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
+  });
+
+  it('says so and points to the key when the link is too long to draw', () => {
+    create();
+    click('Activar');
+    set('setup', { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: `otpauth://totp/${'x'.repeat(3000)}` });
+
+    expect(host.querySelector('generic-qr-code svg')).toBeNull();
+    expect(host.textContent).toContain(es.profile.totp.qrUnavailable);
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
   });
 
   it('sends the code of the app to confirm the setup', () => {

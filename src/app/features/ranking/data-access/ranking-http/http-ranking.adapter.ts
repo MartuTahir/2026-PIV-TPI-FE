@@ -1,17 +1,20 @@
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import type { PublicProfile } from '../../../../core/models/auth.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import type { CohortParticipant as GroupParticipant } from '../../../courses/data-access/cohort-groups.models';
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-participant.models';
 import type { EnrollmentPageResponse } from '../../../courses/data-access/enrollment.models';
 import { AvatarService } from '../../../roadmap/data-access/avatar/avatar.service';
-import { RankingDataPort } from '../ranking-data.port';
+import { RankingDataPort, RankingFailure, RankingLoadError } from '../ranking-data.port';
 import { RankingView } from '../ranking.models';
 import { BackendRankingView } from './backend-ranking.dto';
 import { SelfProfile, StudentIdentity, toRankingView } from './ranking-mapper';
@@ -68,10 +71,42 @@ const ROADMAP_API_PREFIX = '/roadmap';
 const PARTICIPANTS_PAGE_SIZE = 100;
 
 /**
+ * Every call here explains or absorbs its own error, so none raises the global error toast: the
+ * ranking page shows the cause, and the staff data and the lives fall back to what they have.
+ */
+function quiet(): { context: HttpContext } {
+  return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+}
+
+const FAILURE_BY_STATUS: Partial<Record<number, RankingFailure>> = {
+  0: 'network',
+  403: 'forbidden',
+  404: 'notFound',
+  502: 'unavailable',
+  503: 'unavailable',
+  504: 'unavailable',
+};
+
+/**
+ * Cause of a failed ranking read. A problem+json answer arrives as the `ApiError` of the auth
+ * interceptor; a request with no answer (status 0) or a body that is not problem+json, as the raw
+ * `HttpErrorResponse`. Anything else, such as an answer the mapper cannot read, is `unknown`.
+ */
+export function rankingFailureOf(error: unknown): RankingFailure {
+  const status =
+    error instanceof ApiError
+      ? error.problem.status
+      : error instanceof HttpErrorResponse
+        ? error.status
+        : undefined;
+  return (status === undefined ? undefined : FAILURE_BY_STATUS[status]) ?? 'unknown';
+}
+
+/**
  * HTTP implementation of {@link RankingDataPort} against `tpi-roadmap` (HU-24, T-24.4). The
  * server decides the view by the session role and enforces anonymity (RF-RNK-03): this adapter
- * never trims rows, it only maps them (`ranking-mapper.ts`). Errors are left untouched for the
- * caller, which shows its error state.
+ * never trims rows, it only maps them (`ranking-mapper.ts`). A failed read becomes a
+ * {@link RankingLoadError} with its cause, which the page explains.
  */
 @Injectable()
 export class HttpRankingAdapter extends RankingDataPort {
@@ -79,10 +114,13 @@ export class HttpRankingAdapter extends RankingDataPort {
   private readonly auth = inject(AuthService);
   private readonly avatars = inject(AvatarService);
 
-  override getRanking(courseCohortId: string): Observable<RankingView> {
+  override getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView> {
+    const trimmed = groupId?.trim();
+    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
     return this.http
       .get<ApiResponse<BackendRankingView>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/ranking`,
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/ranking${query}`,
+        quiet(),
       )
       .pipe(
         switchMap((response: ApiResponse<BackendRankingView>) => {
@@ -99,6 +137,9 @@ export class HttpRankingAdapter extends RankingDataPort {
             ),
           );
         }),
+        catchError((error: unknown) =>
+          throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
+        ),
       );
   }
 
@@ -138,6 +179,7 @@ export class HttpRankingAdapter extends RankingDataPort {
     const page = (n: number): Observable<EnrollmentPageResponse> =>
       this.http.get<EnrollmentPageResponse>(
         `/course/course-cohorts/${encodeURIComponent(courseCohortId)}/enrollments?page=${n}&size=${PARTICIPANTS_PAGE_SIZE}`,
+        quiet(),
       );
     return page(0).pipe(
       switchMap(first => {
@@ -171,6 +213,7 @@ export class HttpRankingAdapter extends RankingDataPort {
     });
     return this.http.get<CohortParticipantPageResponse & { content: GroupParticipant[] }>(
       `/course/course-cohorts/${encodeURIComponent(courseCohortId)}/participants?${params.toString()}`,
+      quiet(),
     );
   }
 
@@ -182,7 +225,9 @@ export class HttpRankingAdapter extends RankingDataPort {
   private profiles(ids: string[]): Observable<ReadonlyMap<string, PublicProfile>> {
     if (ids.length === 0) return of(new Map<string, PublicProfile>());
     return forkJoin(
-      ids.map(id => this.http.get<PublicProfile>(API.profile(id)).pipe(catchError(() => of(null)))),
+      ids.map(id =>
+        this.http.get<PublicProfile>(API.profile(id), quiet()).pipe(catchError(() => of(null))),
+      ),
     ).pipe(
       map(list => {
         const byId = new Map<string, PublicProfile>();
@@ -203,6 +248,7 @@ export class HttpRankingAdapter extends RankingDataPort {
     return this.http
       .get<ApiResponse<{ currentLives?: number | null }>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/progress`,
+        quiet(),
       )
       .pipe(map(response => response.data?.currentLives ?? null));
   }

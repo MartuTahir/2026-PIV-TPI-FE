@@ -185,6 +185,31 @@ describe('toRankingView — staff view', () => {
     });
     expect(view.rows[0].avatar).toEqual(placeholderAvatar(OTHER));
   });
+
+  it('keeps the data status and when the view was built (T-45.7)', () => {
+    const at = '2026-10-16T12:00:00Z';
+    const built = { dataStatus: 'STALE', generatedAt: at } as const;
+
+    expect(toRankingView({ ...staff, ...built }, SELF)).toMatchObject(built);
+    expect(toRankingView(studentView(built), SELF)).toMatchObject(built);
+  });
+
+  it('defaults availableGroups to an empty array when absent on the wire', () => {
+    const student = toRankingView(studentView(), SELF);
+    expect(student.availableGroups).toEqual([]);
+
+    const teacher = toRankingView(staff, SELF);
+    expect(teacher.availableGroups).toEqual([]);
+  });
+
+  it('copies availableGroups when present on the wire', () => {
+    const groups = [{ id: 'g-1', name: 'Comisión 1K1' }];
+    const student = toRankingView({ ...studentView(), availableGroups: groups }, SELF);
+    expect(student.availableGroups).toEqual(groups);
+
+    const teacher = toRankingView({ ...staff, availableGroups: groups }, SELF);
+    expect(teacher.availableGroups).toEqual(groups);
+  });
 });
 
 describe('mapped rows against the ranking rules', () => {

@@ -100,7 +100,7 @@ describe('HarborAvatarHudComponent', () => {
     fixture.detectChanges();
     expect(
       [...root().querySelectorAll('.hud-item-label')].map(label => label.textContent?.trim()),
-    ).toContain('Arquetipo A (Caballero)');
+    ).toContain('Caballero');
     cards()
       .find(card => card.textContent?.includes('Mago'))!
       .click();

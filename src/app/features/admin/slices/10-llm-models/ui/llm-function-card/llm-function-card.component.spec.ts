@@ -1,0 +1,235 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  ANTHROPIC_CARD,
+  GROQ_CARD,
+  ONNX_CARD,
+} from '../../../09-llm-providers/data-access/llm-provider.fixture';
+import {
+  choicesOf,
+  FunctionDraft,
+  FUNCTIONS,
+  FunctionSpec,
+} from '../../data-access/function-models.models';
+import { LlmFunctionCardComponent } from './llm-function-card.component';
+
+const CHOICES = choicesOf(
+  [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
+  { p1: [{ modelId: 'llama-3.1-8b-instant', kind: 'chat' }] },
+  'platform',
+);
+const spec = (key: FunctionSpec['key']): FunctionSpec => FUNCTIONS.find(fn => fn.key === key)!;
+
+describe('LlmFunctionCardComponent', () => {
+  let fixture: ComponentFixture<LlmFunctionCardComponent>;
+  let card: LlmFunctionCardComponent;
+
+  function render(key: FunctionSpec['key'], extra: Record<string, unknown> = {}): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [LlmFunctionCardComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(LlmFunctionCardComponent);
+    card = fixture.componentInstance;
+    fixture.componentRef.setInput('spec', spec(key));
+    fixture.componentRef.setInput('choices', CHOICES);
+    for (const [name, value] of Object.entries(extra)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
+
+  it('tutorOffersChatModelsGroupedAsProviderAndModel', () => {
+    const host = render('TUTOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+    });
+
+    expect(text(host)).toContain('Tutor');
+    expect(text(host)).toContain('Responde a los alumnos en el chat del curso.');
+    expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
+    expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
+    expect(card.status().text).toBe('Activo');
+  });
+
+  it('aCourseFunctionSaysWhoAssignedItAndWhen', () => {
+    const host = render('MODERATOR', {
+      scopeKind: 'course',
+      saved: { principal: null, backups: [] },
+      course: {
+        source: 'COURSE',
+        pending: false,
+        currentLabel: 'Groq personal · openai/gpt-oss-120b',
+        assignedLabel: 'Asignado por vos el 16/10/2026',
+      },
+    });
+
+    expect(text(host)).toContain('Asignado por vos el 16/10/2026');
+  });
+
+  it('embeddingsOnlyOffersEmbeddingModelsAndWarnsAboutReindexing', () => {
+    const host = render('EMBEDDING', { saved: { principal: null, backups: [] } });
+
+    expect(card.options().map(option => option.value)).toEqual(['p4|all-MiniLM-L6-v2']);
+    card.pick(0, 'p4|all-MiniLM-L6-v2');
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Hay que reindexar');
+    expect(card.saveLabel()).toBe('Guardar y reindexar');
+  });
+
+  it('aFullProviderDisablesItsUnregisteredModels', () => {
+    render('TUTOR', { fullProviders: ['p1'] });
+
+    const instant = card.options().find(option => option.value === 'p1|llama-3.1-8b-instant');
+    const registered = card.options().find(option => option.value === 'p1|llama-3.3-70b-versatile');
+    expect(instant?.disabled).toBe(true);
+    expect(instant?.label).toContain('(límite de 3 del proveedor)');
+    expect(registered?.disabled).toBe(false);
+  });
+
+  it('tutorBackups_upToTwoFromDifferentProviders', () => {
+    const host = render('TUTOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+    });
+    const saved: FunctionDraft[] = [];
+    card.saveRequested.subscribe(draft => saved.push(draft));
+
+    card.addBackup();
+    card.addBackup();
+    card.addBackup();
+    expect(card.draft().backups.length).toBe(2);
+    card.removeBackup(2);
+
+    card.pick(1, 'p1|llama-3.1-8b-instant');
+    fixture.detectChanges();
+    expect(card.problem()).toBe('sameProvider');
+    expect(text(host)).toContain(
+      'El principal y los respaldos tienen que ser de proveedores distintos.',
+    );
+    card.save();
+    expect(saved).toEqual([]);
+
+    card.pick(1, 'p2|claude-haiku-5-5');
+    card.save();
+    expect(saved).toEqual([
+      { principal: 'p1|llama-3.3-70b-versatile', backups: ['p2|claude-haiku-5-5'] },
+    ]);
+  });
+
+  it('discardGoesBackToWhatIsSaved', () => {
+    render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
+    card.pick(0, 'p2|claude-haiku-5-5');
+    expect(card.dirty()).toBe(true);
+    expect(card.status().text).toBe('Sin guardar');
+
+    card.discard();
+
+    expect(card.dirty()).toBe(false);
+  });
+
+  it('aNewSavedObjectWithTheSameModelsKeepsTheModelBeingPicked', () => {
+    render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
+    card.pick(0, 'p2|claude-haiku-5-5');
+
+    fixture.componentRef.setInput('saved', {
+      principal: 'p1|meta-llama/llama-guard-4-12b',
+      backups: [],
+    });
+    fixture.detectChanges();
+
+    expect(card.draft().principal).toBe('p2|claude-haiku-5-5');
+    expect(card.dirty()).toBe(true);
+  });
+
+  it('platformEvaluatorShowsTheModelInUseAndItsCandidate', () => {
+    const host = render('EVALUATOR', {
+      evaluator: {
+        activeLabel: 'claude-sonnet-5-5 · Anthropic',
+        candidateId: 'd9',
+        candidateLabel: 'gpt-4.1 · OpenAI',
+      },
+    });
+    const dropped: string[] = [];
+    card.dropCandidate.subscribe(id => dropped.push(id));
+
+    expect(text(host)).toContain('En uso:claude-sonnet-5-5 · Anthropic');
+    expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
+    expect(card.showSelectors()).toBe(false);
+    expect(card.status().text).toBe('Candidato pendiente');
+
+    const drop = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Descartar candidato'),
+    );
+    drop?.click();
+    expect(dropped).toEqual(['d9']);
+  });
+
+  it('platformEvaluatorWithoutActiveModelShowsNone', () => {
+    const host = render('EVALUATOR', {
+      evaluator: { activeLabel: '', candidateId: null, candidateLabel: null },
+    });
+
+    expect(text(host)).toContain('En uso:ninguno');
+  });
+
+  it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
+    render('EVALUATOR', {
+      evaluator: { activeLabel: 'x', candidateId: null, candidateLabel: null },
+    });
+    card.pick(0, 'p2|claude-haiku-5-5');
+    expect(card.saveLabel()).toBe('Guardar como candidato');
+  });
+
+  it('showsHowManyCoursesOverrideIt', () => {
+    const host = render('TUTOR', { overrides: 2 });
+    expect(text(host)).toContain('Cursos que la personalizan: 2');
+  });
+
+  it('courseVariant_inheritsUntilPersonalized', () => {
+    const host = render('MODERATOR', {
+      scopeKind: 'course',
+      course: { source: 'GLOBAL', pending: false, currentLabel: 'Groq · llama-guard' },
+    });
+
+    expect(text(host)).toContain('Usa la configuración global ·Groq · llama-guard');
+    expect(card.showSelectors()).toBe(false);
+
+    card.personalize();
+    fixture.detectChanges();
+    expect(card.showSelectors()).toBe(true);
+    expect(card.label(CHOICES[0])).toBe('Plataforma · llama-3.3-70b-versatile');
+    expect(card.label({ ...CHOICES[0], origin: 'course' })).toBe(
+      'Este curso · Groq · llama-3.3-70b-versatile',
+    );
+  });
+
+  it('courseVariant_canGoBackToTheGlobalAndShowsAPendingEvaluator', () => {
+    const host = render('EVALUATOR', {
+      scopeKind: 'course',
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+      course: { source: 'COURSE', pending: true, currentLabel: 'Anthropic · claude-haiku-5-5' },
+    });
+    let resets = 0;
+    card.resetRequested.subscribe(() => resets++);
+
+    expect(text(host)).toContain('Personalizado ·Anthropic · claude-haiku-5-5');
+    expect(text(host)).toContain('Pendiente de calibración del curso');
+    const reset = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Volver a la configuración global'),
+    );
+    reset?.click();
+    expect(resets).toBe(1);
+  });
+
+  it('showsTheTestOfEachSlot', () => {
+    const host = render('MODERATOR', {
+      saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
+      tests: { 'p1|meta-llama/llama-guard-4-12b': { status: 'ok', latencyMs: 210 } },
+    });
+    expect(text(host)).toContain('OK · 210 ms');
+  });
+});

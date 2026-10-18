@@ -1,0 +1,120 @@
+:host {
+  display: block;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 75rem;
+  margin-inline: auto;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-h2);
+}
+
+.lede,
+.note {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.note {
+  font-size: var(--fs-small);
+}
+
+.lede {
+  max-width: 80ch;
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-small);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.strip.down {
+  background: color-mix(in srgb, var(--tpi-danger) 12%, transparent);
+  border-color: transparent;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-2);
+  vertical-align: 1px;
+  border-radius: 50%;
+}
+
+.dot.ok {
+  background: var(--tpi-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-success) 20%, transparent);
+}
+
+.dot.down {
+  background: var(--tpi-danger);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bar .strip {
+  flex: 1 1 24rem;
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* Cards: as many columns as fit, so the page needs less scrolling. */
+.list.cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: var(--space-3);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
+}

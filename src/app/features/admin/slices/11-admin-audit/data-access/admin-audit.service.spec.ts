@@ -292,13 +292,27 @@ describe('buildAuditRequest', () => {
 
   it('buildAuditRequest_blankFilters_omitsThem', () => {
     // GIVEN
-    const filters = { resource: '   ', actorId: '', eventType: '', from: '', to: '' };
+    const filters = { resource: '   ', actorId: '', eventType: '', entity: '', from: '', to: '' };
 
     // WHEN
     const request = buildAuditRequest({ filters, offset: 0 });
 
     // THEN
     expect(request.params).toEqual({ limit: 8, offset: 0 });
+  });
+
+  it('buildAuditRequest_entityFilter_isUiOnlyAndDoesNotSendEntityTypeParam', () => {
+    // GIVEN
+    const filters = { ...EMPTY_AUDIT_FILTERS, entity: 'parameters' };
+
+    // WHEN
+    const request = buildAuditRequest({ filters, offset: 0 });
+
+    // THEN
+    expect(request.params).toEqual({
+      limit: 8,
+      offset: 0,
+    });
   });
 
   it('buildAuditRequest_unparseableDate_omitsThatDate', () => {

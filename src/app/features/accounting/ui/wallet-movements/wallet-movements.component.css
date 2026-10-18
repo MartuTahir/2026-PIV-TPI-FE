@@ -20,6 +20,14 @@
   padding: var(--space-4) var(--space-4) var(--space-3);
 }
 
+/* The title and its help button, side by side. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .title {
   display: flex;
   align-items: center;

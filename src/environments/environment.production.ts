@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
+  godMode: false,
   apiUrl: '/api',
   // Public OAuth client id of the Google sign-in (not a secret). The backend checks it against the token's
   // audience. Blank keeps the buttons visible but answers "not available".

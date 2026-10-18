@@ -1,0 +1,137 @@
+<section class="panel" [attr.aria-labelledby]="'providers-title-' + scope().kind">
+  <div class="head">
+    <div class="intro">
+      <h2 class="title" [id]="'providers-title-' + scope().kind">
+        {{ copy().title | t }}
+      </h2>
+      <p class="lede">
+        {{ copy().lede | t }}
+        <span class="note">{{ copy().note | t }}</span>
+      </p>
+    </div>
+    <generic-button
+      variant="primary"
+      [disabled]="vaultDown() || protocols.isLoading()"
+      [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
+      (click)="openAdd()"
+    >
+      <span aria-hidden="true">+</span>
+      {{ 'admin.llm.providers.add' | t }}
+    </generic-button>
+  </div>
+
+  <div class="bar">
+    <div class="strip" [class.down]="vaultDown()" role="status">
+      @if (vaultDown()) {
+        <span>
+          <span class="dot down" aria-hidden="true"></span>
+          <b>{{ 'admin.llm.providers.vault.down' | t }}</b>
+        </span>
+        <span class="muted">{{ 'admin.llm.providers.vault.downBody' | t }}</span>
+      } @else if (status.value()) {
+        <span>
+          <span class="dot ok" aria-hidden="true"></span>
+          <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
+        </span>
+        <span class="muted">{{ 'admin.llm.providers.vault.upBody' | t }}</span>
+      }
+      <span class="muted count">
+        {{ 'admin.llm.providers.vault.counts' | t: { providers: total(), keys: keyCount() } }}
+      </span>
+    </div>
+    <generic-view-toggle
+      [mode]="mode()"
+      (modeChange)="setMode($event)"
+      [groupLabel]="'admin.llm.providers.view.label' | t"
+      [cardsLabel]="'admin.llm.providers.view.cards' | t"
+      [cardsTitle]="'admin.llm.providers.view.cards' | t"
+      [listLabel]="'admin.llm.providers.view.list' | t"
+      [listTitle]="'admin.llm.providers.view.list' | t"
+    />
+  </div>
+
+  @if (cards.isLoading() && total() === 0) {
+    <div class="list" aria-busy="true">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (cards.error()) {
+    <generic-empty-state
+      [title]="'admin.llm.providers.loadError' | t"
+      [description]="'admin.llm.common.retryHint' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="cards.reload()">
+        {{ 'admin.llm.common.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (total() === 0) {
+    <generic-empty-state [title]="copy().emptyTitle | t" [description]="copy().empty | t" />
+  } @else {
+    <ul class="list" [class.cards]="mode() === 'cards'" role="list">
+      @for (card of visible(); track card.id) {
+        <li>
+          <app-llm-provider-card
+            [card]="card"
+            [protocolName]="protocolName(card)"
+            [destination]="destination(card)"
+            [needsKey]="needsKeyFor(card)"
+            [builtin]="!needsKeyFor(card)"
+            [vaultDown]="vaultDown()"
+            [test]="tests()[card.id] ?? null"
+            [layout]="mode() === 'list' ? 'row' : 'card'"
+            (action)="onAction(card, $event)"
+          />
+        </li>
+      }
+    </ul>
+    @if (total() > pageSize()) {
+      <div class="pagination">
+        <generic-pagination
+          [(page)]="page"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="total()"
+          [noun]="'admin.llm.providers.noun' | t"
+          [showingLabel]="'admin.llm.common.pagination.showing' | t"
+          [ofLabel]="'admin.llm.common.pagination.of' | t"
+          [pageSizeLabel]="'admin.llm.common.pagination.pageSize' | t"
+          [navLabel]="'admin.llm.common.pagination.nav' | t"
+          [previousLabel]="'admin.llm.common.pagination.previous' | t"
+          [nextLabel]="'admin.llm.common.pagination.next' | t"
+          [pageLabel]="'admin.llm.common.pagination.page' | t"
+        />
+      </div>
+    }
+  }
+</section>
+
+@if (overlay(); as open) {
+  @if (open.kind === 'remove') {
+    <app-llm-remove-provider-modal
+      [name]="open.card.displayName"
+      [protocolName]="protocolName(open.card)"
+      [usages]="removeUsages()"
+      [busy]="busy()"
+      (closed)="closeOverlay()"
+      (confirmed)="remove()"
+      (goToModels)="onGoToModels()"
+    />
+  } @else {
+    <app-llm-provider-drawer
+      [mode]="open.kind"
+      [protocols]="protocols.value()"
+      [present]="present()"
+      [card]="open.card"
+      [usedBy]="overlayUsedBy()"
+      [busy]="busy()"
+      [test]="drawerTest()"
+      [error]="drawerError()"
+      [fieldErrors]="fieldErrors()"
+      (closed)="closeOverlay()"
+      (testRequested)="testNew($event)"
+      (added)="add($event)"
+      (edited)="edit($event)"
+      (rotated)="rotate($event)"
+    />
+  }
+}

@@ -14,6 +14,8 @@ import type {
 } from '../../data-access/accounting-movements';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * One row with the lives, coins and XP of the student in one course. Lives and coins double as
@@ -21,7 +23,15 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-economy-stats',
-  imports: [TPipe, GenericButton, GenericIcon, GenericItemIcon, GenericProgress, GenericXpBar],
+  imports: [
+    TPipe,
+    GenericButton,
+    GenericIcon,
+    GenericItemIcon,
+    GenericProgress,
+    GenericXpBar,
+    HelpHintComponent,
+  ],
   template: `
     <section class="strip" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
       <article class="res lives" [class.active]="active() === 'lives'">
@@ -29,7 +39,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           <generic-item-icon kind="heart" [size]="26" />
         </span>
         <div class="res-top">
-          <h3 class="res-k">{{ 'accounting.stats.lives' | t }}</h3>
+          <div class="res-name">
+            <h3 class="res-k">{{ 'accounting.stats.lives' | t }}</h3>
+            <app-help-hint [topic]="help.lives" />
+          </div>
           <generic-button variant="link" size="sm" (click)="toggle('lives')">
             {{ filterLabel('lives') | t }}
           </generic-button>
@@ -51,7 +64,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           <generic-item-icon kind="coin" [size]="26" />
         </span>
         <div class="res-top">
-          <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
+          <div class="res-name">
+            <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
+            <app-help-hint [topic]="help.coins" />
+          </div>
           <generic-button variant="link" size="sm" (click)="toggle('coins')">
             {{ filterLabel('coins') | t }}
           </generic-button>
@@ -113,6 +129,9 @@ export class EconomyStatsComponent {
 
   /** Emitted with the resource to filter the movements by, or `all` to clear the filter. */
   readonly filter = output<MovementResourceFilter>();
+
+  /** Help of lives and coins. XP has none: Accounting does not handle it. */
+  protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
   /** Numbers follow the language the user picked. */
