@@ -141,6 +141,8 @@
         [pageSize]="pageSize()"
         [totalPages]="totalPages()"
         [total]="totalElements()"
+        [sortKey]="sortKey()"
+        [sortDir]="sortDir()"
         [canEdit]="canWrite()"
         [emptyTitle]="
           hasActiveFilters()
@@ -152,6 +154,7 @@
             ? 'courses.participants.noMatchesDescription'
             : 'courses.participants.emptyDescription'
         "
+        (sortChange)="onSortChange($event)"
         (pageChange)="onPageChange($event)"
         (changeRole)="onDirectRoleChange($event)"
         (toggleGroup)="onToggleParticipantGroup($event)"

@@ -66,7 +66,6 @@ import {
 } from '../../data-access/order-status.models';
 import { describePurchaseOutcome, PurchaseOutcome } from '../../data-access/purchase-outcome';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
-import { marketProblemOf } from '../../data-access/market-api-error';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
 import { toOrderStatusEvent } from '../../data-access/student-orders.models';
@@ -93,7 +92,6 @@ export type PurchaseState =
       readonly status: 'failed';
       readonly offerId: number;
       readonly message: string;
-      readonly problem?: ReturnType<typeof marketProblemOf>;
     }
   | {
       readonly status: 'accepted';
@@ -465,20 +463,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
             (done)="isDetailOpen.set(false)"
             (purchase)="purchase(selected.offer)"
           />
-          @if (purchaseProblem(); as problem) {
-            <div class="purchase-problem" role="alert">
-              @if (problem.detail) {
-                <p>{{ problem.detail }}</p>
-              }
-              @if (problem.errors.length) {
-                <ul [attr.aria-label]="'marketplace.purchases.validationErrors' | t">
-                  @for (error of problem.errors; track $index) {
-                    <li>{{ error.field }}: {{ error.message }}</li>
-                  }
-                </ul>
-              }
-            </div>
-          }
         </div>
       }
     </app-offer-detail-modal>
@@ -701,13 +685,6 @@ export class CatalogPageComponent {
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
   private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
-  /** Server problem details of the failed purchase of the offer open in the modal. */
-  readonly purchaseProblem = computed(() => {
-    const state = this.purchaseState();
-    return state.status === 'failed' && state.offerId === this.selectedOffer()?.id
-      ? state.problem
-      : undefined;
-  });
   /**
    * Offer open in the modal with its purchase view, or `null`. Derived here so the
    * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
@@ -865,7 +842,6 @@ export class CatalogPageComponent {
             status: 'failed',
             offerId: offer.id,
             message: purchaseErrorMessage(this.i18n, error),
-            problem: marketProblemOf(error),
           });
         },
       });

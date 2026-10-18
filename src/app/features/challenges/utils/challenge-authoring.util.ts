@@ -54,13 +54,13 @@ export function toDateTimeLocal(value: string | null | undefined): string {
 }
 
 /** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */
-export type DueDateProblem = '' | 'deadlineRequired' | 'deadlinePast';
+export type DueDateProblem = '' | 'deadlinePast';
 
 /**
- * Mirrors the engine rule for creation and edits (G09-HU33): the due date is required, and a new
- * or moved one must lie after `now`. Keeping the loaded deadline is fine even after it passed; on
- * creation there is none (`loaded` is null). The browser reads a `datetime-local` value as local
- * time.
+ * Mirrors the engine rule (G09-HU39): the due date is optional and belongs to the attempt, not to
+ * the catalog. Empty is always valid and clears it; a new or moved one must lie after `now`.
+ * Keeping the loaded deadline is fine even after it passed. The browser reads a `datetime-local`
+ * value as local time.
  */
 export function dueDateProblem(
   input: string,
@@ -68,7 +68,7 @@ export function dueDateProblem(
   now: number = Date.now(),
 ): DueDateProblem {
   if (!input) {
-    return 'deadlineRequired';
+    return '';
   }
   if (input === toDateTimeLocal(loaded)) {
     return '';
@@ -134,14 +134,9 @@ export function wholeNumberOrNull(raw: string): number | null {
 }
 
 /** What the advanced settings need to know of the basic fields, as they hold it right now. */
-export function settingsContext(
-  retries: string,
-  approvalThreshold: string,
-  mandatory: boolean,
-): SettingsContext {
+export function settingsContext(retries: string, approvalThreshold: string): SettingsContext {
   return {
     retries: wholeNumberOrNull(retries),
     approvalThreshold: wholeNumberOrNull(approvalThreshold),
-    mandatory,
   };
 }

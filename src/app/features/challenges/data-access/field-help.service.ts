@@ -8,7 +8,6 @@ export type HelpField =
   | 'retries'
   | 'approvalThreshold'
   | 'difficulty'
-  | 'mandatory'
   | 'timeLimitMinutes'
   | 'onTimeLimit'
   | 'cooldownMinutes'
@@ -35,7 +34,6 @@ const LABEL_KEYS: Record<HelpField, string> = {
   retries: 'challengeForm.fields.retries',
   approvalThreshold: 'challengeHelp.names.approvalThreshold',
   difficulty: 'challengeForm.fields.difficulty',
-  mandatory: 'challengeForm.fields.mandatory',
   timeLimitMinutes: 'challengeSettings.window.timeLimitMinutes',
   onTimeLimit: 'challengeSettings.window.onTimeLimit',
   cooldownMinutes: 'challengeSettings.window.cooldownMinutes',

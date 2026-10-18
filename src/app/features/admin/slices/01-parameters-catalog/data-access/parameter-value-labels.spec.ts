@@ -51,6 +51,10 @@ describe('PARAMETER_VALUE_DISPLAY', () => {
     expect(outsideCatalog).toEqual([]);
   });
 
+  it('should not describe PAR-21, which Backoffice does not seed', () => {
+    expect('PAR-21' in PARAMETER_VALUE_DISPLAY).toBe(false);
+  });
+
   it('should give every object parameter at least one entry label', () => {
     const withoutLabels = Object.entries(PARAMETER_VALUE_DISPLAY)
       .filter(([, display]) => display.entryLabels && Object.keys(display.entryLabels).length === 0)

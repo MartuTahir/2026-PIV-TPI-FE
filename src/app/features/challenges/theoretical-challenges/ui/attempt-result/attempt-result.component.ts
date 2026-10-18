@@ -12,7 +12,9 @@ import {
   AttemptResult,
   AttemptResultItem,
   AttemptResultStatus,
+  StudentContent,
   StudentQuestion,
+  engineClosesAtTimeUp,
 } from '../../data-access/student-attempt.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { StatementViewComponent } from '../statement-view/statement-view.component';
@@ -45,6 +47,8 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericCalloutT
   UNDER_REVIEW: 'cyan',
   NO_ANSWERS: 'neutral',
   CORRECTION_EXPIRED: 'gold',
+  CLOSED_BY_ENGINE: 'gold',
+  LATE_REJECTED: 'red',
 };
 
 /**
@@ -250,16 +254,25 @@ export class AttemptResultComponent {
    */
   readonly detail = input(true);
 
+  /**
+   * HU102: what the engine does when the time is up. With SUBMIT or CLOSE a passed deadline does
+   * not wait for the student: the notice says the engine hands in or closes the attempt.
+   */
+  readonly onTimeLimit = input<StudentContent['onTimeLimit']>(null);
+
   /** The notice of a state without a grade, or null when there is none to show. */
   readonly notice = computed(() => {
     this.i18n.lang();
     const status = this.result().status;
     const tone = NOTICE_TONES[status];
+    const action = this.onTimeLimit();
+    const key =
+      status === 'DEADLINE_PASSED' && engineClosesAtTimeUp(action) ? `${status}_${action}` : status;
     return tone
       ? {
           tone,
-          title: this.i18n.t(`attemptResult.notice.${status}.title`),
-          message: this.i18n.t(`attemptResult.notice.${status}.message`),
+          title: this.i18n.t(`attemptResult.notice.${key}.title`),
+          message: this.i18n.t(`attemptResult.notice.${key}.message`),
         }
       : null;
   });

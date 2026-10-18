@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Observable, Subject, of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
@@ -145,7 +145,9 @@ describe('SectionResourcesContainerComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('app-section-resource-list')).toBeNull();
-    expect(host.querySelector('app-roadmap-section-nodes h4')?.textContent).toContain('Nodos');
+    expect(host.querySelector('app-roadmap-section-nodes .nodes-heading')?.textContent).toContain(
+      'Nodos',
+    );
     expect(fixture.componentInstance.resources()).toEqual([
       {
         id: FILE_CONTENT.id,

@@ -54,6 +54,7 @@ describe('CohortArchiveCardComponent', () => {
     expect(text()).toContain('situación académica final');
     expect(text()).toContain('Cuestionarios bloqueantes entregados');
     expect(text()).toContain('sin desafíos abiertos');
+    expect(text()).toContain('Sin intentos esperando nota en el evaluador.');
   });
 
   it('does not let a read-only user archive', () => {
@@ -87,7 +88,7 @@ describe('CohortArchiveCardComponent', () => {
 
     expect(document.body.textContent).toContain('La cursada todavía no terminó');
     expect(component.earlyArchiveWarning()).toBe(
-      'La fecha de fin es el 31/07/2026. Si archivás ahora, la cohorte se cierra antes de tiempo.',
+      'La fecha de fin es el 31/07/2026. Si archivás ahora, el curso se cierra antes de tiempo.',
     );
     expect(component.confirmDisabled()).toBe(true);
 

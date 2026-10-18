@@ -13,12 +13,14 @@ import {
 
 import {
   Alert,
+  AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
+import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
@@ -39,6 +41,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
     GenericTabs,
     GenericTitle,
     ActiveAlertsListComponent,
+    AlertNotifyModalComponent,
     AlertThresholdModalComponent,
     AlertThresholdTableComponent,
   ],
@@ -111,6 +114,11 @@ export class AlertsPageComponent {
   /** Delete confirmation modal control */
   readonly isDeleteModalOpen = signal<boolean>(false);
   readonly thresholdToDelete = signal<AlertThreshold | null>(null);
+
+  /** Student notification modal control (HU23 / S3-30) */
+  readonly isNotifyModalOpen = signal<boolean>(false);
+  readonly alertToNotify = signal<Alert | null>(null);
+  readonly isNotifying = signal<boolean>(false);
 
   /** Error feedback */
   readonly feedbackError = signal<string | null>(null);
@@ -249,6 +257,42 @@ export class AlertsPageComponent {
       error: () => {
         this.isMutating.set(false);
         this.feedbackError.set('No se pudo resolver la alerta.');
+      },
+    });
+  }
+
+  openNotifyModal(alert: Alert): void {
+    this.alertToNotify.set(alert);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.isNotifyModalOpen.set(true);
+  }
+
+  closeNotifyModal(): void {
+    this.isNotifyModalOpen.set(false);
+    this.alertToNotify.set(null);
+  }
+
+  confirmNotification(request: AlertNotificationRequest): void {
+    const alert = this.alertToNotify();
+    if (!alert) {
+      return;
+    }
+
+    this.isNotifying.set(true);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+
+    this.alertsService.notifyAlert(alert.id, request).subscribe({
+      next: () => {
+        this.isNotifying.set(false);
+        this.closeNotifyModal();
+        this.feedbackSuccess.set('Notificación enviada a los alumnos afectados.');
+        this.alertsResource.reload();
+      },
+      error: () => {
+        this.isNotifying.set(false);
+        this.feedbackError.set('Error al enviar la notificación a los alumnos afectados.');
       },
     });
   }

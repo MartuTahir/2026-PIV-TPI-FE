@@ -11,6 +11,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import type { PresenceStatus } from '../../data-access/presence.models';
 import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
 import { DirectConversationViewComponent } from './direct-conversation-view.component';
 
@@ -156,5 +157,54 @@ describe('DirectConversationViewComponent', () => {
 
     expect(emitted).toHaveBeenCalledWith('hola');
     expect(fixture.componentInstance.draft()).toBe('');
+  });
+
+  // ── Presence of the counterpart (HU3/18 T07) ───────────────────────────────
+
+  describe('peer presence', () => {
+    function withPresence(status: PresenceStatus): HTMLElement {
+      fixture.componentRef.setInput('peerPresence', status);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function dot(element: HTMLElement): Element | null {
+      return element.querySelector('.conversation__header app-presence-dot .presence');
+    }
+
+    it('shows the dot in the header when the peer is online', () => {
+      const element = withPresence('ONLINE');
+
+      expect(dot(element)?.classList.contains('presence-online')).toBe(true);
+    });
+
+    it('states "En línea" visibly next to the name, not only a colour', () => {
+      const element = withPresence('ONLINE');
+
+      const label = element.querySelector('.conversation__header .presence-label');
+      expect(label?.textContent?.trim()).toBe('En línea');
+      expect(label?.classList.contains('presence-label-hidden')).toBe(false);
+    });
+
+    it('shows the offline state when the peer is offline', () => {
+      const element = withPresence('OFFLINE');
+
+      expect(dot(element)?.classList.contains('presence-offline')).toBe(true);
+      expect(element.textContent).toContain('Desconectado');
+    });
+
+    it('shows NO indicator when the presence is UNKNOWN', () => {
+      const element = withPresence('UNKNOWN');
+
+      expect(dot(element)).toBeNull();
+      expect(element.textContent).not.toContain('Desconectado');
+      expect(element.textContent).not.toContain('En línea');
+    });
+
+    it('shows no indicator by default, before any presence is known', () => {
+      fixture.detectChanges();
+
+      expect(dot(fixture.nativeElement as HTMLElement)).toBeNull();
+    });
   });
 });

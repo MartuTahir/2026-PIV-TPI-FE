@@ -7,13 +7,46 @@ import {
   effect,
   input,
   model,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import monaco from './monaco-setup';
+
+/** A text selection of the editor, as offsets of the whole text. */
+export interface EditorSelection {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** A range of whole lines marked in the editor, with the tag shown on it. */
+export interface LineMark {
+  readonly from: number;
+  readonly to: number;
+  readonly label: string;
+}
+
+/** A range of whole lines, from 1. */
+export interface LineSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Prefix of the overlay widgets that tag the marked lines. */
+const LINE_MARK_TAG_ID = 'app.line-mark-tag.';
+
+/** Pixels between a tag and the right edge of the code area. */
+const TAG_GAP = 8;
+
+/** Id of the content widget and of the editor action of the selection. */
+const SELECTION_ACTION_ID = 'app.selection-action';
+
+/** Class of the fragments that match the highlight pattern. */
+const HIGHLIGHT_CLASS = 'monaco-highlight';
 
 /**
  * Resolves the Monaco theme from the platform's `data-theme` attribute, the
@@ -40,11 +73,16 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
  * recreated over a persistent model (keeping the content) whenever the theme
  * actually changes, because `monaco.editor.setTheme` does not always repaint
  * already-created editors.
+ *
+ * With `selectionActionLabel`, a selection the parent accepts shows one kit
+ * button anchored above it (a Monaco content widget, so it follows scrolling);
+ * the same action runs on Alt+M (Ctrl/Cmd+Shift+M belongs to the browser).
  */
 @Component({
   selector: 'app-monaco-editor',
   standalone: true,
-  imports: [GenericEmptyState],
+  host: { '[class.pick-lines]': 'pickLineNumbers()' },
+  imports: [GenericButton, GenericEmptyState],
   template: `
     @if (editorUnavailable()) {
       <generic-empty-state
@@ -53,6 +91,11 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
       />
     } @else {
       <div class="monaco-host" #editorHost></div>
+      <div class="selection-menu" #selectionMenu [hidden]="!actionSelection()">
+        <generic-button variant="primary" size="sm" (click)="runSelectionAction()">
+          {{ selectionActionLabel() }}
+        </generic-button>
+      </div>
     }
   `,
   styles: [
@@ -66,6 +109,46 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
       .monaco-host {
         width: 100%;
         height: 100%;
+      }
+
+      .selection-menu {
+        padding: var(--space-1);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface);
+        box-shadow: 0 2px 8px color-mix(in srgb, var(--tpi-text) 20%, transparent);
+      }
+
+      :host ::ng-deep .monaco-highlight {
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-primary) 22%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-mark {
+        background: color-mix(in srgb, var(--tpi-warning) 16%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-mark-gutter {
+        border-left: 4px solid var(--tpi-warning);
+      }
+
+      :host ::ng-deep .monaco-line-pending {
+        background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
+      }
+
+      /* Size and line height come from the editor font, so the tag zooms with the code. */
+      :host ::ng-deep .monaco-line-mark-label {
+        padding: 0 var(--space-2);
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-warning) 30%, var(--tpi-surface));
+        color: var(--tpi-text);
+        font-weight: 600;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      :host(.pick-lines) ::ng-deep .monaco-editor .margin-view-overlays .line-numbers {
+        cursor: pointer;
       }
     `,
   ],
@@ -95,6 +178,62 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   readonly readOnly = input(false);
 
   /**
+   * Label of the action offered on a selection; null turns the action off.
+   */
+  readonly selectionActionLabel = input<string | null>(null);
+
+  /**
+   * Tells which selections the action applies to; any by default.
+   */
+  readonly canActOnSelection = input<(selection: EditorSelection) => boolean>(() => true);
+
+  /**
+   * Fragments to highlight, such as markers; null highlights nothing.
+   */
+  readonly highlightPattern = input<RegExp | null>(null);
+
+  /**
+   * Whether a selection shows the floating menu; the action stays in the
+   * context menu and on the shortcut either way.
+   */
+  readonly showSelectionMenu = input(true);
+
+  /**
+   * Whole-line ranges to mark, each with its tag. They follow the edits.
+   */
+  readonly lineMarks = input<readonly LineMark[]>([]);
+
+  /**
+   * Line picked as the start of a range not closed yet, or null.
+   */
+  readonly pendingLine = input<number | null>(null);
+
+  /**
+   * Whether clicking a line number emits it, to pick lines.
+   */
+  readonly pickLineNumbers = input(false);
+
+  /**
+   * Emits the selection the action was run on.
+   */
+  readonly selectionAction = output<EditorSelection>();
+
+  /**
+   * Emits the line number clicked, when picking line numbers.
+   */
+  readonly lineNumberClick = output<number>();
+
+  /**
+   * Emits the marked ranges after an edit moved them, in their order.
+   */
+  readonly lineMarksChange = output<LineSpan[]>();
+
+  /**
+   * Selection the action can run on now, or null when the menu is hidden.
+   */
+  readonly actionSelection = signal<EditorSelection | null>(null);
+
+  /**
    * Whether Monaco failed to initialize, so the embedded IDE cannot be
    * offered. In that case an error state replaces the editor area.
    */
@@ -106,11 +245,34 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private readonly domTheme = signal(readDomTheme());
 
   private readonly editorHost = viewChild<ElementRef<HTMLDivElement>>('editorHost');
+  private readonly selectionMenu = viewChild<ElementRef<HTMLDivElement>>('selectionMenu');
   private editor?: monaco.editor.IStandaloneCodeEditor;
   private model?: monaco.editor.ITextModel;
   private observer: MutationObserver | null = null;
   private lastTheme: string | undefined;
   private readonly disposables: monaco.IDisposable[] = [];
+  /** Listeners of the current editor, disposed when it is recreated. */
+  private editorDisposables: monaco.IDisposable[] = [];
+  private highlights?: monaco.editor.IEditorDecorationsCollection;
+  /** One tracked decoration per line mark, so an edit moves it. */
+  private markRanges?: monaco.editor.IEditorDecorationsCollection;
+  /** The pending line. */
+  private markTags?: monaco.editor.IEditorDecorationsCollection;
+  /** One tag per line mark, at the right edge of its first line. */
+  private tagWidgets: monaco.editor.IOverlayWidget[] = [];
+  private menuWidget?: monaco.editor.IContentWidget;
+  private menuPosition: monaco.IPosition | null = null;
+
+  private readonly highlightSync = effect(() => {
+    this.highlightPattern();
+    this.refreshHighlights();
+  });
+
+  private readonly lineMarkSync = effect(() => {
+    this.lineMarks();
+    this.pendingLine();
+    this.refreshLineMarks();
+  });
 
   private readonly valueSync = effect(() => {
     const next = this.value();
@@ -179,10 +341,19 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     }
     this.model = monaco.editor.createModel(this.value(), this.language());
     this.disposables.push(
-      this.model.onDidChangeContent(() => {
+      this.model.onDidChangeContent(change => {
+        // An edit moves the marked lines; a whole new text (a flush) does not.
+        if (!change.isFlush) {
+          this.emitMovedLineMarks();
+          this.layoutTags();
+        }
         const next = this.model?.getValue() ?? '';
         if (next !== this.value()) {
           this.value.set(next);
+        }
+        this.refreshHighlights();
+        if (change.isFlush) {
+          this.refreshLineMarks();
         }
       }),
     );
@@ -200,6 +371,13 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     if (!model) {
       return;
     }
+    this.editorDisposables.forEach(disposable => disposable.dispose());
+    this.editorDisposables = [];
+    this.highlights = undefined;
+    this.markRanges = undefined;
+    this.markTags = undefined;
+    this.tagWidgets = [];
+    this.menuWidget = undefined;
     this.editor?.dispose();
     this.editor = monaco.editor.create(host, {
       model,
@@ -213,6 +391,295 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       // cut by the pane bounds.
       fixedOverflowWidgets: true,
     });
+    this.refreshHighlights();
+    this.refreshLineMarks();
+    this.wireSelectionAction(this.editor);
+    this.wireLineNumberPicking(this.editor);
+    this.wireTagLayout(this.editor);
+  }
+
+  /**
+   * Emits the line number clicked in the gutter, when picking line numbers.
+   * @param editor the editor just created
+   */
+  private wireLineNumberPicking(editor: monaco.editor.IStandaloneCodeEditor): void {
+    if (!this.pickLineNumbers()) {
+      return;
+    }
+    this.editorDisposables.push(
+      editor.onMouseDown(event => {
+        const line = event.target.position?.lineNumber;
+        if (event.target.type === monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS && line) {
+          this.lineNumberClick.emit(line);
+        }
+      }),
+    );
+  }
+
+  /**
+   * Draws the marked lines with their tags and the pending line.
+   */
+  private refreshLineMarks(): void {
+    const editor = this.editor;
+    const model = this.model;
+    const marks = this.lineMarks();
+    const pending = this.pendingLine();
+    if (!editor || !model || (marks.length === 0 && pending === null && !this.markRanges)) {
+      return;
+    }
+    const last = model.getLineCount();
+    const line = (number: number): number => Math.min(Math.max(number, 1), last);
+    const endOf = (number: number): number => model.getLineMaxColumn(line(number));
+    this.markRanges ??= editor.createDecorationsCollection();
+    this.markRanges.set(
+      marks.map(mark => ({
+        range: new monaco.Range(line(mark.from), 1, line(mark.to), endOf(mark.to)),
+        options: {
+          isWholeLine: true,
+          className: 'monaco-line-mark',
+          linesDecorationsClassName: 'monaco-line-mark-gutter',
+          stickiness: monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges,
+        },
+      })),
+    );
+    this.markTags ??= editor.createDecorationsCollection();
+    this.markTags.set(
+      pending === null
+        ? []
+        : [
+            {
+              range: new monaco.Range(line(pending), 1, line(pending), 1),
+              options: { isWholeLine: true, className: 'monaco-line-pending' },
+            },
+          ],
+    );
+    this.drawTags(editor, marks);
+  }
+
+  /**
+   * Tags each marked range on its first line, anchored to the right edge of
+   * the editor. The tags are overlay widgets (this Monaco build does not draw
+   * injected text) placed by {@link layoutTags}.
+   * @param editor the editor
+   * @param marks the marked ranges
+   */
+  private drawTags(editor: monaco.editor.IStandaloneCodeEditor, marks: readonly LineMark[]): void {
+    this.tagWidgets.forEach(widget => editor.removeOverlayWidget(widget));
+    this.tagWidgets = marks.map((mark, index) => {
+      const tag = document.createElement('span');
+      tag.className = 'monaco-line-mark-label';
+      tag.textContent = mark.label;
+      const widget: monaco.editor.IOverlayWidget = {
+        getId: () => LINE_MARK_TAG_ID + index,
+        getDomNode: () => tag,
+        getPosition: () => null,
+      };
+      editor.addOverlayWidget(widget);
+      return widget;
+    });
+    this.layoutTags();
+  }
+
+  /**
+   * Keeps the tags in place when the editor scrolls, resizes or zooms.
+   * @param editor the editor just created
+   */
+  private wireTagLayout(editor: monaco.editor.IStandaloneCodeEditor): void {
+    if (!this.pickLineNumbers() && this.lineMarks().length === 0) {
+      return;
+    }
+    this.editorDisposables.push(
+      editor.onDidScrollChange(() => this.layoutTags()),
+      editor.onDidLayoutChange(() => this.layoutTags()),
+      editor.onDidChangeConfiguration(() => this.layoutTags()),
+    );
+  }
+
+  /**
+   * Places each tag on the first line of its tracked range, at the right
+   * edge of the editor and with the editor font, so it follows the edits,
+   * the scroll and the zoom of the code.
+   */
+  private layoutTags(): void {
+    const editor = this.editor;
+    const model = this.model;
+    if (!editor || !model || this.tagWidgets.length === 0) {
+      return;
+    }
+    const font = editor.getOption(monaco.editor.EditorOption.fontInfo) as monaco.editor.FontInfo;
+    const layout = editor.getLayoutInfo();
+    const ranges = this.markRanges?.getRanges() ?? [];
+    const marks = this.lineMarks();
+    this.tagWidgets.forEach((widget, index) => {
+      const tag = widget.getDomNode();
+      const line = Math.min(
+        ranges[index]?.startLineNumber ?? marks[index]?.from ?? 1,
+        model.getLineCount(),
+      );
+      const top = editor.getTopForLineNumber(line) - editor.getScrollTop();
+      tag.style.position = 'absolute';
+      tag.style.fontFamily = font.fontFamily;
+      tag.style.fontSize = `${font.fontSize}px`;
+      tag.style.lineHeight = `${font.lineHeight}px`;
+      tag.style.top = `${top}px`;
+      tag.style.left = `${layout.width - layout.verticalScrollbarWidth - tag.offsetWidth - TAG_GAP}px`;
+      tag.style.display = top < 0 || top > layout.height - font.lineHeight ? 'none' : '';
+    });
+  }
+
+  /**
+   * Tells the parent where an edit moved the marked lines.
+   */
+  private emitMovedLineMarks(): void {
+    const marks = this.lineMarks();
+    const ranges = this.markRanges?.getRanges() ?? [];
+    if (marks.length === 0 || ranges.length !== marks.length) {
+      return;
+    }
+    const moved = ranges.map(range => ({ from: range.startLineNumber, to: range.endLineNumber }));
+    if (
+      moved.some((span, index) => span.from !== marks[index].from || span.to !== marks[index].to)
+    ) {
+      this.lineMarksChange.emit(moved);
+    }
+  }
+
+  /**
+   * Replaces a fragment of the text through the editor, so the change can be
+   * undone with Ctrl+Z like any other edit.
+   * @param start offset where the fragment starts
+   * @param end offset where the fragment ends
+   * @param text the replacement
+   */
+  replaceRange(start: number, end: number, text: string): void {
+    const model = this.model;
+    if (!model) {
+      return;
+    }
+    const range = monaco.Range.fromPositions(model.getPositionAt(start), model.getPositionAt(end));
+    if (this.editor) {
+      this.editor.executeEdits(SELECTION_ACTION_ID, [{ range, text, forceMoveMarkers: true }]);
+      this.editor.focus();
+    } else {
+      model.applyEdits([{ range, text }]);
+    }
+  }
+
+  /**
+   * Runs the selection action on the selection the menu is showing.
+   */
+  runSelectionAction(): void {
+    const selection = this.actionSelection();
+    if (!selection) {
+      return;
+    }
+    this.hideSelectionMenu();
+    this.selectionAction.emit(selection);
+  }
+
+  /**
+   * Offers the selection action on the editor: the menu anchored to the
+   * selection, the context menu entry and the keyboard shortcut.
+   * @param editor the editor just created
+   */
+  private wireSelectionAction(editor: monaco.editor.IStandaloneCodeEditor): void {
+    const label = this.selectionActionLabel();
+    const menu = this.selectionMenu()?.nativeElement;
+    if (!label || !menu) {
+      return;
+    }
+    const widget: monaco.editor.IContentWidget = {
+      getId: () => SELECTION_ACTION_ID,
+      getDomNode: () => menu,
+      getPosition: () =>
+        this.menuPosition
+          ? {
+              position: this.menuPosition,
+              preference: [
+                monaco.editor.ContentWidgetPositionPreference.ABOVE,
+                monaco.editor.ContentWidgetPositionPreference.BELOW,
+              ],
+            }
+          : null,
+    };
+    this.menuWidget = widget;
+    editor.addContentWidget(widget);
+    this.editorDisposables.push(
+      { dispose: () => editor.removeContentWidget(widget) },
+      editor.onDidChangeCursorSelection(() => this.updateSelectionMenu()),
+      editor.addAction({
+        id: SELECTION_ACTION_ID,
+        label,
+        // Ctrl/Cmd+Shift+M is a browser shortcut (profiles), so the page never gets it.
+        keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyM],
+        contextMenuGroupId: 'navigation',
+        run: () => {
+          this.updateSelectionMenu();
+          this.runSelectionAction();
+        },
+      }),
+    );
+  }
+
+  /**
+   * Shows the menu above the current selection when the action applies to
+   * it, and hides it otherwise.
+   */
+  private updateSelectionMenu(): void {
+    const editor = this.editor;
+    const model = this.model;
+    const range = editor?.getSelection();
+    if (!editor || !model || !range || range.isEmpty()) {
+      this.hideSelectionMenu();
+      return;
+    }
+    const selection: EditorSelection = {
+      text: model.getValueInRange(range),
+      start: model.getOffsetAt(range.getStartPosition()),
+      end: model.getOffsetAt(range.getEndPosition()),
+    };
+    if (!this.canActOnSelection()(selection)) {
+      this.hideSelectionMenu();
+      return;
+    }
+    this.actionSelection.set(selection);
+    // Without the floating menu the action still runs from the context menu
+    // and the shortcut on this selection.
+    this.menuPosition = this.showSelectionMenu() ? range.getStartPosition() : null;
+    if (this.menuWidget) {
+      editor.layoutContentWidget(this.menuWidget);
+    }
+  }
+
+  private hideSelectionMenu(): void {
+    this.actionSelection.set(null);
+    this.menuPosition = null;
+    if (this.editor && this.menuWidget) {
+      this.editor.layoutContentWidget(this.menuWidget);
+    }
+  }
+
+  /**
+   * Highlights every fragment that matches the highlight pattern.
+   */
+  private refreshHighlights(): void {
+    const pattern = this.highlightPattern();
+    const editor = this.editor;
+    const model = this.model;
+    if (!editor || !model || (!pattern && !this.highlights)) {
+      return;
+    }
+    const matches = pattern ? [...model.getValue().matchAll(new RegExp(pattern.source, 'g'))] : [];
+    this.highlights ??= editor.createDecorationsCollection();
+    this.highlights.set(
+      matches.map(match => ({
+        range: monaco.Range.fromPositions(
+          model.getPositionAt(match.index),
+          model.getPositionAt(match.index + match[0].length),
+        ),
+        options: { inlineClassName: HIGHLIGHT_CLASS },
+      })),
+    );
   }
 
   /**
@@ -235,6 +702,8 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.editorDisposables.forEach(disposable => disposable.dispose());
+    this.editorDisposables = [];
     this.editor?.dispose();
     this.model?.dispose();
     this.disposables.forEach(disposable => disposable.dispose());
