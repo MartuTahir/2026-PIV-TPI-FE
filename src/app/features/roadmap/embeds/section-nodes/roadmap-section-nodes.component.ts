@@ -48,7 +48,6 @@ import {
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   editedNodeFromEditor,
@@ -434,7 +433,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     .node-title,
     .node-title-link {
       overflow: hidden;
-      color: var(--tpi-text);
+      color: var(--tpi-primary);
       font-weight: 700;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -444,6 +443,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       max-width: 100%;
       color: var(--tpi-primary);
       text-decoration: underline;
+    }
+    .node-title-link ::ng-deep .tpi-linkbtn {
+      color: var(--tpi-primary);
     }
     .node-actions {
       display: flex;

@@ -932,5 +932,48 @@ describe('CohortParticipantsPageComponent', () => {
       });
       expect(component.combinedParticipants()[0].groups).toEqual([]);
     });
+
+    it('sorts participants by column when onSortChange is invoked', () => {
+      participantsService.mockData.set({
+        content: [
+          {
+            id: 'p-1',
+            userId: 'u-1',
+            firstName: 'Zulma',
+            lastName: 'Lopez',
+            email: 'zulma@utn.edu.ar',
+            role: 'STUDENT',
+            status: 'ACTIVE',
+          },
+          {
+            id: 'p-2',
+            userId: 'u-2',
+            firstName: 'Ana',
+            lastName: 'Acosta',
+            email: 'ana@utn.edu.ar',
+            role: 'PROFESSOR',
+            status: 'ACTIVE',
+          },
+        ],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 2,
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
+
+      component.onSortChange({ key: 'name', dir: 'asc' });
+      expect(component.filteredParticipants()[0].firstName).toBe('Ana');
+
+      component.onSortChange({ key: 'name', dir: 'desc' });
+      expect(component.filteredParticipants()[0].firstName).toBe('Zulma');
+
+      component.onSortChange({ key: 'email', dir: 'asc' });
+      expect(component.filteredParticipants()[0].email).toBe('ana@utn.edu.ar');
+    });
   });
 });

@@ -520,6 +520,10 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       border: 1px solid var(--tpi-border);
       border-radius: 12px;
       padding: 1.25rem 1.5rem;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
     }
 
     .settings-side-column {

@@ -154,7 +154,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                 @if (canWrite() && request.status === 'VALIDATED' && request.active) {
                   <div class="request-actions">
                     <generic-button
-                      variant="magenta"
+                      variant="danger"
                       size="sm"
                       (click)="openDecision(request, 'withdraw')"
                     >
