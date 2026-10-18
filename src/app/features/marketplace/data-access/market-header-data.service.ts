@@ -3,6 +3,7 @@ import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../core/http';
 import { AccountingApiService } from '../../accounting/data-access/accounting-http/accounting-api.service';
+import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import {
   CourseCohortPageResponse,
   MyCohortSummary,
@@ -69,6 +70,23 @@ export class MarketHeaderDataService {
     }
     const account = this.account.value();
     return account && { available: account.availableBalance, reserved: account.reservedBalance };
+  }
+
+  /** Full account behind the course header, shared with the dashboard resources bar. */
+  accountOf(courseId: string | undefined): BackendAccountState | undefined {
+    return courseId !== undefined && courseId === this.accountCourse()
+      ? this.account.value()
+      : undefined;
+  }
+
+  /** Whether the shared account for this course is loading. */
+  accountLoadingOf(courseId: string | undefined): boolean {
+    return courseId !== undefined && courseId === this.accountCourse() && this.account.isLoading();
+  }
+
+  /** Whether the shared account for this course failed. */
+  accountErrorOf(courseId: string | undefined): boolean {
+    return courseId !== undefined && courseId === this.accountCourse() && !!this.account.error();
   }
 
   /** Reads the account again, e.g. after an order reached its final status. */

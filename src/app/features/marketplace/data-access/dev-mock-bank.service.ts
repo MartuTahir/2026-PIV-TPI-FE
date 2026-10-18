@@ -3,6 +3,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { environment } from '../../../../environments/environment';
 import { MockBankBalance } from './dev-mock-bank.models';
 
 /**
@@ -11,7 +12,7 @@ import { MockBankBalance } from './dev-mock-bank.models';
  */
 export const DEV_GOD_MODE_ENABLED = new InjectionToken<boolean>('DEV_GOD_MODE_ENABLED', {
   providedIn: 'root',
-  factory: (): boolean => false,
+  factory: (): boolean => environment.godMode && !environment.production,
 });
 
 const BALANCE_ENDPOINT = '/market/dev/mock-bank/balance';

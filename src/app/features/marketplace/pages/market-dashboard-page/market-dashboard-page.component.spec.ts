@@ -8,6 +8,7 @@ import { AccountingService } from '../../../accounting/data-access/accounting.se
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CourseWallet } from '../../data-access/market-header-data.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
   BackendAccountState,
@@ -33,8 +34,8 @@ describe('MarketDashboardPageComponent', () => {
   const student = signal(true);
   const reloadAccount = vi.fn();
   const reloadInventory = vi.fn();
-  const myAccountResource = vi.fn();
   const myItemsResource = vi.fn();
+  const wallet = signal<CourseWallet | null | undefined>(undefined);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -47,12 +48,6 @@ describe('MarketDashboardPageComponent', () => {
     loading.set(false);
     error.set(undefined);
     student.set(true);
-    myAccountResource.mockReturnValue({
-      value: accountValue,
-      isLoading: loading,
-      error,
-      reload: reloadAccount,
-    });
     myItemsResource.mockReturnValue({
       value: inventoryValue,
       isLoading: loading,
@@ -62,14 +57,21 @@ describe('MarketDashboardPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [MarketDashboardPageComponent],
       providers: [
-        provideMarketHeaderTesting(),
+        provideMarketHeaderTesting(wallet, reloadAccount, {
+          value: accountValue,
+          isLoading: loading,
+          error,
+        }),
         provideSpanishI18n(),
         provideRouter([]),
         {
           provide: AccountingService,
           useValue: { userAccounting: { value: signal(undefined), error: signal(undefined) } },
         },
-        { provide: AccountingApiService, useValue: { myAccountResource, myItemsResource } },
+        {
+          provide: AccountingApiService,
+          useValue: { myAccountResource: vi.fn(), myItemsResource },
+        },
         {
           provide: CourseMarketContextService,
           useValue: {
@@ -89,14 +91,12 @@ describe('MarketDashboardPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('scopes both Accounting queries and the shared storefront to the selected course', () => {
-    const accountCourse = myAccountResource.mock.calls[0][0] as () => string | undefined;
+  it('scopes the inventory query and the shared storefront to the selected course', () => {
     const inventoryCourse = myItemsResource.mock.calls[0][0] as () => string | undefined;
-    expect(accountCourse()).toBe('c-1');
+    expect(myItemsResource).toHaveBeenCalledOnce();
     expect(inventoryCourse()).toBe('c-1');
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
-    expect(accountCourse()).toBe('c-2');
     expect(inventoryCourse()).toBe('c-2');
     const catalog = fixture.debugElement.query(By.directive(CatalogStub))
       .componentInstance as CatalogStub;
@@ -197,8 +197,7 @@ describe('MarketDashboardPageComponent', () => {
   it('does not request a personal account or inventory for staff', () => {
     student.set(false);
     fixture.detectChanges();
-    const accountCourse = myAccountResource.mock.calls[0][0] as () => string | undefined;
-    expect(accountCourse()).toBeUndefined();
+    expect(fixture.componentInstance.account()).toBeUndefined();
     expect(element().querySelector('.resources')).toBeNull();
   });
 });

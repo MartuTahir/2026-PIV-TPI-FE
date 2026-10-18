@@ -283,12 +283,15 @@ describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
   );
 });
 
-describe('retired course inventory route', () => {
-  it('returns old inventory links to the course showcase', async () => {
+describe('course inventory route', () => {
+  it('keeps the per-course item list reachable from the course market', async () => {
     const router = setup(['STUDENT']);
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/marketplace/course/c-1/inventory');
-    expect(router.url).toBe('/marketplace/course/c-1');
+    expect(router.url).toBe('/marketplace/course/c-1/inventory');
+    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
+      'course/:courseId/inventory',
+    );
   });
 });
 

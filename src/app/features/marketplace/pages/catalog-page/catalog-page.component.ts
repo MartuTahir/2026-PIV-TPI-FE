@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 
 import {
   GenericButton,
@@ -184,7 +185,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
  * as many per page as the viewport fits. Filtering runs on the client over the whole catalog: the
  * result count, the pager and the type counts all need every offer, not one
  * server page of a filtered request. Buying opens the purchase modal. As the `showcase` widget it
- * is six compact cards per page, with its pager.
+ * previews up to six compact cards; the course header's Tienda tab opens the full catalog.
  */
 @Component({
   selector: 'app-catalog-page',
@@ -312,6 +313,14 @@ function forShopCard(shop: ShopOffer): ShopOffer {
             @if (showcase()) {
               <header class="showcase-heading">
                 <h2>{{ 'marketplace.catalog.shopTitle' | t }}</h2>
+                <a
+                  genericButton
+                  variant="link"
+                  size="sm"
+                  [routerLink]="['/marketplace/course', courseId(), 'catalog']"
+                >
+                  {{ 'marketplace.catalog.fullCatalog' | t }}
+                </a>
               </header>
             } @else {
               <generic-card class="toolbar-card" padding="sm">
@@ -462,6 +471,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
           <app-offer-purchase
             [processing]="selected.view.processing"
             [disabled]="selected.view.disabled"
+            [errorMessage]="selected.view.errorMessage"
             [price]="selected.offer.coinPrice"
             [outcome]="selected.view.outcome"
             (cancelled)="isDetailOpen.set(false)"
@@ -619,7 +629,7 @@ export class CatalogPageComponent {
     const balance = this.balance();
     const result =
       this.affordableOnly() && typeof balance === 'number'
-        ? filtered.filter(offer => offer.coinPrice <= balance)
+        ? filtered.filter(offer => offer.coinPrice <= balance && isMarketplaceOfferAvailable(offer))
         : filtered;
     switch (this.sort()) {
       case 'priceAsc':
@@ -722,9 +732,9 @@ export class CatalogPageComponent {
       }
       const element = this.offersArea()?.nativeElement;
       if (!element) return;
-      const query = globalThis.matchMedia('(width <= 900px), (height <= 600px)');
-      this.narrow.set(query.matches);
-      const onMedia = (event: MediaQueryListEvent): void => this.narrow.set(event.matches);
+      const query = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);
+      this.narrow.set(!query.matches);
+      const onMedia = (event: MediaQueryListEvent): void => this.narrow.set(!event.matches);
       query.addEventListener('change', onMedia);
       const observer = new ResizeObserver(([entry]) =>
         this.area.set({ width: entry.contentRect.width, height: entry.contentRect.height }),

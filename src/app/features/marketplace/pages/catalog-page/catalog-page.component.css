@@ -191,7 +191,7 @@
   }
 }
 
-@media (width > 900px) and (height > 700px) {
+@media (width > 900px) and (height > 600px) {
   .is-showcase {
     overflow: hidden;
   }

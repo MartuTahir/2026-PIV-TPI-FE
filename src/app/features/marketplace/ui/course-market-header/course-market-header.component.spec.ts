@@ -79,6 +79,15 @@ describe('CourseMarketHeaderComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/marketplace/course/c-2/catalog');
   });
 
+  it('updates the accessible section when navigation changes to an offer detail', async () => {
+    await render('Curso uno', {}, '/marketplace/course/c-1/catalog');
+    await TestBed.inject(Router).navigateByUrl('/marketplace/course/c-1/offers/42');
+    fixture.detectChanges();
+
+    expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
+    expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
+  });
+
   it('names the current course on the trigger and lists only the other courses', async () => {
     await render(null, {
       courses: [
@@ -157,6 +166,7 @@ describe('CourseMarketHeaderComponent', () => {
         'Subastas',
         'Metas colaborativas',
         'Cofres',
+        'Mi inventario',
         'Mis compras',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([
@@ -165,6 +175,7 @@ describe('CourseMarketHeaderComponent', () => {
         '/marketplace/course/c-1/auctions',
         '/marketplace/course/c-1/goals',
         '/marketplace/course/c-1/chests',
+        '/marketplace/course/c-1/inventory',
         '/marketplace/course/c-1/orders',
       ]);
       expect(tabs().every(a => a.classList.contains('tpi-tab'))).toBe(true);
@@ -181,6 +192,7 @@ describe('CourseMarketHeaderComponent', () => {
         null,
         null,
         null,
+        null,
       ]);
     });
 
@@ -189,6 +201,7 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
         'page',
+        null,
         null,
         null,
         null,

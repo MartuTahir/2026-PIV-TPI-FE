@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { GenericButton, GenericCard, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { TPipe } from '../../../../core/i18n';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { MarketResourcesBarComponent } from '../../ui/market-resources-bar/market-resources-bar.component';
 import { MarketSectionCardComponent } from '../../ui/market-section-card/market-section-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
@@ -36,12 +37,12 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           class="resources"
           aria-live="polite"
           [attr.aria-label]="'marketplace.resources.summary' | t"
-          [attr.aria-busy]="account.isLoading() || inventory.isLoading()"
+          [attr.aria-busy]="accountLoading() || inventory.isLoading()"
         >
-          @if (account.isLoading() || inventory.isLoading()) {
+          @if (accountLoading() || inventory.isLoading()) {
             <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
             <p class="tpi-sr-only">{{ 'marketplace.misc.inventory.loading' | t }}</p>
-          } @else if (account.error() || inventory.error()) {
+          } @else if (accountError() || inventory.error()) {
             <generic-empty-state
               [title]="'marketplace.misc.inventory.loadFailedTitle' | t"
               [description]="'marketplace.misc.inventory.loadFailedDescription' | t"
@@ -50,7 +51,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
                 {{ 'marketplace.misc.inventory.retry' | t }}
               </generic-button>
             </generic-empty-state>
-          } @else if (account.value(); as state) {
+          } @else if (account(); as state) {
             <app-market-resources-bar
               [lives]="state.currentLives"
               [maxLives]="state.maxLives"
@@ -91,7 +92,7 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
-  private readonly api = inject(AccountingApiService);
+  private readonly headerData = inject(MarketHeaderDataService);
   private readonly context = inject(CourseMarketContextService);
 
   readonly courseId = input.required<string>();
@@ -99,7 +100,10 @@ export class MarketDashboardPageComponent {
   readonly showInventory = this.context.canSeeOwnInventory;
   private readonly ownCourse = (): string | undefined =>
     this.showInventory() ? this.courseId() : undefined;
-  readonly account = this.api.myAccountResource(this.ownCourse);
+  readonly account = computed(() => this.headerData.accountOf(this.ownCourse()));
+  readonly accountLoading = computed(() => this.headerData.accountLoadingOf(this.ownCourse()));
+  readonly accountError = computed(() => this.headerData.accountErrorOf(this.ownCourse()));
+  private readonly api = inject(AccountingApiService);
   readonly inventory = this.api.myItemsResource(this.ownCourse);
   readonly ownedItems = computed(() =>
     this.inventory.error()
@@ -111,7 +115,7 @@ export class MarketDashboardPageComponent {
   );
 
   protected retryResources(): void {
-    this.account.reload();
+    this.headerData.reloadAccount();
     this.inventory.reload();
   }
 }

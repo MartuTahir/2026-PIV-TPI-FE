@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { describePrice } from '../../data-access/offer-effect.text';
@@ -37,9 +37,12 @@ const SELF_ACTIVATING =
 @Component({
   selector: 'app-offer-purchase',
   standalone: true,
-  imports: [GenericButtonStyle, KeyHintComponent, PurchaseButtonComponent, TPipe],
+  imports: [GenericButtonStyle, GenericCallout, KeyHintComponent, PurchaseButtonComponent, TPipe],
   host: { '(document:keydown.enter)': 'onEnter($event)' },
   template: `
+    @if (errorMessage()) {
+      <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
+    }
     @if (outcome()) {
       <div class="actions">
         <button
@@ -97,6 +100,9 @@ export class OfferPurchaseComponent {
 
   /** Result of the finished order: switches the actions to the single "Listo" button. */
   readonly outcome = input<PurchaseOutcome | null>(null);
+
+  /** Reason a purchase request failed, shown in the confirmation dialog for retry. */
+  readonly errorMessage = input<string | null>(null);
 
   /** Emitted when the student confirms the purchase. */
   readonly purchase = output<void>();

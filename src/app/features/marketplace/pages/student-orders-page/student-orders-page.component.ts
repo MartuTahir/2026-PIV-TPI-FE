@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 
 import {
   GenericButton,
@@ -60,9 +61,6 @@ const PAGER_SPACE = 56;
 
 /** Rows per page while the area is not measured (small screens, no layout yet). */
 const FALLBACK_PAGE_SIZE = 10;
-
-/** Only on desktop does the area have a fixed height; elsewhere the page scrolls. */
-const DESKTOP = '(width > 900px) and (height > 600px)';
 
 /**
  * Market caps a history page at 100 purchases and has no status filter, search or totals, so the
@@ -305,8 +303,8 @@ export class StudentOrdersPageComponent {
   readonly courseId = input.required<string>();
   readonly showHistory = this.context.canSeeOwnInventory;
   readonly courseName = this.context.courseName(() => this.courseId());
-  readonly query = signal('');
-  readonly status = signal<StatusFilter>('ALL');
+  readonly query = linkedSignal({ source: this.courseId, computation: () => '' });
+  readonly status = linkedSignal({ source: this.courseId, computation: () => 'ALL' });
   /** Zero-based page of the filtered list. */
   readonly page = linkedSignal({ source: this.courseId, computation: () => 0 });
   readonly queryCourseId = computed(() => (this.showHistory() ? this.courseId() : undefined));
@@ -346,7 +344,9 @@ export class StudentOrdersPageComponent {
     this.complete()
       ? {
           total: this.rows()
-            .filter(({ order }) => order.status === 'CONFIRMED')
+            .filter(
+              ({ event }) => event.status === 'CONFIRMED' || event.status === 'SETTLED_UNCREDITED',
+            )
             .reduce((sum, { order }) => sum + order.coinPrice, 0),
         }
       : null,
@@ -418,7 +418,9 @@ export class StudentOrdersPageComponent {
       const element = this.area()?.nativeElement;
       if (!element || typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(([entry]) =>
-        this.areaHeight.set(matchMedia(DESKTOP).matches ? entry.contentRect.height : 0),
+        this.areaHeight.set(
+          matchMedia(MARKET_FIXED_VIEWPORT_QUERY).matches ? entry.contentRect.height : 0,
+        ),
       );
       observer.observe(element);
       onCleanup(() => observer.disconnect());

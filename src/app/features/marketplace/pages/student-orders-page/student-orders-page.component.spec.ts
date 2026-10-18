@@ -158,16 +158,21 @@ describe('StudentOrdersPageComponent', () => {
     expect(host.textContent).toContain('No hay compras con esos filtros');
   });
 
-  it('sums only confirmed purchases as spent and shows the server total of purchases', () => {
+  it('sums confirmed and charged-without-delivery purchases as spent', () => {
     show([
       order(1, { coinPrice: 50 }),
       order(2, { coinPrice: 30 }),
-      order(3, { status: 'EXPIRED' }),
+      order(3, {
+        coinPrice: 40,
+        status: 'REJECTED_INSUFFICIENT_FUNDS',
+        settlementMark: 'SETTLED_UNCREDITED',
+      }),
+      order(4, { status: 'EXPIRED' }),
     ]);
-    expect(host.querySelector('.spent')?.textContent).toContain('80');
+    expect(host.querySelector('.spent')?.textContent).toContain('120');
     const summary = host.querySelector('.summary')!;
     expect(summary.textContent).toContain('Compras');
-    expect(summary.textContent).toContain('3');
+    expect(summary.textContent).toContain('4');
   });
 
   it('does not invent counts or a spent total when only part of the history is loaded', () => {
@@ -196,6 +201,17 @@ describe('StudentOrdersPageComponent', () => {
     fixture.componentRef.setInput('courseId', 'c-2');
     fixture.detectChanges();
     expect(component.page()).toBe(0);
+  });
+
+  it('resets search and status when switching courses', () => {
+    show([order(11, { customName: 'Shield' })]);
+    fixture.componentInstance.setQuery('shield');
+    fixture.componentInstance.setStatus('FAILED');
+    fixture.componentRef.setInput('courseId', 'c-2');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.query()).toBe('');
+    expect(fixture.componentInstance.status()).toBe('ALL');
   });
 
   it('goes back to the first page when the filter or the search changes', () => {

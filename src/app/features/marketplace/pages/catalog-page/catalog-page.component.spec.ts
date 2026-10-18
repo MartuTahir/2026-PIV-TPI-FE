@@ -238,7 +238,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.componentRef.setInput('showcase', true);
       fixture.detectChanges();
       expect(element().querySelector('app-course-market-header')).toBeNull();
-      expect(element().querySelector('.showcase-heading a')).toBeNull();
+      expect(element().querySelector('.showcase-heading a')?.textContent).toContain(
+        'Ver el catálogo completo',
+      );
       expect(cards().length).toBe(6);
       element().querySelector<HTMLButtonElement>('app-shop-offer-card button')!.click();
       fixture.detectChanges();
@@ -259,7 +261,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.filters')).toBeNull();
       expect(element().querySelector('.pager-slot')).toBeNull();
       expect(element().querySelector('generic-pagination')).toBeNull();
-      expect(element().querySelector('.showcase-heading a')).toBeNull();
+      expect(element().querySelector('.showcase-heading a')?.getAttribute('href')).toBe(
+        '/marketplace/course/COURSE_PROG4_2026/catalog',
+      );
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
       expect(element().querySelectorAll('.is-compact').length).toBe(6);
       expect(names()).toEqual([
@@ -474,6 +478,19 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       component.clearFilters();
       fixture.detectChanges();
       expect(names()).toEqual(['Barato', 'Caro']);
+    });
+
+    it('does not count sold-out offers as affordable', () => {
+      mockValue.set([
+        { ...OFFER, id: 1, name: 'Disponible', coinPrice: 100, availableStock: 1 },
+        { ...OFFER, id: 2, name: 'Agotada', coinPrice: 50, availableStock: 0 },
+      ]);
+      coins(200);
+      fixture.detectChanges();
+      element().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['Disponible']);
     });
   });
 

@@ -14,12 +14,10 @@
 }
 
 .dashboard {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
-  min-height: 0;
+  height: auto;
 }
 
 .dashboard > * {
@@ -30,38 +28,39 @@
 /* The shop block: the card fills its three rows and the catalog fills the card. */
 .shop-widget {
   display: block;
-  grid-row: span 3;
-  height: 100%;
 }
 
 .shop-widget app-catalog-page {
   display: block;
+}
+
+:host-context(.market-fixed-viewport) {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:host-context(.market-fixed-viewport) .showcase {
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+}
+
+:host-context(.market-fixed-viewport) .dashboard {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  min-height: 0;
+}
+
+:host-context(.market-fixed-viewport) .shop-widget {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-row: span 3;
   height: 100%;
 }
 
-@media (width > 900px) and (height > 700px) {
-  :host {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .showcase {
-    gap: var(--space-3);
-    height: 100%;
-    min-height: 0;
-  }
-
-  .shop-widget {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-  }
-}
-
-@media (width <= 900px), (height <= 650px) {
-  .dashboard {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-  }
+:host-context(.market-fixed-viewport) .shop-widget app-catalog-page {
+  height: 100%;
 }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import {
   GenericBreadcrumb,
   GenericBreadcrumbItem,
@@ -10,10 +11,11 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { filter, map } from 'rxjs';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
 export interface CourseMarketSection {
-  readonly path: '' | 'catalog' | 'auctions' | 'goals' | 'chests' | 'orders';
+  readonly path: '' | 'catalog' | 'auctions' | 'goals' | 'chests' | 'inventory' | 'orders';
   readonly label: string;
 }
 
@@ -23,6 +25,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   { path: 'auctions', label: 'marketplace.misc.header.section.auctions' },
   { path: 'goals', label: 'marketplace.misc.header.section.goals' },
   { path: 'chests', label: 'marketplace.header.tabs.chests' },
+  { path: 'inventory', label: 'marketplace.misc.header.section.inventory' },
   { path: 'orders', label: 'marketplace.purchases.title' },
 ];
 
@@ -114,8 +117,17 @@ export class CourseMarketHeaderComponent {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   readonly sections = COURSE_MARKET_SECTIONS;
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
   readonly visibleSections = computed(() =>
-    this.sections.filter(section => section.path !== 'orders' || this.showInventory()),
+    this.sections.filter(
+      section => !['orders', 'inventory'].includes(section.path) || this.showInventory(),
+    ),
   );
   readonly displayName = computed(() => {
     this.i18n.lang();
@@ -180,7 +192,8 @@ export class CourseMarketHeaderComponent {
     return new Intl.NumberFormat(this.i18n.locale()).format(amount);
   }
   private currentSection(): CourseMarketSection['path'] {
-    const path = this.router.url.split('?')[0].split('/')[4] ?? '';
+    const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';
+    if (path === 'offers') return 'catalog';
     return this.sections.find(section => section.path === path)?.path ?? '';
   }
   protected changeCourse(id: string): void {
