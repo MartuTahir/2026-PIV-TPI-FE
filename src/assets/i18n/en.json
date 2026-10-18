@@ -7043,6 +7043,14 @@
       "calibration": {
         "title": "Evaluator calibration",
         "description": "Calibrate the course's AI evaluator with its rubric and Golden Set."
+      },
+      "calibrationHistory": {
+        "title": "Calibration history",
+        "description": "Every calibration run of the course"
+      },
+      "calibrationRun": {
+        "title": "Run detail",
+        "description": "State, results per case and score corrections of a run"
       }
     },
     "archiveErrors": {
@@ -9161,6 +9169,96 @@
         "create": "Create empty",
         "nameRequired": "Enter a name for the Golden Set.",
         "duplicate": "The course already has a Golden Set with that name. Open it and create a new version."
+      },
+      "history": {
+        "link": "View history",
+        "back": "Back to calibration",
+        "title": "Calibration history",
+        "intro": "Every run of the course, newest first.",
+        "refresh": "Refresh",
+        "loadError": "The run history could not be loaded.",
+        "emptyTitle": "No runs yet",
+        "emptyBody": "When you start a calibration, its runs show up here.",
+        "filterLabel": "Filter runs by state",
+        "filterHint": "The filter applies to the page on screen.",
+        "noMatchTitle": "No results on this page",
+        "noMatchBody": "No run on this page has that state.",
+        "caption": "Calibration runs of the course",
+        "open": "View detail",
+        "noun": "runs",
+        "showing": "Showing",
+        "of": "of",
+        "nav": "Pages of the history of",
+        "previous": "Previous page",
+        "next": "Next page",
+        "pageLabel": "Page",
+        "filters": {
+          "ALL": "All",
+          "QUEUED": "Queued",
+          "RUNNING": "Running",
+          "PASSED": "Passed",
+          "FAILED": "Failed"
+        },
+        "columns": {
+          "created": "Started",
+          "state": "State",
+          "mae": "MAE",
+          "maxError": "Largest error",
+          "rubric": "Rubric",
+          "goldenSet": "Golden Set",
+          "detail": "Detail"
+        }
+      },
+      "runDetail": {
+        "open": "View detail",
+        "back": "Back to the history",
+        "title": "Run detail",
+        "intro": "The state of the run and its results case by case. A run cannot be cancelled.",
+        "loadError": "The run could not be loaded",
+        "loadErrorBody": "It may not exist, or you may have no access to this course.",
+        "progress": "Progress",
+        "following": "The page refreshes on its own until the run finishes.",
+        "created": "Started",
+        "finished": "Finished",
+        "steps": {
+          "finished": "Finished"
+        },
+        "review": "Review",
+        "reviewHint": "If a reference score of the Golden Set is wrong, review it: the corrections are published together as a new version.",
+        "reviewAction": "Review score",
+        "corrections": "Golden Set corrections ({{ count }})",
+        "correction": "Case {{ n }} · {{ dimension }}:",
+        "removeCorrection": "Remove",
+        "publishNote": "Publishing creates a new version of the Golden Set with these changes and their reasons. The current version and the previous runs do not change. Calibrate again afterwards.",
+        "publish": "Publish new version",
+        "publishing": "Publishing…",
+        "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
+        "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again.",
+        "publishConflict": "This Golden Set already has a draft or a newer version than the one the run used. Check it in the Golden Set tab before correcting again."
+      },
+      "review": {
+        "title": "Case {{ n }} · {{ dimension }}",
+        "human": "Teacher score",
+        "model": "Model score",
+        "transcript": "Conversation",
+        "noTranscript": "The conversation of this case could not be loaded.",
+        "role": {
+          "STUDENT": "Student",
+          "TUTOR": "Tutor"
+        },
+        "anchors": "Rubric anchors",
+        "level": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "newScore": "New reference score",
+        "newScoreHint": "A whole number from 0 to 100.",
+        "scoreInvalid": "Enter a whole number from 0 to 100.",
+        "reason": "Reason for the change",
+        "reasonHint": "It is kept with the new version. At least {{ min }} characters.",
+        "cancel": "Cancel",
+        "add": "Add correction"
       }
     },
     "groupEdit": {

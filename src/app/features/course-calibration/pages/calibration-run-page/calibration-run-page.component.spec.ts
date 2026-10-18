@@ -1,0 +1,308 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { expect, vi } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  FakeResource,
+  fakeResource,
+} from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import {
+  CalibrationRun,
+  GoldenSetDetail,
+  RubricVersion,
+  RunMetrics,
+} from '../../data-access/calibration.models';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../data-access/course-calibration-api';
+import { GoldenSetCorrectionService } from '../../data-access/golden-set-correction';
+import { CalibrationRunPageComponent } from './calibration-run-page.component';
+
+const FINISHED: CalibrationRun = {
+  id: 'run-1',
+  course_id: 'c1',
+  state: 'FAILED',
+  rubric_version_id: 'r1',
+  golden_set_version_id: 'gs1',
+  mae_final: 6,
+  max_individual_error: 14,
+  created_at: '2026-10-18T10:00:00Z',
+  finished_at: '2026-10-18T10:05:00Z',
+};
+
+const METRICS: RunMetrics = {
+  run_id: 'run-1',
+  metrics: [
+    {
+      run_id: 'run-1',
+      case_id: 'a1',
+      dimension: 'autonomy',
+      human_score: 80,
+      model_score: 66,
+      absolute_error: 14,
+      threshold: 10,
+    },
+    {
+      run_id: 'run-1',
+      case_id: 'a1',
+      subcriterion_id: 'custom-x',
+      human_score: 50,
+      model_score: 52,
+      absolute_error: 2,
+      threshold: 10,
+    },
+  ],
+};
+
+const GOLDEN: GoldenSetDetail = {
+  id: 'gs1',
+  family_id: 'f1',
+  name: 'Casos',
+  version: 1,
+  state: 'PUBLISHED',
+  cases: [
+    {
+      id: 'a1',
+      order: 2,
+      transcript: [{ role: 'STUDENT', content: 'No sé por dónde empezar', position: 0 }],
+      reference_scores: { AUTONOMY: 80 },
+    },
+  ],
+};
+
+const RUBRIC: RubricVersion = {
+  id: 'r1',
+  family_id: 'rf',
+  version: 1,
+  name: 'Rúbrica',
+  state: 'PUBLISHED',
+  revision: 1,
+  dimensions: [
+    {
+      key: 'AUTONOMY',
+      label: null,
+      criterion: null,
+      weight: 20,
+      anchors: {
+        low: { behavior: 'Pide la solución', reference_score: 20, example: null },
+        medium: { behavior: 'Pide pistas', reference_score: 60, example: null },
+        high: { behavior: 'Resuelve solo', reference_score: 90, example: null },
+      },
+    },
+  ],
+};
+
+describe('CalibrationRunPageComponent', () => {
+  let fixture: ComponentFixture<CalibrationRunPageComponent>;
+  let page: CalibrationRunPageComponent;
+  let runResource: FakeResource<CalibrationRun | undefined>;
+  let corrections: { publishCorrections: ReturnType<typeof vi.fn> };
+  let toast: { success: ReturnType<typeof vi.fn> };
+
+  function render(run: CalibrationRun | undefined, canWrite = true): HTMLElement {
+    runResource = fakeResource<CalibrationRun | undefined>(run);
+    corrections = {
+      publishCorrections: vi.fn(() =>
+        of({ id: 'gs2', family_id: 'f1', name: 'Casos', version: 2, state: 'DRAFT' }),
+      ),
+    };
+    toast = { success: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [CalibrationRunPageComponent],
+      providers: [
+        provideFakeI18n(),
+        provideRouter([]),
+        {
+          provide: ChallengeCalibrationService,
+          useValue: { runResource: (): FakeResource<CalibrationRun | undefined> => runResource },
+        },
+        {
+          provide: CourseCalibrationRunsService,
+          useValue: {
+            metricsResource: (): FakeResource<RunMetrics | undefined> =>
+              fakeResource<RunMetrics | undefined>(METRICS),
+          },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: {
+            detailResource: (): FakeResource<GoldenSetDetail | undefined> =>
+              fakeResource<GoldenSetDetail | undefined>(GOLDEN),
+          },
+        },
+        {
+          provide: CourseRubricsService,
+          useValue: {
+            rubricResource: (): FakeResource<RubricVersion | undefined> =>
+              fakeResource<RubricVersion | undefined>(RUBRIC),
+          },
+        },
+        { provide: GoldenSetCorrectionService, useValue: corrections },
+        { provide: ToastService, useValue: toast },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(canWrite) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(CalibrationRunPageComponent);
+    page = fixture.componentInstance;
+    fixture.componentRef.setInput('runId', 'run-1');
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('shows a finished run with its PAR-14 numbers and why it failed', () => {
+    const element = render(FINISHED);
+
+    expect(page.stepIndex()).toBe(2);
+    expect(page.maeOk()).toBe(false);
+    expect(page.errorOk()).toBe(false);
+    expect(element.textContent).toContain('courses.calibration.run.outOfTolerance');
+  });
+
+  it('numbers the cases as the Golden Set orders them and only offers review on dimensions', () => {
+    render(FINISHED);
+
+    const [dimension, custom] = page.metricRows();
+    expect(dimension['case']).toBe(3);
+    expect(page.reviewable(dimension)).toBe(true);
+    expect(page.reviewable(custom)).toBe(false);
+    expect(page.metricColumns().some(column => column.key === 'review')).toBe(true);
+  });
+
+  it('does not offer to review scores to a read-only teacher', () => {
+    render(FINISHED, false);
+
+    expect(page.canReview()).toBe(false);
+    expect(page.metricColumns().some(column => column.key === 'review')).toBe(false);
+  });
+
+  it('collects corrections with the case conversation and the anchors, one per cell', () => {
+    render(FINISHED);
+    const row = page.metricRows()[0];
+
+    page.review(row);
+    expect(page.reviewOpen()).toBe(true);
+    expect(page.reviewTranscript()).toHaveLength(1);
+    expect(page.reviewAnchors()?.high?.reference_score).toBe(90);
+
+    const correction = {
+      case_id: 'a1',
+      dimension: 'AUTONOMY' as const,
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    };
+    page.addCorrection(correction);
+    page.review(row);
+    page.addCorrection({ ...correction, to: 60 });
+
+    expect(page.pending()).toHaveLength(1);
+    expect(page.pending()[0].to).toBe(60);
+    page.removeCorrection(page.pending()[0]);
+    expect(page.pending()).toHaveLength(0);
+  });
+
+  it('publishes the corrections and goes back to calibrate with the new version', () => {
+    render(FINISHED);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(corrections.publishCorrections).toHaveBeenCalledWith('c1', 'gs1', expect.any(Array));
+    expect(toast.success).toHaveBeenCalled();
+    expect(page.pending()).toHaveLength(0);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c1', 'settings', 'calibration'], {
+      queryParams: { tab: 'calibration' },
+    });
+  });
+
+  it('keeps the corrections and explains when publishing fails', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 })),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.pending()).toHaveLength(1);
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishConflict');
+    expect(page.publishing()).toBe(false);
+  });
+
+  it('says publishing failed when the failure is not a conflict', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.pending()).toHaveLength(1);
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishFailed');
+  });
+
+  it('checks the run again while it runs', () => {
+    vi.useFakeTimers();
+    render({ ...FINISHED, state: 'RUNNING', progress: 40, mae_final: undefined });
+
+    expect(page.stepIndex()).toBe(1);
+    expect(page.hasNumbers()).toBe(false);
+    vi.advanceTimersByTime(3_000);
+    expect(runResource.reload).toHaveBeenCalled();
+  });
+
+  it('stops checking after a failure that asking again will not fix', () => {
+    vi.useFakeTimers();
+    render({ ...FINISHED, state: 'QUEUED', mae_final: undefined });
+    runResource.error.set(new HttpErrorResponse({ status: 404 }));
+    fixture.detectChanges();
+
+    vi.advanceTimersByTime(30_000);
+    expect(runResource.reload).not.toHaveBeenCalled();
+  });
+
+  it('offers to retry when the run could not be loaded', () => {
+    const element = render(undefined);
+    runResource.error.set(new HttpErrorResponse({ status: 403 }));
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('courses.calibration.runDetail.loadError');
+  });
+});
