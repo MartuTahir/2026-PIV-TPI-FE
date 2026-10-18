@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';

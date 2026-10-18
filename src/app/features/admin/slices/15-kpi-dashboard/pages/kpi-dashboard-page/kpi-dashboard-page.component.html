@@ -4,12 +4,49 @@
       <generic-title [level]="2">KPIs de satisfacción</generic-title>
       <p class="page-subtitle">Métricas CSAT consolidadas y agregadas por curso.</p>
     </div>
-    @if (activeCourseId(); as courseId) {
-      <div class="head-actions">
-        <app-course-csv-button [courseId]="courseId" />
-      </div>
-    }
   </header>
+
+  @if (courses().length > 0) {
+    <div class="export-toolbar">
+      <div class="toolbar-field">
+        <generic-select
+          label="Curso para exportación"
+          [options]="courseOptions()"
+          [value]="activeCourseId() ?? ''"
+          (valueChange)="onCourseChange($event)"
+        />
+      </div>
+      <div class="toolbar-field">
+        <generic-input
+          type="date"
+          label="Desde"
+          [value]="fromDate()"
+          (valueChange)="fromDate.set($event)"
+        />
+      </div>
+      <div class="toolbar-field">
+        <generic-input
+          type="date"
+          label="Hasta"
+          [value]="toDate()"
+          [error]="periodError() ?? ''"
+          (valueChange)="toDate.set($event)"
+        />
+      </div>
+      @if (activeCourseId(); as courseId) {
+        <div class="toolbar-action">
+          <app-course-csv-button
+            [courseId]="courseId"
+            [from]="fromDate()"
+            [to]="toDate()"
+            [disabled]="isPeriodInvalid()"
+            [downloading]="isDownloading()"
+            (download)="downloadCourseCsv($event)"
+          />
+        </div>
+      }
+    </div>
+  }
 
   <generic-callout tone="info" title="Anonimato protegido">
     <p>Los resultados se muestran agregados por curso; nunca se publica quién respondió.</p>
