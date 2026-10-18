@@ -57,6 +57,19 @@ describe('GlobalErrorHandler', () => {
     expect(toastSpy.error).not.toHaveBeenCalled();
   });
 
+  it('logs but does not toast an aborted operation', () => {
+    handler.handleError(new DOMException('The operation was aborted.', 'AbortError'));
+
+    expect(loggerSpy.error).toHaveBeenCalledTimes(1);
+    expect(toastSpy.error).not.toHaveBeenCalled();
+  });
+
+  it('toasts a DOMException that is not a cancellation', () => {
+    handler.handleError(new DOMException('Quota exceeded', 'QuotaExceededError'));
+
+    expect(toastSpy.error).toHaveBeenCalledWith('Unexpected error');
+  });
+
   it('shows a single toast for errors within the cooldown window', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
 
