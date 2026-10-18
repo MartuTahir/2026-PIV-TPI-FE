@@ -711,7 +711,7 @@ describe('ChallengeCreatePageComponent', () => {
     const form = fixture.debugElement.query(By.directive(ChallengeSettingsFormComponent))
       .componentInstance as ChallengeSettingsFormComponent;
     expect(form.isOpen('rewards')).toBe(false);
-    expect(form.summaries().rewards).toBe('Revisá los campos (1)');
+    expect(form.summaries().rewards).toContain('Revisá los campos (1)');
 
     component.onSubmit();
     fixture.detectChanges();

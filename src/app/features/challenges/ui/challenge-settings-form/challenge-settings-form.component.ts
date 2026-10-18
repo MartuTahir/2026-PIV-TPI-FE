@@ -144,6 +144,8 @@ const effectNames = (alias: ChallengeItemEffect): readonly string[] => {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeSettingsFormComponent {
+  readonly maxItemsPerAttempt = MAX_ITEMS_PER_ATTEMPT;
+
   private readonly i18n = inject(I18nPort);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
@@ -340,6 +342,13 @@ export class ChallengeSettingsFormComponent {
     );
   });
 
+  /** Number of invalid fields in a section; omitted when the section is valid. */
+  errorCountIn(id: SettingsSectionId): number | undefined {
+    const errors = this.errors();
+    const count = SETTINGS_SECTION_FIELDS[id].filter(field => field in errors).length;
+    return count > 0 ? count : undefined;
+  }
+
   /**
    * Opens every group with an error, so none hides its invalid field, and returns the first
    * one for the caller to move focus to. Null when nothing is wrong.
@@ -357,51 +366,28 @@ export class ChallengeSettingsFormComponent {
   readonly summaries = computed<Record<SettingsSectionId, string>>(() => {
     this.i18n.lang();
     const settings = this.settings();
-    const options = this.options();
     const errors = this.errors();
     const t = (key: string, params?: I18nParams): string =>
       this.i18n.t('challengeSettings.summary.' + key, params);
-    const labelOf = optionLabel;
 
     const summaries: Record<SettingsSectionId, string> = {
-      window: [
-        labelOf(options.latePolicy, settings.latePolicy),
-        settings.timeLimitMinutes === null
-          ? t('noTimeLimit')
-          : t('timeLimit', { minutes: settings.timeLimitMinutes }),
-      ].join(' · '),
-      grading: [
-        labelOf(options.gradingMode, settings.gradingMode),
-        t('maxScore', { max: settings.maxScore }),
-        this.singleAttempt()
-          ? t('singleAttempt')
-          : labelOf(options.countedAttempt, settings.countedAttempt),
-      ].join(' · '),
-      rewards: [
-        settings.coins === null ? t('coinsDefault') : t('coins', { coins: settings.coins }),
-        settings.xpMultiplier === null ? t('xpDefault') : t('xp', { xp: settings.xpMultiplier }),
-      ].join(' · '),
-      items: !settings.itemsAllowed
-        ? t('itemsOff')
-        : settings.allowedItemEffects.length === 0
-          ? t('itemsAll')
-          : t('effects', { count: settings.allowedItemEffects.length }),
-      lives: settings.llmAllowed ? t('llmOn') : t('llmOff'),
-      visibility: labelOf(options.resultsVisibility, settings.resultsVisibility),
+      window: t('windowDescription'),
+      grading: t('gradingDescription'),
+      rewards: t('rewardsDescription'),
+      items: t('itemsDescription'),
+      lives: t('livesDescription'),
+      visibility: t('visibilityDescription'),
     };
 
     const changed = new Set<string>(changedSettings(settings));
     for (const id of SETTINGS_SECTION_IDS) {
-      if (SETTINGS_SECTION_FIELDS[id].some(field => changed.has(field))) {
-        summaries[id] = summaries[id] + ' · ' + t('modified');
-      }
-    }
-
-    for (const id of SETTINGS_SECTION_IDS) {
       const count = SETTINGS_SECTION_FIELDS[id].filter(field => field in errors).length;
-      if (count > 0) {
-        summaries[id] = t('errors', { count });
-      }
+      const status = SETTINGS_SECTION_FIELDS[id].some(field => changed.has(field))
+        ? t('customized')
+        : t('standard');
+      summaries[id] = [summaries[id], ...(count > 0 ? [t('errors', { count })] : []), status].join(
+        ' · ',
+      );
     }
     return summaries;
   });

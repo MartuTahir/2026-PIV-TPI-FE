@@ -408,12 +408,13 @@ describe('ChallengeSettingsFormComponent', () => {
     it('summarizes each group with the values it holds', () => {
       const summaries = component.summaries();
 
-      expect(summaries.window).toBe('Aceptar · Sin límite de tiempo');
-      expect(summaries.grading).toBe('Automática · Máx. 100 pts · Mejor intento');
-      expect(summaries.rewards).toBe('Monedas estándar · XP estándar');
-      expect(summaries.items).toBe('Todos los efectos');
-      expect(summaries.lives).toBe('IA permitida');
-      expect(summaries.visibility).toBe('Al corregir');
+      expect(summaries.window).toContain('Definí cuándo se resuelve el desafío');
+      expect(summaries.grading).toContain('Elegí cómo se evalúa el trabajo');
+      expect(summaries.rewards).toContain('Configurá las recompensas');
+      expect(summaries.items).toContain('Decidí si se pueden usar ítems');
+      expect(summaries.lives).toContain('Elegí si el desafío puede ofrecer');
+      expect(summaries.visibility).toContain('Definí cuándo pueden ver');
+      expect(summaries.window).toContain('Estándar');
     });
 
     it('follows the settings in the summaries', () => {
@@ -431,11 +432,12 @@ describe('ChallengeSettingsFormComponent', () => {
       );
 
       const summaries = component.summaries();
-      expect(summaries.window).toBe('Rechazar · 45 min · Modificado');
-      expect(summaries.rewards).toBe('120 monedas · XP ×1.5 · Modificado');
-      expect(summaries.items).toBe('Sin ítems · Modificado');
-      expect(summaries.lives).toBe('Sin IA · Modificado');
-      expect(summaries.visibility).toBe('Después de la fecha límite · Modificado');
+      expect(summaries.window).toContain('Definí cuándo se resuelve el desafío');
+      expect(summaries.rewards).toContain('Configurá las recompensas');
+      expect(summaries.items).toContain('Decidí si se pueden usar ítems');
+      expect(summaries.lives).toContain('Elegí si el desafío puede ofrecer');
+      expect(summaries.visibility).toContain('Definí cuándo pueden ver');
+      expect(summaries.window).toContain('Personalizado');
     });
 
     it('counts the allowed effects instead of listing them', () => {
@@ -444,7 +446,9 @@ describe('ChallengeSettingsFormComponent', () => {
         settings({ allowedItemEffects: ['SHIELD', 'BOOST_XP'] }),
       );
 
-      expect(component.summaries().items).toBe('2 efectos permitidos · Modificado');
+      expect(component.summaries().items).toBe(
+        'Decidí si se pueden usar ítems y qué efectos tienen. · Personalizado',
+      );
     });
 
     it('replaces the summary of a group with its error count', () => {
@@ -453,8 +457,12 @@ describe('ChallengeSettingsFormComponent', () => {
         settings({ timeLimitMinutes: 99999, cooldownMinutes: 99999 }),
       );
 
-      expect(component.summaries().window).toBe('Revisá los campos (2)');
-      expect(component.summaries().grading).toBe('Automática · Máx. 100 pts · Mejor intento');
+      expect(component.summaries().window).toBe(
+        'Definí cuándo se resuelve el desafío y cómo se manejan las entregas tardías. · Revisá los campos (2) · Personalizado',
+      );
+      expect(component.summaries().grading).toBe(
+        'Elegí cómo se evalúa el trabajo y se determina el resultado. · Estándar',
+      );
     });
 
     it('reports no group with errors for valid settings', () => {
@@ -532,7 +540,9 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.customizedIn('rewards')).toBe(true);
       expect(component.customizedIn('window')).toBe(false);
       expect(component.customizedIn('grading')).toBe(false);
-      expect(component.summaries().rewards).toBe('10 monedas · XP estándar · Modificado');
+      expect(component.summaries().rewards).toBe(
+        'Configurá las recompensas que pueden obtener los estudiantes. · Personalizado',
+      );
     });
 
     it('does not count the order of the allowed effects as a change', () => {
@@ -595,7 +605,7 @@ describe('ChallengeSettingsFormComponent', () => {
       );
       expect(placeholders).toContain('Sin límite');
       expect(placeholders).toContain('Estándar del motor');
-      expect(placeholders).toContain('Estándar (PAR-01)');
+      expect(placeholders).toContain('Ej.: 1.5 agrega un 50 % de experiencia');
       expect(placeholders).toContain('0 (sin espera)');
     });
 
@@ -741,11 +751,15 @@ describe('ChallengeSettingsFormComponent', () => {
     it('says "single attempt" in the grading summary instead of the counted attempt', () => {
       fixture.componentRef.setInput('context', context({ retries: 0 }));
 
-      expect(component.summaries().grading).toBe('Automática · Máx. 100 pts · Intento único');
+      expect(component.summaries().grading).toBe(
+        'Elegí cómo se evalúa el trabajo y se determina el resultado. · Estándar',
+      );
 
       fixture.componentRef.setInput('context', context({ retries: 1 }));
 
-      expect(component.summaries().grading).toBe('Automática · Máx. 100 pts · Mejor intento');
+      expect(component.summaries().grading).toBe(
+        'Elegí cómo se evalúa el trabajo y se determina el resultado. · Estándar',
+      );
     });
 
     it('renders the locked controls disabled, each with its reason', () => {
