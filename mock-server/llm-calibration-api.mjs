@@ -1132,4 +1132,111 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       return send(res, 200, { source: 'COURSE', calibration_run_id: activeRunId(state) });
     }),
   );
+
+  // ---- Administrative governance (ADMIN only) -----------------------------------------------
+
+  const policies = new Map();
+  const adminRoute = handler => (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    if (user.role !== 'ADMIN') return problem(res, 403, 'ADMIN_FORBIDDEN', 'Requiere rol ADMIN');
+    handler(req, res, user);
+  };
+  const reasonOk = req =>
+    typeof req.query.reason === 'string' &&
+    req.query.reason.trim() !== '' &&
+    req.query.reason.trim().length <= 500;
+  const paging = req => ({
+    page: Number(req.query.page ?? 0),
+    size: Number(req.query.size ?? 20),
+  });
+  const pageOf = (items, { page, size }) => ({
+    items: items.slice(page * size, page * size + size),
+    page,
+    size,
+    total_elements: items.length,
+  });
+
+  app.get(
+    '/api/llm/admin/audit-events',
+    adminRoute((req, res) => {
+      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
+      const events = [...courses.values()].flatMap(state =>
+        state.runs.map(run => ({
+          event_id: `${run.id}-started`,
+          course_id: state.id,
+          calibration_run_id: run.id,
+          actor_role: 'PROFESSOR',
+          action: 'calibration.run_started',
+          reason_code: 'MANUAL',
+          request_id: randomUUID(),
+          occurred_at: run.createdAt,
+        })),
+      );
+      const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+      const filtered = action ? events.filter(item => item.action === action) : events;
+      return send(res, 200, pageOf(filtered.reverse(), paging(req)));
+    }),
+  );
+  app.get(
+    '/api/llm/admin/calibration-drafts',
+    adminRoute((req, res) => {
+      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
+      const drafts = [...courses.values()].flatMap(state =>
+        [...state.challenges.entries()]
+          .filter(([, entry]) => entry.overlay)
+          .map(([challengeId, entry]) => ({
+            draft_id: entry.overlay.id,
+            course_id: state.id,
+            challenge_id: challengeId,
+            target_type: 'CHALLENGE',
+            revision: entry.overlay.revision ?? 1,
+            state: entry.overlay.state ?? 'DRAFT',
+            created_at: now(),
+            updated_at: now(),
+          })),
+      );
+      return send(res, 200, pageOf(drafts, paging(req)));
+    }),
+  );
+  app.get(
+    '/api/llm/admin/calibration-verification-policy',
+    adminRoute((req, res) => {
+      const policy = policies.get(req.query.course_id);
+      return policy
+        ? send(res, 200, policy)
+        : problem(res, 404, 'VERIFICATION_NOT_FOUND', 'El curso no tiene política');
+    }),
+  );
+  app.put(
+    '/api/llm/admin/calibration-verification-policy',
+    adminRoute((req, res, user) => {
+      if (replay(req, res)) return;
+      const {
+        course_cohort_id: courseId,
+        enabled,
+        interval_seconds: interval,
+        reason,
+      } = req.body ?? {};
+      if (!Number.isInteger(interval) || interval < 60 || interval > 31_536_000)
+        return problem(res, 400, 'validation_error', 'Intervalo inválido');
+      if (typeof reason === 'string' && reason.trim().length > 500)
+        return problem(res, 400, 'validation_error', 'Motivo demasiado largo');
+      if (!enabled && !(typeof reason === 'string' && reason.trim()))
+        return problem(res, 400, 'VERIFICATION_DISABLE_REASON_REQUIRED', 'Falta el motivo');
+      const policy = {
+        policy_id: policies.get(courseId)?.policy_id ?? randomUUID(),
+        course_cohort_id: courseId,
+        enabled: !!enabled,
+        interval_seconds: interval,
+        next_due_at: enabled ? new Date(Date.now() + interval * 1000).toISOString() : null,
+        last_run_at: null,
+        updated_by_user_id: user.id ?? null,
+        updated_at: now(),
+      };
+      policies.set(courseId, policy);
+      remember(req, 200, policy);
+      return send(res, 200, policy);
+    }),
+  );
 }
