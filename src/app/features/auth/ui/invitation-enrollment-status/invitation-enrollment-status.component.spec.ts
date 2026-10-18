@@ -73,6 +73,33 @@ describe('InvitationEnrollmentStatusComponent', () => {
     expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
   });
 
+  it('keeps timeout actions in their own row after the callout text', () => {
+    const { host } = setup('timeout');
+    const callout = host.querySelector('generic-callout');
+    const actions = host.querySelector('.actions');
+
+    expect(callout).not.toBeNull();
+    expect(callout?.querySelector('generic-button')).toBeNull();
+    expect(callout?.querySelector('[action]')).toBeNull();
+    expect(actions).not.toBeNull();
+    expect(actions?.querySelectorAll('generic-button')).toHaveLength(2);
+    expect(actions?.parentElement).toBe(callout?.parentElement);
+    expect(callout?.nextElementSibling).toBe(actions);
+  });
+
+  it('keeps timeout text before retry and home actions in the DOM', () => {
+    const { host } = setup('timeout');
+    const timeoutText = host.querySelector('.timeout-callout generic-text:last-of-type');
+    const retry = buttonByText(host, 'Reintentar');
+    const goHome = buttonByText(host, 'Ir al inicio');
+
+    expect(timeoutText).not.toBeNull();
+    expect(retry).toBeDefined();
+    expect(goHome).toBeDefined();
+    expect(timeoutText?.compareDocumentPosition(retry!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(retry?.compareDocumentPosition(goHome!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('emits retry when the retry action is selected', () => {
     const { fixture, host } = setup('timeout');
     const retry = vi.fn();

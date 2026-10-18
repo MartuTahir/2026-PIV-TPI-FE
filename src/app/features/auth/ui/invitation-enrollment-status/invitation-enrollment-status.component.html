@@ -40,15 +40,15 @@
         <generic-text size="sm" [muted]="true">
           {{ 'invitation.redeem.enrolling.timeoutHint' | t }}
         </generic-text>
-        <div class="actions" action>
-          <generic-button variant="primary" (click)="retry.emit()">
-            {{ 'invitation.redeem.enrolling.retry' | t }}
-          </generic-button>
-          <generic-button variant="secondary" (click)="goHome.emit()">
-            {{ 'invitation.redeem.enrolling.goHome' | t }}
-          </generic-button>
-        </div>
       </generic-callout>
+      <div class="actions">
+        <generic-button variant="primary" (click)="retry.emit()">
+          {{ 'invitation.redeem.enrolling.retry' | t }}
+        </generic-button>
+        <generic-button variant="secondary" (click)="goHome.emit()">
+          {{ 'invitation.redeem.enrolling.goHome' | t }}
+        </generic-button>
+      </div>
     }
   }
 </section>
