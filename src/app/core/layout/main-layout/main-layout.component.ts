@@ -11,8 +11,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
-import { filter, skip } from 'rxjs';
+import { filter, fromEvent, skip } from 'rxjs';
 
+import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
@@ -49,7 +50,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     </a>
     <app-nav-icon-sprite />
 
-    <div class="shell">
+    <div class="shell" [class.market-fixed-viewport]="marketFixedViewport()">
       <app-sidebar [navigation]="navigation()" />
       <div class="shell-col">
         <app-topbar
@@ -218,6 +219,22 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           padding: 0;
         }
       }
+
+      .shell.market-fixed-viewport:has([data-market-viewport]) {
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .shell.market-fixed-viewport:has([data-market-viewport]) .shell-col {
+        min-height: 0;
+      }
+      .shell.market-fixed-viewport:has([data-market-viewport]) .content {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        padding: var(--space-4) var(--space-5);
+        overflow: hidden;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -231,6 +248,7 @@ export class MainLayoutComponent {
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
+  protected readonly marketFixedViewport = signal(false);
   protected resizing = false;
 
   protected startPanelResize(event: PointerEvent): void {
@@ -290,6 +308,13 @@ export class MainLayoutComponent {
   });
 
   constructor() {
+    if (typeof globalThis.matchMedia === 'function') {
+      const marketViewport = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);
+      this.marketFixedViewport.set(marketViewport.matches);
+      fromEvent<MediaQueryListEvent>(marketViewport, 'change')
+        .pipe(takeUntilDestroyed())
+        .subscribe(event => this.marketFixedViewport.set(event.matches));
+    }
     effect(onCleanup => {
       const host = this.topbar()?.nativeElement as HTMLElement | undefined;
       const header = host?.querySelector('header');
