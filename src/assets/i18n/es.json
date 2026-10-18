@@ -9684,7 +9684,7 @@
         "divergentTitle": "Casos con más diferencia",
         "delta": "{{ ref }}: activa {{ baseline }} · candidata {{ candidate }} · diferencia {{ delta }}",
         "errors": {
-          "sampleSize": "La cantidad de casos tiene que ser un entero mayor que 0.",
+          "sampleSize": "La cantidad de casos tiene que ser un entero de 1 a 100.",
           "threshold": "El umbral tiene que ser mayor que 0.",
           "noActive": "El curso no tiene una calibración activa con la que comparar.",
           "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",

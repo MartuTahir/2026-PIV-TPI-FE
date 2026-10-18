@@ -148,7 +148,7 @@ export type ShadowRecommendation = 'PROCEED_TO_CALIBRATION' | 'REVIEW' | 'INSUFF
 
 export const SHADOW_SOURCES: readonly ShadowSource[] = ['GOLDEN_SET', 'TUTOR_CONVERSATIONS'];
 /** The backend's defaults when a shadow run leaves them out. */
-export const SHADOW_DEFAULT_SAMPLE = 100;
+export const SHADOW_DEFAULT_SAMPLE = 100; // also the backend maximum
 export const SHADOW_DEFAULT_THRESHOLD = 10;
 
 /** A case where the two rubrics disagreed the most. */

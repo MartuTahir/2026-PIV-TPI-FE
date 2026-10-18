@@ -138,8 +138,12 @@ export class RubricPackEditorPageComponent {
     () => `/courses/${this.courseId() ?? ''}/settings/calibration/rubric-packs`,
   );
 
-  readonly totalWeight = computed(() =>
-    this.dimensions().reduce((total, dimension) => total + (dimension.weight ?? 0), 0),
+  readonly totalWeight = computed(
+    () =>
+      // Rounded so decimal weights (33.3 + 33.3 + 33.4) add up to exactly 100.
+      Math.round(
+        this.dimensions().reduce((total, dimension) => total + (dimension.weight ?? 0), 0) * 100,
+      ) / 100,
   );
   readonly goldenSetOptions = computed<GenericSelectOption[]>(() =>
     (this.goldenSets.value()?.items ?? [])
@@ -210,7 +214,11 @@ export class RubricPackEditorPageComponent {
   }
 
   addDimension(): void {
-    const n = this.dimensions().length + 1;
+    const taken = new Set(this.dimensions().map(dimension => dimension.key.trim()));
+    let n = taken.size + 1;
+    while (taken.has(`dimension_${n}`)) {
+      n += 1;
+    }
     this.dimensions.update(list => [
       ...list,
       { key: `dimension_${n}`, label: '', criterion: '', anchors: emptyAnchors(), weight: null },

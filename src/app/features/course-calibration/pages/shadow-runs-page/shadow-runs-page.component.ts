@@ -166,7 +166,14 @@ export class ShadowRunsPageComponent {
   readonly startError = signal<string | null>(null);
   readonly formError = computed(() => {
     const size = this.sampleSize().trim();
-    if (size && !(Number.isInteger(Number(size)) && Number(size) >= 1)) {
+    if (
+      size &&
+      !(
+        Number.isInteger(Number(size)) &&
+        Number(size) >= 1 &&
+        Number(size) <= SHADOW_DEFAULT_SAMPLE
+      )
+    ) {
       return 'courses.calibration.shadow.errors.sampleSize';
     }
     const threshold = this.threshold().trim();

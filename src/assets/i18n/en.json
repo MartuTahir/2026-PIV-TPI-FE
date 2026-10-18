@@ -9684,7 +9684,7 @@
         "divergentTitle": "Cases with the most difference",
         "delta": "{{ ref }}: active {{ baseline }} · candidate {{ candidate }} · difference {{ delta }}",
         "errors": {
-          "sampleSize": "The number of cases must be a whole number above 0.",
+          "sampleSize": "The number of cases must be a whole number from 1 to 100.",
           "threshold": "The threshold must be above 0.",
           "noActive": "The course has no active calibration to compare with.",
           "invalid": "The server rejected the run: check that the candidate is not the active rubric and that the number of cases is not over the maximum.",

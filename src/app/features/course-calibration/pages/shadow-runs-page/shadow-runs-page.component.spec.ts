@@ -185,6 +185,8 @@ describe('ShadowRunsPageComponent', () => {
 
   it('invalidNumbersBlockTheStart', () => {
     render();
+    page.sampleSize.set('101');
+    expect(page.formError()).toBe('courses.calibration.shadow.errors.sampleSize');
     page.sampleSize.set('2.5');
     expect(page.formError()).toBe('courses.calibration.shadow.errors.sampleSize');
     expect(page.canStart()).toBe(false);

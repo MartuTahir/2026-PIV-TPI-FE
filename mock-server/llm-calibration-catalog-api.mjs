@@ -12,6 +12,8 @@
  * real skill handler does when a dependency fails.
  */
 
+import { randomUUID } from 'node:crypto';
+
 const SKILLS = [
   {
     skill_key: 'rigor-pedagogico',
@@ -289,9 +291,9 @@ function registerPresetsPacksAndShadow(
   const shadowOf = state => (state.shadowRuns ??= []);
   const findPack = (state, id) => packsOf(state).find(pack => pack.id === id);
   const newPack = (state, name, dimensions, basedOn = null) => {
-    const family = basedOn?.family_id ?? crypto.randomUUID();
+    const family = basedOn?.family_id ?? randomUUID();
     const pack = {
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       family_id: family,
       version: basedOn ? basedOn.version + 1 : 1,
       name,
@@ -304,14 +306,14 @@ function registerPresetsPacksAndShadow(
   };
   const newGoldenSet = (state, name, cases, extra = {}) => {
     const version = {
-      id: crypto.randomUUID(),
-      family_id: crypto.randomUUID(),
+      id: randomUUID(),
+      family_id: randomUUID(),
       name,
       version: 1,
       state: 'DRAFT',
       based_on_version_id: null,
       cases: cases.map((item, order) => ({
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         order,
         challengeContext: null,
         metadata: {},
@@ -646,7 +648,7 @@ function registerPresetsPacksAndShadow(
       )
         return problem(res, 404, 'not_found', 'El Golden Set no existe en el curso');
       const run = {
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         course_id: state.id,
         baseline_rubric_version_id: activeRun.rubricId,
         candidate_rubric_version_id: body.candidate_rubric_version_id,
