@@ -21,6 +21,13 @@ const ENROLLMENT: BackendCourseEnrollment = {
   enrolledDatetime: '2026-10-17T12:00:00.000Z',
 };
 
+const NEW_ENROLLMENT: BackendCourseEnrollment = {
+  ...ENROLLMENT,
+  enrollmentId: 'enrollment-2',
+  cohortId: 'cohort-2',
+  courseBaseName: 'Programación IV',
+};
+
 describe('EnrollmentWaitService', () => {
   let service: EnrollmentWaitService;
   let getMyEnrollments: ReturnType<typeof vi.fn<CourseEnrollmentsApiService['getMyEnrollments']>>;
@@ -44,8 +51,11 @@ describe('EnrollmentWaitService', () => {
     vi.useRealTimers();
   });
 
-  it('emits enrolled when the first immediate query finds an enrollment', () => {
-    getMyEnrollments.mockReturnValue(of([ENROLLMENT]));
+  it('emits enrolled when an enrollment shows up after an empty first query', async () => {
+    getMyEnrollments
+      .mockReturnValueOnce(of([]))
+      .mockReturnValueOnce(of([]))
+      .mockReturnValueOnce(of([ENROLLMENT]));
     const outcomes: EnrollmentWaitOutcome[] = [];
     let completed = false;
 
@@ -53,25 +63,47 @@ describe('EnrollmentWaitService', () => {
       next: outcome => outcomes.push(outcome),
       complete: () => (completed = true),
     });
-
-    expect(getMyEnrollments).toHaveBeenCalledTimes(1);
-    expect(outcomes).toEqual(['enrolled']);
-    expect(completed).toBe(true);
-  });
-
-  it('emits enrolled when the third query finds an enrollment', async () => {
-    getMyEnrollments
-      .mockReturnValueOnce(of([]))
-      .mockReturnValueOnce(of([]))
-      .mockReturnValueOnce(of([ENROLLMENT]));
-    const outcomes: EnrollmentWaitOutcome[] = [];
-
-    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
     expect(getMyEnrollments).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(3000);
 
     expect(getMyEnrollments).toHaveBeenCalledTimes(3);
     expect(outcomes).toEqual(['enrolled']);
+    expect(completed).toBe(true);
+  });
+
+  it('does not treat enrollments that already existed as the new one', async () => {
+    getMyEnrollments.mockReturnValue(of([ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(6000);
+
+    expect(getMyEnrollments.mock.calls.length).toBeGreaterThan(1);
+    expect(outcomes).toEqual([]);
+  });
+
+  it('emits enrolled when a new enrollment joins the ones the student already had', async () => {
+    getMyEnrollments
+      .mockReturnValueOnce(of([ENROLLMENT]))
+      .mockReturnValueOnce(of([ENROLLMENT]))
+      .mockReturnValueOnce(of([ENROLLMENT, NEW_ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(3);
+    expect(outcomes).toEqual(['enrolled']);
+  });
+
+  it('emits timeout when the student only ever has the enrollments from before', async () => {
+    getMyEnrollments.mockReturnValue(of([ENROLLMENT]));
+    const outcomes: EnrollmentWaitOutcome[] = [];
+
+    service.waitForEnrollment().subscribe(outcome => outcomes.push(outcome));
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(outcomes).toEqual(['timeout']);
   });
 
   it('emits timeout after the configured default duration', async () => {
@@ -98,6 +130,7 @@ describe('EnrollmentWaitService', () => {
   it('continues polling after a transient query error', async () => {
     getMyEnrollments
       .mockReturnValueOnce(throwError(() => new Error('Temporary failure')))
+      .mockReturnValueOnce(of([]))
       .mockReturnValueOnce(of([ENROLLMENT]));
     const outcomes: EnrollmentWaitOutcome[] = [];
     let receivedError = false;
@@ -106,9 +139,9 @@ describe('EnrollmentWaitService', () => {
       next: outcome => outcomes.push(outcome),
       error: () => (receivedError = true),
     });
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(3000);
 
-    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(getMyEnrollments).toHaveBeenCalledTimes(3);
     expect(outcomes).toEqual(['enrolled']);
     expect(receivedError).toBe(false);
   });
