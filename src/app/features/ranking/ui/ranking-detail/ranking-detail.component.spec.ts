@@ -197,6 +197,27 @@ describe('RankingDetailComponent', () => {
     expect(compiled.textContent).toContain('—');
   });
 
+  it('an earned badge says why it was earned, not only when', () => {
+    badgesDataMock.getStudentBadges.mockReturnValue(
+      of({
+        earned: [
+          {
+            ...MOCK_STUDENT_BADGES.earned[0],
+            criterion: 'SECTION_NO_LIVES_LOST',
+            grantedIn: '2026-10-12T15:00:00Z',
+          },
+        ],
+        pending: [],
+      }),
+    );
+    fixture.componentRef.setInput('row', { ...fixture.componentInstance.row() });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Sección completada sin perder vidas · Obtenida el 12/10/2026',
+    );
+  });
+
   it('displays GenericEmptyState with retry button when getStudentBadges fails (e.g. 403 or 500)', () => {
     badgesDataMock.getStudentBadges = vi.fn(() =>
       throwError(() => new Error('500 Internal Server Error')),
