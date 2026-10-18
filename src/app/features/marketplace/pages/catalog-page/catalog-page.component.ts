@@ -40,6 +40,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
@@ -58,6 +59,7 @@ import {
 } from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
+import { translateOrderStatus } from '../../data-access/order-status.text';
 import {
   isCancellableOrderStatus,
   isFinalOrderStatus,
@@ -118,8 +120,10 @@ const NO_PAGE_SIZE_CHOICES: number[] = [];
  * Compact cards keep the name to one line and the effect to two, so every card has the same,
  * short height.
  */
-const CARD_MIN = { width: 300, height: 188 };
-const ROW_MIN_HEIGHT = 76;
+const CARD_MIN = { width: 340, height: 224 };
+// A list row can have a two-line name plus its effect and action. Reserve enough
+// height for that real content so the page ends above the visible pager.
+const ROW_MIN_HEIGHT = 108;
 const GAP = 12;
 /** Height kept for the pager and its top margin under the last row. */
 const PAGER_SPACE = 56;
@@ -224,20 +228,22 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         />
       }
 
-      <div class="order-tracking-bar">
-        <app-order-status [event]="tracking.event()" />
-        @if (tracking.event(); as ev) {
-          @if (isCancellableOrderStatus(ev.status) || cancelNotice()) {
-            <app-cancel-order
-              [orderId]="ev.orderId"
-              [cancellable]="isCancellableOrderStatus(ev.status)"
-              [cancelling]="isCancellingOrder()"
-              [notice]="cancelNotice()"
-              (cancelConfirmed)="onCancelOrder($event)"
-            />
-          }
+      @if (tracking.event(); as ev) {
+        @if (ev.status !== 'CONFIRMED' && !isDetailOpen()) {
+          <div class="order-tracking-bar">
+            <app-order-status [event]="ev" />
+            @if (isCancellableOrderStatus(ev.status) || cancelNotice()) {
+              <app-cancel-order
+                [orderId]="ev.orderId"
+                [cancellable]="isCancellableOrderStatus(ev.status)"
+                [cancelling]="isCancellingOrder()"
+                [notice]="cancelNotice()"
+                (cancelConfirmed)="onCancelOrder($event)"
+              />
+            }
+          </div>
         }
-      </div>
+      }
       @if (tracking.interrupted()) {
         <div role="status" aria-live="polite">
           <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
@@ -456,7 +462,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
           <app-offer-purchase
             [processing]="selected.view.processing"
             [disabled]="selected.view.disabled"
-            [errorMessage]="selected.view.errorMessage"
             [price]="selected.offer.coinPrice"
             [outcome]="selected.view.outcome"
             (cancelled)="isDetailOpen.set(false)"
@@ -480,6 +485,7 @@ export class CatalogPageComponent {
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
   private readonly logger = inject(LoggerService);
+  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
 
@@ -751,6 +757,10 @@ export class CatalogPageComponent {
       ) {
         // The dialog stays open and turns into its result step (success or why it failed).
         this.purchaseState.set({ status: 'completed', offerId: state.offerId, event });
+        if (event.status === 'CONFIRMED') {
+          const confirmation = translateOrderStatus(this.i18n, event);
+          if (confirmation) this.toast.success(confirmation.title, confirmation.detail);
+        }
         this.catalog.reload();
         this.resourcesChanged.emit();
         // Every final status refreshes the shared balances (also REJECTED/EXPIRED release the

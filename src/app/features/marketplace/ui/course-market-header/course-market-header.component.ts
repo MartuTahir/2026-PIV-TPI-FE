@@ -129,9 +129,20 @@ export class CourseMarketHeaderComponent {
   protected readonly courseItems = computed((): GenericMenuItem[] => {
     this.i18n.lang();
     // The trigger already names the current course: the menu lists the other enrolled ones.
-    return this.courses()
+    const courses = this.courses();
+    const otherCourses = courses
       .filter(course => course.id !== this.courseId())
       .map(course => ({ id: course.id, label: course.name }));
+
+    if (otherCourses.length > 0 || courses.length !== 1) return otherCourses;
+
+    return [
+      {
+        id: 'no-other-courses',
+        label: this.i18n.t('marketplace.header.noOtherCourses'),
+        disabled: true,
+      },
+    ];
   });
   protected readonly crumbs = computed((): GenericBreadcrumbItem[] => {
     this.i18n.lang();

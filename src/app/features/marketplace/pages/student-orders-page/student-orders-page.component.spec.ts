@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MarketplaceService } from '../../data-access/marketplace.service';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrder, StudentOrdersPage } from '../../data-access/student-orders.models';
 import { StudentOrdersService } from '../../data-access/student-orders.service';
@@ -74,6 +75,10 @@ describe('StudentOrdersPageComponent', () => {
           },
         },
         { provide: StudentOrdersService, useValue: { history: historyMock } },
+        {
+          provide: MarketplaceService,
+          useValue: { catalog: vi.fn(() => ({ value: signal(undefined) })) },
+        },
         { provide: OrdersService, useValue: { cancelOrder: cancelOrderMock } },
       ],
     }).compileComponents();

@@ -1,4 +1,5 @@
 import { OrderStatus, OrderStatusEvent } from './order-status.models';
+import type { MarketplaceItemType } from './marketplace.models';
 
 /** Spring PagedModel is a raw body, not the platform API envelope. */
 export interface StudentOrdersPage {
@@ -15,6 +16,7 @@ export interface StudentOrder {
   readonly orderId: number | string;
   readonly offerId: number;
   readonly customName?: string | null;
+  readonly itemType?: MarketplaceItemType | null;
   readonly coinPrice: number;
   readonly status: OrderStatus;
   readonly createdAt: string;

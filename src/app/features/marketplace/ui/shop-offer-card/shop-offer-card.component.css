@@ -155,11 +155,13 @@
   grid-column: 5;
 }
 
-/* Compact card: every card the same height in a dense grid. Full texts stay in the title tooltip. */
+/* Compact card: long titles get a second line; the full text stays in the title tooltip. */
 .is-compact .tpi-offer-name {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
 }
 
 .is-compact .tpi-offer-effect {
@@ -169,8 +171,7 @@
   -webkit-line-clamp: 2;
 }
 
-/* Compact: the deadline, stock or coins-missing line on top (its row is kept even when empty),
-   then price and buy button on the last row, so they line up across every card of a row. */
+/* Compact: notes first, then the full price and buy action aligned on one row. */
 .is-compact .bottom {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -187,7 +188,7 @@
   font-size: var(--fs-h2);
 }
 
-/* The old price sits above the new one, so a deal never runs under the buy button. */
+/* Keep a discounted price beside its original price on the dedicated price row. */
 .is-compact .prices {
   grid-row: 2;
   grid-column: 1;
@@ -195,6 +196,7 @@
   align-items: start;
   gap: 0;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .is-compact .notes {
@@ -203,6 +205,7 @@
   grid-column: 1 / -1;
   flex-direction: column;
   min-width: 0;
+  align-self: start;
 }
 
 .is-compact .info {
@@ -224,6 +227,12 @@
   color: var(--text-secondary);
   font-size: var(--fs-small);
   white-space: nowrap;
+}
+
+.is-compact .lack-short {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .lack-short b {

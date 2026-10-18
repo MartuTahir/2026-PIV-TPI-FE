@@ -25,8 +25,8 @@ describe('DevMockBankService', () => {
 
   afterEach(() => http.verify());
 
-  it('is enabled outside production builds', () => {
-    expect(TestBed.inject(DEV_GOD_MODE_ENABLED)).toBe(true);
+  it('is hidden unless a local setup opts in', () => {
+    expect(TestBed.inject(DEV_GOD_MODE_ENABLED)).toBe(false);
   });
 
   it('stays idle without a course id', () => {

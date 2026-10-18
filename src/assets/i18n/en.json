@@ -3532,6 +3532,7 @@
     },
     "header": {
       "courseSelect": "Course",
+      "noOtherCourses": "You don't have other courses",
       "tabs": {
         "store": "Store",
         "chests": "Chests"

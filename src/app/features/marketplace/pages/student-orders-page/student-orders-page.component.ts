@@ -27,10 +27,12 @@ import {
   GenericSearchField,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
+import type { ItemKind } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MarketplaceService } from '../../data-access/marketplace.service';
 import { marketErrorMessage, marketProblemOf } from '../../data-access/market-api-error';
 import { cancelOrderErrorMessage } from '../../data-access/orders.errors';
 import { OrdersService } from '../../data-access/orders.service';
@@ -42,6 +44,7 @@ import {
 } from '../../data-access/order-status.models';
 import { StudentOrdersService } from '../../data-access/student-orders.service';
 import { StudentOrder, toOrderStatusEvent } from '../../data-access/student-orders.models';
+import type { MarketplaceItemType } from '../../data-access/marketplace.models';
 import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
@@ -68,6 +71,13 @@ const DESKTOP = '(width > 900px) and (height > 600px)';
  * counts or spent total; add server-side filters (and totals) to Market to lift it.
  */
 const HISTORY_FETCH_SIZE = 100;
+
+const ORDER_ITEM_KINDS: Record<MarketplaceItemType, ItemKind> = {
+  SHIELD: 'shield',
+  BOOST_XP: 'xp-boost',
+  BOOST_COINS: 'coins-boost',
+  LIFE: 'heart',
+};
 
 /** The student's purchase, with its status already read as the filters group it. */
 interface OrderRow {
@@ -205,8 +215,7 @@ interface OrderRow {
                     @for (row of pageRows(); track row.order.orderId) {
                       <li class="tpi-card row">
                         <div class="item">
-                          <!-- Market does not say what kind of item an order bought: neutral icon. -->
-                          <generic-item-icon kind="trophy" [size]="40" />
+                          <generic-item-icon [kind]="itemKind(row.order)" [size]="40" />
                           <div class="item-text">
                             <span class="name">
                               {{ row.order.customName || ('marketplace.purchases.reward' | t) }}
@@ -286,6 +295,7 @@ export class StudentOrdersPageComponent {
 
   private readonly i18n = inject(I18nPort);
   private readonly queries = inject(StudentOrdersService);
+  private readonly marketplace = inject(MarketplaceService);
   private readonly ordersService = inject(OrdersService);
   private readonly context = inject(CourseMarketContextService);
   private readonly destroyRef = inject(DestroyRef);
@@ -314,6 +324,17 @@ export class StudentOrdersPageComponent {
       };
     });
   });
+  /** Old API responses omit itemType; look up active offers only for those history pages. */
+  readonly iconCatalogCourseId = computed(() =>
+    this.rows().some(({ order }) => !order.itemType) ? this.queryCourseId() : undefined,
+  );
+  readonly iconCatalog = this.marketplace.catalog(this.iconCatalogCourseId);
+  readonly offerKindsById = computed(
+    () =>
+      new Map(
+        (this.iconCatalog.value() ?? []).map(offer => [offer.id, ORDER_ITEM_KINDS[offer.itemType]]),
+      ),
+  );
   /** Server total of purchases in the course (not only the loaded ones). */
   readonly total = computed(() => this.history.value()?.page.totalElements ?? 0);
   /** True when every purchase of the course is loaded, so counts and totals are not partial. */
@@ -354,6 +375,14 @@ export class StudentOrdersPageComponent {
     const start = this.currentPage() * this.pageSize();
     return this.shown().slice(start, start + this.pageSize());
   });
+
+  /** The item type is part of the order summary; keep the neutral icon for legacy rows. */
+  itemKind(order: StudentOrder): ItemKind {
+    const itemType = order.itemType;
+    return itemType
+      ? ORDER_ITEM_KINDS[itemType]
+      : (this.offerKindsById().get(order.offerId) ?? 'trophy');
+  }
 
   readonly statusOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();

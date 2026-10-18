@@ -764,11 +764,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     }
 
     it('fits as many compact cards as the area holds, leaving room for the pager', () => {
-      // 2 columns of 300px + gap, and (600 - 56 pager + 12) / (188 + 12) = 2 rows.
+      // One 340px column at this width, and (600 - 56 pager + 12) / (224 + 12) = 2 rows.
       renderIn({ width: 640, height: 600 });
 
-      expect(cards().length).toBe(4);
-      expect(element().querySelector('.offers')?.getAttribute('style')).toContain('--cols: 2');
+      expect(cards().length).toBe(2);
+      expect(element().querySelector('.offers')?.getAttribute('style')).toContain('--cols: 1');
     });
 
     it('fits rows in the list view', () => {
@@ -778,8 +778,8 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       component.view.set('list');
       fixture.detectChanges();
 
-      // (600 - 56 + 12) / (76 + 12) = 6 rows of one column.
-      expect(cards().length).toBe(6);
+      // (600 - 56 + 12) / (108 + 12) = 4 rows of one column, with room for long titles.
+      expect(cards().length).toBe(4);
     });
 
     it('shows eight in one column when the window is narrow', () => {
@@ -1383,7 +1383,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(orders.createOrder).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the dialog open and shows the translated error callout without raw problem details', () => {
+  it('keeps the dialog open and shows one translated inline error without raw problem details', () => {
     const error = apiError(
       'catalog-offer-out-of-stock',
       409,

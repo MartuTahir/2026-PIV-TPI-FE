@@ -13,10 +13,10 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
 
 /**
  * Offer of the student's shop. The compact card (cards view) is a dense tile: a wide art column,
- * one-line name, two-line effect, a notes line (close deadline or limited stock, coins missing)
- * and, on the last row, the price beside an always-present buy button, so everything lines up
- * across a row of cards. The `list` view draws one row with fixed columns. Presentational: the
- * purchase itself is the page's.
+ * two-line name, two-line effect, a notes line (close deadline or limited stock, coins missing),
+ * then a price and buy action aligned on the same row. The cards keep enough width for long
+ * amounts without changing their typography. The `list` view draws one row with fixed columns.
+ * Presentational: the purchase itself is the page's.
  */
 @Component({
   selector: 'app-shop-offer-card',

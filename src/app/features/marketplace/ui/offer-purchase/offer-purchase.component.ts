@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { describePrice } from '../../data-access/offer-effect.text';
@@ -31,13 +31,13 @@ const SELF_ACTIVATING =
  * control's own action, so it never buys by surprise.
  *
  * Presentational component: the container owns the order request, decides when
- * the purchase is processing or blocked, translates failures into `errorMessage` and
- * renders it only while the dialog is open (the `Enter` shortcut listens on the document).
+ * the purchase is processing or blocked. Failure details are announced by the global
+ * toast service (the `Enter` shortcut listens on the document).
  */
 @Component({
   selector: 'app-offer-purchase',
   standalone: true,
-  imports: [GenericButtonStyle, GenericCallout, KeyHintComponent, PurchaseButtonComponent, TPipe],
+  imports: [GenericButtonStyle, KeyHintComponent, PurchaseButtonComponent, TPipe],
   host: { '(document:keydown.enter)': 'onEnter($event)' },
   template: `
     @if (outcome()) {
@@ -56,12 +56,6 @@ const SELF_ACTIVATING =
         </button>
       </div>
     } @else {
-      @if (errorMessage(); as message) {
-        <generic-callout tone="danger" [title]="'marketplace.shop.purchaseFailedTitle' | t">
-          <p>{{ message }}</p>
-        </generic-callout>
-      }
-
       <div class="actions">
         <button
           genericButton
@@ -97,9 +91,6 @@ export class OfferPurchaseComponent {
 
   /** Blocks the purchase for other reasons (e.g. unavailable offer, another purchase running). */
   readonly disabled = input(false);
-
-  /** Student-facing reason of the last failed attempt, if any. */
-  readonly errorMessage = input<string | null>(null);
 
   /** Price in coins, shown on the confirm action. */
   readonly price = input<number | null>(null);
