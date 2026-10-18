@@ -167,6 +167,120 @@ export interface CalibrationRun {
   expiration_reason?: string;
 }
 
+/** `GET /calibration-history` items: the run of the course list, without the course id. */
+export type HistoryRun = Omit<CalibrationRun, 'course_id'>;
+
+/** `GET /calibration-history?page&size`: zero-based page of the course's runs, newest first. */
+export interface HistoryPage {
+  items: HistoryRun[];
+  page: number;
+  size: number;
+  total_elements: number;
+}
+
+/** Known technical failure codes of a run (`failure_code`); others read as a generic failure. */
+export const RUN_FAILURE_CODES: readonly string[] = [
+  'MALFORMED_MODEL_RESPONSE',
+  'PROVIDER_RATE_LIMIT',
+  'PROVIDER_UNAVAILABLE',
+  'PROVIDER_CONNECTION_FAILED',
+  'CALIBRATION_EXECUTION_FAILED',
+  'QUOTA_EXCEEDED',
+  'EVALUATOR_UNAVAILABLE',
+];
+
+/** Badge tones the run screens use. */
+export type RunTone = 'success' | 'danger' | 'primary' | 'secondary' | 'neutral';
+
+/** @param state a run state @returns the badge tone that goes with its text */
+export function runTone(state: RunState): RunTone {
+  switch (state) {
+    case 'PASSED':
+      return 'success';
+    case 'FAILED':
+      return 'danger';
+    case 'RUNNING':
+      return 'primary';
+    case 'QUEUED':
+      return 'secondary';
+    default:
+      return 'neutral';
+  }
+}
+
+/**
+ * @param run a failed run
+ * @returns the i18n key of why it failed: its stable code when known, a generic failure for an
+ *   unknown code, and "out of tolerance" when it finished without one
+ */
+export function runFailureKey(run: Pick<CalibrationRun, 'failure_code'>): string {
+  if (run.failure_code && RUN_FAILURE_CODES.includes(run.failure_code)) {
+    return `courses.calibration.run.failure.${run.failure_code}`;
+  }
+  return run.failure_code
+    ? 'courses.calibration.run.failure.generic'
+    : 'courses.calibration.run.outOfTolerance';
+}
+
+/** A teacher's change to one human reference score, with the reason it is kept with. */
+export interface ScoreCorrection {
+  case_id: string;
+  dimension: Dimension;
+  from: number;
+  to: number;
+  reason: string;
+}
+
+/** A case of the next version's draft to replace, built from the corrections. */
+export interface CaseUpdate {
+  case_id: string;
+  input: GoldenSetCaseInput;
+}
+
+/**
+ * Builds the case replacements of the next version's draft. The next version copies the cases with
+ * new ids, so a corrected case is found in the draft by its order.
+ *
+ * @param base the version the run used
+ * @param draft its next version, a draft
+ * @param corrections the changes the teacher asked for, on cases of `base`
+ * @returns one full replacement per corrected case
+ * @throws Error when a correction names a case missing from either version
+ */
+export function planCaseUpdates(
+  base: GoldenSetDetail,
+  draft: GoldenSetDetail,
+  corrections: readonly ScoreCorrection[],
+): CaseUpdate[] {
+  const byCase = new Map<string, ScoreCorrection[]>();
+  for (const correction of corrections) {
+    byCase.set(correction.case_id, [...(byCase.get(correction.case_id) ?? []), correction]);
+  }
+  return [...byCase.entries()].map(([baseCaseId, changes]) => {
+    const baseCase = base.cases.find(item => item.id === baseCaseId);
+    const draftCase = draft.cases.find(item => item.order === baseCase?.order);
+    if (!baseCase || !draftCase) {
+      throw new Error(`The next version has no case for ${baseCaseId}`);
+    }
+    const scores: DimensionScores = { ...draftCase.reference_scores };
+    const notes: DimensionNotes = { ...draftCase.score_justifications };
+    for (const change of changes) {
+      scores[change.dimension] = change.to;
+      notes[change.dimension] = change.reason;
+    }
+    return {
+      case_id: draftCase.id,
+      input: {
+        transcript: draftCase.transcript,
+        challengeContext: draftCase.challengeContext ?? null,
+        metadata: draftCase.metadata ?? null,
+        reference_scores: scores,
+        score_justifications: notes,
+      },
+    };
+  });
+}
+
 export type StabilityState = 'RUNNING' | 'STABLE_PASSED' | 'FAILED';
 
 /** `GET /calibrations/stability-groups` items: one start creates a group of 3 runs. */

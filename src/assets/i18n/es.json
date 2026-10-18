@@ -7034,6 +7034,14 @@
       "calibration": {
         "title": "Calibración del evaluador",
         "description": "Calibrá el evaluador de IA del curso con su rúbrica y su Golden Set."
+      },
+      "calibrationHistory": {
+        "title": "Historial de calibración",
+        "description": "Todas las corridas de calibración del curso"
+      },
+      "calibrationRun": {
+        "title": "Detalle de la corrida",
+        "description": "Estado, resultados por caso y corrección de puntajes de una corrida"
       }
     },
     "archiveErrors": {
@@ -9144,6 +9152,95 @@
         "create": "Crear vacío",
         "nameRequired": "Poné un nombre para el Golden Set.",
         "duplicate": "El curso ya tiene un Golden Set con ese nombre. Abrilo y creá una versión nueva."
+      },
+      "history": {
+        "link": "Ver historial",
+        "back": "Volver a la calibración",
+        "title": "Historial de calibración",
+        "intro": "Todas las corridas del curso, de la más nueva a la más vieja.",
+        "refresh": "Actualizar",
+        "loadError": "No se pudo cargar el historial de corridas.",
+        "emptyTitle": "Todavía no hay corridas",
+        "emptyBody": "Cuando inicies una calibración, sus corridas aparecen acá.",
+        "filterLabel": "Filtrar corridas por estado",
+        "filterHint": "El filtro se aplica a la página que estás viendo.",
+        "noMatchTitle": "Sin resultados en esta página",
+        "noMatchBody": "Ninguna corrida de esta página tiene ese estado.",
+        "caption": "Corridas de calibración del curso",
+        "open": "Ver detalle",
+        "noun": "corridas",
+        "showing": "Mostrando",
+        "of": "de",
+        "nav": "Páginas del historial de",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "pageLabel": "Página",
+        "filters": {
+          "ALL": "Todas",
+          "QUEUED": "Encoladas",
+          "RUNNING": "Corriendo",
+          "PASSED": "Aprobadas",
+          "FAILED": "Fallidas"
+        },
+        "columns": {
+          "created": "Inicio",
+          "state": "Estado",
+          "mae": "MAE",
+          "maxError": "Mayor desvío",
+          "rubric": "Rúbrica",
+          "goldenSet": "Golden Set",
+          "detail": "Detalle"
+        }
+      },
+      "runDetail": {
+        "open": "Ver detalle",
+        "back": "Volver al historial",
+        "title": "Detalle de la corrida",
+        "intro": "El estado de la corrida y sus resultados caso por caso. Una corrida no se puede cancelar.",
+        "loadError": "No se pudo cargar la corrida",
+        "loadErrorBody": "Puede que no exista o que no tengas acceso a este curso.",
+        "progress": "Avance",
+        "following": "La página se actualiza sola hasta que la corrida termine.",
+        "created": "Inicio",
+        "finished": "Fin",
+        "steps": {
+          "finished": "Terminada"
+        },
+        "review": "Revisar",
+        "reviewHint": "Si un puntaje de referencia del Golden Set está mal, revisalo: las correcciones se publican juntas como una versión nueva.",
+        "reviewAction": "Revisar puntaje",
+        "corrections": "Correcciones al Golden Set ({{ count }})",
+        "correction": "Caso {{ n }} · {{ dimension }}:",
+        "removeCorrection": "Quitar",
+        "publishNote": "Al publicar se crea una versión nueva del Golden Set con estos cambios y sus motivos. La versión actual y las corridas anteriores no cambian. Después hay que calibrar de nuevo.",
+        "publish": "Publicar versión nueva",
+        "publishing": "Publicando…",
+        "published": "Se publicó la versión {{ version }} del Golden Set. Ya podés calibrar con ella.",
+        "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo."
+      },
+      "review": {
+        "title": "Caso {{ n }} · {{ dimension }}",
+        "human": "Puntaje del docente",
+        "model": "Puntaje del modelo",
+        "transcript": "Conversación",
+        "noTranscript": "No se pudo cargar la conversación de este caso.",
+        "role": {
+          "STUDENT": "Alumno",
+          "TUTOR": "Tutor"
+        },
+        "anchors": "Anclas de la rúbrica",
+        "level": {
+          "low": "Bajo",
+          "medium": "Medio",
+          "high": "Alto"
+        },
+        "newScore": "Puntaje de referencia nuevo",
+        "newScoreHint": "Un número entero de 0 a 100.",
+        "scoreInvalid": "Ingresá un número entero de 0 a 100.",
+        "reason": "Motivo del cambio",
+        "reasonHint": "Queda guardado con la versión nueva. Mínimo {{ min }} caracteres.",
+        "cancel": "Cancelar",
+        "add": "Agregar corrección"
       }
     },
     "groupEdit": {

@@ -116,7 +116,17 @@
   aria-labelledby="calibration-groups-title"
   [attr.aria-busy]="groups.isLoading()"
 >
-  <h3 id="calibration-groups-title">{{ 'courses.calibration.groups.heading' | t }}</h3>
+  <div class="groups-head">
+    <h3 id="calibration-groups-title">{{ 'courses.calibration.groups.heading' | t }}</h3>
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'history']"
+    >
+      {{ 'courses.calibration.history.link' | t }}
+    </a>
+  </div>
   <p class="muted">{{ 'courses.calibration.groups.intro' | t }}</p>
 
   <!-- A failed check keeps the groups already on screen: only an empty list shows the error. -->
@@ -219,6 +229,15 @@
                 @if (run.state === 'EXPIRED') {
                   <p class="muted">{{ 'courses.calibration.run.expired' | t }}</p>
                 }
+                <a
+                  class="run-link"
+                  genericButton
+                  variant="link"
+                  size="sm"
+                  [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'runs', run.id]"
+                >
+                  {{ 'courses.calibration.runDetail.open' | t }}
+                </a>
                 @if (isFinished(run) && run.mae_final !== undefined) {
                   <generic-disclosure
                     [title]="'courses.calibration.run.metricsTitle' | t"

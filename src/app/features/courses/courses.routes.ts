@@ -190,6 +190,30 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'settings/calibration/history',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-history-page/calibration-history-page.component').then(
+            m => m.CalibrationHistoryPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationHistory.title',
+          description: 'courses.routes.calibrationHistory.description',
+        },
+      },
+      {
+        path: 'settings/calibration/runs/:runId',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
+            m => m.CalibrationRunPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationRun.title',
+          description: 'courses.routes.calibrationRun.description',
+        },
+      },
+      {
         path: 'settings/calibration/rubrics/:versionId',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
