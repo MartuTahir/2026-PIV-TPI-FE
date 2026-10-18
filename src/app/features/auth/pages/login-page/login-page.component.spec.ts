@@ -201,4 +201,17 @@ describe('LoginPageComponent', () => {
 
     expect(TestBed.inject(LoginFlowState).pending()?.returnUrl ?? null).toBeNull();
   });
+  it('keeps spaces inside the password', () => {
+    create();
+    fill('ana@frc.utn.edu.ar', '  Secret 123!  ');
+    submit();
+    expect(login).toHaveBeenCalledWith({ email: 'ana@frc.utn.edu.ar', password: 'Secret 123!' });
+  });
+
+  it('trims outer password spaces before starting login', () => {
+    create();
+    fill('ana@frc.utn.edu.ar', '  Secret123!  ');
+    submit();
+    expect(login).toHaveBeenCalledWith({ email: 'ana@frc.utn.edu.ar', password: 'Secret123!' });
+  });
 });

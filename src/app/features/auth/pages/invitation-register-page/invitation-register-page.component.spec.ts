@@ -253,4 +253,12 @@ describe('InvitationRegisterPageComponent', () => {
 
     expect(router.navigateByUrl).toHaveBeenCalledWith('/invitation');
   });
+  it('matches and trims outer password spaces before invitation registration', () => {
+    const { fixture, form } = setup();
+    fillValidForm(form);
+    form.controls['password'].setValue('  Password12345  ');
+    expect(form.hasError('mismatch')).toBe(false);
+    fixture.componentInstance.submit();
+    expect(service.registerCalls[0].password).toBe('Password12345');
+  });
 });

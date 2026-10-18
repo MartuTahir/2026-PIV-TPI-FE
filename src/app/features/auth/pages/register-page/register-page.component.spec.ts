@@ -1,8 +1,8 @@
 import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegisterPageComponent } from './register-page.component';
@@ -10,6 +10,7 @@ import { RegisterPageComponent } from './register-page.component';
 describe('RegisterPageComponent', () => {
   let fixture: ComponentFixture<RegisterPageComponent>;
   let host: HTMLElement;
+  const register = vi.fn(() => of({}));
 
   function visibleInputs(): HTMLInputElement[] {
     return Array.from(host.querySelectorAll<HTMLInputElement>('generic-input input'));
@@ -33,7 +34,15 @@ describe('RegisterPageComponent', () => {
       imports: [RegisterPageComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { terms: (): Observable<null> => of(null) } },
+        {
+          provide: AuthService,
+          useValue: {
+            terms: (): Observable<{ version: string }> => of({ version: '1' }),
+            registerStudent: register,
+            registerProfessor: register,
+            registerGestor: register,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(RegisterPageComponent);
@@ -69,4 +78,46 @@ describe('RegisterPageComponent', () => {
     expect(state.tab()).toBe('professor');
     expect(state.errorMessage()).toBeNull();
   });
+  it('validates password length after trimming outer spaces', () => {
+    register.mockClear();
+    const component = fixture.componentInstance as unknown as {
+      studentForm: { patchValue(value: object): void };
+    };
+    component.studentForm.patchValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      email: 'ana@example.edu',
+      legajo: '12345',
+      invitationCode: 'invite',
+      password: '  Secret123!  ',
+      acceptTerms: true,
+    });
+    fixture.componentInstance.submit();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it.each(['student', 'professor', 'gestor'] as const)(
+    'trims outer password spaces for %s registration',
+    tab => {
+      register.mockClear();
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      openTab(tab);
+      const component = fixture.componentInstance as unknown as {
+        studentForm: { patchValue(value: object): void };
+        professorForm: { patchValue(value: object): void };
+        gestorForm: { patchValue(value: object): void };
+      };
+      component[`${tab}Form`].patchValue({
+        firstNames: 'Ana',
+        lastNames: 'Paz',
+        email: 'ana@example.edu',
+        legajo: '12345',
+        invitationCode: 'invite',
+        password: '  Secret12345!  ',
+        acceptTerms: true,
+      });
+      fixture.componentInstance.submit();
+      expect(register).toHaveBeenCalledWith(expect.objectContaining({ password: 'Secret12345!' }));
+    },
+  );
 });

@@ -81,6 +81,7 @@ export class LoginPageComponent {
 
   submit(): void {
     if (this.loading()) return;
+    this.form.controls.password.setValue(this.form.controls.password.value.trim());
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.stage?.react('oops', OOPS_MS);

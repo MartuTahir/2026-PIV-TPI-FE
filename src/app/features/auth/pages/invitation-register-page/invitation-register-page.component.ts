@@ -44,7 +44,9 @@ const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 function passwordsMatch(group: {
   value: { password: string; confirmPassword: string };
 }): ValidationErrors | null {
-  return group.value.password === group.value.confirmPassword ? null : { mismatch: true };
+  return group.value.password.trim() === group.value.confirmPassword.trim()
+    ? null
+    : { mismatch: true };
 }
 
 /**
@@ -192,6 +194,8 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.form.controls.password.setValue(this.form.controls.password.value.trim());
+    this.form.controls.confirmPassword.setValue(this.form.controls.confirmPassword.value.trim());
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
       return;

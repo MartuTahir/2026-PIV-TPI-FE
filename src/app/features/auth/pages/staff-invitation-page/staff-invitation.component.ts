@@ -29,7 +29,9 @@ type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 's
 function passwordsMatch(group: {
   value: { password: string; passwordConfirmation: string };
 }): ValidationErrors | null {
-  return group.value.password === group.value.passwordConfirmation ? null : { mismatch: true };
+  return group.value.password.trim() === group.value.passwordConfirmation.trim()
+    ? null
+    : { mismatch: true };
 }
 
 @Component({
@@ -145,6 +147,10 @@ export class StaffInvitationComponent {
   }
 
   protected submitRegistration(): void {
+    this.form.controls.password.setValue(this.form.controls.password.value.trim());
+    this.form.controls.passwordConfirmation.setValue(
+      this.form.controls.passwordConfirmation.value.trim(),
+    );
     if (this.form.invalid || this.busy()) {
       this.form.markAllAsTouched();
       return;
