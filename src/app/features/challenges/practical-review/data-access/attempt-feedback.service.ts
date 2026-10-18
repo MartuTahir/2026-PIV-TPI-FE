@@ -96,15 +96,17 @@ export class AttemptFeedbackService {
 
   /**
    * The student's practical attempts of one challenge, read from the own-attempt list and
-   * filtered by challenge. `null` when the list has none for that challenge.
+   * filtered by challenge and course. `null` when the list has none for that pair.
    */
   challengeAttempts(
-    challengeId: () => string | undefined,
+    target: () => { challengeId: string; courseId: string } | undefined,
   ): ResourceRef<ChallengeAttemptList | null | undefined> {
     return rxResource({
-      params: challengeId,
+      params: target,
       stream: ({ params }) =>
-        this.allOwnAttempts().pipe(map(attempts => attemptsOfChallenge(attempts, params))),
+        this.allOwnAttempts().pipe(
+          map(attempts => attemptsOfChallenge(attempts, params.challengeId, params.courseId)),
+        ),
     });
   }
 

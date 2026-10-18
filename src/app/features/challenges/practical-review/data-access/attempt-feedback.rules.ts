@@ -295,15 +295,21 @@ function byAttemptOrder(a: ChallengeAttempt, b: ChallengeAttempt): number {
   return (a.startedAt ?? '').localeCompare(b.startedAt ?? '');
 }
 
-/** Practical attempts of one challenge, in attempt order, out of the student's own list. */
+/**
+ * Practical attempts of one challenge in one course, in attempt order, out of the student's own
+ * list. The same challenge can be taken in several courses, so both ids filter the list.
+ */
 export function attemptsOfChallenge(
   all: readonly MyAttempt[],
   challengeId: string,
+  courseId: string,
 ): ChallengeAttemptList | null {
-  const own = all.filter(attempt => attempt.challengeId === challengeId);
+  const own = all.filter(
+    attempt => attempt.challengeId === challengeId && attempt.courseId === courseId,
+  );
   if (own.length === 0) return null;
   return {
-    courseId: own[0].courseId,
+    courseId,
     title: own.find(attempt => attempt.title)?.title ?? null,
     attempts: own.map(toChallengeAttempt).sort(byAttemptOrder),
   };

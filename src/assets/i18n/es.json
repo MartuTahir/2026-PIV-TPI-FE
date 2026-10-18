@@ -223,6 +223,10 @@
         "hint": "Nota académica de este intento.",
         "penalized": "Nota original {{ original }}, antes de la penalización por reintento."
       },
+      "original": {
+        "label": "Nota original del intento",
+        "hint": "No pudimos obtener la nota con penalización por reintento. Esta es la nota sin penalización."
+      },
       "verdict": {
         "label": "Veredicto",
         "hint": "Resultado académico del intento.",

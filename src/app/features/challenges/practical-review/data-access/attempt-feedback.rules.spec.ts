@@ -22,6 +22,7 @@ import {
 const result = (patch: Partial<MotorAttemptResult> = {}): MotorAttemptResult => ({
   attemptId: 'a1',
   challengeId: 'c1',
+  courseId: 'course',
   attemptNumber: 1,
   status: 'COMPLETED',
   startedAt: null,
@@ -201,9 +202,10 @@ describe('attempt list helpers', () => {
     challengeId: string,
     number: number | null,
     effective: number | null,
+    courseId = 'course',
   ): MyAttempt => ({
     challengeId,
-    courseId: 'course',
+    courseId,
     title: 'T',
     type: 'PRACTICAL',
     detail: {
@@ -226,10 +228,26 @@ describe('attempt list helpers', () => {
     const list = attemptsOfChallenge(
       [own('b', 'c1', 2, 6), own('x', 'c2', 1, 1), own('a', 'c1', 1, 4)],
       'c1',
+      'course',
     );
     expect(list?.attempts.map(a => a.attemptId)).toEqual(['a', 'b']);
     expect(list?.courseId).toBe('course');
-    expect(attemptsOfChallenge([], 'c1')).toBeNull();
+    expect(attemptsOfChallenge([], 'c1', 'course')).toBeNull();
+  });
+
+  it('keeps apart the same challenge taken in two courses', () => {
+    const all = [
+      own('b1', 'c1', 1, 3, 'course-b'),
+      own('a1', 'c1', 1, 7, 'course-a'),
+      own('a2', 'c1', 2, 9, 'course-a'),
+    ];
+    const list = attemptsOfChallenge(all, 'c1', 'course-a');
+    expect(list?.courseId).toBe('course-a');
+    expect(list?.attempts.map(a => a.attemptId)).toEqual(['a1', 'a2']);
+    expect(attemptsOfChallenge(all, 'c1', 'course-b')?.attempts.map(a => a.attemptId)).toEqual([
+      'b1',
+    ]);
+    expect(attemptsOfChallenge(all, 'c1', 'course-z')).toBeNull();
   });
 
   it('formats the time between creation and submission', () => {

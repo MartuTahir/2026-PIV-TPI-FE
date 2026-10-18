@@ -66,8 +66,8 @@ export class ReviewMetricsComponent {
     }
 
     const effective = this.effectiveScore();
+    const original = this.originalScore();
     if (effective !== null) {
-      const original = this.originalScore();
       metrics.push({
         id: 'attempt',
         label: t('attempt.label'),
@@ -76,6 +76,16 @@ export class ReviewMetricsComponent {
           original !== null && original !== effective
             ? t('attempt.penalized', { original: number.format(original) })
             : t('attempt.hint'),
+        tone: 'neutral',
+      });
+    } else if (original !== null) {
+      // Without the penalized score the original one is shown, labelled as such, never as the
+      // score that counts.
+      metrics.push({
+        id: 'original',
+        label: t('original.label'),
+        value: number.format(original),
+        hint: t('original.hint'),
         tone: 'neutral',
       });
     }

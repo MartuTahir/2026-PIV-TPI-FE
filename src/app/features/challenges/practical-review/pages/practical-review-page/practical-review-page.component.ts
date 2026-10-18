@@ -126,22 +126,25 @@ export class PracticalReviewPageComponent {
 
   // ---- Motor: academic result, attempt list and progress ----
   readonly result = this.service.result(this.ref);
-  readonly attempts = this.service.challengeAttempts(() => this.challengeId() ?? undefined);
-  readonly list = computed(() =>
-    this.attempts.hasValue() ? (this.attempts.value() ?? null) : null,
-  );
-  readonly progress = this.service.progress(() => {
-    const list = this.list();
-    const challengeId = this.challengeId();
-    return list && challengeId ? { courseId: list.courseId, challengeId } : undefined;
-  });
-
   /** The result of the attempt in the address bar; never the one of a previous attempt. */
   readonly current = computed(() => {
     const value = this.result.hasValue() ? this.result.value() : undefined;
     return value?.attemptId === this.attemptId() ? value : undefined;
   });
   readonly gate = computed(() => resultGate(this.current()));
+
+  // The history and the progress are read for the course of the reviewed attempt, which Motor
+  // returns in its result: the same challenge can be taken in several courses.
+  private readonly scope = computed(() => {
+    const courseId = this.current()?.courseId;
+    const challengeId = this.challengeId();
+    return courseId && challengeId ? { challengeId, courseId } : undefined;
+  });
+  readonly attempts = this.service.challengeAttempts(this.scope);
+  readonly list = computed(() =>
+    this.attempts.hasValue() ? (this.attempts.value() ?? null) : null,
+  );
+  readonly progress = this.service.progress(this.scope);
   readonly entry = computed(
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );
@@ -255,9 +258,8 @@ export class PracticalReviewPageComponent {
   readonly late = computed(() => this.entry()?.late ?? null);
 
   // ---- metrics ----
-  readonly attemptScore = computed(
-    () => this.entry()?.effectiveScore ?? this.current()?.score ?? null,
-  );
+  /** Score after the retry penalty; unavailable (null) when the history does not have it. */
+  readonly attemptScore = computed(() => this.entry()?.effectiveScore ?? null);
   readonly originalScore = computed(() => this.entry()?.score ?? this.current()?.score ?? null);
   readonly countedScore = computed(() =>
     this.progress.hasValue() ? (this.progress.value()?.countedScore ?? null) : null,

@@ -125,6 +125,8 @@ export interface SubmissionFiles {
 export interface MotorAttemptResult {
   attemptId: string;
   challengeId: string;
+  /** Course of the attempt; the history and the progress are read for this course only. */
+  courseId: string | null;
   attemptNumber: number | null;
   status: string;
   startedAt: string | null;

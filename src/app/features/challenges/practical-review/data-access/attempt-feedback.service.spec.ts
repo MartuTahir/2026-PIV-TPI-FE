@@ -60,14 +60,16 @@ describe('AttemptFeedbackService', () => {
   });
 
   it('filters the own attempt list by challenge across pages', async () => {
-    const row = (id: string, challengeId: string): unknown => ({
+    const row = (id: string, challengeId: string, courseId = 'course'): unknown => ({
       challenge_id: challengeId,
-      course_id: 'course',
+      course_id: courseId,
       title: 'T',
       type: 'PRACTICAL',
       detail: { attempt_id: id, attempt_number: 1, status: 'COMPLETED', late: false },
     });
-    const resource = TestBed.runInInjectionContext(() => service.challengeAttempts(() => 'c1'));
+    const resource = TestBed.runInInjectionContext(() =>
+      service.challengeAttempts(() => ({ challengeId: 'c1', courseId: 'course' })),
+    );
     TestBed.tick();
     http
       .expectOne(req => req.url.includes('/attempts/me?page=0'))
@@ -75,7 +77,13 @@ describe('AttemptFeedbackService', () => {
     TestBed.tick();
     http
       .expectOne(req => req.url.includes('/attempts/me?page=1'))
-      .flush({ content: [row('b', 'c2')], page: 1, size: 48, total_elements: 2, total_pages: 2 });
+      .flush({
+        content: [row('b', 'c2'), row('x', 'c1', 'other')],
+        page: 1,
+        size: 48,
+        total_elements: 2,
+        total_pages: 2,
+      });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()?.attempts.map(a => a.attemptId)).toEqual(['a']);
   });
