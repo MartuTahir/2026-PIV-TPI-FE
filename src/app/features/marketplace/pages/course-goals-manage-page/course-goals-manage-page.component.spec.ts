@@ -405,6 +405,71 @@ describe('CourseGoalsManagePageComponent', () => {
     localStorage.removeItem('tpi.view.marketplace.goals');
   });
 
+  it('gives the view toggle buttons the translated titles, not the kit defaults', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    const titles = Array.from(element().querySelectorAll('generic-view-toggle button')).map(
+      button => button.getAttribute('title'),
+    );
+    expect(titles).toEqual([
+      'Mostrar metas en cuadrícula de tarjetas',
+      'Mostrar metas en tabla compacta',
+    ]);
+  });
+
+  it('renders the cards as a list for assistive technologies', async () => {
+    localStorage.removeItem('tpi.view.marketplace.goals');
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    expect(element().querySelectorAll('ul.goals-grid > li app-goal-card').length).toBe(2);
+  });
+
+  it('moves focus to the results and announces the loaded range on page change', async () => {
+    localStorage.removeItem('tpi.view.marketplace.goals');
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 14, totalPages: 2 },
+      });
+    await settle();
+
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Mostrando 1–2 de 14 metas',
+    );
+
+    fixture.componentInstance.onPageChange(1);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(element().querySelector('.results'));
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
+      .flush({
+        content: [sampleGoals[0], sampleGoals[1]],
+        page: { size: 12, number: 1, totalElements: 14, totalPages: 2 },
+      });
+    await settle();
+
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Mostrando 13–14 de 14 metas',
+    );
+  });
+
   it('moves back to the last existing page when cancelling the only goal of a filtered page', async () => {
     await renderAs('PROFESSOR');
     http
