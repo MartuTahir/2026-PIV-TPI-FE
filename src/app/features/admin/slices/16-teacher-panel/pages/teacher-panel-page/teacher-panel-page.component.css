@@ -34,11 +34,6 @@
   color: var(--tpi-text-secondary);
 }
 
-/* A UUID has no spaces: it breaks anywhere instead of widening the page on a phone. */
-.course-id {
-  overflow-wrap: anywhere;
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;

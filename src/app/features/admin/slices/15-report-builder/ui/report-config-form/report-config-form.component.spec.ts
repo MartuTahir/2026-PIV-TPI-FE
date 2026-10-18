@@ -1,6 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   MetricAvailability,
   ReportConfig,
@@ -35,6 +38,13 @@ describe('ReportConfigFormComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ReportConfigFormComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+        },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(ReportConfigFormComponent);
     component = fixture.componentInstance;
@@ -101,6 +111,45 @@ describe('ReportConfigFormComponent', () => {
     expect(component.summary()).toBe(
       '0 métricas · sin agrupar · todos los niveles de riesgo · toda la plataforma',
     );
+  });
+
+  describe('course field', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('render_course_isPickedFromTheListOfCourses_notTypedAsAnIdentifier', () => {
+      expect(root().querySelector('.scope app-course-picker')).not.toBeNull();
+      expect(root().textContent).not.toContain('Identificador del curso');
+    });
+
+    it('render_courseOptional_offersTheWholePlatformAndShowsItByDefault', () => {
+      const input = root().querySelector<HTMLInputElement>('.scope app-course-picker input');
+
+      expect(input?.value).toBe('Toda la plataforma');
+    });
+
+    it('render_courseRequired_doesNotOfferTheWholePlatformAndSaysItIsRequired', () => {
+      fixture.componentRef.setInput('requiresCourse', true);
+      fixture.detectChanges();
+
+      const input = root().querySelector<HTMLInputElement>('.scope app-course-picker input');
+      expect(input?.value).toBe('');
+      expect(input?.getAttribute('aria-required')).toBe('true');
+    });
+
+    it('summary_namesTheCourse_neverShowsItsIdentifier', () => {
+      component.courseId.set('CURS-2W2');
+      fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+
+      expect(component.summary()).toContain('Programación IV');
+      expect(component.summary()).not.toContain('CURS-2W2');
+    });
+
+    it('summary_courseWithoutAName_saysSoInsteadOfShowingTheIdentifier', () => {
+      component.courseId.set('CURS-2W2');
+
+      expect(component.summary()).toContain('curso sin nombre');
+      expect(component.summary()).not.toContain('CURS-2W2');
+    });
   });
 
   it('submit_withoutMetricsFromAnotherTab_jumpsToTheMetricsTab', () => {

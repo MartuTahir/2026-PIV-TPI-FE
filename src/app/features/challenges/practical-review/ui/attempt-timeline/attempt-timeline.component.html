@@ -1,0 +1,48 @@
+<nav [attr.aria-label]="'practicalReview.timeline.label' | t">
+  <ol class="timeline">
+    @for (entry of entries(); track entry.attempt.attemptId) {
+      <li class="step" [class.current]="entry.current">
+        @if (entry.reviewable && !entry.current) {
+          <a
+            class="entry"
+            [routerLink]="['/attempts', entry.attempt.attemptId, 'review']"
+            [queryParams]="{ challengeId: challengeId() }"
+          >
+            <ng-container
+              [ngTemplateOutlet]="body"
+              [ngTemplateOutletContext]="{ $implicit: entry }"
+            />
+          </a>
+        } @else {
+          <div class="entry" [attr.aria-current]="entry.current ? 'page' : null">
+            <ng-container
+              [ngTemplateOutlet]="body"
+              [ngTemplateOutletContext]="{ $implicit: entry }"
+            />
+          </div>
+        }
+      </li>
+    }
+  </ol>
+</nav>
+
+<ng-template #body let-entry>
+  <span class="number">
+    {{
+      entry.attempt.attemptNumber === null
+        ? ('practicalReview.timeline.unnumbered' | t)
+        : ('practicalReview.timeline.attempt' | t: { number: entry.attempt.attemptNumber })
+    }}
+  </span>
+  <generic-badge tone="neutral" size="sm">{{ entry.stateKey | t }}</generic-badge>
+  <span class="score">
+    <span class="label">{{ 'practicalReview.timeline.score' | t }}</span>
+    <span class="value">{{ entry.score ?? ('practicalReview.timeline.noScore' | t) }}</span>
+  </span>
+  @if (entry.date) {
+    <span class="date">{{ entry.date }}</span>
+  }
+  @if (entry.current) {
+    <span class="here">{{ 'practicalReview.timeline.current' | t }}</span>
+  }
+</ng-template>

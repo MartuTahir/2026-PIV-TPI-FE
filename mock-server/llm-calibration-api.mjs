@@ -11,8 +11,11 @@
  * - `ok` (default): every run passes PAR-14.
  * - `fail`: the third run of every group ends out of tolerance, so the group fails.
  * - `no-model`: starting a calibration answers 409 CALIBRATION_MODEL_NOT_SELECTED.
+ * - `estimate-fail`: the context estimate answers 503 (see `llm-calibration-catalog-api.mjs`).
  */
 import { randomUUID } from 'node:crypto';
+
+import { registerLlmCalibrationCatalogMock } from './llm-calibration-catalog-api.mjs';
 
 const DIMENSIONS = ['AUTONOMY', 'CLARITY', 'PROGRESSION', 'COMPLIANCE', 'EFFICIENCY'];
 const LABELS = {
@@ -121,6 +124,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         active: null,
         assignments: [],
         challenges: new Map(),
+        imports: new Map(),
       });
     }
     return courses.get(id);
@@ -813,6 +817,129 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/courses/:courseId/challenge-calibration-assignments',
     route((req, res, state) => send(res, 200, { items: state.assignments })),
   );
+  // Attempts waiting for a calibration: two until the course activates one.
+  app.get(
+    '/api/llm/courses/:courseId/pending-evaluations',
+    route((req, res, state) => {
+      if (state.active) return send(res, 200, { items: [] });
+      const queuedAt = minutesAgo => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+      return send(res, 200, {
+        items: [
+          {
+            id: 'pending-1',
+            attempt_id: 'attempt-7f3a91c2',
+            state: 'WAITING_CALIBRATION',
+            reason: 'NO_ACTIVE_CALIBRATION',
+            queued_at: queuedAt(95),
+          },
+          {
+            id: 'pending-2',
+            attempt_id: 'attempt-b21d0e44',
+            state: 'WAITING_CALIBRATION',
+            reason: 'NO_ACTIVE_CALIBRATION',
+            queued_at: queuedAt(8),
+          },
+        ],
+      });
+    }),
+  );
+
+  // ---- Golden Set import in batches (the service's own row rules) ----------------------------
+
+  const importRowValid = row =>
+    Array.isArray(row?.transcript) &&
+    row.transcript.length > 0 &&
+    row.transcript.every(
+      message =>
+        (message?.role === 'STUDENT' || message?.role === 'TUTOR') &&
+        typeof message.content === 'string' &&
+        message.content.trim() !== '',
+    ) &&
+    typeof row.challengeContext?.statement === 'string' &&
+    row.challengeContext.statement.trim() !== '' &&
+    typeof row.author === 'string' &&
+    row.author.trim() !== '' &&
+    validScores(row.reference_scores);
+
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const { golden_set_version_id: versionId, format, rows } = req.body ?? {};
+      if (format !== 'CSV' && format !== 'JSON')
+        return problem(res, 400, 'validation_error', 'Formato de importación inválido');
+      if (!Array.isArray(rows) || rows.length === 0)
+        return problem(res, 400, 'validation_error', 'El lote debe tener filas');
+      if (findSet(state, versionId)?.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'El Golden Set no es un borrador del curso');
+      const batch = { id: randomUUID(), versionId, format, rows, state: 'PENDING' };
+      state.imports.set(batch.id, batch);
+      const body = {
+        id: batch.id,
+        golden_set_version_id: versionId,
+        format,
+        state: batch.state,
+        rows: rows.length,
+      };
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/validate',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      if (!batch || batch.state === 'COMMITTED')
+        return problem(res, 409, 'conflict', 'El lote no puede validarse');
+      batch.state = batch.rows.every(importRowValid) ? 'READY' : 'FAILED';
+      return send(res, 200, { id: batch.id, state: batch.state, rows: 0 });
+    }),
+  );
+  app.patch(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/rows/:rowNumber',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      const index = Number(req.params.rowNumber) - 1;
+      if (!batch || batch.state === 'COMMITTED' || !batch.rows[index])
+        return problem(res, 409, 'conflict', 'La fila no puede modificarse');
+      batch.rows[index] = req.body;
+      batch.state = 'PENDING';
+      return send(res, 204);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/commit',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      const version = batch && findSet(state, batch.versionId);
+      if (batch?.state !== 'READY' || version?.state !== 'DRAFT')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El lote debe estar READY y todas sus filas deben ser válidas',
+        );
+      if (version.cases.length + batch.rows.length > 5)
+        return problem(res, 409, 'conflict', 'Un Golden Set admite como máximo cinco casos');
+      for (const row of batch.rows) {
+        version.cases.push({
+          id: randomUUID(),
+          order: version.cases.length,
+          transcript: row.transcript,
+          reference_scores: row.reference_scores,
+          challengeContext: row.challengeContext,
+          metadata: {},
+          author: row.author,
+          review_state: 'DRAFT',
+          score_justifications: row.score_justifications ?? {},
+        });
+      }
+      batch.state = 'COMMITTED';
+      return send(res, 201);
+    }),
+  );
 
   // ---- A challenge's own calibration ------------------------------------------------------
   const overlayView = (state, challengeId) => {
@@ -1008,4 +1135,113 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       return send(res, 200, { source: 'COURSE', calibration_run_id: activeRunId(state) });
     }),
   );
+
+  // ---- Administrative governance (ADMIN only) -----------------------------------------------
+
+  const policies = new Map();
+  const adminRoute = handler => (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    if (user.role !== 'ADMIN') return problem(res, 403, 'ADMIN_FORBIDDEN', 'Requiere rol ADMIN');
+    handler(req, res, user);
+  };
+  const reasonOk = req =>
+    typeof req.query.reason === 'string' &&
+    req.query.reason.trim() !== '' &&
+    req.query.reason.trim().length <= 500;
+  const paging = req => ({
+    page: Number(req.query.page ?? 0),
+    size: Number(req.query.size ?? 20),
+  });
+  const pageOf = (items, { page, size }) => ({
+    items: items.slice(page * size, page * size + size),
+    page,
+    size,
+    total_elements: items.length,
+  });
+
+  app.get(
+    '/api/llm/admin/audit-events',
+    adminRoute((req, res) => {
+      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
+      const events = [...courses.values()].flatMap(state =>
+        state.runs.map(run => ({
+          event_id: `${run.id}-started`,
+          course_id: state.id,
+          calibration_run_id: run.id,
+          actor_role: 'PROFESSOR',
+          action: 'calibration.run_started',
+          reason_code: 'MANUAL',
+          request_id: randomUUID(),
+          occurred_at: run.createdAt,
+        })),
+      );
+      const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+      const filtered = action ? events.filter(item => item.action === action) : events;
+      return send(res, 200, pageOf(filtered.reverse(), paging(req)));
+    }),
+  );
+  app.get(
+    '/api/llm/admin/calibration-drafts',
+    adminRoute((req, res) => {
+      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
+      const drafts = [...courses.values()].flatMap(state =>
+        [...state.challenges.entries()]
+          .filter(([, entry]) => entry.overlay)
+          .map(([challengeId, entry]) => ({
+            draft_id: entry.overlay.id,
+            course_id: state.id,
+            challenge_id: challengeId,
+            target_type: 'CHALLENGE',
+            revision: entry.overlay.revision ?? 1,
+            state: entry.overlay.state ?? 'DRAFT',
+            created_at: now(),
+            updated_at: now(),
+          })),
+      );
+      return send(res, 200, pageOf(drafts, paging(req)));
+    }),
+  );
+  app.get(
+    '/api/llm/admin/calibration-verification-policy',
+    adminRoute((req, res) => {
+      const policy = policies.get(req.query.course_id);
+      return policy
+        ? send(res, 200, policy)
+        : problem(res, 404, 'VERIFICATION_NOT_FOUND', 'El curso no tiene política');
+    }),
+  );
+  app.put(
+    '/api/llm/admin/calibration-verification-policy',
+    adminRoute((req, res, user) => {
+      if (replay(req, res)) return;
+      const {
+        course_cohort_id: courseId,
+        enabled,
+        interval_seconds: interval,
+        reason,
+      } = req.body ?? {};
+      if (!Number.isInteger(interval) || interval < 60 || interval > 31_536_000)
+        return problem(res, 400, 'validation_error', 'Intervalo inválido');
+      if (typeof reason === 'string' && reason.trim().length > 500)
+        return problem(res, 400, 'validation_error', 'Motivo demasiado largo');
+      if (!enabled && !(typeof reason === 'string' && reason.trim()))
+        return problem(res, 400, 'VERIFICATION_DISABLE_REASON_REQUIRED', 'Falta el motivo');
+      const policy = {
+        policy_id: policies.get(courseId)?.policy_id ?? randomUUID(),
+        course_cohort_id: courseId,
+        enabled: !!enabled,
+        interval_seconds: interval,
+        next_due_at: enabled ? new Date(Date.now() + interval * 1000).toISOString() : null,
+        last_run_at: null,
+        updated_by_user_id: user.id ?? null,
+        updated_at: now(),
+      };
+      policies.set(courseId, policy);
+      remember(req, 200, policy);
+      return send(res, 200, policy);
+    }),
+  );
+
+  registerLlmCalibrationCatalogMock(app, { route, send, problem, scenario });
 }

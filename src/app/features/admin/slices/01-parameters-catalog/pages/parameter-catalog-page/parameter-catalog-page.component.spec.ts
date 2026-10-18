@@ -234,7 +234,7 @@ describe('ParameterCatalogPageComponent', () => {
   it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
-    expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 5);
+    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 5);
     expect(rowKeys()[0]).toBe('PAR-01');
     expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
     expect(rowKeys()).not.toContain('PAR-21');
@@ -259,22 +259,31 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toEqual(['PAR-01']);
   });
 
-  it('should filter by the selected tab', async () => {
+  it('should offer no filter by status, only the search', async () => {
     await createFixture();
 
-    fixture.componentInstance.selectedTab.set('CANDIDATE');
+    expect(element().querySelector('generic-segmented')).toBeNull();
+    expect(element().querySelector('generic-search-field')).not.toBeNull();
+    expect(element().textContent).not.toContain('Candidatos');
+    expect(element().textContent).not.toContain('Confirmados');
+  });
+
+  it('should list every parameter, the candidates too, whatever its status', async () => {
+    await createFixture();
+
+    fixture.componentInstance.searchQuery.set('PAR-19');
     fixture.detectChanges();
 
     expect(rowKeys()).toEqual(['PAR-19']);
   });
 
-  it('should reset table page to 1 when selecting a different tab', async () => {
+  it('should reset table page to 1 when the search changes', async () => {
     await createFixture();
 
     const table = fixture.componentInstance.tableRef();
     table?.page.set(3);
 
-    fixture.componentInstance.selectTab('CANDIDATE');
+    fixture.componentInstance.searchQuery.set('PAR');
     fixture.detectChanges();
 
     expect(table?.page()).toBe(1);
@@ -317,11 +326,13 @@ describe('ParameterCatalogPageComponent', () => {
     );
   });
 
-  it('should mark only the candidate parameters with a badge', async () => {
+  it('should not label any parameter by its status', async () => {
     await createFixture();
+    fixture.componentInstance.searchQuery.set('PAR-19');
+    fixture.detectChanges();
 
-    expect(rowOf('PAR-19')?.querySelector('generic-badge')?.textContent?.trim()).toBe('Candidato');
-    expect(rowOf('PAR-01')?.querySelector('generic-badge')).toBeNull();
+    expect(rowOf('PAR-19')?.querySelector('generic-badge')).toBeNull();
+    expect(element().querySelector('generic-table')?.textContent).not.toContain('Candidato');
     expect(element().querySelector('generic-table')?.textContent).not.toContain('Confirmado');
   });
 

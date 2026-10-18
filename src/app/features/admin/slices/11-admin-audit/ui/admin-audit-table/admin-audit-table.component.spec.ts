@@ -77,6 +77,53 @@ describe('AdminAuditTableComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).not.toBeNull();
   });
 
+  describe('people are never shown as an id', () => {
+    const ACTOR_UUID = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+    const uuidEntry: AuditEntry = { ...entry, actorId: ACTOR_UUID };
+
+    function text(): string {
+      return ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+    }
+
+    it('actor_uuidWithName_showsTheName', () => {
+      fixture.componentRef.setInput('entries', [uuidEntry]);
+      fixture.componentRef.setInput('names', new Map([[ACTOR_UUID, 'Ana Pérez']]));
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['actor']).toBe('Ana Pérez');
+      expect(text()).toContain('Ana Pérez');
+      expect(text()).not.toContain(ACTOR_UUID);
+    });
+
+    it('actor_uuidWithoutName_saysUnnamedInsteadOfTheUuid', () => {
+      fixture.componentRef.setInput('entries', [uuidEntry]);
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['actor']).toBe('Usuario sin nombre');
+      expect(text()).not.toContain(ACTOR_UUID);
+    });
+
+    it('actor_uuidWhileNamesAreBeingRead_waitsInsteadOfSayingUnnamed', () => {
+      fixture.componentRef.setInput('entries', [uuidEntry]);
+      fixture.componentRef.setInput('resolving', true);
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['actor']).toBe('…');
+    });
+
+    it('resource_uuid_isNamedLikeAnActor', () => {
+      const resourceUuid = '22222222-2222-4222-8222-222222222222';
+      fixture.componentRef.setInput('entries', [
+        { ...entry, payload: { targetKey: resourceUuid } },
+      ]);
+      fixture.componentRef.setInput('names', new Map([[resourceUuid, 'Beto Gómez']]));
+      fixture.detectChanges();
+
+      expect(component.rows()[0]['resource']).toBe('Beto Gómez');
+      expect(text()).not.toContain(resourceUuid);
+    });
+  });
+
   it('rows_missingOptionalFields_showsPlaceholders', () => {
     // GIVEN
     const minimal: AuditEntry = {
