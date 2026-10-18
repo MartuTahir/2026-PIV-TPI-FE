@@ -8,6 +8,18 @@
     <p>Los resultados se muestran agregados por curso; nunca se publica quién respondió.</p>
   </generic-callout>
 
+  @if (courseIds().length > 0) {
+    <div class="course-filter">
+      <app-course-picker
+        label="Curso"
+        [allowAll]="true"
+        [restrictTo]="courseIds()"
+        [value]="course()"
+        (valueChange)="course.set($event)"
+      />
+    </div>
+  }
+
   @if (isLoading() && !kpi()) {
     <generic-spinner size="lg" label="Cargando KPIs..." />
   } @else if (loadError()) {
