@@ -6,7 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -620,6 +620,63 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('shows how many evaluations block the archive when the evaluator rejects it', () => {
+    service.archiveCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/pending-llm-evaluations',
+              title: 'Conflict',
+              status: 409,
+              detail: '3 evaluation(s) are still waiting for a grade in llm-service',
+              instance: '/api/course/course-cohorts/cohort-1/archive',
+              requestId: 'req-1',
+              code: 'PENDING_LLM_EVALUATIONS',
+              pendingCount: 3,
+              oldestPendingAt: '2026-10-08T14:30:00Z',
+            } as ProblemDetails,
+            null,
+          ),
+      ),
+    );
+    component.isArchiveConfirmationOpen.set(true);
+
+    component.archiveCohort();
+    fixture.detectChanges();
+
+    expect(text()).toContain('El evaluador todavía tiene 3 intento(s) sin nota publicada');
+    expect(text()).toContain('desde el 08/10/2026');
+    expect(facade.cohort()?.status).toBe('ACTIVE');
+    expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('does not archive when the evaluator cannot confirm', () => {
+    service.archiveCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/service-unavailable',
+              title: 'Service Unavailable',
+              status: 503,
+              detail: 'Evaluador (llm-service) is not available',
+              instance: '/api/course/course-cohorts/cohort-1/archive',
+              requestId: 'req-2',
+            },
+            'service-unavailable',
+          ),
+      ),
+    );
+    component.isArchiveConfirmationOpen.set(true);
+
+    component.archiveCohort();
+    fixture.detectChanges();
+
+    expect(text()).toContain('El Motor de Desafíos o el evaluador no están disponibles');
+    expect(facade.cohort()?.status).toBe('ACTIVE');
   });
 
   it('uses the cohort display name in the archive confirmation', () => {

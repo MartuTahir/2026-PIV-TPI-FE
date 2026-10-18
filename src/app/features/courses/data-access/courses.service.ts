@@ -158,12 +158,15 @@ export class CoursesService {
 
   /**
    * Archives an active Course Cohort. Rejected with 409 (reason in `code`) while
-   * something academic is pending, or 503 when Motor de Desafíos is unavailable.
+   * something academic is pending, including attempts still waiting for a grade
+   * in the evaluator, or 502/503 when Motor de Desafíos or the evaluator cannot
+   * confirm. The settings page explains every failure inline, so no global toast.
    */
   archiveCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
     return this.httpService.post<CourseCohortResponse, Record<string, never>>(
       `/course/course-cohorts/${cohortId}/archive`,
       {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

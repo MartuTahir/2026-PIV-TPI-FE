@@ -215,6 +215,7 @@ describe('CoursesService', () => {
     service.archiveCourseCohort('cohort-uuid-123').subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/archive');
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends patch request to deactivateCourseCohort endpoint', () => {
