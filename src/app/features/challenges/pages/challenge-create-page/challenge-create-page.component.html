@@ -164,7 +164,6 @@
             [type]="isReadOnly() && !deadlineDate() ? 'text' : 'date'"
             [label]="'challengeForm.fields.deadlineDate' | t"
             [hint]="isReadOnly() ? '' : ('challengeForm.fields.deadlineDateHint' | t)"
-            [required]="!isReadOnly()"
             [value]="
               isReadOnly() && !deadlineDate() ? ('challengeForm.fields.noDate' | t) : deadlineDate()
             "
@@ -182,18 +181,6 @@
             (valueChange)="deadlineTime.set($event)"
             [disabled]="fieldsDisabled() || !deadlineDate()"
           />
-        </div>
-        <div class="mandatory-check-cell">
-          <div class="field-with-help">
-            <generic-checkbox
-              [label]="'challengeForm.fields.mandatory' | t"
-              [description]="'challengeForm.fields.mandatoryHint' | t"
-              [checked]="mandatory()"
-              (checkedChange)="mandatory.set($event)"
-              [disabled]="fieldsDisabled()"
-            />
-            <app-field-help class="field-help-slot" field="mandatory" />
-          </div>
         </div>
         @if (!isReadOnly()) {
           <div class="advanced-toggle-block">

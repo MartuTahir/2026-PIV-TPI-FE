@@ -132,16 +132,14 @@
       "difficulty": "Dificultad",
       "retries": "Reintentos permitidos",
       "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
-      "mandatory": "Desafío obligatorio",
-      "mandatoryHint": "Los alumnos deben completarlo para avanzar. También define las monedas estándar.",
       "deadline": "Fecha límite de entrega",
       "deadlineDate": "Fecha límite",
       "deadlineTime": "Hora límite",
       "noDate": "Sin fecha",
       "noTime": "Sin hora",
       "deadlineTimeHint": "Opcional · por defecto 23:59",
-      "deadlineHint": "Obligatoria: fecha y hora máxima para completar el desafío.",
-      "deadlineDateHint": "Obligatoria: último día para completar el desafío.",
+      "deadlineHint": "Opcional: fecha y hora máxima para completar el desafío. Sin ella el intento no vence; en los prácticos el workspace se cierra a los 7 días.",
+      "deadlineDateHint": "Opcional: último día para completar el desafío.",
       "opensDate": "Fecha de apertura",
       "opensDateHint": "Opcional: hasta entonces nadie puede empezar el desafío.",
       "opensTime": "Hora de apertura",
@@ -150,7 +148,6 @@
       "opensAtHint": "Opcional: antes de esta fecha los alumnos no pueden empezar el desafío. Vacía, abre al publicarlo."
     },
     "validation": {
-      "deadlineRequired": "Indicá la fecha límite de entrega del desafío.",
       "deadlinePast": "Elegí una fecha límite posterior al momento actual.",
       "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
@@ -187,8 +184,8 @@
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
-    "saveBlocked": "Para guardar, completá la fecha límite y corregí los campos marcados.",
-    "createBlocked": "Para crear el desafío, completá el título y la fecha límite y corregí los campos marcados.",
+    "saveBlocked": "Para guardar, corregí los campos marcados.",
+    "createBlocked": "Para crear el desafío, completá el título y corregí los campos marcados.",
     "saveBlockedSettings": "Para guardar, corregí los campos marcados en la configuración avanzada.",
     "createBlockedSettings": "Para crear el desafío, corregí los campos marcados en la configuración avanzada.",
     "unsavedLeave": {
@@ -1513,7 +1510,6 @@
     "retries": "Qué hace: cuántas veces más puede intentarlo el alumno después del primer intento (intentos totales = 1 + reintentos). Cuándo: 0 para una única oportunidad. Ojo: con 0 no se piden espera ni penalización; el tope lo fija Backoffice.",
     "approvalThreshold": "Qué hace: puntaje mínimo para aprobar, dentro de la escala que definís en Calificación. Ojo: por defecto hay que superarlo: con umbral 70, un 70 reprueba, salvo que marques \"Umbral inclusivo\".",
     "difficulty": "Qué hace: etiqueta la dificultad y define la experiencia base que recibe el alumno al aprobar. Ojo: cambiarla cambia el XP base del desafío.",
-    "mandatory": "Qué hace: indica si los alumnos deben completarlo para avanzar. Ojo: también define las monedas estándar, más altas si es obligatorio.",
     "timeLimitMinutes": "Qué hace: limita cuánto puede durar cada intento una vez abierto (1 a 10080 min, hasta 7 días). Cuándo: pruebas cronometradas. Vacío = sin límite. Ojo: un tiempo corto corta al alumno a mitad de la resolución y se aplica la acción de abajo.",
     "onTimeLimit": "Qué hace: decide qué pasa al agotarse el tiempo: Entregar (se envía lo que haya), Cerrar (el intento se cierra como vencido) o Marcar como tardío (queda abierto, señalado). Cuándo: solo con límite de tiempo. Ojo: Cerrar impide seguir; Marcar como tardío no corta al alumno.",
     "cooldownMinutes": "Qué hace: tiempo mínimo que el alumno espera entre un intento y el siguiente (0 a 10080 min). Cuándo: para que revise antes de reintentar. Ojo: un valor alto frena al que quiere volver a intentar; sin reintentos no aplica.",
@@ -1553,8 +1549,7 @@
       "latePenaltyPercent": "1 a 100",
       "maxScore": "100",
       "retryPenaltyPercent": "0 (sin penalización)",
-      "coinsMandatory": "Estándar de desafío obligatorio",
-      "coinsOptional": "Estándar de desafío opcional",
+      "coinsStandard": "Estándar del motor",
       "xpMultiplier": "Estándar (PAR-01)",
       "maxItemsPerAttempt": "Sin límite"
     },
@@ -1686,7 +1681,7 @@
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
       },
-      "bar": "CATÁLOGO DE INSIGNIAS",
+      "bar": "Catálogo de insignias",
       "total": "{{ n }} en total",
       "back": "◀ Volver al curso",
       "newTitle": "Nueva insignia",
@@ -3452,6 +3447,7 @@
       "saveAndResend": "Guardar y reenviar",
       "genericSendError": "No se pudo enviar el mensaje.",
       "blockedNotice": "Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.",
+      "statusPendingReview": "En revisión de moderación",
       "pendingReviewTooltip": "Tu mensaje está siendo revisado por el sistema de moderación.",
       "statusDelivered": "Entregado",
       "statusFailed": "Error de envío",
@@ -3615,6 +3611,13 @@
       "stateMuted": "Chat silenciado",
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
+    },
+    "mentions": {
+      "listLabel": "Personas para mencionar",
+      "count": "{{ count }} personas para mencionar. Usá las flechas para elegir y Enter para confirmar.",
+      "mentionOf": "Mención a {{ name }}",
+      "highlighted": "Mensaje en el que te mencionaron",
+      "backToLatest": "Ver los mensajes más recientes"
     },
     "presence": {
       "online": "En línea",
@@ -4680,7 +4683,29 @@
         "userRole": "Cambiar rol"
       },
       "parameters": {
-        "export": "Exportar"
+        "export": "Exportar",
+        "edit": {
+          "title": "Modificar parámetro",
+          "close": "Cerrar edición"
+        },
+        "history": {
+          "title": "Historial de {{ key }}",
+          "close": "Cerrar historial",
+          "versionsOne": "1 versión",
+          "versionsOther": "{{ count }} versiones",
+          "loading": "Cargando historial de versiones...",
+          "errorTitle": "Error",
+          "retry": "Reintentar",
+          "emptyTitle": "Sin historial",
+          "emptyBody": "No se registran cambios históricos adicionales para {{ key }}.",
+          "loadError": "No se pudo cargar el historial del parámetro."
+        },
+        "catalog": {
+          "loading": "Cargando catálogo de parámetros...",
+          "errorTitle": "Error al cargar parámetros",
+          "caption": "Catálogo de parámetros globales",
+          "retry": "Reintentar"
+        }
       },
       "home": {
         "title": "Resumen",
@@ -9950,6 +9975,26 @@
     "close": "Cerrar",
     "reviewTitle": "Revisá antes de guardar",
     "reviewRule": "Regla",
+    "combinedHint": "Este nodo tiene reglas combinadas (con grupos): editalas desde el editor de reglas del nodo.",
+    "unsupportedTitle": "Esta regla tiene más niveles de grupos",
+    "unsupportedBody": "El editor todavía arma un solo nivel de grupos. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
+    "group": {
+      "add": "Agregar grupo",
+      "hint": "Un grupo combina varios nodos con su propio «todos / cualquiera», por ejemplo A y (B o C).",
+      "title": "Grupo {{ n }}",
+      "remove": "Quitar grupo {{ n }}",
+      "members": "Nodos del grupo {{ n }}",
+      "modeQuestion": "¿Cómo se combinan los nodos del grupo {{ n }}?",
+      "rootModeQuestion": "¿Cómo se combinan los nodos marcados y los grupos?",
+      "rootAll": "Todos: los nodos marcados y cada grupo",
+      "rootAny": "Cualquiera: uno de los nodos marcados o uno de los grupos",
+      "added": "Grupo {{ n }} agregado. Marcá sus nodos.",
+      "removed": "Grupo {{ n }} quitado.",
+      "errorsTitle": "Falta completar los grupos",
+      "empty": "El grupo {{ n }} está vacío: marcá al menos un nodo o quitalo.",
+      "and": "y",
+      "or": "o"
+    },
     "node": {
       "titleFor": "🔗 Reglas de «{{ name }}»",
       "subtitle": "Qué nodos de esta unidad tiene que completar el alumno antes de entrar a este.",
@@ -9960,7 +10005,8 @@
       "open": "Abierto al entrar a la unidad",
       "requiresOne": "Requiere: {{ name }}",
       "requiresAll": "Requiere: {{ names }} (todos)",
-      "requiresAny": "Requiere: {{ names }} (cualquiera)"
+      "requiresAny": "Requiere: {{ names }} (cualquiera)",
+      "requiresTree": "Requiere: {{ rule }}"
     },
     "unit": {
       "titleFor": "🔒 Reglas de la unidad «{{ name }}»",
@@ -10852,6 +10898,11 @@
   },
   "autoGrading": {
     "title": "Ejecución y límites",
+    "tab": "Ejecución y límites",
+    "missingFileTitle": "Configuración no disponible",
+    "missingFileDescription": "No se encontró el archivo tests/grading.yml en el borrador.",
+    "invalidYamlTitle": "Archivo YAML inválido",
+    "invalidYamlDescription": "El archivo tests/grading.yml contiene errores o no es un mapeo válido.",
     "loading": "Cargando perfiles...",
     "errorTitle": "Error al cargar perfiles",
     "errorDescription": "No se pudo conectar con el servicio.",

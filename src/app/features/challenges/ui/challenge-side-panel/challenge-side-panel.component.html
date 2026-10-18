@@ -112,16 +112,8 @@
           type="datetime-local"
           [label]="'challengeForm.fields.deadline' | t"
           [hint]="'challengeForm.fields.deadlineHint' | t"
-          [required]="true"
           [(value)]="deadline"
           [error]="deadlineError()"
-          [disabled]="saving()"
-        />
-        <generic-checkbox
-          [label]="'challengeForm.fields.mandatory' | t"
-          [description]="'challengeForm.fields.mandatoryHint' | t"
-          [checked]="mandatory()"
-          (checkedChange)="mandatory.set($event)"
           [disabled]="saving()"
         />
         <app-challenge-settings-form

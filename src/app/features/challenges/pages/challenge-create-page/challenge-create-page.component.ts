@@ -205,7 +205,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       description: source.description ?? '',
       type: currentCatalog?.type ?? navigationChallenge?.type ?? 'PRACTICAL',
       difficulty: source.difficulty,
-      mandatory: source.mandatory,
       retries: source.retries,
       approvalThreshold: source.approvalThreshold,
       dueDate: source.dueDate ?? null,
@@ -229,7 +228,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly isAdvancedMode = signal(false);
   /** What the advanced settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+    settingsContext(this.retries(), this.approvalThreshold()),
   );
   /** How many advanced values differ from the standard ones, for the note above the groups. */
   readonly customizedCount = computed(() => changedSettings(this.settings()).length);
@@ -266,10 +265,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
-  readonly mandatory = signal(true);
   readonly retries = signal('2');
   readonly approvalThreshold = signal('70');
-  /** Required engine due date (HU33), split into the `date` and `time` inputs. */
+  /** Optional engine due date (G09-HU39), split into the `date` and `time` inputs. */
   readonly deadlineDate = signal('');
   readonly deadlineTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
@@ -391,17 +389,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   });
 
   /**
-   * Validation: due date (G09-HU33). The engine refuses a creation without one or with one that
-   * already passed; a missing date is reported once the user tried to create.
+   * Validation: due date (G09-HU39). The engine refuses only a new or moved date that already
+   * passed; an empty one is valid and clears it.
    */
   readonly deadlineError = computed(() => {
     this.i18n.lang();
     const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
     if (!problem) {
       return this.refusal('dueDate', this.deadline());
-    }
-    if (problem === 'deadlineRequired' && !this.hasSubmitted()) {
-      return '';
     }
     return this.i18n.t('challengeForm.validation.' + problem);
   });
@@ -549,7 +544,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.description().trim() !== '' ||
       this.type() !== this.initialType() ||
       this.difficulty() !== 'MEDIUM' ||
-      !this.mandatory() ||
       this.retries().trim() !== '2' ||
       this.approvalThreshold().trim() !== '70' ||
       this.deadlineDate() !== '' ||
@@ -566,7 +560,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       description: this.description(),
       type: this.type(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: this.retries(),
       approvalThreshold: this.approvalThreshold(),
       deadlineDate: this.deadlineDate(),
@@ -647,7 +640,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.description.set(challenge.description);
       this.type.set(challenge.type);
       this.difficulty.set(challenge.difficulty);
-      this.mandatory.set(challenge.mandatory);
       this.retries.set(String(challenge.retries));
       this.approvalThreshold.set(String(challenge.approvalThreshold));
       this.setDateParts(challenge.dueDate, this.deadlineDate, this.deadlineTime);
@@ -758,10 +750,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       description: this.description().trim(),
       type: this.type(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
-      dueDate: this.deadline(),
+      dueDate: this.deadline() || null,
       opensAt: this.opensAt() || null,
       settings: this.settingsToSend(),
     };
@@ -822,7 +813,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       title: this.title().trim(),
       description: this.description().trim(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
@@ -984,7 +974,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.description.set('');
     this.type.set(this.initialType());
     this.difficulty.set('MEDIUM');
-    this.mandatory.set(true);
     this.retries.set('2');
     this.approvalThreshold.set('70');
     this.deadlineDate.set('');
@@ -1008,7 +997,6 @@ function readChallengeFromState(
     typeof challenge['title'] !== 'string' ||
     (challenge['type'] !== 'PRACTICAL' && challenge['type'] !== 'THEORETICAL') ||
     !['BASIC', 'MEDIUM', 'ADVANCED'].includes(String(challenge['difficulty'])) ||
-    typeof challenge['mandatory'] !== 'boolean' ||
     typeof challenge['retries'] !== 'number' ||
     typeof challenge['approvalThreshold'] !== 'number' ||
     typeof challenge['currentVersion'] !== 'number'
