@@ -13,6 +13,7 @@ import {
 import { GoldenSetVersion, Page } from '../../../data-access/calibration.models';
 import { CourseGoldenSetsService } from '../../../data-access/course-calibration-api';
 import { GoldenSetVersionsTabComponent } from './golden-set-versions-tab.component';
+import { llmProblem } from '../../../data-access/calibration-error.testing';
 
 const set = (id: string, state: GoldenSetVersion['state'], cases: number): GoldenSetVersion => ({
   id,
@@ -119,6 +120,15 @@ describe('GoldenSetVersionsTabComponent', () => {
   it('aConflictOnTheNextVersionSaysWhatHappenedNotADuplicateName', () => {
     render();
     api['nextVersion'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    component.nextVersion('gs1');
+
+    expect(component.error()).toBe('courses.calibration.goldenSetEditor.errors.nextConflict');
+  });
+
+  it('aConflictTheInterceptorWrappedOnTheNextVersionSaysWhatHappened', () => {
+    render();
+    api['nextVersion'].mockReturnValue(throwError(() => llmProblem(409)));
 
     component.nextVersion('gs1');
 
