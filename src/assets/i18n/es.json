@@ -1379,7 +1379,7 @@
     "courseLabel": "Curso",
     "challengeIdLabel": "ID del desafío",
     "filtersLabel": "Filtros y búsqueda de intentos",
-    "searchPlaceholder": "Buscar por nombre, legajo o ID...",
+    "searchPlaceholder": "Buscar por nombre o legajo...",
     "unknownStudent": "Alumno desconocido ({{ id }})",
     "legajo": "Legajo",
     "namesUnavailableTitle": "Nombres no disponibles",
@@ -10740,9 +10740,9 @@
     "help": {
       "studentAttempts": {
         "title": "Intentos de alumnos",
-        "step1": "Los intentos de alumnos recopilan las resoluciones y entregas realizadas por los estudiantes de la cohorte para este desafío.",
-        "step2": "Podés revisar el veredicto de aprobación, la calificación final obtenida con sus penalizaciones y si la entrega se efectuó a término o tardía.",
-        "step3": "Filtrá por estado o buscá por nombre, legajo o ID para auditar el desempeño de los alumnos y detectar intentos cerrados por tiempo agotado."
+        "step1": "Muestra el registro de todos los intentos iniciados y entregados por los estudiantes en este desafío.",
+        "step2": "Detalla el resultado obtenido, el tiempo empleado, el número de intento y las fechas de apertura y entrega.",
+        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega."
       }
     }
   }

@@ -1379,7 +1379,7 @@
     "courseLabel": "Course",
     "challengeIdLabel": "Challenge ID",
     "filtersLabel": "Attempt filters and search",
-    "searchPlaceholder": "Search by name, student ID or UUID...",
+    "searchPlaceholder": "Search by name or student ID...",
     "unknownStudent": "Unknown student ({{ id }})",
     "legajo": "Student ID",
     "namesUnavailableTitle": "Names unavailable",
@@ -10740,9 +10740,9 @@
     "help": {
       "studentAttempts": {
         "title": "Student attempts",
-        "step1": "Student attempts compile the resolutions and submissions made by cohort students for this challenge.",
-        "step2": "You can review the passing verdict, the final grade obtained with any penalties, and whether the submission was on time or late.",
-        "step3": "Filter by status or search by name, student number, or ID to audit student performance and identify attempts closed due to timeout."
+        "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
+        "step2": "Details the score obtained, time spent, attempt number, and opened and submitted dates.",
+        "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result."
       }
     }
   }

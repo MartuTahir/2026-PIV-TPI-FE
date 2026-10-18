@@ -267,8 +267,7 @@ export class ChallengeStudentAttemptsPageComponent {
         if (!query) return true;
         return (
           item.studentName.toLowerCase().includes(query) ||
-          (item.studentNumber?.toLowerCase().includes(query) ?? false) ||
-          item.studentId.toLowerCase().includes(query)
+          (item.studentNumber?.toLowerCase().includes(query) ?? false)
         );
       });
   });
