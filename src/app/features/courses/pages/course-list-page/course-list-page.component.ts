@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
@@ -38,6 +37,12 @@ import {
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import {
+  errorDetail,
+  errorStatus,
+  NameConflict,
+  nameConflictOf,
+} from '../../data-access/http-error.utils';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { toStudentCourse } from '../../data-access/student-courses.models';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
@@ -50,11 +55,11 @@ import { StudentCoursesComponent } from '../../ui/student-courses/student-course
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
-function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
-  const body: unknown = error.error;
-  if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
-  return typeof body.message === 'string' ? body.message : fallback;
-}
+/** i18n key of the message for a taken Course Base name or short name. */
+const SUBJECT_NAME_CONFLICT_KEYS: Partial<Record<NameConflict, string>> = {
+  COURSE_BASE_NAME_TAKEN: 'courses.list.errors.duplicateSubjectName',
+  COURSE_BASE_SHORT_NAME_TAKEN: 'courses.list.errors.duplicateSubjectShortName',
+};
 
 /** Upper bound of cohorts a student loads at once for the "Mis Cursos" list. */
 const STUDENT_COHORTS_PAGE_SIZE = 100;
@@ -299,6 +304,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           [cloneOriginCohort]="selectedCohortToClone()"
           [submitting]="isSubmittingCohort()"
           [requestError]="cohortRequestError()"
+          [nameConflict]="cohortNameConflict()"
           (submitted)="createCourseCohort($event)"
           (cloneSubmitted)="cloneCourseCohort($event)"
           (cancelled)="closeCreateCohortModal()"
@@ -621,15 +627,16 @@ export class CourseListPageComponent {
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly cohortRequestError = signal('');
+  readonly cohortNameConflict = signal(false);
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
 
   /** Toasts a failed lookup: a 403 explains the role limit, anything else shows the backend text. */
-  private notifyError(error: HttpErrorResponse, fallbackKey: string, forbiddenKey: string): void {
+  private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
     this.toast.error(
-      error.status === 403
+      errorStatus(error) === 403
         ? this.i18n.t(forbiddenKey)
-        : backendErrorMessage(error, this.i18n.t(fallbackKey)),
+        : errorDetail(error, this.i18n.t(fallbackKey)),
     );
   }
 
@@ -703,7 +710,7 @@ export class CourseListPageComponent {
         );
         this.reloadCohorts();
       },
-      error: (error: HttpErrorResponse) => {
+      error: (error: unknown) => {
         this.notifyError(
           error,
           'courses.list.errors.deactivateDraft',
@@ -733,7 +740,7 @@ export class CourseListPageComponent {
           this.institutionId.set(institution.id);
           this.isCreateModalOpen.set(true);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.notifyError(
             error,
             'courses.common.backendDown',
@@ -761,9 +768,13 @@ export class CourseListPageComponent {
           this.createdCourseName.set(courseBase.name);
           this.isCreateModalOpen.set(false);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
+          const conflict = nameConflictOf(error);
+          const conflictKey = conflict ? SUBJECT_NAME_CONFLICT_KEYS[conflict] : undefined;
           this.requestError.set(
-            backendErrorMessage(error, this.i18n.t('courses.list.errors.createSubject')),
+            conflictKey
+              ? this.i18n.t(conflictKey)
+              : errorDetail(error, this.i18n.t('courses.list.errors.createSubject')),
           );
         },
       });
@@ -772,6 +783,7 @@ export class CourseListPageComponent {
   openCreateCohortModal(originCohort?: CourseCohortItem): void {
     this.selectedCohortToClone.set(originCohort ?? null);
     this.cohortRequestError.set('');
+    this.cohortNameConflict.set(false);
     this.createdCohort.set(null);
 
     this.isLoadingCohortData.set(true);
@@ -795,7 +807,7 @@ export class CourseListPageComponent {
           this.availableProfessors.set(professors);
           this.isCreateCohortModalOpen.set(true);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.notifyError(
             error,
             'courses.list.errors.loadSubjects',
@@ -815,6 +827,7 @@ export class CourseListPageComponent {
   createCourseCohort(payload: CreateCourseCohortRequest): void {
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
+    this.cohortNameConflict.set(false);
     this.service
       .createCourseCohort(payload)
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
@@ -825,17 +838,14 @@ export class CourseListPageComponent {
           this.selectedCohortToClone.set(null);
           this.reloadCohorts();
         },
-        error: (error: HttpErrorResponse) => {
-          this.cohortRequestError.set(
-            backendErrorMessage(error, this.i18n.t('courses.list.errors.createCourse')),
-          );
-        },
+        error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.createCourse'),
       });
   }
 
   cloneCourseCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
+    this.cohortNameConflict.set(false);
     this.service
       .cloneCourseCohort(event.originCohortId, event.payload)
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
@@ -846,11 +856,16 @@ export class CourseListPageComponent {
           this.selectedCohortToClone.set(null);
           this.reloadCohorts();
         },
-        error: (error: HttpErrorResponse) => {
-          this.cohortRequestError.set(
-            backendErrorMessage(error, this.i18n.t('courses.list.errors.cloneCourse')),
-          );
-        },
+        error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.cloneCourse'),
       });
+  }
+
+  /** A taken name is shown on the modal's name field; any other failure in its callout. */
+  private showCohortError(error: unknown, fallbackKey: string): void {
+    if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
+      this.cohortNameConflict.set(true);
+      return;
+    }
+    this.cohortRequestError.set(errorDetail(error, this.i18n.t(fallbackKey)));
   }
 }

@@ -6373,7 +6373,10 @@
         "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
         "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
-        "deactivateDraftForbidden": "You don't have permission to remove this draft."
+        "deactivateDraftForbidden": "You don't have permission to remove this draft.",
+        "duplicateSubjectName": "An active subject with that name already exists in the institution. Choose another name.",
+        "duplicateSubjectShortName": "An active subject with that short name already exists in the institution. Choose another short name.",
+        "duplicateCourseName": "A course with that name already exists. Choose another name."
       }
     },
     "card": {
@@ -6496,9 +6499,7 @@
       "errors": {
         "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
-        "nameLength": "The name can have up to 200 characters.",
-        "shortDescriptionLength": "The short description can have up to 255 characters.",
-        "longDescriptionLength": "The long description can have up to 4000 characters."
+        "nameLength": "The name can have up to 200 characters."
       }
     },
     "options": {
@@ -6546,9 +6547,9 @@
       "originEmpty": "No courses found.",
       "originItemPeriod": "{{ name }} ({{ start }} to {{ end }})",
       "newName": "Name of the new course *",
-      "newNamePlaceholder": "E.g. 2026 - Programming 4",
+      "newNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
       "gitOrg": "GitHub organization (optional)",
-      "gitOrgPlaceholder": "E.g. utn-frc-piv-2026",
+      "gitOrgPlaceholder": "E.g. organization-{{ year }}",
       "cloneQuestion": "What do you want to copy from the source course?",
       "settingsHeading": "Settings",
       "settingsHelp": "Pick all of them or customize the selection.",
@@ -6575,9 +6576,12 @@
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
       "courseName": "Course name (optional)",
-      "courseNamePlaceholder": "E.g. 2026 - Programming 4",
-      "description": "Description (optional)",
+      "courseNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
+      "courseNameHint": "If you leave it empty, {{ name }} is used.",
+      "description": "Short description (optional)",
       "descriptionPlaceholder": "For example: course details, requirements or modality.",
+      "longDescription": "Long description (optional)",
+      "longDescriptionPlaceholder": "For example: goals, contents and how it is assessed.",
       "color": "Color",
       "aiLabel": "AI usage",
       "aiSwitch": "Use AI in this course",
@@ -6886,6 +6890,7 @@
         "calibration": "The AI calibration must be approved to enable it in an active course.",
         "maxStudents": "Capacity can't be lower than the number of students already enrolled or awaiting approval.",
         "archived": "The course is archived and can no longer be changed.",
+        "duplicateName": "A course with that name already exists. Choose another name.",
         "generic": "Couldn't save the settings. Check that the backend is running."
       },
       "deleteErrors": {
