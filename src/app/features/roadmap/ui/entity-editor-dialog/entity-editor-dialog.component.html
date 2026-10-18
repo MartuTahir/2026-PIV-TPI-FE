@@ -33,7 +33,7 @@
       <label class="field">
         {{ 'entityEditor.color' | t }}
         <div class="color-row">
-          <!-- ui-kit#47: native color input -->
+          <!-- ui-kit#163: the kit has no color field yet. -->
           <input
             type="color"
             [value]="color()"
@@ -151,30 +151,30 @@
               </div>
             }
             @default {
+              <!-- ui-kit#162: GenericCombobox cannot filter, so the search field drives our own list. -->
               <div class="search-box">
-                <label class="field-label" for="challenge-search-input">
-                  {{ 'challengePool.label' | t }}
-                </label>
+                <!-- Visible caption; the search field already carries it as its accessible name. -->
+                <span class="field-label" aria-hidden="true">{{ 'challengePool.label' | t }}</span>
                 <div class="search-inner">
-                  <!-- ui-kit#47: Arcade search input for searchable challenge dropdown -->
-                  <input
-                    id="challenge-search-input"
-                    class="arcade-search-input"
-                    type="text"
+                  <generic-search-field
+                    class="challenge-search"
+                    [label]="'challengePool.label' | t"
                     [placeholder]="'challengePool.placeholder' | t"
-                    autocomplete="off"
+                    [clearLabel]="'challengePool.clear' | t"
                     [value]="challengeSearch()"
-                    (input)="onChallengeSearchInput($event)"
-                    (focus)="isChallengeDropdownOpen.set(true)"
+                    (valueChange)="onChallengeSearch($event)"
+                    (focusin)="isChallengeDropdownOpen.set(true)"
                   />
-                  <!-- ui-kit#47: Dropdown arrow toggle -->
                   <button
+                    genericIconButton
+                    size="sm"
                     type="button"
                     class="dropdown-arrow"
                     [attr.aria-label]="'challengePool.toggle' | t"
+                    [attr.aria-expanded]="isChallengeDropdownOpen()"
                     (click)="toggleChallengeDropdown()"
                   >
-                    ▼
+                    <generic-icon name="chevron" [size]="16" />
                   </button>
                 </div>
 
@@ -184,7 +184,7 @@
                       <div class="dropdown-empty">{{ 'challengePool.emptyFilter' | t }}</div>
                     } @else {
                       @for (challenge of filteredChallenges(); track challenge.challengeId) {
-                        <!-- ui-kit#47: Dropdown menu item button -->
+                        <!-- ui-kit#162: option of the searchable list, until the kit filters. -->
                         <button
                           type="button"
                           class="dropdown-menu-item"
@@ -224,97 +224,13 @@
       <!-- PARÁMETROS DE DESAFÍO Y EVALUACIÓN -->
       <fieldset class="editor-section">
         <legend>{{ 'entityEditor.sections.challengeParams' | t }}</legend>
-        <div class="field-grid">
-          <generic-select
-            [label]="'entityEditor.difficulty' | t"
-            [options]="difficultyOptions()"
-            [(value)]="difficultyValue"
-          />
-
-          <generic-input
-            type="number"
-            min="0"
-            step="10"
-            [label]="'entityEditor.baseXp' | t"
-            [(value)]="baseXpStr"
-          />
-
-          <generic-input
-            type="number"
-            min="0"
-            max="10"
-            step="1"
-            [label]="'entityEditor.allowedRetries' | t"
-            [(value)]="allowedRetriesStr"
-          />
-
-          <generic-input
-            type="number"
-            min="0"
-            step="5"
-            [label]="'entityEditor.rewardCoins' | t"
-            [(value)]="rewardCoinsStr"
-          />
-
-          <generic-input
-            type="number"
-            min="0"
-            step="5"
-            [label]="'entityEditor.timeLimit' | t"
-            [hint]="'entityEditor.timeLimitHint' | t"
-            [(value)]="timeLimitMinutesStr"
-          />
-
-          <div class="field-checkbox-align">
-            <generic-checkbox
-              [label]="'entityEditor.isExam' | t"
-              [checked]="isExam()"
-              (checkedChange)="isExam.set($event)"
-            />
-          </div>
-        </div>
-
-        <!-- ITEMS PERMITIDOS -->
-        <div class="field-full">
-          <div class="items-header">
-            <span class="field-label-bold">{{ 'entityEditor.allowedItems' | t }}</span>
-            <div class="items-actions">
-              <generic-button variant="ghost" size="sm" (click)="selectAllItems()">
-                {{ 'entityEditor.allItems' | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="clearAllItems()">
-                {{ 'entityEditor.noItems' | t }}
-              </generic-button>
-            </div>
-          </div>
-          <div class="items-grid">
-            @for (item of allItemsList; track item) {
-              <generic-checkbox
-                [label]="'entityEditor.items.' + item | t"
-                [checked]="isItemAllowed(item)"
-                (checkedChange)="toggleItem(item, $event)"
-              />
-            }
-          </div>
-        </div>
-
-        <!-- VENTANA DE FECHAS (NODOS TEMPORALES) -->
-        <div class="field-full temporal-window-box">
-          <span class="field-label-bold">{{ 'entityEditor.temporalWindow' | t }}</span>
-          <p class="field-hint">{{ 'entityEditor.temporalHint' | t }}</p>
-          <div class="field-grid">
-            <generic-input
-              type="datetime-local"
-              [label]="'entityEditor.startDate' | t"
-              [(value)]="startDate"
-            />
-            <generic-input
-              type="datetime-local"
-              [label]="'entityEditor.endDate' | t"
-              [(value)]="endDate"
-            />
-          </div>
-        </div>
+        <!-- Only what the backend stores: XP, coins, items, dates and time limit are not saved yet. -->
+        <generic-select
+          [label]="'entityEditor.difficulty' | t"
+          [options]="difficultyOptions()"
+          [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
+          [(value)]="difficultyValue"
+        />
       </fieldset>
 
       <!-- APARIENCIA Y VIDAS -->
@@ -334,7 +250,7 @@
           {{ 'entityEditor.icon' | t }}
           <div class="icon-options">
             @for (code of iconKeys; track code) {
-              <!-- ui-kit#47: 3d icon picker button -->
+              <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
               <button
                 type="button"
                 class="icon-option"

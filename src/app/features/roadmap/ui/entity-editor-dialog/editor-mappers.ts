@@ -63,7 +63,7 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     name: r.title.trim(),
     type: nodeType,
     isMandatory: nodeType === 'theory' ? (r.isMandatory ?? true) : true,
-    allowedRetries: isChallengeType(nodeType) ? (r.allowedRetries ?? 1) : 1,
+    allowedRetries: 1,
     description: r.description,
     difficulty: isChallengeType(nodeType) ? r.difficulty : undefined,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
@@ -72,17 +72,13 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     available: r.available ?? true,
     iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
     contentId: nodeType === 'theory' ? r.contentId : undefined,
-    baseXp: isChallengeType(nodeType) ? r.baseXp : undefined,
-    rewardCoins: isChallengeType(nodeType) ? r.rewardCoins : undefined,
-    allowedItems: isChallengeType(nodeType) ? r.allowedItems : undefined,
-    startDate: r.startDate,
-    endDate: r.endDate,
-    timeLimitMinutes: isChallengeType(nodeType) ? r.timeLimitMinutes : undefined,
-    isExam: isChallengeType(nodeType) ? r.isExam : undefined,
   };
 }
 
-/** Edited node: maps dialog fields while preserving current properties if omitted. */
+/**
+ * Edited node: the dialog changes name, type, description, link, mandatory and, for a challenge,
+ * its difficulty; the rest is kept.
+ */
 export function editedNodeFromEditor(r: EditorResult, current: Activity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
   const livesPolicy: LivesPolicy = isChallengeType(nodeType)
@@ -96,9 +92,7 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     type: nodeType,
     isMandatory:
       nodeType === 'theory' ? (r.isMandatory ?? current.isMandatory) : current.isMandatory,
-    allowedRetries: isChallengeType(nodeType)
-      ? (r.allowedRetries ?? current.allowedRetries)
-      : current.allowedRetries,
+    allowedRetries: current.allowedRetries,
     description: r.description,
     difficulty: isChallengeType(nodeType)
       ? (r.difficulty ?? current.difficulty)
@@ -113,14 +107,5 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     iconKey,
     // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
     contentId: nodeType === 'theory' ? r.contentId : undefined,
-    baseXp: isChallengeType(nodeType) ? (r.baseXp ?? current.baseXp) : undefined,
-    rewardCoins: isChallengeType(nodeType) ? (r.rewardCoins ?? current.rewardCoins) : undefined,
-    allowedItems: isChallengeType(nodeType) ? (r.allowedItems ?? current.allowedItems) : undefined,
-    startDate: r.startDate ?? current.startDate,
-    endDate: r.endDate ?? current.endDate,
-    timeLimitMinutes: isChallengeType(nodeType)
-      ? (r.timeLimitMinutes ?? current.timeLimitMinutes)
-      : undefined,
-    isExam: isChallengeType(nodeType) ? (r.isExam ?? current.isExam) : undefined,
   };
 }

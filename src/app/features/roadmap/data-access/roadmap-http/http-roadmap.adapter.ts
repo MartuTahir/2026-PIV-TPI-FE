@@ -357,13 +357,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             livesPolicy: mergedLivesPolicy,
             iconKey: dto.iconKey ?? current.iconKey,
             difficulty: dto.difficulty ?? current.difficulty,
-            baseXp: dto.baseXp ?? current.baseXp,
-            rewardCoins: dto.rewardCoins ?? current.rewardCoins,
-            allowedItems: dto.allowedItems ?? current.allowedItems,
-            startDate: dto.startDate ?? current.startDate,
-            endDate: dto.endDate ?? current.endDate,
-            timeLimitMinutes: dto.timeLimitMinutes ?? current.timeLimitMinutes,
-            isExam: dto.isExam ?? current.isExam,
           }),
         );
       }),

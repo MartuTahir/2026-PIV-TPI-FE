@@ -70,30 +70,18 @@ describe('newNodeFromEditor', () => {
     expect(dto.iconKey).toBeUndefined();
   });
 
-  it('maps custom challenge parameters for challenge nodes', () => {
-    const dto = newNodeFromEditor(
-      result({
-        nodeType: 'practical-challenge',
-        difficulty: 'ADVANCED',
-        baseXp: 500,
-        allowedRetries: 3,
-        rewardCoins: 100,
-        allowedItems: ['SHIELD', 'LIFE'],
-        startDate: '2026-06-01T10:00',
-        endDate: '2026-06-10T18:00',
-        timeLimitMinutes: 60,
-        isExam: true,
-      }),
-    );
-    expect(dto.difficulty).toBe('ADVANCED');
-    expect(dto.baseXp).toBe(500);
-    expect(dto.allowedRetries).toBe(3);
-    expect(dto.rewardCoins).toBe(100);
-    expect(dto.allowedItems).toEqual(['SHIELD', 'LIFE']);
-    expect(dto.startDate).toBe('2026-06-01T10:00');
-    expect(dto.endDate).toBe('2026-06-10T18:00');
-    expect(dto.timeLimitMinutes).toBe(60);
-    expect(dto.isExam).toBe(true);
+  it('reads the difficulty of a challenge node and drops it for a reading node', () => {
+    expect(
+      newNodeFromEditor(result({ nodeType: 'practical-challenge', difficulty: 'ADVANCED' }))
+        .difficulty,
+    ).toBe('ADVANCED');
+    expect(
+      newNodeFromEditor(result({ nodeType: 'theory', difficulty: 'ADVANCED' })).difficulty,
+    ).toBe(undefined);
+  });
+
+  it('never takes the retries from the dialog: they belong to the Motor (P-23)', () => {
+    expect(newNodeFromEditor(result({ nodeType: 'practical-challenge' })).allowedRetries).toBe(1);
   });
 });
 
@@ -141,6 +129,19 @@ describe('editedNodeFromEditor', () => {
     const current = activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' });
     const dto = editedNodeFromEditor(result({ nodeType: 'theory' }), current);
     expect(dto.livesPolicy).toBe('STANDARD');
+  });
+
+  it('updates the difficulty of a challenge node, keeping the current one when absent', () => {
+    const current = activity({ type: 'practical-challenge', difficulty: 'BASIC' });
+    expect(
+      editedNodeFromEditor(
+        result({ nodeType: 'practical-challenge', difficulty: 'MEDIUM' }),
+        current,
+      ).difficulty,
+    ).toBe('MEDIUM');
+    expect(
+      editedNodeFromEditor(result({ nodeType: 'practical-challenge' }), current).difficulty,
+    ).toBe('BASIC');
   });
 
   it('updates availability from the dialog, keeping the current value when absent (T-41.3)', () => {

@@ -271,30 +271,32 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(text()).toContain('Quiz de memoria');
   });
 
-  it('saves custom challenge parameters configured in dialog', async () => {
+  it('saves the difficulty of a challenge node and shows the XP it gives', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
 
     component.difficultyValue = 'ADVANCED';
-    component.baseXpStr = '400';
-    component.allowedRetriesStr = '5';
-    component.rewardCoinsStr = '150';
-    component.timeLimitMinutesStr = '45';
-    component.isExam.set(true);
-    component.toggleItem('SHIELD', false);
-    component.startDate.set('2026-06-01T08:00');
-    component.endDate.set('2026-06-05T20:00');
     fixture.detectChanges();
 
+    expect(text()).toContain(`Al superarlo da ${component.difficultyXp()} XP.`);
     const res = saved();
     expect(res.difficulty).toBe('ADVANCED');
-    expect(res.baseXp).toBe(400);
-    expect(res.allowedRetries).toBe(5);
-    expect(res.rewardCoins).toBe(150);
-    expect(res.timeLimitMinutes).toBe(45);
-    expect(res.isExam).toBe(true);
-    expect(res.allowedItems).not.toContain('SHIELD');
-    expect(res.startDate).toBe('2026-06-01T08:00');
-    expect(res.endDate).toBe('2026-06-05T20:00');
+    // Only what the backend stores leaves the dialog: no XP, coins, items, dates nor retries.
+    for (const key of ['baseXp', 'rewardCoins', 'allowedItems', 'startDate', 'endDate', 'isExam']) {
+      expect(key in res).toBe(false);
+    }
+  });
+
+  it('filters the challenge list as the teacher types in the kit search field', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    component.onChallengeSearch('memoria');
+    fixture.detectChanges();
+
+    expect(component.isChallengeDropdownOpen()).toBe(true);
+    expect(component.filteredChallenges().map(c => c.title)).toEqual(['Quiz de memoria']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-search-field'),
+    ).not.toBeNull();
   });
 
   it('saves the chosen challenge', async () => {

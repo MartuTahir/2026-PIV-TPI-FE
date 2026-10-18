@@ -6,7 +6,10 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
+  GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
@@ -77,8 +80,6 @@ function normalizeBiome(value: string): Biome {
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
-export const ALL_CHALLENGE_ITEMS = ['SHIELD', 'LIFE', 'BOOST_XP', 'BOOST_COINS'] as const;
-
 export interface EditorResult {
   title: string;
   description: string;
@@ -102,15 +103,8 @@ export interface EditorResult {
   // keep the current rule.
   ruleIds?: string[];
   ruleMode?: PrerequisiteMode;
+  // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
   difficulty?: Difficulty;
-  baseXp?: number;
-  allowedRetries?: number;
-  rewardCoins?: number;
-  allowedItems?: readonly string[];
-  startDate?: string;
-  endDate?: string;
-  timeLimitMinutes?: number;
-  isExam?: boolean;
 }
 
 @Component({
@@ -123,7 +117,10 @@ export interface EditorResult {
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
+    GenericSearchField,
     GenericSelect,
     GenericSpinner,
     GenericTextarea,
@@ -159,16 +156,11 @@ export class EntityEditorDialogComponent {
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
 
-  // Custom challenge parameters per course
+  /**
+   * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
+   * store other per-course parameters yet, and the retries belong to the Motor (P-23).
+   */
   readonly initialDifficulty = input<Difficulty | undefined>(undefined);
-  readonly initialBaseXp = input<number | undefined>(undefined);
-  readonly initialAllowedRetries = input<number | undefined>(undefined);
-  readonly initialRewardCoins = input<number | undefined>(undefined);
-  readonly initialAllowedItems = input<readonly string[] | undefined>(undefined);
-  readonly initialStartDate = input<string | undefined>(undefined);
-  readonly initialEndDate = input<string | undefined>(undefined);
-  readonly initialTimeLimitMinutes = input<number | undefined>(undefined);
-  readonly initialIsExam = input<boolean | undefined>(undefined);
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
@@ -208,16 +200,7 @@ export class EntityEditorDialogComponent {
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
 
-  // Custom challenge parameter signals
   readonly difficulty = signal<Difficulty>('MEDIUM');
-  readonly baseXp = signal<number>(250);
-  readonly allowedRetries = signal<number>(1);
-  readonly rewardCoins = signal<number>(50);
-  readonly allowedItems = signal<string[]>([...ALL_CHALLENGE_ITEMS]);
-  readonly startDate = signal<string>('');
-  readonly endDate = signal<string>('');
-  readonly timeLimitMinutes = signal<number>(0);
-  readonly isExam = signal<boolean>(false);
 
   // Searchable combobox for challenge selection
   readonly challengeSearch = signal('');
@@ -307,7 +290,6 @@ export class EntityEditorDialogComponent {
   livesPolicies: LivesPolicy[] = ['STANDARD', 'RECOVERY', 'LLM'];
   iconKeys = ICON_KEYS;
   iconKeyLabel = ICON_KEY_LABEL;
-  allItemsList = ALL_CHALLENGE_ITEMS;
 
   constructor() {
     queueMicrotask(() => {
@@ -327,18 +309,7 @@ export class EntityEditorDialogComponent {
       this.ruleIds.set([...this.initialRuleIds()]);
       this.ruleMode.set(this.initialRuleMode());
 
-      const diff = this.initialDifficulty() ?? 'MEDIUM';
-      this.difficulty.set(diff);
-      this.baseXp.set(this.initialBaseXp() ?? XP_BY_DIFFICULTY[diff]);
-      this.allowedRetries.set(this.initialAllowedRetries() ?? 1);
-      this.rewardCoins.set(this.initialRewardCoins() ?? 50);
-      this.allowedItems.set(
-        this.initialAllowedItems() ? [...this.initialAllowedItems()!] : [...ALL_CHALLENGE_ITEMS],
-      );
-      this.startDate.set(this.initialStartDate() ?? '');
-      this.endDate.set(this.initialEndDate() ?? '');
-      this.timeLimitMinutes.set(this.initialTimeLimitMinutes() ?? 0);
-      this.isExam.set(this.initialIsExam() ?? false);
+      this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
 
       const initId = this.initialChallengeId();
       if (initId) {
@@ -353,9 +324,9 @@ export class EntityEditorDialogComponent {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
   }
 
-  onChallengeSearchInput(e: Event): void {
-    const val = (e.target as HTMLInputElement | null)?.value ?? '';
-    this.challengeSearch.set(val);
+  /** Filters the challenge list as the teacher types, keeping it open. */
+  onChallengeSearch(query: string): void {
+    this.challengeSearch.set(query);
     this.isChallengeDropdownOpen.set(true);
   }
 
@@ -373,7 +344,6 @@ export class EntityEditorDialogComponent {
       challenge.difficulty === 'ADVANCED'
     ) {
       this.difficulty.set(challenge.difficulty);
-      this.baseXp.set(XP_BY_DIFFICULTY[challenge.difficulty]);
     }
   }
 
@@ -537,62 +507,11 @@ export class EntityEditorDialogComponent {
   set difficultyValue(value: string) {
     if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
       this.difficulty.set(value);
-      this.baseXp.set(XP_BY_DIFFICULTY[value]);
     }
   }
 
-  isItemAllowed(item: string): boolean {
-    return this.allowedItems().includes(item);
-  }
-
-  toggleItem(item: string, checked: boolean): void {
-    const current = this.allowedItems();
-    if (checked) {
-      if (!current.includes(item)) this.allowedItems.set([...current, item]);
-    } else {
-      this.allowedItems.set(current.filter(i => i !== item));
-    }
-  }
-
-  selectAllItems(): void {
-    this.allowedItems.set([...ALL_CHALLENGE_ITEMS]);
-  }
-
-  clearAllItems(): void {
-    this.allowedItems.set([]);
-  }
-
-  get baseXpStr(): string {
-    return String(this.baseXp());
-  }
-  set baseXpStr(val: string) {
-    const n = parseInt(val, 10);
-    this.baseXp.set(isNaN(n) ? 0 : n);
-  }
-
-  get allowedRetriesStr(): string {
-    return String(this.allowedRetries());
-  }
-  set allowedRetriesStr(val: string) {
-    const n = parseInt(val, 10);
-    this.allowedRetries.set(isNaN(n) ? 0 : Math.max(0, n));
-  }
-
-  get rewardCoinsStr(): string {
-    return String(this.rewardCoins());
-  }
-  set rewardCoinsStr(val: string) {
-    const n = parseInt(val, 10);
-    this.rewardCoins.set(isNaN(n) ? 0 : Math.max(0, n));
-  }
-
-  get timeLimitMinutesStr(): string {
-    return String(this.timeLimitMinutes());
-  }
-  set timeLimitMinutesStr(val: string) {
-    const n = parseInt(val, 10);
-    this.timeLimitMinutes.set(isNaN(n) ? 0 : Math.max(0, n));
-  }
+  /** XP the node gives by its difficulty (`XP_BY_DIFFICULTY`), shown under the selector. */
+  readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
   save(): void {
     this.saveResult.emit({
@@ -618,14 +537,6 @@ export class EntityEditorDialogComponent {
             : 'AND'
           : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
-      baseXp: this.isChallengeType() ? this.baseXp() : undefined,
-      allowedRetries: this.isChallengeType() ? this.allowedRetries() : undefined,
-      rewardCoins: this.isChallengeType() ? this.rewardCoins() : undefined,
-      allowedItems: this.isChallengeType() ? this.allowedItems() : undefined,
-      startDate: this.startDate() || undefined,
-      endDate: this.endDate() || undefined,
-      timeLimitMinutes: this.isChallengeType() ? this.timeLimitMinutes() : undefined,
-      isExam: this.isChallengeType() ? this.isExam() : undefined,
     });
   }
 }

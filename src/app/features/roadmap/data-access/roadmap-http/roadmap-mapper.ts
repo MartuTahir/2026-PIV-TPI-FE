@@ -142,13 +142,6 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,
-    baseXp: node.baseXp,
-    rewardCoins: node.rewardCoins,
-    allowedItems: node.allowedItems,
-    startDate: node.startDate,
-    endDate: node.endDate,
-    timeLimitMinutes: node.timeLimitMinutes,
-    isExam: node.isExam,
   };
 }
 
@@ -279,13 +272,6 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   if (dto.positionX !== undefined) body.positionX = dto.positionX;
   if (dto.positionY !== undefined) body.positionY = dto.positionY;
   if (dto.biome !== undefined) body.biome = dto.biome;
-  if (dto.baseXp !== undefined) body.baseXp = dto.baseXp;
-  if (dto.rewardCoins !== undefined) body.rewardCoins = dto.rewardCoins;
-  if (dto.allowedItems !== undefined) body.allowedItems = dto.allowedItems;
-  if (dto.startDate !== undefined) body.startDate = dto.startDate;
-  if (dto.endDate !== undefined) body.endDate = dto.endDate;
-  if (dto.timeLimitMinutes !== undefined) body.timeLimitMinutes = dto.timeLimitMinutes;
-  if (dto.isExam !== undefined) body.isExam = dto.isExam;
   return body;
 }
 
@@ -305,13 +291,6 @@ export function toBackendNodePatchBody(changes: {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
-  baseXp?: number;
-  rewardCoins?: number;
-  allowedItems?: readonly string[];
-  startDate?: string;
-  endDate?: string;
-  timeLimitMinutes?: number;
-  isExam?: boolean;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -328,13 +307,6 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionX !== undefined) body.positionX = changes.positionX;
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
-  if (changes.baseXp !== undefined) body.baseXp = changes.baseXp;
-  if (changes.rewardCoins !== undefined) body.rewardCoins = changes.rewardCoins;
-  if (changes.allowedItems !== undefined) body.allowedItems = changes.allowedItems;
-  if (changes.startDate !== undefined) body.startDate = changes.startDate;
-  if (changes.endDate !== undefined) body.endDate = changes.endDate;
-  if (changes.timeLimitMinutes !== undefined) body.timeLimitMinutes = changes.timeLimitMinutes;
-  if (changes.isExam !== undefined) body.isExam = changes.isExam;
   return body;
 }
 

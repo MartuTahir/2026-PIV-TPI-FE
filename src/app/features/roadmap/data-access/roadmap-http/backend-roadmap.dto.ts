@@ -72,13 +72,6 @@ export interface BackendNodeResponse {
   positionY?: number;
   /** Visual biome key for the 3D world; absent means the front default. */
   biome?: Biome;
-  baseXp?: number;
-  rewardCoins?: number;
-  allowedItems?: readonly string[];
-  startDate?: string;
-  endDate?: string;
-  timeLimitMinutes?: number;
-  isExam?: boolean;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -133,13 +126,6 @@ export interface BackendNodeRequest {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
-  baseXp?: number;
-  rewardCoins?: number;
-  allowedItems?: readonly string[];
-  startDate?: string;
-  endDate?: string;
-  timeLimitMinutes?: number;
-  isExam?: boolean;
 }
 
 /** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */
@@ -158,13 +144,6 @@ export interface BackendNodePatch {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
-  baseXp?: number;
-  rewardCoins?: number;
-  allowedItems?: readonly string[];
-  startDate?: string;
-  endDate?: string;
-  timeLimitMinutes?: number;
-  isExam?: boolean;
 }
 
 /** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */

@@ -6465,7 +6465,8 @@
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue.",
     "toggle": "Toggle challenges list",
-    "emptyFilter": "No challenges found matching the search"
+    "emptyFilter": "No challenges found matching the search",
+    "clear": "Clear the search"
   },
   "dashboard": {
     "greeting": "Welcome!",
@@ -10729,7 +10730,7 @@
       "general": "General information",
       "theoryContent": "Theoretical content",
       "challengeSelection": "Challenge selection",
-      "challengeParams": "Challenge parameters and evaluation",
+      "challengeParams": "Difficulty and XP",
       "appearanceLives": "Appearance and lives",
       "rules": "Unlock rules"
     },
@@ -10739,25 +10740,7 @@
       "MEDIUM": "Medium",
       "ADVANCED": "Advanced"
     },
-    "baseXp": "Base XP",
-    "allowedRetries": "Allowed retries",
-    "rewardCoins": "Reward coins",
-    "allowedItems": "Allowed items",
-    "allItems": "All",
-    "noItems": "None",
-    "items": {
-      "SHIELD": "Shield",
-      "LIFE": "Extra life",
-      "BOOST_XP": "XP multiplier",
-      "BOOST_COINS": "Coin multiplier"
-    },
-    "isExam": "Exam challenge",
-    "timeLimit": "Total time limit (minutes)",
-    "timeLimitHint": "0 = No time limit once started",
-    "temporalWindow": "Date window (temporal nodes)",
-    "startDate": "Start date",
-    "endDate": "End date",
-    "temporalHint": "Outside these dates, the node will not be visible on the student map."
+    "difficultyXp": "Passing it gives {{ xp }} XP."
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
