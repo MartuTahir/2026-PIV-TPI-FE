@@ -73,6 +73,6 @@ export class OrderStatusComponent {
     const event = this.event();
     if (!event) return null;
     this.i18n.lang();
-    return translateOrderStatus(this.i18n, event);
+    return translateOrderStatus(this.i18n, event, this.compact());
   });
 }
