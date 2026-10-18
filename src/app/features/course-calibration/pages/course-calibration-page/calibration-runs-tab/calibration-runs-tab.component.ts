@@ -547,7 +547,7 @@ export class CalibrationRunsTabComponent {
           );
           if (code && RETRY_WITH_NEW_PREVIEW.includes(code)) {
             // The token is single use: the state changed, so ask for a new list.
-            this.requestPreview(state.groupId, state.runId, message);
+            this.requestPreview(state.groupId, state.runId, message, state.selected);
             return;
           }
           this.activation.set({ ...state, phase: 'review', message });
@@ -593,7 +593,16 @@ export class CalibrationRunsTabComponent {
     return formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
   }
 
-  private requestPreview(groupId: string, runId: string, message: string | null): void {
+  /**
+   * @param kept the teacher's choice on the previous preview, if any: a new preview keeps it
+   *   (minus the challenges that stopped being migrable) instead of checking everything again
+   */
+  private requestPreview(
+    groupId: string,
+    runId: string,
+    message: string | null,
+    kept?: ReadonlySet<string>,
+  ): void {
     this.activation.set({
       groupId,
       runId,
@@ -612,8 +621,12 @@ export class CalibrationRunsTabComponent {
             runId,
             phase: 'review',
             preview,
-            // Migrable challenges are checked by default.
-            selected: new Set(preview.migrable_challenge_ids),
+            // Migrable challenges are checked by default, unless the teacher already chose.
+            selected: new Set(
+              kept
+                ? preview.migrable_challenge_ids.filter(id => kept.has(id))
+                : preview.migrable_challenge_ids,
+            ),
             message,
           }),
         error: (failure: unknown) => {

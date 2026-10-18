@@ -378,6 +378,44 @@ describe('CalibrationRunsTabComponent', () => {
     expect(runs['activate']).toHaveBeenLastCalledWith(COURSE, 'g1-run-1', 'tok-2', ['a-1']);
   });
 
+  it('aNewPreviewKeepsTheChallengesTheTeacherUnchecked', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    component.toggleChallenge('b-2', false);
+    runs['activate'].mockReturnValueOnce(throwError(() => conflict('CALIBRATION_PREVIEW_INVALID')));
+    runs['preview'].mockReturnValueOnce(
+      of({
+        preview_token: 'tok-2',
+        migrable_challenge_ids: ['a-1', 'b-2', 'c-3'],
+        locked_challenge_ids: [],
+      }),
+    );
+
+    component.confirmActivation();
+
+    // b-2 stays unchecked, and c-3 was never shown to the teacher.
+    expect([...(component.activation()?.selected ?? [])]).toEqual(['a-1']);
+    component.confirmActivation();
+    expect(runs['activate']).toHaveBeenLastCalledWith(COURSE, 'g1-run-1', 'tok-2', ['a-1']);
+  });
+
+  it('aNewPreviewDropsChallengesThatAreNoLongerMigrable', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => conflict('CALIBRATION_PREVIEW_INVALID')));
+    runs['preview'].mockReturnValueOnce(
+      of({
+        preview_token: 'tok-2',
+        migrable_challenge_ids: ['b-2'],
+        locked_challenge_ids: ['a-1'],
+      }),
+    );
+
+    component.confirmActivation();
+
+    expect([...(component.activation()?.selected ?? [])]).toEqual(['b-2']);
+  });
+
   it('theActiveGroupAndUnstableGroupsCannotBeActivated', () => {
     render({
       groups: [group('g1', 'STABLE_PASSED'), group('g2', 'FAILED', '2026-10-17T11:00:00Z')],
