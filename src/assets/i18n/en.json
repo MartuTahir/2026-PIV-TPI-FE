@@ -7042,6 +7042,10 @@
       "calibrationRun": {
         "title": "Run detail",
         "description": "State, results per case and score corrections of a run"
+      },
+      "calibrationAssignments": {
+        "title": "Calibration assignments",
+        "description": "Which calibration grades each challenge and which attempts wait for one"
       }
     },
     "archiveErrors": {
@@ -9241,6 +9245,89 @@
         "reasonHint": "It is kept with the new version. At least {{ min }} characters.",
         "cancel": "Cancel",
         "add": "Add correction"
+      },
+      "assignments": {
+        "link": "Assignments and pending",
+        "title": "Assignments and pending evaluations",
+        "intro": "Which calibration run grades each challenge of the course, and which attempts wait for a calibration to be graded. They change when a calibration is activated.",
+        "heading": "Calibration of each challenge",
+        "caption": "Calibration run that grades each challenge",
+        "loadError": "The assignments could not be loaded.",
+        "emptyTitle": "No assignments",
+        "emptyBody": "When you activate a calibration, the challenges are assigned to it.",
+        "lockedAt": "Fixed since {{ date }}",
+        "notLocked": "Not fixed yet",
+        "stats": {
+          "challenges": "Assigned challenges",
+          "locked": "With a fixed calibration"
+        },
+        "columns": {
+          "challenge": "Challenge",
+          "run": "Run",
+          "locked": "State"
+        }
+      },
+      "pending": {
+        "heading": "Pending evaluations",
+        "intro": "Submitted attempts that wait for an active calibration so the AI grades them.",
+        "caption": "Attempts waiting for a calibration",
+        "loadError": "The pending evaluations could not be loaded.",
+        "emptyTitle": "No pending evaluations",
+        "emptyBody": "No attempt is waiting for a calibration.",
+        "stats": {
+          "waiting": "Attempts waiting"
+        },
+        "columns": {
+          "attempt": "Attempt",
+          "state": "State",
+          "reason": "Reason",
+          "queued": "Waiting since",
+          "wait": "Wait"
+        },
+        "wait": {
+          "lessThanMinute": "less than a minute",
+          "minutes": "{{ n }} min",
+          "hours": "{{ n }} h",
+          "days": "{{ n }} days"
+        }
+      },
+      "import": {
+        "open": "Import cases",
+        "title": "Import cases into the Golden Set",
+        "subtitle": "Up to {{ room }} more cases fit in this draft.",
+        "format": "Format",
+        "pickFile": "Choose file",
+        "template": "Use CSV template",
+        "csvHelp": "Columns: author, statement, transcript and the five dimensions (AUTONOMY, CLARITY, PROGRESSION, COMPLIANCE, EFFICIENCY) with whole scores from 0 to 100. The transcript holds one message per line, starting with STUDENT: or TUTOR:.",
+        "jsonHelp": "A list of cases with author, challengeContext.statement, transcript (role STUDENT or TUTOR and content) and reference_scores with the five dimensions.",
+        "text": "Content to import",
+        "check": "Check rows",
+        "noRows": "No rows to import were found.",
+        "withIssues": "{{ count }} row(s) have problems: fix them and check again.",
+        "tooMany": "There are {{ count }} cases and {{ room }} fit in this draft.",
+        "allOk": "The {{ count }} rows are ready to import.",
+        "caption": "Rows to import",
+        "rowOk": "Ready",
+        "issues": {
+          "transcript": "The conversation needs STUDENT or TUTOR messages with text",
+          "context-or-author": "The statement or the author is missing",
+          "referenceScores": "Each dimension needs a whole score from 0 to 100",
+          "invalid-row": "The row could not be read"
+        },
+        "columns": {
+          "number": "Row",
+          "author": "Author",
+          "statement": "Statement",
+          "messages": "Messages",
+          "result": "Result"
+        },
+        "readError": "The file could not be read.",
+        "rejected": "The service rejected the batch when validating it. No case was added.",
+        "failed": "The batch could not be imported. No case was added: you can try again.",
+        "import": "Import",
+        "importing": "Importing…",
+        "cancel": "Cancel",
+        "done": "{{ count }} case(s) were imported into the Golden Set."
       }
     },
     "groupEdit": {

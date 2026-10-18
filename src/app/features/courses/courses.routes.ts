@@ -202,6 +202,18 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'settings/calibration/assignments',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-assignments-page/calibration-assignments-page.component').then(
+            m => m.CalibrationAssignmentsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationAssignments.title',
+          description: 'courses.routes.calibrationAssignments.description',
+        },
+      },
+      {
         path: 'settings/calibration/runs/:runId',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>

@@ -7042,6 +7042,10 @@
       "calibrationRun": {
         "title": "Detalle de la corrida",
         "description": "Estado, resultados por caso y corrección de puntajes de una corrida"
+      },
+      "calibrationAssignments": {
+        "title": "Asignaciones de calibración",
+        "description": "Qué calibración corrige cada desafío y qué intentos esperan una"
       }
     },
     "archiveErrors": {
@@ -9241,6 +9245,89 @@
         "reasonHint": "Queda guardado con la versión nueva. Mínimo {{ min }} caracteres.",
         "cancel": "Cancelar",
         "add": "Agregar corrección"
+      },
+      "assignments": {
+        "link": "Asignaciones y pendientes",
+        "title": "Asignaciones y evaluaciones pendientes",
+        "intro": "Qué corrida de calibración corrige cada desafío del curso y qué intentos esperan una calibración para corregirse. Cambian cuando se activa una calibración.",
+        "heading": "Calibración de cada desafío",
+        "caption": "Corrida de calibración que corrige cada desafío",
+        "loadError": "No se pudieron cargar las asignaciones.",
+        "emptyTitle": "Sin asignaciones",
+        "emptyBody": "Cuando actives una calibración, los desafíos quedan asignados a ella.",
+        "lockedAt": "Fija desde {{ date }}",
+        "notLocked": "Todavía no fija",
+        "stats": {
+          "challenges": "Desafíos asignados",
+          "locked": "Con calibración fija"
+        },
+        "columns": {
+          "challenge": "Desafío",
+          "run": "Corrida",
+          "locked": "Estado"
+        }
+      },
+      "pending": {
+        "heading": "Evaluaciones pendientes",
+        "intro": "Intentos entregados que esperan una calibración activa para que la IA los corrija.",
+        "caption": "Intentos que esperan una calibración",
+        "loadError": "No se pudieron cargar las evaluaciones pendientes.",
+        "emptyTitle": "No hay evaluaciones pendientes",
+        "emptyBody": "Ningún intento está esperando una calibración.",
+        "stats": {
+          "waiting": "Intentos en espera"
+        },
+        "columns": {
+          "attempt": "Intento",
+          "state": "Estado",
+          "reason": "Motivo",
+          "queued": "En espera desde",
+          "wait": "Espera"
+        },
+        "wait": {
+          "lessThanMinute": "menos de un minuto",
+          "minutes": "{{ n }} min",
+          "hours": "{{ n }} h",
+          "days": "{{ n }} días"
+        }
+      },
+      "import": {
+        "open": "Importar casos",
+        "title": "Importar casos al Golden Set",
+        "subtitle": "Entran hasta {{ room }} casos más en este borrador.",
+        "format": "Formato",
+        "pickFile": "Elegir archivo",
+        "template": "Usar plantilla CSV",
+        "csvHelp": "Columnas: author, statement, transcript y las cinco dimensiones (AUTONOMY, CLARITY, PROGRESSION, COMPLIANCE, EFFICIENCY) con puntajes enteros de 0 a 100. En transcript va un mensaje por línea, empezando con STUDENT: o TUTOR:.",
+        "jsonHelp": "Una lista de casos con author, challengeContext.statement, transcript (role STUDENT o TUTOR y content) y reference_scores con las cinco dimensiones.",
+        "text": "Contenido a importar",
+        "check": "Revisar filas",
+        "noRows": "No se encontraron filas para importar.",
+        "withIssues": "{{ count }} fila(s) tienen problemas: corregilas y volvé a revisar.",
+        "tooMany": "Son {{ count }} casos y entran {{ room }} en este borrador.",
+        "allOk": "Las {{ count }} filas están listas para importar.",
+        "caption": "Filas a importar",
+        "rowOk": "Lista",
+        "issues": {
+          "transcript": "La conversación necesita mensajes de STUDENT o TUTOR con texto",
+          "context-or-author": "Faltan el enunciado o el autor",
+          "referenceScores": "Cada dimensión necesita un puntaje entero de 0 a 100",
+          "invalid-row": "No se pudo leer la fila"
+        },
+        "columns": {
+          "number": "Fila",
+          "author": "Autor",
+          "statement": "Enunciado",
+          "messages": "Mensajes",
+          "result": "Resultado"
+        },
+        "readError": "No se pudo leer el archivo.",
+        "rejected": "El servicio rechazó el lote al validarlo. No se agregó ningún caso.",
+        "failed": "No se pudo importar el lote. No se agregó ningún caso: podés intentarlo de nuevo.",
+        "import": "Importar",
+        "importing": "Importando…",
+        "cancel": "Cancelar",
+        "done": "Se importaron {{ count }} caso(s) al Golden Set."
       }
     },
     "groupEdit": {

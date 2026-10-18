@@ -281,6 +281,33 @@ export function planCaseUpdates(
   });
 }
 
+/** `GET /challenge-calibration-assignments` items: the run that grades each challenge. */
+export interface ChallengeAssignment {
+  challenge_id: string;
+  calibration_run_id: string;
+  locked_at?: string | null;
+}
+
+/** `GET /pending-evaluations` items: an attempt waiting for a calibration to be graded. */
+export interface PendingEvaluation {
+  id: string;
+  attempt_id: string;
+  assignment_id?: string | null;
+  calibration_run_id?: string | null;
+  state: string;
+  reason?: string | null;
+  queued_at: string;
+}
+
+/** `POST /golden-set-imports` and `/validate`: READY can be committed, FAILED cannot. */
+export interface ImportBatch {
+  id: string;
+  golden_set_version_id?: string | null;
+  format?: string | null;
+  state: string;
+  rows: number;
+}
+
 export type StabilityState = 'RUNNING' | 'STABLE_PASSED' | 'FAILED';
 
 /** `GET /calibrations/stability-groups` items: one start creates a group of 3 runs. */
