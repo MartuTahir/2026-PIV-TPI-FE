@@ -1,0 +1,284 @@
+import { describe, expect, it } from 'vitest';
+
+import { MarkdownRenderOptions, MarkdownSegment, renderMarkdown } from './markdown-renderer';
+
+/** Parses HTML into an inert document: nothing in it runs or loads while the test reads it. */
+function parse(html: string): Document {
+  return new DOMParser().parseFromString(html, 'text/html');
+}
+
+/** Renders a source that must give one HTML segment, and returns it parsed. */
+function renderHtml(source: string, options?: MarkdownRenderOptions): Document {
+  const segments = renderMarkdown(source, options);
+  expect(segments.map(segment => segment.kind)).toEqual(['html']);
+  return parse(htmlOf(segments[0]));
+}
+
+function htmlOf(segment: MarkdownSegment | undefined): string {
+  return segment?.kind === 'html' ? segment.html : '';
+}
+
+/** Elements and attributes that would run code or embed another page. */
+function activeContent(doc: Document): string[] {
+  const found: string[] = [];
+  for (const element of Array.from(doc.body.querySelectorAll('*'))) {
+    const tag = element.tagName.toLowerCase();
+    if (['script', 'iframe', 'object', 'embed', 'style', 'form', 'input'].includes(tag)) {
+      found.push(`<${tag}>`);
+    }
+    for (const attribute of Array.from(element.attributes)) {
+      const value = attribute.value.replace(/\s/g, '').toLowerCase();
+      if (attribute.name.startsWith('on')) found.push(`${tag}[${attribute.name}]`);
+      if (value.startsWith('javascript:') || value.startsWith('data:text')) {
+        found.push(`${tag}[${attribute.name}=${attribute.value}]`);
+      }
+    }
+  }
+  return found;
+}
+
+describe('renderMarkdown', () => {
+  it.each([null, undefined, '', '  \n\t '])('renders nothing for %j', source => {
+    expect(renderMarkdown(source)).toEqual([]);
+  });
+
+  it('renders headings, lists, emphasis, links and inline code', () => {
+    const doc = renderHtml(
+      [
+        '# Título',
+        '',
+        'Texto con **negrita**, *cursiva*, ~~tachado~~ y `int x = 1;`.',
+        '',
+        '- uno',
+        '- dos',
+        '',
+        '1. primero',
+        '',
+        '> una cita',
+        '',
+        'Ver [la guía](https://example.com/guia "Guía").',
+      ].join('\n'),
+    );
+
+    expect(doc.querySelector('h2')?.textContent).toBe('Título');
+    expect(doc.querySelector('strong')?.textContent).toBe('negrita');
+    expect(doc.querySelector('em')?.textContent).toBe('cursiva');
+    expect(doc.querySelector('del')?.textContent).toBe('tachado');
+    expect(doc.querySelector('p code')?.textContent).toBe('int x = 1;');
+    expect(Array.from(doc.querySelectorAll('ul > li')).map(li => li.textContent)).toEqual([
+      'uno',
+      'dos',
+    ]);
+    expect(doc.querySelector('ol > li')?.textContent).toBe('primero');
+    expect(doc.querySelector('blockquote')?.textContent?.trim()).toBe('una cita');
+    const link = doc.querySelector('a');
+    expect(link?.getAttribute('href')).toBe('https://example.com/guia');
+    expect(link?.getAttribute('title')).toBe('Guía');
+    expect(link?.textContent).toBe('la guía');
+  });
+
+  it('keeps a typed line break', () => {
+    const doc = renderHtml('primera línea\nsegunda línea');
+
+    expect(doc.querySelectorAll('p br')).toHaveLength(1);
+  });
+
+  it('shows a task list box as text, not as a native checkbox', () => {
+    const doc = renderHtml('- [x] hecho\n- [ ] pendiente');
+
+    expect(doc.querySelector('input')).toBeNull();
+    expect(Array.from(doc.querySelectorAll('li')).map(li => li.textContent)).toEqual([
+      '[x] hecho',
+      '[ ] pendiente',
+    ]);
+  });
+
+  describe('headings', () => {
+    it('never renders an h1: a Markdown # starts at h2 by default', () => {
+      const doc = renderHtml('# Uno\n\n## Dos\n\nTítulo\n===');
+
+      expect(doc.querySelector('h1')).toBeNull();
+      expect(Array.from(doc.querySelectorAll('h2, h3')).map(h => h.tagName)).toEqual([
+        'H2',
+        'H3',
+        'H2',
+      ]);
+    });
+
+    it('starts at the level the page asks for and stops at h6', () => {
+      const doc = renderHtml('# Uno\n\n## Dos\n\n##### Cinco', { topHeadingLevel: 4 });
+
+      expect(Array.from(doc.querySelectorAll('h4, h5, h6')).map(h => h.tagName)).toEqual([
+        'H4',
+        'H5',
+        'H6',
+      ]);
+    });
+  });
+
+  describe('code blocks', () => {
+    it('turns a fenced block into a code segment between the HTML around it', () => {
+      const segments = renderMarkdown('Antes\n\n```java\nint x = 1;\n```\n\nDespués');
+
+      expect(segments.map(segment => segment.kind)).toEqual(['html', 'code', 'html']);
+      expect(segments[1]).toEqual({ kind: 'code', code: 'int x = 1;', language: 'java' });
+      expect(parse(htmlOf(segments[0])).body.textContent).toBe('Antes');
+      expect(parse(htmlOf(segments[2])).body.textContent).toBe('Después');
+    });
+
+    it('keeps the indentation of a Java block exactly', () => {
+      const java = [
+        'public class Main {',
+        '    public static void main(String[] args) {',
+        '        for (int i = 0; i < 3; i++) {',
+        '            System.out.println("i = " + i);',
+        '        }',
+        '    }',
+        '}',
+      ].join('\n');
+
+      expect(renderMarkdown('```java\n' + java + '\n```')).toEqual([
+        { kind: 'code', code: java, language: 'java' },
+      ]);
+    });
+
+    it('turns each leading tab into four spaces, as marked does', () => {
+      const [segment] = renderMarkdown(
+        '```java\nclass A {\n\tvoid m() {\n\t\treturn;\n\t}\n}\n```',
+      );
+
+      expect(segment).toEqual({
+        kind: 'code',
+        code: 'class A {\n    void m() {\n        return;\n    }\n}',
+        language: 'java',
+      });
+    });
+
+    it('takes the first word of the info string as the language, or none', () => {
+      expect(renderMarkdown('```python title="a.py"\nx = 1\n```')).toEqual([
+        { kind: 'code', code: 'x = 1', language: 'python' },
+      ]);
+      expect(renderMarkdown('```\nx = 1\n```')).toEqual([
+        { kind: 'code', code: 'x = 1', language: '' },
+      ]);
+    });
+
+    it('treats an indented block as a code block without language', () => {
+      expect(renderMarkdown('Texto\n\n    int x = 1;\n      y();')).toEqual([
+        { kind: 'html', html: '<p>Texto</p>' },
+        { kind: 'code', code: 'int x = 1;\n  y();', language: '' },
+      ]);
+    });
+
+    it('leaves a block inside a list in the HTML, indentation included', () => {
+      const doc = renderHtml('- paso:\n\n  ```java\n  if (ok) {\n      run();\n  }\n  ```');
+
+      expect(doc.querySelector('li pre code')?.textContent).toBe('if (ok) {\n    run();\n}\n');
+    });
+
+    it('shows HTML inside a code block as code', () => {
+      expect(renderMarkdown('```html\n<script>alert(1)</script>\n```')).toEqual([
+        { kind: 'code', code: '<script>alert(1)</script>', language: 'html' },
+      ]);
+    });
+  });
+
+  describe('untrusted content', () => {
+    it('shows <script>alert(1)</script> as text', () => {
+      const doc = renderHtml('<script>alert(1)</script>');
+
+      expect(doc.querySelector('script')).toBeNull();
+      expect(doc.body.textContent).toBe('<script>alert(1)</script>');
+    });
+
+    it.each([
+      ['an image with onerror', '<img src=x onerror=alert(1)>'],
+      ['a link to javascript:', '<a href="javascript:alert(1)">y</a>'],
+      ['an iframe', '<iframe src="https://example.com"></iframe>'],
+      ['an allowed tag with onclick', '<p onclick="alert(1)">hola</p>'],
+      ['a link with onmouseover', '<a href="https://example.com" onmouseover="alert(1)">x</a>'],
+      ['a style block', '<style>body { display: none; }</style>'],
+    ])('shows raw HTML as text: %s', (_name, source) => {
+      const doc = renderHtml(source);
+
+      expect(activeContent(doc)).toEqual([]);
+      expect(doc.body.textContent).toBe(source);
+    });
+
+    it('does not let an unclosed tag after an inline <kbd> through', () => {
+      const doc = renderHtml('texto <kbd><img src=x onerror=alert(1)// fin');
+
+      expect(activeContent(doc)).toEqual([]);
+      expect(doc.querySelector('img')).toBeNull();
+      expect(doc.body.textContent).toBe('texto <kbd><img src=x onerror=alert(1)// fin');
+    });
+
+    it.each([
+      '[x](javascript:alert(1))',
+      '[x](JaVaScRiPt:alert(1))',
+      '[x](javascript&colon;alert(1))',
+      '[x](data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==)',
+      '[x][ref]\n\n[ref]: javascript:alert(1)',
+    ])('keeps the text of %j but drops its URL', source => {
+      const doc = renderHtml(source);
+
+      expect(activeContent(doc)).toEqual([]);
+      expect(doc.querySelector('a')?.hasAttribute('href')).toBe(false);
+      expect(doc.body.textContent).toBe('x');
+    });
+
+    it('drops the URL of an image that points to javascript:', () => {
+      const doc = renderHtml('![logo](javascript:alert(1))');
+
+      expect(activeContent(doc)).toEqual([]);
+      expect(doc.querySelector('img')).toBeNull();
+      expect(doc.querySelector('a')?.hasAttribute('href')).toBe(false);
+      expect(doc.body.textContent).toBe('logo');
+    });
+
+    it('keeps safe links', () => {
+      const doc = renderHtml(
+        '<https://example.com> [mail](mailto:a@example.com) [rel](/comunidad)',
+      );
+
+      expect(Array.from(doc.querySelectorAll('a')).map(a => a.getAttribute('href'))).toEqual([
+        'https://example.com',
+        'mailto:a@example.com',
+        '/comunidad',
+      ]);
+    });
+  });
+
+  describe('images', () => {
+    it('turns an image into a link to it, so it never loads by itself', () => {
+      const doc = renderHtml('![diagrama](https://example.com/a.png "Clases")');
+
+      expect(doc.querySelector('img')).toBeNull();
+      const link = doc.querySelector('a');
+      expect(link?.getAttribute('href')).toBe('https://example.com/a.png');
+      expect(link?.getAttribute('title')).toBe('Clases');
+      expect(link?.textContent).toBe('diagrama');
+    });
+
+    it('labels the link with the URL when the image has no description', () => {
+      const doc = renderHtml('![](https://example.com/a.png)');
+
+      expect(doc.querySelector('a')?.textContent).toBe('https://example.com/a.png');
+    });
+
+    it('shows HTML in the description as text', () => {
+      const doc = renderHtml('![<b>x</b>](https://example.com/a.png)');
+
+      expect(doc.querySelector('b')).toBeNull();
+      expect(doc.querySelector('a')?.textContent).toBe('<b>x</b>');
+    });
+  });
+
+  it('shows a GFM table as the text the author typed, not as a native table', () => {
+    const doc = renderHtml('| A | B |\n|---|---|\n| 1 | 2 |');
+
+    expect(doc.querySelector('table')).toBeNull();
+    expect(doc.body.textContent).toContain('| A | B |');
+    expect(doc.body.textContent).toContain('| 1 | 2 |');
+  });
+});
