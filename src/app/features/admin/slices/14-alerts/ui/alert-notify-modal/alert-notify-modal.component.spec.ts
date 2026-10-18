@@ -34,10 +34,7 @@ describe('AlertNotifyModalComponent', () => {
   ];
 
   beforeEach(async () => {
-    httpSpy = { get: vi.fn(), post: vi.fn() } as unknown as Pick<
-      HttpGenericService,
-      'get' | 'post'
-    >;
+    httpSpy = { get: vi.fn(), post: vi.fn() };
     vi.mocked(httpSpy.get).mockReturnValue(
       of({
         courseId: 'CURS-2W2',
