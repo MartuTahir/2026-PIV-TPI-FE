@@ -474,6 +474,14 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Marcada como vista.');
   });
 
+  it('keeps the upcoming notice dismissed on a fresh load when /me already reports it', () => {
+    createFixture({ ...me, termsLastSeenVersion: 'v2' });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Marcada como vista.');
+    expect(findButton('Ignorar por ahora')).toBeFalsy();
+  });
+
   it('shows "already accepted" with a Leer button and a withdraw button once accepted', () => {
     createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
     openSecurityTab();

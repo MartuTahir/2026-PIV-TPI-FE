@@ -214,7 +214,14 @@ export class ProfilePageComponent {
   });
   protected readonly upcomingAccepting = signal(false);
   protected readonly upcomingDismissing = signal(false);
-  protected readonly upcomingDismissed = signal(false);
+  /**
+   * True once the caller marked the upcoming version's notice as seen. Read from `/me` rather
+   * than kept as local state, so it survives a reload or coming back to the profile.
+   */
+  protected readonly upcomingDismissed = computed(() => {
+    const upcoming = this.upcomingTerms();
+    return !!upcoming && this.me()?.termsLastSeenVersion === upcoming.versionCode;
+  });
   protected readonly upcomingWithdrawing = signal(false);
   protected readonly upcomingActionError = signal<string | null>(null);
 
@@ -632,7 +639,8 @@ export class ProfilePageComponent {
     this.termsService.dismissTermsNotice(upcoming.versionCode).subscribe({
       next: () => {
         this.upcomingDismissing.set(false);
-        this.upcomingDismissed.set(true);
+        // Same value the backend just stored, without waiting for another GET /me.
+        this.me.update(me => (me ? { ...me, termsLastSeenVersion: upcoming.versionCode } : me));
         this.readingUpcoming.set(false);
       },
       error: () => {

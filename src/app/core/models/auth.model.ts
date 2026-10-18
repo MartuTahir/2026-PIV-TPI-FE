@@ -232,6 +232,8 @@ export interface MeResponse {
   newerTermsAvailable?: boolean;
   /** versionCode accepted early while still SCHEDULED, pending its own activation; null/absent otherwise. */
   preAcceptedTermsVersion?: string | null;
+  /** Newest versionCode whose non-blocking notice this account dismissed ("Entendido"); null/absent if none. */
+  termsLastSeenVersion?: string | null;
 }
 
 /**
