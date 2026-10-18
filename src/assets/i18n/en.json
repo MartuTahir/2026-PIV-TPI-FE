@@ -4457,7 +4457,7 @@
       "save": "Save draft",
       "scheduleTitle": "Schedule version",
       "effectiveFrom": "Becomes active",
-      "effectiveFromHint": "Can't be today or a past date. At least tomorrow (or later if the cooldown since the last version hasn't elapsed yet); at most, 30 days from today.",
+      "effectiveFromHint": "Pick a date between tomorrow and the next 30 days. If the current version took effect less than {{ days }} day(s) ago, you'll need to wait out that period before scheduling a new one.",
       "requiresApproval": "Requires explicit approval",
       "requiresApprovalHint": "If on, every user has to accept before the active date or gets blocked. If off, this version is auto-approved for everyone and they just get a notification.",
       "confirmSchedule": "Schedule",

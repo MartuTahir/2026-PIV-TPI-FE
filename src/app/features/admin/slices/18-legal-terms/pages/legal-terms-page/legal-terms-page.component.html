@@ -201,7 +201,7 @@
       <generic-input
         type="date"
         [label]="'admin.legalTerms.effectiveFrom' | t"
-        [hint]="'admin.legalTerms.effectiveFromHint' | t"
+        [hint]="'admin.legalTerms.effectiveFromHint' | t: { days: cooldownDays() }"
         [min]="effectiveFromMinInput()"
         [max]="effectiveFromMaxInput()"
         [value]="effectiveFromInput()"

@@ -4457,7 +4457,7 @@
       "save": "Guardar borrador",
       "scheduleTitle": "Programar versión",
       "effectiveFrom": "Entra en vigencia",
-      "effectiveFromHint": "No puede ser hoy ni una fecha pasada. Mínimo mañana (o más, si todavía no pasó el cooldown desde la última versión); máximo, 30 días desde hoy.",
+      "effectiveFromHint": "Elegí una fecha entre mañana y los próximos 30 días. Si la versión de TyC actual entró en vigencia hace menos de {{ days }} día(s), vas a tener que esperar a que se cumpla ese plazo antes de poder programar una nueva.",
       "requiresApproval": "Requiere aprobación explícita",
       "requiresApprovalHint": "Si está activado, cada usuario tiene que aceptar antes de la fecha de vigencia o queda bloqueado. Si no, esta versión se aprueba automáticamente para todos y solo reciben una notificación.",
       "confirmSchedule": "Programar",

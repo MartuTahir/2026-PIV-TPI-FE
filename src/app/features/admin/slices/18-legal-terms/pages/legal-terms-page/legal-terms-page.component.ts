@@ -260,6 +260,11 @@ export class LegalTermsPageComponent {
     return dateInputDaysFromNow(30);
   }
 
+  /** The configured cooldown (DEC-T05), to spell it out in the date field's hint. */
+  protected readonly cooldownDays = computed(
+    () => this.settingsResource.value()?.minDaysBetweenVersions ?? 0,
+  );
+
   /** Highest semantic version among every version ever created (`v0.0.0` when none parse). */
   private readonly maxSemVer = computed<SemVer>(() =>
     this.versions().reduce<SemVer>(
