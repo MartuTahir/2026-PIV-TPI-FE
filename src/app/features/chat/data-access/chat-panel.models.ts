@@ -6,10 +6,13 @@ export type ChatPanelTab = 'individual' | 'group';
 /** What the floating chat panel shows: a list or an open conversation. */
 export type ChatPanelView = 'list' | 'conversation';
 
-/** Conversation the floating chat panel is showing. */
+/**
+ * Conversation the floating chat panel is showing. A course room may carry the message a
+ * mention notification points at, so the room opens on it (HU3/16).
+ */
 export type ChatPanelTarget =
   | { readonly kind: 'direct'; readonly conversationId: string }
-  | { readonly kind: 'course'; readonly courseId: string };
+  | { readonly kind: 'course'; readonly courseId: string; readonly messageId?: string };
 
 /**
  * One person the panel can open a direct conversation with.

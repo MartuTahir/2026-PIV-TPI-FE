@@ -13,6 +13,7 @@ import { isNotApplicableAmount } from '../../data-access/ai-consumption-users-fo
 import {
   CONSUMPTION_UUID_VISIBLE,
   abbreviateUuid,
+  courseLabelOf,
   moneyOf,
 } from '../../data-access/ai-consumption-format';
 import { ConsumptionRole, UserConsumption } from '../../data-access/ai-consumption.models';
@@ -93,16 +94,20 @@ export class UsersTableComponent {
   /** Role of the tab that asked for them; eases the "not applicable" wording. */
   readonly role = input<ConsumptionRole>('PROFESSOR');
 
+  /** Resolved course names by id, when the caller has them. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
+
   /** Rows the generic table renders, with the phrases already translated. */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
     const isProfessor = this.role() === 'PROFESSOR';
+    const courseNames = this.courseNames();
     return this.users().map(user => ({
       user: this.userLabel(user.userId),
       fullId: user.userId,
       id: abbreviateUuid(user.userId, CONSUMPTION_UUID_VISIBLE),
-      course: abbreviateUuid(user.courseCohortId, CONSUMPTION_UUID_VISIBLE),
+      course: courseLabelOf(user.courseCohortId, courseNames),
       allocated: this.moneyCell(user.allocatedUsd, isProfessor, locale),
       allocatedNoApplicable: isProfessor && isNotApplicableAmount(user.allocatedUsd),
       consumed: this.moneyCell(user.consumedUsd, false, locale),

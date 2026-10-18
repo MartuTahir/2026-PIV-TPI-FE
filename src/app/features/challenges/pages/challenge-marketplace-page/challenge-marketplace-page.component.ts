@@ -43,6 +43,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+
 import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
@@ -64,6 +66,7 @@ import {
   distinctAuthorIds,
   resolveMarketplaceAuthor,
 } from '../../utils/marketplace-author.util';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
@@ -125,6 +128,7 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     GenericTableCell,
     GenericTitle,
     GenericViewToggle,
+    HelpHintComponent,
     RouterLink,
   ],
   // Scoped to the page: the names cache lives while the catalog is open.
@@ -134,6 +138,8 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeMarketplacePageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);

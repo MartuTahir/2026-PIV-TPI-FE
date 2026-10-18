@@ -5,9 +5,12 @@
     (itemClick)="onBreadcrumbClick($event)"
   />
   <header>
-    <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
-      {{ 'challengeMarketplace.title' | t }}
-    </generic-title>
+    <div class="title-row">
+      <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
+        {{ 'challengeMarketplace.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.marketplace" />
+    </div>
     <p class="intro">{{ 'challengeMarketplace.description' | t }}</p>
   </header>
 
@@ -152,12 +155,14 @@
             [attr.aria-label]="'challengeMarketplace.listLabel' | t"
           >
             <generic-table
+              [caption]="'challengeMarketplace.title' | t"
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
             >
               <ng-template genericTableCell="challenge" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 <div class="challenge-title">{{ item.title }}</div>
                 <div class="challenge-meta">
@@ -170,13 +175,16 @@
                 </span>
               </ng-template>
               <ng-template genericTableCell="sharedAt" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 <time [attr.datetime]="item.sharedAt">{{ sharedAtText(item.sharedAt) }}</time>
               </ng-template>
               <ng-template genericTableCell="version" let-value>
                 {{ itemFor(value).sourceVersion }}
               </ng-template>
+              <!-- ui-review: custom actions cell displays dynamic inline copy spinner and status per challenge -->
               <ng-template genericTableCell="actions" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 @let copying =
                   phaseFor(item.id) === 'requesting' || phaseFor(item.id) === 'pending';

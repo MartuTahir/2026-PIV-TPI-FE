@@ -172,7 +172,19 @@
     }
   }
 
-  <app-teacher-panel-student-detail [row]="selectedRow()" (closed)="closeDetail()" />
+  <app-teacher-panel-student-detail
+    [row]="selectedRow()"
+    (closed)="closeDetail()"
+    (remind)="openRemindModal($event)"
+  />
+
+  <app-manual-notice-modal
+    [open]="remindModalOpen()"
+    [studentName]="remindStudent()?.name ?? ''"
+    [sending]="remindSending()"
+    (closed)="closeRemindModal()"
+    (confirmed)="confirmRemindNotice($event)"
+  />
 
   <p class="visually-hidden" aria-live="polite">{{ status() }}</p>
 </section>

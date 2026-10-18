@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -11,6 +12,7 @@ import {
 import { GenericButton, GenericInput, GenericDrawer } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CohortGroup } from '../../data-access/cohort-groups.models';
 
 /** Presentational modal that validates and emits a new cohort group name. */
 @Component({
@@ -21,8 +23,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
     <form (submit)="onSubmit($event)">
       <generic-drawer
         [open]="true"
-        [title]="'courses.groups.create' | t"
-        [subtitle]="'courses.groupCreate.subtitle' | t"
+        [title]="(group() ? 'courses.groupEdit.title' : 'courses.groups.create') | t"
+        [subtitle]="(group() ? 'courses.groupEdit.subtitle' : 'courses.groupCreate.subtitle') | t"
         size="sm"
         [dismissable]="!submitting()"
         (closed)="cancelled.emit()"
@@ -50,7 +52,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="primary" size="sm" [disabled]="isCreateDisabled()">
-            {{ (submitting() ? 'courses.groupCreate.creating' : 'courses.groups.create') | t }}
+            @if (submitting()) {
+              {{ (group() ? 'courses.groupEdit.saving' : 'courses.groupCreate.creating') | t }}
+            } @else {
+              {{ (group() ? 'courses.groupEdit.save' : 'courses.groups.create') | t }}
+            }
           </generic-button>
         </div>
       </generic-drawer>
@@ -79,14 +85,28 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGroupCreateModalComponent {
+  readonly group = input<CohortGroup | null>(null);
   readonly submitting = input(false);
   readonly requestError = input('');
+  readonly saved = output<string>();
   readonly created = output<string>();
   readonly cancelled = output<void>();
 
   private readonly i18n = inject(I18nPort);
 
   readonly name = signal('');
+
+  constructor() {
+    effect(() => {
+      const g = this.group();
+      if (g) {
+        this.name.set(g.name);
+      } else {
+        this.name.set('');
+      }
+    });
+  }
+
   readonly validationError = computed(() => {
     this.i18n.lang();
     const value = this.name().trim();
@@ -107,5 +127,6 @@ export class CohortGroupCreateModalComponent {
     const name = this.name().trim();
     if (!name || this.isCreateDisabled()) return;
     this.created.emit(name);
+    this.saved.emit(name);
   }
 }

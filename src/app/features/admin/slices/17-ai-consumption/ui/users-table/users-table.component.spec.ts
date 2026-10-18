@@ -119,4 +119,19 @@ describe('UsersTableComponent', () => {
     // THEN
     expect(component.rows()[0]['course']).toBe('34f19b88\u2026');
   });
+
+  it('shows the resolved course name when courseNames has it', async () => {
+    // GIVEN
+    await render('STUDENT');
+
+    // WHEN
+    fixture.componentRef.setInput(
+      'courseNames',
+      new Map([[MOCK_STUDENT.courseCohortId, 'Programación IV']]),
+    );
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.rows()[0]['course']).toBe('Programación IV');
+  });
 });

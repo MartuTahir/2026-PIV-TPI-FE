@@ -79,6 +79,7 @@ import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/seco
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
+import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -137,6 +138,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
     BannerCropDialogComponent,
+    ChangePasswordFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -193,6 +195,7 @@ export class ProfilePageComponent {
   protected readonly bannerDraft = signal<File | null>(null);
 
   protected readonly termsOpen = signal(false);
+  protected readonly passwordOpen = signal(false);
   /** Terms text: `undefined` until loaded, `null` if the request failed. */
   protected readonly terms = signal<TermsOfService | null | undefined>(undefined);
   protected readonly logoutConfirmOpen = signal(false);
@@ -249,7 +252,10 @@ export class ProfilePageComponent {
   });
 
   constructor() {
-    const requestedTab = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const requestedTab = query.get('tab');
+    // Coming back from /profile/sessions: land on the card the user left from, not the top.
+    let returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
     if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
@@ -271,6 +277,18 @@ export class ProfilePageComponent {
       .subscribe(me => {
         this.me.set(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
+        if (me && returnToSessions) {
+          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
+          returnToSessions = false;
+          afterNextRender(
+            () =>
+              document
+                .getElementById('profile-sessions-title')
+                ?.closest('generic-card')
+                ?.scrollIntoView({ block: 'center' }),
+            { injector: this.injector },
+          );
+        }
       });
 
     if (this.permissions.can('manageWhitelist')) {

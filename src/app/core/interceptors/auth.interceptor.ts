@@ -8,12 +8,19 @@ import {
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
-import { ApiError, ProblemDetails, problemTypeSlug } from '../models/problem-details.model';
+import { I18nPort } from '../i18n';
+import {
+  ApiError,
+  ErrorTypeSlug,
+  ProblemDetails,
+  problemTypeSlug,
+  translatedAgreedMessage,
+} from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from '../auth/auth.service';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
-const INLINE_HANDLED = new Set([
+const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'validation',
   'whitelist-request-expired',
   'invalid-code',
@@ -108,6 +115,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const router = inject(Router);
   const toast = inject(ToastService);
+  // Optional: without the i18n layer the agreed messages stay in Spanish.
+  const i18n = inject(I18nPort, { optional: true });
 
   const handleHttpError = (
     error: unknown,
@@ -118,7 +127,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
     const problem = error.error;
     const slug = problemTypeSlug(problem);
-    const apiError = new ApiError(problem, slug);
+    const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
 
     switch (slug) {
       case 'session-closed':
@@ -183,7 +192,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       default:
-        if (!INLINE_HANDLED.has(slug ?? '') && !currentReq.context.get(SKIP_ERROR_TOAST)) {
+        if (!(slug && INLINE_HANDLED.has(slug)) && !currentReq.context.get(SKIP_ERROR_TOAST)) {
           toast.error(apiError.message);
         }
         return throwError(() => apiError);

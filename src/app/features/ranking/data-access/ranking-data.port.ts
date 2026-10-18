@@ -33,7 +33,7 @@ export abstract class RankingDataPort {
    * their row and anonymous cutoffs) or `StaffRankingView` for PROFESOR (all identified).
    * Fails with a {@link RankingLoadError}.
    */
-  abstract getRanking(courseCohortId: string): Observable<RankingView>;
+  abstract getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView>;
 
   /**
    * Current lives of one identified student (the own row, or any row for staff). The ranking

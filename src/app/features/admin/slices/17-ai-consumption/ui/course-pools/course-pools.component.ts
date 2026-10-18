@@ -4,11 +4,7 @@ import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import {
-  CONSUMPTION_UUID_VISIBLE,
-  abbreviateUuid,
-  moneyOf,
-} from '../../data-access/ai-consumption-format';
+import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { CoursePool } from '../../data-access/ai-consumption.models';
 
 /**
@@ -157,7 +153,7 @@ export class CoursePoolsComponent {
 
   /** Label of a course: its resolved name, or an abbreviated id. */
   protected courseLabel(courseId: string): string {
-    return this.courseNames().get(courseId) ?? abbreviateUuid(courseId, CONSUMPTION_UUID_VISIBLE);
+    return courseLabelOf(courseId, this.courseNames());
   }
 
   /** Asks the page to fix the total of the course of this card. */

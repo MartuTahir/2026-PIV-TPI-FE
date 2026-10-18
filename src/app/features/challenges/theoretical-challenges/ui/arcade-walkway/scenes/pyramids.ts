@@ -1,8 +1,8 @@
 import { ART, SceneArt } from '../scene-types';
 
-/** The scene of the PYRAMIDS world (see its CREDITS.md in `pyramids/`). */
-export const PYRAMIDS_SCENE: SceneArt = {
-  key: 'PYRAMIDS',
+/** The scene of the DESERT world (see its CREDITS.md in `pyramids/`). */
+export const DESERT_SCENE: SceneArt = {
+  key: 'DESERT',
   backdrop: '#ffe0c6',
   layers: [
     { image: `${ART}/pyramids/background/layer-1.png`, depth: 0.02 },
