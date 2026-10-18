@@ -287,8 +287,11 @@ export class CohortContextFacade {
   private applyInvitationCode(cohortId: string, updated: CourseCohortResponse): void {
     // CourseCohortResponse carries no professorRole/courseBaseName: merge the
     // new fields over the already loaded detail instead of replacing it
-    // outright, so the header does not lose those fields.
-    this.cohort.update(current => (current ? { ...current, ...updated } : current));
+    // outright, so the header does not lose those fields. Skip it if the user
+    // moved to another cohort while the request was in flight.
+    this.cohort.update(current =>
+      current?.id === cohortId ? { ...current, ...updated } : current,
+    );
     if (updated.invitationCode) {
       try {
         const facade = this.injector.get(CohortFacade, null, { optional: true });

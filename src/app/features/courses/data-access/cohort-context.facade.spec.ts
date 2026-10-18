@@ -243,6 +243,21 @@ describe('CohortContextFacade', () => {
     expect(facade.regenerateCodeError()).toBe('');
   });
 
+  it('does not merge a code returned after switching to another cohort', () => {
+    facade.setCohort(mockCohort);
+    const response = new Subject<CourseCohortResponse>();
+    coursesService.regenerateResponse = response;
+
+    facade.regenerateInvitationCode();
+    facade.setCohort({ ...mockCohort, id: 'cohort-200', invitationCode: 'INV-200' });
+    response.next({ id: 'cohort-100', invitationCode: 'NEW-CODE' } as CourseCohortResponse);
+    response.complete();
+
+    expect(facade.cohort()?.id).toBe('cohort-200');
+    expect(facade.cohort()?.invitationCode).toBe('INV-200');
+    expect(cohortFacade.updates).toEqual([{ cohortId: 'cohort-100', code: 'NEW-CODE' }]);
+  });
+
   it('does not request a new invitation code for an archived cohort', () => {
     facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
 
