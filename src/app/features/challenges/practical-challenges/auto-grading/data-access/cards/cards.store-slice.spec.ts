@@ -250,6 +250,28 @@ describe('withTestCards (without TestBed)', () => {
     expect(identity(1)).toEqual(['Prueba 2', 'prueba-2', false]);
   });
 
+  it('keeps the id following the name when a patch repeats the current id', () => {
+    store.addCard('class', 'Prueba 1');
+
+    store.updateCard('uid-1', { id: 'prueba-1' });
+    store.updateCard('uid-1', { name: 'Grafos' });
+
+    const [card] = store.cards();
+    expect([card.id, card.idEdited]).toEqual(['grafos', false]);
+  });
+
+  it('sets the points of every card in order in one update', () => {
+    store.addCard('class', 'Uno');
+    store.addCard('class', 'Dos');
+    store.addCard('class', 'Tres');
+    const before = store.cards();
+
+    store.setPoints([34, 33, 33]);
+
+    expect(store.cards().map(card => card.points)).toEqual([34, 33, 33]);
+    expect(store.cards().map(card => card.uid)).toEqual(before.map(card => card.uid));
+  });
+
   it('exposes the local errors of each card', () => {
     store.addCard('class', 'Prueba 1');
     store.addCard('class', 'Prueba 2');

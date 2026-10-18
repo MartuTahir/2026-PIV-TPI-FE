@@ -150,9 +150,7 @@ export class TestCardsSectionComponent {
    * @param points points of each card in order
    */
   onSplit(points: readonly number[]): void {
-    this.store.cards().forEach((card, index) => {
-      this.store.updateCard(card.uid, { points: points[index] });
-    });
+    this.store.setPoints(points);
   }
 
   private focusAfterRender(target: () => HTMLElement | null): void {

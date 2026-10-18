@@ -167,15 +167,28 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
         },
 
         /**
+         * Overwrites the points of every card at once, in card order (even split).
+         * @param points points of each card; a card without a value keeps its points
+         */
+        setPoints(points: readonly number[]): void {
+          patchState(store, {
+            cards: store.cards().map((card, index) => ({
+              ...card,
+              points: points[index] ?? card.points,
+            })),
+          });
+        },
+
+        /**
          * Updates the fields of a card. While the id was not edited by hand it follows the name
-         * (as a unique slug); patching `id` marks it as edited, so it stops following.
+         * (as a unique slug); patching a different `id` marks it as edited, so it stops following.
          * @param uid card to update
          * @param patch fields to change
          */
         updateCard(uid: string, patch: TestCardPatch): void {
           updateOne(uid, card => {
             const next: TestCard = { ...card, ...patch };
-            if (patch.id !== undefined) {
+            if (patch.id !== undefined && patch.id !== card.id) {
               return { ...next, idEdited: true };
             }
             if (patch.name !== undefined && !card.idEdited) {
