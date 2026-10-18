@@ -95,7 +95,8 @@ export function parseCsv(text: string): string[][] {
 /**
  * @param text a transcript cell: one message per line, each starting with `STUDENT:`,
  *   `ALUMNO:` or `TUTOR:`
- * @returns its messages, or null when a line has no known role
+ * @returns its messages (a line without a prefix continues the previous message), or null when a
+ *   line names an unknown role or the first line has none
  */
 export function parseTranscript(text: string): TranscriptMessage[] | null {
   const lines = text
@@ -105,6 +106,11 @@ export function parseTranscript(text: string): TranscriptMessage[] | null {
   const messages: TranscriptMessage[] = [];
   for (const line of lines) {
     const match = /^([A-Za-zÁÉÍÓÚáéíóú]+)\s*:\s*(.*)$/.exec(line);
+    if (!match && messages.length > 0) {
+      // No `ROLE:` prefix: the previous message goes on in this line.
+      messages[messages.length - 1].content += `\n${line}`;
+      continue;
+    }
     const role = match ? ROLE_ALIASES[match[1].toUpperCase()] : undefined;
     if (!match || !role) {
       return null;
@@ -190,7 +196,14 @@ export function checkRow(row: ImportRow): ImportIssue[] {
   ) {
     issues.push('transcript');
   }
-  if (!row.challengeContext?.statement?.trim() || !row.author?.trim()) {
+  const statement: unknown = row.challengeContext?.statement;
+  const author: unknown = row.author;
+  if (
+    typeof statement !== 'string' ||
+    statement.trim() === '' ||
+    typeof author !== 'string' ||
+    author.trim() === ''
+  ) {
     issues.push('context-or-author');
   }
   const scores = row.reference_scores ?? {};

@@ -1,5 +1,12 @@
 import { formatDate } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -57,6 +64,13 @@ export class CalibrationAssignmentsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly status = inject(CourseEvaluationStatusService);
   private readonly i18n = inject(I18nPort);
+  /** The clock the waits count from; it ticks every minute so an open page does not go stale. */
+  private readonly now = signal(Date.now());
+
+  constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), MINUTE_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
 
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly assignments = this.status.assignmentsResource(() => this.courseId());
@@ -73,7 +87,7 @@ export class CalibrationAssignmentsPageComponent {
   );
   /** The longest wait among the pending attempts, in milliseconds. */
   readonly longestWaitMs = computed(() => {
-    const now = Date.now();
+    const now = this.now();
     return this.pendingItems().reduce(
       (longest, item) => Math.max(longest, now - Date.parse(item.queued_at)),
       0,
@@ -115,7 +129,7 @@ export class CalibrationAssignmentsPageComponent {
   });
 
   readonly pendingRows = computed<GenericTableRow[]>(() => {
-    const now = Date.now();
+    const now = this.now();
     return this.pendingItems().map(item => ({
       id: item.id,
       attempt: shortId(item.attempt_id),

@@ -131,4 +131,114 @@ describe('HttpGroupProgressAdapter', () => {
     expect(progress.error()).toMatchObject({ status: 403 });
     expect(progress.hasValue()).toBe(false);
   });
+
+  describe('cohortGroupsProgress', () => {
+    let adapter: HttpGroupProgressAdapter;
+    let groupIds: WritableSignal<string[] | undefined>;
+
+    beforeEach(() => {
+      adapter = TestBed.inject(HttpGroupProgressAdapter);
+      groupIds = signal<string[] | undefined>(undefined);
+    });
+
+    it('stays idle when groupIds is undefined', async () => {
+      const cohortResource = TestBed.runInInjectionContext(() =>
+        adapter.cohortGroupsProgress(
+          () => COURSE,
+          () => groupIds(),
+        ),
+      );
+      await settle();
+
+      http.expectNone(() => true);
+      expect(cohortResource.isLoading()).toBe(false);
+      expect(cohortResource.value()).toBeUndefined();
+    });
+
+    it('returns empty array when groupIds is empty', async () => {
+      groupIds.set([]);
+      const cohortResource = TestBed.runInInjectionContext(() =>
+        adapter.cohortGroupsProgress(
+          () => COURSE,
+          () => groupIds(),
+        ),
+      );
+      TestBed.tick();
+      await settle();
+
+      http.expectNone(() => true);
+      expect(cohortResource.value()).toEqual([]);
+    });
+
+    it('requests progress for each group in parallel and unwraps the response envelope', async () => {
+      groupIds.set([GROUP, OTHER_GROUP]);
+      const cohortResource = TestBed.runInInjectionContext(() =>
+        adapter.cohortGroupsProgress(
+          () => COURSE,
+          () => groupIds(),
+        ),
+      );
+      TestBed.tick();
+
+      const req1 = http.expectOne(urlOf(GROUP));
+      const req2 = http.expectOne(urlOf(OTHER_GROUP));
+      expect(req1.request.method).toBe('GET');
+      expect(req2.request.method).toBe('GET');
+
+      req1.flush(
+        envelope(GROUP, [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }]),
+      );
+      req2.flush(
+        envelope(OTHER_GROUP, [
+          { student_id: 's-2', xp_total: 300, completed_nodes: 2, total_nodes: 4 },
+        ]),
+      );
+      await settle();
+
+      expect(cohortResource.value()).toEqual([
+        {
+          group: { id: GROUP, name: '2W1' },
+          totalStudents: 1,
+          students: [{ studentId: 's-1', xpTotal: 900, completedNodes: 5, totalNodes: 6 }],
+        },
+        {
+          group: { id: OTHER_GROUP, name: '2W1' },
+          totalStudents: 1,
+          students: [{ studentId: 's-2', xpTotal: 300, completedNodes: 2, totalNodes: 4 }],
+        },
+      ]);
+    });
+
+    it('isolates failures per commission so a failing group does not break the others', async () => {
+      groupIds.set([GROUP, OTHER_GROUP]);
+      const cohortResource = TestBed.runInInjectionContext(() =>
+        adapter.cohortGroupsProgress(
+          () => COURSE,
+          () => groupIds(),
+        ),
+      );
+      TestBed.tick();
+
+      const req1 = http.expectOne(urlOf(GROUP));
+      const req2 = http.expectOne(urlOf(OTHER_GROUP));
+
+      req1.flush(
+        envelope(GROUP, [{ student_id: 's-1', xp_total: 900, completed_nodes: 5, total_nodes: 6 }]),
+      );
+      req2.flush({ title: 'Internal Server Error' }, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(cohortResource.value()).toEqual([
+        {
+          group: { id: GROUP, name: '2W1' },
+          totalStudents: 1,
+          students: [{ studentId: 's-1', xpTotal: 900, completedNodes: 5, totalNodes: 6 }],
+        },
+        {
+          group: { id: OTHER_GROUP, name: '' },
+          error: true,
+        },
+      ]);
+    });
+  });
 });
