@@ -72,6 +72,7 @@ import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisi
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
@@ -113,6 +114,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     RouterLink,
     TPipe,
     MonacoEditorComponent,
+    ProvisioningBannersComponent,
   ],
   template: `
     <div class="ide-shell template-authoring-v2-screen">
@@ -152,14 +154,10 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             >
               {{ 'practicalAuthoringV2.cancel' | t }}
             </generic-button>
-            <generic-button
-              variant="gold"
-              size="md"
-              [disabled]="!canSave()"
-              [attr.title]="saveHint()"
-              [attr.aria-describedby]="saveHint() ? 'provisioning-banner' : null"
-              (click)="save()"
-            >
+            @if (isDirty() && saveHint(); as hint) {
+              <span id="save-hint" class="status">{{ hint }}</span>
+            }
+            <generic-button variant="gold" size="md" [disabled]="!canSave()" (click)="save()">
               {{ (saving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t }}
             </generic-button>
           </div>
@@ -201,104 +199,21 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           [id]="authoringTabs.panelId('content')"
           [attr.aria-labelledby]="authoringTabs.tabId('content')"
         >
-          <div class="provisioning-banners">
-            @if (provisioning.status() === 'PROVISIONING') {
-              <generic-callout
-                id="provisioning-banner"
-                tone="info"
-                [title]="'challengeProvisioning.creatingTitle' | t"
-              >
-                <p>{{ 'challengeProvisioning.creatingBody' | t }}</p>
-              </generic-callout>
-            } @else if (provisioning.status() === 'FAILED') {
-              <generic-callout
-                id="provisioning-banner"
-                tone="danger"
-                [title]="'challengeProvisioning.failedTitle' | t"
-              >
-                <p>
-                  {{
-                    (provisioning.retryable()
-                      ? 'challengeProvisioning.failedBody'
-                      : 'challengeProvisioning.failedBodyFinal'
-                    ) | t
-                  }}
-                </p>
-                @if (provisioning.errorCode(); as code) {
-                  <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
-                }
-                @if (provisioning.retryFailed()) {
-                  <p>{{ 'challengeProvisioning.retryFailed' | t }}</p>
-                }
-                @if (provisioning.retryable()) {
-                  <generic-button
-                    action
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="provisioning.retrying()"
-                    (click)="provisioning.retry()"
-                  >
-                    {{
-                      (provisioning.retrying()
-                        ? 'challengeProvisioning.retrying'
-                        : 'challengeProvisioning.retry'
-                      ) | t
-                    }}
-                  </generic-button>
-                }
-              </generic-callout>
-            } @else if (verifyingBaseline()) {
-              <generic-callout
-                id="provisioning-banner"
-                tone="info"
-                [title]="'challengeProvisioning.verifyingTitle' | t"
-              />
-            } @else if (verifyFailed()) {
-              <generic-callout
-                id="provisioning-banner"
-                tone="danger"
-                [title]="'challengeProvisioning.verifyFailedTitle' | t"
-              >
-                <p>{{ 'challengeProvisioning.verifyFailedBody' | t }}</p>
-                <generic-button action variant="secondary" size="sm" (click)="verifyBaseline()">
-                  {{ 'challengeProvisioning.retry' | t }}
-                </generic-button>
-              </generic-callout>
-            }
-            @if (conflictPaths().length) {
-              <generic-callout tone="warning" [title]="'challengeProvisioning.conflictTitle' | t">
-                <p>{{ 'challengeProvisioning.conflictBody' | t }}</p>
-                <ul
-                  class="conflict-files"
-                  [attr.aria-label]="'challengeProvisioning.conflictFiles' | t"
-                >
-                  @for (path of conflictPaths(); track path) {
-                    <li>{{ path }}</li>
-                  }
-                </ul>
-                <generic-button action variant="ghost" size="sm" (click)="keepConflictingChanges()">
-                  {{ 'challengeProvisioning.keepMine' | t }}
-                </generic-button>
-                <generic-button
-                  action
-                  variant="secondary"
-                  size="sm"
-                  (click)="useRepositoryVersions()"
-                >
-                  {{ 'challengeProvisioning.useRepository' | t }}
-                </generic-button>
-              </generic-callout>
-            }
-            @if (baselineNotice()) {
-              <generic-callout
-                id="baseline-notice"
-                tone="info"
-                [title]="'challengeProvisioning.baselineUpdatedTitle' | t"
-              >
-                <p>{{ 'challengeProvisioning.baselineUpdated' | t }}</p>
-              </generic-callout>
-            }
-          </div>
+          <app-provisioning-banners
+            [status]="provisioning.status()"
+            [retryable]="provisioning.retryable()"
+            [errorCode]="provisioning.errorCode()"
+            [retrying]="provisioning.retrying()"
+            [retryFailed]="provisioning.retryFailed()"
+            [verifying]="verifyingBaseline()"
+            [verifyFailed]="verifyFailed()"
+            [conflictPaths]="conflictPaths()"
+            [baselineNotice]="baselineNotice()"
+            (retry)="provisioning.retry()"
+            (verifyRetry)="verifyBaseline()"
+            (keepMine)="keepConflictingChanges()"
+            (useRepository)="useRepositoryVersions()"
+          />
           @if (saveError(); as error) {
             <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
@@ -770,6 +685,7 @@ export class TemplateAuthoringV2PageComponent {
   private announceReady = false;
   private seededFor: string | undefined;
   private redirectedChallengeId: string | undefined;
+  private reportedFilesError: unknown;
 
   readonly challengeTitle = computed(() => {
     const challenge = this.service.challenge.hasValue()
@@ -879,6 +795,12 @@ export class TemplateAuthoringV2PageComponent {
         return;
       const files = [...(this.filesResource.value() ?? [])];
       const source = this.service.templateSource();
+      // Whatever tells that the repository was not ready when the files were read (the template
+      // header, the challenge detail, the create hint or the poller) means the editor was seeded
+      // from the snapshot. The header alone is never trusted: a proxy can strip it.
+      const seededFromSnapshot = untracked(
+        () => source === 'SNAPSHOT' || this.isRepositoryPending(id),
+      );
       const localDraft = readAuthoringDraft(this.storage, id);
       let draftFiles = files;
       let conflicts: string[] = [];
@@ -901,7 +823,7 @@ export class TemplateAuthoringV2PageComponent {
         }
       }
       this.seededFor = id;
-      this.seededSource.set(source);
+      this.seededSource.set(seededFromSnapshot ? 'SNAPSHOT' : 'REPOSITORY');
       this.conflictPaths.set(conflicts);
       this.baseline.set(files.map(file => ({ ...file })));
       this.draftFiles.set(draftFiles.map(file => ({ ...file })));
@@ -930,6 +852,14 @@ export class TemplateAuthoringV2PageComponent {
           })
         : this.router.navigate(['/challenges/practical/setup', id]);
       void navigation.catch(() => undefined);
+    });
+    // The template read skips the global error toast (a missing challenge is redirected above),
+    // so every other failure is surfaced here; the error state below offers the retry.
+    effect(() => {
+      const error = this.filesResource.error();
+      if (!error || error === this.reportedFilesError || httpStatus(error) === 404) return;
+      this.reportedFilesError = error;
+      untracked(() => this.toast.error(this.i18n.t('practicalAuthoringV2.loadError')));
     });
     // An inline challenge (bug hunting, code completion) is authored with its
     // answer key editor, which lives on the setup page, not as loose files.
@@ -967,6 +897,11 @@ export class TemplateAuthoringV2PageComponent {
         } else if (detail?.id !== id && hint?.challengeId === id) {
           this.provisioning.observe(id, hint.status, hint.errorCode);
         }
+        // The files can be read before this state is known (both reads run in parallel): a
+        // repository that turns out not to be ready makes what was seeded a snapshot too.
+        if (this.seededFor === id && this.provisioning.status() !== 'READY') {
+          this.seededSource.set('SNAPSHOT');
+        }
       });
     });
     // Once the repository is ready, compare its real content with the snapshot the editor
@@ -989,6 +924,21 @@ export class TemplateAuthoringV2PageComponent {
         }
       });
     });
+  }
+
+  /** Whether the challenge repository was reported as not ready by any source but the header. */
+  private isRepositoryPending(id: string): boolean {
+    const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
+    const hint = this.service.provisioningHint();
+    const reported =
+      detail?.id === id && detail.provisioningStatus
+        ? detail.provisioningStatus
+        : hint?.challengeId === id
+          ? hint.status
+          : undefined;
+    return (
+      (reported !== undefined && reported !== 'READY') || this.provisioning.status() !== 'READY'
+    );
   }
 
   /**

@@ -84,7 +84,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     syncTemplate: vi.fn(),
   };
   const rubricApi = { profiles: resource(), rubric: resource(), select: vi.fn(), reload: vi.fn() };
-  const toast = { info: vi.fn() };
+  const toast = { info: vi.fn(), error: vi.fn() };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
 
@@ -123,6 +123,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     toast.info.mockClear();
+    toast.error.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
     api.contentStatus = resource();
@@ -172,7 +173,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     vi.useRealTimers();
   });
 
-  it('behaves as today when the backend reports nothing: no banner, no polling, save enabled', () => {
+  it('tolerates a backend that reports no provisioning fields: no banner, no polling, save enabled', () => {
     render({});
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
@@ -190,9 +191,10 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub...');
-    expect(banner()?.querySelector('[role]')?.getAttribute('role')).toBe('status');
     expect(saveControl().hasAttribute('disabled')).toBe(true);
-    expect(saveButton().getAttribute('title')).toContain('cuando termine de crearse');
+    // The reason is visible text next to the disabled control, not a title on its host.
+    expect(host().querySelector('#save-hint')?.textContent).toContain('cuando termine de crearse');
+    expect(saveButton().hasAttribute('title')).toBe(false);
     fixture.componentInstance.save();
     expect(api.syncTemplate).not.toHaveBeenCalled();
     expect(readAuthoringDraft(storage, 'challenge-1')?.files.length).toBe(2);
@@ -339,7 +341,6 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
 
-    expect(banner()?.querySelector('[role]')?.getAttribute('role')).toBe('alert');
     expect(banner()?.textContent).toContain('GITHUB_RATE_LIMIT');
     expect(saveDisabled()).toBe(true);
     host().querySelector<HTMLButtonElement>('#provisioning-banner button')?.click();
@@ -593,5 +594,177 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     expect(fixture.componentInstance.conflictPaths()).toEqual([]);
     expect(host().textContent).not.toContain('Revisá estos archivos');
+  });
+
+  describe('without the template source header', () => {
+    // A proxy can strip X-Template-Source: the detail alone says the repository was not ready.
+    const repositoryWithUtilChange: WorkspaceFileDto[] = [
+      { path: MAIN, content: 'class Main {}' },
+      { path: UTIL, content: 'class Util { /* from repo */ }' },
+    ];
+
+    it('verifies the repository after READY and re-bases the edits on a different baseline', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+      api.readTemplateFiles.mockReturnValue(of(repositoryWithUtilChange));
+      render({ source: 'REPOSITORY', status: 'PROVISIONING' });
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+      expect(saveDisabled()).toBe(true);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(api.readTemplateFiles).toHaveBeenCalledWith('challenge-1');
+      const draft = fixture.componentInstance.draftFiles();
+      expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
+      expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
+      expect(host().querySelector('#baseline-notice')).not.toBeNull();
+      expect(saveDisabled()).toBe(false);
+    });
+
+    it('lists the conflicting files when the repository changed the edited path', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+      api.readTemplateFiles.mockReturnValue(
+        of([
+          { path: MAIN, content: 'class Main { /* repo */ }' },
+          { path: UTIL, content: 'class Util {}' },
+        ]),
+      );
+      render({ source: 'REPOSITORY', status: 'PROVISIONING' });
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+      expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+        'class Main { int a; }',
+      );
+    });
+
+    it('compares the content and keeps the baseline when the repository matches the seed', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      render({ source: 'REPOSITORY', status: 'PROVISIONING' });
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(api.readTemplateFiles).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('#baseline-notice')).toBeNull();
+      expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+      expect(saveDisabled()).toBe(false);
+    });
+
+    it('also verifies when only the create hint reported the repository as not ready', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY')));
+      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      render({
+        source: 'REPOSITORY',
+        hasDetail: false,
+        hint: { challengeId: 'challenge-1', status: 'PROVISIONING', errorCode: null },
+      });
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(api.readTemplateFiles).toHaveBeenCalledTimes(1);
+    });
+
+    it('never reads the repository again for a challenge that was ready when it was read', () => {
+      render({ source: 'REPOSITORY' });
+      vi.advanceTimersByTime(30_000);
+
+      expect(api.readTemplateFiles).not.toHaveBeenCalled();
+      expect(api.provisioningStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('failed template read', () => {
+    it('toasts and offers a retry for a server error', () => {
+      api.templateFiles.error = (): unknown => ({ status: 500 });
+      render({});
+
+      expect(toast.error).toHaveBeenCalledWith('No se pudieron cargar los archivos');
+      expect(host().textContent).toContain('Ocurrió un problema temporal');
+      host().querySelector<HTMLButtonElement>('.state button')?.click();
+      expect(api.reload).toHaveBeenCalled();
+    });
+
+    it('toasts a forbidden read once, however often the page renders', () => {
+      api.templateFiles.error = (): unknown => ({ status: 403 });
+      render({});
+      fixture.detectChanges();
+      fixture.componentInstance.editContent('x', MAIN);
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a missing challenge to the setup redirect: no error toast', () => {
+      api.templateFiles.error = (): unknown => ({ status: 404 });
+      render({});
+
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('accessibility', () => {
+    it('announces the repository notices through one polite live region', () => {
+      render({ status: 'PROVISIONING' });
+
+      const region = host().querySelector('.provisioning-banners');
+      expect(region?.getAttribute('role')).toBe('status');
+      expect(region?.getAttribute('aria-live')).toBe('polite');
+      // The callouts inside do not announce themselves: the message is heard once.
+      expect(banner()?.querySelector('[role="status"], [role="alert"]')).toBeNull();
+    });
+
+    it('explains the disabled Save with visible text, only while there is something to save', () => {
+      render({ status: 'PROVISIONING' });
+      expect(host().querySelector('#save-hint')).toBeNull();
+
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
+        'cuando termine de crearse',
+      );
+    });
+
+    it('moves focus to the retry button when the creation fails', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
+      render({ status: 'PROVISIONING' });
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      const retry = host().querySelector<HTMLButtonElement>('#provisioning-banner button');
+      expect(retry).not.toBeNull();
+      expect(document.activeElement).toBe(retry);
+    });
+
+    it('does not move focus when the page opens already FAILED', () => {
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+      fixture.detectChanges();
+
+      expect(host().contains(document.activeElement)).toBe(false);
+    });
+
+    it('does not steal focus when the repository becomes READY', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY')));
+      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      render({ status: 'PROVISIONING' });
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      outside.focus();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
   });
 });

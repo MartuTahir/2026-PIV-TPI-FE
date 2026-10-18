@@ -52,8 +52,8 @@ export type ChallengeProvisioningStatus = 'PROVISIONING' | 'READY' | 'FAILED';
 export type TemplateSource = 'SNAPSHOT' | 'REPOSITORY';
 
 /**
- * Provisioning fields the challenge endpoints add when the backend flag is on.
- * Both are absent on the legacy contract.
+ * Provisioning fields the challenge endpoints add while the repository is created in the
+ * background. Both can be absent (legacy challenges): that means READY.
  */
 export interface ChallengeProvisioningFields {
   readonly provisioningStatus?: ChallengeProvisioningStatus | null;

@@ -171,16 +171,11 @@ describe('ChallengeAuthoringService', () => {
     it('reads the template source from the response headers and defaults to the repository', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       expect(service.templateSource()).toBe('REPOSITORY');
-      expect(service.templateSnapshotId()).toBeNull();
 
-      templateHeaders = new HttpHeaders({
-        'X-Template-Source': 'SNAPSHOT',
-        'X-Template-Snapshot-Id': 'abc123',
-      });
+      templateHeaders = new HttpHeaders({ 'X-Template-Source': 'SNAPSHOT' });
       const fresh = TestBed.runInInjectionContext(() => new ChallengeAuthoringService());
 
       expect(fresh.templateSource()).toBe('SNAPSHOT');
-      expect(fresh.templateSnapshotId()).toBe('abc123');
     });
 
     it('reads the provisioning status without an error toast', async () => {

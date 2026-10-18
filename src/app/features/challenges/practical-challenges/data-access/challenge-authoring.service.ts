@@ -82,9 +82,6 @@ export const provisioningRetryEndpoint = (challengeId: string): string =>
 /** Response header that says the template files come from the base template snapshot. */
 export const TEMPLATE_SOURCE_HEADER = 'X-Template-Source';
 
-/** Response header with the base commit the snapshot was built from. */
-export const TEMPLATE_SNAPSHOT_ID_HEADER = 'X-Template-Snapshot-Id';
-
 /**
  * Professor authoring of a practical challenge (G05).
  *
@@ -102,7 +99,7 @@ export class ChallengeAuthoringService {
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
    * known before the first read of the challenge returns. Undefined when the
-   * backend does not report it (flag off), which means READY.
+   * backend does not report it, which means READY.
    */
   readonly provisioningHint = this.provisioningHintState.asReadonly();
 
@@ -124,7 +121,8 @@ export class ChallengeAuthoringService {
    * challenge id is selected. It does not wait for the challenge detail: both
    * reads run in parallel, and a missing challenge answers 404 on either one.
    * That 404 is owned by the page (it redirects to the setup screen), so both
-   * reads skip the global error toast.
+   * reads skip the global error toast. Any other failure is reported by the page, which also
+   * shows the error state with a retry.
    */
   readonly templateFiles = this.httpService.resource<WorkspaceFileDto[]>(() => {
     const id = this.challengeId();
@@ -139,19 +137,14 @@ export class ChallengeAuthoringService {
   /**
    * Where the loaded template files came from. The backend marks the answer
    * with `X-Template-Source: SNAPSHOT` while the repository is being created;
-   * an absent header (flag off, legacy challenge) means the repository.
+   * an absent header (legacy challenge, or a proxy that strips it) means the repository. The
+   * header is only a hint: the page also treats every other sign of a repository that was not
+   * ready as a snapshot, and verifies the content once it is.
    */
   readonly templateSource = computed<TemplateSource>(() =>
     this.templateFiles.headers()?.get(TEMPLATE_SOURCE_HEADER)?.toUpperCase() === 'SNAPSHOT'
       ? 'SNAPSHOT'
       : 'REPOSITORY',
-  );
-
-  /**
-   * Identifier of the snapshot the files were seeded from, when served from one.
-   */
-  readonly templateSnapshotId = computed<string | null>(
-    () => this.templateFiles.headers()?.get(TEMPLATE_SNAPSHOT_ID_HEADER) ?? null,
   );
 
   /**

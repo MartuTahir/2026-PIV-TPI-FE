@@ -24,8 +24,14 @@ interface ProvisioningDetail {
  * page that provides it: it holds the state the editor reacts to and polls
  * `provisioning-status` (1 s, backing off to 3 s) only while the repository is
  * being created. READY and FAILED stop the polling, and so does destroying the
- * page. Without any signal of provisioning nothing is ever requested, so a
- * backend with the flag off behaves exactly as before.
+ * page. Without any signal of provisioning nothing is ever requested.
+ *
+ * Exception to the "no manual subscribe to GET" rule, on purpose: this is a bounded polling loop
+ * with a backoff, a cancellation on destroy and a stop condition (READY or FAILED). An
+ * `httpResource` re-fetches when its signals change, it has no notion of a delay between
+ * reads, a growing interval or an end state, so the loop is driven here and each read goes
+ * through the service as a plain Observable. Every subscription is guarded by a generation
+ * counter, so a stale answer never overwrites a newer state and nothing outlives the page.
  */
 @Injectable()
 export class ChallengeProvisioningPoller {
