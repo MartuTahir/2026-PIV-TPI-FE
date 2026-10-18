@@ -629,8 +629,11 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   app.get(
     '/api/llm/courses/:courseId/calibration-history',
     route((req, res, state) => {
-      const page = Number(req.query.page ?? 0);
-      const size = Number(req.query.size ?? 20);
+      // An empty value is invalid, as in llm-service: only a missing one takes the default.
+      const number = (value, fallback) =>
+        value === undefined ? fallback : value === '' ? Number.NaN : Number(value);
+      const page = number(req.query.page, 0);
+      const size = number(req.query.size, 20);
       if (!Number.isInteger(page) || !Number.isInteger(size) || page < 0 || size < 1 || size > 100)
         return problem(res, 400, 'validation_error', 'Paginación inválida.');
       // Newest first, without the course id, as llm-service answers it.

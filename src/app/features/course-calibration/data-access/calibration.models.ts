@@ -1,6 +1,10 @@
 import { formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import type { Tone } from '@2026-p4-fe/ui';
+
+import { ApiError } from '../../../core/models/problem-details.model';
+
 /**
  * Wire types of the teacher calibration endpoints of llm-service (`/api/llm/courses/{id}/...`).
  * They keep the backend's casing because the case converter would rewrite dimension keys
@@ -189,11 +193,8 @@ export const RUN_FAILURE_CODES: readonly string[] = [
   'EVALUATOR_UNAVAILABLE',
 ];
 
-/** Badge tones the run screens use. */
-export type RunTone = 'success' | 'danger' | 'primary' | 'secondary' | 'neutral';
-
 /** @param state a run state @returns the badge tone that goes with its text */
-export function runTone(state: RunState): RunTone {
+export function runTone(state: RunState): Tone {
   switch (state) {
     case 'PASSED':
       return 'success';
@@ -393,13 +394,36 @@ export type CalibrationErrorCode = (typeof CALIBRATION_ERROR_CODES)[number];
  * @returns its stable calibration code, or null when the backend sent none
  */
 export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | null {
-  if (!(failure instanceof HttpErrorResponse)) {
-    return null;
-  }
-  const code = (failure.error as { code?: unknown } | null)?.code;
+  const code = failureAnswer(failure)?.body?.['code'];
   return typeof code === 'string' && (CALIBRATION_ERROR_CODES as readonly string[]).includes(code)
     ? (code as CalibrationErrorCode)
     : null;
+}
+
+/**
+ * What the server answered to a failed request. The auth interceptor turns every problem+json
+ * answer into an `ApiError`; anything else still arrives as the raw `HttpErrorResponse`, and a
+ * resource keeps it as the `cause` of its error.
+ *
+ * @param failure a failed request, or a resource error
+ * @returns its status and body, or null when it is not an HTTP failure
+ */
+export function failureAnswer(
+  failure: unknown,
+): { status: number; body: Record<string, unknown> | null } | null {
+  if (failure instanceof HttpErrorResponse) {
+    const body: unknown = failure.error;
+    return {
+      status: failure.status,
+      body: typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null,
+    };
+  }
+  if (failure instanceof ApiError) {
+    const body = failure.problem as unknown as Record<string, unknown>;
+    return { status: typeof body['status'] === 'number' ? body['status'] : 0, body };
+  }
+  const cause = (failure as { cause?: unknown } | null | undefined)?.cause;
+  return cause && cause !== failure ? failureAnswer(cause) : null;
 }
 
 /**
@@ -407,11 +431,7 @@ export function calibrationErrorCode(failure: unknown): CalibrationErrorCode | n
  * @returns whether the server said "not found" (for the active calibration: "none yet")
  */
 export function isNotFound(failure: unknown): boolean {
-  if (failure instanceof HttpErrorResponse) {
-    return failure.status === 404;
-  }
-  const cause = (failure as { cause?: unknown } | null | undefined)?.cause;
-  return cause instanceof HttpErrorResponse && cause.status === 404;
+  return failureAnswer(failure)?.status === 404;
 }
 
 /** Poll every 3 s during the first minute of a run, then every 10 s. */
@@ -506,12 +526,35 @@ export function anchorsComplete(anchors: RubricAnchors | null | undefined): bool
 }
 
 /**
+ * The scale of a Golden Set case's human reference scores. It is the Golden Set's own contract,
+ * the same for every rubric: a rubric version does not carry a scale of its own.
+ */
+export const MIN_REFERENCE_SCORE = 0;
+export const MAX_REFERENCE_SCORE = 100;
+
+/**
+ * @param text a reference score as the teacher typed it
+ * @returns the whole number it names within the reference scale, or null for anything else (a
+ *   sign, decimals, leading zeros such as `007`, or a value off the scale)
+ */
+export function parseReferenceScore(text: string): number | null {
+  const value = text.trim();
+  if (!/^(0|[1-9]\d*)$/.test(value)) {
+    return null;
+  }
+  const parsed = Number(value);
+  return parsed >= MIN_REFERENCE_SCORE && parsed <= MAX_REFERENCE_SCORE ? parsed : null;
+}
+
+/**
  * @param scores a case's human reference scores
- * @returns whether every dimension has an integer score from 0 to 100
+ * @returns whether every dimension has a whole score within the reference scale
  */
 export function scoresComplete(scores: DimensionScores | null | undefined): boolean {
   return DIMENSIONS.every(key => {
     const value = scores?.[key];
-    return Number.isInteger(value) && value! >= 0 && value! <= 100;
+    return (
+      Number.isInteger(value) && value! >= MIN_REFERENCE_SCORE && value! <= MAX_REFERENCE_SCORE
+    );
   });
 }

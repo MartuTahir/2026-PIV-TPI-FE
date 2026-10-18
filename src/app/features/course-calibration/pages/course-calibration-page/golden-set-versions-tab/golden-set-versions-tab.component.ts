@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +32,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
+  failureAnswer,
   GoldenSetVersion,
   MAX_CASES,
   MIN_CASES,
@@ -274,5 +274,5 @@ export class GoldenSetVersionsTabComponent {
 
 /** @param failure an HTTP failure @returns whether it is a 409 */
 function isConflict(failure: unknown): boolean {
-  return failure instanceof HttpErrorResponse && failure.status === 409;
+  return failureAnswer(failure)?.status === 409;
 }

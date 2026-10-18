@@ -22,6 +22,7 @@ import {
   CourseGoldenSetsService,
 } from '../../data-access/course-calibration-api';
 import { GoldenSetEditorPageComponent } from './golden-set-editor-page.component';
+import { llmProblem } from '../../data-access/calibration-error.testing';
 
 const FULL = { AUTONOMY: 80, CLARITY: 70, PROGRESSION: 60, COMPLIANCE: 90, EFFICIENCY: 75 };
 
@@ -158,6 +159,24 @@ describe('GoldenSetEditorPageComponent', () => {
     page.requestPublish();
 
     expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.score');
+  });
+
+  it('a missing score in a problem the interceptor wrapped is explained by its dimension', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.publish.mockReturnValue(throwError(() => llmProblem(400, { field: 'CLARITY' })));
+
+    page.requestPublish();
+
+    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.score');
+  });
+
+  it('a wrapped 409 on publish with a valid case count says the version is no longer a draft', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.publish.mockReturnValue(throwError(() => llmProblem(409)));
+
+    page.requestPublish();
+
+    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.notDraft');
   });
 
   it('a 400 on a field that is not a dimension gets the generic text', () => {

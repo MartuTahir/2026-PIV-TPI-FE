@@ -14,6 +14,9 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { TPipe } from '../../../../core/i18n';
 import {
   Dimension,
+  MAX_REFERENCE_SCORE,
+  MIN_REFERENCE_SCORE,
+  parseReferenceScore,
   RubricAnchors,
   ScoreCorrection,
   TranscriptMessage,
@@ -27,6 +30,8 @@ export interface ScoreReviewTarget {
   dimension_label: string;
   human_score: number;
   model_score: number;
+  /** The correction already waiting for this case and dimension, to review it again. */
+  pending?: { to: number; reason: string } | null;
 }
 
 /** A reason shorter than this does not explain a change to a reference score. */
@@ -35,7 +40,8 @@ export const MIN_REASON_LENGTH = 10;
 /**
  * Lets the teacher change the human reference score of one case and dimension after a run, with
  * the conversation and the rubric anchors at hand. The change is only collected here: the page
- * publishes every correction together as the next version of the Golden Set.
+ * publishes every correction together as the next version of the Golden Set. A correction already
+ * waiting opens with its score and reason; setting the original score back drops it.
  */
 @Component({
   selector: 'app-score-review-modal',
@@ -61,22 +67,27 @@ export class ScoreReviewModalComponent {
   readonly confirmed = output<ScoreCorrection>();
 
   readonly minReason = MIN_REASON_LENGTH;
-  /** Starts at the current reference score of each new target. */
-  readonly score = linkedSignal(() => String(this.target().human_score));
-  /** Starts empty for each new target. */
-  readonly reason = linkedSignal({ source: this.target, computation: () => '' });
-
-  /** The new score when it is a whole number from 0 to 100, else null. */
-  readonly parsedScore = computed(() => {
-    const value = this.score().trim();
-    const parsed = /^\d{1,3}$/.test(value) ? Number(value) : null;
-    return parsed !== null && parsed <= 100 ? parsed : null;
+  readonly minScore = MIN_REFERENCE_SCORE;
+  readonly maxScore = MAX_REFERENCE_SCORE;
+  /** Starts at the pending correction's score, or at the current reference score. */
+  readonly score = linkedSignal(() =>
+    String(this.target().pending?.to ?? this.target().human_score),
+  );
+  /** Starts at the pending correction's reason, or empty. */
+  readonly reason = linkedSignal({
+    source: this.target,
+    computation: target => target.pending?.reason ?? '',
   });
+
+  /** The new score when it is a whole number within the reference scale, else null. */
+  readonly parsedScore = computed(() => parseReferenceScore(this.score()));
   readonly scoreInvalid = computed(() => this.parsedScore() === null);
   readonly unchanged = computed(() => this.parsedScore() === this.target().human_score);
+  /** The original score again on a pending correction: confirming drops that correction. */
+  readonly dropsPending = computed(() => this.unchanged() && !!this.target().pending);
   readonly reasonShort = computed(() => this.reason().trim().length < MIN_REASON_LENGTH);
   readonly canConfirm = computed(
-    () => !this.scoreInvalid() && !this.unchanged() && !this.reasonShort(),
+    () => !this.scoreInvalid() && (this.unchanged() ? this.dropsPending() : !this.reasonShort()),
   );
   /** The anchor levels that have a behavior, from low to high. */
   readonly levels = computed(() => {

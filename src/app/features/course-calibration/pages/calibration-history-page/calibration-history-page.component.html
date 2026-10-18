@@ -50,12 +50,22 @@
       [label]="'courses.calibration.history.filterLabel' | t"
       (valueChange)="setFilter($event)"
     />
-    <p class="hint">{{ 'courses.calibration.history.filterHint' | t }}</p>
+    <p class="hint">
+      {{
+        'courses.calibration.history.filterHint'
+          | t: { page: page() + 1, pages: pageCount(), total: total() }
+      }}
+    </p>
 
     @if (rows().length === 0) {
       <generic-empty-state
         [title]="'courses.calibration.history.noMatchTitle' | t"
-        [description]="'courses.calibration.history.noMatchBody' | t"
+        [description]="
+          (pageCount() > 1
+            ? 'courses.calibration.history.noMatchOtherPages'
+            : 'courses.calibration.history.noMatchBody'
+          ) | t: { pages: pageCount() }
+        "
       />
     } @else {
       <generic-table
