@@ -25,3 +25,17 @@ export interface GroupProgress {
   /** One row per student, ordered by XP descending by the server. */
   students: GroupStudentProgress[];
 }
+
+/** Successful result of fetching group progress for comparison (HU-45, T-45.10). */
+export interface GroupProgressSuccess extends GroupProgress {
+  error?: false;
+}
+
+/** Failed result of fetching group progress for comparison (HU-45, T-45.10). */
+export interface GroupProgressFailure {
+  group: ProgressGroup;
+  error: true;
+}
+
+/** Result of fetching progress for a group in a cohort comparison (HU-45, T-45.10). */
+export type GroupProgressResult = GroupProgressSuccess | GroupProgressFailure;

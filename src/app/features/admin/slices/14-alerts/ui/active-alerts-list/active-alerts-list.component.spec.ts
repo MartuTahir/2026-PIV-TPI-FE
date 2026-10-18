@@ -1,7 +1,13 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { Alert } from '../../data-access/alerts.models';
-import { ActiveAlertsListComponent } from './active-alerts-list.component';
+import { ActiveAlertsListComponent, PLATFORM_ONLY } from './active-alerts-list.component';
 
 describe('ActiveAlertsListComponent', () => {
   let component: ActiveAlertsListComponent;
@@ -35,6 +41,21 @@ describe('ActiveAlertsListComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ActiveAlertsListComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+        },
+        // The page that holds the list provides this lookup, which names the courses the picker offers.
+        {
+          provide: CourseLookupService,
+          useValue: {
+            names: signal(new Map([['CURS-2W2', 'Programación IV']])),
+            request: vi.fn(),
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ActiveAlertsListComponent);
@@ -126,7 +147,7 @@ describe('ActiveAlertsListComponent', () => {
     expect(detailsEl?.textContent).toContain('Alerta resuelta manualmente por el administrador.');
   });
 
-  it('displays visible Activa and Inactiva status badges', () => {
+  it('displays visible Activa and Resuelta status badges', () => {
     fixture.componentRef.setInput('alerts', mockAlerts);
     fixture.detectChanges();
 
@@ -135,7 +156,26 @@ describe('ActiveAlertsListComponent', () => {
 
     expect(badges.length).toBe(2);
     expect(badges[0].textContent).toContain('Activa');
-    expect(badges[1].textContent).toContain('Inactiva');
+    expect(badges[1].textContent).toContain('Resuelta');
+  });
+
+  it('shows the course by its name, never by its identifier', () => {
+    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+    fixture.detectChanges();
+
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.alert-card');
+    expect(card?.textContent).toContain('Programación IV');
+    expect(card?.textContent).not.toContain('CURS-2W2');
+  });
+
+  it('says the course has no name, never shows its identifier, when it cannot be read', () => {
+    fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
+    fixture.detectChanges();
+
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.alert-card');
+    expect(card?.textContent).toContain('Curso sin nombre');
+    expect(card?.textContent).not.toContain('CURS-2W2');
   });
 
   it('displays configured duration when present on alert', () => {
@@ -166,30 +206,70 @@ describe('ActiveAlertsListComponent', () => {
     expect(cards[0].textContent).toContain('Tasa de reprobación');
   });
 
-  it('filters alerts by course identifier', () => {
-    fixture.componentRef.setInput('alerts', mockAlerts);
-    fixture.detectChanges();
+  describe('course filter', () => {
+    function pickerOptions(): string[] {
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLInputElement>('app-course-picker input')!.click();
+      fixture.detectChanges();
+      return Array.from(root.querySelectorAll('app-course-picker [role="option"]')).map(
+        option => option.textContent?.trim() ?? '',
+      );
+    }
 
-    component.searchCourse.set('2W2');
-    fixture.detectChanges();
+    beforeEach(() => {
+      fixture.componentRef.setInput('alerts', mockAlerts);
+      fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+      fixture.detectChanges();
+    });
 
-    const root = fixture.nativeElement as HTMLElement;
-    const cards = root.querySelectorAll('.alert-card');
-    expect(cards.length).toBe(1);
-    expect(cards[0].textContent).toContain('CURS-2W2');
-  });
+    it('uses the shared course picker, not a text box', () => {
+      const root = fixture.nativeElement as HTMLElement;
 
-  it('filters alerts by global course filter', () => {
-    fixture.componentRef.setInput('alerts', mockAlerts);
-    fixture.detectChanges();
+      expect(root.querySelector('app-course-picker')).not.toBeNull();
+      // The only text box left is the search by name.
+      expect(root.querySelectorAll('generic-input').length).toBe(1);
+    });
 
-    component.searchCourse.set('global');
-    fixture.detectChanges();
+    it('offers every course, and the platform alone because some alert has no course', () => {
+      expect(pickerOptions()).toEqual([
+        'Todos los cursos',
+        'Solo plataforma (global)',
+        'Programación IV',
+      ]);
+    });
 
-    const root = fixture.nativeElement as HTMLElement;
-    const cards = root.querySelectorAll('.alert-card');
-    expect(cards.length).toBe(1);
-    expect(cards[0].textContent).toContain('Global');
+    it('does not offer the platform alone when every alert belongs to a course', () => {
+      fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
+      fixture.detectChanges();
+
+      expect(pickerOptions()).toEqual(['Todos los cursos', 'Programación IV']);
+    });
+
+    it('filters alerts by the course picked', () => {
+      component.courseFilter.set('CURS-2W2');
+      fixture.detectChanges();
+
+      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.alert-card');
+      expect(cards.length).toBe(1);
+      expect(cards[0].textContent).toContain('Programación IV');
+    });
+
+    it('filters the alerts that belong to no course when only the platform is picked', () => {
+      component.courseFilter.set(PLATFORM_ONLY);
+      fixture.detectChanges();
+
+      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('.alert-card');
+      expect(cards.length).toBe(1);
+      expect(cards[0].textContent).toContain('Global');
+    });
+
+    it('shows every alert again when all the courses are picked', () => {
+      component.courseFilter.set('CURS-2W2');
+      component.courseFilter.set('');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('.alert-card').length).toBe(2);
+    });
   });
 
   it('renders empty state when search filters match no alerts', () => {

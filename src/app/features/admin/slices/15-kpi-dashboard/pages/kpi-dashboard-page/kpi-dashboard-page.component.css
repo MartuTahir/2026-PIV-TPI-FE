@@ -19,6 +19,10 @@
   color: var(--tpi-text-secondary);
 }
 
+.course-filter {
+  max-width: 28rem;
+}
+
 .kpi-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
