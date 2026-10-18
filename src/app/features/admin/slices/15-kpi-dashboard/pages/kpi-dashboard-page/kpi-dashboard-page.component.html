@@ -1,7 +1,14 @@
 <section class="kpi-dashboard-page">
   <header class="page-head">
-    <generic-title [level]="2">KPIs de satisfacción</generic-title>
-    <p class="page-subtitle">Métricas CSAT consolidadas y agregadas por curso.</p>
+    <div class="head-titles">
+      <generic-title [level]="2">KPIs de satisfacción</generic-title>
+      <p class="page-subtitle">Métricas CSAT consolidadas y agregadas por curso.</p>
+    </div>
+    @if (activeCourseId(); as courseId) {
+      <div class="head-actions">
+        <app-course-csv-button [courseId]="courseId" />
+      </div>
+    }
   </header>
 
   <generic-callout tone="info" title="Anonimato protegido">

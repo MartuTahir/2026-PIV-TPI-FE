@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import {
   GenericButton,
@@ -9,15 +9,16 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { CourseCsvButtonComponent } from '../../ui/course-csv-button/course-csv-button.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
 
 /**
- * KPI dashboard page (HU13 / #322): the consolidated CSAT cards with the
+ * KPI dashboard page (HU13 / #322, HU22 / S3-26): the consolidated CSAT cards with the
  * sample-insufficient and course-close warnings, plus the per-star
- * distribution. Data comes from the Backoffice platform endpoint.
+ * distribution and course CSV export action. Data comes from the Backoffice platform endpoint.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
@@ -28,6 +29,7 @@ const STAR_KEYS = ['1', '2', '3', '4', '5'];
     GenericEmptyState,
     GenericSpinner,
     GenericTitle,
+    CourseCsvButtonComponent,
     KpiStatCardComponent,
   ],
   templateUrl: './kpi-dashboard-page.component.html',
@@ -42,6 +44,20 @@ export class KpiDashboardPageComponent {
 
   /** Consolidated CSAT KPIs of the platform. */
   readonly kpi = this.service.kpi;
+
+  /** Courses available in the platform report for scoped CSV download. */
+  readonly courses = computed(() => {
+    const list = this.service.platformKpis.value() ?? [];
+    return list
+      .map(entry => entry.courseId)
+      .filter((id): id is string => Boolean(id && id !== 'ALL'));
+  });
+
+  /** Course currently selected for CSV download; defaults to the first available course. */
+  readonly selectedCourseId = signal<string | null>(null);
+
+  /** Active course ID for CSV download. */
+  readonly activeCourseId = computed(() => this.selectedCourseId() ?? this.courses()[0] ?? null);
 
   /** Whether the platform KPIs are loading. */
   readonly isLoading = this.service.platformKpis.isLoading;

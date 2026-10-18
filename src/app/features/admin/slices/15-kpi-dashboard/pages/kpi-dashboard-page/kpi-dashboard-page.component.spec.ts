@@ -1,8 +1,11 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
@@ -18,18 +21,33 @@ const PLATFORM_KPI: CsatKpi = {
   availableAfterCourseClose: false,
 };
 
+const COURSE_KPI: CsatKpi = {
+  courseId: 'CURS-101',
+  distribution: { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5 },
+  responses: 15,
+  abstentions: 1,
+  satisfiedPct: 60,
+  detractorPct: 20,
+  insufficientSample: false,
+  availableAfterCourseClose: false,
+};
+
 describe('KpiDashboardPageComponent', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
   let kpi: ReturnType<typeof signal<CsatKpi | null>>;
+  let platformKpisValue: ReturnType<typeof signal<CsatKpi[] | undefined>>;
   let isLoading: ReturnType<typeof signal<boolean>>;
   let loadError: ReturnType<typeof signal<unknown>>;
   let reloadMock: ReturnType<typeof vi.fn>;
+  let downloadCourseKpisCsvMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
+    platformKpisValue = signal<CsatKpi[] | undefined>([PLATFORM_KPI, COURSE_KPI]);
     isLoading = signal(false);
     loadError = signal<unknown>(undefined);
     reloadMock = vi.fn();
+    downloadCourseKpisCsvMock = vi.fn().mockReturnValue(of(new Blob()));
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
@@ -38,11 +56,21 @@ describe('KpiDashboardPageComponent', () => {
           useValue: {
             kpi,
             platformKpis: {
+              value: platformKpisValue,
               isLoading,
               error: loadError,
               reload: reloadMock,
             } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
+            downloadCourseKpisCsv: downloadCourseKpisCsvMock,
           },
+        },
+        {
+          provide: ExportService,
+          useValue: { saveBlob: vi.fn(), exportToCsv: vi.fn(), exportToJson: vi.fn() },
+        },
+        {
+          provide: ToastService,
+          useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -128,6 +156,13 @@ describe('KpiDashboardPageComponent', () => {
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Sin KPIs');
+  });
+
+  it('renders the course CSV button when a course is available in the report', () => {
+    fixture.detectChanges();
+    const csvBtn = host().querySelector('app-course-csv-button');
+    expect(csvBtn).not.toBeNull();
+    expect(csvBtn?.textContent).toContain('Descargar CSV');
   });
 
   function host(): HTMLElement {
