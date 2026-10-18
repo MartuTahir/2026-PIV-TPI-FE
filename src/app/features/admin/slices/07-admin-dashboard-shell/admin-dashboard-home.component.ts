@@ -19,7 +19,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericProgress,
-  GenericSelectOption,
   GenericSkeleton,
   GenericStat,
 } from '@2026-p4-fe/ui';
@@ -39,7 +38,7 @@ import { TeacherPanel, countAtLevel } from '../16-teacher-panel/data-access/teac
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
 import { buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
-import { SearchableSelectComponent } from '../../ui/searchable-select/searchable-select.component';
+import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 
 /** How a block of the overview is doing: its own request decides, so one failure hides nothing else. */
@@ -134,7 +133,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericEmptyState,
     GenericIcon,
     GenericProgress,
-    SearchableSelectComponent,
+    CoursePickerComponent,
     GenericSkeleton,
     GenericStat,
     AttentionQueueComponent,
@@ -183,26 +182,19 @@ export class AdminDashboardHomeComponent {
     return { ids: [...ids].sort(), busiest };
   });
 
-  /** Course whose risk is shown: the one with the most open alerts until the admin picks another. */
-  readonly selectedCourse = linkedSignal<{ ids: string[]; busiest: string | null }, string | null>({
-    source: this.courseChoice,
-    computation: ({ ids, busiest }, previous) =>
-      previous?.value && ids.includes(previous.value)
-        ? previous.value
-        : (busiest ?? ids[0] ?? null),
+  /** Ids of the courses that already show up in the surveys or in the alerts. */
+  readonly seenCourseIds = computed(() => this.courseChoice().ids);
+
+  /** The course the admin picked, whichever it is: the catalog lists courses with no data yet. */
+  private readonly pickedCourse = signal<string | null>(null);
+
+  /** Course whose risk is shown: the one the admin picked or, until then, the one with most alerts. */
+  readonly selectedCourse = computed<string | null>(() => {
+    const { ids, busiest } = this.courseChoice();
+    return this.pickedCourse() ?? busiest ?? ids[0] ?? null;
   });
 
-  readonly courseOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return this.courseChoice()
-      .ids.map(id => ({
-        value: id,
-        label: this.i18n.t('admin.backoffice.home.course.option', { name: this.courses.label(id) }),
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  });
-
-  /** Name of the course on screen (its short id until T02 (Cursos) answers), for the risk hint. */
+  /** Name of the course on screen ("unnamed course" if T02 (Cursos) gives none), for the risk hint. */
   readonly selectedCourseName = computed(() => {
     const id = this.selectedCourse();
     return id ? this.courses.label(id) : '';
@@ -459,6 +451,10 @@ export class AdminDashboardHomeComponent {
           ids.add(kpi.courseId);
         }
       }
+      const selected = this.selectedCourse();
+      if (selected) {
+        ids.add(selected);
+      }
       this.courses.request(ids);
     });
     // "Actualizado HH:mm" says when every block was last read fine: a failed read does not move it.
@@ -504,7 +500,7 @@ export class AdminDashboardHomeComponent {
    */
   selectCourse(courseId: string): void {
     if (courseId) {
-      this.selectedCourse.set(courseId);
+      this.pickedCourse.set(courseId);
     }
   }
 

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
@@ -8,6 +9,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
+import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import {
   AdminDashboardHomeComponent,
   BlockState,
@@ -144,6 +146,12 @@ describe('AdminDashboardHomeComponent', () => {
   }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  /** What the course picker offers, as it lists it. */
+  const pickerOptions = (): { value: string; label: string }[] =>
+    (
+      fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent
+    ).options();
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
   const statTexts = (): string[] =>
     Array.from(host().querySelectorAll('a.stat')).map(stat =>
@@ -192,10 +200,7 @@ describe('AdminDashboardHomeComponent', () => {
         '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
       });
 
-      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
-        'Curso Programación IV',
-        'Curso Redes',
-      ]);
+      expect(pickerOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
       expect(statTexts()[1]).toContain('Programación IV');
       expect(text()).toContain('Redes');
@@ -209,10 +214,7 @@ describe('AdminDashboardHomeComponent', () => {
         '/course/course-cohorts/C-2': { courseBaseName: 'Alfa' },
       });
 
-      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
-        'Curso Alfa',
-        'Curso Zeta',
-      ]);
+      expect(pickerOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
     });
 
     it('does not ask T02 (Cursos) for the platform, nor offers it as a course', async () => {
@@ -222,25 +224,36 @@ describe('AdminDashboardHomeComponent', () => {
         [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
       });
 
-      expect(fixture.componentInstance.courseOptions().map(option => option.value)).toEqual([
-        'C-1',
-        'C-2',
-      ]);
+      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
     });
 
     it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
       create('all');
       await settle();
 
-      expect(fixture.componentInstance.courseOptions().map(option => option.value)).toEqual([
-        'C-1',
-        'C-2',
-      ]);
-      expect(fixture.componentInstance.courseOptions().map(option => option.label)).toEqual([
-        'Curso Curso sin nombre',
-        'Curso Curso sin nombre',
-      ]);
+      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
+      expect(pickerOptions().every(option => option.label.startsWith('Curso sin nombre'))).toBe(
+        true,
+      );
       expect(fixture.componentInstance.selectedCourseName()).toBe('Curso sin nombre');
+    });
+
+    it('keeps the course the admin picked, even one with no alerts or surveys, when the overview reads again', async () => {
+      const responses: Responses = {
+        ...HEALTHY,
+        [panelOf('C-without-data')]: panel('C-without-data', 0, 0, 10),
+      };
+      create('all');
+      await settle(responses);
+
+      fixture.componentInstance.selectCourse('C-without-data');
+      fixture.detectChanges();
+      await settle(responses);
+      TestBed.inject(BackofficeStatusService).reload();
+      await settle(responses);
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-without-data');
     });
 
     it('reads the panel of another course when the admin picks it', async () => {
@@ -499,11 +512,12 @@ describe('AdminDashboardHomeComponent', () => {
       }
     });
 
-    it('explains there is no course to look at instead of drawing an empty chart', async () => {
+    it('asks to pick a course instead of drawing an empty chart while none is selected', async () => {
       create('all');
       await settle({ ...HEALTHY, [ALERTS]: [], [PLATFORM]: [kpi(null, 90)] });
 
-      expect(text()).toContain('Sin cursos con datos');
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(text()).toContain('Elegí un curso');
       expect(
         host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-progress'),
       ).toBeNull();

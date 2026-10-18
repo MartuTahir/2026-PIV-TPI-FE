@@ -5075,12 +5075,7 @@
           "bodyNoTime": "Some data could not be read again. Showing the latest data received; it retries in a minute."
         },
         "course": {
-          "label": "Course",
-          "none": "No courses",
-          "noneHint": "There are no courses with alerts or surveys to pick yet.",
-          "search": "Search course…",
-          "noResults": "No course matches",
-          "option": "Course {{ name }}"
+          "label": "Course"
         },
         "stats": {
           "label": "Platform status",
@@ -5158,8 +5153,8 @@
           "medium": "Medium",
           "low": "Low",
           "link": "View teacher panel",
-          "emptyTitle": "No courses with data",
-          "emptyDescription": "There are no courses with surveys or alerts to show yet."
+          "emptyTitle": "Pick a course",
+          "emptyDescription": "Pick a course above to see how at-risk its students are."
         },
         "csatChart": {
           "title": "Satisfaction by course",

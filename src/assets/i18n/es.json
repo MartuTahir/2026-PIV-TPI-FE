@@ -5075,12 +5075,7 @@
           "bodyNoTime": "No se pudieron volver a leer algunos datos. Se muestran los últimos que llegaron y se reintenta en un minuto."
         },
         "course": {
-          "label": "Curso",
-          "none": "Sin cursos",
-          "noneHint": "Todavía no hay cursos con alertas o encuestas para elegir.",
-          "search": "Buscar curso…",
-          "noResults": "Ningún curso coincide",
-          "option": "Curso {{ name }}"
+          "label": "Curso"
         },
         "stats": {
           "label": "Estado de la plataforma",
@@ -5158,8 +5153,8 @@
           "medium": "Medio",
           "low": "Bajo",
           "link": "Ver panel docente",
-          "emptyTitle": "Sin cursos con datos",
-          "emptyDescription": "Todavía no hay cursos con encuestas ni alertas para mostrar."
+          "emptyTitle": "Elegí un curso",
+          "emptyDescription": "Elegí un curso arriba para ver el riesgo de sus alumnos."
         },
         "csatChart": {
           "title": "Satisfacción por curso",
