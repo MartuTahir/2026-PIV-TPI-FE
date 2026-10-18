@@ -29,6 +29,8 @@ interface BadgesCatalogInternals {
   editing: Signal<BadgeCatalog | null>;
   description: WritableSignal<string>;
   startEdit: (badge: BadgeCatalog) => void;
+  cancelForm: () => void;
+  formValid: Signal<boolean>;
   icon: (i: BadgeCatalog) => unknown;
 }
 
@@ -426,6 +428,58 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.showForm()).toBe(true);
       expect(text).toContain('No se pudo guardar la insignia');
       expect(text).toContain('Ya existe una insignia con este nombre');
+    });
+
+    it('starts a new badge clean after a cancelled edit, and creates it instead of updating the old one', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      badgesDataMock.update.mockReturnValue(
+        throwError(() => new BadgesApiError('update', 409, 'badge.duplicate-name', 'dup')),
+      );
+      comp.startEdit(PER_NODE_BADGE);
+      comp.submit(new Event('submit'));
+      comp.cancelForm();
+
+      comp.showForm.set(true);
+      harness.detectChanges();
+      const text = harness.routeNativeElement!.textContent ?? '';
+
+      expect(comp.editing()).toBeNull();
+      expect(comp.name()).toBe('');
+      expect(comp.description()).toBe('');
+      expect(text).toContain('Nueva insignia');
+      expect(text).not.toContain('Ya existe una insignia con este nombre');
+
+      comp.name.set('Maratonista');
+      comp.iconSel.set('GENERIC_GEM');
+      comp.criterion.set('ZONE_P90');
+      comp.submit(new Event('submit'));
+
+      expect(badgesDataMock.create).toHaveBeenCalledTimes(1);
+      expect(badgesDataMock.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not save an edit whose name was erased', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      comp.startEdit(PER_NODE_BADGE);
+
+      comp.name.set('   ');
+      comp.submit(new Event('submit'));
+
+      expect(comp.formValid()).toBe(false);
+      expect(badgesDataMock.update).not.toHaveBeenCalled();
+      expect(comp.showForm()).toBe(true);
+    });
+
+    it('never offers Edit to a student, not even on the badges of the course', async () => {
+      await setup([PER_NODE_BADGE]);
+      (TestBed.inject(RoadmapRoleService).role as WritableSignal<'TEACHER' | 'STUDENT'>).set(
+        'STUDENT',
+      );
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+
+      expect(harness.routeNativeElement!.textContent).toContain('Experto en funcines');
+      expect(editButtons()).toHaveLength(0);
     });
   });
 });
