@@ -9782,7 +9782,7 @@
     "evaluation": {
       "grade": "Nota: {{ grade }}",
       "unavailableTitle": "No pudimos obtener el resultado",
-      "unavailableBody": "La evaluación todavía no está disponible. Volvé a intentarlo en unos minutos.",
+      "unavailableBody": "No pudimos obtener el resultado ahora. Podés consultar más tarde.",
       "resultTitle": "Resultado de la entrega",
       "noCompile": "Tu entrega tiene errores de compilación.",
       "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",

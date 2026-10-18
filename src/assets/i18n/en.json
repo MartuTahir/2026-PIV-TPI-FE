@@ -9782,7 +9782,7 @@
     "evaluation": {
       "grade": "Grade: {{ grade }}",
       "unavailableTitle": "We could not get the result",
-      "unavailableBody": "The evaluation is not available yet. Try again in a few minutes.",
+      "unavailableBody": "We could not get the result right now. You can check again later.",
       "resultTitle": "Submission result",
       "noCompile": "Your submission has compilation errors.",
       "error": "We could not complete the evaluation. It is pending review.",
