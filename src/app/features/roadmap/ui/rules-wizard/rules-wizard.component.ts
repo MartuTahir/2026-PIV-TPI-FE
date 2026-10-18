@@ -141,7 +141,9 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
               @for (candidate of candidates(); track candidate.id) {
                 <generic-checkbox
                   [label]="candidate.name"
-                  [description]="candidate.detail ?? ''"
+                  [description]="
+                    candidate.misplaced ? ('rulesWizard.misplaced' | t) : (candidate.detail ?? '')
+                  "
                   [disabled]="candidate.blocked"
                   [checked]="isSelected(candidate.id)"
                   (checkedChange)="toggle(candidate.id, $event)"
@@ -165,7 +167,11 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
                     @for (candidate of candidates(); track candidate.id) {
                       <generic-checkbox
                         [label]="candidate.name"
-                        [description]="candidate.detail ?? ''"
+                        [description]="
+                          candidate.misplaced
+                            ? ('rulesWizard.misplaced' | t)
+                            : (candidate.detail ?? '')
+                        "
                         [disabled]="candidate.blocked"
                         [checked]="group.ids.includes(candidate.id)"
                         (checkedChange)="toggleInGroup(group.id, candidate.id, $event)"

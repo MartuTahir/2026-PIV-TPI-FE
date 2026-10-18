@@ -33,12 +33,18 @@ export interface RuleCandidate {
   readonly detail?: string;
   /** Requiring it would close a cycle. */
   readonly blocked: boolean;
+  /**
+   * A saved prerequisite that no longer comes before the node (one of them was moved). It cannot
+   * be required anymore, but it stays enabled so the teacher can take it out of the rule.
+   */
+  readonly misplaced?: boolean;
 }
 
 /**
  * What the rule of a node can require: the nodes above it in its unit, plus any prerequisite saved
- * before (so it can be removed). A node that would close a cycle comes blocked unless saved, and so
- * does one that no longer comes before the node, since a rule can only look backwards.
+ * before (so it can be removed). A node that would close a cycle comes blocked unless saved. A saved
+ * one that no longer comes before the node comes `misplaced`: a rule can only look backwards, so it
+ * is flagged, but never blocked, since a blocked one could not be taken out of the rule.
  */
 export function nodeRuleCandidates(
   sections: Section[],
@@ -60,12 +66,12 @@ export function nodeRuleCandidates(
       .filter(node => before.has(node.id) || saved.has(node.id))
       .map(node => {
         const index = section.activities.findIndex(activity => activity.id === node.id);
-        const blockedOrder = sameUnit && index >= editedIndex;
         return {
           id: node.id,
           name: node.name,
           detail: section.name,
-          blocked: blockedOrder || (blocked.has(node.id) && !saved.has(node.id)),
+          blocked: blocked.has(node.id) && !saved.has(node.id),
+          misplaced: sameUnit && index >= editedIndex,
         };
       });
   });
