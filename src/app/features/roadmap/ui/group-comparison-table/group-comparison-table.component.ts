@@ -26,11 +26,7 @@ import type { GroupComparisonRow } from '../../data-access/group-progress/group-
         <p class="xp-note">{{ 'groupProgress.comparison.xpNote' | t }}</p>
       </div>
 
-      <div
-        class="table-region"
-        role="region"
-        [attr.aria-label]="'groupProgress.comparison.tableLabel' | t"
-      >
+      <div class="table-region">
         <generic-table
           [caption]="'groupProgress.comparison.tableLabel' | t"
           [columns]="columns()"
@@ -87,6 +83,7 @@ import type { GroupComparisonRow } from '../../data-access/group-progress/group-
             }
           </ng-template>
 
+          <!-- ui-review: a visible button per row keeps the only action one tab stop away; a ⋮ menu would hide it. -->
           <ng-template genericTableCell="actions" let-row>
             @let item = summaryOf(row);
             <generic-button
@@ -104,45 +101,7 @@ import type { GroupComparisonRow } from '../../data-access/group-progress/group-
       </div>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .group-comparison {
-      display: grid;
-      gap: 0.75rem;
-    }
-    .comparison-head {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .title {
-      margin: 0;
-      font-size: var(--fs-h3);
-      color: var(--tpi-text);
-    }
-    .xp-note {
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-    .group-name {
-      font-weight: 600;
-      color: var(--tpi-text);
-    }
-    .number {
-      font-variant-numeric: tabular-nums;
-      color: var(--tpi-text);
-    }
-    .muted {
-      color: var(--tpi-text-secondary);
-    }
-    .error-msg {
-      font-size: var(--fs-small);
-      color: var(--tpi-danger);
-    }
-  `,
+  styleUrl: './group-comparison-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupComparisonTableComponent {
