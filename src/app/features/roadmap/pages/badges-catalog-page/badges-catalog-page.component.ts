@@ -1,4 +1,13 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -84,6 +93,7 @@ function createErrorKey(err: unknown): string {
 })
 export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
@@ -256,12 +266,17 @@ export class BadgesCatalogPageComponent {
     this.editing.set(badge);
     this.name.set(badge.name);
     this.description.set(badge.description ?? '');
-    this.iconSel.set(badge.code);
+    // The backend stores the icon code in upper case; the picker's keys are lower case.
+    this.iconSel.set(badge.code.toLowerCase());
     this.type.set(badge.type);
     this.criterion.set(badge.criterion ?? null);
     this.valueCriterion.set(badge.valueCriterion ?? null);
     this.nodeId.set(badge.nodeId ?? null);
     this.showForm.set(true);
+    // The form opens at the top of the page, maybe far from the card: take the focus to it.
+    afterNextRender(() => this.nameInput()?.nativeElement.querySelector('input')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /** PUT is a full replacement: the rule goes as the badge had it, with the edited texts and icon. */

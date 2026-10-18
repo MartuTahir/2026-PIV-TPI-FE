@@ -362,6 +362,13 @@ describe('BadgesCatalogPageComponent', () => {
       return [...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.catalog-card-edit')];
     }
 
+    /** Button of the icon picker for this icon code (the picker's keys are lower case). */
+    function iconOption(code: string): HTMLButtonElement | null {
+      return harness.routeNativeElement!.querySelector<HTMLButtonElement>(
+        `.icon-option[aria-label="${code}"]`,
+      );
+    }
+
     it('offers Edit only on the badges of the course, never on the system ones (DEC-006)', async () => {
       await open([SYSTEM_BADGE, PER_NODE_BADGE]);
 
@@ -383,7 +390,8 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.editing()).toEqual(PER_NODE_BADGE);
       expect(comp.name()).toBe('Experto en funcines');
       expect(comp.description()).toBe('Completá el desafío de Funciones.');
-      expect(comp.iconSel()).toBe('GENERIC_SWORD');
+      // The backend sends the code in upper case: the picker still shows the badge's icon chosen.
+      expect(iconOption('generic_sword')?.getAttribute('aria-pressed')).toBe('true');
       expect(text).toContain('Editar insignia');
       expect(text).toContain('guardar cambios');
       // The rule is not edited here: no type nor criterion fields.
@@ -393,16 +401,21 @@ describe('BadgesCatalogPageComponent', () => {
     it('saves the edited name, description and icon keeping the rule, then reloads the catalog', async () => {
       const comp = await open([PER_NODE_BADGE]);
       comp.startEdit(PER_NODE_BADGE);
+      harness.detectChanges();
       comp.name.set('Experto en funciones');
       comp.description.set('Superá el desafío de Funciones.');
-      comp.iconSel.set('GENERIC_GEM');
+      iconOption('generic_gem')!.click();
+      harness.detectChanges();
+
+      expect(iconOption('generic_gem')?.getAttribute('aria-pressed')).toBe('true');
+      expect(iconOption('generic_sword')?.getAttribute('aria-pressed')).toBe('false');
 
       comp.submit(new Event('submit'));
 
       expect(badgesDataMock.update).toHaveBeenCalledWith(COURSE_ID, 'b-9', {
         name: 'Experto en funciones',
         description: 'Superá el desafío de Funciones.',
-        icon: 'GENERIC_GEM',
+        icon: 'generic_gem',
         type: 'PER_NODE',
         criterion: 'SPECIFIC_MANDATORY_NODE',
         valueCriterion: undefined,
@@ -412,6 +425,18 @@ describe('BadgesCatalogPageComponent', () => {
       expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(2);
       expect(comp.showForm()).toBe(false);
       expect(comp.editing()).toBeNull();
+    });
+
+    it('takes the focus to the name field when the edit form opens', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+
+      comp.startEdit(PER_NODE_BADGE);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(
+        harness.routeNativeElement!.querySelector('input[name="nombre"]'),
+      );
     });
 
     it('keeps the form open and says why when the new name is already taken (409)', async () => {
