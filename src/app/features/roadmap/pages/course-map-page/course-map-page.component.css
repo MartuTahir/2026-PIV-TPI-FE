@@ -127,10 +127,8 @@
 }
 
 .side-title {
+  display: block;
   margin-top: var(--space-2);
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--accent-primary);
   overflow-wrap: anywhere;
 }
 
@@ -172,9 +170,7 @@
 }
 
 .side-heading {
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--accent-primary);
+  display: block;
 }
 
 .side-count {

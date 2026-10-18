@@ -93,12 +93,10 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          [regenerating]="isRegeneratingCode()"
-          [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
-          (regenerate)="regenerateInvitationCode()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
+          (manageInvitations)="goToInvitations(currentCohort.id)"
         />
 
         <app-cohort-professor-nav
@@ -200,8 +198,6 @@ export class CohortLayoutPageComponent {
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
-  readonly isRegeneratingCode = this.facade.isRegeneratingCode;
-  readonly regenerateCodeError = this.facade.regenerateCodeError;
 
   readonly isGestor = computed(() => {
     const membershipRole = this.facade.membership()?.role;
@@ -258,12 +254,15 @@ export class CohortLayoutPageComponent {
     this.facade.reload();
   }
 
-  regenerateInvitationCode(): void {
-    this.facade.regenerateInvitationCode();
-  }
-
   goBack(): void {
     void this.router.navigate(['/courses']);
+  }
+
+  goToInvitations(cohortId: string): void {
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'participants'], {
+      queryParams: { tab: 'invitations' },
+    });
   }
 
   openMarketplace(cohortId: string): void {

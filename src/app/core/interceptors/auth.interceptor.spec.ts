@@ -5,8 +5,12 @@ import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
+import { TokenStoreService } from '../services/token-store.service';
 import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
+import { I18nPort } from '../i18n/i18n.port';
+import en from '../../../assets/i18n/en.json';
 
 describe('authInterceptor', () => {
   let httpClient: HttpClient;
@@ -18,6 +22,7 @@ describe('authInterceptor', () => {
     url: string;
   };
   let toastSpy: { error: ReturnType<typeof vi.fn> };
+  let tokenStoreSpy: { patchClaims: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     authServiceSpy = {
@@ -31,6 +36,9 @@ describe('authInterceptor', () => {
     toastSpy = {
       error: vi.fn(),
     };
+    tokenStoreSpy = {
+      patchClaims: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -39,6 +47,8 @@ describe('authInterceptor', () => {
         { provide: AuthService, useValue: authServiceSpy },
         { provide: Router, useValue: routerSpy },
         { provide: ToastService, useValue: toastSpy },
+        { provide: TokenStoreService, useValue: tokenStoreSpy },
+        provideFakeI18n(),
       ],
     });
 
@@ -165,6 +175,76 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/onboarding');
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+  });
+
+  describe('403 terms-pending', () => {
+    it('navigates to /accept-terms at any time (scenario 6), and propagates the error', () => {
+      routerSpy.url = '/dashboard';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/terms-pending',
+          status: 403,
+          title: 'Terms Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/accept-terms');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('terms-pending');
+    });
+
+    it('flags the claim before navigating, so gatesGuard keeps the user on /accept-terms', () => {
+      routerSpy.url = '/dashboard';
+
+      httpClient.get('/api/notifications/unread-count').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/terms-pending',
+          status: 403,
+          title: 'Terms Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(tokenStoreSpy.patchClaims).toHaveBeenCalledExactlyOnceWith({
+        termsReacceptanceRequired: true,
+      });
+      expect(tokenStoreSpy.patchClaims).toHaveBeenCalledBefore(routerSpy.navigateByUrl);
+    });
+
+    it('does not navigate again when already on /accept-terms', () => {
+      routerSpy.url = '/accept-terms';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/users/me/terms/accept').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/users/me/terms/accept').flush(
+        {
+          type: 'https://api.example.com/errors/terms-pending',
+          status: 403,
+          title: 'Terms Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
     });
   });
 
@@ -440,5 +520,48 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/account-pending');
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
+  });
+});
+
+describe('authInterceptor in the language the user picked', () => {
+  const toastSpy = { error: vi.fn() };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        { provide: ToastService, useValue: toastSpy },
+        provideFakeI18n({ 'errors.byType.edit-conflict': en.errors.byType['edit-conflict'] }),
+      ],
+    });
+    await TestBed.inject(I18nPort).setLang('en');
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    toastSpy.error.mockReset();
+  });
+
+  it('toasts and propagates the agreed message translated', () => {
+    let caught: unknown;
+    TestBed.inject(HttpClient)
+      .get('/api/data')
+      .subscribe({ error: (err: unknown) => (caught = err) });
+
+    TestBed.inject(HttpTestingController).expectOne('/api/data').flush(
+      {
+        type: 'https://api.example.com/errors/edit-conflict',
+        status: 409,
+        title: 'Conflict',
+        detail: 'version mismatch',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastSpy.error).toHaveBeenCalledWith(en.errors.byType['edit-conflict']);
+    expect((caught as ApiError).message).toBe(en.errors.byType['edit-conflict']);
   });
 });

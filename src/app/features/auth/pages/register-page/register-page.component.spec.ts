@@ -1,11 +1,27 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
+import { TermsService } from '../../data-access/terms.service';
 import { RegisterPageComponent } from './register-page.component';
+
+/** `TermsAcceptanceComponent` has its own spec; here it only needs to render without a backend. */
+function stubTermsService(): TermsService {
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => undefined,
+    isLoading: (): boolean => true,
+    error: (): unknown => undefined,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+  } as unknown as TermsService;
+}
 
 describe('RegisterPageComponent', () => {
   let fixture: ComponentFixture<RegisterPageComponent>;
@@ -33,7 +49,9 @@ describe('RegisterPageComponent', () => {
       imports: [RegisterPageComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { terms: (): Observable<null> => of(null) } },
+        provideFakeI18n(),
+        { provide: AuthService, useValue: {} },
+        { provide: TermsService, useValue: stubTermsService() },
       ],
     });
     fixture = TestBed.createComponent(RegisterPageComponent);

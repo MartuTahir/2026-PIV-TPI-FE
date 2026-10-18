@@ -13,6 +13,7 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericIcon,
   GenericSpinner,
@@ -45,6 +46,7 @@ const HISTORY_ROUTE = '/notifications';
     GenericIcon,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericSpinner,
     NotificationFiltersComponent,

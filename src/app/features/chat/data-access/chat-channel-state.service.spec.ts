@@ -93,6 +93,20 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(payload.content).toBe('Hola a todos');
       expect(payload).not.toHaveProperty('authorId');
       expect(payload).not.toHaveProperty('client_message_id');
+      expect(payload).not.toHaveProperty('mentions');
+    });
+
+    it('sends the people a message mentions and sends them again on a retry (HU3/16)', () => {
+      service.initializeChannel('channel-101');
+
+      const correlationId = service.sendMessage('user-99', '@Bruno Pérez mirá', ['u-bruno']);
+      service.retryMessage(correlationId);
+
+      const [first, retried] = stompMock.sentMessages.map(
+        sent => sent.payload as SendStompChatMessagePayload,
+      );
+      expect(first.mentions).toEqual(['u-bruno']);
+      expect(retried.mentions).toEqual(['u-bruno']);
     });
 
     it('throws error when attempting to send without active channel', () => {

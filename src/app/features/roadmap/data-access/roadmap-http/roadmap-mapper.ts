@@ -18,6 +18,8 @@ import {
   NodeDetail,
   NodeProgress,
   NodeRules,
+  RuleGroup,
+  RuleNode,
   NodeType,
   PrerequisiteMode,
   Progress,
@@ -31,6 +33,7 @@ import {
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
+import { isRuleGroup, ruleLeaves } from '../../domain/rule-tree';
 import {
   BackendBiome,
   BackendCourseMaterials,
@@ -43,7 +46,9 @@ import {
   BackendNodeResponse,
   BackendNodeType,
   BackendRoadmapResponse,
+  BackendRuleNode,
   BackendRulesRequest,
+  BackendRuleTreeRequest,
   BackendSectionRulesRequest,
   BackendRulesResponse,
   BackendSectionRequest,
@@ -131,6 +136,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     positionY: node.positionY ?? 0,
     sortOrder: node.sortOrder,
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
+    ...ruleOf(node.rule),
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
     iconKey: backendIconKeyToFront(node.iconKey),
@@ -190,6 +196,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
+    visible: section.visible ?? true,
     ...(section.prerequisiteMode ? { prerequisiteMode: section.prerequisiteMode } : {}),
     ...(section.prerequisiteSectionIds?.length
       ? { prerequisiteSectionIds: [...section.prerequisiteSectionIds] }
@@ -212,7 +219,13 @@ export function backendRoadmapToRoadmap(
   const connections: Connection[] = [];
   for (const section of dto.sections) {
     for (const node of section.nodes) {
-      for (const originId of node.prerequisiteNodeIds ?? []) {
+      const rule = fromBackendRule(node.rule);
+      // A nested rule may list in its flat field only the top-level nodes: the graph draws every leaf.
+      const origins = new Set([
+        ...(node.prerequisiteNodeIds ?? []),
+        ...(rule ? ruleLeaves(rule) : []),
+      ]);
+      for (const originId of origins) {
         connections.push({
           id: `${originId}->${node.id}`,
           nodeOriginId: originId,
@@ -306,6 +319,48 @@ export function toBackendRulesBody(
   return { mode, prerequisiteNodeIds };
 }
 
+/** Rule tree -> backend `PATCH /rules` body (nested rules only; a flat rule uses the flat body). */
+export function toBackendRuleTreeBody(rule: RuleGroup): BackendRuleTreeRequest {
+  return { rule: toBackendRule(rule) as BackendRuleTreeRequest['rule'] };
+}
+
+/** Front rule tree -> backend rule tree (a copy: the camel-case interceptor makes it `element_id`). */
+export function toBackendRule(rule: RuleNode): BackendRuleNode {
+  return isRuleGroup(rule)
+    ? { op: rule.op, operands: rule.operands.map(toBackendRule) }
+    : { elementId: rule.elementId };
+}
+
+/**
+ * Backend rule tree -> front rule tree, only for the shapes this editor knows (groups of nodes).
+ * Anything else — such as a leaf asking for XP, which belongs to unit rules — gives `undefined`
+ * so the caller falls back to the flat fields instead of showing half a rule.
+ */
+export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGroup | undefined {
+  const rule = dto ? readRule(dto) : undefined;
+  return rule && isRuleGroup(rule) ? rule : undefined;
+}
+
+function readRule(dto: unknown): RuleNode | undefined {
+  if (typeof dto !== 'object' || dto === null) return undefined;
+  const candidate = dto as Record<string, unknown>;
+  if (typeof candidate['elementId'] === 'string' && !('operands' in candidate)) {
+    return { elementId: candidate['elementId'] };
+  }
+  const op = candidate['op'];
+  const operands = candidate['operands'];
+  if ((op !== 'AND' && op !== 'OR') || !Array.isArray(operands)) return undefined;
+  const read = operands.map(readRule);
+  if (read.some(operand => operand === undefined)) return undefined;
+  return { op, operands: read as RuleNode[] };
+}
+
+/** `{ rule }` for an activity when the backend sent a readable tree, nothing otherwise. */
+function ruleOf(dto: BackendRuleNode | null | undefined): { rule?: RuleGroup } {
+  const rule = fromBackendRule(dto);
+  return rule ? { rule } : {};
+}
+
 /** Unit rules -> backend `PATCH /sections/{sectionId}/rules` body. */
 export function toBackendSectionRulesBody(
   mode: PrerequisiteMode,
@@ -324,6 +379,7 @@ export function backendRulesToNodeRules(
     nodeId,
     mode: dto.mode,
     prerequisiteNodeIds: dto.prerequisiteNodeIds ?? fallbackIds,
+    ...ruleOf(dto.rule),
   };
 }
 

@@ -27,7 +27,7 @@ export const NOT_MOCK_MESSAGE = 'El back no está en modo mock';
  * the student's balance in tpi-market's mock Bank (credit, set an exact amount).
  *
  * Container (it talks to `DevMockBankService`). Renders nothing, and never calls the
- * backend, unless `DEV_GOD_MODE_ENABLED` is true (non-production builds). The balance is
+ * backend, unless `DEV_GOD_MODE_ENABLED` is explicitly true. The balance is
  * only requested once the panel is opened.
  */
 @Component({

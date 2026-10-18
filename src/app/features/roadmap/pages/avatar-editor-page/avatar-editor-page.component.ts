@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, inject } from '@angular/core';
 
 import { TPipe } from '../../../../core/i18n';
 import { Router, RouterLink } from '@angular/router';
 import { AvatarPanelComponent } from '../../ui/avatar-panel/avatar-panel.component';
+import { AvatarModularService } from '../../engine/avatar-modular.service';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
@@ -21,10 +22,19 @@ import { GenericButton } from '@2026-p4-fe/ui';
   styleUrl: './avatar-editor-page.component.css',
   templateUrl: './avatar-editor-page.component.html',
 })
-export class AvatarEditorPageComponent {
+export class AvatarEditorPageComponent implements OnDestroy {
   private readonly router = inject(Router);
+  private readonly avatarModular = inject(AvatarModularService);
 
   protected back(): void {
     void this.router.navigate(['/courses']);
+  }
+
+  /**
+   * Uploads the last change right away: the panel saves debounced, and the world reads the backend
+   * when it is entered, so a pending write would leave the previous avatar on screen.
+   */
+  ngOnDestroy(): void {
+    this.avatarModular.flush();
   }
 }

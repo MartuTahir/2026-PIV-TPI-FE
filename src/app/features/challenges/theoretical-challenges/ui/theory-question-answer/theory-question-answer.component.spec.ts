@@ -302,7 +302,7 @@ describe('TheoryQuestionAnswerComponent', () => {
       expect(blank(fixture, 1).querySelector('select')).not.toBeNull();
       expect(blank(fixture, 2).querySelector('input')).not.toBeNull();
       expect(blank(fixture, 3).querySelector('select')).not.toBeNull();
-      expect(blank(fixture, 4).querySelector('input[type="number"]')).not.toBeNull();
+      expect(blank(fixture, 4).querySelector('input[inputmode="decimal"]')).not.toBeNull();
     });
 
     it('asks to pick an option with its accent: "Elegí" (H8)', () => {
@@ -418,7 +418,7 @@ describe('TheoryQuestionAnswerComponent', () => {
 
       expect(el.textContent).toContain('b = 7');
       expect(el.textContent).toContain('h = 3');
-      expect(el.querySelector('input[type="number"]')).not.toBeNull();
+      expect(el.querySelector('input[inputmode="decimal"]')).not.toBeNull();
     });
 
     it.each(['CALCULATED', 'CALCULATED_SIMPLE'])('answers %s with its number, as {value}', type => {
@@ -429,13 +429,31 @@ describe('TheoryQuestionAnswerComponent', () => {
       });
 
       const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-        'input[type="number"]',
+        'input[inputmode="decimal"]',
       )!;
       input.value = '21';
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
       expect(emitted).toEqual({ value: 21 });
+    });
+
+    it('takes a decimal comma as a point: the field is text, so the browser does not drop it', () => {
+      const { fixture, component } = render({ type: 'NUMERIC', payload: {} });
+      let emitted: unknown;
+      component.response.subscribe(value => {
+        emitted = value;
+      });
+
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[inputmode="decimal"]',
+      )!;
+      expect(input.type).toBe('text');
+      input.value = '12,5';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(emitted).toEqual({ value: 12.5 });
     });
 
     it('shows the options with two decimals, and answers the chosen one as {selectedIndex}', () => {

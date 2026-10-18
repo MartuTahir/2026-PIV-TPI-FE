@@ -1,6 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { ApiError } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  errorMessageKey,
+  type ErrorTypeSlug,
+} from '../../../core/models/problem-details.model';
 
 /**
  * How the economy page explains a failed call (agreed with Accounting for HU114, grouped by the
@@ -184,6 +188,23 @@ export function toAccountingLoadError(error: unknown): AccountingLoadError {
     ? (KIND_BY_CODE[facts.code] ?? 'unknown')
     : kindWithoutCode(facts.status, slug);
   return { kind, ...shown, ...(slug ? { code: slug } : {}) };
+}
+
+/**
+ * Interceptor error type of each failure common to every service: the page shows the message
+ * agreed for it (`errors.byType.<slug>`, the one `authInterceptor` uses) instead of its own copy.
+ * The failures that only Accounting knows (no account, provisioning, inactive, busy) keep theirs.
+ */
+const GENERAL_SLUG_BY_KIND: Partial<Record<AccountingLoadErrorKind, ErrorTypeSlug>> = {
+  'session-expired': 'not-authenticated',
+  forbidden: 'access-denied',
+  unavailable: 'service-unavailable',
+};
+
+/** i18n key of the interceptor message for a failure common to every service; else `undefined`. */
+export function generalErrorMessageKey(kind: AccountingLoadErrorKind): string | undefined {
+  const slug = GENERAL_SLUG_BY_KIND[kind];
+  return slug ? errorMessageKey(slug) : undefined;
 }
 
 /** One instance the equipment save could not equip, as `PUT .../me/items/equipped` returns it. */

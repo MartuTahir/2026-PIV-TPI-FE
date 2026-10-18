@@ -8,7 +8,8 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject } from 'rxjs';
 import { expect, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
@@ -473,118 +474,6 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()).toBeNull();
   });
 
-  describe('when the open panel has changes that were not saved', () => {
-    function question(): HTMLElement | null {
-      return element().querySelector<HTMLElement>('[role="alertdialog"]');
-    }
-
-    function answer(label: string): void {
-      const button = Array.from(element().querySelectorAll('button')).find(
-        candidate => candidate.textContent?.trim() === label,
-      );
-      if (!button) throw new Error(`Button "${label}" not rendered`);
-      button.click();
-      fixture.detectChanges();
-    }
-
-    async function editPar01WithAChange(): Promise<void> {
-      await createFixture();
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-      modal()?.draftValue.set(20);
-      fixture.detectChanges();
-    }
-
-    it('should ask before another parameter replaces the panel', async () => {
-      await editPar01WithAChange();
-
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(question()?.textContent).toContain('Hay cambios sin guardar');
-    });
-
-    it('should open the other parameter once the admin agrees to discard', async () => {
-      await editPar01WithAChange();
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      answer('Salir sin guardar');
-
-      expect(modal()?.parameter().key).toBe('PAR-19');
-      expect(question()).toBeNull();
-    });
-
-    it('should keep the panel and the change when the admin keeps editing', async () => {
-      await editPar01WithAChange();
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      answer('Seguir editando');
-
-      expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(modal()?.draftValue()).toBe(20);
-    });
-
-    it('should ask before the history replaces the panel, and open it only after discarding', async () => {
-      await editPar01WithAChange();
-
-      pickAction('PAR-01', 'Historial');
-      fixture.detectChanges();
-      expect(modal()).not.toBeNull();
-      expect(question()).not.toBeNull();
-
-      answer('Salir sin guardar');
-      expect(modal()).toBeNull();
-      expect(element().querySelector('app-parameter-history-panel')).not.toBeNull();
-    });
-
-    it('should ask before editing the same parameter again, which would reset the form', async () => {
-      await editPar01WithAChange();
-
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-
-      expect(question()).not.toBeNull();
-      expect(modal()?.draftValue()).toBe(20);
-    });
-
-    it('should not ignore the click while the low-XP question is open', async () => {
-      await createFixture();
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-      modal()?.dialog.set({
-        kind: 'low-xp',
-        items: [{ key: 'ultra', xp: 5, lowerThan: [{ key: 'easy', xp: 10 }] }],
-      });
-      fixture.detectChanges();
-
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(question()?.textContent).toContain('Hay cambios sin guardar');
-
-      answer('Salir sin guardar');
-
-      expect(modal()?.parameter().key).toBe('PAR-19');
-      expect(question()).toBeNull();
-    });
-
-    it('should not ask when the panel has nothing unsaved', async () => {
-      await createFixture();
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      expect(question()).toBeNull();
-      expect(modal()?.parameter().key).toBe('PAR-19');
-    });
-  });
-
   it('should save through the mutation service, reload the catalog and close the modal', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
@@ -618,6 +507,20 @@ describe('ParameterCatalogPageComponent', () => {
     expect(updateCalls[1].idempotencyKey).toBe(updateCalls[0].idempotencyKey);
   });
 
+  it('should stop listening to a save in flight when the page is destroyed', async () => {
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+    const pending = new Subject<ParameterToEdit>();
+    updateResult = pending;
+    modal()?.confirmed.emit({ value: 12, reason: 'Ajuste por calibración' });
+    expect(pending.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
+  });
+
   it('should keep the modal open with the backend message when the save fails', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
@@ -649,12 +552,118 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
   });
 
-  describe('history in the side panel', () => {
+  describe('focus when a drawer closes', () => {
+    function kebabOf(key: string): HTMLButtonElement {
+      const kebab = actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button.kebab');
+      if (!kebab) {
+        throw new Error(`No kebab for ${key}`);
+      }
+      return kebab;
+    }
+
+    /** As a browser does: a click focuses the kebab, then the menu item, before it fires. */
+    function pickLikeABrowser(key: string, label: string): void {
+      const kebab = kebabOf(key);
+      kebab.focus();
+      kebab.click();
+      fixture.detectChanges();
+      const item = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+      ).find(candidate => candidate.textContent?.trim() === label);
+      item?.focus();
+      item?.click();
+      fixture.detectChanges();
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      element().remove();
+    });
+
+    it('should give the focus back to the kebab when the edit drawer is cancelled', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      modal()?.cancelled.emit();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+
+    it('should give the focus back to the kebab when the history drawer is closed', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Historial');
+      await settle();
+      element().querySelector<HTMLButtonElement>('button[aria-label="Cerrar historial"]')?.click();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+
+    it('should not keep an opener for an action that opened nothing', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+      fixture.componentInstance.saving.set(true);
+
+      pickLikeABrowser('PAR-01', 'Historial');
+      await settle();
+      fixture.componentInstance.saving.set(false);
+      fixture.componentInstance.openEditModal(apiParameters[1]);
+      await settle();
+      modal()?.cancelled.emit();
+      await settle();
+
+      expect(document.activeElement).not.toBe(kebabOf('PAR-01'));
+    });
+
+    it('should keep the opener of a drawer that opens before the focus is restored', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      modal()?.cancelled.emit();
+      // The restore is scheduled while no drawer is open, and a new one opens before it runs.
+      (
+        fixture.componentInstance as unknown as { restoreRowActionFocus(): void }
+      ).restoreRowActionFocus();
+      kebabOf('PAR-19').focus();
+      fixture.componentInstance.runRowAction('PAR-19', 'history');
+      await settle();
+
+      fixture.componentInstance.closeHistory();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-19'));
+    });
+
+    it('should give the focus back to the kebab after a successful save', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      fixture.componentInstance.saveParameter({ value: 12, reason: 'ajuste' });
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+  });
+
+  describe('history in the drawer', () => {
     function historyPanel(): HTMLElement | null {
       return element().querySelector('app-parameter-history-panel');
     }
 
-    it('should open the history of a row in the side panel without navigating', async () => {
+    it('should open the history of a row in a drawer without navigating', async () => {
       await createFixture();
 
       pickAction('PAR-01', 'Historial');
@@ -662,8 +671,8 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(historyPanel()).not.toBeNull();
       expect(historyKeyAsked()).toBe('PAR-01');
-      expect(element().querySelector('aside')?.getAttribute('aria-label')).toBe(
-        'Historial de parámetro',
+      expect(historyPanel()?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+        'Historial de PAR-01',
       );
     });
 
@@ -831,6 +840,31 @@ describe('ParameterCatalogPageComponent', () => {
         http.expectOne(`${PROFILE_URL}usr-admin-1`).flush(luciano);
         fixture.detectChanges();
         expect(authorNames()).toEqual(['Luciano Paz', 'Sistema']);
+      });
+
+      it('should explain a history that failed to load in the active language', async () => {
+        await createFixture();
+        historyResource.error = (): unknown => new HttpErrorResponse({ status: 500 });
+        const port = TestBed.inject(I18nPort) as FakeI18nPort;
+        const spanish = port.t.bind(port);
+        // Not reading port.lang() here: the page itself must depend on the language.
+        let english = false;
+        vi.spyOn(port, 't').mockImplementation((key, params) =>
+          english && key === 'admin.backoffice.parameters.history.loadError'
+            ? 'The parameter history could not be loaded.'
+            : spanish(key, params),
+        );
+
+        expect(fixture.componentInstance.historyError()).toBe(
+          'No se pudo cargar el historial del parámetro.',
+        );
+
+        english = true;
+        await port.setLang('en');
+
+        expect(fixture.componentInstance.historyError()).toBe(
+          'The parameter history could not be loaded.',
+        );
       });
 
       it('should reload through the retry of the panel when the history failed to load', async () => {

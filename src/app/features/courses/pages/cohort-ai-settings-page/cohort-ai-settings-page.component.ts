@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { GenericBackLink, GenericSkeleton } from '@2026-p4-fe/ui';
 
@@ -33,6 +34,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 export class CohortAiSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly document = inject(DOCUMENT);
+  private readonly router = inject(Router);
 
   /** The teacher's own keys: each teacher manages only theirs. */
   readonly mine = MINE_SCOPE;
@@ -51,6 +53,14 @@ export class CohortAiSettingsPageComponent {
     const id = this.facade.cohort()?.id;
     return id ? `/courses/${id}/settings` : '/courses';
   });
+
+  /** The course evaluator waits for the course calibration: open that page. */
+  goToCalibration(): void {
+    const id = this.facade.cohort()?.id;
+    if (id) {
+      void this.router.navigate(['/courses', id, 'settings', 'calibration']);
+    }
+  }
 
   /** Removing a key in use: the functions are on this same page. */
   focusFunctions(): void {

@@ -19,36 +19,9 @@
   grid-template-columns: 1fr;
 }
 
-@media (width >= 480px) {
-  .form-row {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 .hint {
   font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
-}
-
-.terms-link {
-  font-size: var(--fs-micro);
-  place-self: flex-start start;
-  margin-top: calc(-1 * var(--space-2));
-}
-
-.terms-box {
-  margin-top: var(--space-2);
-  max-height: 12rem;
-  overflow-y: auto;
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--tpi-border);
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-}
-
-.terms-text {
-  white-space: pre-line;
 }
 
 .alert {

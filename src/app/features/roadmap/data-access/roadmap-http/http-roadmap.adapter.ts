@@ -15,6 +15,7 @@ import {
   NewSection,
   NodeDetail,
   NodeRules,
+  RuleGroup,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -25,7 +26,9 @@ import {
   StudentLevel,
   sortOrderOf,
 } from '../roadmap/roadmap.models';
+import { isNestedRule, ruleLeaves } from '../../domain/rule-tree';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
+import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import {
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
@@ -58,6 +61,7 @@ import {
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  toBackendRuleTreeBody,
   toBackendSectionRulesBody,
   fromBackendBiome,
   toBackendSectionBody,
@@ -74,28 +78,59 @@ const ROADMAP_API_PREFIX = '/roadmap';
 const COURSES_API_PREFIX = '/course';
 
 /**
- * Error thrown by the HTTP adapter. `code` is the suffix of the problem+json
- * `type` (e.g. `node.prerequisite-cycle`); gateway types (`access-denied`,
- * `route-not-found`, ...) pass through untouched for the global handler.
+ * Error thrown by the HTTP adapter. `code` is the service's own problem+json
+ * `code` (e.g. `ROADMAP_COURSES_SECTION_ORDER_INVALID`) or, when the body only
+ * carries a gateway `type`, its suffix (e.g. `access-denied`, `route-not-found`),
+ * which passes through untouched for the global handler.
  */
 export class RoadmapApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** The backend's own `detail` (Spanish), kept apart from the technical `message`. */
+  readonly detail?: string;
+  /** `code` member of the problem+json (e.g. `VALIDATION_ERROR`, `ROADMAP_NODE_NOT_FOUND`). */
+  readonly backendCode?: string;
+  /** `errors[]` of a validation problem: which field failed and why. */
+  readonly fieldErrors: readonly RoadmapFieldError[];
+  /** `trace_id` the backend stamps on the problem, to correlate a failure with its logs. */
+  readonly traceId?: string;
 
-  constructor(operation: string, status: number, code: string, message: string) {
+  constructor(
+    operation: string,
+    status: number,
+    code: string,
+    message: string,
+    extra: {
+      detail?: string;
+      backendCode?: string;
+      fieldErrors?: RoadmapFieldError[];
+      traceId?: string;
+    } = {},
+  ) {
     super(`Roadmap ${operation} failed: ${message}`);
     this.name = 'RoadmapApiError';
     this.status = status;
     this.code = code;
+    this.detail = extra.detail;
+    this.backendCode = extra.backendCode;
+    this.fieldErrors = extra.fieldErrors ?? [];
+    this.traceId = extra.traceId;
   }
 }
 
 /** Prefix of every gateway problem+json `type` (see the gateway contract skill). */
 const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
 
-function problemBody(
-  error: unknown,
-): { type?: unknown; title?: unknown; detail?: unknown } | undefined {
+function problemBody(error: unknown):
+  | {
+      type?: unknown;
+      title?: unknown;
+      detail?: unknown;
+      code?: unknown;
+      errors?: unknown;
+      traceId?: unknown;
+    }
+  | undefined {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
@@ -103,6 +138,20 @@ function problemBody(
     }
   }
   return undefined;
+}
+
+/**
+ * `code` of a failed request. The service stamps its own `code` and leaves `type` as
+ * `about:blank`; the gateway, instead, only fills `type`, so its slug is used then.
+ */
+function errorCode(rawType: string, bodyCode: unknown): string {
+  if (rawType.startsWith(PROBLEM_TYPE_PREFIX)) {
+    return rawType.slice(PROBLEM_TYPE_PREFIX.length);
+  }
+  if (typeof bodyCode === 'string' && bodyCode.length > 0) {
+    return bodyCode;
+  }
+  return rawType || 'unknown';
 }
 
 /** `forcedCode` replaces the code read from the problem+json, keeping its status and message. */
@@ -114,15 +163,32 @@ function toRoadmapApiError(
   const status = error instanceof HttpErrorResponse ? error.status : 0;
   const body = problemBody(error);
   const rawType = typeof body?.type === 'string' ? body.type : '';
-  const code =
-    forcedCode ??
-    (rawType.startsWith(PROBLEM_TYPE_PREFIX)
-      ? rawType.slice(PROBLEM_TYPE_PREFIX.length)
-      : rawType || 'unknown');
+  const code = forcedCode ?? errorCode(rawType, body?.code);
   const detail = typeof body?.detail === 'string' ? body.detail : undefined;
   const title = typeof body?.title === 'string' ? body.title : undefined;
+  // The interceptor camelCases every response and error body, so the service's `trace_id`
+  // reaches this adapter as `traceId`.
+  const traceId = typeof body?.traceId === 'string' ? body.traceId : undefined;
   const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
-  return new RoadmapApiError(operation, status, code, message);
+  return new RoadmapApiError(operation, status, code, message, {
+    detail,
+    backendCode: typeof body?.code === 'string' ? body.code : undefined,
+    fieldErrors: fieldErrorsOf(body?.errors),
+    traceId,
+  });
+}
+
+/** Reads the `errors[]` of a validation problem, skipping anything that is not a field error. */
+function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item: unknown): RoadmapFieldError[] => {
+    if (typeof item !== 'object' || item === null) return [];
+    const { field, code, params } = item as { field?: unknown; code?: unknown; params?: unknown };
+    if (typeof field !== 'string' || typeof code !== 'string') return [];
+    const safeParams =
+      typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {};
+    return [{ field, code, params: safeParams }];
+  });
 }
 
 /**
@@ -353,6 +419,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             challengeId: dto.challengeId ?? current.challengeId,
             livesPolicy: mergedLivesPolicy,
             iconKey: dto.iconKey ?? current.iconKey,
+            difficulty: dto.difficulty ?? current.difficulty,
           }),
         );
       }),
@@ -408,24 +475,38 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     activityId: string,
     direction: 'up' | 'down',
   ): Observable<void> {
-    void sectionId;
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
-        const index = activities.findIndex((activity: Activity) => activity.id === activityId);
-        const neighbor = direction === 'up' ? activities[index - 1] : activities[index + 1];
+        // Only the node's own unit takes part: `sortOrder` is per unit, so resolving the node in a
+        // global list would target the order of a node of another unit and make the move jump.
+        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const siblings = section?.activities ?? [];
+        const index = siblings.findIndex((activity: Activity) => activity.id === activityId);
+        const neighborIndex = direction === 'up' ? index - 1 : index + 1;
+        const neighbor = siblings[neighborIndex];
         if (index < 0 || !neighbor) {
           return throwError(
             () => new RoadmapApiError('moveActivity', 400, 'node.cannot-move', activityId),
           );
         }
-        // T-41.1: PATCH parcial con solo sortOrder — no toca livesPolicy.
-        // sortOrder is 1-based on the backend (min 1); the list index is 0-based.
-        const target = direction === 'up' ? index - 1 : index + 1;
+        // T-41.1: PATCH parcial con solo sortOrder — no toca livesPolicy. The target is the
+        // neighbor's own order (1-based, may have gaps after a delete), so the move lands exactly
+        // one step even when the sibling orders are not contiguous.
+        const from = sortOrderOf(siblings[index], index);
+        const targetOrder = sortOrderOf(neighbor, neighborIndex);
+        const to =
+          direction === 'up'
+            ? from > targetOrder
+              ? targetOrder
+              : targetOrder - 1
+            : from > targetOrder
+              ? targetOrder + 1
+              : targetOrder;
+        if (to === from || to < 1) return of(undefined);
         return this.http
           .patch<ApiResponse<BackendNodeResponse>>(
             `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-            toBackendNodePatchBody({ sortOrder: target + 1 }),
+            toBackendNodePatchBody({ sortOrder: to }),
           )
           .pipe(map((): void => undefined));
       }),
@@ -440,14 +521,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    */
   override reorderActivity(
     courseCohortId: string,
-    _sectionId: string,
+    sectionId: string,
     activityId: string,
     targetActivityId: string,
     before: boolean,
   ): Observable<void> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const activities = section
+          ? section.activities
+          : roadmap.sections.flatMap((s: Section) => s.activities);
         const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
         const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
         const dragged = activities[draggedIndex];
@@ -574,6 +658,18 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('addConnection', 404, 'node.not-found', nodeDestinationId),
           );
         }
+        if (destination.rule && isNestedRule(destination.rule)) {
+          // Adding an edge rewrites the rules as a flat list, which would drop the groups.
+          return throwError(
+            () =>
+              new RoadmapApiError(
+                'addConnection',
+                409,
+                'node.rule-combined',
+                `${nodeDestinationId} has combined rules: edit them in the rules editor`,
+              ),
+          );
+        }
         const origins = roadmap.connections
           .filter((connection: Connection) => connection.nodeDestinationId === nodeDestinationId)
           .map((connection: Connection) => connection.nodeOriginId);
@@ -614,6 +710,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         if (!destination) {
           return throwError(
             () => new RoadmapApiError('removeConnection', 404, 'node.not-found', nodeDestinationId),
+          );
+        }
+        if (destination.rule && isNestedRule(destination.rule)) {
+          return throwError(
+            () =>
+              new RoadmapApiError(
+                'removeConnection',
+                409,
+                'node.rule-combined',
+                `${nodeDestinationId} has combined rules: edit them in the rules editor`,
+              ),
           );
         }
         const remaining = roadmap.connections
@@ -667,6 +774,26 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendRulesToNodeRules(nodeId, response.data, prerequisiteNodeIds),
         ),
         this.fail('updateRules'),
+      );
+  }
+
+  /** Rule tree (PATCH /nodes/{nodeId}/rules with `{ rule }`): nested AND / OR groups of nodes. */
+  override updateRuleTree(
+    courseCohortId: string,
+    nodeId: string,
+    rule: RuleGroup,
+  ): Observable<NodeRules> {
+    void courseCohortId;
+    return this.http
+      .patch<ApiResponse<BackendRulesResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/rules`,
+        toBackendRuleTreeBody(rule),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendRulesResponse>) =>
+          backendRulesToNodeRules(nodeId, response.data, ruleLeaves(rule)),
+        ),
+        this.fail('updateRuleTree'),
       );
   }
 
