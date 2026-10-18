@@ -227,9 +227,14 @@ export class GoldenSetImportModalComponent {
         },
         error: (failure: unknown) => {
           this.busy.set(false);
+          const rejected = failure instanceof Error && failure.message === 'FAILED';
+          if (rejected) {
+            // A rejected batch never becomes READY: the next try creates a new one.
+            this.created = null;
+          }
           this.problem.set(
             this.i18n.t(
-              failure instanceof Error && failure.message === 'FAILED'
+              rejected
                 ? 'courses.calibration.import.rejected'
                 : 'courses.calibration.import.failed',
             ),
@@ -250,30 +255,32 @@ export class GoldenSetImportModalComponent {
    */
   private commitBatch(courseId: string, batchId: string, resumed: boolean): Observable<void> {
     const conflict = (failure: unknown): boolean => failureAnswer(failure)?.status === 409;
-    const validated = this.imports.validate(courseId, batchId).pipe(
-      switchMap(batch => {
+    const commit = (): Observable<void> => this.imports.commit(courseId, batchId);
+    const ensureReady = this.imports.validate(courseId, batchId).pipe(
+      map(batch => {
         if (batch.state !== 'READY') {
           throw new Error(batch.state);
         }
-        return this.imports.commit(courseId, batchId);
       }),
     );
     if (!resumed) {
-      return validated;
+      return ensureReady.pipe(switchMap(commit));
     }
-    return this.imports
-      .commit(courseId, batchId)
-      .pipe(
-        catchError((failure: unknown) =>
-          conflict(failure)
-            ? validated.pipe(
-                catchError((again: unknown) =>
-                  conflict(again) ? of(undefined) : throwError(() => again),
-                ),
-              )
-            : throwError(() => failure),
-        ),
-      );
+    return commit().pipe(
+      catchError((failure: unknown) =>
+        conflict(failure)
+          ? // Only the validation's 409 means "already committed"; a 409 from the second commit
+            // (draft full or published meanwhile) is a real failure and must surface.
+            ensureReady.pipe(
+              map(() => true),
+              catchError((again: unknown) =>
+                conflict(again) ? of(false) : throwError(() => again),
+              ),
+              switchMap(ready => (ready ? commit() : of(undefined))),
+            )
+          : throwError(() => failure),
+      ),
+    );
   }
 
   private reset(): void {
