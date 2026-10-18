@@ -267,7 +267,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
   });
 
-  it('removes a node from its row button, named in its accessible label', () => {
+  it('removes a node from its row button, named in its accessible label, once confirmed', () => {
     const { fixture, section, node } = firstNodeWhere(() => true);
     const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
       `[aria-label="Quitar el nodo ${node.name}"]`,
@@ -275,8 +275,33 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     remove?.click();
     fixture.detectChanges();
+    // Removing is destructive: the row button only asks, the node is still there.
+    expect(fixture.componentInstance.pendingRemoval()).toMatchObject({ kind: 'node', node });
+    expect(nodeIds(section.id)).toContain(node.id);
+
+    fixture.componentInstance.confirmRemoval();
+    fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
+  });
+
+  it('marks a unit hidden in Courses, which keeps its nodes, and leaves a visible one unmarked', () => {
+    const [hidden, shown] = store().sections();
+    hidden.visible = false;
+
+    expect(text(mount(hidden.name))).toContain('Oculta para estudiantes');
+    expect(text(mount(shown.name))).not.toContain('Oculta para estudiantes');
+  });
+
+  it('keeps the node when the removal is cancelled', () => {
+    const { fixture, section, node } = firstNodeWhere(() => true);
+    const component = fixture.componentInstance;
+
+    component.removeRow({ kind: 'node', node });
+    component.cancelRemoval();
+
+    expect(component.pendingRemoval()).toBeNull();
+    expect(nodeIds(section.id)).toContain(node.id);
   });
 
   it('opens the node assistant with the unit preselected, and saves its node', () => {
@@ -611,6 +636,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(fixture.componentInstance.detailsOf(linkRow!)).toContain('Lectura sin configurar');
       expect(rowOf(fixture, LINK.title).querySelector('a')?.getAttribute('href')).toBe(LINK.url);
       expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
+    });
+
+    it('asks before deleting a material from Courses, and deletes it only once confirmed', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+
+      component.removeRow(row);
+      expect(removed).toEqual([]);
+      // The material is deleted from the course, not unlinked: the confirmation says so.
+      expect(component.removalTexts(row).lead).toBe('roadmapNodes.removeResourceConfirmLead');
+
+      component.confirmRemoval();
+
+      expect(removed).toEqual([FILE.id]);
+      expect(component.pendingRemoval()).toBeNull();
     });
 
     it('offers every node action on a resource; move and remove wait for its node', () => {

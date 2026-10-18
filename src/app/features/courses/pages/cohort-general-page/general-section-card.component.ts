@@ -2,11 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
@@ -144,16 +147,31 @@ export interface SectionCardAction {
           <summary
             class="section-summary"
             [class.can-drag]="canWrite()"
+            [class.has-menu]="canWrite()"
             (pointerdown)="onSummaryPointerDown($event)"
             (pointermove)="onSummaryPointerMove($event)"
             (click)="onSummaryClick($event)"
           >
+            @if (canWrite()) {
+              <span class="drag-handle" aria-hidden="true">
+                <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
+                <svg viewBox="0 0 24 24">
+                  <circle cx="9" cy="6" r="1.7" />
+                  <circle cx="15" cy="6" r="1.7" />
+                  <circle cx="9" cy="12" r="1.7" />
+                  <circle cx="15" cy="12" r="1.7" />
+                  <circle cx="9" cy="18" r="1.7" />
+                  <circle cx="15" cy="18" r="1.7" />
+                </svg>
+              </span>
+            }
             <span class="section-index" aria-hidden="true">
               {{ (position() + 1).toString().padStart(2, '0') }}
             </span>
             <div class="section-summary-copy">
               <span class="section-heading">
                 <span class="section-title">{{ section().title }}</span>
+                <span class="section-chevron" aria-hidden="true">⌄</span>
                 @if (!studentView()) {
                   <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                     {{ visibilityConfig(section()).label | t }}
@@ -191,7 +209,26 @@ export interface SectionCardAction {
                 </section>
               }
             </div>
-            <span class="section-chevron" aria-hidden="true">⌄</span>
+
+            @if (activityCount(section()) > 0 || subsections().length > 0) {
+              <span
+                class="section-stats"
+                [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
+              >
+                @if (activityCount(section()) > 0) {
+                  <span class="stat">
+                    {{ 'courses.sectionCard.activities' | t: { count: activityCount(section()) } }}
+                  </span>
+                }
+                @if (subsections().length > 0) {
+                  <span class="stat">
+                    {{
+                      'courses.sectionCard.subsectionsCount' | t: { count: subsections().length }
+                    }}
+                  </span>
+                }
+              </span>
+            }
           </summary>
 
           @if (sectionExpanded()) {
@@ -281,7 +318,7 @@ export interface SectionCardAction {
             [label]="'courses.sectionCard.sectionActions' | t: { title: section().title }"
             align="right"
             [items]="sectionActionItems(section())"
-            (itemSelect)="action.emit({ section: section(), item: $event })"
+            (itemSelect)="onSectionAction(section(), $event)"
           />
         </div>
       }
@@ -329,7 +366,7 @@ export interface SectionCardAction {
     }
     .section-card.compact .section-summary,
     .section-card.compact .section-expanded {
-      padding-block: 0.8rem;
+      padding-block: 0.55rem;
     }
     .section-disclosure {
       min-width: 0;
@@ -359,14 +396,16 @@ export interface SectionCardAction {
       margin: 0 0 0.75rem;
     }
     .section-summary {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: start;
-      gap: 1rem;
-      padding: 1.1rem 5.75rem 1.1rem 1.1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.7rem 3.75rem 0.7rem 0.9rem;
       cursor: pointer;
       list-style: none;
       user-select: none;
+    }
+    .section-summary:not(.has-menu) {
+      padding-right: 0.9rem;
     }
     .section-summary.can-drag {
       cursor: grab;
@@ -381,8 +420,37 @@ export interface SectionCardAction {
       outline: 2px solid var(--section-accent);
       outline-offset: -3px;
     }
+    .drag-handle {
+      display: grid;
+      place-items: center;
+      align-self: center;
+      width: 1.1rem;
+      height: 2rem;
+      color: var(--tpi-text-secondary);
+      opacity: 0.55;
+      flex-shrink: 0;
+    }
+    .drag-handle svg {
+      width: 16px;
+      height: 16px;
+      fill: currentcolor;
+    }
+    .section-summary.can-drag:hover .drag-handle {
+      opacity: 1;
+    }
     .section-summary-copy {
       min-width: 0;
+      flex: 1;
+    }
+    .section-stats {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-shrink: 0;
+      align-self: center;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      white-space: nowrap;
     }
     .section-chevron {
       width: 16px;
@@ -394,30 +462,33 @@ export interface SectionCardAction {
       stroke-linejoin: round;
       transition: transform 0.2s ease;
       flex-shrink: 0;
-      margin-top: 0.35rem;
+      font-size: 0.9rem;
+      line-height: 1;
     }
     .section-disclosure[open] .section-chevron {
       transform: rotate(180deg);
     }
     .section-expanded {
-      padding: 1rem 1.1rem 1.1rem;
+      padding: 0.9rem 0.9rem 1rem;
       border-top: 1px solid var(--tpi-border);
     }
     .section-index {
       color: var(--section-accent);
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 800;
       letter-spacing: 0.08em;
       padding-top: 0.2rem;
+      flex-shrink: 0;
     }
     .section-heading {
       flex-wrap: wrap;
+      gap: 0.5rem;
     }
     .section-title {
       color: var(--tpi-text);
-      font-size: clamp(1.35rem, 1.2rem + 0.45vw, 1.6rem);
+      font-size: var(--fs-h3);
       font-weight: 700;
-      line-height: 1.2;
+      line-height: 1.25;
     }
     .section-description,
     .section-content {
@@ -426,7 +497,8 @@ export interface SectionCardAction {
     }
     .section-description {
       display: block;
-      margin-top: 0.45rem;
+      margin-top: 0.3rem;
+      font-size: var(--fs-small);
     }
     .section-content {
       margin: 0;
@@ -463,15 +535,16 @@ export interface SectionCardAction {
     }
     .section-menu-slot {
       position: absolute;
-      top: 0.7rem;
-      right: 0.7rem;
+      top: 0.5rem;
+      right: 0.5rem;
       z-index: 5;
     }
     @media (max-width: 560px) {
       .section-summary {
-        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.5rem;
       }
-      .section-index {
+      .section-index,
+      .section-stats {
         display: none;
       }
     }
@@ -514,6 +587,25 @@ export class GeneralSectionCardComponent {
   /** Manual toggle overrides by section id: preserved when reordering or refreshing. */
   private readonly userOverrides = signal<Record<string, boolean>>({});
 
+  /** Roadmap editor of the section; missing while the section stays collapsed. */
+  private readonly resources = viewChild(SectionResourcesContainerComponent);
+  /** Set while the section must open before its unit rules can be shown. */
+  private readonly pendingUnitRules = signal(false);
+
+  constructor() {
+    // The roadmap editor only exists once the section is expanded, so the rules are opened as
+    // soon as the editor shows up on screen.
+    effect(() => {
+      if (!this.pendingUnitRules()) return;
+      const resources = this.resources();
+      if (!resources) return;
+      untracked(() => {
+        this.pendingUnitRules.set(false);
+        resources.openUnitRules();
+      });
+    });
+  }
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
@@ -530,6 +622,11 @@ export class GeneralSectionCardComponent {
 
   isLocked(section: SectionResponse): boolean {
     return section.accessState === 'LOCKED';
+  }
+
+  /** Number of active activities of a unit, shown in its summary row. */
+  activityCount(section: SectionResponse): number {
+    return section.activeActivityCount ?? 0;
   }
 
   isCompletionPending(section: SectionResponse): boolean {
@@ -639,12 +736,27 @@ export class GeneralSectionCardComponent {
     this.action.emit({ section, item });
   }
 
+  /**
+   * An entry of the section menu. The unit rules live in the roadmap editor of the section, which
+   * only exists while it is expanded, so the section opens first and the rules follow it; every
+   * other entry is the page's business.
+   */
+  onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'unit-rules') {
+      this.userOverrides.update(map => ({ ...map, [section.id]: true }));
+      this.pendingUnitRules.set(true);
+      return;
+    }
+    this.action.emit({ section, item });
+  }
+
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     this.i18n.lang();
     const disabled = this.mutatingId() === section.id;
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
+      { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
       {
         id: 'visibility',
         label: this.i18n.t(

@@ -255,6 +255,9 @@ export interface Section {
   xpThreshold: number;
   order: number;
   activities: Activity[];
+  // Hidden for the student (mirror of Courses). Absent means visible; false keeps the
+  // unit and its nodes in the editor, marked as hidden, instead of reading as given up.
+  visible?: boolean;
   // Visual setting (2D map and 3D world). Optional: sections created before this
   // field fall back to the theme by a name/order heuristic (see section-map.ts).
   biome?: Biome;
