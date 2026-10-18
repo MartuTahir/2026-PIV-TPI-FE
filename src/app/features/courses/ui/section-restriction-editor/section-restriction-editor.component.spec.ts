@@ -41,6 +41,16 @@ describe('SectionRestrictionEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('explains the restrictions and their conditions next to each heading, not inside it', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    ).map(button => button.getAttribute('aria-label'));
+
+    expect(labels).toEqual(['Ayuda: Restricciones de acceso', 'Ayuda: Condiciones']);
+    expect(host.querySelector('h2 app-help-hint, h3 app-help-hint')).toBeNull();
+  });
+
   it('validates that a date condition has at least one boundary', () => {
     const component = fixture.componentInstance;
     component.addCondition('DATE');
