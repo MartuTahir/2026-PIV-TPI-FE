@@ -19,14 +19,17 @@ import {
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericIcon,
   type GenericIconName,
+  GenericModal,
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -123,9 +126,12 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
+    OverlayFocusDirective,
     RulesWizardComponent,
+    GenericBadge,
     GenericButton,
     GenericIcon,
+    GenericModal,
     GenericSelect,
     GenericTitle,
     TPipe,
@@ -143,18 +149,19 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
             [value]="un.biome ?? defaultBiome"
             (valueChange)="changeBiome($event)"
           />
-          <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. -->
-          <div class="unit-rule">
-            <span class="unit-rule-text">{{ unitRuleText() }}</span>
-            <generic-button
-              variant="primary"
+          <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. The
+               dialog is opened from the section menu, which also works with the unit collapsed. -->
+          <p class="unit-rule-text">{{ unitRuleText() }}</p>
+          @if (un.visible === false) {
+            <!-- Hidden in Courses: the unit and its nodes stay here, but no student receives it. -->
+            <generic-badge
+              tone="neutral"
               size="sm"
-              [ariaLabel]="'roadmapNodes.unitRulesAria' | t: { name: un.name }"
-              (click)="openUnitRules()"
+              [attr.title]="'roadmapNodes.hiddenUnitHint' | t"
             >
-              {{ 'roadmapNodes.unitRules' | t }}
-            </generic-button>
-          </div>
+              {{ 'roadmapNodes.hiddenUnit' | t }}
+            </generic-badge>
+          }
         </div>
       }
 
@@ -341,6 +348,33 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
           (completed)="onUnitRulesSave(un.id, $event)"
         />
       }
+
+      @if (pendingRemoval(); as row) {
+        <!-- A node only leaves the map; a material without node is deleted from Courses. -->
+        @let removal = removalTexts(row);
+        <generic-modal
+          [open]="true"
+          [title]="removal.title | t"
+          [subtitle]="titleOf(row)"
+          size="sm"
+          [closeLabel]="'courses.common.close' | t"
+          (closed)="cancelRemoval()"
+        >
+          <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
+          <div class="modal-actions" footer>
+            <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
+              {{ 'courses.common.cancel' | t }}
+            </generic-button>
+            <generic-button
+              variant="danger"
+              [attr.aria-label]="removal.aria | t: { name: titleOf(row) }"
+              (click)="confirmRemoval()"
+            >
+              {{ removal.confirm | t }}
+            </generic-button>
+          </div>
+        </generic-modal>
+      }
     </ng-template>
   `,
   styles: `
@@ -370,13 +404,8 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       display: block;
       flex: 0 1 16rem;
     }
-    .unit-rule {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
     .unit-rule-text {
+      margin: 0;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
     }
@@ -463,6 +492,14 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       gap: var(--space-2);
       margin-top: var(--space-3);
     }
+    .remove-confirm-lead {
+      margin: 0 0 0.75rem;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -478,6 +515,11 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
       .node-actions {
         grid-column: 1 / -1;
         justify-content: flex-start;
+      }
+    }
+    @media (max-width: 32rem) {
+      .modal-actions {
+        flex-direction: column-reverse;
       }
     }
   `,
@@ -564,10 +606,17 @@ export class RoadmapSectionNodesComponent {
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
 
-  /** Whether the node dialog, the assistant or the rules are open. */
+  /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
+  readonly pendingRemoval = signal<NodeRow | null>(null);
+
+  /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
     () =>
-      !!this.editing() || !!this.wizardSectionId() || !!this.rulesNodeId() || this.unitRulesOpen(),
+      !!this.editing() ||
+      !!this.wizardSectionId() ||
+      !!this.rulesNodeId() ||
+      !!this.pendingRemoval() ||
+      this.unitRulesOpen(),
   );
 
   private readonly dialogs = viewChild.required<TemplateRef<unknown>>('dialogs');
@@ -822,15 +871,49 @@ export class RoadmapSectionNodesComponent {
       .map(activity => activity.name);
   }
 
-  /** Edits the node of the row; a resource without node opens the dialog of its new reading node. */
-  /** Removes a node (from the roadmap) or a material (from Courses, when it is not a node yet). */
+  /**
+   * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
+   * yet). Both are destructive — a material without node is deleted from the course, not just
+   * unlinked — so both wait for the confirmation modal.
+   */
   removeRow(row: NodeRow): void {
-    if (row.kind === 'node') {
-      const unit = this.unit();
-      if (unit) this.store.removeActivity(unit.id, row.node.id);
+    if (row.kind === 'node' && !this.unit()) return;
+    this.pendingRemoval.set(row);
+  }
+
+  /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */
+  removalTexts(row: NodeRow): { title: string; lead: string; aria: string; confirm: string } {
+    return row.kind === 'node'
+      ? {
+          title: 'roadmapNodes.removeConfirmTitle',
+          lead: 'roadmapNodes.removeConfirmLead',
+          aria: 'roadmapNodes.removeConfirmAria',
+          confirm: 'roadmapNodes.removeConfirm',
+        }
+      : {
+          title: 'roadmapNodes.removeResourceConfirmTitle',
+          lead: 'roadmapNodes.removeResourceConfirmLead',
+          aria: 'roadmapNodes.removeResourceConfirmAria',
+          confirm: 'roadmapNodes.removeResourceConfirm',
+        };
+  }
+
+  /** Closes the removal confirmation without touching anything. */
+  cancelRemoval(): void {
+    this.pendingRemoval.set(null);
+  }
+
+  /** Removes the node or deletes the material the confirmation was about. */
+  confirmRemoval(): void {
+    const row = this.pendingRemoval();
+    this.pendingRemoval.set(null);
+    if (!row) return;
+    if (row.kind === 'resource') {
+      this.removeResource.emit(row.resource.id);
       return;
     }
-    this.removeResource.emit(row.resource.id);
+    const unit = this.unit();
+    if (unit) this.store.removeActivity(unit.id, row.node.id);
   }
 
   edit(row: NodeRow): void {
@@ -1061,7 +1144,9 @@ export class RoadmapSectionNodesComponent {
     return this.i18n.t(rule.key, rule.params);
   });
 
+  /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
   openUnitRules(): void {
+    if (!this.unit()) return;
     this.unitRulesOpen.set(true);
   }
 
