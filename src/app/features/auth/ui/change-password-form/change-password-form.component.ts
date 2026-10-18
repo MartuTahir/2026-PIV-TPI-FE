@@ -94,7 +94,6 @@ export class ChangePasswordFormComponent {
   }
 
   protected submit(): void {
-    this.form.controls.currentPassword.setValue(this.form.controls.currentPassword.value.trim());
     this.form.controls.newPassword.setValue(this.form.controls.newPassword.value.trim());
     this.form.controls.confirmPassword.setValue(this.form.controls.confirmPassword.value.trim());
     this.newPassword.set(this.form.controls.newPassword.value);

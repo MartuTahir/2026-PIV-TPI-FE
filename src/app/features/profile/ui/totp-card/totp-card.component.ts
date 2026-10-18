@@ -162,9 +162,8 @@ export class TotpCardComponent {
   }
 
   protected submitPassword(): void {
-    const password = this.password().trim();
-    if (!password || this.busy()) return;
-    this.password.set(password);
+    const password = this.password();
+    if (!password.trim() || this.busy()) return;
     this.setupSubmit.emit(password);
   }
 
@@ -177,9 +176,8 @@ export class TotpCardComponent {
 
   protected submitDisable(): void {
     if (!this.canDisable() || this.busy()) return;
-    const password = this.password().trim();
-    if (!password) return;
-    this.password.set(password);
+    const password = this.password();
+    if (!password.trim()) return;
     this.disableSubmit.emit({ password, code: this.code() });
   }
 

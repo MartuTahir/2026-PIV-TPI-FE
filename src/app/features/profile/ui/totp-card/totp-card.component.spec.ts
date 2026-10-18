@@ -419,7 +419,7 @@ describe('TotpCardComponent', () => {
       expect(host.textContent).not.toContain('XXXXX-XXXXX');
     });
   });
-  it('trims outer password spaces for setup', () => {
+  it('keeps outer password spaces for setup', () => {
     create();
     const submitted = vi.fn();
     fixture.componentInstance.setupSubmit.subscribe(submitted);
@@ -428,10 +428,10 @@ describe('TotpCardComponent', () => {
     inner.password.set('  Secret123!  ');
     fixture.detectChanges();
     click('Siguiente');
-    expect(submitted).toHaveBeenCalledExactlyOnceWith('Secret123!');
+    expect(submitted).toHaveBeenCalledExactlyOnceWith('  Secret123!  ');
   });
 
-  it('trims outer password spaces for disable', () => {
+  it('keeps outer password spaces when disabling', () => {
     create(ON);
     const disabled = vi.fn();
     fixture.componentInstance.disableSubmit.subscribe(disabled);
@@ -444,6 +444,9 @@ describe('TotpCardComponent', () => {
     disableInner.password.set('  Secret123!  ');
     disableInner.code.set('123456');
     disableInner.submitDisable();
-    expect(disabled).toHaveBeenCalledExactlyOnceWith({ password: 'Secret123!', code: '123456' });
+    expect(disabled).toHaveBeenCalledExactlyOnceWith({
+      password: '  Secret123!  ',
+      code: '123456',
+    });
   });
 });
