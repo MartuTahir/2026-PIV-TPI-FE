@@ -9,6 +9,7 @@ import {
   NewSection,
   NodeDetail,
   NodeRules,
+  RuleGroup,
   PrerequisiteMode,
   Progress,
   Roadmap,
@@ -159,6 +160,19 @@ export abstract class RoadmapDataPort {
     nodeId: string,
     mode: PrerequisiteMode,
     prerequisiteNodeIds: string[],
+  ): Observable<NodeRules>;
+
+  /**
+   * Replaces the rules of a node with a rule tree (HU-59) — mirrors PATCH /nodes/{nodeId}/rules
+   * with `{ rule }`: groups of nodes combined with AND / OR. Only for nested rules; a flat rule
+   * keeps using {@link updateRules}. An empty root clears the rules. Fails with 400 for an empty
+   * nested group, a node repeated in one group, too much nesting or a node of another roadmap,
+   * and with 409 if it would close a cycle.
+   */
+  abstract updateRuleTree(
+    courseCohortId: string,
+    nodeId: string,
+    rule: RuleGroup,
   ): Observable<NodeRules>;
 
   /** Course-cohorts that have a roadmap. In production they come from Courses (Topic 02). */

@@ -246,20 +246,20 @@ const CALCULATOR_TYPES: readonly string[] = ['NUMERIC', 'CALCULATED', 'CALCULATE
 
 /**
  * The machine of a `SHORT_ANSWER` (a typewriter), of a `NUMERIC` or calculated one (a
- * calculator) or of an `OPEN_ANSWER` (a lectern): one piece of furniture after the character,
- * to use with E.
+ * calculator) or of an `OPEN_ANSWER` (a lectern). It has no spot on the walkway: E on the
+ * character opens the machine in front of the scene, so there is no furniture to walk to.
  * @param question the question
  * @returns its station, or null when it is another type
  */
 const machineStation = (question: StudentQuestion): Station | null => {
   if (question.type === 'SHORT_ANSWER') {
-    return { mechanic: 'TYPEWRITER', spots: [{ kind: 'typewriter' }] };
+    return { mechanic: 'TYPEWRITER', spots: [] };
   }
   if (CALCULATOR_TYPES.includes(question.type)) {
-    return { mechanic: 'CALCULATOR', spots: [{ kind: 'calculator' }] };
+    return { mechanic: 'CALCULATOR', spots: [] };
   }
   if (question.type === 'OPEN_ANSWER') {
-    return { mechanic: 'LECTERN', spots: [{ kind: 'lectern' }] };
+    return { mechanic: 'LECTERN', spots: [] };
   }
   return null;
 };

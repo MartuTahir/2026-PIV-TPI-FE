@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
-import { ActiveSessionsPageComponent } from './active-sessions-page.component';
+import { ActiveSessionsPageComponent, PROFILE_RETURN_URL } from './active-sessions-page.component';
 
 const sessions: ActiveSession[] = [
   {
@@ -104,6 +104,45 @@ describe('ActiveSessionsPageComponent', () => {
     ).toBe(false);
   });
 
+  it('pins the current session above a table of the others, most recently used first', () => {
+    resourceValue.set([
+      ...sessions,
+      {
+        ...sessions[1],
+        id: 'sid-old',
+        device: 'Linux',
+        browser: 'Firefox',
+        lastUsedAt: '2026-10-01T09:00:00Z',
+      },
+      {
+        ...sessions[1],
+        id: 'sid-new',
+        device: 'macOS',
+        browser: 'Safari',
+        lastUsedAt: '2026-10-06T12:20:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.current-card')?.textContent).toContain('Windows · Chrome');
+    const rows = Array.from(host.querySelectorAll('generic-table tbody tr'));
+    expect(rows.map(row => row.querySelector('td')?.textContent?.trim())).toEqual([
+      'macOS · Safari',
+      'Android · Chrome',
+      'Linux · Firefox',
+    ]);
+  });
+
+  it('pages the other sessions 20 at a time', () => {
+    resourceValue.set([
+      sessions[0],
+      ...Array.from({ length: 25 }, (_, i) => ({ ...sessions[1], id: `sid-${i}` })),
+    ]);
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(20);
+  });
+
   it('does not show IP addresses', () => {
     expect(host.textContent).not.toContain('192.0.2');
   });
@@ -140,7 +179,7 @@ describe('ActiveSessionsPageComponent', () => {
 
     backLink?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
-    expect(navigateByUrl).toHaveBeenCalledWith('/profile');
+    expect(navigateByUrl).toHaveBeenCalledWith(PROFILE_RETURN_URL);
   });
 
   it('confirms one remote session and restores focus to the page heading', async () => {

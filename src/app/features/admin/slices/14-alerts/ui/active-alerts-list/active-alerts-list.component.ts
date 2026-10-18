@@ -41,6 +41,9 @@ export class ActiveAlertsListComponent {
   /** Emitted when an administrator requests manual resolution of an alert. */
   readonly resolve = output<Alert>();
 
+  /** Emitted when a teacher or administrator clicks "Notificar Alumnos" on an alert (HU23 / S3-30). */
+  readonly notify = output<Alert>();
+
   /**
    * Filtered list of alerts matching both name/indicator and course criteria.
    */

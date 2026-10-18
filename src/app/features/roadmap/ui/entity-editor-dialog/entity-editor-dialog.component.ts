@@ -150,6 +150,11 @@ export class EntityEditorDialogComponent {
   readonly initialRuleIds = input<readonly string[]>([]);
   /** Saved mode of the rule, the starting point of the rule section. */
   readonly initialRuleMode = input<PrerequisiteMode>('AND');
+  /**
+   * The node has a rule with groups (HU-59): the checkboxes here cannot say it, so the rule is
+   * left alone and the teacher is sent to the rules editor.
+   */
+  readonly rulesCombined = input(false);
 
   readonly saveResult = output<EditorResult>();
   readonly cancelled = output<void>();
@@ -431,8 +436,13 @@ export class EntityEditorDialogComponent {
       iconKey: this.iconKey(),
       // Without the list nothing was chosen: keep the current material instead of unlinking it.
       contentId: this.materials().status === 'ready' ? this.contentId() || null : undefined,
-      ruleIds: this.showRules() ? this.ruleIds() : undefined,
-      ruleMode: this.showRules() ? (this.ruleModeApplies() ? this.ruleMode() : 'AND') : undefined,
+      ruleIds: this.showRules() && !this.rulesCombined() ? this.ruleIds() : undefined,
+      ruleMode:
+        this.showRules() && !this.rulesCombined()
+          ? this.ruleModeApplies()
+            ? this.ruleMode()
+            : 'AND'
+          : undefined,
     });
   }
 }

@@ -1,9 +1,16 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericAvatar, GenericBadge, GenericDrawer, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericAvatar,
+  GenericBadge,
+  GenericButton,
+  GenericDrawer,
+  GenericProgress,
+} from '@2026-p4-fe/ui';
 
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../../core/i18n';
 
 /**
  * Everything the panel knows about one student (HU12), in a dialog: who they are, their challenges
@@ -13,7 +20,15 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
  */
 @Component({
   selector: 'app-teacher-panel-student-detail',
-  imports: [OverlayFocusDirective, GenericAvatar, GenericBadge, GenericDrawer, GenericProgress],
+  imports: [
+    OverlayFocusDirective,
+    GenericAvatar,
+    GenericBadge,
+    GenericButton,
+    GenericDrawer,
+    GenericProgress,
+    TPipe,
+  ],
   templateUrl: './student-detail.component.html',
   styleUrl: './student-detail.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,4 +39,7 @@ export class TeacherPanelStudentDetailComponent {
 
   /** Emits when the user closes the dialog. */
   readonly closed = output<void>();
+
+  /** Emitted when the teacher asks to send a manual reminder for this student. */
+  readonly remind = output<StudentRowView>();
 }

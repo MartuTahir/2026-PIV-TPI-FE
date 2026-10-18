@@ -112,9 +112,10 @@ export class ChatChannelStateService {
    *
    * @param authorId Current authenticated user UUID.
    * @param text Message body string.
+   * @param mentions People the message mentions (HU3/16); left out of the frame when empty.
    * @returns The generated `clientMessageId` used for correlation.
    */
-  sendMessage(authorId: string, text: string): string {
+  sendMessage(authorId: string, text: string, mentions: readonly string[] = []): string {
     const channelId = this.currentChannelId();
     if (!channelId) {
       throw new Error('Cannot send message: No active channel initialized.');
@@ -137,6 +138,7 @@ export class ChatChannelStateService {
       status: 'SENDING',
       from: 'me',
       createdAt: nowIso,
+      ...(mentions.length > 0 ? { mentions } : {}),
     };
 
     // Append optimistic message to local state
@@ -145,6 +147,7 @@ export class ChatChannelStateService {
     const payload: SendStompChatMessagePayload = {
       content: trimmed,
       clientMessageId,
+      ...(mentions.length > 0 ? { mentions } : {}),
     };
 
     this.stomp.send(`/app/channels/${channelId}/send`, payload);
@@ -279,6 +282,7 @@ export class ChatChannelStateService {
     this.stomp.send(`/app/channels/${target.channelId}/send`, {
       content: target.text,
       clientMessageId: newCorrelationId,
+      ...(target.mentions?.length ? { mentions: target.mentions } : {}),
     });
 
     return newCorrelationId;
@@ -325,6 +329,7 @@ export class ChatChannelStateService {
       }),
     );
 
+    // The new text may no longer name the people the first one mentioned, so it mentions nobody.
     this.stomp.send(`/app/channels/${target.channelId}/send`, {
       content: trimmed,
       clientMessageId: newCorrelationId,
@@ -415,6 +420,7 @@ export class ChatChannelStateService {
       status: 'DELIVERED',
       from: 'them',
       createdAt: broadcast.createdAt,
+      ...(broadcast.mentions?.length ? { mentions: broadcast.mentions } : {}),
     };
 
     this.messages.update(list => [...list, incomingMessage]);
@@ -430,6 +436,7 @@ export class ChatChannelStateService {
       status: 'DELIVERED',
       from: item.authorId === viewerId ? 'me' : 'them',
       createdAt: item.createdAt,
+      ...(item.mentions?.length ? { mentions: item.mentions } : {}),
     };
   }
 
