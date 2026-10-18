@@ -5661,6 +5661,85 @@
         "close": "Cerrar el recordatorio",
         "cancel": "Cancelar"
       }
+    },
+    "calibrationGovernance": {
+      "link": "Auditoría, borradores y verificación",
+      "title": "Gobierno de la calibración",
+      "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",
+      "tabs": {
+        "audit": "Auditoría",
+        "drafts": "Borradores",
+        "policy": "Verificación"
+      },
+      "reason": "Motivo de la consulta",
+      "reasonHint": "Queda registrado con el acceso. Mínimo {{ min }} caracteres.",
+      "search": "Consultar",
+      "audit": {
+        "intro": "Eventos de la calibración de todos los cursos: quién hizo qué y cuándo, sin contenido de las conversaciones.",
+        "action": "Acción (opcional)",
+        "actionHint": "Por ejemplo golden_set.import_committed.",
+        "caption": "Eventos de auditoría de la calibración",
+        "noun": "eventos",
+        "emptyTitle": "Sin eventos",
+        "emptyBody": "No hay eventos de auditoría con ese filtro.",
+        "columns": {
+          "occurred": "Fecha",
+          "action": "Acción",
+          "course": "Curso",
+          "run": "Corrida",
+          "actor": "Rol",
+          "reasonCode": "Motivo",
+          "requestId": "Solicitud"
+        }
+      },
+      "drafts": {
+        "intro": "Borradores de calibración de todos los cursos, solo con sus datos mínimos.",
+        "caption": "Borradores de calibración",
+        "noun": "borradores",
+        "emptyTitle": "Sin borradores",
+        "emptyBody": "Ningún curso tiene borradores de calibración.",
+        "columns": {
+          "draft": "Borrador",
+          "course": "Curso",
+          "target": "Alcance",
+          "state": "Estado",
+          "revision": "Revisión",
+          "updated": "Actualizado"
+        }
+      },
+      "policy": {
+        "intro": "La verificación periódica vuelve a comprobar la calibración activa de un curso cada cierto tiempo.",
+        "course": "Curso (id de la cohorte)",
+        "courseHint": "El id de la cohorte, como figura en la dirección del curso.",
+        "courseInvalid": "Ingresá un id de cohorte válido.",
+        "load": "Ver política",
+        "state": "Estado",
+        "on": "Activa",
+        "off": "Apagada",
+        "nextDue": "Próxima verificación",
+        "lastRun": "Última verificación",
+        "updated": "Actualizada",
+        "enabled": "Verificar periódicamente",
+        "interval": "Cada cuántos segundos",
+        "intervalHint": "Entre {{ min }} y {{ max }} segundos (86400 es un día).",
+        "reason": "Motivo del cambio",
+        "reasonHint": "Obligatorio para apagarla.",
+        "save": "Guardar política",
+        "saving": "Guardando…",
+        "saved": "Se guardó la política de verificación.",
+        "errors": {
+          "interval": "El intervalo tiene que ser un número entero dentro del rango.",
+          "reasonRequired": "Para apagar la verificación hace falta un motivo.",
+          "reasonTooLong": "El motivo admite hasta 500 caracteres."
+        }
+      },
+      "errors": {
+        "badRequest": "La consulta no es válida: revisá el motivo y los filtros.",
+        "forbidden": "No tenés permiso para ver esto.",
+        "notFound": "No se encontró: el curso todavía no tiene una política de verificación. Podés crear una guardándola.",
+        "conflict": "Otro cambio se guardó antes: volvé a cargar y probá de nuevo.",
+        "unavailable": "El servicio no respondió. Probá de nuevo en unos minutos."
+      }
     }
   },
   "onboarding": {

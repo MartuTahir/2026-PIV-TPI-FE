@@ -5661,6 +5661,85 @@
         "close": "Close reminder",
         "cancel": "Cancel"
       }
+    },
+    "calibrationGovernance": {
+      "link": "Audit, drafts and verification",
+      "title": "Calibration governance",
+      "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",
+      "tabs": {
+        "audit": "Audit",
+        "drafts": "Drafts",
+        "policy": "Verification"
+      },
+      "reason": "Reason for the query",
+      "reasonHint": "It is recorded with the access. At least {{ min }} characters.",
+      "search": "Search",
+      "audit": {
+        "intro": "Calibration events of every course: who did what and when, without the conversations' content.",
+        "action": "Action (optional)",
+        "actionHint": "For example golden_set.import_committed.",
+        "caption": "Calibration audit events",
+        "noun": "events",
+        "emptyTitle": "No events",
+        "emptyBody": "There are no audit events with that filter.",
+        "columns": {
+          "occurred": "Date",
+          "action": "Action",
+          "course": "Course",
+          "run": "Run",
+          "actor": "Role",
+          "reasonCode": "Reason",
+          "requestId": "Request"
+        }
+      },
+      "drafts": {
+        "intro": "Calibration drafts of every course, with their minimal data only.",
+        "caption": "Calibration drafts",
+        "noun": "drafts",
+        "emptyTitle": "No drafts",
+        "emptyBody": "No course has calibration drafts.",
+        "columns": {
+          "draft": "Draft",
+          "course": "Course",
+          "target": "Scope",
+          "state": "State",
+          "revision": "Revision",
+          "updated": "Updated"
+        }
+      },
+      "policy": {
+        "intro": "Periodic verification checks again the active calibration of a course every so often.",
+        "course": "Course (cohort id)",
+        "courseHint": "The cohort id, as it shows in the course address.",
+        "courseInvalid": "Enter a valid cohort id.",
+        "load": "View policy",
+        "state": "State",
+        "on": "On",
+        "off": "Off",
+        "nextDue": "Next verification",
+        "lastRun": "Last verification",
+        "updated": "Updated",
+        "enabled": "Verify periodically",
+        "interval": "Every how many seconds",
+        "intervalHint": "Between {{ min }} and {{ max }} seconds (86400 is a day).",
+        "reason": "Reason for the change",
+        "reasonHint": "Required to turn it off.",
+        "save": "Save policy",
+        "saving": "Saving…",
+        "saved": "The verification policy was saved.",
+        "errors": {
+          "interval": "The interval must be a whole number within the range.",
+          "reasonRequired": "Turning verification off needs a reason.",
+          "reasonTooLong": "The reason takes up to 500 characters."
+        }
+      },
+      "errors": {
+        "badRequest": "The query is not valid: check the reason and the filters.",
+        "forbidden": "You have no permission to see this.",
+        "notFound": "Not found: the course has no verification policy yet. You can create one by saving it.",
+        "conflict": "Another change was saved first: reload and try again.",
+        "unavailable": "The service did not answer. Try again in a few minutes."
+      }
     }
   },
   "onboarding": {
