@@ -84,10 +84,10 @@
   }
 
   &.selected {
-    border-color: #fbbf24;
+    border-color: var(--accent-gold);
     background: #27272a;
-    box-shadow: 0 0 10px rgb(251 191 36 / 60%);
-    color: #fbbf24;
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent-gold) 60%, transparent);
+    color: var(--accent-gold);
     transform: translate(-50%, -50%) scale(1.22);
     z-index: 10;
   }
@@ -98,7 +98,7 @@
     color: color-mix(in srgb, var(--accent-success) 30%, white);
 
     &.selected {
-      border-color: #fbbf24;
+      border-color: var(--accent-gold);
       box-shadow: 0 0 12px color-mix(in srgb, var(--accent-success-fill) 60%, transparent);
       transform: translate(-50%, -50%) scale(1.22);
     }
@@ -113,7 +113,7 @@
 
     &.selected {
       opacity: 0.7;
-      border-color: #fbbf24;
+      border-color: var(--accent-gold);
     }
   }
 }

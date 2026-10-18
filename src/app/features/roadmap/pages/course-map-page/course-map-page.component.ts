@@ -91,7 +91,7 @@ const DY = 150;
 const SECTION_COLOR = '#6366f1';
 
 const NODE_COLOR: Record<NodeType, string> = {
-  theory: '#f59e0b',
+  theory: 'var(--accent-gold-fill)',
   'theoretical-challenge': 'var(--accent-success-fill)',
   'practical-challenge': '#0ea5e9',
   boss: 'var(--accent-danger-fill)',
