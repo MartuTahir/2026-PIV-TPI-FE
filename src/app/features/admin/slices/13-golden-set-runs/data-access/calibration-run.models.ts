@@ -149,6 +149,28 @@ export function readRunDate(run: CalibrationRun): string | undefined {
 }
 
 /**
+ * Reads a text field of a run under any of its wire-case aliases.
+ *
+ * @param run the run.
+ * @param keys the candidate keys, in priority order.
+ * @returns the first non-empty string, or undefined.
+ */
+export function readRunText(run: CalibrationRun, ...keys: string[]): string | undefined {
+  return firstString(...keys.map(key => run[key]));
+}
+
+/**
+ * Reads a numeric field of a run under any of its wire-case aliases.
+ *
+ * @param run the run.
+ * @param keys the candidate keys, in priority order.
+ * @returns the first finite number, or undefined.
+ */
+export function readRunNumber(run: CalibrationRun, ...keys: string[]): number | undefined {
+  return firstNumber(...keys.map(key => run[key]));
+}
+
+/**
  * Reads the per-dimension errors of a run, tolerating the aliases T07 may use.
  *
  * @param run the run.

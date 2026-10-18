@@ -5313,6 +5313,14 @@
           "gemini": "Google AI Studio. URL fija: generativelanguage.googleapis.com",
           "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado."
         },
+        "presets": {
+          "groq": "Inferencia rápida. Compatible con OpenAI.",
+          "openai": "GPT y embeddings de OpenAI.",
+          "openrouter": "Un solo acceso a muchos modelos.",
+          "deepseek": "Modelos DeepSeek.",
+          "mistral": "Modelos Mistral.",
+          "custom": "Ollama u otro servidor compatible. Pedís la URL base y la clave."
+        },
         "card": {
           "actions": "Acciones",
           "active": "Activo",
@@ -5561,7 +5569,6 @@
       },
       "runs": {
         "title": "Corridas de calibración",
-        "subtitle": "Iniciá una calibración institucional del candidato a evaluador y revisá las corridas con sus errores por dimensión.",
         "operationFailed": "No se pudo completar la operación",
         "successTitle": "Calibración",
         "started": "Calibración iniciada. Se está ejecutando con el candidato a evaluador.",
@@ -5578,20 +5585,31 @@
         "showDetail": "Ver detalle",
         "detailTitle": "Detalle de la corrida",
         "dimensionsTitle": "Errores por dimensión",
-        "emptyDimensions": "Sin errores por dimensión.",
         "noDimensions": "La corrida no tiene errores por dimensión.",
-        "otherFieldsTitle": "Otros campos",
-        "emptyOtherFields": "Sin otros campos.",
         "noState": "Sin estado",
         "columns": {
           "state": "Estado",
           "mae": "MAE",
-          "date": "Fecha",
-          "id": "Id",
-          "dimension": "Dimensión",
-          "error": "Error",
-          "field": "Campo",
-          "value": "Valor"
+          "date": "Fecha"
+        },
+        "lede": "Comprobá si el modelo candidato a evaluador califica parecido a una persona: cada corrida lo compara con las notas de referencia del golden set institucional.",
+        "help": {
+          "title": "¿Cómo leer una corrida?",
+          "summary": "MAE más bajo es mejor",
+          "mae": "MAE: diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
+          "PASSED": "Aprobado: el modelo califica dentro del margen aceptado y puede usarse como evaluador.",
+          "FAILED": "Desaprobado: el modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
+          "ERROR": "Con error: la corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
+          "RUNNING": "En proceso: la calibración todavía se está ejecutando.",
+          "QUEUED": "En cola: espera su turno para ejecutarse."
+        },
+        "close": "Cerrar",
+        "failureTitle": "Por qué no terminó",
+        "facts": {
+          "mae": "MAE",
+          "maxError": "Mayor error individual",
+          "started": "Inicio",
+          "finished": "Fin"
         }
       }
     },
@@ -9340,6 +9358,8 @@
         "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo.",
         "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo.",
         "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
+        "publishUnconfirmed": "No se pudo confirmar si la versión {{ version }} se publicó. Revisá la pestaña Golden Set antes de volver a intentar.",
+        "discardPending": "Descartar las {{ count }} correcciones",
         "newerVersion": "Este Golden Set ya tiene la versión {{ version }}, más nueva que la que usó esta corrida. Las correcciones se hacen sobre la última versión: calibrá con ella o editala desde la pestaña Golden Set.",
         "newerDraft": "Este Golden Set ya tiene un borrador (versión {{ version }}). Publicalo o eliminalo desde la pestaña Golden Set antes de corregir puntajes desde una corrida.",
         "leave": {

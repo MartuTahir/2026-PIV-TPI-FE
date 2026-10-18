@@ -21,7 +21,6 @@
 }
 
 .lede {
-  max-width: 62ch;
   margin: 0;
   color: var(--tpi-text-secondary);
 }
@@ -52,7 +51,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+
+  /* Columns follow the width available to the grid, not the viewport. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: var(--space-3);
-  align-items: start;
 }

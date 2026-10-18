@@ -58,6 +58,7 @@ import {
 import {
   CorrectionDraftLeftError,
   GoldenSetCorrectionService,
+  PublishUnconfirmedError,
 } from '../../data-access/golden-set-correction';
 import { CorrectionsLeaveConfirmable } from '../../data-access/pending-corrections.guard';
 import {
@@ -277,6 +278,11 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   readonly leaveTarget = signal<string | null>(null);
   /** Lets the resumed navigation through the guard once the teacher chose to leave. */
   private leaveConfirmed = false;
+  /**
+   * Whether the held-back navigation came from the browser's Back or Forward button. The router
+   * already put the page's URL in that history entry, so leaving replaces it instead of adding one.
+   */
+  private leaveByHistory = false;
 
   /** When the page started following the run, to slow the polling down. */
   private pollingSince = 0;
@@ -399,6 +405,12 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
     this.pending.update(current => current.filter(other => other !== correction));
   }
 
+  /** Drops every pending correction, for when the Golden Set already moved on. */
+  discardPending(): void {
+    this.pending.set([]);
+    this.publishProblem.set(null);
+  }
+
   /** @param item a pending correction @returns a stable key for the list */
   correctionKey(item: Pick<ScoreCorrection, 'case_id' | 'dimension'>): string {
     return `${item.case_id}:${item.dimension}`;
@@ -436,7 +448,13 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
         error: (failure: unknown) => {
           this.publishing.set(false);
           this.publishProblem.set(this.publishFailureText(failure));
-          if (failure instanceof CorrectionDraftLeftError) {
+          // The versions may have changed: a draft left, a version maybe published, or a 409
+          // because another tab created a draft. Reading them again shows it.
+          if (
+            failure instanceof CorrectionDraftLeftError ||
+            failure instanceof PublishUnconfirmedError ||
+            failureAnswer(failure)?.status === 409
+          ) {
             this.goldenSetVersions.reload();
           }
         },
@@ -448,12 +466,14 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
    * published it holds the navigation back and asks.
    *
    * @param targetUrl the URL the router was heading to
+   * @param byHistory whether the browser's Back or Forward button started the navigation
    */
-  canLeave(targetUrl: string): boolean {
+  canLeave(targetUrl: string, byHistory = false): boolean {
     if (this.leaveConfirmed || this.pending().length === 0) {
       return true;
     }
     this.leaveTarget.set(targetUrl);
+    this.leaveByHistory = byHistory;
     return false;
   }
 
@@ -469,7 +489,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
       return;
     }
     this.leaveConfirmed = true;
-    void this.router.navigateByUrl(url).finally(() => {
+    void this.router.navigateByUrl(url, { replaceUrl: this.leaveByHistory }).finally(() => {
       this.leaveConfirmed = false;
     });
   }
@@ -485,6 +505,11 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   private publishFailureText(failure: unknown): string {
     if (failure instanceof CorrectionDraftLeftError) {
       return this.i18n.t('courses.calibration.runDetail.publishDraftLeft', {
+        version: failure.draft.version,
+      });
+    }
+    if (failure instanceof PublishUnconfirmedError) {
+      return this.i18n.t('courses.calibration.runDetail.publishUnconfirmed', {
         version: failure.draft.version,
       });
     }
