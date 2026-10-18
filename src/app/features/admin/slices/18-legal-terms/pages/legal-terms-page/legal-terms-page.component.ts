@@ -85,12 +85,6 @@ function dateInputToUtcIso(value: string): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-/** Formats a `Date` as the value a `date` input expects (`YYYY-MM-DD`), using its local calendar day. */
-function formatLocalDateInput(date: Date): string {
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /** Formats a `Date` as the value a `date` input expects, using its UTC calendar day. */
 function formatUtcDateInput(date: Date): string {
   const pad = (n: number): string => String(n).padStart(2, '0');
@@ -104,11 +98,11 @@ function utcIsoToDateInput(value: string | null): string {
   return Number.isNaN(date.getTime()) ? '' : formatUtcDateInput(date);
 }
 
-/** `date` value for the admin's local "today", shifted by `days` whole days. */
+/** `date` value for the current UTC day, shifted by `days` whole days (UTC calendar arithmetic). */
 function dateInputDaysFromNow(days: number): string {
   const date = new Date();
-  date.setDate(date.getDate() + days);
-  return formatLocalDateInput(date);
+  date.setUTCDate(date.getUTCDate() + days);
+  return formatUtcDateInput(date);
 }
 
 /**

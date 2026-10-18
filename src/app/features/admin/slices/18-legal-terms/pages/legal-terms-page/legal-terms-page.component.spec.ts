@@ -32,9 +32,9 @@ function fakeResource<T>(value: T | undefined): FakeResource<T> {
 /** A `date` value (`YYYY-MM-DD`) `days` from right now, formatted like the component's own helper. */
 function inputDaysFromNow(days: number): string {
   const date = new Date();
-  date.setDate(date.getDate() + days);
+  date.setUTCDate(date.getUTCDate() + days);
   const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 }
 
 /** Same as `inputDaysFromNow`, but on the UTC calendar - how `effectiveFrom` is stored and sent. */
