@@ -174,7 +174,7 @@
   },
 
   "/api/roadmap": {
-    "_tema": "Tema 10 - Roadmap y Progreso. /api/roadmap (sin v1) NO es un workaround temporal: es el contrato real del API Gateway ya mergeado a main (tpi-api-gateway, AllowlistRouteLocator + GatewayRoutingProperties.serviceIdToPathSegment). El gateway genera una ruta por servicio Eureka como /api/{serviceId sin el sufijo '-service'}/**, sin versión: roadmap-service -> /api/roadmap/**. Ningún micro de esta plataforma va a tener /v1/ una vez que hable con el gateway real, aunque casi todas las demás entradas de este archivo todavía lo asuman. Headers fijos mientras no haya Gateway local. X-User-Roles lleva ADMIN,STUDENT a la vez (GatewayHeadersFilter soporta múltiples roles separados por coma): ADMIN salta el chequeo de dueño de curso en requireOwner() (PROFESSOR solo, sin ADMIN, hoy da 503: dueño pendiente de Courses/Tema 02), y STUDENT habilita /nodes/{id}/read (hasRole('STUDENT') estricto, no hasAnyRole). X-User-Id es el alumno demo insertado a mano en student_course para el curso de prueba 11111111-...-111 (ver DEMO_STUDENT_ID en data-access/mocks/seed.ts) — sin esa fila, getProgress/markContentRead dan 403 student.not-enrolled.",
+    "_tema": "Tema 10 - Roadmap y Progreso. /api/roadmap (sin v1) NO es un workaround temporal: es el contrato real del API Gateway ya mergeado a main (tpi-api-gateway, AllowlistRouteLocator + GatewayRoutingProperties.serviceIdToPathSegment). El gateway genera una ruta por servicio Eureka como /api/{serviceId sin el sufijo '-service'}/**, sin versión: roadmap-service -> /api/roadmap/**. Ningún micro de esta plataforma va a tener /v1/ una vez que hable con el gateway real, aunque casi todas las demás entradas de este archivo todavía lo asuman. Headers fijos mientras no haya Gateway local. X-User-Roles lleva PROFESSOR,ADMIN,STUDENT a la vez (GatewayHeadersFilter soporta múltiples roles separados por coma): ADMIN salta el chequeo de dueño de curso en requireOwner() (PROFESSOR solo, sin ADMIN, hoy da 503: dueño pendiente de Courses/Tema 02), PROFESSOR queda disponible para las rutas de docente y STUDENT habilita /nodes/{id}/read (hasRole('STUDENT') estricto, no hasAnyRole). X-User-Id es el alumno demo insertado a mano en student_course para el curso de prueba 11111111-...-111 (ver DEMO_STUDENT_ID en data-access/mocks/seed.ts) — sin esa fila, getProgress/markContentRead dan 403 student.not-enrolled.",
     "target": "http://localhost:8010",
     "secure": false,
     "changeOrigin": true,
@@ -182,7 +182,7 @@
     "headers": {
       "X-Principal-Type": "user",
       "X-User-Id": "30000000-0000-4000-8000-000000000099",
-      "X-User-Roles": "ADMIN,STUDENT"
+      "X-User-Roles": "PROFESSOR,ADMIN,STUDENT"
     }
   },
   "/api/v1/ranking": {
