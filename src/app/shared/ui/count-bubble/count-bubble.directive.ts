@@ -13,7 +13,7 @@ const CORNER_OFFSET = '-0.375rem';
  * With `corner`, the bubble sits on the top-right corner of its nearest positioned ancestor,
  * which must be the icon-sized trigger (give it `position: relative`).
  *
- * Stopgap until the kit ships a solid appearance for GenericBadge (ui-kit#TBD).
+ * Stopgap until the kit ships a solid appearance for GenericBadge (ui-kit#177).
  */
 @Directive({
   selector: 'generic-badge[appCountBubble]',
