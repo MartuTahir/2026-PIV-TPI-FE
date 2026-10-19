@@ -30,7 +30,13 @@ export type AttemptCategory = 'NORMAL' | 'RECOVERY' | 'LLM';
 
 /** Lifecycle status of an attempt. */
 export type GradeAttemptStatus =
-  'PROVISIONING' | 'STARTED' | 'SUBMITTED' | 'EVALUATING' | 'COMPLETED' | 'FAILED';
+  | 'PROVISIONING'
+  | 'STARTED'
+  | 'SUBMITTED'
+  | 'EVALUATING'
+  | 'PENDING_MANUAL'
+  | 'COMPLETED'
+  | 'FAILED';
 
 /** Reason that closed an attempt without a grade. */
 export type GradeClosureReason = 'EXPIRED' | 'CANCELLED' | 'ABANDONED';

@@ -5,6 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { ApplicationRef, signal } from '@angular/core';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -61,6 +62,29 @@ describe('CohortGradesService', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+
+  it('loads only the authenticated student history of the current course and reacts to scope changes', async () => {
+    const course = signal<string | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() => service.ownBreakdown(course));
+    TestBed.tick();
+    http.expectNone(request => request.url.includes('/grade/breakdown'));
+    course.set('cohort-1');
+    TestBed.tick();
+    const request = http.expectOne(
+      '/api/engine-challenge/courses/cohort-1/students/me/grade/breakdown',
+    );
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ student_id: 'own-student', challenges: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.studentId).toBe('own-student');
+    course.set('cohort-2');
+    TestBed.tick();
+    expect(resource.hasValue()).toBe(false);
+    http
+      .expectOne('/api/engine-challenge/courses/cohort-2/students/me/grade/breakdown')
+      .flush({ student_id: 'own-student', challenges: [] });
+    resource.destroy();
+  });
 
   const participantsPage = (page: number): TestRequest =>
     http.expectOne(

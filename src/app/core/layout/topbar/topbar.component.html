@@ -22,12 +22,14 @@
         [open]="chatPanel.isOpen()"
         (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <generic-icon popoverTrigger name="chat" [size]="18" />
-        @if (unreadTotal() > 0) {
-          <generic-badge popoverTrigger class="chat-badge" tone="danger" size="sm">
-            {{ unreadLabel() }}
-          </generic-badge>
-        }
+        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+          <generic-icon name="chat" [size]="18" />
+          @if (unreadTotal() > 0) {
+            <generic-badge class="chat-badge" tone="danger" size="sm">
+              {{ unreadLabel() }}
+            </generic-badge>
+          }
+        </span>
         <div class="chat-panel-host">
           <app-chat-panel-page />
         </div>
@@ -56,9 +58,15 @@
         class="me-chip"
         aria-controls="account-menu"
         [attr.aria-expanded]="menuOpen()"
-        [attr.aria-label]="'navbar.account.open' | t: { name: fullName() }"
+        [attr.aria-label]="
+          ('navbar.account.open' | t: { name: fullName() }) +
+          (termsPending() ? '. ' + ('navbar.account.termsPending' | t) : '')
+        "
         (click)="toggleMenu()"
       >
+        @if (termsPending()) {
+          <app-notice-dot class="chip-dot" />
+        }
         @if (photoUrl(); as url) {
           <img
             class="me-photo"
@@ -105,6 +113,9 @@
                   <use href="#nav-user" />
                 </svg>
                 {{ 'navbar.account.profile' | t }}
+                @if (termsPending()) {
+                  <app-notice-dot class="item-dot" [label]="'navbar.account.termsPending' | t" />
+                }
               </a>
             </li>
             @if (isStudent()) {

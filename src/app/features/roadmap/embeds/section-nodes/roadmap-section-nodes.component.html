@@ -169,10 +169,14 @@
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
+      [canAddResource]="canLeaveToCreate()"
+      [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
       (retryChallengePool)="loadOwnChallenges()"
       (saveResult)="onSave($event)"
+      (addResource)="leaveToAddResource($event)"
+      (materialLinked)="confirmMaterialLinked()"
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
     />
   }
