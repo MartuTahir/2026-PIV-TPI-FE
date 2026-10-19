@@ -1156,7 +1156,27 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveAndReturnToCatalog();
 
     expect(serviceStub.syncTemplate).toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, { state: undefined });
+  });
+
+  it('hands the challenge back to the roadmap node editor that opened the flow', () => {
+    params.next(
+      convertToParamMap({ origin: 'course', returnUrl: RETURN_URL, nodeUnitId: 'unit-7' }),
+    );
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.saveAndReturnToCatalog();
+
+    const [url, extras] = navigateByUrl.mock.calls[0] as [string, { state: unknown }];
+    expect(url).toBe(RETURN_URL);
+    expect(extras.state).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'unit-7',
+        challengeId: fixture.componentInstance.challengeId(),
+      },
+    });
   });
 
   it('does not return on a failed save', () => {

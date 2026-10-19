@@ -23,6 +23,14 @@
   opacity: 0.7;
 }
 
+.create-challenge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+
 .icon-options {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -86,52 +94,62 @@
   color: var(--tpi-primary);
 }
 
-.search-box,
-.search-inner {
-  position: relative;
+.challenge-filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
 }
 
-.search-inner {
-  display: flex;
-  align-items: center;
+@media (width >= 40rem) {
+  .challenge-filters {
+    grid-template-columns: 2fr 1fr 1fr;
+    align-items: end;
+  }
 }
 
-.dropdown-arrow {
-  position: absolute;
-  right: 0.75rem;
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.dropdown-menu-list {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 50;
-  max-height: 12rem;
+.challenge-table {
+  max-height: 18rem;
+  margin-top: var(--space-2);
   overflow-y: auto;
-  background: var(--bg-surface);
-  border: 1px solid var(--tpi-primary);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
-  margin-top: var(--space-1);
-  box-shadow: var(--shadow-card);
 }
 
-.dropdown-empty {
+/* Same columns as each option, so every title sits over its tags. */
+.challenge-columns,
+.challenge-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem 6rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.challenge-columns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.challenge-list {
+  display: grid;
+}
+
+.list-empty {
+  margin: var(--space-2) 0 0;
   padding: var(--space-3);
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
   text-align: center;
 }
 
-.dropdown-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.challenge-option {
   width: 100%;
   padding: var(--space-2) var(--space-3);
   cursor: pointer;
@@ -143,31 +161,35 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.dropdown-menu-item:hover,
-.dropdown-menu-item.selected {
+.challenge-option:last-child {
+  border-bottom: 0;
+}
+
+.challenge-option:hover,
+.challenge-option.selected {
   background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
 }
 
-.challenge-item-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+.challenge-option.selected {
+  box-shadow: inset 3px 0 0 var(--tpi-primary);
+}
+
+.challenge-option:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
 }
 
 .item-name {
+  min-width: 0;
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.item-sub {
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-  font-family: var(--font-mono, monospace);
+.item-badge {
+  display: flex;
+  justify-content: flex-start;
 }
 
 .rules-field {
