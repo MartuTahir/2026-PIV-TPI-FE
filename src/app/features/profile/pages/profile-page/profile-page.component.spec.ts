@@ -726,6 +726,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
   let fixture: ComponentFixture<ProfilePageComponent>;
   let host: HTMLElement;
   let dismissCancelledTermsNotice: Mock<(versionCode: string) => Observable<void>>;
+  let termsCheck: Mock<() => void>;
 
   function findButton(text: string): HTMLButtonElement | undefined {
     return Array.from(host.querySelectorAll('button')).find(
@@ -737,6 +738,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
     meResponse: MeResponse,
     options: { dismissFails?: boolean; current?: TermsOfServiceDocument } = {},
   ): void {
+    termsCheck = vi.fn();
     dismissCancelledTermsNotice = vi.fn(() =>
       options.dismissFails ? throwError(() => new Error('boom')) : of(undefined),
     );
@@ -781,6 +783,14 @@ describe('ProfilePageComponent cancelled launch notice', () => {
             dismissCancelledTermsNotice: (versionCode: string): Observable<void> =>
               dismissCancelledTermsNotice(versionCode),
           } as unknown as TermsService,
+        },
+        {
+          provide: TermsNoticeSyncService,
+          useValue: {
+            serverChanges: signal(0),
+            isBusy: (): boolean => false,
+            check: (): void => termsCheck(),
+          },
         },
         {
           provide: AuthService,
@@ -828,6 +838,25 @@ describe('ProfilePageComponent cancelled launch notice', () => {
 
     expect(dismissCancelledTermsNotice).toHaveBeenCalledWith('v2');
     expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('asks the server for the flag again after acknowledging, so the dots can go out', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+    expect(termsCheck).not.toHaveBeenCalled();
+
+    findButton('Entendido')?.click();
+
+    expect(termsCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps "Entendido" on the left, next to the notice', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+
+    const row = findButton('Entendido')?.closest('.row');
+    expect(row?.classList.contains('start')).toBe(true);
+    expect(row?.classList.contains('end')).toBe(false);
   });
 
   it('keeps the notice and shows an error when dismissing fails', () => {

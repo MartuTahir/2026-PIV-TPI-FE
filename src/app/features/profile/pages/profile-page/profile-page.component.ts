@@ -742,7 +742,11 @@ export class ProfilePageComponent {
       this.cancelledNoticeDismissing,
       this.cancelledNoticeError,
       'profile.terms.cancelledNoticeDismissFailed',
-      () => this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me)),
+      () => {
+        this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me));
+        // The dots follow the server's flag: it drops now, unless other news is still waiting.
+        this.termsSync.check();
+      },
     );
   }
 
