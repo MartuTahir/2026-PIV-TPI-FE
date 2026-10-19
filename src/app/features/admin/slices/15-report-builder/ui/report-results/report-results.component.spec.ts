@@ -216,16 +216,16 @@ describe('ReportResultsComponent', () => {
     expect(requestedPages).toEqual([]);
   });
 
-  it('requestPage_whileLoading_requestsNothing', async () => {
-    // GIVEN
+  it('requestPage_whileLoading_stillRequestsThatPage', async () => {
+    // GIVEN: the pager moves on click, so ignoring it would leave the pager and the rows apart
     await render(response({ totalElements: 120 }));
     fixture.componentRef.setInput('loading', true);
 
     // WHEN
-    component.requestPage(1);
+    component.requestPage(2);
 
     // THEN
-    expect(requestedPages).toEqual([]);
+    expect(requestedPages).toEqual([2]);
   });
 
   it('render_severalPages_showsTheKitPagerCentered', async () => {

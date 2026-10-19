@@ -42,7 +42,7 @@ export class ReportResultsComponent {
   /** One page of the run, as the backend returned it. */
   readonly response = input.required<ReportRunResponse>();
 
-  /** True while another page is loading. */
+  /** True while another page is loading; marks the results busy for assistive technology. */
   readonly loading = input(false);
 
   /** Resolved course names by id, when the caller has them. */
@@ -97,12 +97,14 @@ export class ReportResultsComponent {
   );
 
   /**
-   * Asks the backend for another page; ignored while one is loading, for the page on screen
-   * and for a page out of range.
+   * Asks the backend for another page; ignored for the page on screen and for a page out of
+   * range. A click while a page is loading is still honored: the kit pager has already moved
+   * to that page, and the run resource keeps only the latest request, so the rows end up
+   * matching the page the pager shows.
    */
   requestPage(page: number): void {
     const current = this.response().page;
-    if (this.loading() || page === current || page < 0 || page >= this.totalPages()) {
+    if (page === current || page < 0 || page >= this.totalPages()) {
       return;
     }
     this.pageRequested.emit(page);

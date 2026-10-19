@@ -1,4 +1,8 @@
-<section class="report-results" aria-label="Resultado del reporte">
+<section
+  class="report-results"
+  aria-label="Resultado del reporte"
+  [attr.aria-busy]="loading() || null"
+>
   @if (freshnessNotice(); as notice) {
     <generic-callout [tone]="notice.tone" [title]="notice.title">
       <!-- Every freshness problem (cut-off, late sources, unavailable metrics) lives in one
