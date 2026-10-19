@@ -7,8 +7,8 @@
     <div class="test-totals-split">
       <generic-tooltip
         position="top"
-        [text]="splitDisabledReason() ?? ''"
-        [disabled]="splitDisabledReason() === null"
+        [text]="splitDisabledReason()"
+        [disabled]="!splitDisabledReason()"
       >
         <generic-button
           data-testid="split-evenly"

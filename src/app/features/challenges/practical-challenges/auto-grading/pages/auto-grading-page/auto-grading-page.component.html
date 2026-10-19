@@ -68,7 +68,12 @@
                 <span class="auto-grading-summary-term">{{ 'autoGrading.timeout' | t }}</span>
               </div>
               <p class="auto-grading-summary-value">
-                {{ store.timeoutSec() !== null ? store.timeoutSec() + ' s' : '—' }}
+                @let seconds = store.timeoutSec();
+                {{
+                  seconds !== null
+                    ? ('autoGrading.summary.seconds' | t: { value: seconds })
+                    : ('autoGrading.summary.notSet' | t)
+                }}
               </p>
             </div>
             <div class="auto-grading-summary-item">
@@ -76,7 +81,12 @@
                 <span class="auto-grading-summary-term">{{ 'autoGrading.memory' | t }}</span>
               </div>
               <p class="auto-grading-summary-value">
-                {{ store.memoryMb() !== null ? store.memoryMb() + ' MB' : '—' }}
+                @let megabytes = store.memoryMb();
+                {{
+                  megabytes !== null
+                    ? ('autoGrading.summary.megabytes' | t: { value: megabytes })
+                    : ('autoGrading.summary.notSet' | t)
+                }}
               </p>
             </div>
           </div>

@@ -13802,6 +13802,11 @@
     "drawerSubtitle": "Choose the execution profile and its limits.",
     "done": "Done",
     "notConfigured": "Not configured",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
     "help": {
       "profile": {
         "title": "Execution profile",

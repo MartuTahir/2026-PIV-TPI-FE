@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -81,6 +84,26 @@ describe('TestTotalsComponent', () => {
     expect(fixture.componentInstance.splitDisabledReason()).toContain(
       'Máximo 100 pruebas (cada una vale al menos 1 punto)',
     );
+  });
+
+  it('keeps the tooltip disabled while the split is possible, so it never shows an empty bubble', () => {
+    render([card(1, 10), card(2, null)]);
+
+    const tooltip = fixture.debugElement
+      .query(By.directive(GenericTooltip))
+      .injector.get(GenericTooltip);
+    expect(fixture.componentInstance.splitDisabledReason()).toBe('');
+    expect(tooltip.disabled()).toBe(true);
+  });
+
+  it('enables the tooltip with the reason when the split is not possible', () => {
+    render([]);
+
+    const tooltip = fixture.debugElement
+      .query(By.directive(GenericTooltip))
+      .injector.get(GenericTooltip);
+    expect(tooltip.disabled()).toBe(false);
+    expect(tooltip.text()).toContain('Agregá al menos una prueba');
   });
 
   it('emits the even split when the button is pressed', () => {

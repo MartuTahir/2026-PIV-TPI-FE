@@ -13821,6 +13821,11 @@
     "drawerSubtitle": "Elegí el perfil de ejecución y sus límites.",
     "done": "Listo",
     "notConfigured": "Sin configurar",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
     "help": {
       "profile": {
         "title": "Perfil de ejecución",
