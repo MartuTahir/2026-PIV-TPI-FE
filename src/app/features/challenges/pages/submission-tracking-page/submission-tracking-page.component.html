@@ -110,9 +110,11 @@
               @let row = rowFor(value);
               <!-- ui-review: preserving [attr.title] for raw identifier accessibility while tooltip provides visual overlay -->
               <generic-tooltip [text]="row.studentId">
-                <span class="student-name" [attr.title]="row.studentId">
-                  {{ studentLabel(row) }}
-                </span>
+                <app-user-mini-profile [userId]="row.studentId" [name]="studentLabel(row)">
+                  <span class="student-name" [attr.title]="row.studentId">
+                    {{ studentLabel(row) }}
+                  </span>
+                </app-user-mini-profile>
               </generic-tooltip>
               <span class="student-detail">
                 {{ 'submissionTracking.studentNumber' | t }}:

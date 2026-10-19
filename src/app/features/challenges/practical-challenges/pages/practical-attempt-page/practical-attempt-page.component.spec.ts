@@ -14,7 +14,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
-import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
+import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 
 import {
   AUTOSAVE_DELAY_MS,
@@ -26,8 +26,8 @@ import {
 const ATTEMPT = 'attempt-1';
 const BASE = `/api/practical-challenge/attempts/${ATTEMPT}`;
 
-@Component({ selector: 'app-attempt-launch-page', template: 'launch page' })
-class LaunchPageStub {
+@Component({ selector: 'app-attempt-entry', template: 'launch page' })
+class EntryStub {
   readonly attemptId = input<string>();
 }
 
@@ -66,8 +66,8 @@ describe('PracticalAttemptPageComponent', () => {
       ],
     });
     TestBed.overrideComponent(PracticalAttemptPageComponent, {
-      remove: { imports: [AttemptLaunchPageComponent] },
-      add: { imports: [LaunchPageStub] },
+      remove: { imports: [AttemptEntryComponent] },
+      add: { imports: [EntryStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PracticalAttemptPageComponent);
@@ -100,7 +100,7 @@ describe('PracticalAttemptPageComponent', () => {
     return button;
   };
 
-  it('renders the launch page for an attempt solved in the desktop app', async () => {
+  it('renders the attempt entry for an attempt solved in the desktop app', async () => {
     fixture.detectChanges();
     http
       .expectOne(`${BASE}/inline`)

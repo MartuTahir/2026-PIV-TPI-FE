@@ -1,5 +1,5 @@
 import { SettingsContext } from '../types/challenge-settings';
-import { Challenge } from '../types/challenge-response';
+import { Challenge, ChallengeDifficulty } from '../types/challenge-response';
 
 /** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
 export const CHALLENGE_DESCRIPTION_MAX = 500;
@@ -51,6 +51,13 @@ export function challengeStatusTone(status: Challenge['status']): 'success' | 'n
  */
 export function toDateTimeLocal(value: string | null | undefined): string {
   return (value ?? '').slice(0, 16);
+}
+
+/** Local `YYYY-MM-DD` of the given moment, the value and `min` a `date` input expect. */
+export function localDateOf(moment: Date = new Date()): string {
+  const month = String(moment.getMonth() + 1).padStart(2, '0');
+  const day = String(moment.getDate()).padStart(2, '0');
+  return `${moment.getFullYear()}-${month}-${day}`;
 }
 
 /** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */
@@ -134,9 +141,30 @@ export function wholeNumberOrNull(raw: string): number | null {
 }
 
 /** What the advanced settings need to know of the basic fields, as they hold it right now. */
-export function settingsContext(retries: string, approvalThreshold: string): SettingsContext {
+export function settingsContext(
+  retries: string,
+  approvalThreshold: string,
+  baseXp: number | null = null,
+): SettingsContext {
   return {
     retries: wholeNumberOrNull(retries),
     approvalThreshold: wholeNumberOrNull(approvalThreshold),
+    baseXp,
   };
+}
+
+/** Key of each difficulty in the Backoffice experience table (PAR-01). */
+const XP_KEYS: Record<ChallengeDifficulty, string> = {
+  BASIC: 'easy',
+  MEDIUM: 'medium',
+  ADVANCED: 'hard',
+};
+
+/** Experience Backoffice gives for a difficulty, or null when the table does not say. */
+export function baseXpFor(
+  xpByDifficulty: Readonly<Record<string, number>> | null | undefined,
+  difficulty: ChallengeDifficulty,
+): number | null {
+  const value = xpByDifficulty?.[XP_KEYS[difficulty]];
+  return typeof value === 'number' && value > 0 ? value : null;
 }
