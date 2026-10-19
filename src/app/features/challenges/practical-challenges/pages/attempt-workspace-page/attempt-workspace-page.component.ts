@@ -205,7 +205,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
 
                 @if (evaluationError(); as message) {
                   <generic-callout
-                    tone="gold"
+                    tone="warning"
                     [title]="'attemptWorkspace.evaluationRegisteredTitle' | t"
                   >
                     <p>{{ message }}</p>
@@ -231,7 +231,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   </generic-callout>
                 }
                 @if (lastSavedAt(); as savedAt) {
-                  <generic-callout tone="gold" [title]="'attemptWorkspace.savedTitle' | t">
+                  <generic-callout tone="success" [title]="'attemptWorkspace.savedTitle' | t">
                     <p>
                       {{
                         'attemptWorkspace.lastSaved'

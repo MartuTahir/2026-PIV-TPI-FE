@@ -453,6 +453,22 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(serviceStub.files.reload).toHaveBeenCalled();
     });
 
+    it('confirms the save with a success callout, not a warning one', () => {
+      makeReady([{ path: 'a.java', content: 'x' }]);
+      fixture.detectChanges();
+      serviceStub.sync.mockReturnValue(
+        of({ commitSha: 'sha-1', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
+      );
+
+      fixture.componentInstance.onSave([{ path: 'a.java', content: 'x' }]);
+      fixture.detectChanges();
+
+      const saved = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout'),
+      ).find(callout => callout.textContent?.includes('Guardado'));
+      expect(saved?.getAttribute('tone')).toBe('success');
+    });
+
     it('clears the local draft on a successful save', () => {
       serviceStub.sync.mockReturnValue(
         of({ commitSha: 'sha-1', branch: 'intento-1', timestamp: '2026-01-01T00:00:00Z' }),
