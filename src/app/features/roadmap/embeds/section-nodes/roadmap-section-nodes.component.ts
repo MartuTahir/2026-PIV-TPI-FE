@@ -138,6 +138,14 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
 };
 
 /**
+ * Types whose mandatory/optional status can be configured or applies to the student:
+ * readings, challenges and exams.
+ */
+function canBeMandatory(type: NodeType): boolean {
+  return type !== 'milestone';
+}
+
+/**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
  * Its resources are its reading nodes: they are listed together with the challenges, all with the
  * look of a Courses resource and the same actions (move, edit, rules, remove). The section is the
@@ -475,13 +483,13 @@ export class RoadmapSectionNodesComponent {
     }
     const node = row.node;
     if (!row.resource) parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
-    if (node.type === 'theory') {
+    if (canBeMandatory(node.type)) {
       parts.push(
         this.i18n.t(node.isMandatory ? 'courseBuilder.mandatory' : 'courseBuilder.optional'),
       );
-      if (node.contentId && !row.resource) {
-        parts.push(this.i18n.t('courseBuilder.material', { label: this.materialLabel(node) }));
-      }
+    }
+    if (node.type === 'theory' && node.contentId && !row.resource) {
+      parts.push(this.i18n.t('courseBuilder.material', { label: this.materialLabel(node) }));
     }
     if (node.difficulty) {
       parts.push(
