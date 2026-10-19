@@ -909,5 +909,24 @@ describe('GoalFormComponent', () => {
       expect(missing?.label).toBe('Copia guardada (ya no está en la vitrina)');
       expect(component.offerSelectHint()).toContain('ya no está en la vitrina');
     });
+
+    it('keeps the stored offer pickable after choosing another one', () => {
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      component.selectedOfferIdStr.set('12');
+      expect(component.offerSelectOptions().some(o => o.value === '99')).toBe(true);
+      expect(component.offerSelectHint()).toBe('');
+    });
+
+    it('relabels an offer whose deadline passes while the form is open', () => {
+      expect(component.offerSelectOptions().find(o => o.value === '14')?.label).not.toContain(
+        'vencida',
+      );
+      vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+      component.now.set(new Date());
+      expect(component.offerSelectOptions().find(o => o.value === '14')?.label).toContain(
+        '(vencida)',
+      );
+    });
   });
 });

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -58,6 +59,9 @@ import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.servic
 import { publicationState } from '../../data-access/offer-publication';
 
 let nextGoalFormId = 0;
+
+/** How often the offers' expiry is re-evaluated while the form stays open. */
+const OFFER_CLOCK_TICK_MS = 30000;
 
 /** A typed amount to clamp, or undefined while empty or invalid: validation flags that text. */
 function parseAmount(raw: string): number | undefined {
@@ -705,6 +709,8 @@ export class GoalFormComponent {
   }
 
   constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), OFFER_CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     effect(() => {
       const serverErrors = this.serverFieldErrors();
       if (Object.keys(serverErrors).length > 0) {
@@ -813,14 +819,20 @@ export class GoalFormComponent {
    * selectable (the goal stores a copy, D27) but is labelled and listed last.
    * Expired wins over paused, as in `publicationState`.
    */
+  /** Ticking clock so an offer that expires while the form is open is relabelled. */
+  readonly now = signal(new Date());
+
   private readonly offerStates = computed(() => {
-    const now = new Date();
+    const now = this.now();
     return new Map(this.eligibleOffers().map(offer => [offer.id, publicationState(offer, now)]));
   });
 
-  /** Offer the stored reward points at when it is no longer in the course catalog. */
-  private readonly missingSelectedOfferId = computed(() => {
-    const id = Number(this.selectedOfferIdStr());
+  /**
+   * Offer the stored reward points at when it is no longer in the course catalog.
+   * Derived from the goal, not from the selection, so it stays pickable.
+   */
+  private readonly missingStoredOfferId = computed(() => {
+    const id = this.initialGoal()?.rewardItem?.sourceOfferId;
     if (!id || this.eligibleOffers().some(offer => offer.id === id)) return undefined;
     return id;
   });
@@ -847,7 +859,7 @@ export class GoalFormComponent {
       value: String(offer.id),
       label: label(offer),
     }));
-    const missingId = this.missingSelectedOfferId();
+    const missingId = this.missingStoredOfferId();
     if (missingId !== undefined) {
       const name = this.initialGoal()?.rewardItem?.customName ?? `#${missingId}`;
       options.push({
@@ -865,14 +877,15 @@ export class GoalFormComponent {
     if (this.hasContributions()) {
       parts.push(this.i18n.t('marketplace.goals.manage.form.restrictedLockedHelp'));
     }
-    const state = this.offerStates().get(Number(this.selectedOfferIdStr()));
+    const selectedId = Number(this.selectedOfferIdStr());
+    const state = this.offerStates().get(selectedId);
     if (state && state !== 'ACTIVE') {
       parts.push(
         this.i18n.t('marketplace.goals.manage.form.offerStatusHint', {
           status: this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`),
         }),
       );
-    } else if (this.missingSelectedOfferId() !== undefined) {
+    } else if (selectedId === this.missingStoredOfferId()) {
       parts.push(this.i18n.t('marketplace.goals.manage.form.offerMissingHint'));
     }
     return parts.join(' ');
