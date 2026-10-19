@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +22,7 @@ import {
   isDirty,
   rebaseDraft,
   toDraft,
+  validateInstitutionalDomain,
   validateReportLimits,
   withCurrent,
   zoneOffset,
@@ -54,6 +56,7 @@ describe('system settings form', () => {
       dateTimeFormat: 'dd/MM/yyyy HH:mm',
       numberLocale: 'es-AR',
       reportLimits: limits('7', '30', '180'),
+      institutionalDomain: 'institucion.edu',
     });
   });
 
@@ -189,5 +192,39 @@ describe('system settings form', () => {
 
     expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
     expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
+  });
+
+  it('accepts a valid domain name with at least one dot', () => {
+    expect(validateInstitutionalDomain('institucion.edu')).toBeNull();
+    expect(validateInstitutionalDomain('frc.utn.edu.ar')).toBeNull();
+    expect(validateInstitutionalDomain('my-school.org')).toBeNull();
+  });
+
+  it('rejects an empty or invalid domain name', () => {
+    expect(validateInstitutionalDomain('')).toBe('admin.settings.errors.domainRequired');
+    expect(validateInstitutionalDomain('   ')).toBe('admin.settings.errors.domainRequired');
+    expect(validateInstitutionalDomain('nodots')).toBe('admin.settings.errors.domainInvalid');
+    expect(validateInstitutionalDomain('user@domain.com')).toBe(
+      'admin.settings.errors.domainInvalid',
+    );
+    expect(validateInstitutionalDomain('https://domain.com')).toBe(
+      'admin.settings.errors.domainInvalid',
+    );
+  });
+
+  it('includes institutionalDomain in changedSettings and dirtyFields', () => {
+    const draft = {
+      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
+      institutionalDomain: 'nueva-institucion.edu',
+    };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['institutionalDomain']);
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([
+      {
+        key: 'SYS-06',
+        field: 'institutionalDomain',
+        value: 'nueva-institucion.edu',
+      },
+    ]);
   });
 });

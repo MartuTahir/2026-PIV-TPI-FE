@@ -1,5 +1,7 @@
+import '@angular/compiler';
 import { formatDate, formatNumber, registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
@@ -23,6 +25,7 @@ describe('toSystemSettings', () => {
       entry('SYS-03', 'yyyy-MM-dd'),
       entry('SYS-04', 'en-US'),
       entry('SYS-05', { minDays: 1, defaultDays: 14, maxDays: 90 }),
+      entry('SYS-06', 'institucion.edu'),
     ]);
 
     expect(settings).toEqual({
@@ -31,6 +34,7 @@ describe('toSystemSettings', () => {
       dateTimeFormat: 'yyyy-MM-dd',
       numberLocale: 'en-US',
       reportLimits: { minDays: 1, defaultDays: 14, maxDays: 90 },
+      institutionalDomain: 'institucion.edu',
     });
   });
 
@@ -39,10 +43,23 @@ describe('toSystemSettings', () => {
 
     expect(settings.language).toBe('es');
     expect(settings.dateTimeFormat).toBe('yyyy-MM-dd');
+    expect(settings.institutionalDomain).toBe(DEFAULT_SYSTEM_SETTINGS.institutionalDomain);
+  });
+
+  it('keeps valid institutional domains and falls back on invalid ones', () => {
+    expect(toSystemSettings([entry('SYS-06', 'custom.edu.ar')]).institutionalDomain).toBe(
+      'custom.edu.ar',
+    );
+    for (const invalid of ['', '   ', 'notadomain', 'user@domain.com', 'http://domain.com']) {
+      expect(toSystemSettings([entry('SYS-06', invalid)]).institutionalDomain).toBe(
+        DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
+      );
+    }
   });
 
   it('ignores a blank text value', () => {
     expect(toSystemSettings([entry('SYS-03', '   ')]).dateTimeFormat).toBe('dd/MM/yyyy HH:mm');
+    expect(toSystemSettings([entry('SYS-06', '   ')]).institutionalDomain).toBe('institucion.edu');
   });
 
   it('answers the defaults when the body is not a list', () => {

@@ -6312,11 +6312,16 @@
         "retry": "Try again"
       },
       "groups": {
+        "organization": "Organization",
         "region": "Language and region",
         "formats": "Formats",
         "reports": "Report period"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Institutional domain",
+          "hint": "Institutional email domain accepted for user self-registration."
+        },
         "language": {
           "label": "Default language",
           "hint": "The one people see when they have not chosen another in their browser."
@@ -6372,6 +6377,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Preview",
+        "institutionalDomain": "Institutional domain",
         "language": "Default language",
         "timeZone": "Official time zone",
         "date": "Date and time",
@@ -6397,6 +6403,8 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "domainRequired": "The institutional domain is required.",
+        "domainInvalid": "Enter a valid domain name (for example, institucion.edu).",
         "days": "Enter a whole number of days between 1 and {{ max }}.",
         "minAboveDefault": "The minimum cannot be longer than the default period.",
         "defaultBelowMin": "The default period cannot be shorter than the minimum.",

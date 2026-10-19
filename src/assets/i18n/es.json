@@ -6313,11 +6313,16 @@
         "retry": "Reintentar"
       },
       "groups": {
+        "organization": "Organización",
         "region": "Idioma y región",
         "formats": "Formatos",
         "reports": "Período de los reportes"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Dominio institucional",
+          "hint": "Dominio de correo institucional aceptado en el auto-registro de usuarios."
+        },
         "language": {
           "label": "Idioma predeterminado",
           "hint": "El que ven quienes no eligieron otro idioma en su navegador."
@@ -6373,6 +6378,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Vista previa",
+        "institutionalDomain": "Dominio institucional",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "date": "Fecha y hora",
@@ -6398,6 +6404,8 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
+        "domainRequired": "El dominio institucional es obligatorio.",
+        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu).",
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",
         "minAboveDefault": "El mínimo no puede ser mayor que el período por defecto.",
         "defaultBelowMin": "El período por defecto no puede ser menor que el mínimo.",

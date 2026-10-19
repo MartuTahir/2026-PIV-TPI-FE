@@ -14,6 +14,7 @@ export const SYSTEM_SETTING_KEYS = {
   dateTimeFormat: 'SYS-03',
   numberLocale: 'SYS-04',
   reportLimits: 'SYS-05',
+  institutionalDomain: 'SYS-06',
 } as const;
 
 export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
@@ -70,6 +71,8 @@ export interface SystemSettings {
   /** Locale used to format numbers, one of `SUPPORTED_NUMBER_LOCALES`. */
   numberLocale: SystemNumberLocale;
   reportLimits: ReportLimits;
+  /** Institutional email domain accepted in user self-registration (SYS-06). */
+  institutionalDomain: string;
 }
 
 /** The value type each key accepts in `PUT /system-settings/{key}`. */
@@ -79,6 +82,7 @@ export interface SystemSettingValueMap {
   'SYS-03': string;
   'SYS-04': SystemNumberLocale;
   'SYS-05': ReportLimits;
+  'SYS-06': string;
 }
 
 /**
@@ -91,6 +95,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   dateTimeFormat: 'dd/MM/yyyy HH:mm',
   numberLocale: 'es-AR',
   reportLimits: { minDays: 7, defaultDays: 30, maxDays: 180 },
+  institutionalDomain: 'institucion.edu',
 };
 
 const isNonBlankString = (value: unknown): value is string =>
@@ -145,6 +150,12 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
   );
 };
 
+const isInstitutionalDomain = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(
+    value.trim(),
+  );
+
 /**
  * Types the list the backend returns. Each key falls back to its default on its own,
  * so one bad value never hides the others.
@@ -184,6 +195,11 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
       SYSTEM_SETTING_KEYS.reportLimits,
       isReportLimits,
       DEFAULT_SYSTEM_SETTINGS.reportLimits,
+    ),
+    institutionalDomain: pick(
+      SYSTEM_SETTING_KEYS.institutionalDomain,
+      isInstitutionalDomain,
+      DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
     ),
   };
 }

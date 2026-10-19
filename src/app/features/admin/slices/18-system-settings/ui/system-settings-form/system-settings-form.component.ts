@@ -31,9 +31,9 @@ import {
 } from '../../data-access/system-settings-form';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
-/** A change to one of the select-backed settings. */
+/** A change to one of the select-backed or text-backed settings. */
 export interface SettingFieldChange {
-  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale';
+  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale' | 'institutionalDomain';
   value: string;
 }
 
@@ -47,6 +47,7 @@ export interface SettingsPreview {
   date: string | null;
   number: string | null;
   period: { days: string; min: string; max: string } | null;
+  institutionalDomain: string;
 }
 
 /** A change to one of the report limits. */
@@ -103,6 +104,7 @@ export class SystemSettingsFormComponent {
   readonly limitChange = output<ReportLimitChange>();
   /** A limit lost focus: the page starts showing its problem from then on. */
   readonly limitBlur = output<ReportLimitField>();
+  readonly domainBlur = output<void>();
   readonly save = output<void>();
   readonly discard = output<void>();
 
