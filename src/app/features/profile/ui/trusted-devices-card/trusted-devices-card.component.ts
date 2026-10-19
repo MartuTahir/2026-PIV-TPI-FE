@@ -76,7 +76,7 @@ export class TrustedDevicesCardComponent {
   protected readonly modalOpen = computed(() => this.pending() !== null);
 
   protected readonly rows = computed<DeviceRow[]>(() => {
-    const locale = this.i18n.lang() === 'es' ? 'es-AR' : 'en-US';
+    const locale = this.i18n.locale();
     const now = Date.now();
     return (this.list()?.items ?? []).map(device => {
       const lastUsed = new Date(device.lastUsedAt);
@@ -91,16 +91,20 @@ export class TrustedDevicesCardComponent {
   });
 
   protected readonly disabledByAdmin = computed(() => this.list()?.maxDevices === 0);
-  protected readonly modalTitle = computed(() =>
-    this.i18n.t(
-      this.pending()?.kind === 'all'
-        ? 'profile.trustedDevices.confirmAllTitle'
-        : 'profile.trustedDevices.confirmOneTitle',
-    ),
+  /** Key, not text: the template translates it, so it follows a language change. */
+  protected readonly modalTitleKey = computed(() =>
+    this.pending()?.kind === 'all'
+      ? 'profile.trustedDevices.confirmAllTitle'
+      : 'profile.trustedDevices.confirmOneTitle',
   );
   protected readonly pendingName = computed(() => {
     const pending = this.pending();
     return pending?.kind === 'one' ? `${pending.device.device} · ${pending.device.browser}` : '';
+  });
+
+  protected readonly pendingIsCurrent = computed(() => {
+    const pending = this.pending();
+    return pending?.kind === 'one' && pending.device.current;
   });
 
   protected askOne(device: TrustedDevice): void {

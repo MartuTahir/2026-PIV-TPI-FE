@@ -122,6 +122,7 @@ export class LoginPageComponent {
           const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
           if (!isLoginChallenge(response)) {
             // A trusted-device cookie skipped the second factor: the session is already open.
+            this.loginFlowState.clear();
             void this.router
               .navigateByUrl(returnUrl ?? '/dashboard')
               .finally(() => this.loading.set(false));

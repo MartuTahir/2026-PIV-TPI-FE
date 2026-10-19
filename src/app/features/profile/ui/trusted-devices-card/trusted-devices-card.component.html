@@ -31,8 +31,10 @@
       @if ((list()?.trimmed ?? 0) > 0) {
         <generic-callout tone="info">
           {{
-            'profile.trustedDevices.trimmed'
-              | t: { count: list()?.trimmed ?? 0, max: list()?.maxDevices ?? 0 }
+            ((list()?.trimmed ?? 0) === 1
+              ? 'profile.trustedDevices.trimmedOne'
+              : 'profile.trustedDevices.trimmed'
+            ) | t: { count: list()?.trimmed ?? 0, max: list()?.maxDevices ?? 0 }
           }}
         </generic-callout>
       }
@@ -100,18 +102,28 @@
 <generic-modal
   [open]="modalOpen()"
   (openChange)="onModalOpen($event)"
-  [title]="modalTitle()"
+  [title]="modalTitleKey() | t"
   size="sm"
   [closeLabel]="'profile.trustedDevices.closeDialog' | t"
 >
   @if (pending()?.kind === 'all') {
-    <p>{{ 'profile.trustedDevices.confirmAllText' | t: { count: rows().length } }}</p>
+    <p>
+      {{
+        (rows().length === 1
+          ? 'profile.trustedDevices.confirmAllTextOne'
+          : 'profile.trustedDevices.confirmAllText'
+        ) | t: { count: rows().length }
+      }}
+    </p>
   } @else {
     <p>
       {{ 'profile.trustedDevices.confirmOnePrefix' | t }}
       <strong>{{ pendingName() }}</strong>
       {{ 'profile.trustedDevices.confirmOneSuffix' | t }}
     </p>
+    @if (pendingIsCurrent()) {
+      <p>{{ 'profile.trustedDevices.confirmOneCurrent' | t }}</p>
+    }
   }
 
   <div footer class="confirm-actions">

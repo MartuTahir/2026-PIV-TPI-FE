@@ -147,6 +147,27 @@ describe('TrustedDevicesCardComponent', () => {
     expect(revokedAll).toHaveBeenCalledOnce();
   });
 
+  it('warns that revoking this device also asks for the code here', () => {
+    create(LIST);
+
+    deviceButton(0).click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Es el dispositivo que estás usando ahora');
+
+    click('Cancelar');
+    deviceButton(1).click();
+    fixture.detectChanges();
+    expect(host.textContent).not.toContain('Es el dispositivo que estás usando ahora');
+  });
+
+  it('uses the singular when one device is trimmed or the only one is revoked', () => {
+    create({ maxDevices: 1, trimmed: 1, items: [device('d1', { current: true })] });
+    expect(host.textContent).toContain('Se quitó 1 dispositivo antiguo');
+
+    click('Revocar todos');
+    expect(host.textContent).toContain('tu único dispositivo de confianza');
+  });
+
   it('blocks revoking while a request is running', () => {
     create(LIST, { busy: true });
 

@@ -63,6 +63,18 @@ describe('UserDeleteDialogComponent', () => {
     });
   });
 
+  it('does not move to the code step when login answers with a session', () => {
+    login.mockReturnValueOnce(of({ expiresIn: 900, trustedDevice: true }));
+    type(PASSWORD, 'secret');
+    type(EMAIL, 'roman@frc.utn.edu.ar');
+
+    footerButton('Enviar código').click();
+    fixture.detectChanges();
+
+    expect(host().textContent).not.toContain('Confirmá con tu código');
+    expect(host().textContent).toContain('No pudimos enviar el código');
+  });
+
   it('asks for the code only once the typed email matches the account', () => {
     type(PASSWORD, 'secret');
     type(EMAIL, 'admin1@frc.utn.edu.ar');
