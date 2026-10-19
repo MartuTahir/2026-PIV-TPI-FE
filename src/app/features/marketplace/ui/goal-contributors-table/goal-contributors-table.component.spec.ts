@@ -59,6 +59,13 @@ describe('GoalContributorsTableComponent', () => {
     expect(component.contributorRows()[0]['amount']).toMatch(/^123,456,789 /);
   });
 
+  it('wraps the table in a focusable, named scroll region', () => {
+    const region = (fixture.nativeElement as HTMLElement).querySelector('.table-scroll');
+    expect(region?.getAttribute('role')).toBe('region');
+    expect(region?.getAttribute('tabindex')).toBe('0');
+    expect(region?.getAttribute('aria-label')).toBeTruthy();
+  });
+
   it('omits amount column in FIXED contribution mode', () => {
     fixture.componentRef.setInput('contributionMode', 'FIXED');
     fixture.detectChanges();

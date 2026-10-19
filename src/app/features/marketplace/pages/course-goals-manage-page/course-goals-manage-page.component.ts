@@ -203,70 +203,80 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   }
                 </ul>
               } @else {
-                <generic-table
-                  [caption]="'marketplace.goals.manage.title' | t"
-                  [columns]="tableColumns()"
-                  [rows]="tableRows()"
-                  [pageSize]="pageSize"
-                  [searchable]="false"
+                <div
+                  class="table-scroll"
+                  role="region"
+                  tabindex="0"
+                  [attr.aria-label]="'marketplace.goals.manage.title' | t"
                 >
-                  <ng-template genericTableCell="actions" let-row>
-                    <div class="row-actions">
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [ariaLabel]="rowActionLabel('viewDetail', row)"
-                        (click)="goToDetail(rowGoalId(row))"
-                      >
-                        {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
-                      </generic-button>
-                      @if (!readOnly()) {
-                        @if (row['rawStatus'] === 'DRAFT') {
-                          <generic-button
-                            variant="primary"
-                            size="sm"
-                            [disabled]="actionInFlight() !== null"
-                            [ariaLabel]="rowActionLabel('publish', row)"
-                            (click)="onPublishDraft(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.publish' | t }}
-                          </generic-button>
+                  <generic-table
+                    [caption]="'marketplace.goals.manage.title' | t"
+                    [columns]="tableColumns()"
+                    [rows]="tableRows()"
+                    [pageSize]="pageSize"
+                    [searchable]="false"
+                  >
+                    <ng-template genericTableCell="title" let-row>
+                      <span class="title-cell">{{ row['title'] }}</span>
+                    </ng-template>
+                    <ng-template genericTableCell="actions" let-row>
+                      <div class="row-actions">
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          [ariaLabel]="rowActionLabel('viewDetail', row)"
+                          (click)="goToDetail(rowGoalId(row))"
+                        >
+                          {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
+                        </generic-button>
+                        @if (!readOnly()) {
+                          @if (row['rawStatus'] === 'DRAFT') {
+                            <generic-button
+                              variant="primary"
+                              size="sm"
+                              [disabled]="actionInFlight() !== null"
+                              [ariaLabel]="rowActionLabel('publish', row)"
+                              (click)="onPublishDraft(rowGoalId(row))"
+                            >
+                              {{ 'marketplace.goals.manage.actions.publish' | t }}
+                            </generic-button>
+                          }
+                          @if (row['rawStatus'] === 'DRAFT' || row['rawStatus'] === 'OPEN') {
+                            <generic-button
+                              variant="secondary"
+                              size="sm"
+                              [ariaLabel]="rowActionLabel('edit', row)"
+                              (click)="goToEdit(rowGoalId(row))"
+                            >
+                              {{ 'marketplace.goals.manage.actions.edit' | t }}
+                            </generic-button>
+                          }
+                          @if (row['rawStatus'] === 'DRAFT') {
+                            <generic-button
+                              variant="danger"
+                              size="sm"
+                              [disabled]="actionInFlight() !== null"
+                              [ariaLabel]="rowActionLabel('discardDraft', row)"
+                              (click)="openDiscardModal(rowGoalId(row))"
+                            >
+                              {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
+                            </generic-button>
+                          } @else if (row['rawStatus'] === 'OPEN') {
+                            <generic-button
+                              variant="danger"
+                              size="sm"
+                              [disabled]="actionInFlight() !== null"
+                              [ariaLabel]="rowActionLabel('cancel', row)"
+                              (click)="openCancelModal(rowGoalId(row))"
+                            >
+                              {{ 'marketplace.goals.manage.actions.cancel' | t }}
+                            </generic-button>
+                          }
                         }
-                        @if (row['rawStatus'] === 'DRAFT' || row['rawStatus'] === 'OPEN') {
-                          <generic-button
-                            variant="secondary"
-                            size="sm"
-                            [ariaLabel]="rowActionLabel('edit', row)"
-                            (click)="goToEdit(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.edit' | t }}
-                          </generic-button>
-                        }
-                        @if (row['rawStatus'] === 'DRAFT') {
-                          <generic-button
-                            variant="danger"
-                            size="sm"
-                            [disabled]="actionInFlight() !== null"
-                            [ariaLabel]="rowActionLabel('discardDraft', row)"
-                            (click)="openDiscardModal(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
-                          </generic-button>
-                        } @else if (row['rawStatus'] === 'OPEN') {
-                          <generic-button
-                            variant="danger"
-                            size="sm"
-                            [disabled]="actionInFlight() !== null"
-                            [ariaLabel]="rowActionLabel('cancel', row)"
-                            (click)="openCancelModal(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.cancel' | t }}
-                          </generic-button>
-                        }
-                      }
-                    </div>
-                  </ng-template>
-                </generic-table>
+                      </div>
+                    </ng-template>
+                  </generic-table>
+                </div>
               }
             </div>
 

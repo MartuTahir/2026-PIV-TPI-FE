@@ -491,6 +491,25 @@ describe('CourseGoalsManagePageComponent', () => {
     });
   });
 
+  it('keeps the list view table inside a focusable, named scroll region', async () => {
+    localStorage.setItem('tpi.view.marketplace.goals', 'list');
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    const region = element().querySelector('.table-scroll');
+    expect(region?.getAttribute('role')).toBe('region');
+    expect(region?.getAttribute('tabindex')).toBe('0');
+    expect(region?.getAttribute('aria-label')).toBeTruthy();
+    expect(region?.querySelector('.title-cell')?.textContent).toContain('Meta de parcial');
+    localStorage.removeItem('tpi.view.marketplace.goals');
+  });
+
   it('hides every mutation in the list view for a read-only professor', async () => {
     localStorage.setItem('tpi.view.marketplace.goals', 'list');
     readOnlyProfessor.set(true);
