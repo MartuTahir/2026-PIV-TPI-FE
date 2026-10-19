@@ -8,9 +8,6 @@
   "src/app/core/ui/side-panel/side-panel.component.ts": {
     "button": 1
   },
-  "src/app/features/admin/pages/trigger-catalog-page/trigger-catalog-page.component.ts": {
-    "table": 1
-  },
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.html": {
     "button": 1
   },

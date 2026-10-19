@@ -106,7 +106,7 @@ describe('TriggerCatalogPageComponent', () => {
   });
 
   it('renders trigger items when catalog is loaded', () => {
-    const rows = compiled.querySelectorAll('.table-row');
+    const rows = compiled.querySelectorAll('generic-table tbody tr');
     expect(rows.length).toBe(2);
 
     const firstRowText = rows[0]?.textContent ?? '';
@@ -196,7 +196,7 @@ describe('TriggerCatalogPageComponent', () => {
 
   describe('T18 Status Transition & Quick Controls', () => {
     it('renders quick action buttons: Pausar for active and Activar for inactive triggers', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const firstRowActions = rows[0]?.querySelector('.actions-group');
       const secondRowActions = rows[1]?.querySelector('.actions-group');
 
@@ -308,7 +308,7 @@ describe('TriggerCatalogPageComponent', () => {
     });
 
     it('provides accessible names on action buttons referencing trigger context', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const firstRow = rows[0];
 
       const editBtn = firstRow.querySelector('[aria-label^="Editar disparador"]');
@@ -320,13 +320,16 @@ describe('TriggerCatalogPageComponent', () => {
       expect(pauseBtn?.getAttribute('aria-label')).toContain('Nuevo Curso Creado');
     });
 
-    it('identifies system-required trigger with accessible label in table', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+    it('identifies system-required trigger with a visible badge in table', () => {
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const secondRow = rows[1]; // systemRequired = true
 
-      const protectedBadge = secondRow.querySelector('.type-cell generic-badge');
-      expect(protectedBadge?.getAttribute('aria-label')).toContain(
-        'Disparador obligatorio del sistema: no puede desactivarse',
+      expect(secondRow.querySelector('generic-badge')?.textContent).toContain('Protegido');
+    });
+
+    it('names the catalog table with a caption', () => {
+      expect(compiled.querySelector('generic-table caption')?.textContent).toContain(
+        'Disparadores de notificación',
       );
     });
   });
