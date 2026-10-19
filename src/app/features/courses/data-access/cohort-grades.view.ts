@@ -163,7 +163,10 @@ export function gradebookRows(
 
 /** Lower-cased text without accents, so "Pérez" matches "perez". */
 const searchable = (value: string): string =>
-  value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 /** Narrows the visible rows; filters never change a grade. */
 export function filterGradebookRows(
