@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, throwError } from 'rxjs';
+import { Observable, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -304,6 +304,45 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(selects()[2].value).toBe('yyyy-MM-dd HH:mm');
+  });
+
+  it('takes what another admin saved meanwhile for the fields this admin did not edit', async () => {
+    const update = vi.spyOn(settings, 'update');
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+
+    settings.settings.update(saved => ({ ...saved, numberLocale: 'en-US', language: 'en' }));
+    fixture.detectChanges();
+
+    expect(selects()[3].value).toBe('en-US');
+    expect(selects()[0].value).toBe('en');
+    expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
+
+    await submit();
+
+    expect(confirmation()).toBeNull();
+    expect(update.mock.calls).toEqual([['SYS-03', 'yyyy-MM-dd HH:mm']]);
+  });
+
+  it('lets the admin leave while saving, and the save still finishes and reports', async () => {
+    const page = fixture.componentInstance;
+    const answer = new Subject<TypedSystemSetting<'SYS-03'>>();
+    settings.update = <K extends SystemSettingKey>(): Observable<TypedSystemSetting<K>> =>
+      answer as unknown as Observable<TypedSystemSetting<K>>;
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+    await submit();
+
+    expect(page.canLeave('/admin/parameters')).toBe(true);
+    expect(dialog()).toBeNull();
+
+    // A save cut by the page's destruction would never answer, and never toast.
+    fixture.destroy();
+    answer.next({ key: 'SYS-03', value: 'yyyy-MM-dd HH:mm', version: 2 });
+    answer.complete();
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'Configuración guardada',
+      'Los cambios ya se aplican en toda la plataforma.',
+    );
   });
 
   describe('help', () => {

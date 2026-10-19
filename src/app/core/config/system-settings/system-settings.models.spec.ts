@@ -95,19 +95,27 @@ describe('toSystemSettings', () => {
     expect(settings.language).toBe(DEFAULT_SYSTEM_SETTINGS.language);
   });
 
-  for (const pattern of ['EEE dd/MM/yyyy', 'dd/MM/yyyy hh:mm a', "dd 'de' MM", 'foo']) {
-    it(`falls back to the default date format for ${pattern}`, () => {
+  // Rejected by the backend too: other letters, quoted text, no date part or too long.
+  for (const pattern of [
+    'EEE dd/MM/yyyy',
+    "dd 'de' MM yyyy",
+    'HH:mm',
+    'foo',
+    `dd/MM/yyyy${' '.repeat(31)}`,
+  ]) {
+    it(`falls back to the default date format for "${pattern}"`, () => {
       expect(toSystemSettings([entry('SYS-03', pattern)]).dateTimeFormat).toBe(
         DEFAULT_SYSTEM_SETTINGS.dateTimeFormat,
       );
     });
   }
 
-  it('keeps a date format built from d, M, y, H, m and separators', () => {
-    expect(toSystemSettings([entry('SYS-03', 'yyyy-MM-dd HH.mm')]).dateTimeFormat).toBe(
-      'yyyy-MM-dd HH.mm',
-    );
-  });
+  // Accepted by the backend (SystemSettingRules), so the front must keep them, not the default.
+  for (const pattern of ['yyyy-MM-dd HH.mm', 'dd/MM/yyyy HH:mm:ss', 'dd/MM/yyyy hh:mm a']) {
+    it(`keeps the date format the backend accepts: ${pattern}`, () => {
+      expect(toSystemSettings([entry('SYS-03', pattern)]).dateTimeFormat).toBe(pattern);
+    });
+  }
 
   const invalidReportLimits: [string, unknown][] = [
     ['min above max', { minDays: 200, defaultDays: 30, maxDays: 180 }],

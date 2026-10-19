@@ -118,11 +118,17 @@ const isLanguage = (value: unknown): value is SystemLanguage =>
   (SUPPORTED_LANGUAGES as readonly unknown[]).includes(value);
 
 /**
- * A date and time pattern built only from the letters both sides read the same way
- * (`d`, `M`, `y`, `H`, `m`) plus separators. Any other letter or a quoted literal falls back.
+ * The date and time patterns the backend accepts for SYS-03 (`SystemSettingRules`): day, month
+ * and year, optional hour, minute, second and am/pm letters, and plain separators, up to 40
+ * characters. Any value it stores is kept; anything else (other letters, quoted text) falls back.
  */
+const DATE_TIME_PATTERN = /^(?=.*d)(?=.*M)(?=.*y)[dMyHhmsa /.:,-]+$/;
+const MAX_DATE_TIME_PATTERN_LENGTH = 40;
+
 const isDateTimeFormat = (value: unknown): value is string =>
-  isNonBlankString(value) && /^[^A-Za-z']*$/.test(value.replace(/[dMyHm]/g, ''));
+  typeof value === 'string' &&
+  value.length <= MAX_DATE_TIME_PATTERN_LENGTH &&
+  DATE_TIME_PATTERN.test(value);
 
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0;

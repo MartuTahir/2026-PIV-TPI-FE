@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 
@@ -49,7 +48,7 @@ import {
   dirtyFields,
   formatDatePreview,
   formatNumberPreview,
-  isDirty,
+  rebaseDraft,
   toDraft,
   validateReportLimits,
   withCurrent,
@@ -146,13 +145,14 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly hasLoadError = this.settingsService.hasLoadError;
 
   /**
-   * What the admin is editing. It starts over from the saved settings when they change, unless
-   * the admin had unsaved edits: a reload elsewhere must not wipe them.
+   * What the admin is editing. When the saved settings change, the fields the admin edited keep
+   * the edit and the rest follow the new values: a reload must neither wipe an edit nor bring
+   * back a value someone else replaced.
    */
   protected readonly draft = linkedSignal<SystemSettings, SystemSettingsDraft>({
     source: this.settingsService.settings,
     computation: (settings, previous) =>
-      previous && isDirty(previous.value, previous.source) ? previous.value : toDraft(settings),
+      previous ? rebaseDraft(previous.value, previous.source, settings) : toDraft(settings),
   });
 
   /** Errors the backend answered on the last save, by field. */
@@ -183,6 +183,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** When this session last saved, in the platform's time zone; null before the first save. */
   private readonly lastSavedAt = signal<Date | null>(null);
+
+  /** Set when the page goes away: a save still in flight then reports by toast only. */
+  private destroyed = false;
 
   private readonly limitErrors = computed(() => validateReportLimits(this.draft().reportLimits));
 
@@ -319,6 +322,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       window.addEventListener('beforeunload', handler);
       onCleanup(() => window.removeEventListener('beforeunload', handler));
     });
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
   }
 
   protected retry(): void {
@@ -385,11 +389,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /**
    * Asked by the route guard before any navigation leaves the page. Unsaved changes hold the
-   * navigation back and open a confirmation; confirming resumes it.
+   * navigation back and open a confirmation; confirming resumes it. Changes being saved are not
+   * unsaved: the save goes on after the page leaves and its toast reports the result.
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.dirty()) return true;
+    if (this.leaveConfirmed || this.saving() || !this.dirty()) return true;
     if (!this.pendingLeave()) {
       this.confirmingSave.set(false);
       this.pendingLeave.set(targetUrl);
@@ -421,6 +426,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     const attempted = this.draft();
     this.saving.set(true);
     this.saveErrors.set({});
+    // Not cut when the page goes away: an aborted PUT may already be applied on the server, and
+    // only a finished one lets the service record the new value for the rest of the front.
     forkJoin(
       changes.map(change =>
         this.settingsService.update(change.key, change.value).pipe(
@@ -428,9 +435,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           catchError((error: unknown) => of<SaveResult>({ change, error })),
         ),
       ),
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(results => this.applyResults(results, attempted));
+    ).subscribe(results => this.applyResults(results, attempted));
   }
 
   private applyResults(results: SaveResult[], attempted: SystemSettingsDraft): void {
@@ -459,7 +464,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         this.i18n.t('admin.settings.messages.savedDetail'),
       );
       // The save button turns disabled under the focus: move it to the note that says it saved.
-      this.form()?.focusStatus();
+      if (!this.destroyed) this.form()?.focusStatus();
       return;
     }
     if (failed.length < results.length) {
@@ -474,7 +479,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         this.i18n.t('admin.settings.messages.failedDetail'),
       );
     }
-    this.form()?.focusFirstInvalid();
+    if (!this.destroyed) this.form()?.focusFirstInvalid();
   }
 
   private resetFeedback(): void {

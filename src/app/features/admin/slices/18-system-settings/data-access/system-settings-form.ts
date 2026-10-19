@@ -296,3 +296,20 @@ function sameLimit(text: string, saved: number): boolean {
 export function isDirty(draft: SystemSettingsDraft, saved: SystemSettings): boolean {
   return dirtyFields(draft, saved).length > 0;
 }
+
+/**
+ * The draft carried over to newly saved settings: each field the admin changed keeps the edit,
+ * every other field takes the new saved value. Keeping the whole draft instead would turn a
+ * value another admin saved meanwhile into a pending change, and saving would undo it.
+ */
+export function rebaseDraft(
+  draft: SystemSettingsDraft,
+  previousSaved: SystemSettings,
+  nextSaved: SystemSettings,
+): SystemSettingsDraft {
+  const next = toDraft(nextSaved);
+  for (const field of dirtyFields(draft, previousSaved)) {
+    Object.assign(next, { [field]: draft[field] });
+  }
+  return next;
+}

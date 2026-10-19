@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SYSTEM_SETTINGS,
   SUPPORTED_NUMBER_LOCALES,
+  SystemSettings,
   toSystemSettings,
 } from '../../../../../core/config/system-settings';
 
@@ -18,6 +19,7 @@ import {
   NUMBER_LOCALE_NAME_KEYS,
   ReportLimitsDraft,
   isDirty,
+  rebaseDraft,
   toDraft,
   validateReportLimits,
   withCurrent,
@@ -160,6 +162,23 @@ describe('system settings form', () => {
     expect(
       isDirty({ ...draft, reportLimits: limits('7', '', '180') }, DEFAULT_SYSTEM_SETTINGS),
     ).toBe(true);
+  });
+
+  it('carries only the edited fields over to newly saved settings', () => {
+    const draft = { ...toDraft(DEFAULT_SYSTEM_SETTINGS), dateTimeFormat: 'yyyy-MM-dd HH:mm' };
+    const next: SystemSettings = {
+      ...DEFAULT_SYSTEM_SETTINGS,
+      numberLocale: 'en-US',
+      language: 'en',
+    };
+
+    expect(rebaseDraft(draft, DEFAULT_SYSTEM_SETTINGS, next)).toEqual({
+      ...toDraft(next),
+      dateTimeFormat: 'yyyy-MM-dd HH:mm',
+    });
+    expect(rebaseDraft(toDraft(DEFAULT_SYSTEM_SETTINGS), DEFAULT_SYSTEM_SETTINGS, next)).toEqual(
+      toDraft(next),
+    );
   });
 
   it('reads a limit typed as "07" or " 30 " as the saved number, as the save does', () => {
