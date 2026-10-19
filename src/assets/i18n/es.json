@@ -14245,6 +14245,65 @@
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar"
   },
+  "homeSummary": {
+    "unavailable": "No disponible por ahora",
+    "openCourse": "Abrir curso",
+    "attendance": {
+      "mine": "Mi asistencia",
+      "alerts": "Asistencias del curso",
+      "noClasses": "Sin clases registradas",
+      "alert": "En alerta",
+      "flaggedCount": "{{ count }} en alerta"
+    },
+    "student": {
+      "subtitle": "Tus cursos, asistencias y resultados recientes en un solo lugar.",
+      "activeCourses": "Cursos activos",
+      "results": "Resultados recientes",
+      "resultsHint": "Entre los últimos intentos",
+      "inProgress": "Intentos iniciados",
+      "attendanceTitle": "Asistencia por curso",
+      "resultsTitle": "Resultados e intentos",
+      "viewAttempts": "Ver mis intentos",
+      "noCourses": "Todavía no tenés cursos activos.",
+      "noAttempts": "Todavía no tenés intentos para mostrar.",
+      "untitled": "Desafío sin título",
+      "completed": "Intento corregido",
+      "continue": "Continuar intento",
+      "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
+    },
+    "professor": {
+      "subtitle": "Seguí tus cursos y detectá lo que requiere atención.",
+      "activeCourses": "Cursos activos",
+      "flagged": "Alumnos con alerta",
+      "pending": "Solicitudes pendientes",
+      "visibleHint": "En los cursos mostrados",
+      "coursesTitle": "Mis cursos activos",
+      "noCourses": "Todavía no tenés cursos activos asignados.",
+      "attendance": "Alumnos con alerta de asistencia",
+      "pendingRequests": "Inscripciones pendientes",
+      "grades": "Ver calificaciones y correcciones",
+      "nextSteps": "Accesos docentes",
+      "nextStepsHint": "Abrí un curso para revisar la asistencia completa y su planilla de calificaciones.",
+      "reviewAttendance": "Ver asistencias",
+      "reviewGrades": "Ver calificaciones"
+    },
+    "manager": {
+      "pendingAccess": "Solicitudes de acceso",
+      "pendingAccounts": "Cuentas pendientes",
+      "activeCourses": "Mis cursos activos",
+      "accessTitle": "Solicitudes de whitelist",
+      "viewWhitelist": "Abrir whitelist",
+      "noRequests": "No hay solicitudes pendientes.",
+      "accessRequest": "Solicitud de acceso",
+      "pending": "Pendiente",
+      "accountsTitle": "Cuentas por completar",
+      "viewUsers": "Ver usuarios",
+      "pendingEmail": "Pendiente de email",
+      "pendingCourse": "Pendiente de curso",
+      "coursesTitle": "Mis cursos activos",
+      "noCourses": "No tenés cursos activos en tu listado."
+    }
+  },
   "iaGovernance": {
     "alerts": {
       "noun": "alertas"
