@@ -9,6 +9,7 @@ describe('GoogleIdentityService.render', () => {
   let resize: () => void = () => undefined;
   let renderButton: Mock<(parent: HTMLElement, options: Record<string, unknown>) => void>;
   let host: HTMLElement;
+  let service: GoogleIdentityService;
   let width = 300;
 
   beforeEach(() => {
@@ -27,6 +28,8 @@ describe('GoogleIdentityService.render', () => {
     );
     host = document.createElement('div');
     Object.defineProperty(host, 'clientWidth', { get: () => width });
+    // The first inject of a file compiles Angular: do it in the hook, not under the 5 s of a test.
+    service = TestBed.inject(GoogleIdentityService);
   });
 
   afterEach(() => {
@@ -37,7 +40,7 @@ describe('GoogleIdentityService.render', () => {
   });
 
   it("draws Google's button again when the button it covers changes width", async () => {
-    await TestBed.inject(GoogleIdentityService).render(host, 'continue_with', () => undefined);
+    await service.render(host, 'continue_with', () => undefined);
     expect(renderButton).toHaveBeenLastCalledWith(host, expect.objectContaining({ width: 300 }));
 
     width = 220;
@@ -48,7 +51,7 @@ describe('GoogleIdentityService.render', () => {
   });
 
   it('does not draw it again when the width is the same', async () => {
-    await TestBed.inject(GoogleIdentityService).render(host, 'continue_with', () => undefined);
+    await service.render(host, 'continue_with', () => undefined);
 
     resize();
 
