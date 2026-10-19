@@ -313,10 +313,6 @@ export class ProfilePageComponent {
     return [{ id: 'profile', label: this.i18n.t('navbar.account.profile') }];
   });
 
-  protected readonly activeTabLabel = computed(
-    () => this.tabs().find(tab => tab.id === this.activeTab())?.label ?? '',
-  );
-
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [

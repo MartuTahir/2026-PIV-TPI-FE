@@ -6,7 +6,7 @@
       <generic-breadcrumb
         [showHome]="true"
         [homeLabel]="'navbar.items.dashboard' | t"
-        navLabel="Miga de pan"
+        [navLabel]="'profile.breadcrumb' | t"
         [items]="breadcrumb()"
         (homeClick)="goHome()"
         (itemClick)="onBreadcrumbClick($event)"

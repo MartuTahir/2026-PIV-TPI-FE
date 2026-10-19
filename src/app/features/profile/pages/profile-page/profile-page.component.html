@@ -46,10 +46,14 @@
       />
     }
 
-    <generic-tabs class="tabs" [tabs]="tabs()" [(activeId)]="activeTab" />
+    <generic-tabs #profileTabs class="tabs" [tabs]="tabs()" [(activeId)]="activeTab" />
 
-    <!-- TODO(ui-kit#34): label the panel with its tab once GenericTabs exposes tab ids. -->
-    <section class="pane" role="tabpanel" [attr.aria-label]="activeTabLabel()">
+    <section
+      class="pane"
+      role="tabpanel"
+      [id]="profileTabs.panelId(activeTab())"
+      [attr.aria-labelledby]="profileTabs.tabId(activeTab())"
+    >
       @switch (activeTab()) {
         @case ('account') {
           @if (me.role === 'STUDENT') {
