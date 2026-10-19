@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
   BackendCoinsMovement,
@@ -100,20 +100,36 @@ describe('movement origin and state', () => {
     lives: BackendLivesMovement[] = [],
   ): ReturnType<typeof toWalletMovements> => toWalletMovements(coins, lives, translateEs);
 
-  it('says where a movement comes from', () => {
-    const [market, challenge] = rowOf([coin('a', -150, at), coin('b', 20, at)]);
-
-    expect(market.originLabel).toBe('Mercado');
-    expect(challenge.originLabel).toBe('Desafío');
-  });
-
-  it('has no origin for the starting lives or a reversal', () => {
+  it('names the starting lives and a reversal from their kind', () => {
     const [initial] = rowOf([], [{ ...life('l', 3, at), movementType: 'INITIAL_CREDIT' }]);
     const [reversal] = rowOf([coin('r', 300, at, null, 'COINS_REVERSAL')]);
 
-    expect(initial.originLabel).toBeNull();
     expect(initial.title).toBe('Vidas iniciales');
-    expect(reversal.originLabel).toBeNull();
+    expect(reversal.title).toBe('Reversión de un movimiento');
+    expect(reversal.reversal).toBe(true);
+  });
+
+  it('names a movement type the front does not know yet, instead of showing its key', () => {
+    const unknown = (type: string): BackendCoinsMovement['movementType'] =>
+      type as BackendCoinsMovement['movementType'];
+    const [coins] = rowOf([coin('n', 10, at, null, unknown('ADMIN_ADJUSTMENT'))]);
+    const [lives] = rowOf([], [{ ...life('m', 1, at), movementType: 'ADMIN_ADJUSTMENT' as never }]);
+    const [inherited] = rowOf([coin('o', 10, at, null, unknown('toString'))]);
+
+    expect(coins.title).toBe('Otro movimiento de monedas');
+    expect(lives.title).toBe('Otro movimiento de vidas');
+    expect(inherited.title).toBe('Otro movimiento de monedas');
+  });
+
+  it('translates each kind once, however many entries share it', () => {
+    const translate = vi.fn(translateEs);
+    toWalletMovements(
+      [coin('a', -150, at), coin('b', -80, at), coin('c', 20, at)],
+      [life('d', -1, at), life('e', -1, at)],
+      translate,
+    );
+
+    expect(translate).toHaveBeenCalledTimes(3);
   });
 
   it('marks as reverted only the movement a later entry undid', () => {

@@ -7155,8 +7155,6 @@
       "detail": {
         "date": "Fecha y hora",
         "amount": "Monto",
-        "origin": "Origen",
-        "reversal": "Revierte un movimiento anterior",
         "status": "Estado",
         "reversed": "Revertido"
       },
@@ -7208,11 +7206,9 @@
         "lifeOne": "vida",
         "lifeOther": "vidas"
       },
-      "origins": {
-        "market": "Mercado",
-        "challenge": "Desafío"
-      },
       "kinds": {
+        "otherCoins": "Otro movimiento de monedas",
+        "otherLives": "Otro movimiento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafío resuelto",
           "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",

@@ -7154,8 +7154,6 @@
       "detail": {
         "date": "Date and time",
         "amount": "Amount",
-        "origin": "Origin",
-        "reversal": "Reverts an earlier movement",
         "status": "Status",
         "reversed": "Reverted"
       },
@@ -7207,11 +7205,9 @@
         "lifeOne": "life",
         "lifeOther": "lives"
       },
-      "origins": {
-        "market": "Market",
-        "challenge": "Challenge"
-      },
       "kinds": {
+        "otherCoins": "Other coins movement",
+        "otherLives": "Other lives movement",
         "coins": {
           "CHALLENGE_CREDIT": "Challenge completed",
           "DIRECT_PURCHASE_DEBIT": "Purchase in Market",

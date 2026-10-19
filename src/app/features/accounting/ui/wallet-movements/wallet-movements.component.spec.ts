@@ -323,15 +323,16 @@ describe('WalletMovementsComponent', () => {
         ?.nextElementSibling?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
-    it('opens the detail of a movement with its origin, date and amount', () => {
+    it('opens the detail of a movement with its date and amount', () => {
       show([coin('mov-1', -150, 'Quiz')]);
 
       open();
 
       expect(more()?.getAttribute('aria-expanded')).toBe('true');
-      // The title already names the kind ("Compra en Mercado"): the detail does not repeat it.
+      // The title already names the kind and where it comes from ("Compra en Mercado"): the
+      // detail does not repeat them.
       expect(field('Tipo')).toBeUndefined();
-      expect(field('Origen')).toBe('Mercado');
+      expect(field('Origen')).toBeUndefined();
       expect(field('Fecha y hora')).toContain('2026');
       expect(field('Monto')).toContain('−150');
       expect(field('Estado')).toBeUndefined();
@@ -353,19 +354,24 @@ describe('WalletMovementsComponent', () => {
       open();
 
       expect(host.querySelector('.detail .num')?.classList.contains('loss')).toBe(true);
-      expect(host.querySelector('li.row .amount')?.classList.contains('loss')).toBe(false);
+      // The amount of the row keeps the text color: only credits and lost lives are tinted there.
+      expect(Array.from(host.querySelector('li.row .amount')?.classList ?? [])).toEqual(['amount']);
     });
 
     it('marks the row as open, so its own amount gives way to the one in the detail', () => {
       show([coin('mov-1', -150, 'Quiz')]);
       const row = (): Element | null => host.querySelector('li.row');
 
+      const amount = (): Element => row()!.querySelector('.amount')!;
+
       expect(row()?.classList.contains('open')).toBe(false);
+      expect(getComputedStyle(amount()).visibility).toBe('visible');
 
       open();
 
+      // Hidden, not removed: the line keeps its height and the detail shows the amount instead.
       expect(row()?.classList.contains('open')).toBe(true);
-      expect(row()?.querySelector('.amount')).not.toBeNull();
+      expect(getComputedStyle(amount()).visibility).toBe('hidden');
     });
 
     it('shows no id and no backend description, in the row or in the detail', () => {
@@ -387,7 +393,7 @@ describe('WalletMovementsComponent', () => {
       expect(field('Estado')).toBe('Revertido');
     });
 
-    it('leaves the origin out for the starting lives', () => {
+    it('opens the detail of the starting lives with no origin', () => {
       show([], [{ ...life('l', 3), movementType: 'INITIAL_CREDIT' }]);
       open();
 

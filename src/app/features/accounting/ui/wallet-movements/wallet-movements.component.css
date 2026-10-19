@@ -143,17 +143,26 @@
   list-style: none;
 }
 
+/*
+ * Each row is one grid that its line and its detail share as subgrids: the detail lines its
+ * fields up under the title and its amount under the amounts of the list by construction,
+ * whatever width the icon or the button column take.
+ */
 .row {
-  /* Side padding of the line; the detail uses it to start where the title starts. */
   --row-pad: var(--space-4);
+  --ico-size: 2.25rem;
 
-  /*
-   * The "more" button has a fixed column, so every amount of the list ends at the same place
-   * and the detail can end its last field right under them.
-   */
+  /* Minimum width of the button column, so the amounts of every row end at the same place. */
   --more-width: 7rem;
-  --more-space: calc(var(--more-width) + var(--space-3));
 
+  display: grid;
+
+  /* The button column grows if a translation of its label does not fit, so it never covers the amount. */
+  grid-template-columns:
+    var(--ico-size) minmax(0, 1fr) auto
+    minmax(var(--more-width), max-content);
+  column-gap: var(--space-3);
+  padding-inline: var(--row-pad);
   border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
 }
 
@@ -167,20 +176,19 @@
 
 .line {
   display: grid;
-
-  /* The button column grows if a translation of its label does not fit, so it never covers the amount. */
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto minmax(var(--more-width), max-content);
-  gap: var(--space-3);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-2);
   align-items: center;
-  padding: var(--space-2) var(--row-pad);
+  padding-block: var(--space-2);
 }
 
 .ico {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: var(--ico-size);
+  height: var(--ico-size);
   background: color-mix(in srgb, var(--cf) 16%, transparent);
   border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
   border-radius: var(--radius-control);
@@ -237,8 +245,9 @@
 }
 
 .amount-field {
-  /* Pushed to the end, also when the fields wrap and it lands alone on a new line. */
-  margin-left: auto;
+  grid-column: 3;
+  justify-self: end;
+  margin: 0;
   text-align: right;
 }
 
@@ -271,18 +280,24 @@
   transform: rotate(180deg);
 }
 
-/*
- * Detail under the line: its first field starts where the title starts (side padding + icon +
- * gap of the line) and its last one, the amount, ends where the amounts of the list end.
- */
+/* Detail under the line: the fields in the column of the title, the amount in the one of the amounts. */
 .detail {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-3);
+  align-items: start;
+  padding-block: var(--space-3) var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+}
+
+.fields {
   display: flex;
   flex-wrap: wrap;
+  grid-column: 2;
   gap: var(--space-3) var(--space-5);
+  min-width: 0;
   margin: 0;
-  padding: var(--space-3) calc(var(--row-pad) + var(--more-space)) var(--space-4)
-    calc(var(--row-pad) + 2.25rem + var(--space-3));
-  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
 }
 
 .detail div {
@@ -330,11 +345,8 @@
 @media (width < 560px) {
   .row {
     --row-pad: var(--space-3);
-    --more-space: 0rem;
-  }
 
-  .line {
-    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--ico-size) minmax(0, 1fr) auto;
   }
 
   .more {
@@ -342,9 +354,10 @@
     justify-self: start;
   }
 
-  /* No icon column to line up with on a phone: the detail takes the whole width. */
-  .detail {
-    padding: var(--space-1) var(--space-3) var(--space-4);
+  /* No room to indent on a phone: the fields take the whole row and the amount goes below them. */
+  .fields,
+  .amount-field {
+    grid-column: 1 / -1;
   }
 }
 

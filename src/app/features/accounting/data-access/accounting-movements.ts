@@ -18,10 +18,11 @@ export interface WalletMovement {
   resource: MovementResource;
   /** Signed change: positive credits, negative debits. */
   amount: number;
-  /** What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". */
+  /**
+   * What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". It already says
+   * where the movement comes from, so the detail does not repeat it.
+   */
   title: string;
-  /** Where it comes from ("Mercado", "Desafío"); null when the kind already says it all. */
-  originLabel: string | null;
   /** True for coins spent on an auction the student won. */
   auction: boolean;
   /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
@@ -30,9 +31,6 @@ export interface WalletMovement {
   reversed: boolean;
   occurredAt: Date;
 }
-
-/** Where a movement comes from; labels are `accounting.movements.origins.*`. */
-type MovementOrigin = 'market' | 'challenge';
 
 /** Movements of one calendar day, newest first. */
 export interface MovementDayGroup {
@@ -139,33 +137,43 @@ export function customWindow(
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
-/** i18n key of the kind of each coins movement (`accounting.movements.kinds.coins.*`). */
-const coinKindKey = (type: BackendCoinsMovement['movementType']): string =>
-  `accounting.movements.kinds.coins.${type}`;
-
-/** i18n key of the kind of each lives movement (`accounting.movements.kinds.lives.*`). */
-const lifeKindKey = (type: BackendLivesMovement['movementType']): string =>
-  `accounting.movements.kinds.lives.${type}`;
-
-/** Origin of each coins movement; a reversal has none, it points at the movement it undoes. */
-const COIN_ORIGINS: Record<BackendCoinsMovement['movementType'], MovementOrigin | null> = {
-  CHALLENGE_CREDIT: 'challenge',
-  DIRECT_PURCHASE_DEBIT: 'market',
-  AUCTION_WIN_DEBIT: 'market',
-  COINS_REVERSAL: null,
+/**
+ * i18n key of the name of each coins movement. Exhaustive over the known types, so a type added
+ * to the DTO does not compile until it has a name.
+ */
+export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'], string>> = {
+  CHALLENGE_CREDIT: 'accounting.movements.kinds.coins.CHALLENGE_CREDIT',
+  DIRECT_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.DIRECT_PURCHASE_DEBIT',
+  AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
+  COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
 };
 
-/** Origin of each lives movement; the starting lives and a reversal have none. */
-const LIFE_ORIGINS: Record<BackendLivesMovement['movementType'], MovementOrigin | null> = {
-  INITIAL_CREDIT: null,
-  CHALLENGE_DEDUCT: 'challenge',
-  CHALLENGE_RECOVERY_CREDIT: 'challenge',
-  LIFE_PURCHASE_CREDIT: 'market',
-  LIFE_REVERSAL: null,
+/** i18n key of the name of each lives movement; exhaustive like {@link COIN_KIND_KEYS}. */
+export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'], string>> = {
+  INITIAL_CREDIT: 'accounting.movements.kinds.lives.INITIAL_CREDIT',
+  CHALLENGE_DEDUCT: 'accounting.movements.kinds.lives.CHALLENGE_DEDUCT',
+  CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.kinds.lives.CHALLENGE_RECOVERY_CREDIT',
+  LIFE_PURCHASE_CREDIT: 'accounting.movements.kinds.lives.LIFE_PURCHASE_CREDIT',
+  LIFE_REVERSAL: 'accounting.movements.kinds.lives.LIFE_REVERSAL',
 };
 
-const originLabel = (origin: MovementOrigin | null, translate: Translate): string | null =>
-  origin === null ? null : translate(`accounting.movements.origins.${origin}`);
+/**
+ * Name of a movement whose type the front does not know yet. The types are a compile-time union
+ * only: Accounting can start sending a new one before this list learns it.
+ */
+export const UNKNOWN_KIND_KEYS: Readonly<Record<MovementResource, string>> = {
+  coins: 'accounting.movements.kinds.otherCoins',
+  lives: 'accounting.movements.kinds.otherLives',
+};
+
+/** The key of `type` in `keys`, or `fallback` for a type that is not there. */
+function kindKey(
+  keys: Readonly<Partial<Record<string, string>>>,
+  type: string,
+  fallback: string,
+): string {
+  return (Object.hasOwn(keys, type) ? keys[type] : undefined) ?? fallback;
+}
 
 /**
  * Start of the period `months` back from `now`, as ISO-8601 for the `from` query param. When the
@@ -187,21 +195,31 @@ export type Translate = (key: string) => string;
 
 /**
  * Merges both ledgers into one list, newest first. `translate` names each movement from its
- * kind; the free text (`description`) the backend sends is never used, because it carries
- * internal ids.
+ * kind. The free text (`description`) the backend sends is never shown: it carries internal ids
+ * ("Coin hold 3cd62bbc-… confirmed"), so even an item name it may hold is left out until the
+ * backend sends the name of what was bought or solved.
  */
 export function toWalletMovements(
   coins: readonly BackendCoinsMovement[],
   lives: readonly BackendLivesMovement[],
   translate: Translate,
 ): WalletMovement[] {
+  // A handful of kinds for any number of entries: each name is translated once per call.
+  const names = new Map<string, string>();
+  const name = (key: string): string => {
+    let text = names.get(key);
+    if (text === undefined) {
+      text = translate(key);
+      names.set(key, text);
+    }
+    return text;
+  };
   const rows: WalletMovement[] = [
     ...coins.map(entry => ({
       id: `coins-${entry.id}`,
       resource: 'coins' as const,
       amount: entry.amount,
-      title: translate(coinKindKey(entry.movementType)),
-      originLabel: originLabel(COIN_ORIGINS[entry.movementType], translate),
+      title: name(kindKey(COIN_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.coins)),
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
@@ -211,8 +229,7 @@ export function toWalletMovements(
       id: `lives-${entry.id}`,
       resource: 'lives' as const,
       amount: entry.quantity,
-      title: translate(lifeKindKey(entry.movementType)),
-      originLabel: originLabel(LIFE_ORIGINS[entry.movementType], translate),
+      title: name(kindKey(LIFE_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.lives)),
       auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
@@ -224,7 +241,7 @@ export function toWalletMovements(
 
 /**
  * Applies the resource filter and a case/accent-insensitive title search. The title is the kind
- * of movement (its origin included), since the backend sends no challenge or item names yet.
+ * of movement, where it comes from included, since the backend sends no challenge or item names.
  */
 export function filterMovements(
   movements: readonly WalletMovement[],
