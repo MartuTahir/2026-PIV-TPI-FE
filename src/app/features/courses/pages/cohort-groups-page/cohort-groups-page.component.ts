@@ -307,7 +307,7 @@ interface MembershipChangeResult {
   styles: `
     .groups-page {
       display: grid;
-      gap: 1.5rem;
+      gap: 1.25rem;
     }
 
     .page-header,

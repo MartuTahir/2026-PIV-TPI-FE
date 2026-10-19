@@ -4,14 +4,8 @@
   flex-direction: column;
 }
 
-.page {
-  width: 100%;
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
 .card {
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 
 .lead {
@@ -31,6 +25,11 @@
 .form {
   display: grid;
   gap: 1rem;
+}
+
+/* Full-width page: keep the standalone form at a readable width. */
+.page .form {
+  max-width: 32rem;
 }
 
 .submit {

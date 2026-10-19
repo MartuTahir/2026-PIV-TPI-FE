@@ -260,7 +260,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       :host {
         display: block;
         min-width: 0;
-        padding: var(--space-4) var(--space-5);
       }
 
       .bank-skeleton {
@@ -271,7 +270,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       .bank-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-3);
+        gap: 1.25rem;
         min-width: 0;
       }
 

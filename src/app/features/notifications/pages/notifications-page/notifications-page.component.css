@@ -1,12 +1,10 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
 .history {
   display: grid;
-  gap: 1rem;
-  max-width: 64rem;
+  gap: 1.25rem;
 }
 
 .history-header {

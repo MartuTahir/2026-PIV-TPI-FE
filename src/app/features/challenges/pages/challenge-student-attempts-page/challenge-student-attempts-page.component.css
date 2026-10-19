@@ -1,10 +1,7 @@
 .attempts-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
+  gap: 1.25rem;
   width: 100%;
 }
 

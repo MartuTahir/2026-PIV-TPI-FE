@@ -4,13 +4,12 @@
 
 .page {
   width: 100%;
-  padding-bottom: var(--space-7);
 }
 
 .profile-layout {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 1.25rem;
   width: 100%;
 }
 

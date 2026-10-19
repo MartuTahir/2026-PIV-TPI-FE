@@ -1,8 +1,5 @@
 :host {
   display: block;
-  padding: 0 1.5rem;
-  max-width: 80rem;
-  margin: 0 auto;
 }
 
 /* Same fixed frame as the quiz composition: the whole question fits the window. */

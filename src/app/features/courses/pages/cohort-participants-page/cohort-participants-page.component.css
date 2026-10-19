@@ -5,10 +5,7 @@
 .participants-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  max-width: 80rem;
-  margin: 0 auto;
-  padding: 1.5rem;
+  gap: 1.25rem;
 }
 
 .page-header {

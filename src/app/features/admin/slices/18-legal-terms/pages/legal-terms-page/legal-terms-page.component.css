@@ -1,6 +1,6 @@
 .legal-terms {
   display: grid;
-  gap: var(--space-4);
+  gap: 1.25rem;
 }
 
 .lead {

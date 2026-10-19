@@ -194,9 +194,8 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     .evidence-page {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 1.25rem;
       width: 100%;
-      margin-inline: auto;
     }
     .evidence-page__timeline {
       min-width: 0;

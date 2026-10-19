@@ -118,7 +118,7 @@ function todayIso(): string {
     .start {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 1.25rem;
     }
 
     .method-cards {

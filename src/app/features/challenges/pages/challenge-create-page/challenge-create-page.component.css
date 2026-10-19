@@ -6,7 +6,7 @@
 .create-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 1.25rem;
   color: var(--tpi-text);
 }
 

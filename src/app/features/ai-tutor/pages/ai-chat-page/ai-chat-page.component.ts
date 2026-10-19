@@ -54,7 +54,7 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
 
       .placeholder-page {
         display: grid;
-        gap: 1rem;
+        gap: 1.25rem;
       }
 
       .context {

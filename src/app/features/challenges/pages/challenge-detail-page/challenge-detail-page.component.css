@@ -5,9 +5,7 @@
 
 .challenge-edit-page {
   display: grid;
-  gap: var(--space-4);
-  max-width: 64rem;
-  margin-inline: auto;
+  gap: 1.25rem;
   color: var(--tpi-text);
 }
 

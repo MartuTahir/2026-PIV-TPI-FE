@@ -6,7 +6,7 @@
 
 .course-market-page {
   display: grid;
-  gap: var(--space-4);
+  gap: 1.25rem;
   min-width: 0;
 }
 

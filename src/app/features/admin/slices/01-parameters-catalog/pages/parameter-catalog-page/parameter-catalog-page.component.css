@@ -5,8 +5,7 @@
 .parameter-catalog {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0;
+  gap: 1.25rem;
 }
 
 .page-head {

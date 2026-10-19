@@ -129,7 +129,7 @@ function normalize(text: string): string {
   styles: `
     .ranking {
       display: grid;
-      gap: 1rem;
+      gap: 1.25rem;
     }
 
     .head {

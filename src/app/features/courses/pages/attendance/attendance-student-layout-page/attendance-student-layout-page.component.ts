@@ -55,7 +55,7 @@ interface StudentAttendanceTab {
     .attendance {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 1.25rem;
     }
 
     .page-header {

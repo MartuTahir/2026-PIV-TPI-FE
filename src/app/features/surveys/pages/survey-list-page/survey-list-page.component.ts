@@ -50,7 +50,7 @@ import { SurveysService } from '../../data-access/surveys.service';
 
       .placeholder-page {
         display: grid;
-        gap: 1rem;
+        gap: 1.25rem;
       }
 
       .context {
