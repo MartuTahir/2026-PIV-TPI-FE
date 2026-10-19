@@ -1153,15 +1153,17 @@ describe('ChallengeCreatePageComponent', () => {
     });
 
     it('goes back to the node editor, as it was, when the creation is cancelled', async () => {
+      // No `type`: the form's modality stays free, the node editor's travels apart.
       await openWithContext({
         origin: 'course',
-        type: 'THEORETICAL',
         title: 'Bucles',
         description: 'Practicar for',
         nodeUnitId: 'unit-7',
+        nodeChallengeType: 'THEORETICAL',
         returnUrl: COURSE_RETURN_URL,
       });
 
+      expect(component.isTypeLocked()).toBe(false);
       // The values the node editor filled in are not a draft to confirm.
       expect(component.hasUnsavedChanges()).toBe(false);
       component.requestCancel();

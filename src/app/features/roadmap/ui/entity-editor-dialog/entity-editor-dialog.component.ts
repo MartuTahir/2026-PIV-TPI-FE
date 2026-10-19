@@ -203,7 +203,7 @@ export class EntityEditorDialogComponent {
   readonly retryChallengePool = output<void>();
   /**
    * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (title and description); the modality is chosen in the creation form.
+   * already holds (title, description and node type); the modality is still chosen in the form.
    */
   readonly createChallenge = output<EditorResult>();
 
@@ -649,6 +649,7 @@ export class EntityEditorDialogComponent {
     this.createChallenge.emit({
       title: this.title().trim(),
       description: this.description().trim(),
+      nodeType: this.nodeType(),
     });
   }
 

@@ -961,11 +961,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (returnUrl && nodeUnitId) {
       // Opened from a roadmap node editor: it reopens as it was when the author left it.
       const params = this.activatedRoute?.snapshot.queryParamMap;
+      const nodeType = params?.get('nodeChallengeType');
       const draft: NodeEditorDraft = {
         nodeUnitId,
         title: params?.get('title') ?? '',
         description: params?.get('description') ?? '',
-        type: this.initialType(),
+        type:
+          nodeType === 'PRACTICAL' || nodeType === 'THEORETICAL' ? nodeType : this.initialType(),
       };
       return this.router.navigateByUrl(returnUrl, {
         state: { [NODE_EDITOR_DRAFT_STATE_KEY]: draft },

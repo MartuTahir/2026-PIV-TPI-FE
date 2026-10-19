@@ -866,6 +866,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     // The modality is chosen in the creation form, not fixed by the node editor.
     expect(queryParams).not.toHaveProperty('type');
     expect(queryParams).toMatchObject({
+      nodeChallengeType: 'PRACTICAL',
       title: 'Bucles',
       description: 'Practicar for',
       difficulty: 'ADVANCED',

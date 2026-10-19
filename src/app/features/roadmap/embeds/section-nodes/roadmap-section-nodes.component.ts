@@ -706,6 +706,8 @@ export class RoadmapSectionNodesComponent {
         origin: 'course',
         courseCohortId: this.store.courseCohortId(),
         nodeUnitId: sectionId,
+        // Only to reopen the editor as it was on cancel; it does not fix the form's modality.
+        nodeChallengeType: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
         returnUrl,
       },
     });

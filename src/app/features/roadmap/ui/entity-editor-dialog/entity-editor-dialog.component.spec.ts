@@ -855,7 +855,11 @@ describe('EntityEditorDialogComponent — create a challenge for a new node', ()
     ).find(b => b.textContent?.includes(es.entityEditor.createChallenge));
     button?.click();
 
-    expect(requested).toEqual({ title: 'Bucles', description: 'Practicar for' });
+    expect(requested).toEqual({
+      title: 'Bucles',
+      description: 'Practicar for',
+      nodeType: 'practical-challenge',
+    });
   });
 
   it('hides the node type when the challenge sets it', async () => {
