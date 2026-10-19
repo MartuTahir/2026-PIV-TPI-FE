@@ -7914,6 +7914,10 @@
         "title": "Grades",
         "description": "Gradebook and course assessments."
       },
+      "gradesCorrections": {
+        "title": "Pending corrections",
+        "description": "Open answers of theoretical challenges waiting for a grade."
+      },
       "groups": {
         "title": "Groups",
         "description": "Create groups and manage their students."
@@ -9712,6 +9716,145 @@
       "intro": "API keys of this course and which model each AI function uses in it.",
       "back": "Back to settings",
       "loading": "Loading the course…"
+    },
+    "grades": {
+      "heading": "Grades",
+      "intro": "Computed by the Challenge Engine.",
+      "policy": "Final grade: {{ rule }}; passes above {{ threshold }}.",
+      "rule": {
+        "AVERAGE_MANDATORY": "average of the mandatory challenges",
+        "AVERAGE_ALL": "average of every challenge"
+      },
+      "toolbar": {
+        "label": "Grade filters",
+        "filters": "Filter by",
+        "searchLabel": "Search student",
+        "searchPlaceholder": "Name or file number",
+        "clearSearch": "Clear search",
+        "group": "Group",
+        "allGroups": "All groups",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "corrections": "Grade pending answers",
+        "submissions": "View submissions",
+        "section": "Section",
+        "allSections": "All sections",
+        "viewGroup": "Grades view",
+        "cards": "Cards",
+        "cardsTitle": "Show as cards",
+        "list": "List",
+        "listTitle": "Show as list"
+      },
+      "table": {
+        "caption": "Student grades per challenge",
+        "student": "Student",
+        "studentNumber": "File number {{ number }}",
+        "noStudentNumber": "No file number",
+        "final": "Final grade",
+        "status": "Status",
+        "optional": "optional",
+        "detail": "Breakdown",
+        "cellLabel": "{{ challenge }}: {{ state }}",
+        "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
+        "noScore": "No grade"
+      },
+      "cell": {
+        "notStarted": "Not started",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending correction",
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "cellShort": {
+        "notStarted": "—",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending"
+      },
+      "status": {
+        "APPROVED": "Passed",
+        "FAILED": "Failed",
+        "IN_PROGRESS": "In progress",
+        "NOT_STARTED": "Not started"
+      },
+      "card": {
+        "passed": "{{ passed }} of {{ total }} challenges passed",
+        "pending": "{{ count }} pending corrections",
+        "noPending": "No pending corrections"
+      },
+      "states": {
+        "loading": "Loading grades…",
+        "loaded": "Showing {{ count }} students.",
+        "errorTitle": "We could not load the grades",
+        "errorDescription": "It may be a connection problem or one of the services. Try again in a few seconds.",
+        "retry": "Retry",
+        "noChallengesTitle": "There are no challenges to grade yet",
+        "noChallengesDescription": "Once the course has challenges published on its roadmap, their grades will show up here.",
+        "noStudentsTitle": "There are no students in the course yet",
+        "noStudentsDescription": "Grades show up once students have a validated enrollment.",
+        "filteredTitle": "No student matches the filters",
+        "filteredDescription": "Try another search or clear the filters.",
+        "clearFilters": "Clear filters"
+      },
+      "pagination": {
+        "noun": "students",
+        "nav": "Grades pagination"
+      },
+      "breakdown": {
+        "open": "Show the breakdown of {{ name }}",
+        "openShort": "Show breakdown",
+        "close": "Close breakdown",
+        "hide": "Hide the breakdown of {{ name }}",
+        "hideShort": "Hide breakdown",
+        "loading": "Loading the breakdown…",
+        "errorTitle": "We could not load the breakdown",
+        "errorDescription": "Try again in a few seconds.",
+        "retry": "Retry",
+        "final": "Final grade",
+        "status": "Status",
+        "threshold": "Passes above {{ threshold }}",
+        "mandatory": "Mandatory",
+        "optional": "Optional",
+        "summaryScore": "{{ score }} · {{ state }}",
+        "noAttempts": "No attempts yet.",
+        "empty": "This student has no graded challenges yet.",
+        "counted": "Counts toward the grade",
+        "attempt": "Attempt {{ number }}",
+        "attemptOther": "Extra attempt",
+        "score": "Grade: {{ score }}",
+        "submittedAt": "Submitted on {{ date }}",
+        "late": "Submitted late",
+        "category": {
+          "NORMAL": "Regular",
+          "RECOVERY": "Recovery",
+          "LLM": "AI assisted"
+        },
+        "attemptStatus": {
+          "PROVISIONING": "Preparing",
+          "STARTED": "In progress",
+          "SUBMITTED": "Submitted",
+          "EVALUATING": "Being graded",
+          "COMPLETED": "Graded",
+          "FAILED": "Closed without a grade"
+        },
+        "verdict": {
+          "PASSED": "Passed",
+          "FAILED": "Failed",
+          "PENDING": "Pending"
+        },
+        "closure": {
+          "EXPIRED": "Expired",
+          "CANCELLED": "Cancelled",
+          "ABANDONED": "Abandoned"
+        }
+      },
+      "export": {
+        "button": "Export CSV",
+        "done": "Downloaded the CSV with {{ count }} students.",
+        "fileName": "grades-course-{{ id }}.csv"
+      },
+      "csv": {
+        "studentNumber": "File number"
+      }
     },
     "calibration": {
       "challenge": {
