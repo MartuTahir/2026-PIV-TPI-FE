@@ -95,7 +95,11 @@ export class UserDeleteDialogComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.authService
-      .login({ email: adminEmail, password: this.confirmForm.controls.password.value })
+      .login({
+        email: adminEmail,
+        password: this.confirmForm.controls.password.value,
+        forceChallenge: true,
+      })
       .subscribe({
         next: () => {
           this.loading.set(false);

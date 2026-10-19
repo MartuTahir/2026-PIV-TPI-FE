@@ -2136,6 +2136,9 @@
       "back": "Volver a ingresar",
       "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
       "sentToSecondary": "Enviamos el código al correo secundario.",
+      "rememberDeviceLabel": "Recordar este dispositivo",
+      "rememberDeviceHint": "No te vamos a pedir el código en este navegador durante 10 días. No lo uses en equipos compartidos.",
+      "rememberDeviceNotSaved": "No pudimos recordar este dispositivo. Entraste igual; la próxima vez te vamos a pedir el código.",
       "sendSecondary": "Enviar al secundario",
       "sendInstitutional": "Enviar al institucional",
       "errors": {
@@ -2716,6 +2719,39 @@
         "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
+      }
+    },
+    "trustedDevices": {
+      "title": "Dispositivos de confianza",
+      "lead": "En estos navegadores no te pedimos el código de verificación al iniciar sesión. Siempre te pedimos la contraseña.",
+      "maxHint": "Máximo {{ max }} dispositivos.",
+      "disabledByAdmin": "Esta función está desactivada por el administrador: no se pueden recordar dispositivos.",
+      "trimmed": "Se quitaron {{ count }} dispositivos antiguos porque el máximo ahora es {{ max }}.",
+      "loading": "Cargando dispositivos de confianza",
+      "loadErrorTitle": "No pudimos cargar tus dispositivos",
+      "loadErrorText": "Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "emptyTitle": "No tenés dispositivos de confianza",
+      "emptyText": "Podés recordar un dispositivo al verificar tu código cuando iniciás sesión.",
+      "listLabel": "Dispositivos de confianza",
+      "current": "Este dispositivo",
+      "lastUsed": "Último uso",
+      "revoke": "Revocar",
+      "revokeAll": "Revocar todos",
+      "closeDialog": "Cerrar diálogo",
+      "cancel": "Cancelar",
+      "confirmOneTitle": "¿Revocar este dispositivo?",
+      "confirmOnePrefix": "Vas a quitar",
+      "confirmOneSuffix": "de tus dispositivos de confianza. La próxima vez que inicies sesión desde ahí te vamos a pedir el código de verificación.",
+      "confirmOne": "Revocar",
+      "confirmAllTitle": "¿Revocar todos los dispositivos?",
+      "confirmAllText": "Vas a quitar {{ count }} dispositivos de confianza, incluido este equipo. La próxima vez que inicies sesión desde cualquiera te vamos a pedir el código de verificación.",
+      "confirmAll": "Revocar todos",
+      "revokedOne": "Dispositivo revocado",
+      "revokedAll": "Dispositivos revocados",
+      "errors": {
+        "notFound": "Ese dispositivo ya no estaba en la lista. Actualizamos los datos.",
+        "unknown": "No pudimos revocar el dispositivo. Probá de nuevo."
       }
     },
     "totp": {

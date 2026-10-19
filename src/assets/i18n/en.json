@@ -2136,6 +2136,9 @@
       "back": "Back to sign in",
       "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
       "sentToSecondary": "We sent the code to your backup email.",
+      "rememberDeviceLabel": "Remember this device",
+      "rememberDeviceHint": "We won't ask for the code on this browser for 10 days. Don't use it on shared computers.",
+      "rememberDeviceNotSaved": "We couldn't remember this device. You're signed in anyway; next time we'll ask for the code.",
       "sendSecondary": "Send to the backup address",
       "sendInstitutional": "Send to the institutional address",
       "errors": {
@@ -2716,6 +2719,39 @@
         "instagram": "Enter an Instagram profile (instagram.com/username).",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
+      }
+    },
+    "trustedDevices": {
+      "title": "Trusted devices",
+      "lead": "On these browsers we don't ask for the verification code when you sign in. We always ask for your password.",
+      "maxHint": "Up to {{ max }} devices.",
+      "disabledByAdmin": "This feature is turned off by the administrator: devices can't be remembered.",
+      "trimmed": "{{ count }} older devices were removed because the maximum is now {{ max }}.",
+      "loading": "Loading trusted devices",
+      "loadErrorTitle": "We couldn't load your devices",
+      "loadErrorText": "Try again in a few seconds.",
+      "retry": "Retry",
+      "emptyTitle": "You have no trusted devices",
+      "emptyText": "You can remember a device when you verify your code at sign-in.",
+      "listLabel": "Trusted devices",
+      "current": "This device",
+      "lastUsed": "Last used",
+      "revoke": "Revoke",
+      "revokeAll": "Revoke all",
+      "closeDialog": "Close dialog",
+      "cancel": "Cancel",
+      "confirmOneTitle": "Revoke this device?",
+      "confirmOnePrefix": "You are about to remove",
+      "confirmOneSuffix": "from your trusted devices. Next time you sign in from there we'll ask for the verification code.",
+      "confirmOne": "Revoke",
+      "confirmAllTitle": "Revoke all devices?",
+      "confirmAllText": "You are about to remove {{ count }} trusted devices, including this one. Next time you sign in from any of them we'll ask for the verification code.",
+      "confirmAll": "Revoke all",
+      "revokedOne": "Device revoked",
+      "revokedAll": "Devices revoked",
+      "errors": {
+        "notFound": "That device was no longer in the list. We refreshed the data.",
+        "unknown": "We couldn't revoke the device. Try again."
       }
     },
     "totp": {
