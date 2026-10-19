@@ -13742,5 +13742,14 @@
       "serviceUnavailable": "El servicio no está disponible en este momento. Intente más tarde.",
       "generic": "Ocurrió un error al cargar los intentos de los alumnos."
     }
+  },
+  "userMiniProfile": {
+    "open": "Ver mini perfil de {{ name }}",
+    "panel": "Mini perfil de {{ name }}",
+    "viewProfile": "Ver perfil",
+    "loading": "Cargando el perfil",
+    "missing": "Esta persona ya no está disponible.",
+    "error": "No pudimos cargar el perfil.",
+    "retry": "Reintentar"
   }
 }

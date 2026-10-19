@@ -85,7 +85,16 @@
               [class.inactive-row]="isInactive(participant)"
             >
               <td class="name-cell">
-                <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                @if (participant.userId) {
+                  <app-user-mini-profile
+                    [userId]="participant.userId"
+                    [name]="getDisplayName(participant)"
+                  >
+                    <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                  </app-user-mini-profile>
+                } @else {
+                  <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                }
               </td>
               <td class="email-cell">
                 <span class="email-text">{{ participant.email }}</span>
