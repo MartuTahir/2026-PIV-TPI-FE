@@ -24,6 +24,8 @@ export interface WalletMovement {
   typeLabel: string;
   /** Where it comes from ("Mercado", "Desafío"); null when the kind already says it all. */
   originLabel: string | null;
+  /** True for coins spent on an auction the student won. */
+  auction: boolean;
   /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
   reversal: boolean;
   /** True when a later reversal entry undid this movement. */
@@ -46,6 +48,27 @@ export interface MovementSummary {
   coinsGained: number;
   coinsSpent: number;
   livesNet: number;
+}
+
+/** Movements the wallet lists can show: every movement, or only the auctions won. */
+export type MovementScope = 'all' | 'auctions';
+
+/** True when `value` names a `MovementScope`. */
+export function isMovementScope(value: string | null): value is MovementScope {
+  return value === 'all' || value === 'auctions';
+}
+
+/** True when `value` is a `MovementResourceFilter`. */
+export function isMovementResourceFilter(value: string | null): value is MovementResourceFilter {
+  return value === 'all' || value === 'coins' || value === 'lives';
+}
+
+/** Movements of a scope, in the order given. */
+export function scopeMovements(
+  movements: readonly WalletMovement[],
+  scope: MovementScope,
+): WalletMovement[] {
+  return scope === 'auctions' ? movements.filter(movement => movement.auction) : [...movements];
 }
 
 /** Periods offered by the list, in months back from today. */
@@ -190,6 +213,7 @@ export function toWalletMovements(
       title: translate(coinKindKey(entry.movementType)),
       typeLabel: translate(coinTypeKey(entry.movementType)),
       originLabel: originLabel(COIN_ORIGINS[entry.movementType], translate),
+      auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
       occurredAt: new Date(entry.createdDatetime),
@@ -201,6 +225,7 @@ export function toWalletMovements(
       title: translate(lifeKindKey(entry.movementType)),
       typeLabel: translate(lifeTypeKey(entry.movementType)),
       originLabel: originLabel(LIFE_ORIGINS[entry.movementType], translate),
+      auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
       occurredAt: new Date(entry.createdDatetime),

@@ -1,4 +1,3 @@
-import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -26,7 +25,6 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericCheckbox,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -50,7 +48,6 @@ import {
   ChallengeSettings,
   CHALLENGE_SETTINGS_DEFAULTS,
   allowsSingleAttempt,
-  changedSettings,
   resolveChallengeSettings,
   withoutRetryOptions,
 } from '../../types/challenge-settings';
@@ -70,6 +67,7 @@ import {
   opensAtProblem,
   opensAtToSend,
   toDateTimeLocal,
+  baseXpFor,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
 
@@ -93,7 +91,6 @@ import {
     GenericModal,
     GenericSelect,
     GenericSkeleton,
-    GenericCheckbox,
     GenericTextarea,
     OverlayFocusDirective,
   ],
@@ -176,13 +173,13 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   );
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
-  readonly isAdvancedMode = signal(false);
-  readonly showResetModal = signal(false);
-  readonly customizedCount = computed(() => changedSettings(this.settings()).length);
-  readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
-  /** What the advanced settings need to know of the basic fields right now. */
+  /** What the settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold()),
+    settingsContext(
+      this.retries(),
+      this.approvalThreshold(),
+      baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+    ),
   );
 
   /** Form status and UX signals */
@@ -460,7 +457,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.basicFieldsValid() &&
       !this.opensAtError() &&
       !this.openingUnknown() &&
-      !(this.isAdvancedMode() && this.settingsForm()?.hasErrors()),
+      !this.settingsForm()?.hasErrors(),
   );
 
   /** Explains a disabled Save while nothing is in flight. */
@@ -551,7 +548,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.opensAt.set(toDateTimeLocal(challenge.opensAt));
         this.loadedOpensAt.set(challenge.opensAt);
         this.settings.set(challenge.settings);
-        this.isAdvancedMode.set(changedSettings(challenge.settings).length > 0);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
@@ -579,35 +575,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     this.resourceRetries.retry('opening');
   }
 
-  /** Reveals or resets advanced settings, confirming before discarding custom values. */
-  toggleAdvancedMode(checked: boolean): void {
-    if (this.fieldsLocked() || this.publishing()) return;
-    if (checked) {
-      this.isAdvancedMode.set(true);
-      revealAdvancedSettings(this.host.nativeElement, this.injector);
-    } else if (this.customizedCount() > 0) {
-      this.showResetModal.set(true);
-    } else {
-      this.isAdvancedMode.set(false);
-    }
-  }
-
-  toggleAllSections(): void {
-    toggleAllSections(this.settingsForm());
-  }
-
-  confirmResetToStandard(): void {
-    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
-    this.isAdvancedMode.set(false);
-    this.showResetModal.set(false);
-  }
-
-  cancelResetModal(): void {
-    this.showResetModal.set(false);
-  }
-
   private settingsToSend(): ChallengeSettings {
-    if (!this.isAdvancedMode()) return { ...CHALLENGE_SETTINGS_DEFAULTS };
     const current = this.settings();
     return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(current) : current;
   }
@@ -631,8 +599,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.goBack();
       return;
     }
-    // One dialog at a time: the reset confirmation would be orphaned behind the leave one.
-    this.cancelResetModal();
     this.pendingNavigation.set({ cancel: true });
   }
 
@@ -647,7 +613,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       return true;
     }
     if (!this.pendingNavigation()) {
-      this.cancelResetModal();
       this.pendingNavigation.set({ url: targetUrl });
     }
     return false;
@@ -742,7 +707,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.loadedOpensAt.set(updated.opensAt ?? null);
         const updatedSettings = resolveChallengeSettings(updated.settings);
         this.settings.set(updatedSettings);
-        this.isAdvancedMode.set(changedSettings(updatedSettings).length > 0);
         this.snapshotDraft();
         this.versionsResource.reload();
         this.catalogResource.reload();
@@ -773,11 +737,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Opens any advanced group holding an error and moves focus to the first marked field. */
+  /** Moves focus to the first marked field. */
   private focusFirstInvalidField(): void {
-    if (this.isAdvancedMode()) {
-      this.settingsForm()?.revealErrors();
-    }
     afterNextRender(
       () => {
         this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();

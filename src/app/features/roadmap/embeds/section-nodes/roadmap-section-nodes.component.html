@@ -159,8 +159,11 @@
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
       [materials]="store.materialChoicesOf(e.sectionId)"
-      [challengePool]="challengePoolStore.catalog()"
+      [challengePool]="ownChallenges()"
       [isNew]="e.isNew"
+      [hideNodeType]="
+        e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
+      "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
@@ -168,8 +171,9 @@
       [retriesFromMotor]="retriesFromMotor()"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
-      (retryChallengePool)="challengePoolStore.reload()"
+      (retryChallengePool)="loadOwnChallenges()"
       (saveResult)="onSave($event)"
+      (createChallenge)="onCreateChallenge(e.sectionId, $event)"
     />
   }
 

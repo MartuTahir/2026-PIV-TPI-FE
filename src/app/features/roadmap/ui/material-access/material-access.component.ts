@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   linkedSignal,
@@ -17,6 +18,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericDrawer,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -26,6 +28,7 @@ import {
   embeddedViewerOf,
   isMaterialUrlExpired,
   isSameOriginUrl,
+  loadMaterialPdf,
   openableUrlOf,
   probeMaterialDisposition,
   type MaterialDisposition,
@@ -60,6 +63,7 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
+    GenericSpinner,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -182,11 +186,19 @@ type MaterialMode = 'view' | 'download' | 'external';
               >
                 @switch (viewer()) {
                   @case ('pdf') {
-                    <iframe
-                      class="viewer viewer-frame"
-                      [src]="frameUrl()"
-                      [title]="m.title ?? ('materialAccess.material' | t)"
-                    ></iframe>
+                    @if (frameUrl(); as frame) {
+                      <iframe
+                        class="viewer viewer-frame"
+                        [src]="frame"
+                        [title]="m.title ?? ('materialAccess.material' | t)"
+                      ></iframe>
+                    } @else if (pdf.error()) {
+                      <p class="material-error" role="alert">
+                        {{ 'materialAccess.pdfFailed' | t }}
+                      </p>
+                    } @else {
+                      <generic-spinner [label]="'materialAccess.pdfLoading' | t" />
+                    }
                   }
                   @case ('video') {
                     <video class="viewer" controls preload="metadata" [src]="url()">
@@ -286,15 +298,51 @@ export class MaterialAccessComponent {
   protected readonly viewerOpen = linkedSignal({ source: this.mode, computation: () => false });
 
   /**
-   * The PDF URL trusted for the iframe. Only built for a URL `embeddedViewerOf` accepted: an
-   * http(s) URL on the app's own origin whose file is a PDF.
+   * The PDF the viewer shows, read only while it is open. The storage may answer the iframe's own
+   * request with `Content-Disposition: attachment` even when a `fetch` of the same URL gets none
+   * (the probe above), and then the browser downloads it and leaves the viewer blank. So the bytes
+   * are fetched here and shown from a local copy typed `application/pdf`, which the browser always
+   * renders in its PDF viewer and never as a page.
+   */
+  protected readonly pdf = resource({
+    params: () => (this.viewerOpen() && this.viewer() === 'pdf' ? this.url() : undefined),
+    loader: async ({ params, abortSignal }) => {
+      const bytes = await this.loadPdf()(params, abortSignal);
+      return this.keepObjectUrl(
+        URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
+      );
+    },
+  });
+
+  /** Reads the bytes of the PDF; replaceable in tests. */
+  readonly loadPdf = input<(url: string, signal: AbortSignal) => Promise<Blob>>((url, signal) =>
+    loadMaterialPdf(url, signal),
+  );
+
+  /** The local copy of the PDF on screen, released when replaced or when the page goes away. */
+  private objectUrl: string | undefined;
+
+  /**
+   * The local copy trusted for the iframe. Only built for a URL `embeddedViewerOf` accepted (an
+   * http(s) URL on the app's own origin whose file is a PDF) and always typed `application/pdf`.
    */
   protected readonly frameUrl = computed((): SafeResourceUrl | undefined => {
-    const url = this.url();
-    return url && this.viewer() === 'pdf'
-      ? this.sanitizer.bypassSecurityTrustResourceUrl(url)
+    const local = this.pdf.hasValue() ? this.pdf.value() : undefined;
+    return local && this.viewerOpen()
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(local)
       : undefined;
   });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.keepObjectUrl(undefined));
+  }
+
+  /** Swaps the local copy on screen, releasing the previous one. */
+  private keepObjectUrl<T extends string | undefined>(next: T): T {
+    if (this.objectUrl && this.objectUrl !== next) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = next;
+    return next;
+  }
 
   /** What to show: a published material without an openable URL reads as unavailable. */
   protected readonly view = computed((): 'published' | 'draft' | 'unavailable' => {
