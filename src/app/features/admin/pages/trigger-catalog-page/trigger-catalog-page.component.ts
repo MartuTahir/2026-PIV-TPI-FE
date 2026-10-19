@@ -54,7 +54,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Error en la operación">
+          <generic-callout tone="red" [title]="'Error en la operación'">
             <p>{{ operationError() }}</p>
           </generic-callout>
         </div>
@@ -71,7 +71,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
       } @else if (triggersResource.error()) {
         <div class="state-container error-state" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Error al cargar el catálogo">
+          <generic-callout tone="red" [title]="'Error al cargar el catálogo'">
             <p>No fue posible obtener el catálogo de disparadores desde el servidor.</p>
             <div class="callout-actions">
               <generic-button
@@ -88,7 +88,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       } @else if (isEmpty()) {
         <div class="state-container empty-state" role="region" aria-label="Catálogo sin elementos">
           <generic-empty-state
-            title="No hay disparadores configurados"
+            [title]="'No hay disparadores configurados'"
             description="Aún no se han dado de alta disparadores de notificación en el catálogo del sistema."
           >
             <div action>
@@ -207,7 +207,6 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                           size="sm"
                           (click)="onOpenStatusDialog(trigger)"
                           [attr.aria-label]="'Activar disparador ' + trigger.triggerName"
-                          title="Activar disparador"
                         >
                           Activar
                         </generic-button>
@@ -217,7 +216,6 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                         size="sm"
                         (click)="onEditTrigger(trigger.triggerId)"
                         [attr.aria-label]="'Editar disparador ' + trigger.triggerName"
-                        title="Editar disparador"
                       >
                         Editar
                       </generic-button>

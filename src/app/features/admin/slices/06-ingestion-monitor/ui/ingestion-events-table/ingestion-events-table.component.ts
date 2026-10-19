@@ -51,7 +51,7 @@ export const EVENTS_PAGE_SIZE = 8;
   template: `
     @if (events().length === 0) {
       <generic-empty-state
-        title="Sin eventos de ingesta"
+        [title]="'Sin eventos de ingesta'"
         description="Todavía no se registró ningún evento para esta selección."
       />
     } @else {

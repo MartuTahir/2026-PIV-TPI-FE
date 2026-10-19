@@ -80,7 +80,7 @@ interface StatusForm {
             id="system-blocked-callout"
             class="warning-callout"
             tone="danger"
-            title="Operación no permitida"
+            [title]="'Operación no permitida'"
           >
             Este disparador es obligatorio por política del sistema y no puede desactivarse.
           </generic-callout>

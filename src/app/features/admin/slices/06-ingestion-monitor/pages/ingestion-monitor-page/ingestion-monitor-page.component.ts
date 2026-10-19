@@ -59,7 +59,7 @@ function readFine(resource: {
       <generic-title class="visually-hidden" [level]="2">Monitor de datos</generic-title>
 
       @if (refreshFailed()) {
-        <generic-callout tone="warning" title="Sin actualizar">
+        <generic-callout tone="warning" [title]="'Sin actualizar'">
           <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
           <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
             Reintentar
@@ -82,7 +82,7 @@ function readFine(resource: {
         </div>
 
         @if (eventsRefreshFailed()) {
-          <generic-callout tone="warning" title="Sin actualizar">
+          <generic-callout tone="warning" [title]="'Sin actualizar'">
             <p>No se pudieron actualizar los eventos; se muestran los últimos recibidos.</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
               Reintentar
@@ -94,7 +94,7 @@ function readFine(resource: {
         @if (!hasEvents() && eventsResource.isLoading()) {
           <generic-spinner label="Cargando eventos de ingesta..." />
         } @else if (!hasEvents() && eventsResource.error()) {
-          <generic-callout tone="danger" title="Error">
+          <generic-callout tone="danger" [title]="'Error'">
             <p>No se pudieron cargar los eventos de ingesta.</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
               Reintentar
@@ -120,7 +120,7 @@ function readFine(resource: {
         } @else if (freshnessResource.isLoading()) {
           <generic-spinner label="Cargando frescura por tema..." />
         } @else if (freshnessResource.error()) {
-          <generic-callout tone="danger" title="Error">
+          <generic-callout tone="danger" [title]="'Error'">
             <p>No se pudo cargar la frescura por tema.</p>
             <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
               Reintentar

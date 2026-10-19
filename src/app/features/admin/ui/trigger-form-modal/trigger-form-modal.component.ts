@@ -83,7 +83,7 @@ interface TriggerForm {
             id="form-server-error"
             class="error-banner"
             tone="danger"
-            title="Error en la operación"
+            [title]="'Error en la operación'"
           >
             {{ errorMessage() }}
           </generic-callout>

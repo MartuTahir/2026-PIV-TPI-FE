@@ -149,12 +149,12 @@
             } @else if (searching()) {
               @if (!proposedEmail()) {
                 <generic-empty-state
-                  title="Ningún email habilitado coincide."
+                  [title]="'Ningún email habilitado coincide.'"
                   description="Escribí el email completo para habilitarlo."
                 />
               }
             } @else {
-              <generic-empty-state title="Todavía no hay emails habilitados." />
+              <generic-empty-state [title]="'Todavía no hay emails habilitados.'" />
             }
             @if (searching() && poolTotal() > poolSize) {
               <p class="note">Se buscó entre los primeros {{ poolSize }} emails.</p>
@@ -209,7 +209,7 @@
           </table>
         </div>
       } @else if (requests() === null) {
-        <generic-callout tone="danger" title="No pudimos cargar las solicitudes.">
+        <generic-callout tone="danger" [title]="'No pudimos cargar las solicitudes.'">
           Revisá que el servicio esté activo.
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             Reintentar
@@ -301,7 +301,7 @@
           </table>
         </div>
       } @else if (requests() === null) {
-        <generic-callout tone="danger" title="No pudimos cargar las solicitudes.">
+        <generic-callout tone="danger" [title]="'No pudimos cargar las solicitudes.'">
           Revisá que el servicio esté activo.
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             Reintentar
@@ -373,7 +373,7 @@
 
   <generic-modal
     size="sm"
-    title="Rechazar solicitud"
+    [title]="'Rechazar solicitud'"
     [subtitle]="rejectTarget()?.email ?? ''"
     [open]="rejectTarget() !== null"
     (closed)="closeReject()"
@@ -400,7 +400,7 @@
 
   <generic-confirm-modal
     destructive
-    title="¿Quitar de la whitelist?"
+    [title]="'¿Quitar de la whitelist?'"
     confirmLabel="Quitar"
     cancelLabel="Cancelar"
     [open]="removeTarget() !== null"
