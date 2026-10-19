@@ -78,11 +78,13 @@ interface IdentityFact {
         </div>
       </div>
 
-      @if (bannerError(); as message) {
-        <div class="banner-status">
+      <div class="banner-status">
+        @if (bannerError(); as message) {
           <p class="banner-error" role="alert">{{ message }}</p>
-        </div>
-      }
+        } @else {
+          <p class="upload-hint">{{ 'profile.banner.hint' | t }}</p>
+        }
+      </div>
 
       <section class="identity" aria-labelledby="profile-name">
         <div class="photo-col">
@@ -103,6 +105,8 @@ interface IdentityFact {
           </div>
           @if (photoError(); as message) {
             <p class="photo-error" role="alert">{{ message }}</p>
+          } @else {
+            <p class="upload-hint">{{ 'profile.photo.hint' | t }}</p>
           }
         </div>
 

@@ -48,20 +48,6 @@ export const AUTH_ROUTES: Routes = [
     ],
   },
   {
-    path: 'register',
-    canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./pages/register-page/register-page.component').then(m => m.RegisterPageComponent),
-  },
-  {
-    path: 'register/confirmation',
-    canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./pages/register-confirmation-page/register-confirmation-page.component').then(
-        m => m.RegisterConfirmationPageComponent,
-      ),
-  },
-  {
     path: 'resend-activation',
     canActivate: [guestGuard],
     loadComponent: () =>

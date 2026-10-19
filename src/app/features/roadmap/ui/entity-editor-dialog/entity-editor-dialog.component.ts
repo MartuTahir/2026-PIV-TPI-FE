@@ -18,6 +18,8 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  type GenericOptionCard,
+  GenericOptionCards,
   GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
@@ -124,6 +126,17 @@ export interface EditorResult {
   difficulty?: Difficulty;
 }
 
+/**
+ * A new reading coming back from uploading its resource: the dialog links it on its own once the
+ * unit's files show one that was not there when the teacher left (`knownIds`).
+ */
+export interface PendingLink {
+  readonly knownIds: readonly string[];
+}
+
+/** Where the content of a new reading comes from: the unit's files, or one uploaded now. */
+type MaterialSource = 'unit' | 'new';
+
 @Component({
   selector: 'app-entity-editor-dialog',
   standalone: true,
@@ -137,6 +150,7 @@ export interface EditorResult {
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericOptionCards,
     GenericSearchField,
     GenericSelect,
     GenericSpinner,
@@ -195,7 +209,16 @@ export class EntityEditorDialogComponent {
    */
   readonly rulesCombined = input(false);
 
+  /** A new reading can send the teacher to upload its resource (the host handles it). */
+  readonly canAddResource = input(false);
+  /** The reading comes back from uploading its resource: link it once it is listed. */
+  readonly pendingLink = input<PendingLink | null>(null);
+
   readonly saveResult = output<EditorResult>();
+  /** The teacher leaves to upload the resource: carries what was typed, to come back to it. */
+  readonly addResource = output<EditorResult>();
+  /** The resource uploaded meanwhile got linked on its own: the host confirms it (a toast). */
+  readonly materialLinked = output<string>();
   readonly cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
   readonly retryMaterials = output<void>();
@@ -232,6 +255,69 @@ export class EntityEditorDialogComponent {
   readonly challengeSearch = signal('');
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
   readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+
+  readonly materialSource = signal<MaterialSource>('unit');
+  /** Title of the resource linked on the way back, for the notice. */
+  readonly linkedName = signal('');
+  /** File linked on its own on the way back: marked as linked while it stays the chosen one. */
+  readonly linkedContentId = signal('');
+  readonly showLinkedMark = computed(
+    () => !!this.linkedContentId() && this.contentId() === this.linkedContentId(),
+  );
+  /** Set once the initial values are applied, so linking on the way back is not overwritten. */
+  private readonly initialized = signal(false);
+
+  /**
+   * A new reading opened from «Añadir contenido → Actividad o recurso»: the menu already chose
+   * the type, so the dialog does not offer changing it.
+   */
+  readonly contentFromMenu = computed(
+    () =>
+      this.kind() === 'node' &&
+      this.isNew() &&
+      this.canAddResource() &&
+      this.initialNodeType() === 'theory',
+  );
+
+  /**
+   * Offers uploading the resource of a new reading, besides picking a file of the unit. Not while
+   * the unit has no Courses section: an upload would have nowhere to go.
+   */
+  readonly offerResourceChoice = computed(
+    () =>
+      this.kind() === 'node' &&
+      this.isNew() &&
+      this.canAddResource() &&
+      this.materials().status !== 'unmatched',
+  );
+
+  readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'unit',
+        icon: 'folder',
+        title: this.i18n.t('entityEditor.materialSourceUnit'),
+        description: this.i18n.t('entityEditor.materialSourceUnitHint'),
+      },
+      {
+        value: 'new',
+        icon: 'upload',
+        title: this.i18n.t('entityEditor.materialSourceNew'),
+        description: this.i18n.t('entityEditor.materialSourceNewHint'),
+      },
+    ];
+  });
+
+  /**
+   * Notice of a reading coming back from uploading its resource: what was linked or, once the
+   * files are listed without it, why it is not there.
+   */
+  readonly linkNotice = computed<'linked' | 'missing' | null>(() => {
+    if (!this.pendingLink()) return null;
+    if (this.linkedName()) return 'linked';
+    return this.materials().status === 'loading' ? null : 'missing';
+  });
 
   /**
    * Options of the material selector: the files of the unit and, when the linked material is no
@@ -418,6 +504,7 @@ export class EntityEditorDialogComponent {
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+      this.initialized.set(true);
     });
     // The difficulty is the chosen challenge's, as the Motor has it (also once a late catalog
     // arrives); a challenge out of the catalog keeps the one the node was saved with.
@@ -426,6 +513,50 @@ export class EntityEditorDialogComponent {
       const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
       if (match) untracked(() => this.difficulty.set(match.difficulty));
     });
+
+    // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
+    // when exactly one is new (two would be a guess) and the teacher chose nothing yet.
+    effect(() => {
+      const pending = this.pendingLink();
+      if (!pending || !this.initialized()) return;
+      const materials = this.materials();
+      if (materials.status !== 'ready' || this.contentId() !== NO_MATERIAL) return;
+      const known = new Set(pending.knownIds);
+      const fresh = materials.materials.filter(m => !known.has(m.contentId));
+      if (fresh.length !== 1) return;
+      untracked(() => {
+        this.pickMaterial(fresh[0].contentId);
+        this.linkedName.set(fresh[0].title);
+        this.linkedContentId.set(fresh[0].contentId);
+        this.materialLinked.emit(fresh[0].title);
+      });
+    });
+  }
+
+  /** Switches between picking a file of the unit and uploading a new resource. */
+  setMaterialSource(value: string | undefined): void {
+    // Uploading takes the teacher straight to the section resources; what was typed waits.
+    if (value === 'new') {
+      this.goAddResource();
+      return;
+    }
+    this.materialSource.set('unit');
+  }
+
+  /** Leaves to upload the resource, handing over what was typed so it comes back. */
+  goAddResource(): void {
+    this.addResource.emit(this.snapshot());
+  }
+
+  /**
+   * A file of the unit was picked. A reading still without a name takes the file's, so the
+   * teacher does not type it twice; a name already typed is kept.
+   */
+  pickMaterial(contentId: string): void {
+    this.contentId.set(contentId);
+    if (this.title().trim()) return;
+    const material = this.materials().materials.find(m => m.contentId === contentId);
+    if (material) this.title.set(material.title.slice(0, NAME_MAX_LENGTH));
   }
 
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
@@ -655,7 +786,12 @@ export class EntityEditorDialogComponent {
 
   save(): void {
     if (!this.canSave()) return;
-    this.saveResult.emit({
+    this.saveResult.emit(this.snapshot());
+  }
+
+  /** What the form holds right now, as the host saves it. */
+  private snapshot(): EditorResult {
+    return {
       title: this.title().trim(),
       description: this.description(),
       color: this.color(),
@@ -678,6 +814,6 @@ export class EntityEditorDialogComponent {
             : 'AND'
           : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
-    });
+    };
   }
 }

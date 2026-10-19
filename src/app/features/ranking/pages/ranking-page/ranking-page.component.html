@@ -303,7 +303,12 @@
         [closeLabel]="'ranking.detail.close' | t"
         (closed)="selected.set(null)"
       >
-        <app-ranking-detail [row]="sel" [total]="total()" [gap]="selectedGap()" />
+        <app-ranking-detail
+          [row]="sel"
+          [total]="total()"
+          [gap]="selectedGap()"
+          [maxLives]="selectedMaxLives()"
+        />
       </generic-drawer>
     }
   }
