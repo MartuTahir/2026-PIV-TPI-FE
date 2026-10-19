@@ -1,0 +1,270 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Signal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
+import { GoalStudentView } from '../../data-access/course-goals-student.models';
+import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { GoalDetailStudentPageComponent } from './goal-detail-student-page.component';
+
+const baseGoal: GoalStudentView = {
+  goalId: 10,
+  title: 'Escudo para el parcial',
+  description: 'Juntamos monedas entre todos',
+  status: 'OPEN',
+  benefitType: 'ITEM',
+  rewardItem: {
+    templateId: 'shield',
+    customName: 'Escudo dorado',
+    itemType: 'SHIELD',
+    configuration: { charges: 3 },
+    customDescription: 'Protege contra una entrega tardía',
+  },
+  contributionMode: 'FREE',
+  minContribution: 10,
+  maxPerStudent: 200,
+  fixedAmount: null,
+  onFailure: 'REFUND',
+  targetAmount: 1000,
+  confirmedAmount: 400,
+  progressPercent: 40,
+  contributorsCount: 4,
+  closesAt: '2026-11-20T12:00:00',
+  remainingSeconds: 7200,
+  myContribution: {
+    confirmedAmount: 50,
+    pendingAmount: 20,
+    status: 'INCREASE_REQUESTED',
+    remainingAllowance: 130,
+  },
+};
+
+describe('GoalDetailStudentPageComponent', () => {
+  let fixture: ComponentFixture<GoalDetailStudentPageComponent>;
+
+  const value = signal<GoalStudentView | undefined>(baseGoal);
+  const loading = signal(false);
+  const hasValue = signal(true);
+  const error = signal<unknown>(undefined);
+  const reload = vi.fn();
+
+  const native = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => native().textContent ?? '';
+  const show = (patch: Partial<GoalStudentView>): void => {
+    value.set({ ...baseGoal, ...patch });
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    value.set(baseGoal);
+    loading.set(false);
+    hasValue.set(true);
+    error.set(undefined);
+    reload.mockClear();
+
+    await TestBed.configureTestingModule({
+      imports: [GoalDetailStudentPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideMarketHeaderTesting(signal(undefined), vi.fn()),
+        {
+          provide: CourseGoalsStudentService,
+          useValue: {
+            get: vi.fn().mockReturnValue({ value, isLoading: loading, hasValue, error, reload }),
+          },
+        },
+        {
+          provide: CourseMarketContextService,
+          useValue: {
+            courseName: (): Signal<string> => signal('Programación IV'),
+            canSeeOwnInventory: signal(true),
+            courseClosed: (): Signal<boolean> => signal(false),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GoalDetailStudentPageComponent);
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    fixture.componentRef.setInput('goalId', '10');
+    fixture.detectChanges();
+  });
+
+  it('shows the benefit, the confirmed progress and the time left', () => {
+    expect(native().querySelector('.page-title')?.textContent).toContain('Escudo para el parcial');
+    expect(text()).toContain('Escudo dorado');
+    expect(text()).toContain('3 cargas');
+    expect(text()).toContain('400 de 1000 monedas');
+    expect(text()).toContain('40%');
+    expect(text()).toContain('4 aportantes');
+    expect(text()).toContain('quedan 2 h');
+  });
+
+  it('lists the contribution rules of a free goal', () => {
+    const rules = Array.from(native().querySelectorAll('.rules li')).map(li => li.textContent);
+    expect(rules.join('|')).toContain('Monto libre');
+    expect(rules.join('|')).toContain('al menos 10 monedas');
+    expect(rules.join('|')).toContain('hasta 200 monedas en total');
+    expect(rules.join('|')).toContain('Los aportes no se pueden retirar');
+    expect(rules.join('|')).toContain('te devolvemos las monedas');
+  });
+
+  it('warns about the loss and its date on a forfeit goal', () => {
+    show({ onFailure: 'FORFEIT' });
+    expect(text()).toContain('perdés las monedas que aportaste');
+    expect(text()).toContain('2026');
+  });
+
+  it('describes the fixed quota', () => {
+    show({
+      contributionMode: 'FIXED',
+      fixedAmount: 50,
+      minContribution: null,
+      maxPerStudent: null,
+    });
+    expect(text()).toContain('cada alumno aporta 50 monedas, una sola vez');
+  });
+
+  it('shows the own contribution, in flight amount and allowance', () => {
+    const stats = Array.from(native().querySelectorAll('generic-stat')).map(s => s.textContent);
+    expect(stats).toHaveLength(3);
+    expect(stats[0]).toContain('50 monedas');
+    expect(stats[1]).toContain('20 monedas');
+    expect(stats[2]).toContain('130 monedas');
+  });
+
+  it('shows the allowance even without a per-student cap', () => {
+    show({
+      maxPerStudent: null,
+      myContribution: { ...baseGoal.myContribution, remainingAllowance: 600 },
+    });
+    expect(text()).toContain('600 monedas');
+    expect(text()).not.toContain('Sin límite');
+  });
+
+  it('explains why the student cannot contribute more', () => {
+    show({
+      contributionMode: 'FIXED',
+      fixedAmount: 50,
+      myContribution: {
+        confirmedAmount: 50,
+        pendingAmount: 0,
+        status: 'HELD',
+        remainingAllowance: 0,
+      },
+    });
+    expect(text()).toContain('Ya pagaste tu cuota.');
+  });
+
+  it('never shows the contributors roster (D16)', () => {
+    expect(native().querySelector('generic-table, table')).toBeNull();
+  });
+
+  it('tells a contributor of a funded item goal that they get the item', () => {
+    show({
+      status: 'FUNDED',
+      progressPercent: 100,
+      remainingSeconds: 0,
+      myContribution: {
+        confirmedAmount: 70,
+        pendingAmount: 0,
+        status: 'CHARGED',
+        remainingAllowance: 0,
+      },
+    });
+    expect(text()).toContain('¡Meta cumplida!');
+    expect(text()).toContain('el ítem se acredita en tu inventario');
+  });
+
+  it('tells a non contributor that the item is only for contributors', () => {
+    show({
+      status: 'FUNDED',
+      remainingSeconds: 0,
+      myContribution: { confirmedAmount: 0, pendingAmount: 0, status: null, remainingAllowance: 0 },
+    });
+    expect(text()).toContain('El ítem es solo para quienes aportaron.');
+  });
+
+  it('names the external benefit of a funded goal', () => {
+    show({
+      status: 'FUNDED',
+      benefitType: 'EXTERNAL',
+      rewardItem: null,
+      externalBenefit: { title: 'Clase de consulta', description: 'Antes del parcial' },
+    });
+    expect(text()).toContain('Clase de consulta');
+    expect(text()).toContain('va a coordinar la entrega de «Clase de consulta»');
+  });
+
+  it('tells a contributor of a failed refund goal that the coins came back', () => {
+    show({
+      status: 'FAILED',
+      myContribution: {
+        confirmedAmount: 0,
+        pendingAmount: 0,
+        status: 'RELEASED',
+        remainingAllowance: 0,
+      },
+    });
+    expect(text()).toContain('La meta no llegó al monto');
+    expect(text()).toContain('Te devolvimos las monedas que aportaste.');
+  });
+
+  it('tells a contributor of a failed forfeit goal that the coins were lost', () => {
+    show({
+      status: 'FAILED',
+      onFailure: 'FORFEIT',
+      myContribution: {
+        confirmedAmount: 50,
+        pendingAmount: 0,
+        status: 'CHARGED',
+        remainingAllowance: 0,
+      },
+    });
+    expect(text()).toContain('perdiste las monedas que aportaste');
+  });
+
+  it('explains a cancelled goal', () => {
+    show({ status: 'CANCELLED' });
+    expect(text()).toContain('Meta cancelada');
+    expect(text()).toContain('te devolvimos las monedas que aportaste');
+  });
+
+  it('explains a goal that is being charged', () => {
+    show({ status: 'SETTLING', remainingSeconds: 0 });
+    expect(text()).toContain('Estamos confirmando el cobro');
+    expect(native().querySelectorAll('generic-stat')).toHaveLength(2);
+  });
+
+  it('shows skeletons while loading', () => {
+    loading.set(true);
+    hasValue.set(false);
+    value.set(undefined);
+    fixture.detectChanges();
+    expect(native().querySelector('generic-skeleton')).not.toBeNull();
+  });
+
+  it('shows a not found state for goal-not-found', () => {
+    error.set(
+      new HttpErrorResponse({
+        status: 404,
+        error: { type: 'https://tpi.example/problems/goal-not-found', status: 404 },
+      }),
+    );
+    fixture.detectChanges();
+    expect(text()).toContain('No encontramos esta meta');
+  });
+
+  it('shows other errors with a retry button', () => {
+    error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    expect(text()).toContain('No pudimos cargar la meta');
+    native().querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    expect(reload).toHaveBeenCalled();
+  });
+});

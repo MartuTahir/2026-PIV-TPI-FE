@@ -3917,7 +3917,8 @@
       "auctionDescription": "Cuando haya una subasta en este curso, la vas a encontrar acá.",
       "communityDescription": "Juntá monedas con tu curso para desbloquear objetos que ayudan a todos.",
       "chestsDescription": "Abrí cofres con tus monedas y descubrí qué objetos te tocan.",
-      "comingSoon": "Próximamente"
+      "comingSoon": "Próximamente",
+      "viewGoals": "Ver metas"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -4243,6 +4244,118 @@
         "cannotAddMaxPerStudent": "No se puede restringir el tope por estudiante cuando la meta ya tiene aportes.",
         "maxPerStudentOnlyUpward": "El tope por estudiante solo puede aumentarse en una meta con aportes.",
         "rewardCustomDescriptionRequired": "Falta la descripción del ítem de la plantilla."
+      },
+      "student": {
+        "title": "Metas del curso",
+        "subtitle": "Juntá monedas con tu curso para desbloquear un beneficio. Cada alumno decide si aporta y cuánto.",
+        "backToHub": "Volver al mercado del curso",
+        "backToGoals": "Volver a las metas",
+        "loading": "Cargando las metas...",
+        "loadingDetail": "Cargando la meta...",
+        "loadFailedTitle": "No pudimos cargar las metas",
+        "loadFailedDetailTitle": "No pudimos cargar la meta",
+        "loadFailed": "Probá de nuevo en unos segundos.",
+        "retry": "Reintentar",
+        "notFoundTitle": "No encontramos esta meta",
+        "notFoundDescription": "Puede que la hayan borrado o que sea de otro curso.",
+        "tabs": {
+          "inProgress": "Abiertas",
+          "finished": "Terminadas"
+        },
+        "empty": {
+          "inProgressTitle": "No hay metas abiertas",
+          "inProgressDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá.",
+          "finishedTitle": "Todavía no hay metas terminadas",
+          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas."
+        },
+        "status": {
+          "OPEN": "Abierta",
+          "SETTLING": "Confirmando cobro",
+          "FORFEITING": "Cerrando",
+          "FUNDED": "Cumplida",
+          "FAILED": "No alcanzada",
+          "CANCELLED": "Cancelada",
+          "DRAFT": "Borrador"
+        },
+        "benefitType": {
+          "ITEM": "Ítem para quienes aportan",
+          "EXTERNAL": "Beneficio para el curso"
+        },
+        "mode": {
+          "FREE": "Monto libre",
+          "FIXED": "Cuota fija"
+        },
+        "progress": "{{ confirmed }} de {{ target }} monedas",
+        "progressValue": "{{ confirmed }} de {{ target }} monedas ({{ percent }}%)",
+        "progressLabel": "Progreso de la meta",
+        "contributors": "{{ count }} aportantes",
+        "closesAt": "Cierra el {{ date }}",
+        "closedAt": "Cerró el {{ date }}",
+        "remaining": {
+          "days": "quedan {{ count }} días",
+          "oneDay": "queda 1 día",
+          "hours": "quedan {{ count }} h",
+          "lessThanHour": "queda menos de 1 h"
+        },
+        "table": {
+          "title": "Meta",
+          "status": "Estado",
+          "progress": "Progreso",
+          "contributors": "Aportantes",
+          "closesAt": "Cierre",
+          "actions": "Acciones"
+        },
+        "card": {
+          "myContribution": "Tu aporte: {{ amount }} monedas",
+          "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
+          "viewDetail": "Ver meta",
+          "viewDetailFor": "Ver la meta {{ title }}"
+        },
+        "detail": {
+          "benefitTitle": "Beneficio",
+          "benefitItemNote": "Si se cumple la meta, cada alumno que aportó recibe una unidad de este ítem.",
+          "benefitExternalNote": "Si se cumple la meta, el profesor entrega este beneficio por su cuenta.",
+          "progressTitle": "Progreso",
+          "rulesTitle": "Reglas de aporte",
+          "rules": {
+            "modeFree": "Monto libre: aportás lo que quieras y podés sumar más después.",
+            "modeFixed": "Cuota fija: cada alumno aporta {{ amount }} monedas, una sola vez.",
+            "minContribution": "Tu primer aporte tiene que ser de al menos {{ amount }} monedas.",
+            "maxPerStudent": "Podés aportar hasta {{ amount }} monedas en total.",
+            "lastPaysRemainder": "Si falta menos que tu aporte, pagás solo lo que falta para completar la meta.",
+            "noWithdraw": "Los aportes no se pueden retirar.",
+            "onFailureRefund": "Si la meta no se completa antes del {{ date }}, te devolvemos las monedas.",
+            "onFailureForfeit": "Si la meta no se completa antes del {{ date }}, perdés las monedas que aportaste."
+          },
+          "mineTitle": "Tu aporte",
+          "mine": {
+            "confirmed": "Confirmado",
+            "pending": "En proceso",
+            "allowance": "Podés aportar hasta",
+            "coins": "{{ amount }} monedas",
+            "allowanceFixedPaid": "Ya pagaste tu cuota.",
+            "allowanceMaxReached": "Llegaste al tope de aporte por alumno.",
+            "allowanceGoalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+          },
+          "terminal": {
+            "settlingTitle": "La meta llegó al monto",
+            "settlingDescription": "Estamos confirmando el cobro de los aportes. En unos minutos se actualiza.",
+            "forfeitingTitle": "La meta no llegó al monto",
+            "forfeitingDescription": "Estamos cerrando la meta. Según sus reglas, las monedas aportadas se pierden.",
+            "fundedTitle": "¡Meta cumplida!",
+            "fundedItemContributor": "Como aportaste, el ítem se acredita en tu inventario.",
+            "fundedItemNonContributor": "El ítem es solo para quienes aportaron.",
+            "fundedExternal": "El profesor va a coordinar la entrega de «{{ title }}».",
+            "failedTitle": "La meta no llegó al monto",
+            "failedRefundContributor": "Te devolvimos las monedas que aportaste.",
+            "failedForfeitContributor": "Según las reglas de la meta, perdiste las monedas que aportaste.",
+            "failedRefundGeneric": "Las monedas aportadas se devolvieron.",
+            "failedForfeitGeneric": "Según las reglas de la meta, las monedas aportadas se perdieron.",
+            "cancelledTitle": "Meta cancelada",
+            "cancelledContributor": "El profesor canceló la meta y te devolvimos las monedas que aportaste.",
+            "cancelledGeneric": "El profesor canceló la meta. A quienes aportaron se les devolvió todo."
+          }
+        }
       }
     }
   },

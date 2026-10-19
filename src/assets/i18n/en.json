@@ -3916,7 +3916,8 @@
       "auctionDescription": "When this course has an auction, you will find it here.",
       "communityDescription": "Pool coins with your course to unlock items that help everyone.",
       "chestsDescription": "Open chests with your coins and find out which items you get.",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "viewGoals": "View goals"
     },
     "orders": {
       "statusLabel": "Status",
@@ -4242,6 +4243,118 @@
         "cannotAddMaxPerStudent": "Cannot add a maximum cap when the goal already has contributions.",
         "maxPerStudentOnlyUpward": "Maximum cap per student can only be increased when the goal has contributions.",
         "rewardCustomDescriptionRequired": "The template item description is missing."
+      },
+      "student": {
+        "title": "Course goals",
+        "subtitle": "Pool coins with your course to unlock a benefit. Each student decides whether and how much to contribute.",
+        "backToHub": "Back to the course market",
+        "backToGoals": "Back to goals",
+        "loading": "Loading goals...",
+        "loadingDetail": "Loading the goal...",
+        "loadFailedTitle": "We could not load the goals",
+        "loadFailedDetailTitle": "We could not load the goal",
+        "loadFailed": "Try again in a few seconds.",
+        "retry": "Retry",
+        "notFoundTitle": "We could not find this goal",
+        "notFoundDescription": "It may have been deleted or belong to another course.",
+        "tabs": {
+          "inProgress": "Open",
+          "finished": "Finished"
+        },
+        "empty": {
+          "inProgressTitle": "No open goals",
+          "inProgressDescription": "When your professor publishes a goal, you will be able to contribute from here.",
+          "finishedTitle": "No finished goals yet",
+          "finishedDescription": "Funded goals, goals that did not reach the amount and cancelled goals show up here."
+        },
+        "status": {
+          "OPEN": "Open",
+          "SETTLING": "Confirming charge",
+          "FORFEITING": "Closing",
+          "FUNDED": "Funded",
+          "FAILED": "Not reached",
+          "CANCELLED": "Cancelled",
+          "DRAFT": "Draft"
+        },
+        "benefitType": {
+          "ITEM": "Item for contributors",
+          "EXTERNAL": "Benefit for the course"
+        },
+        "mode": {
+          "FREE": "Free amount",
+          "FIXED": "Fixed quota"
+        },
+        "progress": "{{ confirmed }} of {{ target }} coins",
+        "progressValue": "{{ confirmed }} of {{ target }} coins ({{ percent }}%)",
+        "progressLabel": "Goal progress",
+        "contributors": "{{ count }} contributors",
+        "closesAt": "Closes on {{ date }}",
+        "closedAt": "Closed on {{ date }}",
+        "remaining": {
+          "days": "{{ count }} days left",
+          "oneDay": "1 day left",
+          "hours": "{{ count }} h left",
+          "lessThanHour": "less than 1 h left"
+        },
+        "table": {
+          "title": "Goal",
+          "status": "Status",
+          "progress": "Progress",
+          "contributors": "Contributors",
+          "closesAt": "Closes",
+          "actions": "Actions"
+        },
+        "card": {
+          "myContribution": "Your contribution: {{ amount }} coins",
+          "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
+          "viewDetail": "View goal",
+          "viewDetailFor": "View the goal {{ title }}"
+        },
+        "detail": {
+          "benefitTitle": "Benefit",
+          "benefitItemNote": "If the goal is funded, each student who contributed gets one unit of this item.",
+          "benefitExternalNote": "If the goal is funded, the professor hands out this benefit on their own.",
+          "progressTitle": "Progress",
+          "rulesTitle": "Contribution rules",
+          "rules": {
+            "modeFree": "Free amount: contribute what you want and add more later.",
+            "modeFixed": "Fixed quota: each student contributes {{ amount }} coins, only once.",
+            "minContribution": "Your first contribution must be at least {{ amount }} coins.",
+            "maxPerStudent": "You can contribute up to {{ amount }} coins in total.",
+            "lastPaysRemainder": "If less than your contribution is missing, you only pay what completes the goal.",
+            "noWithdraw": "Contributions cannot be withdrawn.",
+            "onFailureRefund": "If the goal is not completed before {{ date }}, your coins are returned.",
+            "onFailureForfeit": "If the goal is not completed before {{ date }}, you lose the coins you contributed."
+          },
+          "mineTitle": "Your contribution",
+          "mine": {
+            "confirmed": "Confirmed",
+            "pending": "In progress",
+            "allowance": "You can contribute up to",
+            "coins": "{{ amount }} coins",
+            "allowanceFixedPaid": "You already paid your quota.",
+            "allowanceMaxReached": "You reached the per-student contribution cap.",
+            "allowanceGoalCommitted": "Contributions in progress already cover the goal amount."
+          },
+          "terminal": {
+            "settlingTitle": "The goal reached its amount",
+            "settlingDescription": "We are confirming the charge of the contributions. It updates in a few minutes.",
+            "forfeitingTitle": "The goal did not reach its amount",
+            "forfeitingDescription": "We are closing the goal. Under its rules, the contributed coins are lost.",
+            "fundedTitle": "Goal funded!",
+            "fundedItemContributor": "Since you contributed, the item is credited to your inventory.",
+            "fundedItemNonContributor": "The item is only for those who contributed.",
+            "fundedExternal": "The professor will arrange the delivery of “{{ title }}”.",
+            "failedTitle": "The goal did not reach its amount",
+            "failedRefundContributor": "We returned the coins you contributed.",
+            "failedForfeitContributor": "Under the goal rules, you lost the coins you contributed.",
+            "failedRefundGeneric": "The contributed coins were returned.",
+            "failedForfeitGeneric": "Under the goal rules, the contributed coins were lost.",
+            "cancelledTitle": "Goal cancelled",
+            "cancelledContributor": "The professor cancelled the goal and we returned the coins you contributed.",
+            "cancelledGeneric": "The professor cancelled the goal. Everyone who contributed got everything back."
+          }
+        }
       }
     }
   },
