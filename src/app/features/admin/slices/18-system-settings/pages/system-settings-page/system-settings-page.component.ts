@@ -166,9 +166,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** Set by a save attempt: from then on every limit shows its problem. */
   private readonly showAllLimitErrors = signal(false);
 
-  /** Domain touched and error display states. */
-  private readonly touchedDomain = signal(false);
-  private readonly showDomainError = signal(false);
+  /** Set on blur and on a save attempt, so the domain error shows from then on. */
+  private readonly domainTouched = signal(false);
 
   protected readonly saving = signal(false);
 
@@ -208,10 +207,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       }
     }
     const domainError = this.domainError();
-    if (
-      domainError &&
-      (this.showAllLimitErrors() || this.showDomainError() || this.touchedDomain())
-    ) {
+    if (domainError && this.domainTouched()) {
       shown.institutionalDomain = domainError;
     }
     return shown;
@@ -368,7 +364,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** The institutional domain field lost focus: its validation error shows from now on. */
   protected onDomainBlur(): void {
-    this.touchedDomain.set(true);
+    this.domainTouched.set(true);
   }
 
   protected discard(): void {
@@ -385,7 +381,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         this.showAllLimitErrors.set(true);
       }
       if (domainError) {
-        this.showDomainError.set(true);
+        this.domainTouched.set(true);
       }
       this.form()?.focusFirstInvalid();
       return;
@@ -487,8 +483,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (failed.length === 0) {
       this.touchedLimits.set(new Set());
       this.showAllLimitErrors.set(false);
-      this.touchedDomain.set(false);
-      this.showDomainError.set(false);
+      this.domainTouched.set(false);
       this.lastSavedAt.set(new Date());
       this.toast.success(
         this.i18n.t('admin.settings.messages.saved'),
@@ -517,8 +512,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.saveErrors.set({});
     this.touchedLimits.set(new Set());
     this.showAllLimitErrors.set(false);
-    this.touchedDomain.set(false);
-    this.showDomainError.set(false);
+    this.domainTouched.set(false);
   }
 
   private clearSaveError(field: keyof SystemSettingsDraft): void {

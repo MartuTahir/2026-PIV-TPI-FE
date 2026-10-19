@@ -150,11 +150,15 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
   );
 };
 
+/**
+ * Domain pattern (SYS-06, e.g. institucion.edu): labels of letters, digits and inner hyphens,
+ * separated by dots, with at least one dot. RFC 1123 / ICANN: the TLD must start with a letter.
+ */
+export const INSTITUTIONAL_DOMAIN_PATTERN =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
 const isInstitutionalDomain = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(
-    value.trim(),
-  );
+  typeof value === 'string' && INSTITUTIONAL_DOMAIN_PATTERN.test(value.trim());
 
 /**
  * Types the list the backend returns. Each key falls back to its default on its own,

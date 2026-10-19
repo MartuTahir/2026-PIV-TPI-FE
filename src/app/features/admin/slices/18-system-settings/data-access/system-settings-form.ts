@@ -1,6 +1,7 @@
 import { formatDate } from '@angular/common';
 
 import {
+  INSTITUTIONAL_DOMAIN_PATTERN,
   ReportLimits,
   SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
@@ -209,11 +210,10 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
 }
 
 /**
- * Institutional domain pattern: lowercase labels of letters, digits and inner hyphens,
- * separated by dots, with at least one dot (SYS-06, e.g. institucion.edu).
+ * Institutional domain pattern (SYS-06, e.g. institucion.edu): letters, digits and inner hyphens,
+ * separated by dots, with at least one dot. Re-exported from core/config/system-settings.
  */
-export const DOMAIN_PATTERN =
-  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+export const DOMAIN_PATTERN = INSTITUTIONAL_DOMAIN_PATTERN;
 
 /**
  * Checks the institutional domain: mandatory, valid domain name with at least one dot.

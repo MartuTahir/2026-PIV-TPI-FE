@@ -5,9 +5,13 @@ import type { SYSTEM_SETTINGS_HELP_TOPICS } from './help-topics';
 const CATALOG =
   'tpi-backoffice@5484a130:src/main/resources/db/migration/V36__system_parameters_catalog.sql';
 
-/** Rules the backend applies to SYS-05 (min ≤ default ≤ max, each from 1 to 366 days). */
+/** Rules the backend applies to SYS-05 (min ≤ default ≤ max) and SYS-06 (domain format). */
 const RULES =
-  'tpi-backoffice@5484a130:src/main/java/ar/edu/utn/frc/tup/p4/administration/services/impl/SystemSettingRules.java';
+  'tpi-backoffice#218:src/main/java/ar/edu/utn/frc/tup/p4/administration/services/impl/SystemSettingRules.java';
+
+/** Migration of SYS-06 (institutional domain setting, tpi-backoffice PR #218). */
+const SYS06_MIGRATION =
+  'tpi-backoffice#218:src/main/resources/db/migration/V41__add_institutional_domain_system_setting.sql';
 
 /** Endpoint of the settings: anyone signed in reads them, only an ADMIN changes them. */
 const CONTROLLER =
@@ -33,7 +37,7 @@ export const SYSTEM_SETTINGS_HELP_SOURCES: Readonly<
   Record<keyof typeof SYSTEM_SETTINGS_HELP_TOPICS, HelpSources>
 > = {
   overview: [`${CATALOG} (L2-4)`, `${CONTROLLER} (L106-107)`, OWNER],
-  organization: [`${CATALOG} (SYS-06)`, RULES, OWNER],
+  organization: [SYS06_MIGRATION, `${RULES} (L204-206)`, OWNER],
   region: [`${CATALOG} (L33-34)`, `${LANG_PREFERENCE} (L6-18)`, OWNER],
   formats: [`${CATALOG} (L35-36)`, FORMAT_OPTIONS, OWNER],
   reportPeriod: [`${CATALOG} (L37)`, `${RULES} (L164, L186)`, OWNER],
