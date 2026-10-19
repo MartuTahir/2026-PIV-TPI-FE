@@ -248,7 +248,7 @@ export const followedStatusMessage = (
     `
       .generator-page {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .header {

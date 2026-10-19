@@ -757,7 +757,7 @@ const writeEditorHeight = (key: string, height: number): void => {
 
       .content {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .content__back {

@@ -5,7 +5,7 @@
 
 .review {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--page-gap);
   min-width: 0;
   color: var(--tpi-text);
 }

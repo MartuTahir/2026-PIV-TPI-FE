@@ -112,6 +112,8 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         --shell-pad-top: 22px;
         --shell-pad-inline: 32px;
         --shell-pad-bottom: 32px;
+        /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
+        --page-gap: 1.25rem;
         display: block;
         min-height: 100vh;
         background-color: var(--bg-app);

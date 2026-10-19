@@ -244,7 +244,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
 
       .review-page {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .visually-hidden {

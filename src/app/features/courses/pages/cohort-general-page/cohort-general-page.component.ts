@@ -330,7 +330,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     .general-page-container {
       display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: var(--page-gap);
       width: 100%;
     }
     .course-links-card {

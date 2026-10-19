@@ -191,7 +191,7 @@ interface ProgressLine {
     }
     .group-progress {
       display: grid;
-      gap: 1.25rem;
+      gap: var(--page-gap);
     }
     .page-head p {
       margin-top: 0.25rem;

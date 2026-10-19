@@ -139,7 +139,7 @@ const PAGE_SIZE = 20;
       .quizzes-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: 1.25rem;
+        gap: var(--page-gap);
         min-width: 0;
       }
 

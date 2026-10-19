@@ -172,7 +172,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   styles: `
     :host {
       display: grid;
-      gap: 1.25rem;
+      gap: var(--page-gap);
     }
     .lede {
       margin: 0;

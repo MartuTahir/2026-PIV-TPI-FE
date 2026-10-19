@@ -202,7 +202,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
 
       .alerts-page {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .page-header {

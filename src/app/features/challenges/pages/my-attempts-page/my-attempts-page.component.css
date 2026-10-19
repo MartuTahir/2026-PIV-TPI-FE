@@ -5,7 +5,7 @@
 
 .attempts {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--page-gap);
   color: var(--tpi-text);
 }
 

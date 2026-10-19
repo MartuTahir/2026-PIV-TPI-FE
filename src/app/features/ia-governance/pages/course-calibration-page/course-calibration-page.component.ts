@@ -187,7 +187,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
 
       .calibration-page {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .page-header {

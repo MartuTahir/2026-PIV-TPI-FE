@@ -151,7 +151,7 @@ function readFine(resource: {
       .ingestion-monitor-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .view-head {

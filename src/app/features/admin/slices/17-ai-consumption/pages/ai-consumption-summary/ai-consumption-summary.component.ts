@@ -105,7 +105,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
       gap: 1.5rem;
     }
     .summary {
-      gap: 1.25rem;
+      gap: var(--page-gap);
     }
     header {
       display: flex;

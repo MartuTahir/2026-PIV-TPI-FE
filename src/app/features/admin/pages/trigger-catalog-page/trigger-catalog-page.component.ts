@@ -224,7 +224,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 
       .catalog-page {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .page-header {
