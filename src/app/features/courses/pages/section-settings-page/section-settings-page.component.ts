@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -110,6 +111,18 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           </generic-button>
         </div>
       </header>
+
+      @if (nodeReturnUrl()) {
+        <!-- The teacher came to upload the resource of a new reading: the way back to it. -->
+        <generic-callout tone="info" [title]="'courses.sectionSettings.nodeDraftTitle' | t">
+          <p>{{ 'courses.sectionSettings.nodeDraftBody' | t }}</p>
+          <div class="callout-actions">
+            <generic-button variant="primary" size="sm" (click)="backToNode()">
+              {{ 'courses.sectionSettings.nodeDraftBack' | t }}
+            </generic-button>
+          </div>
+        </generic-callout>
+      }
 
       @if (successMessage()) {
         <generic-callout tone="green" [title]="'courses.sectionSettings.savedTitle' | t">
@@ -312,6 +325,10 @@ export class SectionSettingsPageComponent {
 
   readonly sectionId = input<string>();
   readonly tab = input<string>();
+  /** Where the node dialog waits, when the teacher came from it to upload a resource. */
+  readonly returnUrl = input<string>();
+  /** The way back to the new reading, only for a local path. */
+  readonly nodeReturnUrl = computed(() => safeReturnUrl(this.returnUrl() ?? null));
   readonly initialTab = computed<'settings' | 'resources'>(() =>
     this.tab() === 'resources' ? 'resources' : 'settings',
   );
@@ -571,7 +588,18 @@ export class SectionSettingsPageComponent {
       });
   }
 
+  /** Back to the new reading the teacher left to upload its resource; it opens again there. */
+  backToNode(): void {
+    const url = this.nodeReturnUrl();
+    if (url) void this.router.navigateByUrl(url);
+    else this.goBack();
+  }
+
   goBack(): void {
+    if (this.nodeReturnUrl()) {
+      this.backToNode();
+      return;
+    }
     const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
     void this.router.navigate(cohortId ? ['/courses', cohortId, 'general'] : ['/courses']);
   }

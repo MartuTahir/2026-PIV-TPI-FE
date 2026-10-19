@@ -134,6 +134,56 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.editing()).toBeNull();
   });
 
+  it('shows «Obligatorio» / «Opcional» for challenge and exam nodes as well', () => {
+    const { fixture } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+
+    const mandatoryChallenge: Activity = {
+      id: 'ch-1',
+      name: 'Desafío teórico',
+      type: 'theoretical-challenge',
+      isMandatory: true,
+      allowedRetries: 1,
+      positionX: 0,
+      positionY: 0,
+    };
+    const optionalChallenge: Activity = {
+      id: 'ch-2',
+      name: 'Desafío práctico',
+      type: 'practical-challenge',
+      isMandatory: false,
+      allowedRetries: 1,
+      positionX: 0,
+      positionY: 0,
+    };
+    const examNode: Activity = {
+      id: 'ex-1',
+      name: 'Examen final',
+      type: 'boss',
+      isMandatory: true,
+      allowedRetries: 1,
+      positionX: 0,
+      positionY: 0,
+    };
+    const milestoneNode: Activity = {
+      id: 'm-1',
+      name: 'Hito',
+      type: 'milestone',
+      isMandatory: true,
+      allowedRetries: 0,
+      positionX: 0,
+      positionY: 0,
+    };
+
+    expect(component.detailsOf({ kind: 'node', node: mandatoryChallenge })).toContain(
+      'Obligatorio',
+    );
+    expect(component.detailsOf({ kind: 'node', node: optionalChallenge })).toContain('Opcional');
+    expect(component.detailsOf({ kind: 'node', node: examNode })).toContain('Obligatorio');
+    expect(component.detailsOf({ kind: 'node', node: milestoneNode })).not.toContain('Obligatorio');
+    expect(component.detailsOf({ kind: 'node', node: milestoneNode })).not.toContain('Opcional');
+  });
+
   it('opens the full node dialog for a new challenge of the unit («Añadir contenido → Desafío»)', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;

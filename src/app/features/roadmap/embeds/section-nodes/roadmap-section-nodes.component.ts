@@ -33,6 +33,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { Challenge } from '../../../challenges/types/challenge-response';
 import {
@@ -49,6 +50,7 @@ import {
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
+import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import type {
   Activity,
   Difficulty,
@@ -76,6 +78,7 @@ import {
 import {
   EntityEditorDialogComponent,
   type EditorResult,
+  type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -109,6 +112,8 @@ interface Editing {
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  /** Coming back from creating the challenge or resource: the dialog links it once listed. */
+  pendingLink?: PendingLink;
 }
 
 /**
@@ -131,6 +136,14 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
   boss: 'survey',
   milestone: 'star',
 };
+
+/**
+ * Types whose mandatory/optional status can be configured or applies to the student:
+ * readings, challenges and exams.
+ */
+function canBeMandatory(type: NodeType): boolean {
+  return type !== 'milestone';
+}
 
 /**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
@@ -165,6 +178,18 @@ export class RoadmapSectionNodesComponent {
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
+  private readonly drafts = inject(NodeDraftStorage);
+  private readonly toast = inject(ToastService);
+
+  /**
+   * Whether the page can take the teacher to upload the resource of a new reading and bring them
+   * back: only then does the dialog offer it.
+   */
+  readonly canLeaveToCreate = input(false);
+  /** Courses section these nodes belong to, so the page reopens it on the way back. */
+  readonly courseSectionId = input('');
+  /** The teacher leaves to upload the resource of a new reading; the draft waits for them. */
+  readonly addResource = output<void>();
   /** The teacher's own published challenges, listed by the node dialog. */
   readonly ownChallenges = signal<ChallengePoolCatalog>(emptyChallengePoolCatalog());
 
@@ -282,6 +307,13 @@ export class RoadmapSectionNodesComponent {
       }
     });
     inject(DestroyRef).onDestroy(() => this.dialogOutlet?.dispose());
+    // Back from uploading the resource of a new reading of this unit: the
+    // dialog opens again with what was typed. Taking the draft forgets it, so it opens only once.
+    effect(() => {
+      const unit = this.unit();
+      if (!unit || !this.canLeaveToCreate()) return;
+      untracked(() => this.resumeDraft(unit.id));
+    });
   }
 
   /**
@@ -451,13 +483,13 @@ export class RoadmapSectionNodesComponent {
     }
     const node = row.node;
     if (!row.resource) parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
-    if (node.type === 'theory') {
+    if (canBeMandatory(node.type)) {
       parts.push(
         this.i18n.t(node.isMandatory ? 'courseBuilder.mandatory' : 'courseBuilder.optional'),
       );
-      if (node.contentId && !row.resource) {
-        parts.push(this.i18n.t('courseBuilder.material', { label: this.materialLabel(node) }));
-      }
+    }
+    if (node.type === 'theory' && node.contentId && !row.resource) {
+      parts.push(this.i18n.t('courseBuilder.material', { label: this.materialLabel(node) }));
     }
     if (node.difficulty) {
       parts.push(
@@ -618,6 +650,69 @@ export class RoadmapSectionNodesComponent {
   addChallenge(): void {
     const unit = this.unit();
     if (unit) this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
+  }
+
+  /**
+   * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
+   * the unit. False until the section is a unit of the roadmap, so the page can do what it did
+   * before (its resources page).
+   */
+  addContent(): boolean {
+    const unit = this.unit();
+    if (!unit) return false;
+    this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+    return true;
+  }
+
+  /**
+   * The dialog sends the teacher to upload the resource of a new reading: keep what was typed,
+   * with the files listed now so the uploaded one can be told apart, and let the page go.
+   */
+  leaveToAddResource(r: EditorResult): void {
+    const e = this.editing();
+    if (!e?.isNew) return;
+    this.drafts.save({
+      unitId: e.sectionId,
+      courseSectionId: this.courseSectionId(),
+      knownIds: this.store.materialChoicesOf(e.sectionId).materials.map(m => m.contentId),
+      savedAt: Date.now(),
+      form: {
+        title: r.title,
+        description: r.description,
+        url: r.url ?? '',
+        isMandatory: r.isMandatory ?? true,
+      },
+    });
+    this.cancelEditing();
+    this.addResource.emit();
+  }
+
+  /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
+  confirmMaterialLinked(): void {
+    this.toast.show('success', this.i18n.t('entityEditor.linkedResourceToast'), undefined, 3000);
+  }
+
+  /**
+   * Opens the dialog again on the reading waiting for this unit, if any, and reads the unit's files
+   * again so the resource uploaded meanwhile shows up and gets linked.
+   */
+  private resumeDraft(unitId: string): void {
+    const draft: NodeDraft | null = this.drafts.take(unitId);
+    if (!draft) return;
+    this.store.loadMaterials();
+    this.retriesFromMotor.set(null);
+    this.editing.set({
+      isNew: true,
+      sectionId: unitId,
+      heading: 'roadmapNodes.newContentHeading',
+      title: draft.form.title,
+      description: draft.form.description,
+      biome: 'meadow',
+      nodeType: 'theory',
+      url: draft.form.url,
+      isMandatory: draft.form.isMandatory,
+      pendingLink: { knownIds: draft.knownIds },
+    });
   }
 
   newNode(

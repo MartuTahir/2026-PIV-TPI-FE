@@ -2252,8 +2252,6 @@
     "loading": "Cargando tu perfil…",
     "googleAccount": {
       "title": "Entrar con Google",
-      "emptyTitle": "Sin cuenta de Google vinculada",
-      "emptyDescription": "Vinculá tu cuenta de Google para entrar sin contraseña.",
       "link": "Vincular Google",
       "linked": "Vinculada",
       "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
@@ -2290,8 +2288,6 @@
       "resend": "Reenviar verificación",
       "pending": "Pendiente",
       "verified": "Verificado",
-      "emptyTitle": "Sin correo secundario",
-      "emptyDescription": "Agregá un correo personal de respaldo.",
       "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
       "modalTitle": "Correo secundario",
       "emailLabel": "Correo personal",
@@ -2440,7 +2436,6 @@
       "theme": "Tema visual",
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
-      "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
       "dyslexia": "Modo dislexia",
       "dyslexiaHint": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.",
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
@@ -2457,12 +2452,11 @@
       "eyedropper": "Selector de color del sistema",
       "reset": "Restablecer",
       "save": "Guardar",
-      "saved": "Color guardado: {{ hex }}",
+      "saved": "Color guardado",
       "resetDone": "Color restablecido al del tema"
     },
     "security": {
       "title": "Seguridad de la cuenta",
-      "lead": "Gestioná la contraseña de tu cuenta institucional.",
       "password": "Contraseña",
       "changePassword": "Cambiar contraseña",
       "sessionsTitle": "Sesiones activas",
@@ -2604,7 +2598,8 @@
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
-      }
+      },
+      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre."
     },
     "photo": {
       "change": "Cambiar foto",
@@ -2620,7 +2615,8 @@
         "failed": "No pudimos subir la foto. Probá de nuevo.",
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
       },
-      "add": "Agregar foto"
+      "add": "Agregar foto",
+      "hint": "JPG, PNG o WebP · hasta 5 MB"
     },
     "bio": {
       "label": "Tu descripción",
@@ -2720,12 +2716,11 @@
       }
     },
     "totp": {
-      "title": "Aplicación de autenticación",
+      "title": "Authenticator",
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
       "onHint": "Al iniciar sesión te pedimos el código de 6 dígitos de tu app, en lugar de enviarlo por correo.",
-      "offHint": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
       "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
       "lowTitle": "Te quedan pocos códigos de recuperación",
       "lowText": "Generá códigos nuevos antes de quedarte sin ninguno.",
@@ -2776,6 +2771,53 @@
         "setupRequired": "Primero tenés que iniciar la activación.",
         "setupConflict": "Hubo un cambio al mismo tiempo. Probá de nuevo.",
         "unknown": "No pudimos completar la acción. Probá de nuevo."
+      }
+    },
+    "help": {
+      "password": {
+        "title": "Contraseña",
+        "step1": "Gestioná la contraseña de tu cuenta institucional.",
+        "step2": "Es la clave con la que entrás a la plataforma con tu mail institucional.",
+        "step3": "Cambiala si sospechás que alguien más la conoce."
+      },
+      "google": {
+        "title": "Cuenta de Google",
+        "step1": "Vinculá tu cuenta de Google para entrar sin contraseña.",
+        "step2": "Para vincularla confirmás un código que enviamos a tu mail institucional."
+      },
+      "secondaryEmail": {
+        "title": "Email secundario",
+        "step1": "Agregá un correo personal de respaldo.",
+        "step2": "Es un mail alternativo donde también podés recibir avisos de la plataforma.",
+        "step3": "Tenés que verificarlo con un código antes de que cuente."
+      },
+      "totp": {
+        "title": "Verificación en dos pasos",
+        "step1": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
+        "step2": "Pide un código de tu app de autenticación además de la contraseña al iniciar sesión.",
+        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app."
+      },
+      "sessions": {
+        "title": "Sesiones activas",
+        "step1": "Son los dispositivos donde tu cuenta tiene la sesión abierta ahora.",
+        "step2": "Cerrá los que no reconozcas."
+      },
+      "colorblind": {
+        "title": "Modo daltonismo",
+        "step1": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo."
+      },
+      "dyslexia": {
+        "title": "Modo dislexia",
+        "step1": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás."
+      },
+      "notifications": {
+        "title": "Notificaciones de solicitudes de acceso",
+        "step1": "Elegí qué avisos de solicitudes querés recibir."
+      },
+      "signOut": {
+        "title": "Cerrar sesión",
+        "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
+        "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta."
       }
     }
   },
@@ -8453,6 +8495,9 @@
     },
     "sectionSettings": {
       "title": "Configuración de la sección",
+      "nodeDraftTitle": "Estás creando un contenido nuevo",
+      "nodeDraftBody": "Subí el recurso acá. Al volver, el contenido se abre de nuevo con lo que cargaste y el recurso nuevo ya elegido.",
+      "nodeDraftBack": "Volver al nuevo contenido",
       "back": "← Volver a General",
       "savedTitle": "Configuración guardada",
       "loading": "Cargando configuración de la sección...",
@@ -11720,107 +11765,107 @@
         "Rogue_Hooded": "Encapuchado"
       },
       "HAIR_OPTIONS": {
-        "default": "👤 Original / Por Defecto",
-        "mage": "🧙 Mago (Largo)",
-        "ranger": "🏹 Arquero (Ondulado)",
-        "knight": "🛡️ Caballero (Corto)",
-        "rogue": "🗡️ Pícaro (Despeinado)",
-        "none": "🚫 Ninguno (Rapado)"
+        "default": "Original / Por Defecto",
+        "mage": "Mago (Largo)",
+        "ranger": "Arquero (Ondulado)",
+        "knight": "Caballero (Corto)",
+        "rogue": "Pícaro (Despeinado)",
+        "none": "Ninguno (Rapado)"
       },
       "BEARD_OPTIONS": {
-        "none": "🚫 Ninguno",
-        "long": "🧔 Barba larga",
-        "short": "🧔 Barba corta",
-        "mask": "🥷 Tapaboca"
+        "none": "Ninguno",
+        "long": "Barba larga",
+        "short": "Barba corta",
+        "mask": "Tapaboca"
       },
       "SHOES_OPTIONS": {
         "sneakers": "Zapatillas Urbanas"
       },
       "BACK_OPTIONS": {
-        "none": "🚫 Ninguno",
-        "cape": "🧣 Capa",
-        "backpack": "🎒 Mochila",
-        "keyboard_back": "⌨️ Teclado Gamer",
-        "giant_usb": "💾 USB Gigante",
-        "guitar": "🎸 Guitarra",
-        "shield_badge_gltf": "🛡️ Escudo Emblema",
-        "shield_badge_color_gltf": "🛡️ Escudo Emblema Color",
-        "shield_round_gltf": "🛡️ Escudo Redondo",
-        "shield_round_barbarian_gltf": "🛡️ Escudo Bárbaro",
-        "shield_round_color_gltf": "🛡️ Escudo Redondo Color",
-        "shield_spikes_gltf": "🛡️ Escudo con Púas",
-        "shield_spikes_color_gltf": "🛡️ Escudo Púas Color",
-        "shield_square_gltf": "🛡️ Escudo Cuadrado",
-        "shield_square_color_gltf": "🛡️ Escudo Cuadrado Color",
-        "Skeleton_Shield_Large_A_gltf": "🛡️ Escudo Grande A",
-        "Skeleton_Shield_Large_B_gltf": "🛡️ Escudo Grande B",
-        "Skeleton_Shield_Small_A_gltf": "🛡️ Escudo Pequeño A",
-        "Skeleton_Shield_Small_B_gltf": "🛡️ Escudo Pequeño B"
+        "none": "Ninguno",
+        "cape": "Capa",
+        "backpack": "Mochila",
+        "keyboard_back": "Teclado Gamer",
+        "giant_usb": "USB Gigante",
+        "guitar": "Guitarra",
+        "shield_badge_gltf": "Escudo Emblema",
+        "shield_badge_color_gltf": "Escudo Emblema Color",
+        "shield_round_gltf": "Escudo Redondo",
+        "shield_round_barbarian_gltf": "Escudo Bárbaro",
+        "shield_round_color_gltf": "Escudo Redondo Color",
+        "shield_spikes_gltf": "Escudo con Púas",
+        "shield_spikes_color_gltf": "Escudo Púas Color",
+        "shield_square_gltf": "Escudo Cuadrado",
+        "shield_square_color_gltf": "Escudo Cuadrado Color",
+        "Skeleton_Shield_Large_A_gltf": "Escudo Grande A",
+        "Skeleton_Shield_Large_B_gltf": "Escudo Grande B",
+        "Skeleton_Shield_Small_A_gltf": "Escudo Pequeño A",
+        "Skeleton_Shield_Small_B_gltf": "Escudo Pequeño B"
       },
       "HEAD_ITEM_OPTIONS": {
-        "none": "🚫 Ninguno",
-        "headphones": "🎧 Auriculares Gamer",
-        "propeller_hat": "🚁 Gorro Cóptero",
-        "saiyan_scouter": "👁️ Visor Saiyajin",
-        "gamer_glasses": "👓 Anteojos Gamer",
-        "bear_hat": "🐻 Gorro de Oso",
-        "helmet": "🪖 Casco",
-        "skel_helmet": "🪖 Casco Esqueleto",
-        "skel_mage_hat": "🧙 Sombrero Esqueleto",
-        "skel_hood": "🥷 Capucha Esqueleto",
-        "star_orbit": "⭐ Estrellitas",
-        "flower_antennae": "🌸 Flores Antena"
+        "none": "Ninguno",
+        "headphones": "Auriculares Gamer",
+        "propeller_hat": "Gorro Cóptero",
+        "saiyan_scouter": "Visor Saiyajin",
+        "gamer_glasses": "Anteojos Gamer",
+        "bear_hat": "Gorro de Oso",
+        "helmet": "Casco",
+        "skel_helmet": "Casco Esqueleto",
+        "skel_mage_hat": "Sombrero Esqueleto",
+        "skel_hood": "Capucha Esqueleto",
+        "star_orbit": "Estrellitas",
+        "flower_antennae": "Flores Antena"
       },
       "PET_OPTIONS": {
-        "none": "🚫 Ninguna",
-        "ovni": "🛸 Ovni",
-        "drone": "🤖 Dron",
-        "owl": "🦉 Búho",
-        "bat": "🦇 Murciélago",
-        "ghost": "👻 Fantasma",
-        "demon": "😈 Diablillo",
-        "alpaking": "🦙 Alien volador",
-        "dragon": "🐉 Dragón",
-        "chicken": "🐔 Gallina",
-        "fox": "🦊 Zorro",
-        "robot": "🤖 Robot",
-        "alien": "👽 Alien",
-        "cactoro": "🌵 Cactoro",
-        "demon_walk": "👹 Demonio caminante",
-        "ninja": "🥷 Ninja",
-        "penguin": "🐧 Pingüino",
-        "robot_v2": "🦾 Robot V2",
-        "snowman": "⛄ Muñeco de nieve",
-        "yeti": "❄️ Yeti",
-        "zombie": "🧟 Zombi"
+        "none": "Ninguna",
+        "ovni": "Ovni",
+        "drone": "Dron",
+        "owl": "Búho",
+        "bat": "Murciélago",
+        "ghost": "Fantasma",
+        "demon": "Diablillo",
+        "alpaking": "Alien volador",
+        "dragon": "Dragón",
+        "chicken": "Gallina",
+        "fox": "Zorro",
+        "robot": "Robot",
+        "alien": "Alien",
+        "cactoro": "Cactoro",
+        "demon_walk": "Demonio caminante",
+        "ninja": "Ninja",
+        "penguin": "Pingüino",
+        "robot_v2": "Robot V2",
+        "snowman": "Muñeco de nieve",
+        "yeti": "Yeti",
+        "zombie": "Zombi"
       },
       "HAND_BASE": {
-        "none": "🚫 Ninguna",
-        "mouse_gamer": "🖱️ Mouse Gamer",
-        "rubber_duck": "🦆 Patito de Hule",
-        "mate_argentino": "🧉 Mate",
-        "energy_can": "⚡ Red Bull",
-        "pokeball": "🔴 Pokéball",
-        "keyboard_gamer": "⌨️ Teclado Gamer"
+        "none": "Ninguna",
+        "mouse_gamer": "Mouse Gamer",
+        "rubber_duck": "Patito de Hule",
+        "mate_argentino": "Mate",
+        "energy_can": "Red Bull",
+        "pokeball": "Pokéball",
+        "keyboard_gamer": "Teclado Gamer"
       },
       "HAND_WEAPONS": {
-        "sword_1handed_gltf": "🗡️ Espada 1M",
-        "sword_2handed_gltf": "⚔️ Espada 2M",
-        "axe_1handed_gltf": "🪓 Hacha 1M",
-        "axe_2handed_gltf": "🪓 Hacha 2M",
-        "dagger_gltf": "🗡️ Daga",
-        "staff_gltf": "🪄 Báculo",
-        "wand_gltf": "✨ Varita",
-        "bow_withString_gltf": "🏹 Arco",
-        "crossbow_1handed_gltf": "🎯 Ballesta",
-        "Skeleton_Blade_gltf": "🗡️ Espada Esquelética",
-        "Skeleton_Axe_gltf": "🪓 Hacha Esquelética",
-        "Skeleton_Staff_gltf": "🪄 Báculo Esquelético",
-        "Skeleton_Crossbow_gltf": "🎯 Ballesta Esquelética",
-        "mug_full_gltf": "🍺 Jarra Llena",
-        "mug_empty_gltf": "🍺 Jarra Vacía",
-        "smokebomb_gltf": "💨 Bomba Humo",
-        "puzzlecube_complete_gltf": "🧩 Cubo Rubik"
+        "sword_1handed_gltf": "Espada 1M",
+        "sword_2handed_gltf": "Espada 2M",
+        "axe_1handed_gltf": "Hacha 1M",
+        "axe_2handed_gltf": "Hacha 2M",
+        "dagger_gltf": "Daga",
+        "staff_gltf": "Báculo",
+        "wand_gltf": "Varita",
+        "bow_withString_gltf": "Arco",
+        "crossbow_1handed_gltf": "Ballesta",
+        "Skeleton_Blade_gltf": "Espada Esquelética",
+        "Skeleton_Axe_gltf": "Hacha Esquelética",
+        "Skeleton_Staff_gltf": "Báculo Esquelético",
+        "Skeleton_Crossbow_gltf": "Ballesta Esquelética",
+        "mug_full_gltf": "Jarra Llena",
+        "mug_empty_gltf": "Jarra Vacía",
+        "smokebomb_gltf": "Bomba Humo",
+        "puzzlecube_complete_gltf": "Cubo Rubik"
       },
       "WITH_HOOD": {
         "Rogue_Hooded": "Encapuchado"
@@ -11973,7 +12018,7 @@
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",
-    "settingsAvatar": "🧍 Personaje: {{ name }}",
+    "settingsAvatar": "Personaje: {{ name }}",
     "controlsHelp": "Controles del mundo",
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
@@ -12129,7 +12174,9 @@
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
-      "challenge_unavailable": "El desafío de este nodo ya no está disponible"
+      "challenge_unavailable": "El desafío de este nodo ya no está disponible",
+      "date_restricted": "Se habilita el {{ date }}",
+      "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}"
     },
     "material": {
       "FILE": "Archivo",
@@ -12329,7 +12376,30 @@
     "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
     "legendUnits": "Unidad → nodo (contención)",
     "legendPrereq": "Prerequisito entre nodos",
-    "legendNode": "Nodo"
+    "legendNode": "Nodo",
+    "edgeTypes": {
+      "REQUIRES": "Requiere",
+      "RECOMMENDS": "Recomienda",
+      "BELONGS_TO": "Pertenece a",
+      "PART_OF": "Parte de",
+      "RELATED_TO": "Relacionado con"
+    },
+    "hiddenEdge": "(oculta)",
+    "minimap": "Minimapa",
+    "fit": "Encuadrar",
+    "connect": "Unir",
+    "connecting": "Modo Unir: seleccioná el nodo destino (Enter para confirmar, Esc para cancelar)",
+    "connected": "Relación creada con éxito",
+    "cannotConnect": "No se pueden conectar estos nodos",
+    "cycleError": "No se puede crear la relación: formaría un ciclo",
+    "deleteEdge": "Eliminar relación",
+    "edgeDetails": "Detalle de la relación",
+    "edgeSource": "Origen",
+    "edgeTarget": "Destino",
+    "edgeType": "Tipo de relación",
+    "edgeLabel": "Etiqueta",
+    "shortcuts": "Atajos de teclado",
+    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom"
   },
   "entityEditor": {
     "challengeList": {
@@ -12402,6 +12472,16 @@
     "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
     "materialPlaceholder": "Elegí el material…",
     "materialRequired": "Elegí el material: una lectura no puede quedar sin contenido.",
+    "materialSourceLabel": "¿De dónde sale el contenido?",
+    "materialSourceUnit": "Elegir un material de la unidad",
+    "materialSourceUnitHint": "Un archivo que ya está en la sección.",
+    "materialSourceNew": "Subir un recurso nuevo",
+    "materialSourceNewHint": "Lo subís ahora y, al volver, queda enlazado al nodo.",
+    "linkedResourceMark": "Recurso enlazado",
+    "linkedResourceToast": "Recurso enlazado con éxito",
+    "missingResourceTitle": "No encontramos el recurso nuevo",
+    "missingResourceBody": "Si todavía se está procesando, esperá un momento y tocá «Actualizar lista»; también podés elegir otro material de la unidad.",
+    "refreshList": "Actualizar lista",
     "challengeMandatory": "Desafío obligatorio",
     "challengeMandatoryHint": "Cuenta para completar la unidad y para promocionar en el ranking.",
     "sections": {
@@ -12478,6 +12558,7 @@
     "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
+    "newContentHeading": "Nuevo contenido",
     "biome": "Bioma de la unidad",
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad.",
     "removeConfirmTitle": "¿Eliminar este nodo?",

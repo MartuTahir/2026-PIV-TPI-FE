@@ -184,7 +184,12 @@ export class UnitNodeListComponent {
             position,
           }),
           meta: '',
-          reason: this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']),
+          reason:
+            (node.blockReason === 'date_restricted' ||
+              node.blockReason === 'exam_date_restricted') &&
+            node.availableAt
+              ? this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date: node.availableAt })
+              : this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']),
           statusLabel: this.i18n.t('unitNodeList.locked'),
           statusTone: 'gold',
           selected: false,

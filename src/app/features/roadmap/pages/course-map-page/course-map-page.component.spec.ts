@@ -372,4 +372,37 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(headings.length).toBeGreaterThan(0);
     expect(headings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
   });
+
+  it('toggles the minimap visibility', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    expect(component.showMinimap()).toBe(true);
+    component.toggleMinimap();
+    expect(component.showMinimap()).toBe(false);
+  });
+
+  it('computes group bounds and catalog edge types', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const groups = component.groupBounds();
+    expect(groups.length).toBe(component.sections().length);
+    const prereqEdges = component.edges().filter(e => e.kind === 'prereq');
+    expect(prereqEdges.every(e => e.relationType === 'REQUIRES')).toBe(true);
+  });
+
+  it('handles connect mode and validates connections with canConnect', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
+    const [src, dst] = ids.slice(0, 2);
+
+    expect(component.canConnect(src, src)).toBe(false);
+    expect(component.canConnect(src, dst)).toBe(true);
+    component.select(src);
+    component.startConnectMode();
+    expect(component.connectSourceId()).toBe(src);
+
+    component.cancelConnectMode();
+    expect(component.connectSourceId()).toBeNull();
+  });
 });

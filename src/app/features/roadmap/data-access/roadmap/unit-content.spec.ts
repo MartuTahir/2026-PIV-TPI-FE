@@ -248,4 +248,35 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     expect(entries[0]).toMatchObject({ status: 'locked' });
     expect(entries[0].title).toBeUndefined();
   });
+
+  it('filters out nodes marked as hidden by Courses restrictions (T-49.10)', () => {
+    const entries = unitNodeEntriesOf(
+      section,
+      progress([{ nodeId: 'c-1', status: 'locked', hidden: true }]),
+      [],
+    );
+
+    expect(entries.map(e => e.id)).toEqual(['q-1', 'p-1']);
+  });
+
+  it('carries availableAt when a node is locked with date_restricted (T-49.12)', () => {
+    const entries = unitNodeEntriesOf(
+      section,
+      progress([
+        {
+          nodeId: 'p-1',
+          status: 'locked',
+          blockReason: 'date_restricted',
+          availableAt: '2026-11-01',
+        },
+      ]),
+      [],
+    );
+
+    expect(entries.find(e => e.id === 'p-1')).toMatchObject({
+      status: 'locked',
+      blockReason: 'date_restricted',
+      availableAt: '2026-11-01',
+    });
+  });
 });
