@@ -2483,8 +2483,8 @@ describe('PlayComponent', () => {
       const fixture = await openAtMarket(new SpyInventoryPort());
       const dock = html(fixture).querySelector('.camera-dock');
       expect(dock).toBeTruthy();
-      const buttons = dock?.querySelectorAll('.camera-dock-buttons generic-button') ?? [];
-      expect(buttons.length).toBe(3);
+      const label = dock?.querySelector('.camera-dock-label');
+      expect(label?.textContent).toContain('Cámara');
     });
 
     it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {
