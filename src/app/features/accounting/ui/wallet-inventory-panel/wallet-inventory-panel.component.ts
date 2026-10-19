@@ -1,31 +1,32 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+
 import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  linkedSignal,
-  output,
-} from '@angular/core';
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericIcon,
+  GenericItemSlot,
+} from '@2026-p4-fe/ui';
 
-import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
-
-import { countUnits, groupByScope } from '../../data-access/accounting-stock';
+import { loadRowPreferences } from '../../data-access/bag-row-preferences';
+import { countUnits } from '../../data-access/accounting-stock';
+import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
   CourseAccounting,
   ItemScopeSection,
 } from '../../data-access/accounting.models';
-import { tileScope } from '../../data-access/item-art';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
- * Compact inventory of one course for the wallet view: the equipped items by scope, how
- * many a challenge in progress reserved, the available items, a legend of the scope markers
- * and a detail line for the item the student picked.
+ * Glance at what the student has equipped in one course, for the wallet view: the backpack
+ * with its practical, theoretical and accessory rows (free slots included, as the inventory
+ * draws them) and how many a challenge in progress reserved. The available items and the detail
+ * of each one live in the inventory tab.
  */
 @Component({
   selector: 'app-wallet-inventory-panel',
@@ -33,118 +34,85 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
     TPipe,
     GenericBadge,
     GenericButton,
+    GenericCard,
     GenericIcon,
+    GenericItemSlot,
     AccountingItemSlotComponent,
     HelpHintComponent,
   ],
   template: `
-    <section class="panel" aria-labelledby="wallet-inventory-title">
-      <header class="head">
-        <div class="title-row">
-          <h2 id="wallet-inventory-title" class="title">
-            <generic-icon name="bag" [size]="18" />
-            {{ 'accounting.panel.title' | t }}
-          </h2>
-          <app-help-hint [topic]="help.items" />
-        </div>
-        <generic-badge class="count" tone="neutral" appearance="outline" size="sm">
-          {{ 'accounting.panel.items' | t: { count: totalItems() } }}
-        </generic-badge>
-      </header>
-
-      <div class="block">
-        <p class="subhead">
-          <span>{{ 'accounting.panel.equipped' | t }}</span>
-          <span class="muted">{{ 'accounting.panel.items' | t: { count: equippedCount() } }}</span>
-        </p>
-        @for (group of equippedByScope(); track group.section.scope) {
-          <div class="equipped">
-            <generic-badge
-              [tone]="group.section.tone"
-              [appearance]="group.section.appearance"
-              size="sm"
-            >
-              {{ group.section.labelKey | t }}
-            </generic-badge>
-            <div class="slots">
-              @for (item of group.items; track item.id) {
-                <app-accounting-item-slot
-                  [item]="item"
-                  [quantity]="item.quantity"
-                  [selected]="pickedId() === item.id"
-                  (picked)="pickedId.set(item.id)"
-                />
-              }
-            </div>
+    <!-- The kit card, so the panel has the same frame as the cards beside it in every appearance. -->
+    <generic-card>
+      <section class="panel" aria-labelledby="wallet-inventory-title">
+        <header class="head">
+          <div class="title-row">
+            <h2 id="wallet-inventory-title" class="title">
+              <generic-icon name="bag" [size]="18" />
+              {{ 'accounting.panel.title' | t }}
+            </h2>
+            <app-help-hint [topic]="help.items" />
           </div>
-        } @empty {
-          <p class="muted">{{ 'accounting.panel.nothingEquipped' | t }}</p>
-        }
-        @if (reservedCount() > 0) {
-          <p class="muted reserved">
-            {{ 'accounting.panel.reserved' | t: { count: reservedCount() } }}
+          <generic-badge class="count" tone="neutral" appearance="outline" size="sm">
+            {{ 'accounting.panel.items' | t: { count: totalItems() } }}
+          </generic-badge>
+        </header>
+
+        <div class="block">
+          <p class="subhead">
+            <span>{{ 'accounting.panel.equipped' | t }}</span>
+            <span class="muted">
+              {{ 'accounting.panel.items' | t: { count: equippedCount() } }}
+            </span>
           </p>
-        }
-      </div>
-
-      <div class="block">
-        <p class="subhead">
-          <span>{{ 'accounting.panel.available' | t }}</span>
-          <span class="muted">
-            {{ 'accounting.panel.availableKinds' | t: { count: available().length } }}
-          </span>
-        </p>
-        @if (available().length > 0) {
-          <ul class="items">
-            @for (item of available(); track item.id) {
-              <li>
-                <app-accounting-item-slot
-                  [item]="item"
-                  [quantity]="item.quantity"
-                  [selected]="pickedId() === item.id"
-                  (picked)="pickedId.set(item.id)"
-                />
-              </li>
+          <div class="compartments">
+            @for (row of bagRows(); track row.row) {
+              <div class="compartment">
+                <div class="comp-label">
+                  <generic-badge
+                    [tone]="row.section.tone"
+                    [appearance]="row.section.appearance"
+                    size="sm"
+                  >
+                    {{ row.section.labelKey | t }}
+                  </generic-badge>
+                  <small>
+                    {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
+                  </small>
+                </div>
+                <div class="bag-slots">
+                  @for (cell of row.cells; track $index) {
+                    @if (cell.item; as item) {
+                      <!-- ui-kit: generic-item-slot "filled" always draws a remove button;
+                         this slot uses its kit classes without it, as the inventory does. -->
+                      <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="item.name">
+                        <app-accounting-item-slot [item]="item" />
+                      </div>
+                    } @else {
+                      <generic-item-slot state="empty" [label]="row.freeLabel" />
+                    }
+                  }
+                </div>
+              </div>
             }
-          </ul>
-          <ul class="tpi-scope-legend legend" [attr.aria-label]="'accounting.panel.legend' | t">
-            @for (section of sections; track section.scope) {
-              <li [class]="'scope-' + scopeOf(section)">
-                <span class="tpi-scope-dot" aria-hidden="true"></span>
-                {{ section.labelKey | t }}
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="muted">{{ 'accounting.panel.noAvailable' | t }}</p>
-        }
-      </div>
-
-      <div class="detail" aria-live="polite">
-        @if (selected(); as item) {
-          <b>{{ item.name }}</b>
-          <span class="muted">
-            {{ scopeSection(item).labelKey | t }} · {{ scopeSection(item).descriptionKey | t }} ·
-            {{ 'accounting.panel.owned' | t: { count: item.quantity } }}
-          </span>
-          @if (item.description) {
-            <span>{{ item.description }}</span>
+          </div>
+          @if (reservedCount() > 0) {
+            <p class="muted reserved">
+              {{ 'accounting.panel.reserved' | t: { count: reservedCount() } }}
+            </p>
           }
-        } @else {
-          <span class="muted">{{ 'accounting.panel.detailHint' | t }}</span>
-        }
-      </div>
+        </div>
 
-      <footer class="actions">
-        <generic-button variant="ghost" size="sm" (click)="market.emit()">
-          <generic-icon name="bag" [size]="14" />
-          {{ 'accounting.panel.market' | t }}
-        </generic-button>
-        <generic-button variant="primary" size="sm" (click)="manage.emit()">
-          {{ 'accounting.panel.viewInventory' | t }}
-        </generic-button>
-      </footer>
-    </section>
+        <footer class="actions">
+          <generic-button variant="ghost" size="sm" (click)="market.emit()">
+            <generic-icon name="bag" [size]="14" />
+            {{ 'accounting.panel.market' | t }}
+          </generic-button>
+          <generic-button variant="primary" size="sm" (click)="manage.emit()">
+            {{ 'accounting.panel.viewInventory' | t }}
+          </generic-button>
+        </footer>
+      </section>
+    </generic-card>
   `,
   styleUrl: './wallet-inventory-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -152,32 +120,17 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 export class WalletInventoryPanelComponent {
   readonly course = input.required<CourseAccounting>();
 
+  private readonly i18n = inject(I18nPort);
+
   /** Emitted by "Ver inventario": the page opens the full inventory tab. */
   readonly manage = output<void>();
   /** Emitted by "Mercado": the page opens the market of this course. */
   readonly market = output<void>();
 
-  /** Legend of the scopes; the unknown one is never offered as a reference. */
-  protected readonly sections = ITEM_SCOPE_SECTIONS.filter(s => s.scope !== 'OTHER');
   /** Definition of the item statuses, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
-  /** A computed so the reset below only follows the id, not every refresh of the course object. */
+  /** A computed so the row preferences are only read again when the course changes. */
   private readonly courseId = computed(() => this.course().courseId);
-
-  /** The picked item id; it resets when the student moves to another course, not when it refreshes. */
-  protected readonly pickedId = linkedSignal<string, string | null>({
-    source: this.courseId,
-    computation: () => null,
-  });
-
-  protected readonly available = computed(() => this.course().unlockedItems);
-
-  /** The picked item while the course still has it, equipped or available. */
-  protected readonly selected = computed<AccountingItem | null>(() => {
-    const id = this.pickedId();
-    const { unlockedItems, equippedItems } = this.course();
-    return [...unlockedItems, ...equippedItems].find(item => item.id === id) ?? null;
-  });
 
   /** Every unit the student owns in the course, in any state but consumed. */
   protected readonly totalItems = computed(() => {
@@ -185,18 +138,37 @@ export class WalletInventoryPanelComponent {
     return countUnits(unlockedItems) + countUnits(equippedItems) + countUnits(reservedItems);
   });
 
-  protected readonly equippedByScope = computed(() => groupByScope(this.course().equippedItems));
+  /**
+   * Rows of the backpack with their slots, laid out like the inventory does (same row
+   * preferences), so a free slot shows as free and every equipped unit as its item.
+   */
+  protected readonly bagRows = computed(() => {
+    const { equippedItems } = this.course();
+    const layout = buildLayout(equippedItems, loadRowPreferences(this.courseId()));
+    const byUnit = new Map<string, AccountingItem>();
+    for (const item of equippedItems) {
+      for (const id of unitIds(item)) byUnit.set(id, item);
+    }
+    this.i18n.lang();
+    return BAG_ROWS.map(row => {
+      const section = this.sectionOfScope(row);
+      return {
+        row,
+        section,
+        freeLabel: this.i18n.t('accounting.inventory.emptySlot', {
+          scope: this.i18n.t(section.labelKey),
+        }),
+        cells: layout[row].map(id => ({ item: id === null ? null : (byUnit.get(id) ?? null) })),
+      };
+    });
+  });
   protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
   protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
 
-  protected scopeOf(section: ItemScopeSection): string {
-    return tileScope(section.scope);
-  }
-
-  /** How the scope of an item is named; an unknown scope reads as the last, "other" one. */
-  protected scopeSection(item: AccountingItem): ItemScopeSection {
+  /** How a scope is named; an unknown scope reads as the last, "other" one. */
+  private sectionOfScope(scope: string): ItemScopeSection {
     return (
-      ITEM_SCOPE_SECTIONS.find(section => section.scope === item.scope) ??
+      ITEM_SCOPE_SECTIONS.find(section => section.scope === scope) ??
       ITEM_SCOPE_SECTIONS[ITEM_SCOPE_SECTIONS.length - 1]
     );
   }
