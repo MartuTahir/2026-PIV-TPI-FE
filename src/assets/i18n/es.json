@@ -5517,7 +5517,8 @@
       "title": "Backoffice",
       "nav": {
         "home": "Resumen",
-        "location": "Ubicación en el Backoffice"
+        "location": "Ubicación en el Backoffice",
+        "sections": "Secciones del grupo"
       },
       "groups": {
         "accounts": "Cuentas",
