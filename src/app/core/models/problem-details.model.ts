@@ -47,6 +47,7 @@ export type ErrorTypeSlug =
   | 'service-unavailable'
   | 'validation-failed'
   | 'edit-conflict'
+  | 'conflict'
   | 'invalid-state-transition'
   | 'incomplete-challenge'
   | 'challenge-not-found'
@@ -145,6 +146,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'course-unavailable':
     'El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.',
   'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
+  conflict: 'Otra persona cambió esto al mismo tiempo. Recargá y volvé a intentar.',
   'validation-failed': 'Revisá los datos ingresados.',
   'invalid-state-transition': 'Ese cambio de estado no está permitido.',
   'incomplete-challenge': 'El desafío todavía no tiene el contenido confirmado.',

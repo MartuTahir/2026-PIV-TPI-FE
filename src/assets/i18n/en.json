@@ -62,6 +62,7 @@
       "invitation-locked": "You ran out of attempts. Request a new invitation to try again.",
       "course-unavailable": "The courses service is not available. Wait a moment and try again: no attempt is consumed.",
       "edit-conflict": "Another change modified the challenge. Reload the page and try again.",
+      "conflict": "Someone else changed this at the same time. Reload and try again.",
       "validation-failed": "Check the data you entered.",
       "invalid-state-transition": "That state change is not allowed.",
       "incomplete-challenge": "The challenge does not have its content confirmed yet.",
@@ -5015,6 +5016,19 @@
       "noneHint": "There are no courses to pick yet.",
       "required": "required"
     },
+    "gitLinkSettings": {
+      "title": "Repository linking",
+      "lead": "Choose whether students must link a repository provider to finish onboarding.",
+      "loading": "Loading settings…",
+      "loadError": "We could not load the settings. Try again in a few seconds.",
+      "switchLabel": "Require linking a repository provider",
+      "switchHint": "When off, onboarding ends with the tour and each student can link their account later from the profile.",
+      "lastChange": "Last change: {{ by }}, {{ date }}.",
+      "unknownAuthor": "an administrator",
+      "saved": "Settings saved.",
+      "saveError": "We could not save the change. Try again.",
+      "conflict": "Someone else changed this setting at the same time. Showing the current value."
+    },
     "legalTerms": {
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
@@ -5530,6 +5544,7 @@
         "users": "Users",
         "whitelist": "Access requests",
         "parameters": "Parameters",
+        "gitLink": "Repository linking",
         "legalTerms": "Terms and Conditions",
         "providers": "LLM providers",
         "models": "LLM models",

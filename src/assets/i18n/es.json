@@ -62,6 +62,7 @@
       "invitation-locked": "Se agotaron los intentos. Pedí una invitación nueva para volver a intentar.",
       "course-unavailable": "El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.",
       "edit-conflict": "Otro cambio modificó el desafío. Recargá la página y volvé a intentar.",
+      "conflict": "Otra persona cambió esto al mismo tiempo. Recargá y volvé a intentar.",
       "validation-failed": "Revisá los datos ingresados.",
       "invalid-state-transition": "Ese cambio de estado no está permitido.",
       "incomplete-challenge": "El desafío todavía no tiene el contenido confirmado.",
@@ -5016,6 +5017,19 @@
       "noneHint": "Todavía no hay cursos para elegir.",
       "required": "obligatorio"
     },
+    "gitLinkSettings": {
+      "title": "Vinculación de repositorios",
+      "lead": "Definí si el estudiantado debe vincular un proveedor de repositorios para terminar el onboarding.",
+      "loading": "Cargando configuración…",
+      "loadError": "No pudimos cargar la configuración. Probá de nuevo en unos segundos.",
+      "switchLabel": "Exigir vincular un proveedor de repositorios",
+      "switchHint": "Si está apagado, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
+      "lastChange": "Último cambio: {{ by }}, {{ date }}.",
+      "unknownAuthor": "un administrador",
+      "saved": "Configuración guardada.",
+      "saveError": "No pudimos guardar el cambio. Probá de nuevo.",
+      "conflict": "Otra persona cambió esta configuración al mismo tiempo. Mostramos el valor actual."
+    },
     "legalTerms": {
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",
@@ -5531,6 +5545,7 @@
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros",
+        "gitLink": "Vinculación de repositorios",
         "legalTerms": "Términos y Condiciones",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",

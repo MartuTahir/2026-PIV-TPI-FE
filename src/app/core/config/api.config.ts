@@ -70,6 +70,7 @@ export const API = {
   adminTermsVersionCancel: (id: string) =>
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
+  adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,

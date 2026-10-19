@@ -1,0 +1,39 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { GitLinkSettingsService } from './git-link-settings.service';
+
+describe('GitLinkSettingsService', () => {
+  let service: GitLinkSettingsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(GitLinkSettingsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends git_link_required with PUT and reads the camelCased answer', () => {
+    let result: unknown;
+    service.update(false).subscribe(value => (result = value));
+    const req = http.expectOne('/api/users/admin/settings/git-link');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ git_link_required: false });
+    req.flush({ git_link_required: false, updated_at: '2026-10-19T10:00:00Z', updated_by: 'Ada' });
+    expect(result).toEqual({
+      gitLinkRequired: false,
+      updatedAt: '2026-10-19T10:00:00Z',
+      updatedBy: 'Ada',
+    });
+  });
+});
