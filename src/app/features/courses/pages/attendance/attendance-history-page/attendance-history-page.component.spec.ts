@@ -119,6 +119,10 @@ describe('AttendanceHistoryPageComponent', () => {
   }
 
   beforeEach(async () => {
+    // The page opens on "this week" and the fixture classes are from the week of 12 October 2026:
+    // without a fixed day this suite only passes during that week.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 12));
     saveRecords.mockReset();
     saveStudentObservation.mockReset();
     await TestBed.configureTestingModule({
@@ -158,6 +162,10 @@ describe('AttendanceHistoryPageComponent', () => {
     fixture = TestBed.createComponent(AttendanceHistoryPageComponent);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('shows the totals of the cohort', () => {
