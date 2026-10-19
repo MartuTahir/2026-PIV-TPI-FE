@@ -12392,10 +12392,10 @@
     "newTab": "in a new tab",
     "editAria": "Edit the node {{ name }}",
     "rulesAria": "Rules of the node {{ name }}",
-    "removeAria": "Remove the node {{ name }}",
+    "removeAria": "Delete the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "removeResourceAria": "Remove the material {{ name }}",
+    "removeResourceAria": "Delete the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
@@ -13399,6 +13399,19 @@
     }
   },
   "common": {
+    "actions": {
+      "delete": "Delete",
+      "cancel": "Cancel",
+      "close": "Close",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "resetZoom": "Reset",
+      "previous": "Previous",
+      "next": "Next"
+    },
     "pagination": {
       "showing": "Showing",
       "of": "of",

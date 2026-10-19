@@ -95,7 +95,8 @@
               [ariaLabel]="'courseBuilder.moveUp' | t"
               (click)="node && un && moveNode(un.id, node.id, 'up')"
             >
-              ↑
+              <generic-icon name="arrow-up" [size]="14" />
+              {{ 'common.actions.moveUp' | t }}
             </generic-button>
             <generic-button
               variant="ghost"
@@ -104,7 +105,8 @@
               [ariaLabel]="'courseBuilder.moveDown' | t"
               (click)="node && un && moveNode(un.id, node.id, 'down')"
             >
-              ↓
+              <generic-icon name="arrow-down" [size]="14" />
+              {{ 'common.actions.moveDown' | t }}
             </generic-button>
             <generic-button
               variant="ghost"
@@ -125,7 +127,7 @@
               "
               (click)="removeRow(row)"
             >
-              ✕
+              {{ 'common.actions.delete' | t }}
             </generic-button>
           </span>
         }

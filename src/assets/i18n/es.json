@@ -12411,10 +12411,10 @@
     "newTab": "en una pestaña nueva",
     "editAria": "Editar el nodo {{ name }}",
     "rulesAria": "Reglas del nodo {{ name }}",
-    "removeAria": "Quitar el nodo {{ name }}",
+    "removeAria": "Eliminar el nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
-    "removeResourceAria": "Quitar el material {{ name }}",
+    "removeResourceAria": "Eliminar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
@@ -13418,6 +13418,19 @@
     }
   },
   "common": {
+    "actions": {
+      "delete": "Eliminar",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "edit": "Editar",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "resetZoom": "Restablecer",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
     "pagination": {
       "showing": "Mostrando",
       "of": "de",
