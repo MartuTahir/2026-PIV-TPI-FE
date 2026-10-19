@@ -23,9 +23,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  gap: var(--space-1);
+  white-space: nowrap;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;

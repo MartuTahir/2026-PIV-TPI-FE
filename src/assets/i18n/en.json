@@ -7485,6 +7485,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Course status: {{ status }}",
       "subject": "Subject: {{ name }}",
       "teachingTeam": "Teaching team",
@@ -7699,7 +7700,7 @@
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
       "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors below).",
-      "removeProfessor": "Remove professor",
+      "removeProfessor": "Delete the professor {{ name }}",
       "profPlaceholder": "Search and add professors by name or email...",
       "profToggle": "Show professor options",
       "profEmpty": "No available professors found.",

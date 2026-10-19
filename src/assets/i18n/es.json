@@ -7504,6 +7504,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Estado del curso: {{ status }}",
       "subject": "Materia: {{ name }}",
       "teachingTeam": "Equipo docente",
@@ -7718,7 +7719,7 @@
       "addSelf": "+ Añadirme como docente",
       "assignedAria": "Docentes asignados",
       "autoAssignHint": "Asignación automática al docente logueado (o seleccioná docentes abajo).",
-      "removeProfessor": "Quitar profesor",
+      "removeProfessor": "Eliminar al profesor {{ name }}",
       "profPlaceholder": "Buscar y añadir profesores por nombre o email...",
       "profToggle": "Desplegar opciones de profesores",
       "profEmpty": "No se encontraron profesores disponibles.",
