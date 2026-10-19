@@ -36,8 +36,13 @@ describe('newNodeFromEditor', () => {
     expect(dto.isMandatory).toBe(true);
   });
 
-  it('ignores the dialog value for non-content nodes: always mandatory (HU-11 does not apply)', () => {
+  it('reads mandatory from the dialog for a challenge node too', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'practical-challenge', isMandatory: false }));
+    expect(dto.isMandatory).toBe(false);
+  });
+
+  it('keeps a boss mandatory whatever the dialog says (the dialog does not offer it)', () => {
+    const dto = newNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }));
     expect(dto.isMandatory).toBe(true);
   });
 
