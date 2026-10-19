@@ -55,6 +55,8 @@ export class CohortGradesCardsComponent {
   readonly selectedStudentId = input<string | null>(null);
   readonly breakdownState = input<BreakdownLoadState>('loading');
   readonly breakdown = input<CourseGradeBreakdown | null>(null);
+  readonly cohortId = input<string>();
+  readonly expandedChallengeId = input<string | null>(null);
 
   /** The open breakdown changed: a student id, or null when it was closed. */
   readonly selectionChange = output<string | null>();

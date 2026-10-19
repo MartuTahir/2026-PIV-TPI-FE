@@ -2,8 +2,9 @@
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
-    "viewFull": "View full terms",
-    "viewFullWithVersion": "View full terms (version {{ version }})",
+    "viewFull": "View current terms",
+    "viewFullWithVersion": "View current terms ({{ version }})",
+    "viewFullSummary": "Full text of the Terms and Conditions in force on the platform today.",
     "acceptLabel": "I accept the Terms and Conditions"
   },
   "termsHistory": {
@@ -15,15 +16,9 @@
     "entryTitle": "Version {{ version }}",
     "noun": "versions"
   },
-  "termsNotice": {
-    "title": "There's a new version of the Terms and Conditions",
-    "simple": "We published a new version. Accepting it isn't mandatory yet.",
-    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
-    "acceptNow": "Accept now",
-    "dismiss": "Got it",
-    "actionFailed": "We couldn't process that action. Please try again."
-  },
   "myTermsHistory": {
+    "title": "Acceptance history",
+    "summary": "A log of when you accepted or revoked each version.",
     "loading": "Loading your history…",
     "loadError": "We couldn't load your history. Try again in a few seconds.",
     "empty": "You haven't accepted or revoked any terms yet.",
@@ -175,10 +170,29 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "How to interpret your grade",
+        "step1": "The attempt grade shows the result after the retry penalty when available; if only the original grade is known, it is labeled accordingly.",
+        "step2": "The grade that counts toward the challenge appears under “More details” and may differ from the selected attempt’s grade.",
+        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution."
+      },
+      "review": {
+        "title": "What this review shows",
+        "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
+        "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
+        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade."
+      }
+    },
     "title": "Attempt review",
     "fallbackTitle": "Practical challenge",
     "back": "Back to my attempts",
     "retry": "Try again",
+    "refresh": "Refresh result",
+    "details": {
+      "title": "More details",
+      "summary": "Technical quality, timing and grading"
+    },
     "header": {
       "attemptOf": "Attempt {{ number }} of {{ total }}",
       "attempt": "Attempt {{ number }}",
@@ -190,7 +204,10 @@
       "unnumbered": "Attempt",
       "score": "Score",
       "noScore": "No score",
-      "current": "You are viewing this attempt"
+      "current": "You are viewing this attempt",
+      "previous": "Previous attempt",
+      "next": "Next attempt",
+      "all": "View all attempts"
     },
     "states": {
       "loading": "Loading the attempt review",
@@ -357,6 +374,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Practical challenge settings",
+      "preparing": "Preparing content…",
+      "retry": "Continue to content",
+      "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
+      "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
+      "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
+    },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
     "editTitle": "Challenge editing",
@@ -506,6 +532,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "What evidence records",
+        "step1": "Evidence brings together the available activity records for this attempt.",
+        "step2": "Depending on the source, it may include file changes, editor and terminal activity, runs, submissions and tutor interactions reported by the agent, editor and platform services.",
+        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct."
+      }
+    },
     "telemetry": {
       "statesTitle": "Projected session states",
       "statesHelp": "These intervals come from the server projection. An offline or unknown interval is not proof of inactivity or misconduct. Capture states remain client reports.",
@@ -2050,6 +2084,7 @@
     "skipToContent": "Skip to content",
     "account": {
       "open": "Account menu for {{ name }}",
+      "termsPending": "There is news in the Terms and Conditions",
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",
@@ -2524,7 +2559,6 @@
     "terms": {
       "title": "Terms and conditions",
       "lead": "Academic code of conduct and use of the virtual campus.",
-      "accepted": "Accepted (version {{ version }})",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
       "close": "Close terms",
@@ -2535,13 +2569,18 @@
       "graceBody": "From {{ date }} on, you'll need to accept the new terms to keep using the platform: {{ summary }}",
       "graceAccept": "Accept now",
       "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
+      "currentNoticeTitle": "New version in force ({{ version }})",
+      "currentNoticeBody": "This version is already in force and does not block your use. You can read it below, accept it or mark it as seen.",
+      "currentNoticeDismiss": "Got it",
+      "currentNoticeAccept": "Accept now",
+      "currentNoticeFailed": "We couldn't process that action. Try again in a few seconds.",
       "cancelledNoticeTitle": "Launch cancelled",
       "cancelledNoticeBody": "The launch of version {{ cancelled }} was cancelled. You're staying on the current version ({{ continuing }}).",
       "cancelledNoticeBodyNoContinuing": "The launch of version {{ cancelled }} was cancelled. Nothing changes in your terms.",
       "cancelledNoticeDismiss": "Got it",
       "cancelledNoticeDismissFailed": "We couldn't record that you saw it. Try again in a few seconds.",
-      "upcomingTitle": "Next version",
-      "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
+      "upcomingTitle": "Next version ({{ version }}): takes effect on {{ date }}",
+      "upcomingTitleDeadline": "Next version ({{ version }}): effective {{ date }} · accept it before {{ deadline }}",
       "upcomingRead": "Read",
       "upcomingHide": "Hide",
       "upcomingAccept": "Accept now",
@@ -2835,7 +2874,6 @@
       "scaleOption": "0 to {{ scale }}",
       "scoreLabel": "Score assigned out of {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Drag to reorder. Scores split themselves; type one and it stays fixed.",
       "splitEvenly": "Split evenly",
       "newQuestion": "New question",
       "moveQuestion": "Move question {{ position }}",
@@ -2867,7 +2905,6 @@
         "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
         "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
       },
-      "typeSoon": "Coming soon",
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
       "addToQuiz": "Add to quiz",
@@ -2921,17 +2958,8 @@
       "shuffle": "Shuffle questions",
       "shuffleTitle": "Put the questions in a random order; each keeps its points",
       "gameMode": {
-        "title": "Game mode",
-        "hint": "Choose how this quiz is played. Then you build its questions.",
-        "continue": "Continue",
-        "soon": "Coming soon",
         "STANDARD": {
-          "title": "Classic",
-          "description": "The questions one after another, with their points. The student answers and gets a grade."
-        },
-        "WIZARD": {
-          "title": "Wizard",
-          "description": "A duel against the wizard: every answer is a spell."
+          "title": "Classic"
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
@@ -2940,7 +2968,6 @@
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
         "label": "Steps to create the quiz",
-        "mode": "Game mode",
         "compose": "Questions",
         "review": "Review and save"
       },
@@ -4256,6 +4283,11 @@
       "statusFailed": "Delivery error",
       "actionAppeal": "Request an appeal",
       "actionReport": "Report",
+      "actionReply": "Reply",
+      "actionCopy": "Copy",
+      "menuLabel": "Actions for the message of {{ name }}",
+      "copied": "Message copied",
+      "copyFailed": "The message could not be copied",
       "statusPendingReview": "Under moderation review"
     },
     "appeal": {
@@ -4425,7 +4457,8 @@
       "mutedIndicator": "Muted"
     },
     "mute": {
-      "switchLabel": "Mute chat",
+      "actionMute": "Mute chat",
+      "actionUnmute": "Unmute chat",
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
@@ -5087,6 +5120,7 @@
       "versionCodeHint": "Format X.Y.Z (e.g. 1.2.0). It has to be higher than the current version, and you can't skip a major number (e.g. from v1.x.x to v3.x.x) - but going straight to v2.x.x, or raising minor/patch freely, is fine. Can't be changed after the version is created.",
       "changeSummary": "Change summary",
       "locale": "Language",
+      "readingRegion": "Text of version {{ version }} for {{ role }}",
       "role": "Role",
       "close": "Close",
       "missingLocales": "Missing content in: {{ locales }}. The fallback language will show until you fill it in.",
@@ -5572,7 +5606,7 @@
       "sections": {
         "users": "Users",
         "whitelist": "Access requests",
-        "parameters": "Parameters",
+        "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
         "providers": "LLM providers",
         "models": "LLM models",
@@ -5588,7 +5622,7 @@
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
         "audit": "Audit",
-        "settings": "System"
+        "settings": "System settings"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -6355,11 +6389,16 @@
         "retry": "Try again"
       },
       "groups": {
+        "organization": "Organization",
         "region": "Language and region",
         "formats": "Formats",
         "reports": "Report period"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Institutional domain",
+          "hint": "Institutional email domain of the platform."
+        },
         "language": {
           "label": "Default language",
           "hint": "The one people see when they have not chosen another in their browser."
@@ -6415,6 +6454,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Preview",
+        "institutionalDomain": "Institutional domain",
         "language": "Default language",
         "timeZone": "Official time zone",
         "date": "Date and time",
@@ -6440,6 +6480,8 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "domainRequired": "The institutional domain is required.",
+        "domainInvalid": "Enter a valid domain name (for example, institucion.edu).",
         "days": "Enter a whole number of days between 1 and {{ max }}.",
         "minAboveDefault": "The minimum cannot be longer than the default period.",
         "defaultBelowMin": "The default period cannot be shorter than the minimum.",
@@ -6471,6 +6513,11 @@
           "title": "System settings",
           "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
           "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
+        },
+        "organization": {
+          "title": "Organization",
+          "step1": "Sets the default institutional email domain for the platform.",
+          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
         },
         "region": {
           "title": "Language and region",
@@ -6733,6 +6780,7 @@
       "level": "Current level",
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
+      "levelXp": "Level {{ level }} · XP",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -6757,12 +6805,13 @@
       },
       "checklist": {
         "title": "Promotion conditions",
-        "zone": "Be in the promotion zone (P90)",
+        "zone": "Be in the top 10 % of the course (P90)",
         "zoneOff": "The zones turn on with 10 or more enrolled",
         "lostLives": "Lose no lives",
         "lostLivesValue": "{{ n }} lost",
         "mandatory": "Pass every mandatory item",
         "mandatoryValue": "{{ pct }} % passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
@@ -7194,12 +7243,10 @@
       "clearFilters": "Clear filters",
       "more": "More info",
       "detail": {
-        "kind": "Type",
         "date": "Date and time",
-        "amount": "Change",
-        "origin": "Origin",
-        "reversal": "Reverts an earlier movement",
-        "id": "Operation ID"
+        "amount": "Amount",
+        "status": "Status",
+        "reversed": "Reverted"
       },
       "resource": "Resource",
       "resources": {
@@ -7207,8 +7254,8 @@
         "coins": "Coins",
         "lives": "Lives"
       },
-      "searchLabel": "Challenge or class",
-      "searchPlaceholder": "Search by name",
+      "searchLabel": "Movement type",
+      "searchPlaceholder": "Purchase, challenge, life…",
       "period": "Period",
       "periods": {
         "1": "Last month",
@@ -7250,18 +7297,22 @@
         "lifeOther": "lives"
       },
       "kinds": {
+        "otherCoins": "Other coins movement",
+        "otherLives": "Other lives movement",
         "coins": {
-          "CHALLENGE_CREDIT": "Challenge",
-          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
-          "AUCTION_WIN_DEBIT": "Market · Auction",
-          "COINS_REVERSAL": "Reversal"
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
+          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
+          "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
+          "COINS_REVERSAL": "Reversal of a movement"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
-          "CHALLENGE_DEDUCT": "Challenge",
-          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
-          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
-          "LIFE_REVERSAL": "Reversal"
+          "CHALLENGE_DEDUCT": "Life lost in a challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
+          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_REVERSAL": "Reversal of a movement"
         }
       }
     },
@@ -7912,6 +7963,7 @@
     },
     "nav": {
       "aria": "Course navigation",
+      "myAttempts": "My attempts",
       "general": "General",
       "chat": "Chat",
       "participants": "Participants",
@@ -7919,6 +7971,13 @@
       "grades": "Grades",
       "groups": "Groups",
       "settings": "Settings"
+    },
+    "attempts": {
+      "description": "Review your attempts in this course and open the feedback for each graded challenge.",
+      "count": "{{ count }} challenges with attempts",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
     },
     "accessDenied": {
       "title": "Access denied",
@@ -8294,6 +8353,13 @@
       "lockedPrerequisites": "Complete these first: {{ titles }}.",
       "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
+      "activitiesOne": "1 activity",
+      "subsectionsOne": "1 subsection",
+      "subsectionsMany": "{{ count }} subsections",
+      "resourcesOne": "1 resource",
+      "resourcesMany": "{{ count }} resources",
+      "challengesOne": "1 challenge",
+      "challengesMany": "{{ count }} challenges",
       "format": "{{ style }} format",
       "styles": {
         "BANNER": "Banner",
@@ -9854,6 +9920,9 @@
         "optional": "Optional",
         "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "No attempts yet.",
+        "telemetry": "View telemetry",
+        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "backToStudent": "Back to the student's breakdown",
         "empty": "This student has no graded challenges yet.",
         "counted": "Counts toward the grade",
         "attempt": "Attempt {{ number }}",
@@ -9871,6 +9940,7 @@
           "STARTED": "In progress",
           "SUBMITTED": "Submitted",
           "EVALUATING": "Being graded",
+          "PENDING_MANUAL": "Awaiting teacher correction",
           "COMPLETED": "Graded",
           "FAILED": "Closed without a grade"
         },
@@ -11505,7 +11575,7 @@
       "CHICKEN": "Chicken",
       "FOX": "Fox",
       "DEMON": "Flying demon",
-      "FLYING_DEMON": "Flying demon",
+      "OVNI": "UFO",
       "PENGUIN": "Penguin",
       "SNOWMAN": "Snowman",
       "YETI": "Yeti",
@@ -11524,7 +11594,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demon",
-      "UFO": "UFO",
       "ALPAKING": "Flying alien",
       "CACTORO": "Cactus man"
     },
@@ -12100,6 +12169,7 @@
       "node_unavailable": "This node is not available",
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
+      "group_restricted": "This unit is not open for your group",
       "unknown": "Not available for now",
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
@@ -12502,6 +12572,10 @@
     "lockedTitle": "Complete the required units to enter"
   },
   "worldsPage": {
+    "groupLabel": "Group",
+    "groupPlaceholder": "Pick a group",
+    "groupPickTitle": "Pick your group",
+    "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
     "title": "🌍 {{ name }} Archipelago",
@@ -13823,12 +13897,118 @@
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "image": "Base image",
+    "configure": "Configure",
+    "drawerSubtitle": "Choose the execution profile and its limits.",
+    "done": "Done",
+    "notConfigured": "Not configured",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
+    "help": {
+      "profile": {
+        "title": "Execution profile",
+        "step1": "A profile is the environment where your challenge's tests run.",
+        "step2": "It sets the image, the time and memory limits and the test types you can add."
+      },
+      "image": {
+        "title": "Base image",
+        "step1": "It is the image of the environment where the code runs.",
+        "step2": "It is set by the profile you chose, so it cannot be changed here."
+      }
+    },
     "timeout": "Time limit",
     "timeoutUnit": "{{ n }} s",
     "memory": "Memory limit",
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "A profile must be selected"
+    },
+    "totals": {
+      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · Score: {{ p }} of 100 ({{ status }})",
+      "complete": "complete",
+      "missing": "{{ n }} missing",
+      "over": "{{ n }} over",
+      "overlaps": "Overlaps: {{ value }}",
+      "overlapsNotValidated": "not validated",
+      "overlapsNotValidatedTitle": "Overlaps not validated",
+      "overlapsNotValidatedDescription": "It has not been checked yet whether the same test is in more than one card. It is verified when the configuration is validated against the Sandbox.",
+      "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
+      "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
+      "splitEvenly": "Split points evenly",
+      "splitNoCards": "Add at least one test to split the points.",
+      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)"
+    },
+    "testTree": {
+      "classLabel": "Test class",
+      "classPlaceholder": "Choose a class",
+      "foundInRepo": "Found in the test repository.",
+      "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
+      "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
+      "methodsLabel": "Methods",
+      "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodGone": "{{ name }} (no longer in the class)",
+      "methodsChosen": "{{ n }} of {{ total }} chosen",
+      "errors": {
+        "classRequired": "Enter the test class.",
+        "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
+        "classNotInTree": "The class is no longer in the test repository",
+        "methodsRequired": "Choose at least one method",
+        "invalidName": "\"{{ name }}\" is not a valid method name.",
+        "duplicate": "\"{{ name }}\" is repeated.",
+        "tooMany": "At most 100 methods per test."
+      }
+    },
+    "cards": {
+      "sectionTitle": "2. Tests",
+      "defaultName": "Test {{ n }}",
+      "copySuffix": " (copy)",
+      "add": "Add test",
+      "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
+      "addNeedsProfile": "Choose an execution profile to add tests.",
+      "empty": "There are no tests yet. Add the first one with \"Add test\".",
+      "header": "Test {{ i }} of {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "no score",
+      "errorCount": "{{ n }} errors",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "type not available",
+      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
+      "actions": {
+        "collapse": "Collapse {{ name }}",
+        "expand": "Expand {{ name }}",
+        "moveUp": "Move {{ name }} up",
+        "moveDown": "Move {{ name }} down",
+        "more": "More actions for {{ name }}",
+        "duplicate": "Duplicate",
+        "remove": "Remove"
+      },
+      "fields": {
+        "name": "Name",
+        "id": "ID",
+        "idHint": "Generated from the name; once you edit it, it stops following it.",
+        "points": "Score",
+        "scoring": "Scoring mode"
+      },
+      "scoring": {
+        "proportional": "Proportional",
+        "all_or_nothing": "All or nothing"
+      },
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "idRequired": "Enter an ID.",
+        "idTooLong": "The ID allows up to 64 characters.",
+        "idFormat": "The ID starts with a letter or digit and only allows letters, digits, dot, dash and underscore.",
+        "idTrailingDot": "The ID cannot end with a dot.",
+        "idDuplicate": "Another test already has this ID.",
+        "pointsRequired": "Enter the score.",
+        "pointsNotInteger": "The score must be a whole number.",
+        "pointsMin": "The minimum score is 1.",
+        "scoringRequired": "Choose a scoring mode.",
+        "scoringInvalid": "Choose a valid scoring mode.",
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
+      }
     }
   },
   "studentAttempts": {

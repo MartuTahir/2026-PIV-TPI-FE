@@ -66,6 +66,8 @@
           </div>
         } @else if (viewMode() === 'cards') {
           <app-cohort-grades-cards
+            [cohortId]="cohortId()"
+            [expandedChallengeId]="challengeId() ?? null"
             [rows]="pageRows()"
             [challengeCount]="columns().length"
             [columns]="columns()"
@@ -77,6 +79,8 @@
           />
         } @else {
           <app-cohort-grades-table
+            [cohortId]="cohortId()"
+            [expandedChallengeId]="challengeId() ?? null"
             [columns]="shownColumns()"
             [rows]="shownPageRows()"
             [breakdownColumns]="columns()"

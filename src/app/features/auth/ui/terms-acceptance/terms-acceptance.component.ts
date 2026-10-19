@@ -40,6 +40,12 @@ export class TermsAcceptanceComponent {
   readonly role = input.required<Role>();
   /** Hidden for the read-only display inside the mandatory gate (F3), which has its own actions. */
   readonly showCheckbox = input(true);
+  /**
+   * Puts the change summary inside the disclosure instead of above it. The registration
+   * forms keep it visible without expanding (DEC-T09); the profile folds everything in.
+   * Anything projected into the widget renders at the end of the disclosure body.
+   */
+  readonly summaryInside = input(false);
   readonly checked = model(false);
   readonly error = input('');
   /** Emits the loaded version's `versionCode`, or null while it is unknown/unavailable. */

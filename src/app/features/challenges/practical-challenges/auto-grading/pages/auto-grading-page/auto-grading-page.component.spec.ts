@@ -1,11 +1,19 @@
-import { signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
+import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
+
+/** Stands in for the test cards section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-test-cards-section', template: '' })
+class TestCardsSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
 
 const SAMPLE_PROFILE: GradingProfile = {
   id: 'java21-junit',
@@ -91,6 +99,10 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
         }),
       ],
+    });
+    TestBed.overrideComponent(AutoGradingPageComponent, {
+      remove: { imports: [TestCardsSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent] },
     });
 
     fixture = TestBed.createComponent(AutoGradingPageComponent);
@@ -216,8 +228,26 @@ describe('AutoGradingPageComponent', () => {
     expect(host.querySelector('generic-callout')).toBeNull();
     expect(host.querySelector('generic-empty-state')).toBeNull();
 
+    expect(host.querySelector('.auto-grading-summary')).not.toBeNull();
+    expect(host.querySelector('app-execution-limits-form')).toBeNull();
+
+    fixture.componentInstance.drawerOpen.set(true);
+    fixture.detectChanges();
+
     const formEl = host.querySelector('app-execution-limits-form');
     expect(formEl).not.toBeNull();
+  });
+
+  it('puts the help button beside the profile term of the summary, not inside a heading', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    selectedProfileIdSignal.set('java21-junit');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const hint = host.querySelector('.auto-grading-summary app-help-hint');
+    expect(hint).not.toBeNull();
+    expect(hint?.closest('h1, h2, h3, h4, h5, h6')).toBeNull();
   });
 
   describe('challenge scope (point 1)', () => {
@@ -458,5 +488,20 @@ suites:
       expect(host.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
       expect(host.querySelector('app-execution-limits-form')).toBeNull();
     });
+  });
+
+  it('renders the test cards section with the template files', () => {
+    const files: WorkspaceFileDto[] = [
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ];
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('testFiles', files);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
   });
 });

@@ -214,7 +214,7 @@ describe('RubricAuthoringTabComponent', () => {
 
       expect(fixture.componentInstance.pendingChanges()).toBe(0);
       expect(fixture.componentInstance.isDirty()).toBe(false);
-      expect(fixture.componentInstance.canSaveChanges()).toBe(false);
+      expect(fixture.componentInstance.canSaveChanges()).toBe(true);
     });
 
     it('reports the editor changes and lets the header save them', () => {
@@ -252,16 +252,12 @@ describe('RubricAuthoringTabComponent', () => {
       expect(toast.warning).toHaveBeenCalledTimes(1);
     });
 
-    it('does not save without changes or while a save is in flight', () => {
+    it('saves the unchanged preset from the header and ignores a duplicate in flight', () => {
       api.save.mockReturnValue(new Observable<EvaluationRubricResponse>(() => undefined));
       render();
 
       fixture.componentInstance.saveChanges();
-      expect(api.save).not.toHaveBeenCalled();
-
-      editorOf().chooseProfile('custom');
-      fixture.detectChanges();
-      fixture.componentInstance.saveChanges();
+      expect(api.save).toHaveBeenCalledWith(request);
       fixture.componentInstance.saveChanges();
 
       expect(api.save).toHaveBeenCalledTimes(1);

@@ -508,6 +508,23 @@ export class RankingPageComponent {
     ),
   );
 
+  /**
+   * Most lives in the course (PAR-12, set by Backoffice per course), read with the open row's
+   * lives so the detail does not show a fixed maximum. Null when unavailable.
+   */
+  protected readonly selectedMaxLives = toSignal(
+    toObservable(this.selected).pipe(
+      switchMap(sel => {
+        const courseId = this.courseId();
+        if (!sel || !('studentId' in sel) || !courseId) return of(null);
+        return this.data
+          .getMaxLives(courseId, sel.studentId, this.isOwn(sel))
+          .pipe(catchError(() => of(null)));
+      }),
+    ),
+    { initialValue: null },
+  );
+
   /** Open row with its real current lives, as the detail shows it. */
   protected readonly selectedRow = computed<RankingRow | RankingAnonRow | null>(() => {
     const sel = this.selected();

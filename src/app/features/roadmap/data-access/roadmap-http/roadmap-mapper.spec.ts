@@ -429,6 +429,7 @@ describe('roadmap-mapper', () => {
       'node_unavailable',
       'origin_unavailable',
       'challenge_unavailable',
+      'group_restricted',
     ];
     for (const reason of known) {
       it(`keeps the known reason ${reason} on a locked node`, () => {

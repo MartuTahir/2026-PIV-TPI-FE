@@ -6,10 +6,16 @@
   list-style: none;
 }
 
+/* Fixed badge column so the version text lines up whichever label the row carries. */
 .event {
-  display: flex;
+  display: grid;
+  grid-template-columns: 7.5rem 1fr auto;
   align-items: center;
   gap: var(--space-2);
+}
+
+.kind {
+  justify-self: start;
 }
 
 .version {
@@ -17,7 +23,6 @@
 }
 
 .when {
-  margin-left: auto;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
 }

@@ -26,6 +26,12 @@ interface NavTab {
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
+        @if (isSticky() && courseName()) {
+          <div class="nav-course-identity">
+            <span class="nav-course-name" [title]="courseName()">{{ courseName() }}</span>
+            <span class="nav-separator" aria-hidden="true">|</span>
+          </div>
+        }
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
             <li role="none" class="nav-item">
@@ -56,8 +62,12 @@ interface NavTab {
   styles: `
     :host {
       display: block;
+      position: sticky;
+      top: 0;
+      z-index: 30;
       background: var(--tpi-surface);
       border-bottom: 2px solid var(--tpi-border);
+      box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
     }
 
     .cohort-nav {
@@ -81,6 +91,48 @@ interface NavTab {
       display: none;
     }
 
+    .nav-course-identity {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-right: 0.75rem;
+      flex-shrink: 0;
+      animation: nav-fade-in 0.18s ease-out;
+    }
+
+    @keyframes nav-fade-in {
+      from {
+        opacity: 0;
+        transform: translateX(-4px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .nav-course-identity {
+        animation: none;
+      }
+    }
+
+    .nav-course-name {
+      font-weight: 700;
+      font-size: var(--fs-small);
+      color: var(--tpi-text);
+      max-width: 18rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .nav-separator {
+      color: var(--tpi-border);
+      font-size: var(--fs-small);
+      user-select: none;
+    }
+
     .nav-list {
       display: flex;
       align-items: center;
@@ -101,7 +153,7 @@ interface NavTab {
       padding: 0.85rem 1rem;
       color: var(--tpi-text-secondary);
       text-decoration: none;
-      font-size: 0.875rem;
+      font-size: var(--fs-ui);
       font-weight: 500;
       border-bottom: 3px solid transparent;
       margin-bottom: -2px;
@@ -145,6 +197,8 @@ interface NavTab {
 })
 export class CohortProfessorNavComponent {
   readonly cohortId = input.required<string>();
+  readonly courseName = input<string>('');
+  readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
 
@@ -168,9 +222,15 @@ export class CohortProfessorNavComponent {
     { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
   ];
 
-  /** Tabs a student sees: the content and their own attendance. */
+  /** Tabs a student sees: course content, their attempts and their attendance. */
   private readonly studentNavTabs: NavTab[] = [
     this.allNavTabs[0],
+    {
+      id: 'my-attempts',
+      label: 'courses.nav.myAttempts',
+      path: 'my-attempts',
+      icon: 'clock',
+    },
     {
       id: 'my-attendance',
       label: 'courses.nav.attendance',

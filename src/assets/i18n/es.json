@@ -2,8 +2,9 @@
   "termsAcceptance": {
     "loading": "Cargando los términos vigentes…",
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
-    "viewFull": "Ver términos completos",
-    "viewFullWithVersion": "Ver términos completos (versión {{ version }})",
+    "viewFull": "Ver términos vigentes",
+    "viewFullWithVersion": "Ver términos vigentes ({{ version }})",
+    "viewFullSummary": "Texto completo de los Términos y Condiciones que rigen hoy en la plataforma.",
     "acceptLabel": "Acepto los Términos y Condiciones"
   },
   "termsHistory": {
@@ -15,15 +16,9 @@
     "entryTitle": "Versión {{ version }}",
     "noun": "versiones"
   },
-  "termsNotice": {
-    "title": "Hay una nueva versión de los Términos y Condiciones",
-    "simple": "Publicamos una nueva versión. Todavía no es obligatorio aceptarla.",
-    "withDeadline": "A partir del {{ date }} vas a tener que aceptar los nuevos términos.",
-    "acceptNow": "Aceptar ya mismo",
-    "dismiss": "Entendido",
-    "actionFailed": "No pudimos procesar la acción. Probá de nuevo."
-  },
   "myTermsHistory": {
+    "title": "Historial de aceptaciones",
+    "summary": "Registro de cuándo aceptaste o retiraste cada versión.",
     "loading": "Cargando tu historial…",
     "loadError": "No pudimos cargar tu historial. Probá de nuevo en unos segundos.",
     "empty": "Todavía no aceptaste ni retiraste ningún término.",
@@ -175,10 +170,29 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "Cómo interpretar tu nota",
+        "step1": "La nota del intento muestra el resultado después de la penalización por reintentos, cuando está disponible; si solo se conoce la nota original, se identifica como tal.",
+        "step2": "La nota que cuenta para el desafío aparece en «Más detalles» y puede ser distinta de la del intento seleccionado.",
+        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada."
+      },
+      "review": {
+        "title": "Qué muestra esta revisión",
+        "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
+        "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
+        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+      }
+    },
     "title": "Revisión del intento",
     "fallbackTitle": "Desafío práctico",
     "back": "Volver a mis intentos",
     "retry": "Reintentar",
+    "refresh": "Actualizar resultado",
+    "details": {
+      "title": "Más detalles",
+      "summary": "Calidad técnica, tiempos y corrección"
+    },
     "header": {
       "attemptOf": "Intento {{ number }} de {{ total }}",
       "attempt": "Intento {{ number }}",
@@ -190,7 +204,10 @@
       "unnumbered": "Intento",
       "score": "Nota",
       "noScore": "Sin nota",
-      "current": "Estás viendo este intento"
+      "current": "Estás viendo este intento",
+      "previous": "Intento anterior",
+      "next": "Intento siguiente",
+      "all": "Ver todos los intentos"
     },
     "states": {
       "loading": "Cargando la revisión del intento",
@@ -357,6 +374,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Configuración del práctico",
+      "preparing": "Preparando contenido…",
+      "retry": "Continuar al contenido",
+      "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
+      "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
+      "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
+      "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
+    },
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
     "editTitle": "Edición de desafío",
@@ -506,6 +532,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "Qué registra la evidencia",
+        "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
+        "step2": "Según la fuente, puede incluir cambios en archivos, actividad del editor y la terminal, ejecuciones, entregas e interacciones con el tutor, informados por el agente, el editor y los servicios de la plataforma.",
+        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida."
+      }
+    },
     "telemetry": {
       "statesTitle": "Estados proyectados de las sesiones",
       "statesHelp": "Estos intervalos provienen de la proyección del servidor. Un intervalo sin conexión o desconocido no demuestra inactividad ni conducta indebida. Los estados de captura siguen siendo reportes del cliente.",
@@ -2050,6 +2084,7 @@
     "skipToContent": "Saltar al contenido",
     "account": {
       "open": "Menú de cuenta de {{ name }}",
+      "termsPending": "Hay novedades en los Términos y Condiciones",
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
@@ -2524,7 +2559,6 @@
     "terms": {
       "title": "Términos y condiciones",
       "lead": "Reglamento de convivencia académica y uso del campus virtual.",
-      "accepted": "Aceptados (versión {{ version }})",
       "pending": "Todavía no los aceptaste.",
       "read": "Leer términos",
       "close": "Cerrar términos",
@@ -2535,13 +2569,18 @@
       "graceBody": "A partir del {{ date }} vas a tener que aceptar los nuevos términos para seguir usando la plataforma: {{ summary }}",
       "graceAccept": "Aceptar ahora",
       "graceAcceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos.",
+      "currentNoticeTitle": "Nueva versión vigente ({{ version }})",
+      "currentNoticeBody": "Esta versión ya rige y no bloquea tu uso. Podés leerla más abajo, aceptarla o marcarla como vista.",
+      "currentNoticeDismiss": "Entendido",
+      "currentNoticeAccept": "Aceptar ahora",
+      "currentNoticeFailed": "No pudimos procesar la acción. Probá de nuevo en unos segundos.",
       "cancelledNoticeTitle": "Lanzamiento cancelado",
       "cancelledNoticeBody": "Se canceló el lanzamiento de la versión {{ cancelled }}. Seguís con la versión actual ({{ continuing }}).",
       "cancelledNoticeBodyNoContinuing": "Se canceló el lanzamiento de la versión {{ cancelled }}. No hay cambios en tus términos.",
       "cancelledNoticeDismiss": "Entendido",
       "cancelledNoticeDismissFailed": "No pudimos registrar que lo viste. Probá de nuevo en unos segundos.",
-      "upcomingTitle": "Próxima versión",
-      "upcoming": "La versión {{ version }} ya está programada: {{ summary }}",
+      "upcomingTitle": "Próxima versión ({{ version }}): entra en vigencia el {{ date }}",
+      "upcomingTitleDeadline": "Próxima versión ({{ version }}): vigente desde el {{ date }} · aceptala antes del {{ deadline }}",
       "upcomingRead": "Leer",
       "upcomingHide": "Ocultar",
       "upcomingAccept": "Aceptar ahora",
@@ -2835,7 +2874,6 @@
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Arrastrá para ordenar. Los puntajes se reparten solos; si escribís uno, queda fijo.",
       "splitEvenly": "Repartir parejo",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
@@ -2867,7 +2905,6 @@
         "DRAG_AND_DROP_MARKERS": "Arrastra marcadores a su lugar.",
         "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
       },
-      "typeSoon": "Próximamente",
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
       "addToQuiz": "Agregar al cuestionario",
@@ -2921,17 +2958,8 @@
       "shuffle": "Mezclar preguntas",
       "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
       "gameMode": {
-        "title": "Modo de juego",
-        "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
-        "continue": "Continuar",
-        "soon": "Próximamente",
         "STANDARD": {
-          "title": "Clásico",
-          "description": "Las preguntas una tras otra, con su puntaje. El alumno responde y recibe su nota."
-        },
-        "WIZARD": {
-          "title": "Mago",
-          "description": "Un duelo contra el mago: cada respuesta es un hechizo."
+          "title": "Clásico"
         }
       },
       "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
@@ -2940,7 +2968,6 @@
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
         "label": "Pasos para crear el cuestionario",
-        "mode": "Modo de juego",
         "compose": "Preguntas",
         "review": "Revisión y guardado"
       },
@@ -4257,6 +4284,11 @@
       "statusFailed": "Error de envío",
       "actionAppeal": "Solicitar apelación",
       "actionReport": "Reportar",
+      "actionReply": "Responder",
+      "actionCopy": "Copiar",
+      "menuLabel": "Acciones del mensaje de {{ name }}",
+      "copied": "Mensaje copiado",
+      "copyFailed": "No se pudo copiar el mensaje",
       "statusPendingReview": "En revisión de moderación"
     },
     "appeal": {
@@ -4426,7 +4458,8 @@
       "mutedIndicator": "Silenciado"
     },
     "mute": {
-      "switchLabel": "Silenciar chat",
+      "actionMute": "Silenciar chat",
+      "actionUnmute": "Activar el sonido del chat",
       "stateMuted": "Chat silenciado",
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
@@ -5088,6 +5121,7 @@
       "versionCodeHint": "Formato X.Y.Z (ej. 1.2.0). Tiene que ser mayor a la versión actual, y no podés saltear un número mayor (ej. de v1.x.x a v3.x.x) - pero sí ir directo a v2.x.x o subir minor/patch libremente. No se puede cambiar después de crear la versión.",
       "changeSummary": "Resumen de cambios",
       "locale": "Idioma",
+      "readingRegion": "Texto de la versión {{ version }} para {{ role }}",
       "role": "Rol",
       "close": "Cerrar",
       "missingLocales": "Falta contenido en: {{ locales }}. Se va a mostrar el idioma de resguardo (fallback) hasta que lo completes.",
@@ -5573,7 +5607,7 @@
       "sections": {
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
-        "parameters": "Parámetros",
+        "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
@@ -5589,7 +5623,7 @@
         "kpis": "KPIs de encuestas",
         "reportBuilder": "Constructor de reportes",
         "audit": "Auditoría",
-        "settings": "Sistema"
+        "settings": "Configuración del sistema"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -6356,11 +6390,16 @@
         "retry": "Reintentar"
       },
       "groups": {
+        "organization": "Organización",
         "region": "Idioma y región",
         "formats": "Formatos",
         "reports": "Período de los reportes"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Dominio institucional",
+          "hint": "Dominio de correo electrónico institucional de la plataforma."
+        },
         "language": {
           "label": "Idioma predeterminado",
           "hint": "El que ven quienes no eligieron otro idioma en su navegador."
@@ -6416,6 +6455,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Vista previa",
+        "institutionalDomain": "Dominio institucional",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "date": "Fecha y hora",
@@ -6441,6 +6481,8 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
+        "domainRequired": "El dominio institucional es obligatorio.",
+        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu).",
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",
         "minAboveDefault": "El mínimo no puede ser mayor que el período por defecto.",
         "defaultBelowMin": "El período por defecto no puede ser menor que el mínimo.",
@@ -6472,6 +6514,11 @@
           "title": "Configuración del sistema",
           "step1": "Son los ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y período de los reportes.",
           "step2": "Solo un administrador puede cambiarlos, y los cambios se aplican apenas se guardan."
+        },
+        "organization": {
+          "title": "Organización",
+          "step1": "Configura el dominio institucional de correo electrónico de la plataforma.",
+          "step2": "Debe ser un dominio válido (por ejemplo, institucion.edu) y solo un administrador puede modificarlo."
         },
         "region": {
           "title": "Idioma y región",
@@ -6734,6 +6781,7 @@
       "level": "Nivel actual",
       "xp": "XP total",
       "xpHint": "{{ pct }}% del nivel actual",
+      "levelXp": "Nivel {{ level }} · XP",
       "lives": "Vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
@@ -6758,12 +6806,13 @@
       },
       "checklist": {
         "title": "Condiciones de promoción",
-        "zone": "Estar en la zona de promoción (P90)",
+        "zone": "Estar en el 10 % superior del curso (P90)",
         "zoneOff": "Las zonas se activan con 10 o más inscriptos",
         "lostLives": "No perder vidas",
         "lostLivesValue": "{{ n }} perdidas",
         "mandatory": "Aprobar todos los obligatorios",
         "mandatoryValue": "{{ pct }} % aprobado",
+        "mandatoryCount": "{{ passed }} de {{ total }} obligatorios superados ({{ pct }} %)",
         "ok": "Cumplido",
         "pending": "Pendiente",
         "unknown": "Sin dato"
@@ -7195,12 +7244,10 @@
       "clearFilters": "Limpiar filtros",
       "more": "Más info",
       "detail": {
-        "kind": "Tipo",
         "date": "Fecha y hora",
-        "amount": "Movimiento",
-        "origin": "Origen",
-        "reversal": "Revierte un movimiento anterior",
-        "id": "ID de operación"
+        "amount": "Monto",
+        "status": "Estado",
+        "reversed": "Revertido"
       },
       "resource": "Recurso",
       "resources": {
@@ -7208,8 +7255,8 @@
         "coins": "Monedas",
         "lives": "Vidas"
       },
-      "searchLabel": "Desafío o clase",
-      "searchPlaceholder": "Buscá por nombre",
+      "searchLabel": "Tipo de movimiento",
+      "searchPlaceholder": "Compra, desafío, vida…",
       "period": "Período",
       "periods": {
         "1": "Último mes",
@@ -7251,18 +7298,22 @@
         "lifeOther": "vidas"
       },
       "kinds": {
+        "otherCoins": "Otro movimiento de monedas",
+        "otherLives": "Otro movimiento de vidas",
         "coins": {
-          "CHALLENGE_CREDIT": "Desafío",
-          "DIRECT_PURCHASE_DEBIT": "Mercado · Compra",
-          "AUCTION_WIN_DEBIT": "Mercado · Subasta",
-          "COINS_REVERSAL": "Reversión"
+          "CHALLENGE_CREDIT": "Desafío resuelto",
+          "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",
+          "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
+          "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
+          "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
+          "COINS_REVERSAL": "Reversión de un movimiento"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
-          "CHALLENGE_DEDUCT": "Desafío",
-          "CHALLENGE_RECOVERY_CREDIT": "Recuperación",
-          "LIFE_PURCHASE_CREDIT": "Mercado · Compra",
-          "LIFE_REVERSAL": "Reversión"
+          "CHALLENGE_DEDUCT": "Vida perdida en un desafío",
+          "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
+          "LIFE_REVERSAL": "Reversión de un movimiento"
         }
       }
     },
@@ -7931,6 +7982,7 @@
     },
     "nav": {
       "aria": "Navegación del curso",
+      "myAttempts": "Mis intentos",
       "general": "General",
       "chat": "Chat",
       "participants": "Participantes",
@@ -7938,6 +7990,13 @@
       "grades": "Calificaciones",
       "groups": "Grupos",
       "settings": "Configuración"
+    },
+    "attempts": {
+      "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
+      "count": "{{ count }} desafíos con intentos",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío."
     },
     "accessDenied": {
       "title": "Acceso denegado",
@@ -8313,6 +8372,13 @@
       "lockedPrerequisites": "Completá primero: {{ titles }}.",
       "lockedUnavailable": "Este contenido todavía no está disponible.",
       "activities": "{{ count }} actividades",
+      "activitiesOne": "1 actividad",
+      "subsectionsOne": "1 subsección",
+      "subsectionsMany": "{{ count }} subsecciones",
+      "resourcesOne": "1 recurso",
+      "resourcesMany": "{{ count }} recursos",
+      "challengesOne": "1 desafío",
+      "challengesMany": "{{ count }} desafíos",
       "format": "Formato {{ style }}",
       "styles": {
         "BANNER": "banner",
@@ -9873,6 +9939,9 @@
         "optional": "Optativo",
         "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "Todavía no hay intentos.",
+        "telemetry": "Ver telemetría",
+        "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "backToStudent": "Volver al desglose del alumno",
         "empty": "Este alumno todavía no tiene desafíos con nota.",
         "counted": "Cuenta para la nota",
         "attempt": "Intento {{ number }}",
@@ -9890,6 +9959,7 @@
           "STARTED": "En curso",
           "SUBMITTED": "Entregado",
           "EVALUATING": "En corrección",
+          "PENDING_MANUAL": "Pendiente de corrección docente",
           "COMPLETED": "Corregido",
           "FAILED": "Cerrado sin nota"
         },
@@ -11524,7 +11594,7 @@
       "CHICKEN": "Gallina",
       "FOX": "Zorro",
       "DEMON": "Demonio volador",
-      "FLYING_DEMON": "Demonio volador",
+      "OVNI": "OVNI",
       "PENGUIN": "Pingüino",
       "SNOWMAN": "Hombre de nieve",
       "YETI": "Yeti",
@@ -11543,7 +11613,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demonio",
-      "UFO": "OVNI",
       "ALPAKING": "Alien volador",
       "CACTORO": "Hombre cactus"
     },
@@ -12119,6 +12188,7 @@
       "node_unavailable": "Este nodo no está disponible",
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
+      "group_restricted": "Esta unidad no está habilitada para tu comisión",
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
@@ -12521,6 +12591,10 @@
     "lockedTitle": "Completá las unidades requisito para entrar"
   },
   "worldsPage": {
+    "groupLabel": "Comisión",
+    "groupPlaceholder": "Elegí una comisión",
+    "groupPickTitle": "Elegí tu comisión",
+    "groupPickBody": "Estás en más de una comisión: elegí con cuál querés ver el recorrido. Tu XP es la misma en todas.",
     "back": "← Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "title": "🌍 Archipiélago {{ name }}",
@@ -13842,12 +13916,118 @@
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
     "image": "Imagen base",
+    "configure": "Configurar",
+    "drawerSubtitle": "Elegí el perfil de ejecución y sus límites.",
+    "done": "Listo",
+    "notConfigured": "Sin configurar",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
+    "help": {
+      "profile": {
+        "title": "Perfil de ejecución",
+        "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
+        "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+      },
+      "image": {
+        "title": "Imagen base",
+        "step1": "Es la imagen del entorno en el que se ejecuta el código.",
+        "step2": "La define el perfil que elegiste, por eso no se puede cambiar acá."
+      }
+    },
     "timeout": "Límite de tiempo",
     "timeoutUnit": "{{ n }} s",
     "memory": "Límite de memoria",
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "Debe seleccionar un perfil"
+    },
+    "totals": {
+      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · Puntaje: {{ p }} de 100 ({{ status }})",
+      "complete": "completo",
+      "missing": "faltan {{ n }}",
+      "over": "se pasa por {{ n }}",
+      "overlaps": "Solapamientos: {{ value }}",
+      "overlapsNotValidated": "sin validar",
+      "overlapsNotValidatedTitle": "Solapamientos sin validar",
+      "overlapsNotValidatedDescription": "Todavía no se comprobó si una misma prueba está en más de una tarjeta. Se verifica al validar la configuración contra el Sandbox.",
+      "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
+      "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
+      "splitEvenly": "Repartir puntos en partes iguales",
+      "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
+      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)"
+    },
+    "testTree": {
+      "classLabel": "Clase de prueba",
+      "classPlaceholder": "Elegí una clase",
+      "foundInRepo": "Encontrada en el repo de tests.",
+      "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
+      "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
+      "methodsLabel": "Métodos",
+      "methodsManualHint": "Separados por coma, por ejemplo testUno, testDos",
+      "methodGone": "{{ name }} (ya no está en la clase)",
+      "methodsChosen": "{{ n }} de {{ total }} elegidos",
+      "errors": {
+        "classRequired": "Indicá la clase de prueba.",
+        "classInvalid": "El nombre de la clase no es válido: usá identificadores Java separados por punto.",
+        "classNotInTree": "La clase ya no está en el repo de tests",
+        "methodsRequired": "Elegí al menos un método",
+        "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
+        "duplicate": "\"{{ name }}\" está repetido.",
+        "tooMany": "Máximo 100 métodos por prueba."
+      }
+    },
+    "cards": {
+      "sectionTitle": "2. Pruebas",
+      "defaultName": "Prueba {{ n }}",
+      "copySuffix": " (copia)",
+      "add": "Agregar prueba",
+      "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "addNeedsProfile": "Elegí un perfil de ejecución para agregar pruebas.",
+      "empty": "Todavía no hay pruebas. Agregá la primera con \"Agregar prueba\".",
+      "header": "Prueba {{ i }} de {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "sin puntaje",
+      "errorCount": "{{ n }} errores",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "tipo no disponible",
+      "moved": "Prueba {{ n }} movida a la posición {{ m }} de {{ total }}",
+      "actions": {
+        "collapse": "Contraer {{ name }}",
+        "expand": "Expandir {{ name }}",
+        "moveUp": "Subir {{ name }}",
+        "moveDown": "Bajar {{ name }}",
+        "more": "Más acciones de {{ name }}",
+        "duplicate": "Duplicar",
+        "remove": "Eliminar"
+      },
+      "fields": {
+        "name": "Nombre",
+        "id": "ID",
+        "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
+        "points": "Puntaje",
+        "scoring": "Modo de puntaje"
+      },
+      "scoring": {
+        "proportional": "Proporcional",
+        "all_or_nothing": "Todo o nada"
+      },
+      "errors": {
+        "nameRequired": "Escribí un nombre.",
+        "idRequired": "Escribí un ID.",
+        "idTooLong": "El ID admite hasta 64 caracteres.",
+        "idFormat": "El ID empieza con letra o número y solo admite letras, números, punto, guion y guion bajo.",
+        "idTrailingDot": "El ID no puede terminar en punto.",
+        "idDuplicate": "Ya hay otra prueba con este ID.",
+        "pointsRequired": "Indicá el puntaje.",
+        "pointsNotInteger": "El puntaje tiene que ser un número entero.",
+        "pointsMin": "El puntaje mínimo es 1.",
+        "scoringRequired": "Elegí un modo de puntaje.",
+        "scoringInvalid": "Elegí un modo de puntaje válido.",
+        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
+      }
     }
   },
   "studentAttempts": {

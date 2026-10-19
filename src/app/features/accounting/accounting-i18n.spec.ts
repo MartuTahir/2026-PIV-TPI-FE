@@ -7,11 +7,12 @@ import { I18nPort } from '../../core/i18n';
 import { FakeI18nPort } from '../../core/i18n/i18n-testing';
 import { ITEM_REJECTION_CODES } from './data-access/accounting-error';
 import type { AccountingLoadErrorKind } from './data-access/accounting-error';
-import type {
-  BackendCoinMovementType,
-  BackendItemStatus,
-  BackendLifeMovementType,
-} from './data-access/accounting-http/backend-accounting.dto';
+import type { BackendItemStatus } from './data-access/accounting-http/backend-accounting.dto';
+import {
+  COIN_KIND_KEYS,
+  LIFE_KIND_KEYS,
+  UNKNOWN_KIND_KEYS,
+} from './data-access/accounting-movements';
 import type { CustomRangeProblem } from './data-access/accounting-movements';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
@@ -42,19 +43,6 @@ const ERROR_KINDS: AccountingLoadErrorKind[] = [
   'unknown',
 ];
 const ITEM_STATUSES: BackendItemStatus[] = ['AVAILABLE', 'EQUIPPED', 'RESERVED', 'CONSUMED'];
-const COIN_TYPES: BackendCoinMovementType[] = [
-  'CHALLENGE_CREDIT',
-  'DIRECT_PURCHASE_DEBIT',
-  'AUCTION_WIN_DEBIT',
-  'COINS_REVERSAL',
-];
-const LIFE_TYPES: BackendLifeMovementType[] = [
-  'INITIAL_CREDIT',
-  'CHALLENGE_DEDUCT',
-  'CHALLENGE_RECOVERY_CREDIT',
-  'LIFE_PURCHASE_CREDIT',
-  'LIFE_REVERSAL',
-];
 
 const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid', 'future'];
 
@@ -65,8 +53,10 @@ const keysBuiltInCode = (): string[] => [
     `accounting.errors.${kind}.description`,
   ]),
   ...ITEM_STATUSES.map(status => `accounting.itemStatus.${status}`),
-  ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
-  ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
+  // Taken from the maps the code reads, so a new movement type cannot ship without its name.
+  ...Object.values(COIN_KIND_KEYS),
+  ...Object.values(LIFE_KIND_KEYS),
+  ...Object.values(UNKNOWN_KIND_KEYS),
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
   'accounting.errors.busy.wait',
   'accounting.errors.general.title',
