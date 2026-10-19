@@ -13907,5 +13907,64 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "homeSummary": {
+    "unavailable": "Unavailable for now",
+    "openCourse": "Open course",
+    "attendance": {
+      "mine": "My attendance",
+      "alerts": "Course attendance",
+      "noClasses": "No classes recorded",
+      "alert": "At risk",
+      "flaggedCount": "{{ count }} at risk"
+    },
+    "student": {
+      "subtitle": "Your courses, attendance and recent results in one place.",
+      "activeCourses": "Active courses",
+      "results": "Recent results",
+      "resultsHint": "Among your latest attempts",
+      "inProgress": "Started attempts",
+      "attendanceTitle": "Attendance by course",
+      "resultsTitle": "Results and attempts",
+      "viewAttempts": "View my attempts",
+      "noCourses": "You have no active courses yet.",
+      "noAttempts": "You have no attempts to show yet.",
+      "untitled": "Untitled challenge",
+      "completed": "Graded attempt",
+      "continue": "Continue attempt",
+      "scoreNote": "These are attempt scores, not your final course grade."
+    },
+    "professor": {
+      "subtitle": "Keep track of your courses and what needs attention.",
+      "activeCourses": "Active courses",
+      "flagged": "Students with alerts",
+      "pending": "Pending requests",
+      "visibleHint": "In the courses shown",
+      "coursesTitle": "My active courses",
+      "noCourses": "You have no active courses assigned yet.",
+      "attendance": "Students with attendance alerts",
+      "pendingRequests": "Pending enrollments",
+      "grades": "View grades and corrections",
+      "nextSteps": "Teaching shortcuts",
+      "nextStepsHint": "Open a course to review full attendance and its gradebook.",
+      "reviewAttendance": "View attendance",
+      "reviewGrades": "View grades"
+    },
+    "manager": {
+      "pendingAccess": "Access requests",
+      "pendingAccounts": "Pending accounts",
+      "activeCourses": "My active courses",
+      "accessTitle": "Whitelist requests",
+      "viewWhitelist": "Open whitelist",
+      "noRequests": "No pending requests.",
+      "accessRequest": "Access request",
+      "pending": "Pending",
+      "accountsTitle": "Accounts to complete",
+      "viewUsers": "View users",
+      "pendingEmail": "Pending email",
+      "pendingCourse": "Pending course",
+      "coursesTitle": "My active courses",
+      "noCourses": "You have no active courses in your list."
+    }
   }
 }
