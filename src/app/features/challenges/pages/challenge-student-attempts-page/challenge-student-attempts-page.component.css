@@ -146,25 +146,6 @@
   outline-offset: 2px;
 }
 
-.student-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.student-name {
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.student-sub {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: var(--fs-xs);
-  color: var(--tpi-text-secondary);
-}
-
 .attempt-number {
   font-weight: 600;
   color: var(--tpi-text);

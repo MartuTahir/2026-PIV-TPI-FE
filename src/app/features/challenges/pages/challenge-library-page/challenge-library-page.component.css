@@ -104,12 +104,6 @@ generic-table {
   margin-top: auto;
 }
 
-.challenge-title {
-  font-weight: 600;
-  max-width: 24rem;
-  overflow-wrap: anywhere;
-}
-
 .challenge-meta {
   display: flex;
   flex-wrap: wrap;
