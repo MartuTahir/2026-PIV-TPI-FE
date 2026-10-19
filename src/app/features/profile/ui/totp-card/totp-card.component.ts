@@ -8,6 +8,8 @@ import {
   signal,
 } from '@angular/core';
 
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import {
   GenericBadge,
   GenericButton,
@@ -21,7 +23,7 @@ import {
   GenericOtpInput,
   GenericQrCode,
   GenericText,
-  GenericTitle,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -42,6 +44,8 @@ const FEW_CODES = 3;
   selector: 'app-totp-card',
   standalone: true,
   imports: [
+    HelpHintComponent,
+    GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -55,7 +59,6 @@ const FEW_CODES = 3;
     GenericOtpInput,
     GenericQrCode,
     GenericText,
-    GenericTitle,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +66,8 @@ const FEW_CODES = 3;
   styleUrl: './totp-card.component.css',
 })
 export class TotpCardComponent {
+  protected readonly help = PROFILE_HELP_TOPICS;
+
   /** Null until the first read answers. */
   readonly status = input<TotpStatus | null>(null);
   readonly busy = input(false);

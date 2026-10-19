@@ -2256,8 +2256,6 @@
     "loading": "Loading your profile…",
     "googleAccount": {
       "title": "Sign in with Google",
-      "emptyTitle": "No Google account linked",
-      "emptyDescription": "Link your Google account to sign in without a password.",
       "link": "Link Google",
       "linked": "Linked",
       "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
@@ -2294,8 +2292,6 @@
       "resend": "Resend verification",
       "pending": "Pending",
       "verified": "Verified",
-      "emptyTitle": "No backup email",
-      "emptyDescription": "Add a personal email as a backup.",
       "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
       "modalTitle": "Backup email",
       "emailLabel": "Personal email",
@@ -2458,12 +2454,11 @@
       "eyedropper": "System colour picker",
       "reset": "Reset",
       "save": "Save",
-      "saved": "Colour saved: {{ hex }}",
+      "saved": "Colour saved",
       "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",
-      "lead": "Manage the password of your institutional account.",
       "password": "Password",
       "changePassword": "Change password",
       "sessionsTitle": "Active sessions",
@@ -2596,7 +2591,8 @@
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
-      }
+      },
+      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards."
     },
     "photo": {
       "change": "Change photo",
@@ -2612,7 +2608,8 @@
         "failed": "We could not upload the photo. Try again.",
         "removeFailed": "We could not remove the photo. Try again."
       },
-      "add": "Add photo"
+      "add": "Add photo",
+      "hint": "JPG, PNG or WebP · up to 5 MB"
     },
     "bio": {
       "label": "Your description",
@@ -2712,12 +2709,11 @@
       }
     },
     "totp": {
-      "title": "Authenticator app",
+      "title": "Authenticator",
       "loading": "Loading…",
       "on": "On",
       "off": "Off",
       "onHint": "When you sign in we ask for the 6-digit code from your app instead of mailing it.",
-      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
       "codesLeft": "Recovery codes available: {{ count }}.",
       "lowTitle": "You are running low on recovery codes",
       "lowText": "Generate new codes before you run out.",
@@ -2768,6 +2764,49 @@
         "setupRequired": "You have to start the setup first.",
         "setupConflict": "Something changed at the same time. Try again.",
         "unknown": "We could not complete the action. Try again."
+      }
+    },
+    "help": {
+      "password": {
+        "title": "Password",
+        "step1": "Manage the password of your institutional account.",
+        "step2": "It is the key you use to sign in to the platform with your institutional email.",
+        "step3": "Change it if you suspect someone else knows it."
+      },
+      "google": {
+        "title": "Google account",
+        "step1": "Link your Google account to sign in without a password.",
+        "step2": "To link it you confirm a code we send to your institutional email."
+      },
+      "secondaryEmail": {
+        "title": "Secondary email",
+        "step1": "Add a personal email as a backup.",
+        "step2": "It is an alternative email where you can also receive platform notices.",
+        "step3": "You have to verify it with a code before it counts."
+      },
+      "totp": {
+        "title": "Two-step verification",
+        "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+        "step2": "It asks for a code from your authenticator app besides the password when you sign in.",
+        "step3": "Keep the recovery codes: they work if you lose access to the app."
+      },
+      "sessions": {
+        "title": "Active sessions",
+        "step1": "They are the devices where your account is signed in right now.",
+        "step2": "Close the ones you do not recognise."
+      },
+      "colorblind": {
+        "title": "Color blind mode",
+        "step1": "Swaps the green and red of states for colors that stay distinct with any type of color blindness."
+      },
+      "notifications": {
+        "title": "Access request notifications",
+        "step1": "Choose which request updates you want to receive."
+      },
+      "signOut": {
+        "title": "Sign out",
+        "step1": "Sign out on this device when you use public or shared computers.",
+        "step2": "Your progress and coins stay saved in your account."
       }
     }
   },
