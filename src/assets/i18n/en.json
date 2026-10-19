@@ -2442,6 +2442,11 @@
         "unlinkFailed": "We couldn't unlink the account. Try again."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Unlink provider",
+      "unlinkText": "Are you sure you want to unlink {{ provider }}?",
+      "unlink": "Unlink"
+    },
     "appearance": {
       "title": "Personalization and appearance",
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",

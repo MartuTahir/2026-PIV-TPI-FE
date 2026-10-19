@@ -2442,6 +2442,11 @@
         "unlinkFailed": "No pudimos desvincular la cuenta. Probá de nuevo."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Desvincular proveedor",
+      "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
+      "unlink": "Desvincular"
+    },
     "appearance": {
       "title": "Personalización y apariencia",
       "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",

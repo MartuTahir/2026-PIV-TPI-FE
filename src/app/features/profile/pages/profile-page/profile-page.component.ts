@@ -834,10 +834,6 @@ export class ProfilePageComponent {
     this.logoutConfirmOpen.set(true);
   }
 
-  protected cancelLogout(): void {
-    this.logoutConfirmOpen.set(false);
-  }
-
   /** Closes the confirm dialog and ends the session. */
   protected confirmLogout(): void {
     this.logoutConfirmOpen.set(false);

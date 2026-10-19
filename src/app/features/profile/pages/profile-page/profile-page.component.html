@@ -504,21 +504,15 @@
     </section>
   </div>
 
-  <generic-modal
+  <generic-confirm-modal
     [(open)]="logoutConfirmOpen"
     [title]="'profile.signOut.confirmTitle' | t"
-    size="sm"
-  >
-    <p>{{ 'profile.signOut.confirmText' | t }}</p>
-    <div footer class="confirm-actions">
-      <generic-button variant="ghost" size="sm" (click)="cancelLogout()">
-        {{ 'profile.signOut.cancel' | t }}
-      </generic-button>
-      <generic-button variant="danger" size="sm" (click)="confirmLogout()">
-        {{ 'navbar.account.signOut' | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
+    [message]="'profile.signOut.confirmText' | t"
+    [confirmLabel]="'navbar.account.signOut' | t"
+    [cancelLabel]="'profile.signOut.cancel' | t"
+    destructive
+    (confirmed)="confirmLogout()"
+  />
 
   <generic-confirm-modal
     [(open)]="withdrawConfirmOpen"

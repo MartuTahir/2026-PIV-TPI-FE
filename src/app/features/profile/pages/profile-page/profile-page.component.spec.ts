@@ -242,20 +242,20 @@ describe('ProfilePageComponent logout confirmation', () => {
     openSecurityTab();
     clickButton('Cerrar sesión');
 
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
     expect(logoutCalls).toBe(0);
 
     clickButton('Cancelar');
 
     expect(logoutCalls).toBe(0);
-    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
   it('logs out only after the confirmation', () => {
     openSecurityTab();
     clickButton('Cerrar sesión');
 
-    const dialog = host.querySelector('[role="dialog"]');
+    const dialog = host.querySelector('[role="alertdialog"]');
     if (!dialog) {
       throw new Error('confirmation dialog was not opened');
     }
