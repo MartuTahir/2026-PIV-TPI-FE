@@ -13266,6 +13266,39 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "retry": "Reintentar",
+      "clearFilters": "Limpiar filtros",
+      "clearFiltersCount": "Limpiar filtros ({{ count }})",
+      "back": "Volver",
+      "close": "Cerrar",
+      "confirm": "Confirmar",
+      "delete": "Eliminar",
+      "deleting": "Eliminando…",
+      "edit": "Editar"
+    },
+    "states": {
+      "loading": "Cargando…",
+      "filtered": {
+        "title": "No hay resultados con estos filtros",
+        "description": "Probá con otros filtros o limpialos para ver todo."
+      },
+      "loadError": {
+        "title": "No pudimos cargar la información",
+        "description": "Probá de nuevo en unos segundos."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filtros",
+      "search": "Buscar",
+      "all": "Todos",
+      "results": "{{ count }} resultados",
+      "resultsOne": "1 resultado",
+      "more": "Más filtros"
+    },
     "pagination": {
       "showing": "Mostrando",
       "of": "de",
