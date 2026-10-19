@@ -11,6 +11,33 @@ const PROGRAMMING: SwitchableCourse = { id: 'c-1', name: 'Programación IV' };
 const DATABASES: SwitchableCourse = { id: 'c-2', name: 'Bases de Datos' };
 const TESTING: SwitchableCourse = { id: 'c-3', name: 'Testing QA' };
 
+/** Stand-in for the browser observer: the test decides when a size change is reported. */
+class FakeResizeObserver {
+  static latest: FakeResizeObserver | undefined;
+  readonly observed: Element[] = [];
+
+  constructor(private readonly callback: ResizeObserverCallback) {
+    FakeResizeObserver.latest = this;
+  }
+
+  observe(target: Element): void {
+    this.observed.push(target);
+  }
+
+  unobserve(): void {
+    // Not used by the component.
+  }
+
+  disconnect(): void {
+    this.observed.length = 0;
+  }
+
+  /** Reports a size change, as the browser does after layout. */
+  report(): void {
+    this.callback([], this);
+  }
+}
+
 describe('CourseSwitcherComponent', () => {
   let fixture: ComponentFixture<CourseSwitcherComponent>;
 
@@ -25,6 +52,10 @@ describe('CourseSwitcherComponent', () => {
 
   function trigger(): HTMLButtonElement {
     return element().querySelector<HTMLButtonElement>('generic-dropdown button')!;
+  }
+
+  function scroller(): HTMLElement {
+    return element().querySelector<HTMLElement>('.picker')!;
   }
 
   function openMenu(): HTMLElement | null {
@@ -55,7 +86,15 @@ describe('CourseSwitcherComponent', () => {
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(viewport);
   }
 
-  afterEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    FakeResizeObserver.latest = undefined;
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('names the current course on the trigger and lists only the other ones', async () => {
     await render([PROGRAMMING, DATABASES, TESTING]);
@@ -87,6 +126,13 @@ describe('CourseSwitcherComponent', () => {
     );
   });
 
+  it('keeps the dropdown while the list of courses is still unknown', async () => {
+    await render([]);
+
+    expect(dropdown()?.label()).toBe('Curso');
+    expect(element().querySelector('.single')).toBeNull();
+  });
+
   it('opens the menu as wide as the trigger', async () => {
     await render([PROGRAMMING, DATABASES]);
     measure(312);
@@ -108,15 +154,54 @@ describe('CourseSwitcherComponent', () => {
     expect(menu?.style.width).toBe('288px');
   });
 
-  it('measures the menu again when the viewport changes while it is open', async () => {
+  it('moves the menu back on screen when the trigger end is off it', async () => {
+    await render([PROGRAMMING, DATABASES]);
+    measure(400, 320);
+    const menu = openMenu()!;
+    // Anchored to the end of a 400px trigger: 288px wide, ending at x=416.
+    vi.spyOn(menu, 'getBoundingClientRect').mockReturnValue({ left: 128, right: 416 } as DOMRect);
+
+    FakeResizeObserver.latest?.report();
+
+    // Its end must not pass 320 - 16 = 304.
+    expect(menu.style.transform).toBe('translateX(-112px)');
+  });
+
+  it('measures the open menu again when the trigger changes width', async () => {
     await render([PROGRAMMING, DATABASES]);
     measure(312);
     const menu = openMenu();
     await fixture.whenStable();
 
-    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(300);
-    window.dispatchEvent(new Event('resize'));
+    measure(250);
+    FakeResizeObserver.latest?.report();
 
-    expect(menu?.style.width).toBe('268px');
+    expect(menu?.style.width).toBe('250px');
+  });
+
+  it('watches the trigger and the picker, and stops when destroyed', async () => {
+    await render([PROGRAMMING, DATABASES]);
+    const observer = FakeResizeObserver.latest!;
+
+    expect(observer.observed).toEqual([element().querySelector('generic-dropdown')!, scroller()]);
+
+    fixture.destroy();
+    expect(observer.observed).toEqual([]);
+  });
+
+  it('lets the keyboard reach the picker only while a long name makes it scroll', async () => {
+    await render([PROGRAMMING, DATABASES]);
+    const width = { scroll: 300, client: 300 };
+    vi.spyOn(scroller(), 'scrollWidth', 'get').mockImplementation(() => width.scroll);
+    vi.spyOn(scroller(), 'clientWidth', 'get').mockImplementation(() => width.client);
+
+    FakeResizeObserver.latest?.report();
+    fixture.detectChanges();
+    expect(scroller().getAttribute('tabindex')).toBeNull();
+
+    width.scroll = 420;
+    FakeResizeObserver.latest?.report();
+    fixture.detectChanges();
+    expect(scroller().getAttribute('tabindex')).toBe('0');
   });
 });

@@ -1,5 +1,6 @@
 :host {
   display: block;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -16,6 +17,10 @@
   margin: calc(-1 * var(--ring-room));
   padding: var(--ring-room);
   overflow-x: auto;
+}
+
+.picker:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
 }
 
 .single {
