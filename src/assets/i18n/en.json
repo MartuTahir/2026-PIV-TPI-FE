@@ -7267,6 +7267,8 @@
           "CHALLENGE_CREDIT": "Challenge completed",
           "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
           "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
+          "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement"
         },
         "lives": {

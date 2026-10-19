@@ -109,6 +109,16 @@ describe('movement origin and state', () => {
     expect(reversal.reversal).toBe(true);
   });
 
+  it('names both collective goal debits instead of falling back to the generic title', () => {
+    const [settled, forfeited] = rowOf([
+      coin('s', -50, '2026-10-07T11:00:00', null, 'COLLECTIVE_PURCHASE_DEBIT'),
+      coin('f', -30, at, null, 'COLLECTIVE_FORFEIT_DEBIT'),
+    ]);
+
+    expect(settled.title).toBe('Aporte a una meta colectiva');
+    expect(forfeited.title).toBe('Monedas perdidas en una meta colectiva');
+  });
+
   it('names a movement type the front does not know yet, instead of showing its key', () => {
     const unknown = (type: string): BackendCoinsMovement['movementType'] =>
       type as BackendCoinsMovement['movementType'];

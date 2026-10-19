@@ -145,6 +145,8 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   CHALLENGE_CREDIT: 'accounting.movements.kinds.coins.CHALLENGE_CREDIT',
   DIRECT_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.DIRECT_PURCHASE_DEBIT',
   AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
+  COLLECTIVE_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_PURCHASE_DEBIT',
+  COLLECTIVE_FORFEIT_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_FORFEIT_DEBIT',
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
 };
 

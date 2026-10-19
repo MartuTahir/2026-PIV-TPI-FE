@@ -7268,6 +7268,8 @@
           "CHALLENGE_CREDIT": "Desafío resuelto",
           "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",
           "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
+          "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
+          "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
           "COINS_REVERSAL": "Reversión de un movimiento"
         },
         "lives": {
