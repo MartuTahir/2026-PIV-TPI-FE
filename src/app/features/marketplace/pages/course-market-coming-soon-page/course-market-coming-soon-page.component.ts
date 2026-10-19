@@ -3,10 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericEmptyState, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { courseBalance } from '../../data-access/course-balance';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 /** Outline icon of the section's empty state. */
 export type ComingSoonIcon = 'clock' | 'users';
@@ -18,15 +16,15 @@ export type ComingSoonIcon = 'clock' | 'users';
  */
 @Component({
   selector: 'app-course-market-coming-soon-page',
+  host: { 'data-market-viewport': '' },
   standalone: true,
-  imports: [GenericEmptyState, GenericIcon, CourseMarketHeaderComponent],
+  imports: [GenericEmptyState, GenericIcon, MarketHeaderComponent],
   template: `
     <section class="course-market-page">
-      <app-course-market-header
+      <app-market-header
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showInventory()"
-        [balance]="balance()"
       />
 
       <generic-empty-state [title]="titleText()" [description]="descriptionText()">
@@ -40,7 +38,6 @@ export type ComingSoonIcon = 'clock' | 'users';
 export class CourseMarketComingSoonPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly context = inject(CourseMarketContextService);
-  private readonly accounting = inject(AccountingService).userAccounting;
 
   readonly courseId = input.required<string>();
 
@@ -68,7 +65,4 @@ export class CourseMarketComingSoonPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly showInventory = this.context.canSeeOwnInventory;
-
-  /** Coins of the student in this course, for the wallet chip of the header. */
-  readonly balance = computed(() => courseBalance(this.accounting, this.courseId()));
 }

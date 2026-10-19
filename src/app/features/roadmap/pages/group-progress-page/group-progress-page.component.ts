@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
@@ -20,6 +28,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { cohortRosterNames } from '../../data-access/group-progress/cohort-roster-names';
 import { GroupProgressDataPort } from '../../data-access/group-progress/group-progress-data.port';
+import {
+  GroupComparisonRow,
+  summarizeGroupProgress,
+} from '../../data-access/group-progress/group-progress-summary';
+import { GroupComparisonTableComponent } from '../../ui/group-comparison-table/group-comparison-table.component';
 
 /** Characters of the student id shown when Courses does not bring the name. */
 const SHORT_ID_LENGTH = 8;
@@ -55,6 +68,7 @@ interface ProgressLine {
     GenericSpinner,
     GenericTable,
     GenericTableCell,
+    GroupComparisonTableComponent,
     RouterLink,
     TPipe,
   ],
@@ -82,6 +96,13 @@ interface ProgressLine {
           [description]="'groupProgress.noGroupsDescription' | t"
         />
       } @else {
+        @if (comparisonRows().length >= 2) {
+          <app-group-comparison-table
+            [summaries]="comparisonRows()"
+            (groupSelected)="selectGroupFromComparison($event)"
+          />
+        }
+
         <div class="picker">
           <generic-select
             [label]="'groupProgress.groupLabel' | t"
@@ -92,65 +113,67 @@ interface ProgressLine {
           />
         </div>
 
-        @if (!groupId()) {
-          <p class="hint">{{ 'groupProgress.pickGroup' | t }}</p>
-        } @else if (progress.isLoading()) {
-          <generic-spinner [label]="'groupProgress.loadingProgress' | t" />
-        } @else if (progress.error()) {
-          <generic-empty-state
-            [title]="'groupProgress.progressErrorTitle' | t"
-            [description]="'groupProgress.retryHint' | t"
-          >
-            <generic-button action variant="secondary" size="sm" (click)="progress.reload()">
-              {{ 'groupProgress.retry' | t }}
-            </generic-button>
-          </generic-empty-state>
-        } @else if (lines().length === 0) {
-          <generic-empty-state
-            [title]="'groupProgress.emptyTitle' | t"
-            [description]="'groupProgress.emptyDescription' | t"
-          />
-        } @else {
-          <p class="summary" aria-live="polite">
-            {{ 'groupProgress.summary' | t: { count: lines().length, group: groupName() } }}
-          </p>
-          <!-- The kit table has no caption input yet: the region names it for assistive tech. -->
-          <div
-            class="table-region"
-            role="region"
-            [attr.aria-label]="'groupProgress.tableLabel' | t: { group: groupName() }"
-          >
-            <generic-table
-              [columns]="columns()"
-              [rows]="rows()"
-              [searchable]="false"
-              [pageSize]="rows().length"
+        <div #detailContainer tabindex="-1" class="detail-container">
+          @if (!groupId()) {
+            <p class="hint">{{ 'groupProgress.pickGroup' | t }}</p>
+          } @else if (progress.isLoading()) {
+            <generic-spinner [label]="'groupProgress.loadingProgress' | t" />
+          } @else if (progress.error()) {
+            <generic-empty-state
+              [title]="'groupProgress.progressErrorTitle' | t"
+              [description]="'groupProgress.retryHint' | t"
             >
-              <ng-template genericTableCell="name" let-row>
-                @let line = lineOf(row);
-                <generic-cell-name
-                  [name]="line.name ?? ('groupProgress.unknownStudent' | t: { id: line.shortId })"
-                />
-              </ng-template>
-              <ng-template genericTableCell="progress" let-row>
-                @let line = lineOf(row);
-                @if (line.total > 0) {
-                  <!-- The kit bar shows its label, so the count is not repeated next to it. -->
-                  <generic-progress
-                    size="sm"
-                    [value]="line.completed"
-                    [max]="line.total"
-                    [label]="
-                      'groupProgress.nodes' | t: { completed: line.completed, total: line.total }
-                    "
+              <generic-button action variant="secondary" size="sm" (click)="progress.reload()">
+                {{ 'groupProgress.retry' | t }}
+              </generic-button>
+            </generic-empty-state>
+          } @else if (lines().length === 0) {
+            <generic-empty-state
+              [title]="'groupProgress.emptyTitle' | t"
+              [description]="'groupProgress.emptyDescription' | t"
+            />
+          } @else {
+            <p class="summary" aria-live="polite">
+              {{ 'groupProgress.summary' | t: { count: lines().length, group: groupName() } }}
+            </p>
+            <!-- The kit table has no caption input yet: the region names it for assistive tech. -->
+            <div
+              class="table-region"
+              role="region"
+              [attr.aria-label]="'groupProgress.tableLabel' | t: { group: groupName() }"
+            >
+              <generic-table
+                [columns]="columns()"
+                [rows]="rows()"
+                [searchable]="false"
+                [pageSize]="rows().length"
+              >
+                <ng-template genericTableCell="name" let-row>
+                  @let line = lineOf(row);
+                  <generic-cell-name
+                    [name]="line.name ?? ('groupProgress.unknownStudent' | t: { id: line.shortId })"
                   />
-                } @else {
-                  <span class="nodes">{{ 'groupProgress.noNodes' | t }}</span>
-                }
-              </ng-template>
-            </generic-table>
-          </div>
-        }
+                </ng-template>
+                <ng-template genericTableCell="progress" let-row>
+                  @let line = lineOf(row);
+                  @if (line.total > 0) {
+                    <!-- The kit bar shows its label, so the count is not repeated next to it. -->
+                    <generic-progress
+                      size="sm"
+                      [value]="line.completed"
+                      [max]="line.total"
+                      [label]="
+                        'groupProgress.nodes' | t: { completed: line.completed, total: line.total }
+                      "
+                    />
+                  } @else {
+                    <span class="nodes">{{ 'groupProgress.noNodes' | t }}</span>
+                  }
+                </ng-template>
+              </generic-table>
+            </div>
+          }
+        </div>
 
         <generic-callout tone="info" [title]="'groupProgress.rankingNoteTitle' | t">
           <p class="note">{{ 'groupProgress.rankingNote' | t }}</p>
@@ -180,6 +203,17 @@ interface ProgressLine {
     .picker {
       max-width: 20rem;
     }
+    .detail-container {
+      display: grid;
+      gap: 1.25rem;
+    }
+    .detail-container:focus {
+      outline: none;
+    }
+    .detail-container:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
     .hint,
     .summary {
       color: var(--tpi-text-secondary);
@@ -204,6 +238,7 @@ export class GroupProgressPageComponent {
   private readonly data = inject(GroupProgressDataPort);
   private readonly courses = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
+  private readonly detailContainer = viewChild<ElementRef<HTMLElement>>('detailContainer');
 
   /** Cohort of the route (`/roadmap/teacher/progress/:id`). */
   protected readonly courseId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
@@ -233,9 +268,50 @@ export class GroupProgressPageComponent {
     })),
   );
 
+  protected readonly groupIds = computed(() => {
+    const list = this.groups.value();
+    return list && list.length >= 2 ? list.map(group => group.id) : undefined;
+  });
+
+  protected readonly cohortProgress = this.data.cohortGroupsProgress(
+    () => this.courseId || undefined,
+    this.groupIds,
+  );
+
+  protected readonly comparisonRows = computed<GroupComparisonRow[]>(() => {
+    const results = this.cohortProgress.value();
+    if (!results) return [];
+
+    const groupList = this.groups.value() ?? [];
+    const nameById = new Map(groupList.map(g => [g.id, g.name]));
+
+    return results.map(result => {
+      const groupName = nameById.get(result.group.id) ?? result.group.name;
+      const group = { id: result.group.id, name: groupName };
+
+      if (result.error) {
+        return {
+          group,
+          error: true,
+        };
+      }
+
+      const summary = summarizeGroupProgress(result);
+      return {
+        ...summary,
+        group,
+      };
+    });
+  });
+
   protected readonly groupName = computed(
     () => this.groupOptions().find(option => option.value === this.groupId())?.label ?? '',
   );
+
+  protected selectGroupFromComparison(groupId: string): void {
+    this.groupId.set(groupId);
+    this.detailContainer()?.nativeElement.focus();
+  }
 
   protected readonly lines = computed<ProgressLine[]>(() => {
     const names = this.namesByStudent();

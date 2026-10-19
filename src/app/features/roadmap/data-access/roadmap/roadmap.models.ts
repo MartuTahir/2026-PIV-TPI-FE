@@ -114,6 +114,9 @@ export interface Activity {
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
+  // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
+  challengeUnavailable?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -255,6 +258,9 @@ export interface Section {
   xpThreshold: number;
   order: number;
   activities: Activity[];
+  // Hidden for the student (mirror of Courses). Absent means visible; false keeps the
+  // unit and its nodes in the editor, marked as hidden, instead of reading as given up.
+  visible?: boolean;
   // Visual setting (2D map and 3D world). Optional: sections created before this
   // field fall back to the theme by a name/order heuristic (see section-map.ts).
   biome?: Biome;

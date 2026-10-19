@@ -4,7 +4,7 @@
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
-    [style.--cohort-color]="course().color || null"
+    [style.--cohort-color]="course().color | visionColor"
   >
     <div class="row-main">
       <header class="row-header">
@@ -103,13 +103,17 @@
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
-    [style.--cohort-color]="course().color || null"
+    [style.--cohort-color]="course().color | visionColor"
   >
     <header class="tile-head">
       <div class="header-main">
         <h2 class="course-name" [title]="course().name">
           @if (course().color) {
-            <span class="color-mark" [style.background]="course().color" aria-hidden="true"></span>
+            <span
+              class="color-mark"
+              [style.background]="course().color | visionColor"
+              aria-hidden="true"
+            ></span>
           }
           {{ course().name }}
         </h2>

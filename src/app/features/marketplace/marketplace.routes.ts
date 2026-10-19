@@ -4,9 +4,10 @@ import { CanMatchFn, Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
+import { MarketDashboardPageComponent } from './pages/market-dashboard-page/market-dashboard-page.component';
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
-import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
+import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
 import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
@@ -20,6 +21,10 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
+import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
+import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
+import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -52,7 +57,8 @@ export const MARKETPLACE_ROUTES: Routes = [
       subtitle: STUDENT_SUBTITLE,
     },
   },
-  { path: 'course/:courseId', component: CatalogPageComponent },
+  { path: 'course/:courseId', component: MarketDashboardPageComponent },
+  { path: 'course/:courseId/catalog', component: CatalogPageComponent },
   { path: 'course/:courseId/offers/:offerId', component: OfferDetailPageComponent },
   { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
   { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
@@ -74,6 +80,15 @@ export const MARKETPLACE_ROUTES: Routes = [
       icon: 'users',
     },
   },
+  {
+    path: 'course/:courseId/chests',
+    component: CourseMarketComingSoonPageComponent,
+    data: {
+      title: 'marketplace.dashboard.teasers.chest',
+      description: 'marketplace.dashboard.chestsDescription',
+      icon: 'clock',
+    },
+  },
   // Auctions belong to a course (course/:courseId/auctions); the old global
   // path leads to the course picker instead of showing auctions without a course.
   { path: 'auctions', redirectTo: '', pathMatch: 'full' },
@@ -92,4 +107,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   { path: 'manage/:courseId/publish', component: PublishOfferPageComponent },
   { path: 'manage/:courseId/edit/:offerId', component: EditOfferPageComponent },
   { path: 'manage/:courseId/sales', component: SalesSummaryPageComponent },
+  { path: 'manage/:courseId/goals', component: CourseGoalsManagePageComponent },
+  { path: 'manage/:courseId/goals/publish', component: PublishGoalPageComponent },
+  { path: 'manage/:courseId/goals/:goalId', component: GoalDetailManagePageComponent },
+  { path: 'manage/:courseId/goals/:goalId/edit', component: EditGoalPageComponent },
 ];

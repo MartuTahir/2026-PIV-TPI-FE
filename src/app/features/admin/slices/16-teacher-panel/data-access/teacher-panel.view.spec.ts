@@ -30,7 +30,6 @@ import {
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
-  toCourseOptions,
   toRiskFilter,
   toStudentRows,
   toTableRows,
@@ -948,7 +947,7 @@ describe('describePanelFailure', () => {
   });
 });
 
-describe('toCourseOptions', () => {
+describe('course naming', () => {
   // The app keeps Angular's default LOCALE_ID; the page passes whatever it is.
   const LOCALE = 'en-US';
 
@@ -961,82 +960,23 @@ describe('toCourseOptions', () => {
     ...overrides,
   });
 
-  it('toCourseOptions_aCohort_isOfferedByItsIdWithNameStatusAndDates', () => {
+  it('cohortStatusAndDates_unreadableDate_isShownAsItArrived', () => {
     // GIVEN / WHEN
-    const options = toCourseOptions([cohort()], LOCALE);
-
-    // THEN
-    expect(options).toEqual([
-      { value: 'C-1', label: 'Programación IV · En curso · 03/08/2026 – 27/11/2026' },
-    ]);
-  });
-
-  it('toCourseOptions_mixedStatuses_runningFirstThenNotStartedThenFinished', () => {
-    // GIVEN
-    const cohorts = [
-      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
-      cohort({ id: 'DRAFT', status: 'DRAFT' }),
-      cohort({ id: 'ACTIVE', status: 'ACTIVE' }),
-    ];
-
-    // WHEN
-    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
-
-    // THEN
-    expect(ids).toEqual(['ACTIVE', 'DRAFT', 'ARCHIVED']);
-  });
-
-  it('toCourseOptions_sameStatus_mostRecentStartFirst', () => {
-    // GIVEN: two cohorts of the same course, told apart by their dates
-    const cohorts = [
-      cohort({ id: 'FIRST-HALF', startDate: '2026-03-09', endDate: '2026-07-03' }),
-      cohort({ id: 'SECOND-HALF', startDate: '2026-08-03', endDate: '2026-11-27' }),
-    ];
-
-    // WHEN
-    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
-
-    // THEN
-    expect(ids).toEqual(['SECOND-HALF', 'FIRST-HALF']);
-  });
-
-  it('toCourseOptions_noCohorts_returnsNoOptions', () => {
-    // GIVEN / WHEN / THEN
-    expect(toCourseOptions([], LOCALE)).toEqual([]);
-  });
-
-  it('toCourseOptions_input_isNotReordered', () => {
-    // GIVEN
-    const cohorts = [cohort({ id: 'B', status: 'ARCHIVED' }), cohort({ id: 'A' })];
-
-    // WHEN
-    toCourseOptions(cohorts, LOCALE);
-
-    // THEN: the list of the resource keeps its order
-    expect(cohorts.map(item => item.id)).toEqual(['B', 'A']);
-  });
-
-  it('toCourseOptions_unreadableDate_isShownAsItArrived', () => {
-    // GIVEN / WHEN
-    const [option] = toCourseOptions([cohort({ startDate: 'pronto' })], LOCALE);
+    const text = cohortStatusAndDates(cohort({ startDate: 'pronto' }), LOCALE);
 
     // THEN: formatDate would throw and take the whole picker down
-    expect(option.label).toContain('pronto – 27/11/2026');
+    expect(text).toContain('pronto – 27/11/2026');
   });
 
-  it('toCourseOptions_unknownStatus_goesLastAndIsShownAsItArrived', () => {
+  it('cohortStatusAndDates_unknownStatus_isShownAsItArrived', () => {
     // GIVEN: a status T02 could add later
-    const cohorts = [
-      cohort({ id: 'NEW', status: 'SUSPENDED' as MyCohortSummary['status'] }),
-      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
-    ];
+    const source = cohort({ status: 'SUSPENDED' as MyCohortSummary['status'] });
 
     // WHEN
-    const options = toCourseOptions(cohorts, LOCALE);
+    const text = cohortStatusAndDates(source, LOCALE);
 
     // THEN
-    expect(options.map(option => option.value)).toEqual(['ARCHIVED', 'NEW']);
-    expect(options[1].label).toContain('SUSPENDED');
+    expect(text).toContain('SUSPENDED');
   });
 
   it('COHORT_STATUS_LABELS_everyStatus_hasWordsForTheUser', () => {
@@ -1111,41 +1051,38 @@ describe('course on screen', () => {
     const source = cohort();
 
     // WHEN
-    const heading = toCourseHeading('C-1', source, LOCALE);
+    const heading = toCourseHeading(source, LOCALE);
 
     // THEN
     expect(heading).toEqual({
       name: 'Programación IV',
       detail: 'En curso · 03/08/2026 – 27/11/2026',
-      hasName: true,
     });
   });
 
-  it('toCourseHeading_cohortNotRead_fallsBackToTheIdAndSaysWhy', () => {
+  it('toCourseHeading_cohortNotRead_saysTheCourseHasNoNameAndWhy_neverShowsTheId', () => {
     // GIVEN: T02 did not answer, or answered with an error
     const source = undefined;
 
     // WHEN
-    const heading = toCourseHeading('6f1c0e2a-uuid', source, LOCALE);
+    const heading = toCourseHeading(source, LOCALE);
 
     // THEN
     expect(heading).toEqual({
-      name: '6f1c0e2a-uuid',
+      name: 'Curso sin nombre',
       detail: COURSE_NAME_UNAVAILABLE,
-      hasName: false,
     });
   });
 
-  it('toCourseHeading_cohortWithoutName_fallsBackToTheId', () => {
+  it('toCourseHeading_cohortWithoutName_saysTheCourseHasNoName', () => {
     // GIVEN
     const source = cohort({ courseBaseName: '' });
 
     // WHEN
-    const heading = toCourseHeading('C-1', source, LOCALE);
+    const heading = toCourseHeading(source, LOCALE);
 
     // THEN
-    expect(heading.name).toBe('C-1');
-    expect(heading.hasName).toBe(false);
+    expect(heading.name).toBe('Curso sin nombre');
   });
 });
 

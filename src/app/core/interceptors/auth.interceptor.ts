@@ -13,10 +13,11 @@ import {
   ApiError,
   ErrorTypeSlug,
   ProblemDetails,
-  errorMessageKey,
   problemTypeSlug,
+  translatedAgreedMessage,
 } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
+import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
@@ -107,25 +108,17 @@ function isProblemDetails(value: unknown): value is ProblemDetails {
 }
 
 /**
- * Agreed user-facing message in the active language. Falls back to the message
- * `ApiError` already carries (the Spanish map or the backend detail) when the
- * slug has no dictionary entry.
- */
-function localizedMessage(i18n: I18nPort, apiError: ApiError): string {
-  const key = apiError.slug ? errorMessageKey(apiError.slug) : null;
-  return key && i18n.has(key) ? i18n.t(key) : apiError.message;
-}
-
-/**
  * Branches on the ProblemDetails `type`, never on the HTTP status alone —
  * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
  * means one of three independent gates (account/password/onboarding).
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
+  const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
   const toast = inject(ToastService);
-  const i18n = inject(I18nPort);
+  // Optional: without the i18n layer the agreed messages stay in Spanish.
+  const i18n = inject(I18nPort, { optional: true });
 
   const handleHttpError = (
     error: unknown,
@@ -136,7 +129,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
     const problem = error.error;
     const slug = problemTypeSlug(problem);
-    const apiError = new ApiError(problem, slug);
+    const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
 
     switch (slug) {
       case 'session-closed':
@@ -180,10 +173,21 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         }
         return throwError(() => apiError);
 
+      case 'terms-pending':
+        // Scenario 6: the active version's enforcementDate crosses while the session is
+        // already open — the next request just starts failing, with no event to wait for.
+        // The claim is still `false` from the last /me, so gatesGuard would let Back or any
+        // link leave /accept-terms and the next request would bounce the user right back.
+        tokenStore.patchClaims({ termsReacceptanceRequired: true });
+        if (router.url !== '/accept-terms') {
+          void router.navigateByUrl('/accept-terms');
+        }
+        return throwError(() => apiError);
+
       case 'service-unavailable': {
         if (currentReq.context.get(RETRIED_503)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
-            toast.error(localizedMessage(i18n, apiError));
+            toast.error(apiError.message);
           }
           return throwError(() => apiError);
         }
@@ -202,7 +206,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       default:
         if (!(slug && INLINE_HANDLED.has(slug)) && !currentReq.context.get(SKIP_ERROR_TOAST)) {
-          toast.error(localizedMessage(i18n, apiError));
+          toast.error(apiError.message);
         }
         return throwError(() => apiError);
     }

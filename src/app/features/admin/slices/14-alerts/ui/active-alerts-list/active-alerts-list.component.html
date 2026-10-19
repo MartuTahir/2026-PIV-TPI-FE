@@ -13,13 +13,16 @@
       [value]="searchName()"
       (valueChange)="searchName.set($event)"
     />
-    <generic-input
+    <!-- The same searchable course picker as every other screen: pick by name, never type an id. -->
+    <app-course-picker
       class="filter-course"
-      type="search"
-      label="Buscar por curso"
-      placeholder="Ej.: COH-2026, Global..."
-      [value]="searchCourse()"
-      (valueChange)="searchCourse.set($event)"
+      [label]="filterTexts().label"
+      [allowAll]="true"
+      [allLabel]="filterTexts().all"
+      [restrictTo]="courseIds()"
+      [specialOptions]="platformOption()"
+      [value]="courseFilter()"
+      (valueChange)="courseFilter.set($event)"
     />
   </div>
 
@@ -35,13 +38,12 @@
           class="alert-card"
           padding="md"
           [class.alert-resolved]="alert.status === 'RESOLVED'"
-          [class.alert-active]="alert.status === 'ACTIVE'"
         >
           <div class="alert-header">
             <div class="alert-title-group">
               <span class="indicator-title">{{ getIndicatorLabel(alert) }}</span>
               @if (alert.courseId) {
-                <generic-badge tone="primary" size="sm">{{ alert.courseId }}</generic-badge>
+                <generic-badge tone="primary" size="sm">{{ courseLabel(alert) }}</generic-badge>
               } @else {
                 <generic-badge tone="neutral" size="sm">Global</generic-badge>
               }
@@ -50,7 +52,7 @@
               @if (alert.status === 'ACTIVE') {
                 <generic-badge tone="danger" size="sm">Activa</generic-badge>
               } @else {
-                <generic-badge tone="neutral" size="sm">Inactiva</generic-badge>
+                <generic-badge tone="neutral" size="sm">Resuelta</generic-badge>
               }
             </div>
           </div>
@@ -85,6 +87,22 @@
           </div>
 
           <div class="alert-footer">
+            @if (alert.notifiedAt) {
+              <generic-button variant="ghost" size="sm" class="notified-button" [disabled]="true">
+                Notificación enviada el {{ alert.notifiedAt | date: 'dd/MM/yyyy' }} a las
+                {{ alert.notifiedAt | date: 'HH:mm' }}
+              </generic-button>
+            } @else if (alert.status === 'ACTIVE') {
+              <generic-button
+                variant="primary"
+                size="sm"
+                class="notify-button"
+                (click)="notify.emit(alert)"
+              >
+                Notificar Alumnos
+              </generic-button>
+            }
+
             @if (alert.status === 'ACTIVE') {
               <generic-button variant="success" size="sm" (click)="resolve.emit(alert)">
                 Marcar como resuelta

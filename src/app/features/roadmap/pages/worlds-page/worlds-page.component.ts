@@ -35,10 +35,10 @@ import {
   type ArchipelagoSection,
   type ArchipelagoAtmosphere,
 } from '../../engine/archipelago-3d.service';
+import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericEmptyState,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -70,7 +70,6 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
-    GenericButtonStyle,
     GenericEmptyState,
     GenericSegmented,
     GenericSpinner,
@@ -103,7 +102,7 @@ function supportsWebgl(): boolean {
                 {{ 'worldsPage.hint' | t }}
               </div>
 
-              <!-- Atmosphere & Zoom Floating Controls HUD -->
+              <!-- Atmosphere Floating Controls HUD -->
               <div
                 class="worlds-atmosphere-overlay"
                 role="toolbar"
@@ -116,17 +115,6 @@ function supportsWebgl(): boolean {
                   [value]="atmosphere()"
                   (valueChange)="onAtmosphereChange($event)"
                 />
-                <button
-                  type="button"
-                  genericButton
-                  variant="secondary"
-                  (click)="resetZoom()"
-                  [title]="'worldsPage.resetZoomTitle' | t"
-                  [attr.aria-label]="'worldsPage.resetZoomTitle' | t"
-                >
-                  <span aria-hidden="true">🔍</span>
-                  <span>{{ 'worldsPage.resetZoom' | t }}</span>
-                </button>
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -391,6 +379,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly router = inject(Router);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
+  /** Where the boat was docked: coming back from a unit puts it there, not at the start. */
+  private readonly docks = inject(ArchipelagoDockService);
 
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
@@ -443,7 +433,7 @@ export class WorldsPageComponent implements OnDestroy {
       { initialValue: '' },
     );
     this.store.open(id);
-    this.chosenId.set(this.course()?.sections[0]?.id ?? null);
+    this.chosenId.set(this.startingIsland());
 
     // Listen to section updates emitted by the teacher in real time
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
@@ -523,7 +513,11 @@ export class WorldsPageComponent implements OnDestroy {
       sections,
       {
         onSelect: id => this.choose(id, true),
-        onDock: id => this.choose(id, false),
+        onDock: id => {
+          this.docks.remember(this.courseId, id);
+          this.choose(id, false);
+        },
+        onDeselect: () => this.closeCard(),
         onHover: (id, x, y) => {
           this.hoveredId.set(id);
           if (id && x !== undefined && y !== undefined) {
@@ -531,7 +525,8 @@ export class WorldsPageComponent implements OnDestroy {
           }
         },
       },
-      this.chosenId() ?? undefined,
+      // The chosen island, or the one the boat was docked at before entering a unit
+      this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
   }
 
@@ -555,7 +550,28 @@ export class WorldsPageComponent implements OnDestroy {
       this.choose(sections[num - 1].id, true);
     } else if (e.key === 'Enter') {
       this.enter();
+    } else if (e.key === 'Escape') {
+      this.closeCard();
     }
+  }
+
+  /**
+   * Island the archipelago opens on: the one the boat was docked at before entering a unit, if the
+   * course still has it, or the first one.
+   */
+  private startingIsland(): string | null {
+    const sections = this.course()?.sections ?? [];
+    const last = this.docks.lastOf(this.courseId);
+    return sections.find(u => u.id === last)?.id ?? sections[0]?.id ?? null;
+  }
+
+  /**
+   * Closes the unit's card: a click outside the islands, or Escape. Never while the boat docks to
+   * open that unit, so the trip is not left without its card.
+   */
+  protected closeCard(): void {
+    if (this.docking()) return;
+    this.chosenId.set(null);
   }
 
   protected choose(id: string, navigate = true): void {
@@ -572,6 +588,8 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a || !uid || this.docking()) return;
     // A unit that waits for others is not entered: the card already says which ones.
     if (this.lockMessage(uid)) return;
+    // Back from the unit, the boat waits at its island
+    this.docks.remember(a.id, uid);
 
     // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
     if (this.engineStarted) {
@@ -633,12 +651,6 @@ export class WorldsPageComponent implements OnDestroy {
     this.atmosphere.set(mode);
     if (this.engineStarted) {
       this.archipelago3d.setAtmosphere(mode);
-    }
-  }
-
-  protected resetZoom(): void {
-    if (this.engineStarted) {
-      this.archipelago3d.resetCameraZoom();
     }
   }
 

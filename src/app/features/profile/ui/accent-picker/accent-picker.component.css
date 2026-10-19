@@ -8,7 +8,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: var(--space-3);
-  align-items: start;
+  align-items: stretch;
 }
 
 .col {
@@ -23,7 +23,9 @@
   font-weight: 700;
 }
 
+/* Pushes the preview down so the sandbox ends where the free picker next to it ends. */
 .block-title.small {
+  margin-top: auto;
   font-size: var(--fs-micro);
   color: var(--text-muted);
 }
@@ -226,10 +228,24 @@
 
 .hex-field:focus-within {
   border-color: var(--border-highlight);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .hex-field.invalid {
   border-color: var(--accent-danger);
+}
+
+/* Says why the field is invalid, so the state does not rely on the red border alone. */
+.hex-error {
+  display: flex;
+  flex-basis: 100%;
+  order: 1;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--accent-danger);
 }
 
 .hex-prefix {

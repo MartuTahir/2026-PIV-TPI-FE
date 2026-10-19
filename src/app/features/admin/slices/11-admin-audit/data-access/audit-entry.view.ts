@@ -10,10 +10,72 @@ export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 /** Placeholder for a value the backend did not report. */
 export const MISSING_VALUE = '—';
 
+/** Account ids are UUIDs; a person must never be read as one on screen. */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Name shown for a person whose account could not be named (also the export default). */
+export const UNNAMED_PERSON = 'Usuario sin nombre';
+
+/** Whether a value is an account id, which the ADMIN must not be shown as it is. */
+export function isUuid(value: string | null | undefined): boolean {
+  return UUID_PATTERN.test(value?.trim() ?? '');
+}
+
+/** How a person is named: the names already read, and the texts for when there is none. */
+export interface PersonNaming {
+  /** Fallback for an account that could not be named. */
+  unnamed: string;
+  /** True while names are still being read, so the cell waits instead of saying "unnamed". */
+  resolving: boolean;
+}
+
+/**
+ * Text for an id that names a person: the name when it is known; for an account id never the id
+ * itself ("…" while its name is being read, the unnamed text otherwise); any other code as it came.
+ *
+ * @param id actor or resource id of the entry
+ * @param names names read so far, by account id
+ * @param naming texts for the cases without a name
+ */
+export function personLabel(
+  id: string | null | undefined,
+  names: ReadonlyMap<string, string>,
+  naming: PersonNaming,
+): string {
+  const value = id?.trim() ?? '';
+  if (value === '') {
+    return MISSING_VALUE;
+  }
+  if (!isUuid(value)) {
+    return value;
+  }
+  // A name made only of spaces (an account without names) is no name: it falls back like a missing one.
+  const name = names.get(value)?.trim();
+  if (name) {
+    return name;
+  }
+  return naming.resolving ? '…' : naming.unnamed;
+}
+
+/** Account ids an entry names (its actor and, when it is an account id, its resource). */
+export function personIdsOf(entries: AuditEntry[]): string[] {
+  const ids = new Set<string>();
+  for (const entry of entries) {
+    for (const id of [entry.actorId, resourceOf(entry)]) {
+      if (id && isUuid(id)) {
+        ids.add(id.trim());
+      }
+    }
+  }
+  return [...ids];
+}
+
 /** One audit record flattened for the CSV export. */
 export type AuditExportRow = Record<string, unknown> & {
   occurredAt: string;
   actor: string;
+  /** Raw id of the actor, in its own column: the actor column holds the name. */
+  actorId: string;
   role: string;
   action: string;
   resource: string;
@@ -27,6 +89,7 @@ export type AuditExportRow = Record<string, unknown> & {
 export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
   { key: 'occurredAt', header: 'Fecha' },
   { key: 'actor', header: 'Actor' },
+  { key: 'actorId', header: 'Id del actor' },
   { key: 'role', header: 'Rol' },
   { key: 'action', header: 'Acción' },
   { key: 'resource', header: 'Recurso' },
@@ -37,11 +100,11 @@ export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
 
 /**
  * Audited resource of an entry. The payload has no fixed shape, so the known
- * keys are tried in order: `resource`, then `targetKey`.
+ * keys are tried in order: `resource`, `paramKey` (a parameter change), then `targetKey`.
  */
 export function resourceOf(entry: AuditEntry): string {
   const payload = entry.payload ?? {};
-  for (const key of ['resource', 'targetKey']) {
+  for (const key of ['resource', 'paramKey', 'targetKey']) {
     const value = payload[key];
     if (typeof value === 'string' && value.trim() !== '') {
       return value;
@@ -71,14 +134,24 @@ export function formatAuditTimestamp(value: string, locale: string): string {
  *
  * @param entry audit record
  * @param locale locale of the app, for the timestamp
+ * @param naming names read so far and the unnamed text; without it an account id reads as unnamed
  */
-export function toAuditExportRow(entry: AuditEntry, locale: string): AuditExportRow {
+export function toAuditExportRow(
+  entry: AuditEntry,
+  locale: string,
+  naming: { names: ReadonlyMap<string, string>; unnamed: string } = {
+    names: new Map(),
+    unnamed: UNNAMED_PERSON,
+  },
+): AuditExportRow {
+  const person = { unnamed: naming.unnamed, resolving: false };
   return {
     occurredAt: formatAuditTimestamp(entry.occurredAt, locale),
-    actor: entry.actorId ?? MISSING_VALUE,
+    actor: personLabel(entry.actorId, naming.names, person),
+    actorId: entry.actorId ?? MISSING_VALUE,
     role: entry.role ?? MISSING_VALUE,
     action: entry.eventType,
-    resource: resourceOf(entry),
+    resource: personLabel(resourceOf(entry), naming.names, person),
     source: entry.source ?? MISSING_VALUE,
     trace: fullTrace(entry),
     detail: entry.payload ?? null,

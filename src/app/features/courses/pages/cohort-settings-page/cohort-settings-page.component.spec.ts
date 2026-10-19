@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -6,11 +6,17 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
+import {
+  CohortParametersConfiguration,
+  CohortParametersPatchRequest,
+} from '../../data-access/cohort-parameters.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { nameConflict } from '../../data-access/http-error.testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
@@ -43,6 +49,33 @@ class CoursesServiceStub {
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  readonly parametersResourceReload = vi.fn<() => void>();
+  readonly parametersResourceValue = signal<CohortParametersConfiguration | undefined>(undefined);
+  readonly parametersResourceError = signal<unknown>(null);
+  readonly parametersResourceLoading = signal(false);
+  getCohortParametersResource = vi.fn(
+    (
+      _cohortId: () => string | null | undefined,
+    ): HttpResourceRef<CohortParametersConfiguration | undefined> =>
+      ({
+        value: this.parametersResourceValue,
+        isLoading: this.parametersResourceLoading,
+        error: this.parametersResourceError,
+        reload: this.parametersResourceReload,
+      }) as unknown as HttpResourceRef<CohortParametersConfiguration | undefined>,
+  );
+  patchCohortParameters =
+    vi.fn<
+      (
+        id: string,
+        revision: number,
+        payload: CohortParametersPatchRequest,
+      ) => Observable<CohortParametersConfiguration>
+    >();
+  restoreCohortParameter =
+    vi.fn<
+      (id: string, key: string, revision: number) => Observable<CohortParametersConfiguration>
+    >();
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -146,6 +179,93 @@ describe('CohortSettingsPageComponent', () => {
     expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
   });
 
+  it('shows the parameters editor in its own tab next to configuration', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.settings-tabs generic-tabs')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+
+    component.setActiveTab('parameters');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeNull();
+    expect(text()).toContain('Parámetros del curso');
+
+    component.setActiveTab('configuration');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+  });
+
+  it('saves parameters override and reloads the resource', () => {
+    const config: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        'PAR-03': {
+          value: { optional: 80, mandatory: 120 },
+          globalVersion: 1,
+          mode: 'OVERRIDDEN',
+          overridden: true,
+          basedOnGlobalVersion: 1,
+          updatedBy: 'teacher',
+          updatedAt: '2026-10-18T10:00:00Z',
+        },
+      },
+    };
+    service.parametersResourceValue.set({
+      courseCohortId: 'cohort-1',
+      revision: 3,
+      parameters: {},
+    });
+    service.patchCohortParameters.mockReturnValueOnce(of(config));
+
+    component.saveParameters({ parameters: { 'PAR-03': { optional: 80, mandatory: 120 } } });
+
+    expect(service.patchCohortParameters).toHaveBeenCalledWith('cohort-1', 3, {
+      parameters: { 'PAR-03': { optional: 80, mandatory: 120 } },
+    });
+    expect(component.parametersConfiguration()).toEqual(config);
+    expect(service.parametersResourceReload).toHaveBeenCalled();
+  });
+
+  it('restores parameter to default and reloads the resource', () => {
+    const config: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 5,
+      parameters: {},
+    };
+    service.parametersResourceValue.set({
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {},
+    });
+    service.restoreCohortParameter.mockReturnValueOnce(of(config));
+
+    component.restoreParameter('PAR-03');
+
+    expect(service.restoreCohortParameter).toHaveBeenCalledWith('cohort-1', 'PAR-03', 4);
+    expect(component.parametersConfiguration()).toEqual(config);
+    expect(service.parametersResourceReload).toHaveBeenCalled();
+  });
+
+  it('handles conflict (409) when saving parameters by reloading the resource', () => {
+    service.parametersResourceValue.set({
+      courseCohortId: 'cohort-1',
+      revision: 3,
+      parameters: {},
+    });
+    const conflictError = new HttpErrorResponse({ status: 409 });
+    service.patchCohortParameters.mockReturnValueOnce(throwError(() => conflictError));
+
+    component.saveParameters({ parameters: { 'PAR-03': { optional: 80 } } });
+
+    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.conflict'));
+    expect(service.parametersResourceReload).toHaveBeenCalled();
+  });
+
   it('saves the changes and reflects them in the cohort context', () => {
     const updated: CourseCohortDetail = {
       ...cohort,
@@ -209,6 +329,28 @@ describe('CohortSettingsPageComponent', () => {
     expect(text()).toContain('No se pudo guardar');
     expect(component.saveSuccess()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('explains that the new display name is already used by another cohort', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      throwError(() => nameConflict('course-cohort-name-taken')),
+    );
+    component.save({ settings: { displayName: 'Otra' } });
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe('Ya existe un curso con ese nombre. Elegí otro nombre.');
+  });
+
+  it('reads the status of the problem the interceptor hands over', () => {
+    service.updateCohortConfiguration.mockReturnValueOnce(
+      throwError(
+        () => new ApiError({ ...nameConflict('access-denied').problem, status: 403 }, null),
+      ),
+    );
+    component.save({ settings: { displayName: 'Otra' } });
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');
   });
 
   it('explains the enrollment rules rejected by the backend', () => {
@@ -596,6 +738,63 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('shows how many evaluations block the archive when the evaluator rejects it', () => {
+    service.archiveCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/pending-llm-evaluations',
+              title: 'Conflict',
+              status: 409,
+              detail: '3 evaluation(s) are still waiting for a grade in llm-service',
+              instance: '/api/course/course-cohorts/cohort-1/archive',
+              requestId: 'req-1',
+              code: 'PENDING_LLM_EVALUATIONS',
+              pendingCount: 3,
+              oldestPendingAt: '2026-10-08T14:30:00Z',
+            } as ProblemDetails,
+            null,
+          ),
+      ),
+    );
+    component.isArchiveConfirmationOpen.set(true);
+
+    component.archiveCohort();
+    fixture.detectChanges();
+
+    expect(text()).toContain('El evaluador todavía tiene 3 intento(s) sin nota publicada');
+    expect(text()).toContain('desde el 08/10/2026');
+    expect(facade.cohort()?.status).toBe('ACTIVE');
+    expect(cohortList.reload).not.toHaveBeenCalled();
+  });
+
+  it('does not archive when the evaluator cannot confirm', () => {
+    service.archiveCourseCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/service-unavailable',
+              title: 'Service Unavailable',
+              status: 503,
+              detail: 'Evaluador (llm-service) is not available',
+              instance: '/api/course/course-cohorts/cohort-1/archive',
+              requestId: 'req-2',
+            },
+            'service-unavailable',
+          ),
+      ),
+    );
+    component.isArchiveConfirmationOpen.set(true);
+
+    component.archiveCohort();
+    fixture.detectChanges();
+
+    expect(text()).toContain('El Motor de Desafíos o el evaluador no están disponibles');
+    expect(facade.cohort()?.status).toBe('ACTIVE');
   });
 
   it('uses the cohort display name in the archive confirmation', () => {

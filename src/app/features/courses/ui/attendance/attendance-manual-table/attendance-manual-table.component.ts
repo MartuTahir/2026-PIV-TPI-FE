@@ -126,6 +126,7 @@ const CHECK_COLUMN_PREFIX = 'check-';
           <span class="alerts">
             @for (alert of alertsOf(row['id']); track alert.id) {
               <generic-badge [tone]="levelTone(alert.level)" size="sm">
+                {{ 'courses.attendance.qr.alerts.levels.' + alert.level | t }} ·
                 {{ 'courses.attendance.qr.alerts.types.' + alert.type | t }}
               </generic-badge>
             } @empty {
@@ -165,7 +166,11 @@ const CHECK_COLUMN_PREFIX = 'check-';
       outline-offset: 2px;
     }
 
-    /* The table scrolls inside its box, with the header row and the student column left in place. */
+    /*
+     * TODO(ui-kit#165): drop these ::ng-deep rules once GenericTable supports a scrollable body,
+     * sticky header and sticky columns natively.
+     * The table scrolls inside its box, with the header row and the student column left in place.
+     */
     :host ::ng-deep .tpi-table-wrap {
       max-height: 85vh;
       overflow: auto;

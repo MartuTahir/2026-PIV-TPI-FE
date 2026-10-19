@@ -25,7 +25,7 @@ import {
   GenericModal,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericCheckbox,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -33,6 +33,8 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
@@ -53,7 +55,6 @@ import {
   withoutRetryOptions,
 } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -91,7 +92,7 @@ import {
     GenericInput,
     GenericModal,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericCheckbox,
     GenericTextarea,
     OverlayFocusDirective,
@@ -136,6 +137,26 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly loadedOpensAt = signal<string | null>(null);
   /** The opening date comes from its own read; without it an edit would erase it. */
   readonly openingResource = this.service.getChallengeOpeningResource(() => this.challengeId());
+  private readonly resourceRetries = watchChallengeResourceRetries({
+    catalog: {
+      error: () => this.catalogResource.error(),
+      isLoading: () => this.catalogResource.isLoading(),
+      hasValue: () => this.catalogResource.hasValue?.() ?? false,
+      reload: () => this.catalogResource.reload(),
+    },
+    versions: {
+      error: () => this.versionsResource.error(),
+      isLoading: () => this.versionsResource.isLoading(),
+      hasValue: () => this.versionsResource.hasValue?.() ?? false,
+      reload: () => this.versionsResource.reload(),
+    },
+    opening: {
+      error: () => this.openingResource.error(),
+      isLoading: () => this.openingResource.isLoading(),
+      hasValue: () => this.openingResource.hasValue?.() ?? false,
+      reload: () => this.openingResource.reload(),
+    },
+  });
   /** Whether the saved opening date still lies ahead: publishing then asks how to open. */
   readonly scheduledOpening = computed(() => isFutureOpening(this.loadedOpensAt()));
   /** Opening date shown in the publish choice. */
@@ -149,7 +170,10 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
   });
   /** Saving is held while the opening date could not be read, so it is never erased by accident. */
-  readonly openingUnknown = computed(() => !!this.challengeId() && !!this.openingResource.error());
+  readonly openingUnknown = computed(
+    () =>
+      !!this.challengeId() && (this.openingResource.isLoading() || !!this.openingResource.error()),
+  );
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly isAdvancedMode = signal(false);
@@ -447,7 +471,9 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   /** Points the blocked notice at the advanced settings when only they hold the problem. */
   readonly saveBlockedKey = computed(() => {
     if (this.openingUnknown()) {
-      return 'challengeForm.saveBlockedOpening';
+      return this.openingResource.isLoading()
+        ? 'challengeForm.openingLoading'
+        : 'challengeForm.saveBlockedOpening';
     }
     return this.basicFieldsValid()
       ? 'challengeForm.saveBlockedSettings'
@@ -541,6 +567,16 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         }
       }
     });
+  }
+
+  /** Retries initial challenge reads after a transient network or server failure. */
+  retryInitialLoad(): void {
+    this.resourceRetries.retryAll();
+  }
+
+  /** Retries only the opening-date read, which must succeed before a safe save. */
+  retryOpeningDate(): void {
+    this.resourceRetries.retry('opening');
   }
 
   /** Reveals or resets advanced settings, confirming before discarding custom values. */

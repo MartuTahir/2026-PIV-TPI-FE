@@ -4,8 +4,8 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortTeachingStaff } from './cohort-tutors.util';
 import { CourseCohortPageResponse } from './course-cohort.models';
 import { CourseCohortProfessorItem } from './professor-assignment.models';
@@ -82,6 +82,15 @@ class HttpGenericServiceStub {
     this.patchOptions = options;
     return of({ id: 'cohort-1', settings: { displayName: 'Comisión 1' } } as T);
   }
+
+  putEndpoint = '';
+  putBody: unknown;
+
+  put<T>(endpoint: string, body: unknown): Observable<T> {
+    this.putEndpoint = endpoint;
+    this.putBody = body;
+    return of({ id: 'cohort-1', invitationCode: 'MI-CODIGO' } as T);
+  }
 }
 
 describe('CoursesService', () => {
@@ -122,7 +131,8 @@ describe('CoursesService', () => {
       shortDescription: 'Materia avanzada',
       longDescription: 'Materia avanzada de desarrollo',
     });
-    expect(httpService.postOptions).toBeUndefined();
+    // The drawer shows the failure next to the form, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries active course bases by institution', () => {
@@ -148,7 +158,7 @@ describe('CoursesService', () => {
       endDate: '2026-07-31',
       professorId: 'prof-1',
     });
-    expect(httpService.postOptions).toBeUndefined();
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends the AI choice when creating a Course Cohort', () => {
@@ -175,6 +185,18 @@ describe('CoursesService', () => {
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
   });
 
+  it('puts the custom invitation code to the invitation code endpoint', () => {
+    let invitationCode: string | null | undefined;
+    service
+      .setInvitationCode('cohort-uuid-123', 'MI-CODIGO')
+      .subscribe(cohort => (invitationCode = cohort.invitationCode));
+
+    expect(httpService.putEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/invitation-code');
+    // camelCase here: caseConverterInterceptor sends it as { invitation_code }.
+    expect(httpService.putBody).toEqual({ invitationCode: 'MI-CODIGO' });
+    expect(invitationCode).toBe('MI-CODIGO');
+  });
+
   it('sends patch request to activateCourseCohort endpoint', () => {
     service.activateCourseCohort('cohort-uuid-123').subscribe();
 
@@ -193,6 +215,7 @@ describe('CoursesService', () => {
     service.archiveCourseCohort('cohort-uuid-123').subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/archive');
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends patch request to deactivateCourseCohort endpoint', () => {
@@ -492,7 +515,7 @@ describe('CoursesService', () => {
       endDate: '2026-08-15',
       settings: { displayName: 'Comisión 1', color: '', maxStudents: null },
     });
-    expect(httpService.patchOptions).toBeUndefined();
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });
 

@@ -7,6 +7,7 @@ import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
   Alert,
+  AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
@@ -98,18 +99,24 @@ export class AlertsService {
   }
 
   /**
-   * Triggers immediate threshold evaluation across all enabled indicators.
-   */
-  evaluateThresholds(): Observable<Alert[]> {
-    return this.http.post<Alert[], Record<string, never>>(`${ALERTS_ENDPOINT}/evaluate`, {});
-  }
-
-  /**
    * Manually resolves an active alert.
    *
    * @param id alert unique identifier.
    */
   resolveAlert(id: string): Observable<Alert> {
     return this.http.post<Alert, Record<string, never>>(`${ALERTS_ENDPOINT}/${id}/resolve`, {});
+  }
+
+  /**
+   * Dispatches manual notification to students affected by an active alert (HU23 / S3-28 / S3-30).
+   *
+   * @param id alert unique identifier.
+   * @param request optional notification request with target student IDs and custom reason.
+   */
+  notifyAlert(id: string, request?: AlertNotificationRequest): Observable<Alert> {
+    return this.http.post<Alert, AlertNotificationRequest>(
+      `${ALERTS_ENDPOINT}/${id}/notify`,
+      request ?? {},
+    );
   }
 }

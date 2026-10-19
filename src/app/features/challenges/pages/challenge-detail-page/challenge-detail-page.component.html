@@ -25,13 +25,20 @@
     </generic-button>
   </header>
 
-  @if ((versionsResource.isLoading() || catalogResource.isLoading()) && !resolvedChallenge()) {
-    <generic-spinner [label]="'challengeForm.loading' | t" />
+  @if (
+    (versionsResource.isLoading() || catalogResource.isLoading() || openingResource.isLoading()) &&
+    !resolvedChallenge()
+  ) {
+    <generic-skeleton variant="card" />
   } @else if (!resolvedChallenge()) {
     <generic-empty-state
       [title]="'challengeForm.loadError' | t"
       [description]="'challengeForm.loadErrorDescription' | t"
-    />
+    >
+      <generic-button action variant="ghost" size="sm" (click)="retryInitialLoad()">
+        {{ 'teacherCatalog.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
   } @else {
     <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
       @if (isArchived()) {
@@ -262,6 +269,7 @@
               </generic-button>
             </div>
           } @else {
+            <!-- ui-review: UI-035 publish-section and page-actions are separate action zones -->
             <generic-button
               type="button"
               variant="primary"
@@ -277,6 +285,11 @@
       <footer class="page-actions">
         @if (showSaveBlocked()) {
           <p class="save-blocked" role="status">{{ saveBlockedKey() | t }}</p>
+          @if (openingResource.error()) {
+            <generic-button type="button" variant="ghost" size="sm" (click)="retryOpeningDate()">
+              {{ 'teacherCatalog.retry' | t }}
+            </generic-button>
+          }
         }
         <generic-button
           type="button"

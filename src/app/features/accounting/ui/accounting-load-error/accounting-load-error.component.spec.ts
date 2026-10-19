@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { AccountingLoadError } from '../../data-access/accounting-error';
+import { ERROR_MESSAGES } from '../../../../core/models/problem-details.model';
 import { AccountingLoadErrorComponent } from './accounting-load-error.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -57,10 +58,10 @@ describe('AccountingLoadErrorComponent', () => {
     expect(host.textContent).toContain('Probá de nuevo en unos segundos');
   });
 
-  it('asks to sign in again when the session expired', () => {
+  it('shows the interceptor message when the session expired, without a retry', () => {
     show({ kind: 'session-expired', status: 401 });
 
-    expect(host.textContent).toContain('Volvé a iniciar sesión');
+    expect(host.textContent).toContain(ERROR_MESSAGES['not-authenticated']);
     expect(retryButton()).toBeUndefined();
   });
 
@@ -72,17 +73,19 @@ describe('AccountingLoadErrorComponent', () => {
     expect(retryButton()).toBeUndefined();
   });
 
-  it('explains a forbidden read without a useless retry', () => {
+  it('shows the interceptor message for a forbidden read, without a useless retry', () => {
     show({ kind: 'forbidden', status: 403 });
 
-    expect(host.textContent).toContain('solo para los alumnos del curso');
+    expect(host.textContent).toContain('No pudimos cargar tu economía');
+    expect(host.textContent).toContain(ERROR_MESSAGES['access-denied']);
     expect(retryButton()).toBeUndefined();
   });
 
-  it('explains an unavailable service', () => {
+  it('shows the interceptor message for an unavailable service', () => {
     show({ kind: 'unavailable', status: 503 });
 
-    expect(host.textContent).toContain('El servicio no está disponible');
+    expect(host.textContent).toContain(ERROR_MESSAGES['service-unavailable']);
+    expect(retryButton()).toBeDefined();
   });
 
   it('shows the request id when the backend sent one', () => {

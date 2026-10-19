@@ -5,6 +5,7 @@ import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from
 
 import { HttpGenericService } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
+import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
@@ -26,6 +27,10 @@ import {
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
+  CohortParametersConfiguration,
+  CohortParametersPatchRequest,
+} from './cohort-parameters.models';
+import {
   CloneCourseCohortRequest,
   CohortStatus,
   CourseCohortPageResponse,
@@ -33,6 +38,7 @@ import {
   CreateCourseCohortRequest,
   MembershipRole,
   MyCohortSummary,
+  SetInvitationCodeRequest,
 } from './course-cohort.models';
 import { EnrollmentPageResponse, EnrollmentResponse, EnrollmentStatus } from './enrollment.models';
 import {
@@ -54,6 +60,14 @@ import {
 } from './cohort-invitations.models';
 
 /**
+ * Options for a request whose failure the screen shows next to the form: the auth interceptor
+ * skips its generic toast. A new context per request, because the interceptor writes to it.
+ */
+function inlineErrorOptions(): { context: HttpContext } {
+  return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+}
+
+/**
  * Example data-access service for the Courses feature.
  *
  * This is intentionally a minimal scaffolding example. Replace the
@@ -63,6 +77,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort, { optional: true });
 
   /** Retrieves the active Institution used to create Course Bases. */
   getInstitutionByName(name: string): Observable<InstitutionResponse> {
@@ -81,6 +96,7 @@ export class CoursesService {
     return this.httpService.post<CourseBaseResponse, CreateCourseBaseRequest>(
       '/course/course-base',
       payload,
+      inlineErrorOptions(),
     );
   }
 
@@ -101,6 +117,7 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, CreateCourseCohortRequest>(
       '/course/course-cohorts',
       cleanPayload,
+      inlineErrorOptions(),
     );
   }
 
@@ -112,6 +129,7 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
       `/course/course-cohorts/${originCohortId}/clone`,
       payload,
+      inlineErrorOptions(),
     );
   }
 
@@ -120,6 +138,14 @@ export class CoursesService {
     return this.httpService.post<CourseCohortResponse, Record<string, never>>(
       `/course/course-cohorts/${cohortId}/invitation-code`,
       {},
+    );
+  }
+
+  /** Replaces the invitation code with a custom one chosen by the professor or manager. */
+  setInvitationCode(cohortId: string, invitationCode: string): Observable<CourseCohortResponse> {
+    return this.httpService.put<CourseCohortResponse, SetInvitationCodeRequest>(
+      `/course/course-cohorts/${cohortId}/invitation-code`,
+      { invitationCode },
     );
   }
 
@@ -136,12 +162,15 @@ export class CoursesService {
 
   /**
    * Archives an active Course Cohort. Rejected with 409 (reason in `code`) while
-   * something academic is pending, or 503 when Motor de Desafíos is unavailable.
+   * something academic is pending, including attempts still waiting for a grade
+   * in the evaluator, or 502/503 when Motor de Desafíos or the evaluator cannot
+   * confirm. The settings page explains every failure inline, so no global toast.
    */
   archiveCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
     return this.httpService.post<CourseCohortResponse, Record<string, never>>(
       `/course/course-cohorts/${cohortId}/archive`,
       {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -529,6 +558,42 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortDetail, UpdateCohortConfigurationRequest>(
       `/course/course-cohorts/${courseCohortId}`,
       payload,
+      inlineErrorOptions(),
+    );
+  }
+
+  /** Reads the effective Courses parameters for one cohort, including its revision. */
+  getCohortParametersResource(
+    cohortId: () => string | null | undefined,
+  ): HttpResourceRef<CohortParametersConfiguration | undefined> {
+    return this.httpService.resource<CohortParametersConfiguration>(() => {
+      const id = cohortId();
+      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/configuration` : undefined;
+    });
+  }
+
+  /** Creates or updates only the cohort parameter overrides supplied by the editor. */
+  patchCohortParameters(
+    cohortId: string,
+    revision: number,
+    payload: CohortParametersPatchRequest,
+  ): Observable<CohortParametersConfiguration> {
+    return this.httpService.patch<CohortParametersConfiguration, CohortParametersPatchRequest>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration`,
+      payload,
+      { headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` } },
+    );
+  }
+
+  /** Removes a cohort override so Courses resolves the current global default again. */
+  restoreCohortParameter(
+    cohortId: string,
+    key: string,
+    revision: number,
+  ): Observable<CohortParametersConfiguration> {
+    return this.httpService.delete<CohortParametersConfiguration>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration/${encodeURIComponent(key)}`,
+      { headers: { 'If-Match': `"${revision}"` } },
     );
   }
 
@@ -617,6 +682,7 @@ export class CoursesService {
       this.httpService.getBlob(
         `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
       ),
+      this.i18n,
     );
   }
 }

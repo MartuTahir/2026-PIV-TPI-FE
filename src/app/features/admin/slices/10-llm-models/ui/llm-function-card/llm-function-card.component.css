@@ -2,16 +2,21 @@
   display: block;
 }
 
+/* grid so the kit card body stretches to the row height */
 .function {
   display: grid;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
+  height: 100%;
 }
 
 .function.dirty {
   border-color: var(--tpi-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tpi-primary) 18%, transparent);
+}
+
+section {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
 }
 
 .head {
@@ -42,16 +47,9 @@
   font-size: var(--fs-h3);
 }
 
-.title small,
 .mono {
   font-family: var(--font-mono, ui-monospace, monospace);
   overflow-wrap: anywhere;
-}
-
-.title small {
-  font-size: var(--fs-micro);
-  font-weight: 500;
-  color: var(--tpi-text-secondary);
 }
 
 .overrides {
@@ -61,6 +59,7 @@
 .body {
   display: grid;
   gap: var(--space-3);
+  align-content: start;
   padding: var(--space-1) var(--space-4) var(--space-4);
 }
 
@@ -78,24 +77,11 @@
   color: var(--tpi-text-secondary);
 }
 
-.candidate {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-small);
-  background: color-mix(in srgb, var(--tpi-warning) 10%, transparent);
-  border: 1px dashed var(--tpi-warning);
-  border-radius: var(--radius-card);
-}
-
 .slot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-2);
-  align-items: end;
+  gap: var(--space-2);
 }
 
-.actions,
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -103,10 +89,9 @@
   align-items: center;
 }
 
-.slot-test {
+.slot-meta {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1 / -1;
   gap: var(--space-2);
   align-items: center;
 }

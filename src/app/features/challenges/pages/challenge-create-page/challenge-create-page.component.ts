@@ -31,17 +31,20 @@ import {
   GenericSelect,
   GenericTextarea,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import {
   ChallengeSettings,
@@ -96,15 +99,18 @@ import { readChallengeAuthoringContext } from '../../utils/challenge-authoring-c
     GenericCheckbox,
     GenericModal,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     OverlayFocusDirective,
     FieldHelpComponent,
+    HelpHintComponent,
   ],
   templateUrl: './challenge-create-page.component.html',
   styleUrl: './challenge-create-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeCreatePageComponent implements LeaveConfirmable {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly activatedRoute = inject(ActivatedRoute, { optional: true });
   private readonly location = inject(Location, { optional: true });
   /** Query params, kept live so a reused create page follows the entry context. */
@@ -138,6 +144,26 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly openingResource = this.challengesService.getChallengeOpeningResource(() =>
     this.activeChallengeId(),
   );
+  private readonly resourceRetries = watchChallengeResourceRetries({
+    catalog: {
+      error: () => this.catalogResource.error(),
+      isLoading: () => this.catalogResource.isLoading(),
+      hasValue: () => this.catalogResource.hasValue?.() ?? false,
+      reload: () => this.catalogResource.reload(),
+    },
+    versions: {
+      error: () => this.versionsResource.error(),
+      isLoading: () => this.versionsResource.isLoading(),
+      hasValue: () => this.versionsResource.hasValue?.() ?? false,
+      reload: () => this.versionsResource.reload(),
+    },
+    opening: {
+      error: () => this.openingResource.error(),
+      isLoading: () => this.openingResource.isLoading(),
+      hasValue: () => this.openingResource.hasValue?.() ?? false,
+      reload: () => this.openingResource.reload(),
+    },
+  });
   readonly isFormInitialized = signal(false);
   readonly loadingFailed = computed(
     () => !!this.catalogResource.error() || !!this.versionsResource.error(),
@@ -145,8 +171,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly openingDateUnavailable = computed(
     () =>
       this.isEditing() &&
-      !!this.openingResource.error() &&
+      (this.openingResource.isLoading() || !!this.openingResource.error()) &&
       !hasOpeningDate(this.navigationChallenge()),
+  );
+  readonly openingDateBlockedKey = computed(() =>
+    this.openingResource.isLoading()
+      ? 'challengeForm.openingLoading'
+      : 'challengeForm.saveBlockedOpening',
   );
   readonly latestVersion = computed(() => {
     const catalog = this.catalogResource.value();
@@ -582,9 +613,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   reloadChallenge(): void {
-    this.catalogResource.reload();
-    this.versionsResource.reload();
-    this.openingResource.reload();
+    this.resourceRetries.retryAll();
+  }
+
+  retryOpeningDate(): void {
+    this.resourceRetries.retry('opening');
   }
 
   constructor() {
@@ -733,7 +766,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   onSubmit(): void {
     if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
     if (this.openingDateUnavailable()) {
-      this.errorMessage.set(this.i18n.t('challengeForm.saveBlockedOpening'));
+      this.errorMessage.set(this.i18n.t(this.openingDateBlockedKey()));
       return;
     }
     this.hasSubmitted.set(true);

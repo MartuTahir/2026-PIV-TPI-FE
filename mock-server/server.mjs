@@ -39,6 +39,7 @@ import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
+import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -134,7 +135,13 @@ const deepKeys = (value, rename) =>
     : value && typeof value === 'object'
       ? Object.fromEntries(Object.entries(value).map(([k, v]) => [rename(k), deepKeys(v, rename)]))
       : value;
+// The calibration routes mirror llm-service, which speaks its own wire casing (snake_case, dimension
+// keys such as AUTONOMY and the case's `challengeContext`): the app sends and reads them untouched,
+// so this middleware must not rename them in either direction.
+const CALIBRATION_WIRE =
+  /^\/api\/llm\/(admin\/(audit-events|calibration-drafts|calibration-verification-policy)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports))(\/|$)/;
 app.use((req, res, next) => {
+  if (CALIBRATION_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -707,6 +714,7 @@ await loadDb();
 
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
+registerLlmCalibrationMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

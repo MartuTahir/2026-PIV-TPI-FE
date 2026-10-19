@@ -627,6 +627,15 @@ describe('CatalogManagePageComponent', () => {
 
       expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'sales']);
     });
+
+    it('opens collective goals from the head', async () => {
+      await renderOffers();
+      const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      buttonNamed('Metas colectivas')?.click();
+
+      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    });
   });
 
   describe('read-only', () => {

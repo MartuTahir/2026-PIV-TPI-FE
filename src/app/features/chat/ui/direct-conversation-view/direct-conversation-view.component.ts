@@ -23,6 +23,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { CHAT_MESSAGE_MAX_LENGTH } from '../../data-access/chat.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import {
   ChannelMessageItemComponent,
@@ -115,6 +116,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
             [label]="'chat.teacherDirect.inputLabel' | t"
             [placeholder]="'chat.teacherDirect.placeholder' | t"
             [disabled]="readOnly() || sending()"
+            [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
@@ -277,13 +279,21 @@ export class DirectConversationViewComponent {
     });
   }
 
-  readonly canSend = computed(
-    () => Boolean(this.draft().trim()) && !this.readOnly() && !this.sending(),
-  );
+  readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
+
+  readonly canSend = computed(() => {
+    const trimmed = this.draft().trim();
+    return (
+      Boolean(trimmed) &&
+      trimmed.length <= CHAT_MESSAGE_MAX_LENGTH &&
+      !this.readOnly() &&
+      !this.sending()
+    );
+  });
 
   submit(): void {
     const text = this.draft().trim();
-    if (!text || this.readOnly() || this.sending()) {
+    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }
     this.send.emit(text);

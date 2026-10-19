@@ -29,6 +29,7 @@ import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   CohortParticipant,
   CohortParticipantRole,
+  getParticipantDisplayName,
   getParticipantLastConnection,
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
@@ -42,7 +43,13 @@ import {
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
-import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
+import { InvitationCodeChipComponent } from '../../ui/invitation-code-chip/invitation-code-chip.component';
+import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
+import {
+  CohortParticipantsTableComponent,
+  ParticipantSortDir,
+  ParticipantSortKey,
+} from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
@@ -112,6 +119,8 @@ function safeResourceContent<T>(
     ParticipantSummaryComponent,
     CsvImportSummaryComponent,
     CohortInvitationsPageComponent,
+    InvitationCodeChipComponent,
+    InvitationCodeModalComponent,
     RosterUploadModalComponent,
     TPipe,
   ],
@@ -199,6 +208,12 @@ export class CohortParticipantsPageComponent {
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
 
+  /** Active column sort key for the participants table. */
+  readonly sortKey = signal<ParticipantSortKey | null>(null);
+
+  /** Active column sort direction ('asc' | 'desc'). */
+  readonly sortDir = signal<ParticipantSortDir>('asc');
+
   /** Options for sorting by last connection; labels are i18n keys. */
   readonly sortOptions: GenericSelectOption[] = (
     ['DEFAULT', 'NEWEST_CONNECTION', 'OLDEST_CONNECTION'] as const
@@ -266,6 +281,29 @@ export class CohortParticipantsPageComponent {
 
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
+
+  /** Whether the current user is a student (hides the invitation code panel). */
+  readonly isStudent = this.contextFacade.isStudent;
+
+  /** Current invitation code of the cohort. */
+  readonly invitationCode = computed<string>(
+    () => this.contextFacade.cohort()?.invitationCode ?? '',
+  );
+
+  /** In-flight indicator while the invitation code is being regenerated. */
+  readonly isRegeneratingCode = this.contextFacade.isRegeneratingCode;
+
+  /** Error text when regenerating the invitation code fails. */
+  readonly regenerateCodeError = this.contextFacade.regenerateCodeError;
+
+  /** In-flight indicator while a custom invitation code is being saved. */
+  readonly isSavingCode = this.contextFacade.isSavingCode;
+
+  /** Error text when saving a custom invitation code fails. */
+  readonly saveCodeError = this.contextFacade.saveCodeError;
+
+  /** Whether the custom invitation code modal is open. */
+  readonly isCodeModalOpen = signal<boolean>(false);
 
   /** Active segmented view tab ('participants' | 'requests'). */
   readonly activeViewTab = signal<ParticipantsViewTab>('participants');
@@ -506,7 +544,66 @@ export class CohortParticipantsPageComponent {
       return true;
     });
 
-    // 4. Sort by last connection datetime if requested
+    // 4. Sort by selected column if requested
+    if (this.sortKey()) {
+      const key = this.sortKey()!;
+      const factor = this.sortDir() === 'asc' ? 1 : -1;
+
+      return [...filtered].sort((a, b) => {
+        switch (key) {
+          case 'name': {
+            const nameA = getParticipantDisplayName(a);
+            const nameB = getParticipantDisplayName(b);
+            return factor * nameA.localeCompare(nameB, 'es', { sensitivity: 'base' });
+          }
+          case 'email': {
+            const emailA = a.email ?? '';
+            const emailB = b.email ?? '';
+            return factor * emailA.localeCompare(emailB, 'es', { sensitivity: 'base' });
+          }
+          case 'role': {
+            const roleRank: Record<string, number> = {
+              GESTOR: 0,
+              PROFESSOR: 1,
+              PROFESSOR_READ_ONLY: 2,
+              STUDENT: 3,
+            };
+            const rankA = roleRank[a.role] ?? 99;
+            const rankB = roleRank[b.role] ?? 99;
+            if (rankA !== rankB) return factor * (rankA - rankB);
+            return factor * (a.role ?? '').localeCompare(b.role ?? '');
+          }
+          case 'group': {
+            const ga = a.groups?.[0]?.name ?? a.groupName ?? '';
+            const gb = b.groups?.[0]?.name ?? b.groupName ?? '';
+            if (!ga && !gb) return 0;
+            if (!ga) return 1;
+            if (!gb) return -1;
+            return factor * ga.localeCompare(gb, 'es', { sensitivity: 'base' });
+          }
+          case 'status': {
+            const inactA = isParticipantInactive(a.status) ? 1 : 0;
+            const inactB = isParticipantInactive(b.status) ? 1 : 0;
+            if (inactA !== inactB) return factor * (inactA - inactB);
+            return factor * (a.status ?? '').localeCompare(b.status ?? '');
+          }
+          case 'lastConnection': {
+            const dateA = getParticipantLastConnection(a);
+            const dateB = getParticipantLastConnection(b);
+            const timeA = dateA ? new Date(dateA).getTime() : NaN;
+            const timeB = dateB ? new Date(dateB).getTime() : NaN;
+            if (Number.isNaN(timeA) || Number.isNaN(timeB)) {
+              return Number.isNaN(timeA) === Number.isNaN(timeB) ? 0 : Number.isNaN(timeA) ? 1 : -1;
+            }
+            return factor * (timeA - timeB);
+          }
+          default:
+            return 0;
+        }
+      });
+    }
+
+    // 5. Fallback sort by last connection datetime if requested via toolbar dropdown
     if (sort === 'NEWEST_CONNECTION') {
       return [...filtered].sort((a, b) => {
         const dateA = getParticipantLastConnection(a);
@@ -601,6 +698,21 @@ export class CohortParticipantsPageComponent {
   selectSort(option: string): void {
     if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
       this.sortBy.set(option);
+      this.sortKey.set('lastConnection');
+      this.sortDir.set(option === 'NEWEST_CONNECTION' ? 'desc' : 'asc');
+    } else {
+      this.sortBy.set('DEFAULT');
+      this.sortKey.set(null);
+      this.sortDir.set('asc');
+    }
+    this.page.set(0);
+  }
+
+  onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
+    this.sortKey.set(event.key);
+    this.sortDir.set(event.dir);
+    if (event.key === 'lastConnection') {
+      this.sortBy.set(event.dir === 'desc' ? 'NEWEST_CONNECTION' : 'OLDEST_CONNECTION');
     } else {
       this.sortBy.set('DEFAULT');
     }
@@ -626,6 +738,9 @@ export class CohortParticipantsPageComponent {
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
+    this.sortBy.set('DEFAULT');
+    this.sortKey.set(null);
+    this.sortDir.set('asc');
     this.page.set(0);
   }
 
@@ -861,6 +976,26 @@ export class CohortParticipantsPageComponent {
 
   selectViewTab(tab: ParticipantsViewTab): void {
     this.activeViewTab.set(tab);
+  }
+
+  regenerateInvitationCode(): void {
+    this.contextFacade.regenerateInvitationCode();
+  }
+
+  openCodeModal(): void {
+    this.contextFacade.clearSaveCodeError();
+    this.isCodeModalOpen.set(true);
+  }
+
+  closeCodeModal(): void {
+    if (this.isSavingCode()) {
+      return;
+    }
+    this.isCodeModalOpen.set(false);
+  }
+
+  saveInvitationCode(code: string): void {
+    this.contextFacade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
   }
 
   exportCsv(): void {

@@ -36,7 +36,6 @@ import {
   SecondaryResetResponse,
   SessionResponse,
   StudentRegistrationRequest,
-  TermsOfService,
   Verify2faRequest,
 } from '../models/auth.model';
 import { ApiError } from '../models/problem-details.model';
@@ -319,9 +318,5 @@ export class AuthService {
     const appearance = role === 'STUDENT' ? 'arcade' : 'sober';
     this.appearanceService.appearance.set(appearance);
     document.documentElement.setAttribute('data-appearance', appearance);
-  }
-
-  terms(): Observable<TermsOfService> {
-    return this.http.get<TermsOfService>(API.terms);
   }
 }

@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
+import { GenericButton } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { API } from '../../../../core/config/api.config';
@@ -117,6 +119,24 @@ describe('UsersListPageComponent', () => {
     await fixture.whenStable();
     const summary = host().querySelector('.pager-summary')?.textContent ?? '';
     expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+  });
+
+  it('sizes the filter controls and buttons alike: kit fields and md buttons', async () => {
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('role', 'ADMIN');
+    await fixture.whenStable();
+
+    expect(
+      Array.from(host().querySelectorAll('.toolbar .dropdown-trigger')).every(trigger =>
+        trigger.classList.contains('tpi-control'),
+      ),
+    ).toBe(true);
+    const sizes = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .filter(button => (button.nativeElement as HTMLElement).closest('.toolbar'))
+      .map(button => (button.componentInstance as GenericButton).size());
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.every(size => size === 'md')).toBe(true);
   });
 
   it('ignores unknown role values from the URL', async () => {

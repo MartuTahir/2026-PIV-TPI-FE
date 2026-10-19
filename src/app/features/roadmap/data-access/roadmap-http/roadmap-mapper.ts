@@ -139,6 +139,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...ruleOf(node.rule),
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
+    challengeUnavailable: node.challengeUnavailable,
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,
@@ -196,6 +197,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
+    visible: section.visible ?? true,
     ...(section.prerequisiteMode ? { prerequisiteMode: section.prerequisiteMode } : {}),
     ...(section.prerequisiteSectionIds?.length
       ? { prerequisiteSectionIds: [...section.prerequisiteSectionIds] }

@@ -54,6 +54,7 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
         <li>{{ 'courses.archive.requirements.noPending' | t }}</li>
         <li>{{ 'courses.archive.requirements.finalStatus' | t }}</li>
         <li>{{ 'courses.archive.requirements.quizzes' | t }}</li>
+        <li>{{ 'courses.archive.requirements.evaluations' | t }}</li>
       </ul>
 
       <div class="card-footer-action">

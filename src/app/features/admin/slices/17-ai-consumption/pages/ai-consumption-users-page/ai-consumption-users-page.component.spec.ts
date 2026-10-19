@@ -18,8 +18,9 @@ import {
   MOCK_USERS_PAGE,
   COURSE_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import { AiConsumptionUsersPageComponent, isUuid } from './ai-consumption-users-page.component';
+import { AiConsumptionUsersPageComponent } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
 interface FakeResource {
@@ -56,7 +57,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   async function render(
     data: UsersConsumption,
-    options?: { realCourseLookup?: boolean },
+    options?: { realCourseLookup?: boolean; catalogNames?: [string, string][] },
   ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
@@ -79,6 +80,22 @@ describe('AiConsumptionUsersPageComponent', () => {
           useValue: { usersResource: usersResourceSpy, setCourseBudget: setBudget },
         },
         { provide: ToastService, useValue: { success: toast } },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            names: signal(new Map(options?.catalogNames ?? [[COURSE_UUID, 'Programación IV']])),
+            entries: signal([
+              {
+                id: COURSE_UUID,
+                name: 'Programación IV',
+                status: 'ACTIVE',
+                startDate: '2026-03-02',
+                endDate: '2026-07-10',
+              },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
+        },
       ],
     });
     if (!options?.realCourseLookup) {
@@ -143,24 +160,64 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(query.page).toBe(0);
   });
 
-  it('only filters by a complete and valid course UUID, and clears otherwise', async () => {
-    // GIVEN / WHEN
-    await render(answer());
-    component.onCourseChange('abc');
+  describe('course filter', () => {
+    const picker = (): HTMLInputElement =>
+      host().querySelector<HTMLInputElement>('app-course-picker input')!;
 
-    // THEN
-    expect(component.courseCohortId()).toBeNull();
-    expect(component.courseError()).not.toBe('');
+    it('is picked by name from the list of courses, never typed as an identifier', async () => {
+      // GIVEN / WHEN
+      await render(answer());
 
-    // AND WHEN: a full UUID is typed
-    component.onCourseChange(COURSE_UUID);
-    expect(component.courseCohortId()).toBe(COURSE_UUID);
-    expect(component.courseError()).toBe('');
+      // THEN
+      expect(host().querySelector('app-course-picker')).not.toBeNull();
+      expect(text()).not.toContain('UUID');
+      picker().click();
+      fixture.detectChanges();
+      expect(
+        Array.from(host().querySelectorAll('[role="option"]')).map(o => o.textContent?.trim()),
+      ).toEqual(['Todos los cursos', 'Programación IV']);
+    });
 
-    // AND WHEN: cleared
-    component.clearCourse();
-    expect(component.courseCohortId()).toBeNull();
-    expect(component.courseId()).toBe('');
+    it('starts with every course', async () => {
+      // GIVEN / WHEN
+      await render(answer());
+
+      // THEN
+      expect(component.courseCohortId()).toBeNull();
+      expect(picker().value).toBe('Todos los cursos');
+    });
+
+    it('filters by the course picked and returns to page one', async () => {
+      // GIVEN
+      await render(answer());
+      component.page.set(2);
+
+      // WHEN: the admin picks a course from the list
+      picker().click();
+      fixture.detectChanges();
+      Array.from(host().querySelectorAll<HTMLElement>('[role="option"]'))
+        .find(option => option.textContent?.trim() === 'Programación IV')!
+        .click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.courseCohortId()).toBe(COURSE_UUID);
+      expect(component.query().courseCohortId).toBe(COURSE_UUID);
+      expect(component.page()).toBe(0);
+    });
+
+    it('goes back to every course when the whole platform is picked', async () => {
+      // GIVEN
+      await render(answer());
+      component.onCourseChange(COURSE_UUID);
+
+      // WHEN
+      component.onCourseChange('');
+
+      // THEN
+      expect(component.courseCohortId()).toBeNull();
+      expect(component.query().courseCohortId).toBeUndefined();
+    });
   });
 
   it('switching tab keeps the course and returns to page one', async () => {
@@ -403,7 +460,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   it('resolves the course names of the pool cards, table and budget drawer from T02', async () => {
     // GIVEN / WHEN: the page loads with a course pool and a user in that course
-    await render(answer(), { realCourseLookup: true });
+    await render(answer(), { realCourseLookup: true, catalogNames: [] });
     http
       .expectOne(`/api/course/course-cohorts/${COURSE_UUID}`)
       .flush({ courseBaseName: 'Programación IV' });
@@ -416,16 +473,5 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
       'Programación IV',
     );
-  });
-});
-
-describe('isUuid', () => {
-  it('accepts canonical UUIDs and rejects broken or incomplete ids', () => {
-    // GIVEN / WHEN / THEN
-    expect(isUuid('34f19b88-1065-4f46-813c-74cf47113115')).toBe(true);
-    expect(isUuid('  09819779-7a70-424a-bb10-91a5e117498c  ')).toBe(true);
-    expect(isUuid('abc')).toBe(false);
-    expect(isUuid('34f19b88-1065-4f46')).toBe(false);
-    expect(isUuid('')).toBe(false);
   });
 });

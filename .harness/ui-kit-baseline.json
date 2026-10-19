@@ -11,9 +11,6 @@
   "src/app/core/ui/side-panel/side-panel.component.ts": {
     "button": 1
   },
-  "src/app/features/admin/pages/global-config-page/global-config-page.component.html": {
-    "table": 2
-  },
   "src/app/features/admin/pages/trigger-catalog-page/trigger-catalog-page.component.ts": {
     "table": 1
   },
@@ -29,10 +26,6 @@
   },
   "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.html": {
     "table": 6
-  },
-  "src/app/features/admin/slices/02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component.ts": {
-    "select": 1,
-    "input": 5
   },
   "src/app/features/admin/slices/06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component.ts": {
     "button": 1
@@ -82,8 +75,7 @@
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": {
     "input": 3,
     "select": 3,
-    "button": 4,
-    "textarea": 1
+    "button": 3
   },
   "src/app/features/challenges/practical-challenges/ui/resolution-space/resolution-space.component.ts": {
     "button": 1
@@ -145,6 +137,7 @@
   "src/app/features/challenges/theoretical-challenges/ui/toggle-switch/toggle-switch.component.ts": {
     "button": 1
   },
+
   "src/app/features/chat/pages/admin-support-page/admin-support-page.component.ts": {
     "button": 1
   },
@@ -195,9 +188,7 @@
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 2
   },
-  "src/app/features/roadmap/pages/course-map-page/course-map-page.component.html": {
-    "button": 1
-  },
+
   "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
     "input": 1,
     "button": 1

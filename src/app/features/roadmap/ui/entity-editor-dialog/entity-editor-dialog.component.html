@@ -4,24 +4,40 @@
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
   (closed)="cancelled.emit()"
 >
-  <generic-input
-    [label]="'entityEditor.title' | t"
-    [placeholder]="'entityEditor.titlePlaceholder' | t"
-    [(value)]="title"
-  />
+  <fieldset class="editor-section">
+    <legend>{{ 'entityEditor.sections.general' | t }}</legend>
+    <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
+    <generic-input
+      [label]="'entityEditor.title' | t"
+      [placeholder]="'entityEditor.titlePlaceholder' | t"
+      [required]="true"
+      [maxlength]="nameMaxLength()"
+      [error]="titleError()"
+      [(value)]="title"
+    />
 
-  <generic-textarea
-    [label]="'entityEditor.description' | t"
-    [placeholder]="'entityEditor.descriptionPlaceholder' | t"
-    [rows]="2"
-    [(value)]="description"
-  />
+    <generic-textarea
+      [label]="'entityEditor.descriptionOptional' | t"
+      [placeholder]="'entityEditor.descriptionPlaceholder' | t"
+      [rows]="2"
+      [(value)]="description"
+    />
+
+    @if (kind() === 'node') {
+      <generic-select
+        [label]="'entityEditor.nodeType' | t"
+        [options]="nodeTypeOptions()"
+        [(value)]="nodeTypeValue"
+      />
+    }
+  </fieldset>
 
   @if (kind() === 'section') {
     <div class="field-grid">
       <label class="field">
         {{ 'entityEditor.color' | t }}
         <div class="color-row">
+          <!-- ui-kit#163: the kit has no color field yet. -->
           <input
             type="color"
             [value]="color()"
@@ -56,13 +72,9 @@
   }
 
   @if (kind() === 'node') {
-    <div class="field-grid">
-      <generic-select
-        [label]="'entityEditor.nodeType' | t"
-        [options]="nodeTypeOptions()"
-        [(value)]="nodeTypeValue"
-      />
-      @if (nodeType() === 'theory') {
+    @if (nodeType() === 'theory') {
+      <fieldset class="editor-section">
+        <legend>{{ 'entityEditor.sections.theoryContent' | t }}</legend>
         <div class="field-full">
           @switch (materials().status) {
             @case ('loading') {
@@ -84,8 +96,10 @@
             @default {
               <generic-select
                 [label]="'entityEditor.material' | t"
+                [placeholder]="'entityEditor.materialPlaceholder' | t"
                 [options]="materialOptions()"
                 [hint]="materialHint()"
+                [error]="materialError()"
                 [(value)]="contentId"
               />
             }
@@ -98,9 +112,23 @@
             (checkedChange)="isMandatory.set($event)"
           />
         </div>
-      }
-      @if (isChallengeType()) {
+      </fieldset>
+    }
+
+    @if (isChallengeType()) {
+      <!-- SELECCIÓN DE DESAFÍO -->
+      <fieldset class="editor-section">
+        <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
         <div class="field-full">
+          @if (archivedChallengeChosen()) {
+            <generic-callout
+              class="archived-notice"
+              tone="danger"
+              [title]="'entityEditor.challengeArchivedTitle' | t"
+            >
+              {{ 'entityEditor.challengeArchivedBody' | t }}
+            </generic-callout>
+          }
           @switch (challengePoolChoices().status) {
             @case ('loading') {
               <div aria-live="polite" role="status">
@@ -138,19 +166,112 @@
               </div>
             }
             @default {
-              <generic-select
-                [label]="'challengePool.label' | t"
-                [placeholder]="'challengePool.placeholder' | t"
-                [options]="challengeOptions()"
-                [(value)]="challengeId"
-              />
+              <!-- ui-kit#162: GenericCombobox cannot filter, so the search field drives our own list. -->
+              <div class="search-box">
+                <!-- Visible caption; the search field already carries it as its accessible name. -->
+                <span class="field-label" aria-hidden="true">{{ 'challengePool.label' | t }}</span>
+                <div class="search-inner">
+                  <generic-search-field
+                    class="challenge-search"
+                    [label]="'challengePool.label' | t"
+                    [placeholder]="'challengePool.placeholder' | t"
+                    [clearLabel]="'challengePool.clear' | t"
+                    [value]="challengeSearch()"
+                    (valueChange)="onChallengeSearch($event)"
+                    (focusin)="isChallengeDropdownOpen.set(true)"
+                  />
+                  <button
+                    genericIconButton
+                    size="sm"
+                    type="button"
+                    class="dropdown-arrow"
+                    [attr.aria-label]="'challengePool.toggle' | t"
+                    [attr.aria-expanded]="isChallengeDropdownOpen()"
+                    (click)="toggleChallengeDropdown()"
+                  >
+                    <generic-icon name="chevron" [size]="16" />
+                  </button>
+                </div>
+
+                @if (isChallengeDropdownOpen()) {
+                  <div class="dropdown-menu-list" role="listbox">
+                    @if (filteredChallenges().length === 0) {
+                      <div class="dropdown-empty">{{ 'challengePool.emptyFilter' | t }}</div>
+                    } @else {
+                      @for (challenge of filteredChallenges(); track challenge.challengeId) {
+                        <!-- ui-kit#162: option of the searchable list, until the kit filters. -->
+                        <button
+                          type="button"
+                          class="dropdown-menu-item"
+                          [class.selected]="challenge.challengeId === challengeId()"
+                          role="option"
+                          [attr.aria-selected]="challenge.challengeId === challengeId()"
+                          (click)="selectChallenge(challenge)"
+                        >
+                          <div class="challenge-item-content">
+                            <strong class="item-name">
+                              {{ challenge.title || challenge.challengeId }}
+                            </strong>
+                            <span class="item-sub">{{ challenge.challengeId }}</span>
+                          </div>
+                          @if (challenge.difficulty) {
+                            <generic-badge tone="primary" appearance="soft" size="sm">
+                              {{ 'entityEditor.difficulties.' + challenge.difficulty | t }}
+                            </generic-badge>
+                          }
+                        </button>
+                      }
+                    }
+                  </div>
+                }
+              </div>
             }
           }
         </div>
+
+        @if (retriesFromMotor() !== null) {
+          <p class="field-hint">
+            {{ 'entityEditor.retries' | t: { n: retriesFromMotor() ?? 0 } }}
+          </p>
+        }
+      </fieldset>
+
+      <!-- PARÁMETROS DE DESAFÍO Y EVALUACIÓN -->
+      <fieldset class="editor-section">
+        <legend>{{ 'entityEditor.sections.challengeParams' | t }}</legend>
+        <!-- Only what the backend stores: XP, coins, items, dates and time limit are not saved yet. -->
+        <generic-select
+          [label]="'entityEditor.difficulty' | t"
+          [options]="difficultyOptions()"
+          [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
+          [(value)]="difficultyValue"
+        />
+        <generic-checkbox
+          [label]="'entityEditor.challengeMandatory' | t"
+          [description]="'entityEditor.challengeMandatoryHint' | t"
+          [checked]="isMandatory()"
+          (checkedChange)="isMandatory.set($event)"
+        />
+      </fieldset>
+
+      <!-- APARIENCIA Y VIDAS -->
+      <fieldset class="editor-section">
+        <legend>{{ 'entityEditor.sections.appearanceLives' | t }}</legend>
+        @if (isPolicyType()) {
+          <div class="field-full">
+            <generic-select
+              [label]="'entityEditor.livesPolicy' | t"
+              [options]="livesPolicyOptions()"
+              [(value)]="livesPolicyValue"
+            />
+          </div>
+        }
+
         <div class="field field-full">
           {{ 'entityEditor.icon' | t }}
           <div class="icon-options">
             @for (code of iconKeys; track code) {
+              <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
               <button
                 type="button"
                 class="icon-option"
@@ -164,64 +285,63 @@
             }
           </div>
         </div>
-      }
-      @if (isPolicyType()) {
-        <div class="field-full">
-          <generic-select
-            [label]="'entityEditor.livesPolicy' | t"
-            [options]="livesPolicyOptions()"
-            [(value)]="livesPolicyValue"
-          />
-        </div>
-      }
-      @if (!isNew()) {
-        <div class="field-full">
-          <generic-checkbox
-            [label]="'entityEditor.available' | t"
-            [checked]="available()"
-            (checkedChange)="available.set($event)"
-          />
-        </div>
-      }
-      @if (showRules()) {
-        <fieldset class="field-full rules-field">
-          <legend>{{ 'rulesWizard.node.titleFor' | t: { name: title() } }}</legend>
-          @if (rulesCombined()) {
-            <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
-          } @else {
-            <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
-            @for (candidate of ruleCandidates(); track candidate.id) {
-              <generic-checkbox
-                [label]="candidate.name"
-                [description]="candidate.detail ?? ''"
-                [disabled]="candidate.blocked"
-                [checked]="ruleSelected(candidate.id)"
-                (checkedChange)="toggleRule(candidate.id, $event)"
-              />
+
+        @if (!isNew()) {
+          <div class="field-full">
+            <generic-checkbox
+              [label]="'entityEditor.available' | t"
+              [checked]="available()"
+              (checkedChange)="available.set($event)"
+            />
+            @if (reenableHint()) {
+              <p class="field-hint reenable-hint" role="status">
+                {{ 'entityEditor.reenableHint' | t }}
+              </p>
             }
-            @if (ruleModeApplies()) {
-              <generic-select
-                [label]="'rulesWizard.modeQuestion' | t"
-                [options]="ruleModeOptions()"
-                [(value)]="ruleModeValue"
-              />
-            }
+          </div>
+        }
+      </fieldset>
+    }
+
+    <!-- REGLAS DE DESBLOQUEO -->
+    @if (showRules()) {
+      <fieldset class="editor-section rules-field">
+        <legend>
+          {{ 'entityEditor.sections.rules' | t }} ·
+          {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}
+        </legend>
+        @if (rulesCombined()) {
+          <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
+        } @else {
+          <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
+          @for (candidate of ruleCandidates(); track candidate.id) {
+            <generic-checkbox
+              [label]="candidate.name"
+              [description]="
+                candidate.misplaced ? ('rulesWizard.misplaced' | t) : (candidate.detail ?? '')
+              "
+              [disabled]="candidate.blocked"
+              [checked]="ruleSelected(candidate.id)"
+              (checkedChange)="toggleRule(candidate.id, $event)"
+            />
           }
-        </fieldset>
-      }
-      @if (retriesFromMotor() !== null) {
-        <p class="field-hint">
-          {{ 'entityEditor.retries' | t: { n: retriesFromMotor() ?? 0 } }}
-        </p>
-      }
-    </div>
+          @if (ruleModeApplies()) {
+            <generic-select
+              [label]="'rulesWizard.modeQuestion' | t"
+              [options]="ruleModeOptions()"
+              [(value)]="ruleModeValue"
+            />
+          }
+        }
+      </fieldset>
+    }
   }
 
   <div footer class="dialog-actions">
     <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">
       {{ 'entityEditor.cancel' | t }}
     </generic-button>
-    <generic-button size="sm" [disabled]="!title().trim()" (click)="save()">
+    <generic-button size="sm" [disabled]="!canSave()" (click)="save()">
       {{ 'entityEditor.save' | t }}
     </generic-button>
   </div>
