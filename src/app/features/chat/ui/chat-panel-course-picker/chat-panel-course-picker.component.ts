@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { GenericBadge, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { PanelCourse } from '../../data-access/chat-panel.logic';
 
 /**
@@ -14,7 +15,7 @@ import { PanelCourse } from '../../data-access/chat-panel.logic';
 @Component({
   selector: 'app-chat-panel-course-picker',
   standalone: true,
-  imports: [GenericBadge, GenericSelect, TPipe],
+  imports: [GenericBadge, GenericSelect, CountBubbleDirective, TPipe],
   template: `
     <div class="picker">
       <generic-select
@@ -26,7 +27,7 @@ import { PanelCourse } from '../../data-access/chat-panel.logic';
         (valueChange)="pick($event)"
       />
       @if (otherUnread() > 0) {
-        <generic-badge class="picker-other" tone="neutral" size="sm">
+        <generic-badge class="picker-other" tone="danger" size="sm" appCountBubble>
           {{ 'chat.panel.course.otherUnread' | t: { count: otherUnread() } }}
         </generic-badge>
       }
