@@ -91,6 +91,7 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
   not_enrolled: 'roadmapLabels.blockReason.not_enrolled',
   origin_unavailable: 'roadmapLabels.blockReason.origin_unavailable',
   challenge_unavailable: 'roadmapLabels.blockReason.challenge_unavailable',
+  group_restricted: 'roadmapLabels.blockReason.group_restricted',
   unknown: 'roadmapLabels.blockReason.unknown',
 };
 

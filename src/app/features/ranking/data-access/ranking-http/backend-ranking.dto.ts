@@ -16,6 +16,10 @@ export interface BackendRankingStats {
   lostLives: number | null;
   completedExercises: number;
   mandatoryPassedPct: number;
+  /** Mandatory challenges the student passed; absent while the backend does not send it yet. */
+  mandatoryPassed?: number;
+  /** Mandatory challenges of the cohort (0 = none); absent while the backend does not send it yet. */
+  mandatoryTotal?: number;
   /** Criterion that settled the XP tie of the row; null when the row is not tied on XP. */
   tiebreak: BackendTiebreak | null;
 }

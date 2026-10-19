@@ -116,8 +116,7 @@
           <h2>
             {{ (editing()?.id ? 'admin.legalTerms.editDraft' : 'admin.legalTerms.newDraft') | t }}
           </h2>
-          <generic-select
-            [label]="'admin.legalTerms.locale' | t"
+          <app-locale-picker
             [options]="localeSelectOptions()"
             [value]="editingLocale()"
             (valueChange)="setEditingLocale($event)"
@@ -126,7 +125,7 @@
 
         @if (missingLocales().length > 0) {
           <generic-callout tone="warning">
-            {{ 'admin.legalTerms.missingLocales' | t: { locales: missingLocales().join(', ') } }}
+            {{ 'admin.legalTerms.missingLocales' | t: { locales: localeNames(missingLocales()) } }}
           </generic-callout>
         }
 
@@ -344,24 +343,27 @@
     size="lg"
     (closed)="closeReading()"
   >
-    <div class="field">
-      <div class="locale-row">
-        <generic-segmented
-          [label]="'admin.legalTerms.role' | t"
-          [options]="roleSegmentOptions()"
-          [value]="readingRole()"
-          (valueChange)="setReadingRole($event)"
-        />
-        <generic-select
-          [label]="'admin.legalTerms.locale' | t"
-          [options]="localeSelectOptions()"
-          [value]="readingLocale()"
-          (valueChange)="setReadingLocale($event)"
-        />
-      </div>
+    <div class="reading-toolbar">
+      <generic-segmented
+        [label]="'admin.legalTerms.role' | t"
+        [options]="roleSegmentOptions()"
+        [value]="readingRole()"
+        (valueChange)="setReadingRole($event)"
+      />
+      <app-locale-picker
+        [options]="localeSelectOptions()"
+        [value]="readingLocale()"
+        (valueChange)="setReadingLocale($event)"
+      />
     </div>
-    <p class="reading-summary">{{ readingSummary() }}</p>
-    <div class="reading-text">{{ readingText() }}</div>
+    <!-- One scrolling page: the change summary opens the text of the selected role. -->
+    <article class="reading-page" tabindex="0" [attr.aria-label]="readingRegionLabel()">
+      <section class="reading-summary-block">
+        <h3 class="reading-summary-title">{{ 'admin.legalTerms.changeSummary' | t }}</h3>
+        <p class="reading-summary">{{ readingSummary() }}</p>
+      </section>
+      <div class="reading-text">{{ readingText() }}</div>
+    </article>
     <div footer class="actions">
       <generic-button variant="ghost" size="sm" (click)="closeReading()">
         {{ 'admin.legalTerms.close' | t }}
