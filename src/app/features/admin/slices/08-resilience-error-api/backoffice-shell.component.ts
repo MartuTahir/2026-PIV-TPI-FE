@@ -256,6 +256,10 @@ export class BackofficeShellComponent {
    * @param route route to navigate to.
    */
   protected goTo(route: string): void {
-    void this.router.navigateByUrl(route);
+    // The tabs mark the clicked one at once; when a guard holds the navigation back (unsaved
+    // settings), put the mark back on the section the admin is still on.
+    void this.router.navigateByUrl(route).then(navigated => {
+      if (!navigated) this.tabsRef()?.activeId.set(this.activeRoute());
+    });
   }
 }

@@ -11,9 +11,6 @@
   "src/app/core/ui/side-panel/side-panel.component.ts": {
     "button": 1
   },
-  "src/app/features/admin/pages/global-config-page/global-config-page.component.html": {
-    "table": 2
-  },
   "src/app/features/admin/pages/trigger-catalog-page/trigger-catalog-page.component.ts": {
     "table": 1
   },

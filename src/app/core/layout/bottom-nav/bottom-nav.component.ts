@@ -108,6 +108,13 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
       white-space: nowrap;
     }
 
+    /* OpenDyslexic runs wider: at 320px "Economía" overflowed its 64px slot. --fs-micro is the
+       smallest size token, so the glyphs shrink through font-size-adjust instead (styles.css reads
+       this variable) and the letter spacing the font relies on stays untouched. */
+    :host-context([data-dyslexia='on']) .item span {
+      --font-dyslexic-adjust: 0.44;
+    }
+
     .item:hover,
     .item[aria-current='page'] {
       color: var(--accent-primary);

@@ -14,6 +14,10 @@ export interface BackendAccountState {
   maxLives: number;
   reservedLives: number;
   totalLivesLost: number;
+  /**
+   * Always `true` on `GET .../accounts/me`: a closed account answers 409
+   * `ACCOUNTING_ACCOUNT_INACTIVE` there instead (tpi-accounting#228).
+   */
   isActive: boolean;
 }
 

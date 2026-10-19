@@ -31,7 +31,7 @@ export interface CourseCsvDownloadRequest {
       [variant]="variant()"
       [size]="size()"
       [disabled]="isDisabled()"
-      (click)="download()"
+      (click)="requestDownload()"
     >
       {{ label() }}
     </generic-button>
@@ -79,7 +79,7 @@ export class CourseCsvButtonComponent {
   /**
    * Triggers the course KPI CSV download event.
    */
-  download(): void {
+  requestDownload(): void {
     const id = this.courseId()?.trim();
     if (this.isDisabled() || !id) {
       return;

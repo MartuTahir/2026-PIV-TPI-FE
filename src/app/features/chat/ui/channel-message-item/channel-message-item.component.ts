@@ -5,6 +5,7 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
@@ -56,6 +57,8 @@ export interface CourseChannelMessage {
       tabindex="-1"
       [class.message--me]="message().from === 'me'"
       [class.message--professor]="isTeacher()"
+      [class.message--role-admin]="message().authorRole === 'ADMIN'"
+      [class.message--role-student]="message().authorRole === 'STUDENT'"
       [class.message--blocked]="isBlocked()"
       [class.message--highlighted]="message().highlighted"
       [class.message--pending]="isPending()"
@@ -63,6 +66,9 @@ export interface CourseChannelMessage {
     >
       <div class="message__meta">
         <span class="message__name">{{ heading() }}</span>
+        @if (roleLabelKey(); as key) {
+          <span class="message__sr-only">{{ key | t }}</span>
+        }
         @if (showInstitutional()) {
           <app-institutional-message-badge />
         }
@@ -110,6 +116,12 @@ export interface CourseChannelMessage {
             <span aria-hidden="true">🕒</span>
             {{ 'chat.channel.statusPendingReview' | t }}
           </span>
+        } @else if (message().appealPending) {
+          <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
+        } @else if (canReport()) {
+          <generic-button variant="ghost" size="sm" type="button" (click)="appeal.emit()">
+            {{ 'chat.channel.actionReport' | t }}
+          </generic-button>
         }
       }
     </article>
@@ -173,8 +185,17 @@ export interface CourseChannelMessage {
       letter-spacing: 0.02em;
     }
 
-    .message--professor .message__name {
+    .message--professor .message__name,
+    .message--role-admin .message__name {
       color: var(--course-accent);
+    }
+
+    .message--role-admin {
+      --course-accent: var(--tpi-secondary);
+    }
+
+    .message--role-student .message__name {
+      box-shadow: inset 0 -2px 0 color-mix(in srgb, currentColor 35%, transparent);
     }
 
     .message__text {
@@ -271,18 +292,28 @@ export class ChannelMessageItemComponent {
     () => this.isBlocked() && SERVER_MESSAGE_ID.test(this.message().id),
   );
 
+  /** A message the dictionary let through can be reported with the same appeal. */
+  readonly canReport = computed(
+    () =>
+      this.message().from === 'them' &&
+      this.message().status === 'DELIVERED' &&
+      !this.message().appealPending &&
+      SERVER_MESSAGE_ID.test(this.message().id),
+  );
+
   readonly showInstitutional = computed(() => this.institutional() && this.isTeacher());
 
   readonly segments = computed(() =>
     mentionSegments(this.message().text, this.message().mentions ?? []),
   );
 
+  /** Role announced to assistive tech. The visible heading stays the person's name. */
+  readonly roleLabelKey = computed(() => chatRoleLabelKey(this.message().authorRole));
+
   readonly heading = computed(() => {
     const name = this.message().authorName?.trim();
     if (name) return name;
     if (this.message().from === 'me') return 'Vos';
-    if (this.isTeacher()) return 'Docente';
-    if (this.message().authorRole === 'STUDENT') return 'Alumno';
     return 'Participante';
   });
 }

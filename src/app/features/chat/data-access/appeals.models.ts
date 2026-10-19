@@ -42,3 +42,17 @@ export interface AppealResolutionResult {
   readonly messageDeliveryStatus?: string;
   readonly resolvedAt: string;
 }
+
+/**
+ * The queue is an array, or a page whose items live under `content`, `items`,
+ * `appeals` or `data`. Anything else is an empty queue, not a parse failure.
+ */
+export function readAppealQueue(value: unknown): AppealQueueItem[] {
+  if (Array.isArray(value)) return value as AppealQueueItem[];
+  if (!value || typeof value !== 'object') return [];
+  const raw = value as Record<string, unknown>;
+  for (const key of ['content', 'items', 'appeals', 'data']) {
+    if (Array.isArray(raw[key])) return raw[key] as AppealQueueItem[];
+  }
+  return [];
+}

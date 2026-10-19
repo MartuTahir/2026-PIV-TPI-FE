@@ -156,14 +156,14 @@ describe('TopbarComponent', () => {
     expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
   });
 
-  it('puts the chat panel trigger next to the notifications for students and professors', () => {
+  it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {
     const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
     expect(chatLink()).not.toBeNull();
 
     fixture.componentRef.setInput('user', {
       firstName: 'Ada',
       lastName: 'Lovelace',
-      role: 'ADMIN',
+      role: 'GESTOR',
     });
     fixture.detectChanges();
     expect(chatLink()).toBeNull();
@@ -183,7 +183,7 @@ describe('TopbarComponent', () => {
       fixture.componentRef.setInput('user', {
         firstName: 'Ada',
         lastName: 'Lovelace',
-        role: 'ADMIN',
+        role: 'GESTOR',
       });
       fixture.detectChanges();
 
@@ -197,7 +197,7 @@ describe('TopbarComponent', () => {
       fixture.componentRef.setInput('user', {
         firstName: 'Ada',
         lastName: 'Lovelace',
-        role: 'ADMIN',
+        role: 'GESTOR',
       });
       fixture.detectChanges();
 

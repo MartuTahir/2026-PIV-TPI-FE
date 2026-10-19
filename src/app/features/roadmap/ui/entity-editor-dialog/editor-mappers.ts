@@ -51,18 +51,23 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
   return trimmed;
 }
 
+/** Types whose "mandatory" the dialog edits: a reading (HU-11) and a challenge. */
+function hasMandatoryChoice(type: NodeType): boolean {
+  return type === 'theory' || isChallengeType(type);
+}
+
 /**
- * New node from the dialog: one retry by default (tech-debt D10). Mandatory reading (HU-11,
- * T-11.4) is only configurable for content nodes — the dialog's checkbox; other types stay
- * mandatory, unrelated to this HU. The lives policy (T-41.3) only applies to challenge nodes
- * (the backend rejects it elsewhere); new nodes are available unless unchecked.
+ * New node from the dialog: one retry by default (tech-debt D10). Mandatory is the dialog's
+ * checkbox for a reading (HU-11, T-11.4) and a challenge; other types stay mandatory. The lives
+ * policy (T-41.3) only applies to challenge nodes (the backend rejects it elsewhere); new nodes
+ * are available unless unchecked.
  */
 export function newNodeFromEditor(r: EditorResult): NewActivity {
   const nodeType = r.nodeType ?? 'theory';
   return {
     name: r.title.trim(),
     type: nodeType,
-    isMandatory: nodeType === 'theory' ? (r.isMandatory ?? true) : true,
+    isMandatory: hasMandatoryChoice(nodeType) ? (r.isMandatory ?? true) : true,
     allowedRetries: 1,
     description: r.description,
     difficulty: isChallengeType(nodeType) ? r.difficulty : undefined,
@@ -90,8 +95,9 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
   return {
     name: r.title.trim() || current.name,
     type: nodeType,
-    isMandatory:
-      nodeType === 'theory' ? (r.isMandatory ?? current.isMandatory) : current.isMandatory,
+    isMandatory: hasMandatoryChoice(nodeType)
+      ? (r.isMandatory ?? current.isMandatory)
+      : current.isMandatory,
     allowedRetries: current.allowedRetries,
     description: r.description,
     difficulty: isChallengeType(nodeType)
