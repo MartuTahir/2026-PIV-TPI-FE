@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericIcon, GenericText } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -20,7 +20,7 @@ import {
 @Component({
   selector: 'app-test-totals',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericIcon, GenericText, TPipe],
+  imports: [GenericButton, GenericCallout, GenericStatusIcon, GenericTooltip, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './test-totals.component.html',
   styleUrl: './test-totals.component.css',
@@ -35,6 +35,11 @@ export class TestTotalsComponent {
 
   readonly totals = computed(() => computeTotals(this.cards()));
   readonly status = computed(() => totalsStatus(this.totals().points));
+  /** Same glyph and colour the callouts use, so the status reads the same in every appearance. */
+  readonly statusTone = computed<'success' | 'warning' | 'danger'>(() => {
+    const { kind } = this.status();
+    return kind === 'complete' ? 'success' : kind === 'over' ? 'danger' : 'warning';
+  });
   readonly limitErrors = computed(() => totalsLimitErrors(this.totals()));
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
 

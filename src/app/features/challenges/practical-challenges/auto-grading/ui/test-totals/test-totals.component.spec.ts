@@ -68,14 +68,19 @@ describe('TestTotalsComponent', () => {
     render([]);
 
     expect(splitButton()?.disabled).toBe(true);
-    expect(host.textContent).toContain('Agregá al menos una prueba para repartir los puntos.');
+    expect(fixture.componentInstance.splitDisabledReason()).toContain(
+      'Agregá al menos una prueba para repartir los puntos.',
+    );
+    expect(host.querySelector('generic-tooltip button[disabled]')).not.toBeNull();
   });
 
   it('disables the split button with 101 cards and says why', () => {
     render(Array.from({ length: 101 }, (_, index) => card(index, null)));
 
     expect(splitButton()?.disabled).toBe(true);
-    expect(host.textContent).toContain('Máximo 100 pruebas (cada una vale al menos 1 punto)');
+    expect(fixture.componentInstance.splitDisabledReason()).toContain(
+      'Máximo 100 pruebas (cada una vale al menos 1 punto)',
+    );
   });
 
   it('emits the even split when the button is pressed', () => {
@@ -96,10 +101,11 @@ describe('TestTotalsComponent', () => {
     expect(host.textContent).toContain('Hay más de 500 métodos en total.');
   });
 
-  it('shows the overlaps as not validated until the Sandbox validates', () => {
+  it('warns that the overlaps are not validated until the Sandbox validates', () => {
     render([card(1, 100)]);
 
-    expect(host.textContent).toContain('Solapamientos: sin validar');
+    const callout = host.querySelector('generic-callout');
+    expect(callout?.textContent).toContain('Solapamientos sin validar');
   });
 });
 

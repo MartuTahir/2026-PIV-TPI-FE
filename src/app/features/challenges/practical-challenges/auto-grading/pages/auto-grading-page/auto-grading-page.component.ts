@@ -14,11 +14,13 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
@@ -39,10 +41,12 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
     ExecutionLimitsFormComponent,
+    OverlayFocusDirective,
     TestCardsSectionComponent,
     TPipe,
   ],
@@ -60,6 +64,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly gradingYamlChange = output<string>();
 
   readonly patchError = signal(false);
+  readonly drawerOpen = signal(false);
+  readonly selectedProfileName = computed(
+    () =>
+      this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
+  );
   readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
 
   private lastEmittedYaml: string | null = null;

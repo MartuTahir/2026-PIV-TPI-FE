@@ -228,6 +228,12 @@ describe('AutoGradingPageComponent', () => {
     expect(host.querySelector('generic-callout')).toBeNull();
     expect(host.querySelector('generic-empty-state')).toBeNull();
 
+    expect(host.querySelector('.auto-grading-summary')).not.toBeNull();
+    expect(host.querySelector('app-execution-limits-form')).toBeNull();
+
+    fixture.componentInstance.drawerOpen.set(true);
+    fixture.detectChanges();
+
     const formEl = host.querySelector('app-execution-limits-form');
     expect(formEl).not.toBeNull();
   });

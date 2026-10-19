@@ -5,9 +5,27 @@
 
   <app-test-totals [cards]="store.cards()" (split)="onSplit($event)" />
 
-  @if (store.cards().length === 0) {
-    <generic-text>{{ 'autoGrading.cards.empty' | t }}</generic-text>
-  } @else {
+  <div class="test-cards-section-toolbar">
+    @if (store.cards().length === 0) {
+      <generic-text>{{ 'autoGrading.cards.empty' | t }}</generic-text>
+    }
+    <div class="test-cards-section-add">
+      @if (addDisabledReason(); as reason) {
+        <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
+          {{ 'autoGrading.cards.add' | t }}
+        </generic-button>
+        <generic-text size="sm">{{ reason }}</generic-text>
+      } @else {
+        <generic-dropdown
+          [label]="'autoGrading.cards.add' | t"
+          [items]="addItems()"
+          (itemSelect)="onAdd($event)"
+        />
+      }
+    </div>
+  </div>
+
+  @if (store.cards().length > 0) {
     <ol class="test-cards-section-list">
       @for (card of store.cards(); track card.uid; let index = $index) {
         <li>
@@ -30,21 +48,6 @@
       }
     </ol>
   }
-
-  <div class="test-cards-section-add">
-    @if (addDisabledReason(); as reason) {
-      <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
-        {{ 'autoGrading.cards.add' | t }}
-      </generic-button>
-      <generic-text size="sm">{{ reason }}</generic-text>
-    } @else {
-      <generic-dropdown
-        [label]="'autoGrading.cards.add' | t"
-        [items]="addItems()"
-        (itemSelect)="onAdd($event)"
-      />
-    }
-  </div>
   <p class="test-cards-section-status" role="status" aria-live="polite">
     @for (announcement of moveAnnouncement(); track announcement.id) {
       <span>{{ announcement.text }}</span>

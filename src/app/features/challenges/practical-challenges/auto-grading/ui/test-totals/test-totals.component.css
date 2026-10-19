@@ -19,3 +19,15 @@
   align-items: center;
   gap: var(--space-2, 0.5rem);
 }
+
+.test-totals-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+}
+
+.test-totals-split generic-tooltip {
+  display: inline-flex;
+}
