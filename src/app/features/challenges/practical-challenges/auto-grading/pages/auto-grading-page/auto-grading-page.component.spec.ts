@@ -563,6 +563,15 @@ suites: []
       expect(emitted).toEqual([]);
     });
 
+    it('collapsingACardDoesNotEmit', () => {
+      open([LOADED_CARD]);
+
+      cardsSignal.set([{ ...LOADED_CARD, collapsed: true }]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([]);
+    });
+
     it('doesNotReloadTheCardsFromItsOwnEmission', () => {
       open();
       cardsSignal.set([LOADED_CARD]);

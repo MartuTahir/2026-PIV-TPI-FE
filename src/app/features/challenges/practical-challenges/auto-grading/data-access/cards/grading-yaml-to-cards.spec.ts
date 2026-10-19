@@ -129,6 +129,22 @@ describe('readGradingSuites', () => {
 
   const UNSUPPORTED_CASES: [string, string][] = [
     ['suites is not a list', `${HEADER}suites: nope\n`],
+    ['a schemaVersion other than 1', 'schemaVersion: 2\nprofile: java21-junit\nsuites: []\n'],
+    ['limits that are not a mapping', `${HEADER}limits: 20\nsuites: []\n`],
+    [
+      'points with a leading zero',
+      withSuites('  - scoring: proportional\n    points: 017\n    select:\n      classes: []\n'),
+    ],
+    [
+      'a plain id the Sandbox reads as a number',
+      withSuites('  - id: 12_34\n    scoring: proportional\n    select:\n      classes: []\n'),
+    ],
+    [
+      'a plain name the Sandbox reads as a date',
+      withSuites(
+        '  - name: 2026-10-19\n    scoring: proportional\n    select:\n      classes: []\n',
+      ),
+    ],
     ['a suite is not a mapping', withSuites('  - just-text\n')],
     [
       'several classes',

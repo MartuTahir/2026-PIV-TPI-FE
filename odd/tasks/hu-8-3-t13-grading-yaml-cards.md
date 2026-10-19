@@ -58,13 +58,13 @@ Out of scope: validation against the Sandbox (T9), dry-run (HU-9.2-T8), YAML pan
 
 ## Tasks
 
-| ID | Specs | Route | Status | Commit |
-| --- | --- | --- | --- | --- |
-| U1 read: `readGradingSuites` + spec (golden round trip, S5 cases) | S3, S4, S5, S9 | inline | done (RED: module missing; GREEN 171/171 data-access) | 1a3fb9485 |
-| U2 store: `loadCards`, `applyGradingYaml` loads cards, `suitesUnsupported` + specs | S4, S6 | inline | done (RED: loadCards/suitesUnsupported missing; GREEN 263/263 auto-grading) | 386056959 |
-| U3 write: page emits compiled YAML on card changes, guards of S8, limits kept + specs | S7, S8, S11 | inline | done (RED: 3 emission specs failed; GREEN 271/271 auto-grading) | b013d7ff9 |
-| U4 UI: unsupported callout, editing disabled, i18n es/en + component spec | S10 | inline | done (RED: warning spec failed; GREEN 272/272 auto-grading) | 5736e80f7 |
-| U5 docs and Taiga: TODO, T8 note, T11 blocked note, full `npm run verify` | S12 | inline | done (TODO rewritten; Taiga: comment on T8, T13 added to T11 blocked note) | U5 commit |
+| ID                                                                                    | Specs          | Route  | Status                                                                      | Commit    |
+| ------------------------------------------------------------------------------------- | -------------- | ------ | --------------------------------------------------------------------------- | --------- |
+| U1 read: `readGradingSuites` + spec (golden round trip, S5 cases)                     | S3, S4, S5, S9 | inline | done (RED: module missing; GREEN 171/171 data-access)                       | 1a3fb9485 |
+| U2 store: `loadCards`, `applyGradingYaml` loads cards, `suitesUnsupported` + specs    | S4, S6         | inline | done (RED: loadCards/suitesUnsupported missing; GREEN 263/263 auto-grading) | 386056959 |
+| U3 write: page emits compiled YAML on card changes, guards of S8, limits kept + specs | S7, S8, S11    | inline | done (RED: 3 emission specs failed; GREEN 271/271 auto-grading)             | b013d7ff9 |
+| U4 UI: unsupported callout, editing disabled, i18n es/en + component spec             | S10            | inline | done (RED: warning spec failed; GREEN 272/272 auto-grading)                 | 5736e80f7 |
+| U5 docs and Taiga: TODO, T8 note, T11 blocked note, full `npm run verify`             | S12            | inline | done (TODO rewritten; Taiga: comment on T8, T13 added to T11 blocked note)  | 90c072841 |
 
 Route evidence: one behaviour (read and write go together, S2), units in order (U2 needs U1, U3 needs U2), each under
 ~200 lines: no Writer trigger, all inline. Forecast ~600-700 authored lines; commits per unit.
@@ -112,3 +112,12 @@ Independent verifier at the end of the feature (Verification trigger).
 - L5 (19/10/2026, user): "no hagas la pr. Y recorda este flujo:" + the front PR circuit (branch pushed and validated
   by an auditor with `ui:review:pr`, `NODE_OPTIONS=--max-old-space-size=6144 npm run verify` and the diff list, then
   the PR in a 2-hour window). No PR from this session.
+- L6 (19/10/2026, verification): first `npm run verify` (Node 24.22, `NODE_OPTIONS=--max-old-space-size=6144`)
+  failed only on Prettier for this plan file. Independent verifier: S3-S7, S9-S12 pass; S8 partial. Blocker B1:
+  collapsing a card (client-only `collapsed`) rewrote a non-canonical file. Fix: the page writes only when the
+  persisted fields of the cards change (`suitesOf`), spec `collapsingACardDoesNotEmit` (RED then GREEN). Advisories
+  taken: `schemaVersion` other than 1, `limits` that is not a mapping, integers not written the same in YAML 1.1
+  and 1.2 (`017`) and plain number-like or date text (`12_34`, `2026-10-19`) are unsupported (5 specs, RED then
+  GREEN; 278/278 auto-grading). Left as advisories: canonical normalizations on a real edit (`30.0` → `30`,
+  explicit `visibility: tests` and `methods: []` dropped, comments dropped), cards added while the YAML is invalid
+  are not written.

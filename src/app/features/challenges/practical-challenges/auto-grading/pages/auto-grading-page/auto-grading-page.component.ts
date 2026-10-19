@@ -78,8 +78,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
 
   private lastEmittedYaml: string | null = null;
-  /** Cards as loaded from `gradingYaml`: they are not a change, so they are never written back. */
-  private loadedCards: readonly TestCard[] | null = null;
+  /**
+   * Suites last read from or written to `gradingYaml`. A card change that leaves them equal (for
+   * example collapsing a card) is not written back.
+   */
+  private writtenSuites: string | null = null;
 
   constructor() {
     let previousId: string | null | undefined = undefined;
@@ -160,19 +163,20 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   private applyGradingYaml(yaml: string | null): void {
     this.store.applyGradingYaml(yaml);
-    this.loadedCards = this.store.cards();
+    this.writtenSuites = suitesOf(this.store.cards());
   }
 
   /**
-   * Writes the cards to `gradingYaml` through the single compile point. Skipped for the cards
-   * just loaded, before a profile is selected, and when the file is invalid or not editable as
-   * cards, so opening the tab never marks the template as modified.
+   * Writes the cards to `gradingYaml` through the single compile point. Skipped when their suites
+   * did not change (cards just loaded, a collapsed card), before a profile is selected, and when the
+   * file is invalid or not editable as cards, so opening the tab never marks the template as modified.
    * @param cards current cards of the store
    */
   private emitCards(cards: readonly TestCard[]): void {
     const profileId = this.store.selectedProfileId();
+    const suites = suitesOf(cards);
     if (
-      cards === this.loadedCards ||
+      suites === this.writtenSuites ||
       !profileId ||
       this.isYamlInvalid() ||
       this.store.suitesUnsupported()
@@ -188,6 +192,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     if (compiled === this.gradingYaml()) {
       return;
     }
+    this.writtenSuites = suites;
     this.lastEmittedYaml = compiled;
     this.gradingYamlChange.emit(compiled);
   }
@@ -226,4 +231,24 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   canLeave(_targetUrl?: string): boolean {
     return true;
   }
+}
+
+/**
+ * The fields of the cards that `grading.yml` stores, in card order; client-only state is left out.
+ * @param cards cards of the store
+ * @returns a comparable text of their suites
+ */
+function suitesOf(cards: readonly TestCard[]): string {
+  return JSON.stringify(
+    cards.map(card => [
+      card.typeId,
+      card.name,
+      card.id,
+      card.points,
+      card.scoring,
+      card.visibility,
+      card.className,
+      card.methods,
+    ]),
+  );
 }
