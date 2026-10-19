@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -14,7 +14,7 @@ const PASSWORD = 1;
 describe('UserDeleteDialogComponent', () => {
   let fixture: ComponentFixture<UserDeleteDialogComponent>;
   const deleteUser = vi.fn(() => of(undefined));
-  const login = vi.fn(() => of({ challengeId: 'c-1', message: 'sent' }));
+  const login = vi.fn((): Observable<unknown> => of({ challengeId: 'c-1', message: 'sent' }));
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const footerButton = (label: string): HTMLButtonElement =>
