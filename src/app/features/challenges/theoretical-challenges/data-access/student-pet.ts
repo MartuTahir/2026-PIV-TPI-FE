@@ -8,7 +8,8 @@ import { ApiResponse } from '../../../../core/models';
  * The pets a student can have, the closed list of roadmap (Tema 10): the ids of
  * `GET /api/roadmap/.../students/me/pet`. The catalog belongs to roadmap: it
  * must match theirs. `DEMON` is the flying demon and `DEMON_WALK` the one that
- * walks; `UFO` is the flying saucer and `ALIEN` the biped.
+ * walks; `OVNI` is the flying saucer and `ALIEN` the biped. Roadmap stores the id of its
+ * 3D catalog (`ovni`, `demon_walk`...) and sends it in capitals.
  */
 export const PET_KINDS = [
   'DRONE',
@@ -22,7 +23,7 @@ export const PET_KINDS = [
   'DEMON',
   'DEMON_WALK',
   'ALIEN',
-  'UFO',
+  'OVNI',
   'OWL',
   'ALPAKING',
   'DRAGON',
@@ -76,7 +77,9 @@ export const GLOBAL_PET_ENDPOINT = '/roadmap/students/me/pet';
  * @returns the pet; the default one when there is none or its id is unknown
  */
 export const petFromResponse = (response: StudentPetResponse | null): StudentPet => {
-  const kind = PET_KINDS.find(candidate => candidate === response?.pet);
+  // `UFO` is how the saucer was first called; it is the same pet as roadmap's `OVNI`.
+  const sent = response?.pet === 'UFO' ? 'OVNI' : response?.pet;
+  const kind = PET_KINDS.find(candidate => candidate === sent);
   if (!kind) return DEFAULT_PET;
   if (!PETS_WITH_COLOR.includes(kind)) return { kind };
   // A pet with variants and no (or an unknown) color shows variant A.

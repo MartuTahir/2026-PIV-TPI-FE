@@ -24,7 +24,7 @@
       [description]="messageKey() | t"
     >
       @if (state() === 'failed') {
-        <generic-button action variant="secondary" (click)="retry.emit()">
+        <generic-button action variant="primary" (click)="retry.emit()">
           {{ 'practicalReview.retry' | t }}
         </generic-button>
       }

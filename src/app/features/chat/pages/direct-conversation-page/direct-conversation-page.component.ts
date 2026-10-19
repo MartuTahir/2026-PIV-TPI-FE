@@ -161,6 +161,7 @@ export class DirectConversationPageComponent {
       from: message.from,
       authorRole: this.roleFor(message.authorId),
       authorName: this.people.nameOf(message.authorId),
+      authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR'
           ? courseAccent(this.accessResource.value()?.courseId ?? this.roomId() ?? '')

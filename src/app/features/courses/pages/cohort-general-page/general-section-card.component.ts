@@ -23,6 +23,7 @@ import {
   VisibilityConfig,
   visibilityConfig,
 } from '../../data-access/section.models';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
@@ -111,10 +112,32 @@ export class GeneralSectionCardComponent {
     });
   }
 
+  /**
+   * Courses section where a new reading waits for the teacher, back from uploading its resource.
+   * Read once: the draft is taken as soon as the node editor of that section shows up.
+   */
+  private readonly waitingDraftSectionId = inject(NodeDraftStorage).waitingCourseSectionId();
+
+  /**
+   * Whether this section, or one of its subsections at any depth, holds the waiting reading: it
+   * opens on its own, since its node editor (which reopens the dialog) only exists while open.
+   */
+  private readonly holdsWaitingDraft = computed(() => {
+    const waiting = this.waitingDraftSectionId;
+    if (!waiting) return false;
+    const pending = [this.section().id];
+    while (pending.length > 0) {
+      const id = pending.pop()!;
+      if (id === waiting) return true;
+      pending.push(...this.subsectionsByParent()(id).map(child => child.id));
+    }
+    return false;
+  });
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
-      defaultExpanded: false,
+      defaultExpanded: this.holdsWaitingDraft(),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -297,8 +320,8 @@ export class GeneralSectionCardComponent {
   }
 
   /**
-   * An entry of "+ Add content": a challenge opens the node dialog of the section's roadmap nodes,
-   * right here; the rest is handled by the page.
+   * An entry of "+ Add content": a challenge or a resource opens the node dialog of the section's
+   * roadmap nodes, right here; the rest is handled by the page.
    */
   onContentAction(
     section: SectionResponse,
@@ -309,6 +332,8 @@ export class GeneralSectionCardComponent {
       resources.addChallenge();
       return;
     }
+    // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
+    if (item.id === 'add-resource' && resources.addContent()) return;
     this.action.emit({ section, item });
   }
 

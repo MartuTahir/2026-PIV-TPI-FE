@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, of } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -118,7 +118,22 @@ describe('AttendanceHistoryPageComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  // The matrix opens on the current week and the fixtures are fixed dates (13 and 14 October),
+  // so the clock is pinned inside that week. Only Date is faked: timers keep running.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(async () => {
+    // The page opens on "this week" and the fixture classes are from the week of 12 October 2026:
+    // without a fixed day this suite only passes during that week.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 12));
     saveRecords.mockReset();
     saveStudentObservation.mockReset();
     await TestBed.configureTestingModule({
@@ -158,6 +173,10 @@ describe('AttendanceHistoryPageComponent', () => {
     fixture = TestBed.createComponent(AttendanceHistoryPageComponent);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('shows the totals of the cohort', () => {

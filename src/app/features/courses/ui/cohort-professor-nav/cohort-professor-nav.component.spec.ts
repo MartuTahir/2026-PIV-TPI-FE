@@ -93,7 +93,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(generalLink.classList.contains('active')).toBe(false);
   });
 
-  it('shows a student only the content and their own attendance', () => {
+  it('shows a student content, their own attempts and their own attendance', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
@@ -104,9 +104,11 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
     ]);
     expect(compiled.textContent).toContain('Asistencias');
+    expect(compiled.textContent).toContain('Mis intentos');
   });
 
   it('supports accessible keyboard navigation attributes (CA-2)', () => {

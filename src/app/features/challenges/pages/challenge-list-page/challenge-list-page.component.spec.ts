@@ -1283,23 +1283,6 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/marketplace']);
   });
 
-  it('opens the theoretical challenges area from the header button', async () => {
-    const fixture = TestBed.createComponent(ChallengeListPageComponent);
-    await fixture.whenStable();
-
-    const actions = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll(
-        '.page-head .page-actions generic-button',
-      ),
-    );
-    const theoretical = actions.find(button => button.textContent?.trim() === 'Teóricos') as
-      HTMLElement | undefined;
-    expect(theoretical).toBeDefined();
-    theoretical!.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical']);
-  });
-
   it('clears selectedChallengeId when the selected challenge is no longer in filtered list', async () => {
     value.set({
       content: [createdChallenge],

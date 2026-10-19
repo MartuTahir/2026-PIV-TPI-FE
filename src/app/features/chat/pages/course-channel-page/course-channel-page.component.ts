@@ -223,6 +223,7 @@ export class CourseChannelPageComponent {
       from: message.from,
       authorRole: this.roleFor(message.authorId),
       authorName: this.people.nameOf(message.authorId),
+      authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
       status: message.status,

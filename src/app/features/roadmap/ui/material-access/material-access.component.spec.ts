@@ -216,21 +216,45 @@ describe('MaterialAccessComponent', () => {
       expect(root.querySelector('a')?.textContent?.trim()).toBe('Abrir en pestaña nueva');
     });
 
-    it('opens the PDF in a drawer and emits opened', async () => {
+    it('opens the PDF in a drawer from a local copy, never the storage URL, and emits opened', async () => {
       const material = onAppOrigin('guia.pdf');
       const { fixture, root } = setup(material, { probe: inline });
+      const loadPdf = vi.fn(() => Promise.resolve(new Blob(['%PDF-1.7'])));
+      fixture.componentRef.setInput('loadPdf', loadPdf);
+      const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:local-pdf');
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
       await settle(fixture);
       let opened = 0;
       fixture.componentInstance.opened.subscribe(() => opened++);
 
       clickView(root);
-      fixture.detectChanges();
+      await settle(fixture);
 
+      expect(loadPdf).toHaveBeenCalledWith(material.accessUrl, expect.any(AbortSignal));
+      // The storage may answer the iframe with "attachment": the local copy is always a PDF.
+      expect((createUrl.mock.calls[0][0] as Blob).type).toBe('application/pdf');
       const frame = root.querySelector('generic-drawer iframe');
-      expect(frame?.getAttribute('src')).toBe(material.accessUrl);
+      expect(frame?.getAttribute('src')).toBe('blob:local-pdf');
       expect(frame?.getAttribute('title')).toBe('Guía de la unidad');
       expect(root.querySelector('generic-drawer a')?.getAttribute('href')).toBe(material.accessUrl);
       expect(opened).toBe(1);
+      vi.restoreAllMocks();
+    });
+
+    it('says the PDF could not be shown and keeps the new-tab link when reading it fails', async () => {
+      const material = onAppOrigin('guia.pdf');
+      const { fixture, root } = setup(material, { probe: inline });
+      fixture.componentRef.setInput('loadPdf', () => Promise.reject(new Error('material 503')));
+      await settle(fixture);
+
+      clickView(root);
+      await settle(fixture);
+
+      expect(root.querySelector('generic-drawer iframe')).toBeNull();
+      expect(root.querySelector('generic-drawer [role="alert"]')?.textContent).toContain(
+        'No pudimos mostrar el PDF acá',
+      );
+      expect(root.querySelector('generic-drawer a')?.getAttribute('href')).toBe(material.accessUrl);
     });
 
     it('plays a video with controls and shows an image with its title as alt', async () => {

@@ -175,10 +175,29 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "How to interpret your grade",
+        "step1": "The attempt grade shows the result after the retry penalty when available; if only the original grade is known, it is labeled accordingly.",
+        "step2": "The grade that counts toward the challenge appears under “More details” and may differ from the selected attempt’s grade.",
+        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution."
+      },
+      "review": {
+        "title": "What this review shows",
+        "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
+        "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
+        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade."
+      }
+    },
     "title": "Attempt review",
     "fallbackTitle": "Practical challenge",
     "back": "Back to my attempts",
     "retry": "Try again",
+    "refresh": "Refresh result",
+    "details": {
+      "title": "More details",
+      "summary": "Technical quality, timing and grading"
+    },
     "header": {
       "attemptOf": "Attempt {{ number }} of {{ total }}",
       "attempt": "Attempt {{ number }}",
@@ -190,7 +209,10 @@
       "unnumbered": "Attempt",
       "score": "Score",
       "noScore": "No score",
-      "current": "You are viewing this attempt"
+      "current": "You are viewing this attempt",
+      "previous": "Previous attempt",
+      "next": "Next attempt",
+      "all": "View all attempts"
     },
     "states": {
       "loading": "Loading the attempt review",
@@ -399,7 +421,7 @@
     "fields": {
       "retriesHint": "Suggested: 2. With 0 there is a single attempt.",
       "retriesSingleHint": "A single attempt: no wait or penalty to configure.",
-      "thresholdHint": "Suggested: 70.",
+      "thresholdHint": "Suggested: 60.",
       "title": "Challenge title",
       "titlePlaceholder": "E.g. Introduction to algorithms",
       "titleHint": "Maximum 100 characters.",
@@ -409,7 +431,7 @@
       "typeLockedHint": "Modality set by the course section",
       "difficulty": "Difficulty",
       "retries": "Allowed retries",
-      "threshold": "Passing score (0 to {{ maximum }})",
+      "threshold": "Minimum passing score",
       "mandatory": "Required challenge",
       "mandatoryHint": "Students must complete it to advance. It also sets the standard coins.",
       "deadline": "Submission deadline",
@@ -490,7 +512,7 @@
       "optionalNote": "Everything is optional: if you change nothing, the standard values apply.",
       "customizedCount": "Customized values: {{ count }}",
       "allStandard": "Everything on standard values",
-      "sectionsTitle": "Advanced settings",
+      "sectionsTitle": "Settings",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "switchLabel": "Advanced configuration",
@@ -506,6 +528,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "What evidence records",
+        "step1": "Evidence brings together the available activity records for this attempt.",
+        "step2": "Depending on the source, it may include file changes, editor and terminal activity, runs, submissions and tutor interactions reported by the agent, editor and platform services.",
+        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct."
+      }
+    },
     "telemetry": {
       "statesTitle": "Projected session states",
       "statesHelp": "These intervals come from the server projection. An offline or unknown interval is not proof of inactivity or misconduct. Capture states remain client reports.",
@@ -1781,18 +1811,18 @@
   "challengeHelp": {
     "ariaLabel": "Help about: {{ field }}",
     "names": {
-      "approvalThreshold": "Approval threshold"
+      "approvalThreshold": "Minimum passing score"
     },
     "live": {
-      "retries": "Today in Backoffice (PAR-13): at most {{ max }} retries.",
-      "xp": "Today in Backoffice (PAR-01), base XP: easy {{ easy }} · medium {{ medium }} · hard {{ hard }}.",
+      "retries": "You can allow up to {{ max }} retries.",
+      "xp": "Today, passing gives {{ easy }} points on Easy, {{ medium }} on Medium and {{ hard }} on Hard.",
       "quality": "Today in Backoffice (PAR-04): variation of up to {{ percent }} %.",
       "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %.",
       "llm": "Today in Backoffice (PAR-02), XP by complexity: low {{ low }} · medium {{ medium }} · high {{ high }}."
     },
-    "retries": "What it does: how many more times a student may try after the first attempt (total attempts = 1 + retries). When: 0 for a single chance. Watch out: with 0 there is no wait or penalty to set; Backoffice sets the ceiling.",
-    "approvalThreshold": "What it does: minimum score to pass, within the scale you set under Grading. Watch out: by default it has to be exceeded: with a threshold of 70, a 70 fails unless you tick \"Inclusive threshold\".",
-    "difficulty": "What it does: labels the difficulty and sets the base experience a student gets on approval. Watch out: changing it changes the challenge base XP.",
+    "retries": "How many more times the student may try if they do not pass on the first attempt.\nWith 0, the student gets a single chance.",
+    "approvalThreshold": "Score the student has to exceed to pass, from 0 to 100.\nFor example, with 60 they pass from 61: exactly 60 is not enough.",
+    "difficulty": "How hard the challenge is.\nThe experience a student earns for passing depends on it: if you change it, the experience below changes too.",
     "mandatory": "What it does: tells whether students must complete it to advance. Watch out: it also sets the standard coins, higher when mandatory.",
     "timeLimitMinutes": "What it does: limits how long each attempt may last once opened (1 to 10080 min, up to 7 days). When: timed tests. Empty = no limit. Watch out: a short time cuts the student off mid-way and the action below applies.",
     "onTimeLimit": "What it does: decides what happens when time runs out: Submit (what exists is sent), Close (the attempt is closed as expired) or Mark as late (stays open, flagged). When: only with a time limit. Watch out: Close prevents continuing; Mark as late does not cut the student off.",
@@ -1806,7 +1836,7 @@
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
     "coins": "What it does: coins the student receives on approval (0 to 100000). When: to reward more demanding challenges. Empty = standard amount, which depends on the challenge being mandatory or optional. Watch out: high amounts unbalance the course economy.",
-    "xpMultiplier": "What it does: multiplies the challenge base experience, from 0.00 to 10.00. When: for example 1.5 for an especially demanding one. Empty = base XP unchanged. Watch out: high values speed up levelling; with 0 the challenge gives no experience.",
+    "xpMultiplier": "Experience points the challenge gives the student; with 0 points it gives no experience.\nBy default it brings the points Backoffice sets for the chosen difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "What it does: lets students use inventory items in this challenge. When: turn it off in assessments where you want no help. Watch out: turning it off clears the allowed effects and the maximum per attempt.",
@@ -1835,7 +1865,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xpMultiplier": "E.g., 1.5 adds 50% XP",
+      "xpMultiplier": "Choose the difficulty",
       "maxItemsPerAttempt": "No limit",
       "coinsStandard": "Engine standard"
     },
@@ -1866,6 +1896,7 @@
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
       "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
+      "xpPoints": "Enter between 0 and {{ maximum }} points.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
@@ -1882,13 +1913,13 @@
     "rewards": {
       "title": "Rewards",
       "coins": "Coins on approval",
-      "xpMultiplier": "Experience multiplier",
+      "xpMultiplier": "Experience",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
       "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
     },
     "items": {
       "title": "Items",
-      "itemsAllowed": "Allow items",
+      "itemsAllowed": "Allow item use",
       "allowedItemEffects": "Allowed effects",
       "effectsHint": "If none is checked, every effect is allowed.",
       "unknownEffects": "This challenge limited items to effects that no longer exist ({{ effects }}). Check the effects to allow before saving.",
@@ -2251,8 +2282,6 @@
     "loading": "Loading your profile…",
     "googleAccount": {
       "title": "Sign in with Google",
-      "emptyTitle": "No Google account linked",
-      "emptyDescription": "Link your Google account to sign in without a password.",
       "link": "Link Google",
       "linked": "Linked",
       "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
@@ -2289,8 +2318,6 @@
       "resend": "Resend verification",
       "pending": "Pending",
       "verified": "Verified",
-      "emptyTitle": "No backup email",
-      "emptyDescription": "Add a personal email as a backup.",
       "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
       "modalTitle": "Backup email",
       "emailLabel": "Personal email",
@@ -2439,7 +2466,6 @@
       "theme": "Visual theme",
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
-      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
       "dyslexia": "Dyslexia mode",
       "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
@@ -2456,12 +2482,11 @@
       "eyedropper": "System colour picker",
       "reset": "Reset",
       "save": "Save",
-      "saved": "Colour saved: {{ hex }}",
+      "saved": "Colour saved",
       "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",
-      "lead": "Manage the password of your institutional account.",
       "password": "Password",
       "changePassword": "Change password",
       "sessionsTitle": "Active sessions",
@@ -2603,7 +2628,8 @@
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
-      }
+      },
+      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards."
     },
     "photo": {
       "change": "Change photo",
@@ -2619,7 +2645,8 @@
         "failed": "We could not upload the photo. Try again.",
         "removeFailed": "We could not remove the photo. Try again."
       },
-      "add": "Add photo"
+      "add": "Add photo",
+      "hint": "JPG, PNG or WebP · up to 5 MB"
     },
     "bio": {
       "label": "Your description",
@@ -2719,12 +2746,11 @@
       }
     },
     "totp": {
-      "title": "Authenticator app",
+      "title": "Authenticator",
       "loading": "Loading…",
       "on": "On",
       "off": "Off",
       "onHint": "When you sign in we ask for the 6-digit code from your app instead of mailing it.",
-      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
       "codesLeft": "Recovery codes available: {{ count }}.",
       "lowTitle": "You are running low on recovery codes",
       "lowText": "Generate new codes before you run out.",
@@ -2776,6 +2802,53 @@
         "setupConflict": "Something changed at the same time. Try again.",
         "unknown": "We could not complete the action. Try again."
       }
+    },
+    "help": {
+      "password": {
+        "title": "Password",
+        "step1": "Manage the password of your institutional account.",
+        "step2": "It is the key you use to sign in to the platform with your institutional email.",
+        "step3": "Change it if you suspect someone else knows it."
+      },
+      "google": {
+        "title": "Google account",
+        "step1": "Link your Google account to sign in without a password.",
+        "step2": "To link it you confirm a code we send to your institutional email."
+      },
+      "secondaryEmail": {
+        "title": "Secondary email",
+        "step1": "Add a personal email as a backup.",
+        "step2": "It is an alternative email where you can also receive platform notices.",
+        "step3": "You have to verify it with a code before it counts."
+      },
+      "totp": {
+        "title": "Two-step verification",
+        "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+        "step2": "It asks for a code from your authenticator app besides the password when you sign in.",
+        "step3": "Keep the recovery codes: they work if you lose access to the app."
+      },
+      "sessions": {
+        "title": "Active sessions",
+        "step1": "They are the devices where your account is signed in right now.",
+        "step2": "Close the ones you do not recognise."
+      },
+      "colorblind": {
+        "title": "Color blind mode",
+        "step1": "Swaps the green and red of states for colors that stay distinct with any type of color blindness."
+      },
+      "dyslexia": {
+        "title": "Dyslexia mode",
+        "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
+      },
+      "notifications": {
+        "title": "Access request notifications",
+        "step1": "Choose which request updates you want to receive."
+      },
+      "signOut": {
+        "title": "Sign out",
+        "step1": "Sign out on this device when you use public or shared computers.",
+        "step2": "Your progress and coins stay saved in your account."
+      }
     }
   },
   "levelHud": {
@@ -2792,7 +2865,6 @@
       "scaleOption": "0 to {{ scale }}",
       "scoreLabel": "Score assigned out of {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Drag to reorder. Scores split themselves; type one and it stays fixed.",
       "splitEvenly": "Split evenly",
       "newQuestion": "New question",
       "moveQuestion": "Move question {{ position }}",
@@ -2824,7 +2896,6 @@
         "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
         "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
       },
-      "typeSoon": "Coming soon",
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
       "addToQuiz": "Add to quiz",
@@ -2878,17 +2949,8 @@
       "shuffle": "Shuffle questions",
       "shuffleTitle": "Put the questions in a random order; each keeps its points",
       "gameMode": {
-        "title": "Game mode",
-        "hint": "Choose how this quiz is played. Then you build its questions.",
-        "continue": "Continue",
-        "soon": "Coming soon",
         "STANDARD": {
-          "title": "Classic",
-          "description": "The questions one after another, with their points. The student answers and gets a grade."
-        },
-        "WIZARD": {
-          "title": "Wizard",
-          "description": "A duel against the wizard: every answer is a spell."
+          "title": "Classic"
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
@@ -2897,7 +2959,6 @@
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
         "label": "Steps to create the quiz",
-        "mode": "Game mode",
         "compose": "Questions",
         "review": "Review and save"
       },
@@ -5529,7 +5590,7 @@
       "sections": {
         "users": "Users",
         "whitelist": "Access requests",
-        "parameters": "Parameters",
+        "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
         "providers": "LLM providers",
         "models": "LLM models",
@@ -5545,7 +5606,7 @@
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
         "audit": "Audit",
-        "settings": "System"
+        "settings": "System settings"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -6312,11 +6373,16 @@
         "retry": "Try again"
       },
       "groups": {
+        "organization": "Organization",
         "region": "Language and region",
         "formats": "Formats",
         "reports": "Report period"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Institutional domain",
+          "hint": "Institutional email domain of the platform."
+        },
         "language": {
           "label": "Default language",
           "hint": "The one people see when they have not chosen another in their browser."
@@ -6372,6 +6438,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Preview",
+        "institutionalDomain": "Institutional domain",
         "language": "Default language",
         "timeZone": "Official time zone",
         "date": "Date and time",
@@ -6397,6 +6464,8 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "domainRequired": "The institutional domain is required.",
+        "domainInvalid": "Enter a valid domain name (for example, institucion.edu).",
         "days": "Enter a whole number of days between 1 and {{ max }}.",
         "minAboveDefault": "The minimum cannot be longer than the default period.",
         "defaultBelowMin": "The default period cannot be shorter than the minimum.",
@@ -6428,6 +6497,11 @@
           "title": "System settings",
           "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
           "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
+        },
+        "organization": {
+          "title": "Organization",
+          "step1": "Sets the default institutional email domain for the platform.",
+          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
         },
         "region": {
           "title": "Language and region",
@@ -6972,7 +7046,6 @@
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
       "wallet": "Wallet",
-      "market": "Market",
       "inventory": "Inventory"
     },
     "page": {
@@ -6985,7 +7058,21 @@
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
-      "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
+      "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
+      "movements": "Movements",
+      "auctions": "Auctions",
+      "movementsSubtitle": "Every lives and coins movement of the course, with its detail.",
+      "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one.",
+      "backToWallet": "Back to the wallet"
+    },
+    "recent": {
+      "movementsTitle": "Latest movements",
+      "auctionsTitle": "Latest auctions",
+      "movementsEmpty": "No movements in the last 3 months yet.",
+      "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
+      "seeMore": "See more",
+      "seeMoreMovements": "See all movements",
+      "seeMoreAuctions": "See all auctions"
     },
     "errors": {
       "session-expired": {
@@ -7066,9 +7153,10 @@
       "xp": "XP",
       "filterMovements": "See movements",
       "clearFilter": "Clear filter",
-      "coinsHint": "Ready to spend in the Market",
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
+      "xpRecentTitle": "Latest movements",
+      "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },
@@ -7115,7 +7203,7 @@
       "label": "Course backpack"
     },
     "panel": {
-      "title": "Inventory",
+      "title": "Equipment",
       "items": "{{ count }} items",
       "equipped": "Equipped",
       "nothingEquipped": "You have not equipped any item yet.",
@@ -7128,15 +7216,6 @@
       "owned": "You own {{ count }}",
       "market": "Market",
       "viewInventory": "View inventory"
-    },
-    "summary": {
-      "title": "Equipment summary",
-      "lives": "Lives",
-      "livesAtStake": "({{ count }} at stake in a challenge)",
-      "equipped": "Equipped",
-      "reserved": "In use by a challenge",
-      "byScope": "Equipped by scope",
-      "loading": "Loading the summary..."
     },
     "movements": {
       "title": "Movements",
@@ -7215,19 +7294,6 @@
           "LIFE_PURCHASE_CREDIT": "Market · Purchase",
           "LIFE_REVERSAL": "Reversal"
         }
-      }
-    },
-    "purchases": {
-      "title": "Purchases in progress",
-      "total": "{{ amount }} coins reserved",
-      "empty": "You have no purchases in progress.",
-      "loading": "Loading your purchases in progress...",
-      "expires": "The reservation expires on {{ when }}",
-      "coins": "{{ amount }} coins",
-      "hint": "These coins cannot be used until the purchase ends or the reservation expires.",
-      "kinds": {
-        "DIRECT_PURCHASE": "Market purchase",
-        "AUCTION_BID": "Auction bid"
       }
     },
     "help": {
@@ -7877,6 +7943,7 @@
     },
     "nav": {
       "aria": "Course navigation",
+      "myAttempts": "My attempts",
       "general": "General",
       "chat": "Chat",
       "participants": "Participants",
@@ -7884,6 +7951,13 @@
       "grades": "Grades",
       "groups": "Groups",
       "settings": "Settings"
+    },
+    "attempts": {
+      "description": "Review your attempts in this course and open the feedback for each graded challenge.",
+      "count": "{{ count }} challenges with attempts",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
     },
     "accessDenied": {
       "title": "Access denied",
@@ -7913,6 +7987,10 @@
       "grades": {
         "title": "Grades",
         "description": "Gradebook and course assessments."
+      },
+      "gradesCorrections": {
+        "title": "Pending corrections",
+        "description": "Open answers of theoretical challenges waiting for a grade."
       },
       "groups": {
         "title": "Groups",
@@ -8400,6 +8478,9 @@
     },
     "sectionSettings": {
       "title": "Section settings",
+      "nodeDraftTitle": "You are creating new content",
+      "nodeDraftBody": "Upload the resource here. When you go back, the content opens again with what you typed and the new resource already chosen.",
+      "nodeDraftBack": "Back to the new content",
       "back": "← Back to General",
       "savedTitle": "Settings saved",
       "loading": "Loading section settings...",
@@ -9719,6 +9800,149 @@
       "intro": "API keys of this course and which model each AI function uses in it.",
       "back": "Back to settings",
       "loading": "Loading the course…"
+    },
+    "grades": {
+      "heading": "Grades",
+      "intro": "Computed by the Challenge Engine.",
+      "policy": "Final grade: {{ rule }}; passes above {{ threshold }}.",
+      "rule": {
+        "AVERAGE_MANDATORY": "average of the mandatory challenges",
+        "AVERAGE_ALL": "average of every challenge"
+      },
+      "toolbar": {
+        "label": "Grade filters",
+        "filters": "Filter by",
+        "searchLabel": "Search student",
+        "searchPlaceholder": "Name or file number",
+        "clearSearch": "Clear search",
+        "group": "Group",
+        "allGroups": "All groups",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "corrections": "Grade pending answers",
+        "submissions": "View submissions",
+        "section": "Section",
+        "allSections": "All sections",
+        "viewGroup": "Grades view",
+        "cards": "Cards",
+        "cardsTitle": "Show as cards",
+        "list": "List",
+        "listTitle": "Show as list"
+      },
+      "table": {
+        "caption": "Student grades per challenge",
+        "student": "Student",
+        "studentNumber": "File number {{ number }}",
+        "noStudentNumber": "No file number",
+        "final": "Final grade",
+        "status": "Status",
+        "optional": "optional",
+        "detail": "Breakdown",
+        "cellLabel": "{{ challenge }}: {{ state }}",
+        "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
+        "noScore": "No grade"
+      },
+      "cell": {
+        "notStarted": "Not started",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending correction",
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "cellShort": {
+        "notStarted": "—",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending"
+      },
+      "status": {
+        "APPROVED": "Passed",
+        "FAILED": "Failed",
+        "IN_PROGRESS": "In progress",
+        "NOT_STARTED": "Not started"
+      },
+      "card": {
+        "passed": "{{ passed }} of {{ total }} challenges passed",
+        "pending": "{{ count }} pending corrections",
+        "noPending": "No pending corrections"
+      },
+      "states": {
+        "loading": "Loading grades…",
+        "loaded": "Showing {{ count }} students.",
+        "errorTitle": "We could not load the grades",
+        "errorDescription": "It may be a connection problem or one of the services. Try again in a few seconds.",
+        "retry": "Retry",
+        "noChallengesTitle": "There are no challenges to grade yet",
+        "noChallengesDescription": "Once the course has challenges published on its roadmap, their grades will show up here.",
+        "noStudentsTitle": "There are no students in the course yet",
+        "noStudentsDescription": "Grades show up once students have a validated enrollment.",
+        "filteredTitle": "No student matches the filters",
+        "filteredDescription": "Try another search or clear the filters.",
+        "clearFilters": "Clear filters"
+      },
+      "pagination": {
+        "noun": "students",
+        "nav": "Grades pagination"
+      },
+      "breakdown": {
+        "open": "Show the breakdown of {{ name }}",
+        "openShort": "Show breakdown",
+        "close": "Close breakdown",
+        "hide": "Hide the breakdown of {{ name }}",
+        "hideShort": "Hide breakdown",
+        "loading": "Loading the breakdown…",
+        "errorTitle": "We could not load the breakdown",
+        "errorDescription": "Try again in a few seconds.",
+        "retry": "Retry",
+        "final": "Final grade",
+        "status": "Status",
+        "threshold": "Passes above {{ threshold }}",
+        "mandatory": "Mandatory",
+        "optional": "Optional",
+        "summaryScore": "{{ score }} · {{ state }}",
+        "noAttempts": "No attempts yet.",
+        "telemetry": "View telemetry",
+        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "backToStudent": "Back to the student's breakdown",
+        "empty": "This student has no graded challenges yet.",
+        "counted": "Counts toward the grade",
+        "attempt": "Attempt {{ number }}",
+        "attemptOther": "Extra attempt",
+        "score": "Grade: {{ score }}",
+        "submittedAt": "Submitted on {{ date }}",
+        "late": "Submitted late",
+        "category": {
+          "NORMAL": "Regular",
+          "RECOVERY": "Recovery",
+          "LLM": "AI assisted"
+        },
+        "attemptStatus": {
+          "PROVISIONING": "Preparing",
+          "STARTED": "In progress",
+          "SUBMITTED": "Submitted",
+          "EVALUATING": "Being graded",
+          "PENDING_MANUAL": "Awaiting teacher correction",
+          "COMPLETED": "Graded",
+          "FAILED": "Closed without a grade"
+        },
+        "verdict": {
+          "PASSED": "Passed",
+          "FAILED": "Failed",
+          "PENDING": "Pending"
+        },
+        "closure": {
+          "EXPIRED": "Expired",
+          "CANCELLED": "Cancelled",
+          "ABANDONED": "Abandoned"
+        }
+      },
+      "export": {
+        "button": "Export CSV",
+        "done": "Downloaded the CSV with {{ count }} students.",
+        "fileName": "grades-course-{{ id }}.csv"
+      },
+      "csv": {
+        "studentNumber": "File number"
+      }
     },
     "calibration": {
       "challenge": {
@@ -11331,7 +11555,7 @@
       "CHICKEN": "Chicken",
       "FOX": "Fox",
       "DEMON": "Flying demon",
-      "FLYING_DEMON": "Flying demon",
+      "OVNI": "UFO",
       "PENGUIN": "Penguin",
       "SNOWMAN": "Snowman",
       "YETI": "Yeti",
@@ -11350,7 +11574,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demon",
-      "UFO": "UFO",
       "ALPAKING": "Flying alien",
       "CACTORO": "Cactus man"
     },
@@ -11528,107 +11751,107 @@
         "Rogue_Hooded": "Hooded"
       },
       "HAIR_OPTIONS": {
-        "default": "👤 Original / Default",
-        "mage": "🧙 Mage (Long)",
-        "ranger": "🏹 Ranger (Wavy)",
-        "knight": "🛡️ Knight (Short)",
-        "rogue": "🗡️ Rogue (Messy)",
-        "none": "🚫 None (Shaved)"
+        "default": "Original / Default",
+        "mage": "Mage (Long)",
+        "ranger": "Ranger (Wavy)",
+        "knight": "Knight (Short)",
+        "rogue": "Rogue (Messy)",
+        "none": "None (Shaved)"
       },
       "BEARD_OPTIONS": {
-        "none": "🚫 None",
-        "long": "🧔 Long beard",
-        "short": "🧔 Short beard",
-        "mask": "🥷 Face mask"
+        "none": "None",
+        "long": "Long beard",
+        "short": "Short beard",
+        "mask": "Face mask"
       },
       "SHOES_OPTIONS": {
         "sneakers": "Urban Sneakers"
       },
       "BACK_OPTIONS": {
-        "none": "🚫 None",
-        "cape": "🧣 Cape",
-        "backpack": "🎒 Backpack",
-        "keyboard_back": "⌨️ Gamer Keyboard",
-        "giant_usb": "💾 Giant USB",
-        "guitar": "🎸 Guitar",
-        "shield_badge_gltf": "🛡️ Emblem Shield",
-        "shield_badge_color_gltf": "🛡️ Emblem Shield (Color)",
-        "shield_round_gltf": "🛡️ Round Shield",
-        "shield_round_barbarian_gltf": "🛡️ Barbarian Shield",
-        "shield_round_color_gltf": "🛡️ Round Shield (Color)",
-        "shield_spikes_gltf": "🛡️ Spiked Shield",
-        "shield_spikes_color_gltf": "🛡️ Spiked Shield (Color)",
-        "shield_square_gltf": "🛡️ Square Shield",
-        "shield_square_color_gltf": "🛡️ Square Shield (Color)",
-        "Skeleton_Shield_Large_A_gltf": "🛡️ Large Shield A",
-        "Skeleton_Shield_Large_B_gltf": "🛡️ Large Shield B",
-        "Skeleton_Shield_Small_A_gltf": "🛡️ Small Shield A",
-        "Skeleton_Shield_Small_B_gltf": "🛡️ Small Shield B"
+        "none": "None",
+        "cape": "Cape",
+        "backpack": "Backpack",
+        "keyboard_back": "⌨ Gamer Keyboard",
+        "giant_usb": "Giant USB",
+        "guitar": "Guitar",
+        "shield_badge_gltf": "Emblem Shield",
+        "shield_badge_color_gltf": "Emblem Shield (Color)",
+        "shield_round_gltf": "Round Shield",
+        "shield_round_barbarian_gltf": "Barbarian Shield",
+        "shield_round_color_gltf": "Round Shield (Color)",
+        "shield_spikes_gltf": "Spiked Shield",
+        "shield_spikes_color_gltf": "Spiked Shield (Color)",
+        "shield_square_gltf": "Square Shield",
+        "shield_square_color_gltf": "Square Shield (Color)",
+        "Skeleton_Shield_Large_A_gltf": "Large Shield A",
+        "Skeleton_Shield_Large_B_gltf": "Large Shield B",
+        "Skeleton_Shield_Small_A_gltf": "Small Shield A",
+        "Skeleton_Shield_Small_B_gltf": "Small Shield B"
       },
       "HEAD_ITEM_OPTIONS": {
-        "none": "🚫 None",
-        "headphones": "🎧 Gamer Headphones",
-        "propeller_hat": "🚁 Propeller Cap",
-        "saiyan_scouter": "👁️ Saiyan Scouter",
-        "gamer_glasses": "👓 Gamer Glasses",
-        "bear_hat": "🐻 Bear Hat",
-        "helmet": "🪖 Helmet",
-        "skel_helmet": "🪖 Skeleton Helmet",
-        "skel_mage_hat": "🧙 Skeleton Hat",
-        "skel_hood": "🥷 Skeleton Hood",
-        "star_orbit": "⭐ Little Stars",
-        "flower_antennae": "🌸 Flower Antennae"
+        "none": "None",
+        "headphones": "Gamer Headphones",
+        "propeller_hat": "Propeller Cap",
+        "saiyan_scouter": "Saiyan Scouter",
+        "gamer_glasses": "Gamer Glasses",
+        "bear_hat": "Bear Hat",
+        "helmet": "Helmet",
+        "skel_helmet": "Skeleton Helmet",
+        "skel_mage_hat": "Skeleton Hat",
+        "skel_hood": "Skeleton Hood",
+        "star_orbit": "Little Stars",
+        "flower_antennae": "Flower Antennae"
       },
       "PET_OPTIONS": {
-        "none": "🚫 None",
-        "ovni": "🛸 UFO",
-        "drone": "🤖 Drone",
-        "owl": "🦉 Owl",
-        "bat": "🦇 Bat",
-        "ghost": "👻 Ghost",
-        "demon": "😈 Imp",
-        "alpaking": "🦙 Flying alien",
-        "dragon": "🐉 Dragon",
-        "chicken": "🐔 Chicken",
-        "fox": "🦊 Fox",
-        "robot": "🤖 Robot",
-        "alien": "👽 Alien",
-        "cactoro": "🌵 Cactoro",
-        "demon_walk": "👹 Walking demon",
-        "ninja": "🥷 Ninja",
-        "penguin": "🐧 Penguin",
-        "robot_v2": "🦾 Robot V2",
-        "snowman": "⛄ Snowman",
-        "yeti": "❄️ Yeti",
-        "zombie": "🧟 Zombie"
+        "none": "None",
+        "ovni": "UFO",
+        "drone": "Drone",
+        "owl": "Owl",
+        "bat": "Bat",
+        "ghost": "Ghost",
+        "demon": "Imp",
+        "alpaking": "Flying alien",
+        "dragon": "Dragon",
+        "chicken": "Chicken",
+        "fox": "Fox",
+        "robot": "Robot",
+        "alien": "Alien",
+        "cactoro": "Cactoro",
+        "demon_walk": "Walking demon",
+        "ninja": "Ninja",
+        "penguin": "Penguin",
+        "robot_v2": "Robot V2",
+        "snowman": "Snowman",
+        "yeti": "Yeti",
+        "zombie": "Zombie"
       },
       "HAND_BASE": {
-        "none": "🚫 None",
-        "mouse_gamer": "🖱️ Gamer Mouse",
-        "rubber_duck": "🦆 Rubber Duck",
-        "mate_argentino": "🧉 Mate",
-        "energy_can": "⚡ Red Bull",
-        "pokeball": "🔴 Pokéball",
-        "keyboard_gamer": "⌨️ Gamer Keyboard"
+        "none": "None",
+        "mouse_gamer": "Gamer Mouse",
+        "rubber_duck": "Rubber Duck",
+        "mate_argentino": "Mate",
+        "energy_can": "Red Bull",
+        "pokeball": "Pokéball",
+        "keyboard_gamer": "⌨ Gamer Keyboard"
       },
       "HAND_WEAPONS": {
-        "sword_1handed_gltf": "🗡️ Sword 1H",
-        "sword_2handed_gltf": "⚔️ Sword 2H",
-        "axe_1handed_gltf": "🪓 Axe 1H",
-        "axe_2handed_gltf": "🪓 Axe 2H",
-        "dagger_gltf": "🗡️ Dagger",
-        "staff_gltf": "🪄 Staff",
-        "wand_gltf": "✨ Wand",
-        "bow_withString_gltf": "🏹 Bow",
-        "crossbow_1handed_gltf": "🎯 Crossbow",
-        "Skeleton_Blade_gltf": "🗡️ Skeleton Blade",
-        "Skeleton_Axe_gltf": "🪓 Skeleton Axe",
-        "Skeleton_Staff_gltf": "🪄 Skeleton Staff",
-        "Skeleton_Crossbow_gltf": "🎯 Skeleton Crossbow",
-        "mug_full_gltf": "🍺 Full Mug",
-        "mug_empty_gltf": "🍺 Empty Mug",
-        "smokebomb_gltf": "💨 Smoke Bomb",
-        "puzzlecube_complete_gltf": "🧩 Rubik Cube"
+        "sword_1handed_gltf": "Sword 1H",
+        "sword_2handed_gltf": "Sword 2H",
+        "axe_1handed_gltf": "Axe 1H",
+        "axe_2handed_gltf": "Axe 2H",
+        "dagger_gltf": "Dagger",
+        "staff_gltf": "Staff",
+        "wand_gltf": "Wand",
+        "bow_withString_gltf": "Bow",
+        "crossbow_1handed_gltf": "Crossbow",
+        "Skeleton_Blade_gltf": "Skeleton Blade",
+        "Skeleton_Axe_gltf": "Skeleton Axe",
+        "Skeleton_Staff_gltf": "Skeleton Staff",
+        "Skeleton_Crossbow_gltf": "Skeleton Crossbow",
+        "mug_full_gltf": "Full Mug",
+        "mug_empty_gltf": "Empty Mug",
+        "smokebomb_gltf": "Smoke Bomb",
+        "puzzlecube_complete_gltf": "Rubik Cube"
       },
       "WITH_HOOD": {
         "Rogue_Hooded": "Hooded"
@@ -11781,7 +12004,7 @@
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
     "settings": "⚙️ Settings",
     "settingsCamera": "🎥 Camera: {{ mode }}",
-    "settingsAvatar": "🧍 Character: {{ name }}",
+    "settingsAvatar": "Character: {{ name }}",
     "controlsHelp": "World controls",
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
@@ -11820,6 +12043,7 @@
     "castleHint": "Complete towers and chests. Follow the road 👣",
     "materialFailed": "We could not open the material, try again",
     "finish": "Finish ✅",
+    "finishHint": "Open the material to be able to finish.",
     "challengeTitle": "Challenge: {{ title }}",
     "tryAgain": "Try again! 💪",
     "keepExploring": "keep exploring",
@@ -11962,6 +12186,8 @@
     "openInNewTab": "Open in a new tab",
     "closeViewer": "Close material",
     "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
+    "pdfLoading": "Loading the PDF",
+    "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}"
   },
@@ -12129,6 +12355,21 @@
     "legendNode": "Node"
   },
   "entityEditor": {
+    "challengeList": {
+      "difficulty": "Difficulty",
+      "allDifficulties": "All",
+      "columns": { "title": "Title", "type": "Type", "difficulty": "Difficulty" },
+      "search": "Search by name",
+      "searchPlaceholder": "Challenge name…",
+      "type": "Challenge type",
+      "selected": "Chosen challenge: {{ title }}",
+      "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
+      "types": { "ALL": "All", "THEORETICAL": "Theoretical", "PRACTICAL": "Practical" }
+    },
+    "createChallenge": "Create a new challenge",
+    "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
+    "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
+    "difficultyPending": "The challenge you choose sets the difficulty.",
     "defaultHeading": "Edit",
     "title": "Title",
     "titlePlaceholder": "Name or title...",
@@ -12176,6 +12417,16 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialSourceLabel": "Where does the content come from?",
+    "materialSourceUnit": "Choose a material of the unit",
+    "materialSourceUnitHint": "A file already in the section.",
+    "materialSourceNew": "Upload a new resource",
+    "materialSourceNewHint": "Upload it now and, when you come back, it is linked to the node.",
+    "linkedResourceMark": "Resource linked",
+    "linkedResourceToast": "Resource linked successfully",
+    "missingResourceTitle": "We could not find the new resource",
+    "missingResourceBody": "If it is still being processed, wait a moment and press «Refresh list»; you can also pick another material of the unit.",
+    "refreshList": "Refresh list",
     "challengeMandatory": "Mandatory challenge",
     "challengeMandatoryHint": "It counts to complete the unit and to promote in the ranking.",
     "sections": {
@@ -12186,13 +12437,11 @@
       "appearanceLives": "Appearance and lives",
       "rules": "Unlock rules"
     },
-    "difficulty": "Challenge difficulty",
     "difficulties": {
       "BASIC": "Basic",
       "MEDIUM": "Medium",
       "ADVANCED": "Advanced"
-    },
-    "difficultyXp": "Passing it gives {{ xp }} XP."
+    }
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
@@ -12234,6 +12483,7 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
     "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",
@@ -12253,6 +12503,7 @@
     "removeResourceAria": "Remove the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
+    "newContentHeading": "New content",
     "biome": "Unit biome",
     "dragHint": "Drag a node to change its order in the unit.",
     "removeConfirmTitle": "Delete this node?",
@@ -13596,12 +13847,118 @@
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "image": "Base image",
+    "configure": "Configure",
+    "drawerSubtitle": "Choose the execution profile and its limits.",
+    "done": "Done",
+    "notConfigured": "Not configured",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
+    "help": {
+      "profile": {
+        "title": "Execution profile",
+        "step1": "A profile is the environment where your challenge's tests run.",
+        "step2": "It sets the image, the time and memory limits and the test types you can add."
+      },
+      "image": {
+        "title": "Base image",
+        "step1": "It is the image of the environment where the code runs.",
+        "step2": "It is set by the profile you chose, so it cannot be changed here."
+      }
+    },
     "timeout": "Time limit",
     "timeoutUnit": "{{ n }} s",
     "memory": "Memory limit",
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "A profile must be selected"
+    },
+    "totals": {
+      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · Score: {{ p }} of 100 ({{ status }})",
+      "complete": "complete",
+      "missing": "{{ n }} missing",
+      "over": "{{ n }} over",
+      "overlaps": "Overlaps: {{ value }}",
+      "overlapsNotValidated": "not validated",
+      "overlapsNotValidatedTitle": "Overlaps not validated",
+      "overlapsNotValidatedDescription": "It has not been checked yet whether the same test is in more than one card. It is verified when the configuration is validated against the Sandbox.",
+      "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
+      "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
+      "splitEvenly": "Split points evenly",
+      "splitNoCards": "Add at least one test to split the points.",
+      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)"
+    },
+    "testTree": {
+      "classLabel": "Test class",
+      "classPlaceholder": "Choose a class",
+      "foundInRepo": "Found in the test repository.",
+      "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
+      "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
+      "methodsLabel": "Methods",
+      "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodGone": "{{ name }} (no longer in the class)",
+      "methodsChosen": "{{ n }} of {{ total }} chosen",
+      "errors": {
+        "classRequired": "Enter the test class.",
+        "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
+        "classNotInTree": "The class is no longer in the test repository",
+        "methodsRequired": "Choose at least one method",
+        "invalidName": "\"{{ name }}\" is not a valid method name.",
+        "duplicate": "\"{{ name }}\" is repeated.",
+        "tooMany": "At most 100 methods per test."
+      }
+    },
+    "cards": {
+      "sectionTitle": "2. Tests",
+      "defaultName": "Test {{ n }}",
+      "copySuffix": " (copy)",
+      "add": "Add test",
+      "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
+      "addNeedsProfile": "Choose an execution profile to add tests.",
+      "empty": "There are no tests yet. Add the first one with \"Add test\".",
+      "header": "Test {{ i }} of {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "no score",
+      "errorCount": "{{ n }} errors",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "type not available",
+      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
+      "actions": {
+        "collapse": "Collapse {{ name }}",
+        "expand": "Expand {{ name }}",
+        "moveUp": "Move {{ name }} up",
+        "moveDown": "Move {{ name }} down",
+        "more": "More actions for {{ name }}",
+        "duplicate": "Duplicate",
+        "remove": "Remove"
+      },
+      "fields": {
+        "name": "Name",
+        "id": "ID",
+        "idHint": "Generated from the name; once you edit it, it stops following it.",
+        "points": "Score",
+        "scoring": "Scoring mode"
+      },
+      "scoring": {
+        "proportional": "Proportional",
+        "all_or_nothing": "All or nothing"
+      },
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "idRequired": "Enter an ID.",
+        "idTooLong": "The ID allows up to 64 characters.",
+        "idFormat": "The ID starts with a letter or digit and only allows letters, digits, dot, dash and underscore.",
+        "idTrailingDot": "The ID cannot end with a dot.",
+        "idDuplicate": "Another test already has this ID.",
+        "pointsRequired": "Enter the score.",
+        "pointsNotInteger": "The score must be a whole number.",
+        "pointsMin": "The minimum score is 1.",
+        "scoringRequired": "Choose a scoring mode.",
+        "scoringInvalid": "Choose a valid scoring mode.",
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
+      }
     }
   },
   "studentAttempts": {
@@ -13710,5 +14067,14 @@
       "serviceUnavailable": "The service is currently unavailable. Please try again later.",
       "generic": "An error occurred while loading student attempts."
     }
+  },
+  "userMiniProfile": {
+    "open": "Show mini profile of {{ name }}",
+    "panel": "Mini profile of {{ name }}",
+    "viewProfile": "View profile",
+    "loading": "Loading the profile",
+    "missing": "This person is no longer available.",
+    "error": "We could not load the profile.",
+    "retry": "Try again"
   }
 }

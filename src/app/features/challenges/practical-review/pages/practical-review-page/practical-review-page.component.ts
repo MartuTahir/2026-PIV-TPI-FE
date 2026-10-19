@@ -16,7 +16,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
@@ -25,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
@@ -43,6 +43,7 @@ import {
   telemetryOf,
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
+import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AttemptTimelineComponent } from '../../ui/attempt-timeline/attempt-timeline.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
@@ -75,6 +76,7 @@ const safeId = (value: string | null): string | null =>
  */
 @Component({
   selector: 'app-practical-review-page',
+  providers: [AttemptFeedbackService],
   imports: [
     RouterLink,
     TPipe,
@@ -82,12 +84,12 @@ const safeId = (value: string | null): string | null =>
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    HelpHintComponent,
     AttemptTimelineComponent,
     DimensionBreakdownComponent,
     FindingsListComponent,
@@ -101,6 +103,7 @@ const safeId = (value: string | null): string | null =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PracticalReviewPageComponent {
+  protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(AttemptFeedbackService);
   readonly i18n = inject(I18nPort);
@@ -115,7 +118,15 @@ export class PracticalReviewPageComponent {
     read: ElementRef,
   });
 
-  readonly backUrl = REVIEW_BACK_URL;
+  readonly backUrl = computed(() => {
+    const courseId = this.current()?.courseId;
+    return this.query().get('courseId') === courseId && courseId
+      ? `/courses/${encodeURIComponent(courseId)}/my-attempts`
+      : REVIEW_BACK_URL;
+  });
+  readonly backQuery = computed(() =>
+    this.backUrl() === REVIEW_BACK_URL ? null : { challengeId: this.challengeId() },
+  );
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
   readonly challengeId = computed(() => safeId(this.query().get('challengeId')));
   private readonly ref = computed(() => {
@@ -325,14 +336,21 @@ export class PracticalReviewPageComponent {
   }
 
   reloadResult(): void {
+    this.service.clearCache();
     this.result.reload();
+    this.attempts.reload();
+    this.progress.reload();
+    this.correction.reload();
+    this.submission.reload();
   }
 
   reloadCorrection(): void {
+    this.service.clearCache();
     this.correction.reload();
   }
 
   reloadFiles(): void {
+    this.service.clearCache();
     this.files.reload();
   }
 

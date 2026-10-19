@@ -1,4 +1,8 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+
+import { permissionGuard } from '../../core/guards/permission.guard';
+import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -52,6 +56,15 @@ export const COURSES_ROUTES: Routes = [
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       { path: 'general', component: CohortGeneralPageComponent, providers: provideRoadmapEditor() },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
+      {
+        path: 'my-attempts',
+        title: () => inject(I18nPort).t('courses.nav.myAttempts'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('./pages/cohort-attempts-page/cohort-attempts-page.component').then(
+            m => m.CohortAttemptsPageComponent,
+          ),
+      },
       {
         path: 'sections/:sectionId',
         loadComponent: () =>
@@ -190,12 +203,28 @@ export const COURSES_ROUTES: Routes = [
         path: 'grades',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/cohort-grades-page/cohort-grades-page.component').then(
+            m => m.CohortGradesPageComponent,
           ),
         data: {
           title: 'courses.routes.grades.title',
           description: 'courses.routes.grades.description',
+        },
+      },
+      {
+        // TEMPORARY, while the challenges screen is retired: the professor's manual correction
+        // queue, reached from the gradebook and kept inside the course shell.
+        path: 'grades/corrections',
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
+            m => m.ManualCorrectionPageComponent,
+          ),
+        data: {
+          showTheoryNav: false,
+          title: 'courses.routes.gradesCorrections.title',
+          description: 'courses.routes.gradesCorrections.description',
         },
       },
       {

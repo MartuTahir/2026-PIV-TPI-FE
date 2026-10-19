@@ -29,6 +29,7 @@ import {
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -60,7 +61,10 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import { isInlineType } from '../../data-access/inline-attempt.models';
-import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
@@ -89,6 +93,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericButtonStyle,
     GenericCallout,
     GenericSpinner,
+    GenericTitle,
     GenericIconButton,
     GenericInput,
     GenericModal,
@@ -114,11 +119,17 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
       >
         <header class="challenge-header">
           <div class="challenge-heading">
-            <a genericButton variant="ghost" size="sm" [routerLink]="backTarget()">
+            <a
+              genericButton
+              variant="ghost"
+              size="sm"
+              [routerLink]="backTarget()"
+              [state]="backState()"
+            >
               <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
               {{ backLabelKey() | t }}
             </a>
-            <h1>{{ challengeTitle() }}</h1>
+            <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
           </div>
           <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
             <span class="status" [class.status-dirty]="headerDirty()">
@@ -141,7 +152,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               {{ 'practicalAuthoringV2.cancel' | t }}
             </generic-button>
             <generic-button
-              variant="gold"
+              variant="primary"
               size="md"
               [disabled]="!headerCanSave()"
               (click)="saveHeader()"
@@ -394,6 +405,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <app-auto-grading-page
                 [challengeId]="challengeId()"
                 [gradingYaml]="file.content"
+                [testFiles]="draftFiles()"
                 (gradingYamlChange)="editContent($event, file.path)"
               />
             } @else {
@@ -500,6 +512,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Course context carried by the entry link (`origin=course`). */
   private readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
+  readonly backState = computed(() =>
+    nodeHandBackState(this.authoringContext(), this.challengeId()),
   );
 
   /** Back destination: the safe course return URL, or the catalog standalone. */

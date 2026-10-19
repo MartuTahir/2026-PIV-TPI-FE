@@ -23,7 +23,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
@@ -92,7 +92,6 @@ import { TheoryBankService, bankPageRequest } from '../../data-access/theory-ban
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
-  GameModeCard,
   McGrading,
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
@@ -101,11 +100,14 @@ import {
   QuizSelection,
   ReviewDetail,
 } from '../../ui/quiz-composer/quiz-composer.models';
-import { QuizModeStepComponent } from '../../ui/quiz-composer/quiz-mode-step.component';
 import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-row.component';
 import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
 import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
 
@@ -132,16 +134,14 @@ interface EditorState {
 }
 
 /** The steps of the composition, in order. */
-type ComposeStep = 'mode' | 'compose' | 'review';
-const COMPOSE_STEPS: readonly ComposeStep[] = ['mode', 'compose', 'review'];
+type ComposeStep = 'compose' | 'review';
+const COMPOSE_STEPS: readonly ComposeStep[] = ['compose', 'review'];
 
 /**
  * What every composition saves as its presentation. The professor no longer picks the view: the
  * student chooses classic or arcade when the attempt opens (HU97).
  */
 const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
-
-const GAME_MODE_ART = 'assets/theoretical-challenges/game-modes';
 
 type PreviewErrorMap = Readonly<Record<number, boolean>>;
 type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
@@ -205,7 +205,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericViewToggle,
     TPipe,
     QuizBankPanelComponent,
-    QuizModeStepComponent,
     QuizQuestionRowComponent,
     QuizReviewStepComponent,
     QuizScoreFooterComponent,
@@ -220,6 +219,10 @@ export class ComposeQuizPageComponent {
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly bankService = inject(TheoryBankService);
   private readonly router = inject(Router);
+  /** Course context of the entry link: a roadmap node editor waits for this challenge. */
+  private readonly authoringContext = readChallengeAuthoringContext(
+    inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap ?? null,
+  );
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -264,8 +267,8 @@ export class ComposeQuizPageComponent {
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
   readonly listView = signal<'list' | 'cards'>('list');
 
-  /** Step 1 picks the game mode, step 2 builds the questions, step 3 reviews and saves. */
-  readonly step = signal<ComposeStep>('mode');
+  /** Step 1 builds the questions, step 2 reviews and saves. */
+  readonly step = signal<ComposeStep>('compose');
   readonly stepIndex = computed(() => COMPOSE_STEPS.indexOf(this.step()));
 
   /** The steps of the stepper; the review opens once the quiz can be saved. */
@@ -345,36 +348,6 @@ export class ComposeQuizPageComponent {
     this.step.set(target);
   }
 
-  /**
-   * The game mode of the quiz (HU78 `quiz_mode`), not how the student sees it. Only the classic
-   * one exists for now; the backend composes `STANDARD` when none is sent.
-   */
-  readonly quizMode = signal<'STANDARD' | 'WIZARD'>('STANDARD');
-
-  /** The game modes as cards: classic, and the wizard as coming soon. */
-  readonly gameModeCards = computed<GameModeCard[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        value: 'STANDARD',
-        title: this.i18n.t('myQuiz.composer.gameMode.STANDARD.title'),
-        description: this.i18n.t('myQuiz.composer.gameMode.STANDARD.description'),
-        image: `${GAME_MODE_ART}/classic.svg`,
-        disabled: false,
-      },
-      {
-        value: 'WIZARD',
-        title: this.i18n.t('myQuiz.composer.gameMode.WIZARD.title'),
-        description: this.i18n.t('myQuiz.composer.gameMode.WIZARD.description'),
-        image: `${GAME_MODE_ART}/wizard.webp`,
-        disabled: true,
-      },
-    ];
-  });
-
-  onQuizModeChange(value: string | undefined): void {
-    if (value === 'STANDARD') this.quizMode.set(value);
-  }
   /** Whether the type cards of a new question show, instead of the one line with its type. */
   readonly typePickerOpen = signal(true);
 
@@ -411,21 +384,12 @@ export class ComposeQuizPageComponent {
   /** The kinds of question a new one can be, as cards in the editor. */
   readonly questionTypeCards = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
-    return QUIZ_QUESTION_TYPES.map(type => {
-      const unavailable = NOT_AUTHORED_TYPES.has(type);
-      return {
-        value: type,
-        title: this.typeLabel(type),
-        description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
-        ...(unavailable
-          ? {
-              disabled: true,
-              tag: this.i18n.t('myQuiz.composer.typeSoon'),
-              tagTone: 'neutral' as const,
-            }
-          : {}),
-      };
-    });
+    // The types not written by hand yet are left out, not disabled: they return with the sprint.
+    return QUIZ_QUESTION_TYPES.filter(type => !NOT_AUTHORED_TYPES.has(type)).map(type => ({
+      value: type,
+      title: this.typeLabel(type),
+      description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
+    }));
   });
 
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
@@ -1001,7 +965,13 @@ export class ComposeQuizPageComponent {
           this.contentCatalog.reload();
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
-          this.leaveWith(this.router.navigate(['/challenges/theoretical/quizzes']));
+          // Opened from a roadmap node editor: back to the course, which links it to the node.
+          const handBack = nodeHandBackState(this.authoringContext, id);
+          this.leaveWith(
+            handBack && this.authoringContext.returnUrl
+              ? this.router.navigateByUrl(this.authoringContext.returnUrl, { state: handBack })
+              : this.router.navigate(['/challenges/theoretical/quizzes']),
+          );
         },
         error: (error: unknown) => {
           this.submitting.set(false);
@@ -1157,8 +1127,7 @@ export class ComposeQuizPageComponent {
 
   private resetComposition(): void {
     this.cancelSave();
-    this.step.set('mode');
-    this.quizMode.set('STANDARD');
+    this.step.set('compose');
     this.selected.set([]);
     this.submitting.set(false);
     this.submitError.set(null);

@@ -201,7 +201,7 @@
 .section-title {
   margin: 0;
   color: var(--tpi-text);
-  font-size: var(--fs-unit-title);
+  font-size: var(--fs-h3);
   font-weight: 700;
   line-height: 1.25;
 }

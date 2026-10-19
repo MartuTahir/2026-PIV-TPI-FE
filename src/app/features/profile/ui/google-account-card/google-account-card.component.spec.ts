@@ -64,6 +64,10 @@ describe('GoogleAccountCardComponent', () => {
     create();
     expect(buttons('Vincular Google')).toHaveLength(1);
     expect(host.textContent).not.toContain('@');
+    expect(host.textContent).not.toContain(
+      'Vinculá tu cuenta de Google para entrar sin contraseña.',
+    );
+    expect(host.querySelector('app-help-hint')).not.toBeNull();
     expect(buttons('Desvincular')).toHaveLength(0);
   });
 
