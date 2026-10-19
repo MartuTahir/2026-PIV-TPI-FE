@@ -20,6 +20,7 @@ import {
   GenericModal,
   GenericOtpInput,
   GenericQrCode,
+  GenericSpinner,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -54,6 +55,7 @@ const FEW_CODES = 3;
     GenericModal,
     GenericOtpInput,
     GenericQrCode,
+    GenericSpinner,
     GenericText,
     GenericTitle,
     TPipe,

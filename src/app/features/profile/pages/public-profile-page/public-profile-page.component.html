@@ -1,9 +1,7 @@
 <div class="page">
-  @if (profile() === undefined) {
-    <div class="loading">
-      <generic-spinner size="md" [label]="'profile.loading' | t" />
-    </div>
-  } @else if (profile(); as p) {
+  <generic-page-loading [loading]="profile() === undefined" [title]="'profile.loading' | t" />
+
+  @if (profile(); as p) {
     <div class="profile-layout">
       <generic-breadcrumb
         [showHome]="true"
@@ -141,7 +139,7 @@
         </div>
       }
     </div>
-  } @else {
+  } @else if (profile() === null) {
     <generic-card padding="md" class="error-card">
       <p>No encontramos este perfil.</p>
     </generic-card>

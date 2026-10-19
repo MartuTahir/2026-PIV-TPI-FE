@@ -2249,6 +2249,16 @@
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "busy": {
+      "verifying": "Verificando…",
+      "confirming": "Confirmando…",
+      "disabling": "Desactivando…",
+      "sending": "Enviando…",
+      "saving": "Guardando…",
+      "accepting": "Aceptando…",
+      "withdrawing": "Retirando…",
+      "loadingProviders": "Cargando los proveedores vinculados…"
+    },
     "googleAccount": {
       "title": "Entrar con Google",
       "emptyTitle": "Sin cuenta de Google vinculada",

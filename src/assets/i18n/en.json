@@ -2249,6 +2249,16 @@
   },
   "profile": {
     "loading": "Loading your profile…",
+    "busy": {
+      "verifying": "Verifying…",
+      "confirming": "Confirming…",
+      "disabling": "Turning off…",
+      "sending": "Sending…",
+      "saving": "Saving…",
+      "accepting": "Accepting…",
+      "withdrawing": "Withdrawing…",
+      "loadingProviders": "Loading linked providers…"
+    },
     "googleAccount": {
       "title": "Sign in with Google",
       "emptyTitle": "No Google account linked",

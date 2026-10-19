@@ -17,7 +17,7 @@ import {
   GenericBreadcrumb,
   GenericBreadcrumbItem,
   GenericCard,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTitle,
   GenericIcon,
 } from '@2026-p4-fe/ui';
@@ -83,7 +83,7 @@ function formatDateTime(value: string | null | undefined): string | null {
     GenericBadge,
     GenericBreadcrumb,
     GenericCard,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
     TPipe,
   ],

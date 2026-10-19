@@ -1,8 +1,6 @@
-@if (me() === undefined) {
-  <div class="loading">
-    <generic-spinner size="md" [label]="'profile.loading' | t" />
-  </div>
-} @else if (me(); as me) {
+<generic-page-loading [loading]="me() === undefined" [title]="'profile.loading' | t" />
+
+@if (me(); as me) {
   <div class="profile">
     <generic-breadcrumb
       [showHome]="true"
@@ -346,7 +344,12 @@
                         [disabled]="cancelledNoticeDismissing()"
                         (click)="dismissCancelledNotice()"
                       >
-                        {{ 'profile.terms.cancelledNoticeDismiss' | t }}
+                        {{
+                          (cancelledNoticeDismissing()
+                            ? 'profile.busy.saving'
+                            : 'profile.terms.cancelledNoticeDismiss'
+                          ) | t
+                        }}
                       </generic-button>
                     </div>
                   </generic-callout>
@@ -373,7 +376,12 @@
                         [disabled]="currentGraceAccepting()"
                         (click)="acceptCurrentGrace()"
                       >
-                        {{ 'profile.terms.graceAccept' | t }}
+                        {{
+                          (currentGraceAccepting()
+                            ? 'profile.busy.accepting'
+                            : 'profile.terms.graceAccept'
+                          ) | t
+                        }}
                       </generic-button>
                     </div>
                   </generic-callout>
@@ -405,7 +413,12 @@
                           [disabled]="upcomingWithdrawing()"
                           (click)="requestWithdrawUpcoming()"
                         >
-                          {{ 'profile.terms.upcomingWithdraw' | t }}
+                          {{
+                            (upcomingWithdrawing()
+                              ? 'profile.busy.withdrawing'
+                              : 'profile.terms.upcomingWithdraw'
+                            ) | t
+                          }}
                         </generic-button>
                       </div>
                     } @else if (upcomingDismissed()) {
@@ -426,7 +439,12 @@
                           [disabled]="upcomingDismissing()"
                           (click)="dismissUpcoming()"
                         >
-                          {{ 'profile.terms.upcomingDismiss' | t }}
+                          {{
+                            (upcomingDismissing()
+                              ? 'profile.busy.saving'
+                              : 'profile.terms.upcomingDismiss'
+                            ) | t
+                          }}
                         </generic-button>
                         <generic-button
                           variant="primary"
@@ -434,7 +452,12 @@
                           [disabled]="upcomingAccepting()"
                           (click)="acceptUpcoming()"
                         >
-                          {{ 'profile.terms.upcomingAccept' | t }}
+                          {{
+                            (upcomingAccepting()
+                              ? 'profile.busy.accepting'
+                              : 'profile.terms.upcomingAccept'
+                            ) | t
+                          }}
                         </generic-button>
                       </div>
                     }
@@ -521,7 +544,7 @@
         {{ 'profile.terms.revokeCancel' | t }}
       </generic-button>
       <generic-button variant="danger" size="sm" [disabled]="revoking()" (click)="confirmRevoke()">
-        {{ 'profile.terms.revoke' | t }}
+        {{ (revoking() ? 'profile.busy.withdrawing' : 'profile.terms.revoke') | t }}
       </generic-button>
     </div>
   </generic-modal>
@@ -536,7 +559,7 @@
       <app-change-password-form />
     }
   </generic-drawer>
-} @else {
+} @else if (me() === null) {
   <generic-empty-state
     [title]="'profile.error.title' | t"
     [description]="'profile.error.description' | t"

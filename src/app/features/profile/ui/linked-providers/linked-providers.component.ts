@@ -16,6 +16,7 @@ import {
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../core/i18n';
 
 interface ProviderRow {
   id: GitLinkProvider;
@@ -41,6 +42,7 @@ const PROVIDERS: ProviderRow[] = [
     GenericButton,
     GenericModal,
     GenericSpinner,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:pageshow)': 'onPageShow($event)' },

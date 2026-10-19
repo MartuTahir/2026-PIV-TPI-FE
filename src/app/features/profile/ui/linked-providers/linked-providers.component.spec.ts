@@ -7,6 +7,7 @@ import {
   ErrorTypeSlug,
   ProblemDetails,
 } from '../../../../core/models/problem-details.model';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   GitLinkService,
@@ -46,6 +47,7 @@ describe('LinkedProvidersComponent', () => {
     TestBed.configureTestingModule({
       imports: [LinkedProvidersComponent],
       providers: [
+        provideFakeI18n(),
         {
           provide: GitLinkService,
           useValue: {

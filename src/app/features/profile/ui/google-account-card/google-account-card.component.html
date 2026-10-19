@@ -24,7 +24,7 @@
       />
       <div class="actions">
         <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitCode()">
-          {{ 'profile.googleAccount.confirm' | t }}
+          {{ (busy() ? 'profile.busy.confirming' : 'profile.googleAccount.confirm') | t }}
         </generic-button>
         <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="codeCancel.emit()">
           {{ 'profile.googleAccount.cancel' | t }}

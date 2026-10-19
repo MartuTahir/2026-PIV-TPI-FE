@@ -1,6 +1,6 @@
 <ng-template #providerList>
   @if (links() === null) {
-    <generic-spinner size="md" />
+    <generic-spinner size="sm" [label]="'profile.busy.loadingProviders' | t" />
   } @else {
     <ul class="provider-list">
       @for (provider of providers; track provider.id) {

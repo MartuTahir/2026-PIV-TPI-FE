@@ -31,7 +31,7 @@
       } @else {
         <generic-badge tone="gold">{{ 'profile.secondaryEmail.pending' | t }}</generic-badge>
         <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="resend.emit()">
-          {{ 'profile.secondaryEmail.resend' | t }}
+          {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.resend') | t }}
         </generic-button>
       }
       <div class="actions">
@@ -80,11 +80,11 @@
     </generic-button>
     @if (outcome() === 'code_required') {
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitCode()">
-        {{ 'profile.secondaryEmail.confirm' | t }}
+        {{ (busy() ? 'profile.busy.confirming' : 'profile.secondaryEmail.confirm') | t }}
       </generic-button>
     } @else if (outcome() !== 'unchanged') {
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitEmail()">
-        {{ 'profile.secondaryEmail.confirm' | t }}
+        {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.confirm') | t }}
       </generic-button>
     }
   </div>
