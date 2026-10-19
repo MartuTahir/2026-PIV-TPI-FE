@@ -1,4 +1,3 @@
-import '@angular/compiler';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { describe, expect, it } from 'vitest';

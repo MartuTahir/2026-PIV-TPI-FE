@@ -459,7 +459,7 @@ describe('SystemSettingsPageComponent', () => {
     it('shows a dash for the domain preview while the domain is invalid', () => {
       type(domainInput(), 'invalid domain');
 
-      expect(preview()).toContain('Dominio institucional —');
+      expect(preview()).toContain('Dominio institucional—');
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {

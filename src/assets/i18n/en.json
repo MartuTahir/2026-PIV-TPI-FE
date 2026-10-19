@@ -6439,8 +6439,8 @@
         },
         "organization": {
           "title": "Organization",
-          "step1": "The institutional domain restricts the email addresses accepted during new user self-registration.",
-          "step2": "It must be a valid domain name (for example, institucion.edu) and changes take effect for subsequent registrations."
+          "step1": "Sets the default institutional email domain for the platform.",
+          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
         },
         "region": {
           "title": "Language and region",

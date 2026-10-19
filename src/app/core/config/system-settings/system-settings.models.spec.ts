@@ -1,4 +1,3 @@
-import '@angular/compiler';
 import { formatDate, formatNumber, registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { beforeAll, describe, expect, it } from 'vitest';

@@ -6440,8 +6440,8 @@
         },
         "organization": {
           "title": "Organización",
-          "step1": "El dominio institucional restringe el correo electrónico aceptado durante el registro de nuevos usuarios.",
-          "step2": "Debe ser un dominio válido (por ejemplo, institucion.edu) y su cambio aplica a las próximas registraciones."
+          "step1": "Configura el dominio institucional de correo electrónico de la plataforma.",
+          "step2": "Debe ser un dominio válido (por ejemplo, institucion.edu) y solo un administrador puede modificarlo."
         },
         "region": {
           "title": "Idioma y región",
