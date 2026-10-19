@@ -404,54 +404,19 @@
                   >
                     @if (upcomingAlreadyAccepted()) {
                       <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
-                      <div class="row start">
-                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
-                          {{
-                            (readingUpcoming()
-                              ? 'profile.terms.upcomingHide'
-                              : 'profile.terms.upcomingRead'
-                            ) | t
-                          }}
-                        </generic-button>
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          [disabled]="upcomingWithdrawing()"
-                          (click)="withdrawUpcomingAcceptance()"
-                        >
-                          {{ 'profile.terms.upcomingWithdraw' | t }}
-                        </generic-button>
-                      </div>
                     } @else if (upcomingDismissed()) {
                       <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
-                      <div class="row start">
-                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
-                          {{
-                            (readingUpcoming()
-                              ? 'profile.terms.upcomingHide'
-                              : 'profile.terms.upcomingRead'
-                            ) | t
-                          }}
-                        </generic-button>
-                        <generic-button
-                          variant="primary"
-                          size="sm"
-                          [disabled]="upcomingAccepting()"
-                          (click)="acceptUpcoming()"
-                        >
-                          {{ 'profile.terms.upcomingAccept' | t }}
-                        </generic-button>
-                      </div>
-                    } @else {
-                      <div class="row start">
-                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
-                          {{
-                            (readingUpcoming()
-                              ? 'profile.terms.upcomingHide'
-                              : 'profile.terms.upcomingRead'
-                            ) | t
-                          }}
-                        </generic-button>
+                    }
+                    <div class="row start">
+                      <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                        {{
+                          (readingUpcoming()
+                            ? 'profile.terms.upcomingHide'
+                            : 'profile.terms.upcomingRead'
+                          ) | t
+                        }}
+                      </generic-button>
+                      @if (!upcomingAlreadyAccepted() && !upcomingDismissed()) {
                         <generic-button
                           variant="ghost"
                           size="sm"
@@ -460,16 +425,8 @@
                         >
                           {{ 'profile.terms.upcomingDismiss' | t }}
                         </generic-button>
-                        <generic-button
-                          variant="primary"
-                          size="sm"
-                          [disabled]="upcomingAccepting()"
-                          (click)="acceptUpcoming()"
-                        >
-                          {{ 'profile.terms.upcomingAccept' | t }}
-                        </generic-button>
-                      </div>
-                    }
+                      }
+                    </div>
 
                     @if (readingUpcoming()) {
                       <p class="upcoming-summary">{{ upcoming.changeSummary }}</p>
@@ -482,6 +439,28 @@
                       } @else if (upcomingDocResource.value(); as doc) {
                         <div class="upcoming-text">{{ doc.sections[me.role] }}</div>
                       }
+                      <!-- Acting on the version sits with its text, like the current terms. -->
+                      <div class="row end">
+                        @if (upcomingAlreadyAccepted()) {
+                          <generic-button
+                            variant="ghost"
+                            size="sm"
+                            [disabled]="upcomingWithdrawing()"
+                            (click)="withdrawUpcomingAcceptance()"
+                          >
+                            {{ 'profile.terms.upcomingWithdraw' | t }}
+                          </generic-button>
+                        } @else {
+                          <generic-button
+                            variant="primary"
+                            size="sm"
+                            [disabled]="upcomingAccepting()"
+                            (click)="acceptUpcoming()"
+                          >
+                            {{ 'profile.terms.upcomingAccept' | t }}
+                          </generic-button>
+                        }
+                      </div>
                     }
 
                     @if (upcomingActionError()) {

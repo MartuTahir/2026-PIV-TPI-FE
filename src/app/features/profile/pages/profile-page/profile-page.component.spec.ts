@@ -473,6 +473,12 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     fixture.detectChanges();
   }
 
+  /** Opens the upcoming version's text, where accepting and withdrawing live. */
+  function readUpcoming(): void {
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+  }
+
   function findButton(text: string): HTMLButtonElement | undefined {
     return Array.from(host.querySelectorAll('button')).find(
       button => button.textContent?.trim() === text,
@@ -534,8 +540,13 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     openSecurityTab();
 
     expect(findButton('Leer')).toBeTruthy();
-    expect(findButton('Aceptar ahora')).toBeTruthy();
     expect(findButton('Ignorar por ahora')).toBeTruthy();
+    // Accepting sits with the text, so it only shows once the caller opens it.
+    expect(findButton('Aceptar ahora')).toBeFalsy();
+
+    readUpcoming();
+
+    expect(findButton('Aceptar ahora')).toBeTruthy();
   });
 
   it('expands the full text of the upcoming version, for the caller\'s own role, on "Leer"', () => {
@@ -551,6 +562,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   it('accepts the upcoming version ahead of time and refreshes /me', () => {
     createFixture(me);
     openSecurityTab();
+    readUpcoming();
     const callsBeforeAccepting = profileMe.mock.calls.length;
 
     findButton('Aceptar ahora')?.click();
@@ -584,6 +596,10 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     openSecurityTab();
 
     expect(findButton('Leer')).toBeTruthy();
+    expect(findButton('Ignorar por ahora')).toBeFalsy();
+
+    readUpcoming();
+
     expect(findButton('Aceptar ahora')).toBeTruthy();
 
     findButton('Aceptar ahora')?.click();
@@ -604,6 +620,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   it('clears the terms dots once the upcoming version is accepted', () => {
     createFixture(me);
     openSecurityTab();
+    readUpcoming();
 
     findButton('Aceptar ahora')?.click();
 
@@ -613,6 +630,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   it('brings the dots back when an early acceptance is withdrawn', () => {
     createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
     openSecurityTab();
+    readUpcoming();
 
     findButton('Retirar mi aceptación')?.click();
 
@@ -668,6 +686,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   it('withdraws the early acceptance and refreshes /me without ending the session', () => {
     createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
     openSecurityTab();
+    readUpcoming();
     const callsBeforeWithdrawing = profileMe.mock.calls.length;
 
     findButton('Retirar mi aceptación')?.click();
