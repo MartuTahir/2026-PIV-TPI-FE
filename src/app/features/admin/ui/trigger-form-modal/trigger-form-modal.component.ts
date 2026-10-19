@@ -14,6 +14,7 @@ import { FormControl, FormGroup, NonNullableFormBuilder, Validators } from '@ang
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericInput,
   GenericModal,
@@ -61,6 +62,7 @@ interface TriggerForm {
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericInput,
     GenericModal,
@@ -77,7 +79,12 @@ interface TriggerForm {
       [dismissable]="!isSubmitting()"
       (closed)="onCancel()"
     >
-      <form class="trigger-form" novalidate (submit)="$event.preventDefault(); onSubmit()">
+      <form
+        id="trigger-form"
+        class="trigger-form"
+        novalidate
+        (submit)="$event.preventDefault(); onSubmit()"
+      >
         @if (errorMessage()) {
           <generic-callout
             id="form-server-error"
@@ -178,20 +185,24 @@ interface TriggerForm {
         <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="onCancel()">
           Cancelar
         </generic-button>
-        <generic-button
+        <!-- The footer slot sits outside the <form>: a native submit button tied to it with
+             form="trigger-form" keeps Enter in any field submitting the form. -->
+        <button
+          genericButton
+          type="submit"
+          form="trigger-form"
           variant="primary"
           [disabled]="isSubmitting()"
-          [ariaLabel]="
+          [attr.aria-label]="
             mode() === 'create' ? 'Crear nuevo disparador' : 'Guardar cambios del disparador'
           "
-          (click)="onSubmit()"
         >
           @if (isSubmitting()) {
             Guardando...
           } @else {
             {{ mode() === 'create' ? 'Crear Disparador' : 'Guardar Cambios' }}
           }
-        </generic-button>
+        </button>
       </div>
     </generic-modal>
   `,

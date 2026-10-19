@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -90,6 +91,19 @@ describe('TriggerFormModalComponent', () => {
       expect(component.form.controls.triggerId.enabled).toBe(true);
       expect(component.form.controls.status.value).toBe('ACTIVO');
       expect(component.form.controls.channel.value).toBe('IN_APP');
+    });
+
+    it('ties the save button to the form as its submit button, so Enter submits', () => {
+      const form = compiled.querySelector<HTMLFormElement>('form#trigger-form');
+      const save = compiled.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+      expect(form).not.toBeNull();
+      expect(save?.getAttribute('form')).toBe('trigger-form');
+      expect(save?.form).toBe(form);
+
+      const submitted = vi.spyOn(component, 'onSubmit');
+      form!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(submitted).toHaveBeenCalled();
     });
 
     it('blocks submission when mandatory fields are missing and marks them as touched', () => {
