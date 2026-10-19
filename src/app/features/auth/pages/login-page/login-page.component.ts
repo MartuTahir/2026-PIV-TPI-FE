@@ -82,9 +82,10 @@ export class LoginPageComponent {
 
   submit(): void {
     if (this.loading()) return;
+    // The typed value is never rewritten: the backend counts every attempt before it checks the
+    // password, so the exact input goes first and edge spaces are only a fallback (see below).
     const exactPassword = this.form.controls.password.value;
-    const password = exactPassword.trim();
-    this.form.controls.password.setValue(password);
+    const trimmedPassword = exactPassword.trim();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.stage?.react('oops', OOPS_MS);
@@ -101,13 +102,17 @@ export class LoginPageComponent {
     const { email } = this.form.getRawValue();
 
     this.authService
-      .login({ email, password })
+      .login({ email, password: exactPassword })
       .pipe(
+        // Accounts created with edge spaces in their password sign in on the first, exact attempt.
+        // Only when the exact input is rejected and trimming changes it (an accidental space)
+        // is it tried once more trimmed.
         catchError((error: unknown) =>
-          exactPassword !== password &&
+          trimmedPassword !== '' &&
+          trimmedPassword !== exactPassword &&
           error instanceof ApiError &&
           error.slug === 'invalid-credentials'
-            ? this.authService.login({ email, password: exactPassword })
+            ? this.authService.login({ email, password: trimmedPassword })
             : throwError(() => error),
         ),
       )

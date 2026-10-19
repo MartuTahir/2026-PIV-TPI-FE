@@ -223,9 +223,25 @@ describe('LoginPageComponent', () => {
 
     expect(TestBed.inject(LoginFlowState).pending()?.returnUrl ?? null).toBeNull();
   });
+  const challenge: LoginChallenge = {
+    challengeId: 'c-2',
+    message: 'sent',
+    maskedEmail: 'a****@frc.utn.edu.ar',
+    channel: 'INSTITUTIONAL',
+    alternateAvailable: false,
+  };
+  const loading = (): boolean =>
+    (fixture.componentInstance as unknown as { loading(): boolean }).loading();
+  const typedPassword = (): string =>
+    (
+      fixture.componentInstance as unknown as {
+        form: { controls: { password: { value: string } } };
+      }
+    ).form.controls.password.value;
+
   it('keeps spaces inside the password', () => {
     create();
-    fill('ana@frc.utn.edu.ar', '  Secret 123!  ');
+    fill('ana@frc.utn.edu.ar', 'Secret 123!');
     submit();
     expect(login).toHaveBeenCalledWith({ email: 'ana@frc.utn.edu.ar', password: 'Secret 123!' });
     expect(login).toHaveBeenCalledOnce();
@@ -240,37 +256,45 @@ describe('LoginPageComponent', () => {
     expect(login).toHaveBeenCalledOnce();
   });
 
-  it('retries the exact password after trimmed credentials fail and stays loading', () => {
+  it('spends a single attempt on an account whose valid password has edge spaces', () => {
     create();
-    const exactAttempt = new Subject<LoginChallenge>();
+    login.mockReturnValue(of(challenge));
+    fill('ana@frc.utn.edu.ar', '  Secret123!  ');
+
+    submit();
+
+    expect(login).toHaveBeenCalledOnce();
+    expect(login).toHaveBeenCalledWith({
+      email: 'ana@frc.utn.edu.ar',
+      password: '  Secret123!  ',
+    });
+  });
+
+  it('retries the trimmed password after the exact one is rejected and stays loading', () => {
+    create();
+    const trimmedAttempt = new Subject<LoginChallenge>();
     login
       .mockReturnValueOnce(throwError(() => apiError('invalid-credentials')))
-      .mockReturnValueOnce(exactAttempt);
+      .mockReturnValueOnce(trimmedAttempt);
     fill('ana@frc.utn.edu.ar', '  Secret123!  ');
 
     submit();
 
     expect(login).toHaveBeenNthCalledWith(1, {
       email: 'ana@frc.utn.edu.ar',
-      password: 'Secret123!',
+      password: '  Secret123!  ',
     });
     expect(login).toHaveBeenNthCalledWith(2, {
       email: 'ana@frc.utn.edu.ar',
-      password: '  Secret123!  ',
+      password: 'Secret123!',
     });
     expect(login).toHaveBeenCalledTimes(2);
-    expect((fixture.componentInstance as unknown as { loading(): boolean }).loading()).toBe(true);
+    expect(loading()).toBe(true);
     submit();
     expect(login).toHaveBeenCalledTimes(2);
 
-    exactAttempt.next({
-      challengeId: 'c-2',
-      message: 'sent',
-      maskedEmail: 'a****@frc.utn.edu.ar',
-      channel: 'INSTITUTIONAL',
-      alternateAvailable: false,
-    });
-    exactAttempt.complete();
+    trimmedAttempt.next(challenge);
+    trimmedAttempt.complete();
   });
 
   it('shows one error and stops loading when both password forms are rejected', () => {
@@ -284,7 +308,7 @@ describe('LoginPageComponent', () => {
 
     expect(login).toHaveBeenCalledTimes(2);
     expect(host.textContent?.match(/El mail o la contraseña no coinciden\./g)).toHaveLength(1);
-    expect((fixture.componentInstance as unknown as { loading(): boolean }).loading()).toBe(false);
+    expect(loading()).toBe(false);
   });
 
   it('does not retry when the first login error is a rate limit', () => {
@@ -294,8 +318,36 @@ describe('LoginPageComponent', () => {
 
     submit();
 
-    expect(login).toHaveBeenCalledWith({ email: 'ana@frc.utn.edu.ar', password: 'Secret123!' });
     expect(login).toHaveBeenCalledOnce();
+    expect(login).toHaveBeenCalledWith({
+      email: 'ana@frc.utn.edu.ar',
+      password: '  Secret123!  ',
+    });
     expect(host.textContent).toContain('Demasiados intentos. Probá de nuevo en un rato.');
+  });
+
+  it('shows the lockout, not a wrong-password error, when the retry hits the attempt limit', () => {
+    create();
+    login
+      .mockReturnValueOnce(throwError(() => apiError('invalid-credentials')))
+      .mockReturnValueOnce(throwError(() => apiError('too-many-attempts')));
+    fill('ana@frc.utn.edu.ar', '  Secret123!  ');
+
+    submit();
+
+    expect(login).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain('Demasiados intentos. Probá de nuevo en un rato.');
+    expect(host.textContent).not.toContain('El mail o la contraseña no coinciden.');
+    expect(loading()).toBe(false);
+  });
+
+  it('keeps what the user typed in the field, also when the login fails', () => {
+    create();
+    login.mockReturnValue(throwError(() => apiError('invalid-credentials')));
+    fill('ana@frc.utn.edu.ar', '  Secret123!  ');
+
+    submit();
+
+    expect(typedPassword()).toBe('  Secret123!  ');
   });
 });
