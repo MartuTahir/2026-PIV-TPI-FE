@@ -46,14 +46,14 @@
   "src/app/features/admin/slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component.ts": {
     "input": 2
   },
-  "src/app/features/admin/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
+  "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
     "button": 2,
     "input": 2
   },
   "src/app/features/admin/ui/otp-input/otp-input.html": {
     "input": 1
   },
-  "src/app/features/admin/ui/searchable-select/searchable-select.component.ts": {
+  "src/app/shared/ui/searchable-select/searchable-select.component.ts": {
     "input": 1
   },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline.component.ts": {

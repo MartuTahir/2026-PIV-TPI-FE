@@ -34,7 +34,7 @@ import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { AdminUser } from '../../data-access/admin-users.model';
-import { MultiSelectDropdownComponent } from '../../ui/multi-select-dropdown/multi-select-dropdown.component';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
   UserDeleteDialogComponent,

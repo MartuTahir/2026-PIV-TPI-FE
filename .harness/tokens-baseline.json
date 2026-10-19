@@ -78,7 +78,7 @@
   "src/app/features/admin/slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component.css": {
     "font-size": 1
   },
-  "src/app/features/admin/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
+  "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
     "font-size": 6,
     "color": 16
   },
