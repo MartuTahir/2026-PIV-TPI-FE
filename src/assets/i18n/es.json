@@ -13958,6 +13958,7 @@
       "activeCourses": "Cursos activos",
       "flagged": "Alumnos con alerta",
       "pending": "Solicitudes pendientes",
+      "visibleHint": "En los cursos mostrados",
       "coursesTitle": "Mis cursos activos",
       "noCourses": "Todavía no tenés cursos activos asignados.",
       "attendance": "Alumnos con alerta de asistencia",

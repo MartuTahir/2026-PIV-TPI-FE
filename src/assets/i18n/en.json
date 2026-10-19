@@ -13939,6 +13939,7 @@
       "activeCourses": "Active courses",
       "flagged": "Students with alerts",
       "pending": "Pending requests",
+      "visibleHint": "In the courses shown",
       "coursesTitle": "My active courses",
       "noCourses": "You have no active courses assigned yet.",
       "attendance": "Students with attendance alerts",

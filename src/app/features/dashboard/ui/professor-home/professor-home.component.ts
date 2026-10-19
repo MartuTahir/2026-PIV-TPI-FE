@@ -7,6 +7,7 @@ import {
   GenericDashboard,
   GenericEmptyState,
   GenericStat,
+  GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -26,6 +27,7 @@ import { ProfessorCourseSummaryComponent } from '../professor-course-summary/pro
     GenericDashboard,
     GenericEmptyState,
     GenericStat,
+    GenericText,
     GenericTitle,
     ProfessorCourseSummaryComponent,
     TPipe,
@@ -51,9 +53,14 @@ import { ProfessorCourseSummaryComponent } from '../professor-course-summary/pro
     </generic-dashboard>
     <section aria-labelledby="professor-courses-heading">
       <div class="section-head">
-        <generic-title [level]="2" id="professor-courses-heading">
-          {{ 'homeSummary.professor.coursesTitle' | t }}
-        </generic-title>
+        <div class="section-titles">
+          <generic-title [level]="2" id="professor-courses-heading">
+            {{ 'homeSummary.professor.coursesTitle' | t }}
+          </generic-title>
+          <generic-text [muted]="true">
+            {{ 'homeSummary.professor.visibleHint' | t }}
+          </generic-text>
+        </div>
         <a genericButton variant="ghost" size="sm" routerLink="/courses">
           {{ 'dashboard.viewCourses' | t }}
         </a>
