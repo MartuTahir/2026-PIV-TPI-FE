@@ -3,8 +3,8 @@ import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
-import { Observable, Subject, of } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, Observable, Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -16,6 +16,7 @@ try {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ChatPeopleDirectory } from '../../data-access/chat-people-directory';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -23,6 +24,7 @@ import {
   ChannelMuteState,
   Conversation,
   CourseChannel,
+  LocalChatMessage,
 } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 import { CourseChannelPageComponent } from './course-channel-page.component';
@@ -55,7 +57,10 @@ class MockChatService {
   readonly reload = vi.fn();
 
   readonly conversationRows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.conversationRows.asReadonly() };
+  readonly conversations = {
+    value: this.conversationRows.asReadonly(),
+    error: (): undefined => undefined,
+  };
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
   muteHandler: (channelId: string, muted: boolean) => Observable<ChannelMuteState> = (
     channelId,
@@ -67,16 +72,25 @@ class MockChatService {
     return this.muteHandler(channelId, muted);
   }
 
+  readonly channelError = signal<unknown>(null);
+
   courseChannel(): HttpResourceRef<CourseChannel | undefined> {
     return {
       value: this.channelValue,
       isLoading: signal(false),
-      error: signal(null),
+      error: this.channelError,
       reload: this.reload,
     } as unknown as HttpResourceRef<CourseChannel | undefined>;
   }
 
-  history(): HttpResourceRef<ChannelMessagePage | undefined> {
+  /** Message the page asked the history around, read when the test needs it. */
+  around: () => string | null | undefined = () => null;
+
+  history(
+    _channelId: () => string | undefined,
+    around: () => string | null | undefined,
+  ): HttpResourceRef<ChannelMessagePage | undefined> {
+    this.around = around;
     return {
       value: this.historyValue,
       isLoading: signal(false),
@@ -94,7 +108,7 @@ class MockAuthService {
 }
 
 class MockChatChannelStateService {
-  readonly messages = signal<readonly never[]>([]);
+  readonly messages = signal<readonly LocalChatMessage[]>([]);
   readonly pendingCount = signal(0);
 
   initializeChannel = vi.fn();
@@ -117,12 +131,27 @@ class MockChatStompService {
   }
 }
 
+function delivered(id: string, text: string, mentions?: readonly string[]): LocalChatMessage {
+  return {
+    id,
+    clientMessageId: id,
+    channelId: 'channel-1',
+    authorId: 'teacher-1',
+    text,
+    status: 'DELIVERED',
+    from: 'them',
+    createdAt: '2026-10-09T12:00:00Z',
+    ...(mentions ? { mentions } : {}),
+  };
+}
+
 describe('CourseChannelPageComponent', () => {
   let fixture: ComponentFixture<CourseChannelPageComponent>;
   let chatService: MockChatService;
   let channelState: MockChatChannelStateService;
   let stomp: MockChatStompService;
   let toast: MockToastService;
+  let queryParams: BehaviorSubject<ParamMap>;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
@@ -130,6 +159,7 @@ describe('CourseChannelPageComponent', () => {
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
     toast = new MockToastService();
+    queryParams = new BehaviorSubject(convertToParamMap({}));
 
     await TestBed.configureTestingModule({
       imports: [CourseChannelPageComponent],
@@ -144,6 +174,7 @@ describe('CourseChannelPageComponent', () => {
                 get: (key: string): string | null => (key === 'courseId' ? 'course-1' : null),
               },
             },
+            queryParamMap: queryParams.asObservable(),
           },
         },
         { provide: ChatService, useValue: chatService },
@@ -174,6 +205,70 @@ describe('CourseChannelPageComponent', () => {
     expect(channelState.initializeChannel).toHaveBeenCalledWith('channel-1');
   });
 
+  it('opens the sala grupal from the GROUP conversation when the channel request fails', () => {
+    chatService.channelError.set(new Error('missing'));
+    chatService.conversationRows.set([
+      {
+        id: 'group-room',
+        kind: 'GROUP',
+        courseId: 'course-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['student-1', 'teacher-1'],
+        muted: false,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(channelState.initializeChannel).toHaveBeenCalledWith('group-room');
+  });
+
+  it('keeps the professor role when the sala grupal is opened from member ids', () => {
+    chatService.channelError.set(new Error('missing'));
+    chatService.conversationRows.set([
+      {
+        id: 'group-room',
+        kind: 'GROUP',
+        courseId: 'course-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['student-1', 'teacher-1'],
+        members: [
+          { userId: 'teacher-1', role: 'PROFESSOR' },
+          { userId: 'student-1', role: 'STUDENT' },
+        ],
+        muted: false,
+      },
+    ]);
+    TestBed.inject(ChatPeopleDirectory).remember([
+      { userId: 'teacher-1', name: 'Brenda Gil', role: 'STUDENT' },
+      { userId: 'student-1', name: 'Ana Álvarez', role: 'STUDENT' },
+    ]);
+    channelState.messages.set([
+      delivered('m-teacher', 'hola curso'),
+      { ...delivered('m-student', 'presente'), authorId: 'student-1' },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.messages().map(message => message.authorRole)).toEqual([
+      'PROFESSOR',
+      'STUDENT',
+    ]);
+    expect(fixture.componentInstance.mentionCandidates()).toEqual([
+      { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
+    ]);
+  });
+
   it('seeds the shared state with the REST history', () => {
     expect(channelState.seedDelivered).toHaveBeenCalledWith(expect.any(Array), 'student-1');
   });
@@ -181,6 +276,95 @@ describe('CourseChannelPageComponent', () => {
   it('renders the course channel view for an active course', () => {
     const view = (fixture.nativeElement as HTMLElement).querySelector('app-course-channel-view');
     expect(view).not.toBeNull();
+  });
+
+  describe('mention candidates (HU3/16)', () => {
+    beforeEach(() => {
+      chatService.channelValue.set({
+        id: 'channel-1',
+        courseId: 'course-1',
+        type: 'COURSE_GROUP',
+        status: 'ACTIVE',
+        members: [
+          { userId: 'teacher-1', role: 'PROFESSOR' },
+          { userId: 'student-1', role: 'STUDENT' },
+          { userId: 'student-2', role: 'STUDENT' },
+          { userId: 'student-3', role: 'STUDENT' },
+        ],
+      });
+      TestBed.inject(ChatPeopleDirectory).remember([
+        { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
+        { userId: 'student-1', name: 'Ana Álvarez', role: 'STUDENT' },
+        { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
+      ]);
+    });
+
+    it('offers the named members of an active group, without the author', () => {
+      expect(fixture.componentInstance.mentionCandidates()).toEqual([
+        { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
+        { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
+      ]);
+    });
+
+    it('offers nobody once the course is read-only', () => {
+      chatService.channelValue.update(channel => channel && { ...channel, status: 'READ_ONLY' });
+
+      expect(fixture.componentInstance.mentionCandidates()).toEqual([]);
+    });
+
+    it('hands the mentions of the draft to the shared state', () => {
+      fixture.componentInstance.send({ text: '@Bruno Pérez mirá', mentions: ['student-2'] });
+
+      expect(channelState.sendMessage).toHaveBeenCalledWith('student-1', '@Bruno Pérez mirá', [
+        'student-2',
+      ]);
+    });
+
+    it('shows the names of the people a line mentions, leaving unknown ones out', () => {
+      channelState.messages.set([
+        delivered('m-1', '@Bruno Pérez mirá', ['student-2', 'student-3']),
+      ]);
+
+      expect(fixture.componentInstance.messages()[0].mentions).toEqual(['Bruno Pérez']);
+    });
+  });
+
+  describe('opening on a mentioned message (HU3/16)', () => {
+    const MESSAGE_ID = '9a1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d';
+
+    it('asks the history around the message the panel gives and highlights it', () => {
+      fixture.componentRef.setInput('focusMessageId', MESSAGE_ID);
+      channelState.messages.set([delivered(MESSAGE_ID, 'hola'), delivered('m-2', 'chau')]);
+
+      expect(chatService.around()).toBe(MESSAGE_ID);
+      expect(fixture.componentInstance.showingOlder()).toBe(true);
+      expect(fixture.componentInstance.messages().map(message => message.highlighted)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it('reads the message from the ?message= of the full-page route', () => {
+      queryParams.next(convertToParamMap({ message: MESSAGE_ID }));
+
+      expect(chatService.around()).toBe(MESSAGE_ID);
+    });
+
+    it('ignores a malformed message id', () => {
+      queryParams.next(convertToParamMap({ message: 'not-an-id' }));
+
+      expect(chatService.around()).toBeNull();
+    });
+
+    it('goes back to the newest lines when the person asks for them', () => {
+      fixture.componentRef.setInput('focusMessageId', MESSAGE_ID);
+      fixture.detectChanges();
+
+      fixture.componentInstance.aroundMessageId.set(null);
+
+      expect(chatService.around()).toBeNull();
+      expect(fixture.componentInstance.showingOlder()).toBe(false);
+    });
   });
 
   it('hides the channel from a student while the course is a draft', () => {

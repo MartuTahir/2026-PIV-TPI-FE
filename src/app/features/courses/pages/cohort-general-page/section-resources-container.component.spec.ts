@@ -1,14 +1,18 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 
 import { Observable, Subject, of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -145,7 +149,9 @@ describe('SectionResourcesContainerComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('app-section-resource-list')).toBeNull();
-    expect(host.querySelector('app-roadmap-section-nodes h4')?.textContent).toContain('Nodos');
+    expect(host.querySelector('app-roadmap-section-nodes .nodes-heading')?.textContent).toContain(
+      'Nodos',
+    );
     expect(fixture.componentInstance.resources()).toEqual([
       {
         id: FILE_CONTENT.id,
@@ -158,6 +164,27 @@ describe('SectionResourcesContainerComponent', () => {
     ]);
     expect(host.textContent).toContain('Guía.pdf');
     expect(host.textContent).toContain('Editar');
+  });
+
+  it('opens the challenge of a clicked node read-only, with a way back to the section', () => {
+    fixture.componentRef.setInput('editNodes', true);
+    fixture.componentRef.setInput('sectionTitle', 'Unidad sin roadmap');
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+
+    nodes.openChallenge.emit({ id: 'node-1', challengeId: 'challenge-1' } as Activity);
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'view'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: 'cohort-1',
+        sectionId: 'section-1',
+        returnUrl: router.url,
+      },
+    });
   });
 
   it('keeps the plain resource list for whoever only reads the course', () => {

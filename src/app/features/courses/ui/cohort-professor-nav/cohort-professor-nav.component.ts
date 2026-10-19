@@ -67,9 +67,12 @@ interface NavTab {
       padding: 0 2rem;
     }
 
+    /* The row scrolls sideways, which clips what hangs out of it: the room below keeps the whole
+       underline of the active tab (it overlaps the line of the bar by 2px). */
     .nav-container {
       display: flex;
       align-items: center;
+      padding-bottom: 2px;
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -120,8 +123,8 @@ interface NavTab {
     }
 
     .nav-link.active {
-      color: var(--tpi-secondary);
-      border-bottom-color: var(--tpi-secondary);
+      color: var(--tpi-primary);
+      border-bottom-color: var(--tpi-primary);
       font-weight: 600;
     }
 
@@ -147,10 +150,12 @@ export class CohortProfessorNavComponent {
 
   private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
-    { id: 'chat', label: 'courses.nav.chat', path: 'chat', icon: 'chat' },
-    { id: 'participants', label: 'courses.nav.participants', path: 'participants', icon: 'user' },
-    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
-    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+    {
+      id: 'participants',
+      label: 'courses.nav.participants',
+      path: 'participants',
+      icon: 'user',
+    },
     {
       id: 'groups',
       label: 'courses.nav.groups',
@@ -158,12 +163,25 @@ export class CohortProfessorNavComponent {
       icon: 'user',
       isGroupIcon: true,
     },
+    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
+    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
     { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
+  ];
+
+  /** Tabs a student sees: the content and their own attendance. */
+  private readonly studentNavTabs: NavTab[] = [
+    this.allNavTabs[0],
+    {
+      id: 'my-attendance',
+      label: 'courses.nav.attendance',
+      path: 'my-attendance',
+      icon: 'check',
+    },
   ];
 
   readonly navTabs = computed(() => {
     if (this.isStudent()) {
-      return this.allNavTabs.filter(tab => tab.id === 'general');
+      return this.studentNavTabs;
     }
     return this.allNavTabs;
   });

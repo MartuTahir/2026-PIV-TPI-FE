@@ -40,7 +40,9 @@ function setup(roles: Role[]): Router {
         { path: 'dashboard', component: Blank },
         {
           path: 'marketplace',
-          children: MARKETPLACE_ROUTES.map(route => ({ ...route, component: Blank })),
+          children: MARKETPLACE_ROUTES.map(route =>
+            route.redirectTo === undefined ? { ...route, component: Blank } : route,
+          ),
         },
       ]),
       { provide: TokenStoreService, useValue: stubStore(roles) },
@@ -268,16 +270,28 @@ describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
     },
   );
 
-  it.each([
-    ['/marketplace/course/c-1/offers/7', 'course/:courseId/offers/:offerId'],
-    ['/marketplace/course/c-1/inventory', 'course/:courseId/inventory'],
-  ])('resolves %s under the course', async (url, path) => {
+  it.each([['/marketplace/course/c-1/offers/7', 'course/:courseId/offers/:offerId']])(
+    'resolves %s under the course',
+    async (url, path) => {
+      const router = setup(['STUDENT']);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url);
+
+      expect(router.url).toBe(url);
+      expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
+    },
+  );
+});
+
+describe('course inventory route', () => {
+  it('keeps the per-course item list reachable from the course market', async () => {
     const router = setup(['STUDENT']);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(url);
-
-    expect(router.url).toBe(url);
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
+    await harness.navigateByUrl('/marketplace/course/c-1/inventory');
+    expect(router.url).toBe('/marketplace/course/c-1/inventory');
+    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
+      'course/:courseId/inventory',
+    );
   });
 });
 

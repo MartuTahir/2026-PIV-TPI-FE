@@ -29,6 +29,18 @@ describe('CourseBaseFormModalComponent', () => {
     expect(component.nameError()).toBe('El nombre es obligatorio.');
   });
 
+  it('accepts descriptions of exactly 150 and 1500 characters', () => {
+    let emitted = false;
+    component.submitted.subscribe(() => (emitted = true));
+    component.name.set('Programación IV');
+    component.shortDescription.set('a'.repeat(150));
+    component.longDescription.set('a'.repeat(1500));
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(emitted).toBe(true);
+  });
+
   it('emits a trimmed payload with its internal institution id', () => {
     let payload: CreateCourseBaseRequest | undefined;
     component.submitted.subscribe(value => (payload = value));

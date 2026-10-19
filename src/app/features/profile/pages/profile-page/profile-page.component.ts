@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  WritableSignal,
   afterNextRender,
   computed,
   effect,
@@ -13,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, switchMap } from 'rxjs';
@@ -26,8 +28,8 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericEmptyState,
   GenericDrawer,
+  GenericEmptyState,
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
@@ -45,7 +47,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigation/navigation';
-import { MeResponse, TermsOfService } from '../../../../core/models/auth.model';
+import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -73,12 +75,21 @@ import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component'
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
+import { ProfileActivityCardComponent } from '../../ui/profile-activity-card/profile-activity-card.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
+import { TermsService } from '../../../auth/data-access/terms.service';
+import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
+import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
+import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
+import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -109,6 +120,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    DatePipe,
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
@@ -116,8 +128,8 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericEmptyState,
     GenericDrawer,
+    GenericEmptyState,
     GenericModal,
     GenericSegmented,
     GenericSpinner,
@@ -135,14 +147,25 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     AccessHistoryPanelComponent,
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
+    ProfileActivityCardComponent,
+    HelpHintComponent,
     ProfileIdentityComponent,
+    TermsAcceptanceComponent,
+    TermsHistoryComponent,
+    MyTermsHistoryComponent,
     BannerCropDialogComponent,
+    ChangePasswordFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
   styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
 })
 export class ProfilePageComponent {
+  protected readonly help = PROFILE_HELP_TOPICS;
+
+  /** Id of the notice about the accent colour that is on screen, if any. */
+  private accentToastId: string | null = null;
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
@@ -153,6 +176,7 @@ export class ProfilePageComponent {
   private readonly appearanceService = inject(AppearanceService);
   private readonly accentService = inject(AccentService);
   private readonly visionService = inject(VisionService);
+  private readonly dyslexiaMode = inject(DyslexiaModeService);
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
@@ -192,9 +216,73 @@ export class ProfilePageComponent {
   /** Image picked for the banner, waiting for the user to choose which part to show. */
   protected readonly bannerDraft = signal<File | null>(null);
 
-  protected readonly termsOpen = signal(false);
-  /** Terms text: `undefined` until loaded, `null` if the request failed. */
-  protected readonly terms = signal<TermsOfService | null | undefined>(undefined);
+  private readonly termsService = inject(TermsService);
+  /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
+  protected readonly currentTermsResource = this.termsService.currentTermsResource();
+  protected readonly upcomingTerms = computed(() => this.currentTermsResource.value()?.upcoming);
+
+  /**
+   * The ACTIVE version, only while its grace period is still running: it has an
+   * `enforcementDate` (DEC-T01) and the caller hasn't accepted it yet. The gate guard
+   * normally redirects away from `/profile` once the deadline is crossed, but it doesn't
+   * cover a stale `/me` / current-terms resource (page left open across the deadline, a
+   * failed refresh), so the deadline is compared with the clock here too. An account with
+   * no accepted version at all isn't in a grace period: its first acceptance is gated
+   * elsewhere, so there's nothing to "re-accept early".
+   */
+  protected readonly currentGracePending = computed(() => {
+    const current = this.currentTermsResource.value();
+    const me = this.me();
+    if (!current || !me || current.enforcementDate == null) return null;
+    if (!me.termsVersion || me.termsVersion === current.versionCode) return null;
+    const deadline = Date.parse(current.enforcementDate);
+    if (Number.isNaN(deadline) || deadline <= Date.now()) return null;
+    return current;
+  });
+  protected readonly currentGraceAccepting = signal(false);
+  protected readonly currentGraceError = signal<string | null>(null);
+
+  /**
+   * The cancelled version this account hasn't acknowledged yet (DEC-T24), paired with
+   * whatever continues in its place - `/me` already resolved whether it's pending, so
+   * this just reads the two version codes straight off it.
+   */
+  protected readonly cancelledNotice = computed(() => {
+    const me = this.me();
+    const cancelledVersion = me?.cancelledTermsVersion;
+    if (!me || !cancelledVersion) return null;
+    return { cancelledVersion, continuingVersion: me.currentTermsVersion ?? null };
+  });
+  protected readonly cancelledNoticeDismissing = signal(false);
+  protected readonly cancelledNoticeError = signal<string | null>(null);
+
+  /** Whether the upcoming version's full text is expanded; fetched lazily only then. */
+  protected readonly readingUpcoming = signal(false);
+  protected readonly upcomingDocResource = this.termsService.versionResource(() =>
+    this.readingUpcoming() ? (this.upcomingTerms()?.versionCode ?? null) : null,
+  );
+  /** True once the caller already accepted the upcoming version ahead of its effective date. */
+  protected readonly upcomingAlreadyAccepted = computed(() => {
+    const upcoming = this.upcomingTerms();
+    return !!upcoming && this.me()?.preAcceptedTermsVersion === upcoming.versionCode;
+  });
+  protected readonly upcomingAccepting = signal(false);
+  protected readonly upcomingDismissing = signal(false);
+  /**
+   * True once the caller marked the upcoming version's notice as seen. Read from `/me` rather
+   * than kept as local state, so it survives a reload or coming back to the profile.
+   */
+  protected readonly upcomingDismissed = computed(() => {
+    const upcoming = this.upcomingTerms();
+    return !!upcoming && this.me()?.termsLastSeenVersion === upcoming.versionCode;
+  });
+  protected readonly upcomingWithdrawing = signal(false);
+  protected readonly upcomingActionError = signal<string | null>(null);
+
+  protected readonly revokeConfirmOpen = signal(false);
+  protected readonly revoking = signal(false);
+  protected readonly revokeError = signal<string | null>(null);
+  protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
@@ -210,6 +298,7 @@ export class ProfilePageComponent {
   protected readonly appearance = this.appearanceService.appearance;
   protected readonly accent = this.accentService.accent;
   protected readonly colorblind = computed(() => this.visionService.mode() === 'colorblind');
+  protected readonly dyslexia = this.dyslexiaMode.enabled;
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -249,7 +338,10 @@ export class ProfilePageComponent {
   });
 
   constructor() {
-    const requestedTab = inject(ActivatedRoute).snapshot.queryParamMap.get('tab');
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const requestedTab = query.get('tab');
+    // Coming back from /profile/sessions: land on the card the user left from, not the top.
+    let returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
     if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
@@ -271,6 +363,18 @@ export class ProfilePageComponent {
       .subscribe(me => {
         this.me.set(me);
         if (me?.role === 'STUDENT') this.loadEnrollments();
+        if (me && returnToSessions) {
+          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
+          returnToSessions = false;
+          afterNextRender(
+            () =>
+              document
+                .getElementById('profile-sessions-title')
+                ?.closest('generic-card')
+                ?.scrollIntoView({ block: 'center' }),
+            { injector: this.injector },
+          );
+        }
       });
 
     if (this.permissions.can('manageWhitelist')) {
@@ -353,18 +457,28 @@ export class ProfilePageComponent {
     this.visionService.set(enabled ? 'colorblind' : 'default');
   }
 
+  protected setDyslexia(enabled: boolean): void {
+    this.dyslexiaMode.set(enabled);
+  }
+
   protected previewAccent(hex: string): void {
     this.accentService.preview(hex);
   }
 
   protected saveAccent(hex: string): void {
     this.accentService.set(hex);
-    this.toast.success(this.i18n.t('profile.appearance.saved', { hex: hex.toUpperCase() }));
+    this.showAccentToast('success', this.i18n.t('profile.appearance.saved'));
+  }
+
+  /** Repeated saves replace the notice instead of piling up a new one each time. */
+  private showAccentToast(kind: 'success' | 'info', message: string): void {
+    if (this.accentToastId) this.toast.dismiss(this.accentToastId);
+    this.accentToastId = this.toast.show(kind, message);
   }
 
   protected resetAccent(): void {
     this.accentService.reset();
-    this.toast.info(this.i18n.t('profile.appearance.resetDone'));
+    this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
   private loadEnrollments(): void {
@@ -574,15 +688,143 @@ export class ProfilePageComponent {
     void this.router.navigateByUrl(url);
   }
 
-  /** Opens the terms in a modal, loading their text the first time. */
-  protected openTerms(): void {
-    this.termsOpen.set(true);
-    if (this.terms()) return;
-    this.terms.set(undefined);
-    this.authService
-      .terms()
+  /** Toggles reading the upcoming version's full text for the caller's own role. */
+  protected toggleReadUpcoming(): void {
+    this.readingUpcoming.update(open => !open);
+  }
+
+  /** Accepts the upcoming SCHEDULED version ahead of its effective date, so it never blocks. */
+  protected acceptUpcoming(): void {
+    const upcoming = this.upcomingTerms();
+    if (!upcoming || this.upcomingAccepting()) return;
+    this.runTermsAction(
+      this.termsService.acceptTerms(upcoming.versionCode),
+      this.upcomingAccepting,
+      this.upcomingActionError,
+      'profile.terms.upcomingAcceptFailed',
+      () => this.refreshMe(),
+    );
+  }
+
+  /** Accepts the currently ACTIVE version early, before its grace period's deadline. */
+  protected acceptCurrentGrace(): void {
+    const current = this.currentGracePending();
+    if (!current || this.currentGraceAccepting()) return;
+    this.runTermsAction(
+      this.termsService.acceptTerms(current.versionCode),
+      this.currentGraceAccepting,
+      this.currentGraceError,
+      'profile.terms.graceAcceptFailed',
+      () => this.refreshMe(),
+    );
+  }
+
+  /** Dismisses the cancelled-launch notice (DEC-T24). */
+  protected dismissCancelledNotice(): void {
+    const notice = this.cancelledNotice();
+    if (!notice || this.cancelledNoticeDismissing()) return;
+    this.runTermsAction(
+      this.termsService.dismissCancelledTermsNotice(notice.cancelledVersion),
+      this.cancelledNoticeDismissing,
+      this.cancelledNoticeError,
+      'profile.terms.cancelledNoticeDismissFailed',
+      () => this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me)),
+    );
+  }
+
+  /** Marks the upcoming version's notice as seen (DEC-T15, scenario 4a/5a) without accepting it. */
+  protected dismissUpcoming(): void {
+    const upcoming = this.upcomingTerms();
+    if (!upcoming || this.upcomingDismissing()) return;
+    this.runTermsAction(
+      this.termsService.dismissTermsNotice(upcoming.versionCode),
+      this.upcomingDismissing,
+      this.upcomingActionError,
+      'profile.terms.upcomingDismissFailed',
+      () => {
+        // Same value the backend just stored, without waiting for another GET /me.
+        this.me.update(me => (me ? { ...me, termsLastSeenVersion: upcoming.versionCode } : me));
+        this.readingUpcoming.set(false);
+      },
+    );
+  }
+
+  /** Withdraws an early acceptance of the upcoming version (DEC-T01), without ending the session. */
+  protected withdrawUpcomingAcceptance(): void {
+    if (this.upcomingWithdrawing()) return;
+    this.runTermsAction(
+      this.termsService.withdrawPreAcceptance(),
+      this.upcomingWithdrawing,
+      this.upcomingActionError,
+      'profile.terms.upcomingWithdrawFailed',
+      () => this.refreshMe(),
+    );
+  }
+
+  /**
+   * Shared shape of the terms buttons: raise the busy flag, clear the error, run the call and
+   * either hand over to `onSuccess` or show `errorKey`. Callers keep their own early-return
+   * guard (missing target / already busy) before invoking it.
+   */
+  private runTermsAction(
+    source$: Observable<unknown>,
+    busy: WritableSignal<boolean>,
+    error: WritableSignal<string | null>,
+    errorKey: string,
+    onSuccess: () => void,
+  ): void {
+    busy.set(true);
+    error.set(null);
+    source$.subscribe({
+      next: () => {
+        busy.set(false);
+        onSuccess();
+      },
+      error: () => {
+        busy.set(false);
+        error.set(this.i18n.t(errorKey));
+      },
+    });
+  }
+
+  /** Reloads `/me` after accepting ahead of time, so `termsVersion` reflects it right away. */
+  private refreshMe(): void {
+    this.profileService
+      .me()
       .pipe(catchError(() => of(null)))
-      .subscribe(terms => this.terms.set(terms));
+      .subscribe(me => {
+        if (me) this.me.set(me);
+      });
+  }
+
+  protected requestRevoke(): void {
+    this.revokeError.set(null);
+    this.revokeConfirmOpen.set(true);
+  }
+
+  protected cancelRevoke(): void {
+    this.revokeConfirmOpen.set(false);
+  }
+
+  /**
+   * Voluntary withdrawal (DEC-T10): clears the acceptance server-side, which ends the
+   * session immediately — same cycle as a forced rejection (2a) on the next login.
+   */
+  protected confirmRevoke(): void {
+    if (this.revoking()) return;
+    this.revoking.set(true);
+    this.termsService.revokeTerms().subscribe({
+      next: () => {
+        this.revoking.set(false);
+        this.revokeConfirmOpen.set(false);
+        this.authService.clearLocalSession();
+        void this.router.navigateByUrl('/login');
+      },
+      error: () => {
+        this.revoking.set(false);
+        this.revokeError.set(this.i18n.t('profile.terms.revokeFailed'));
+      },
+    });
   }
 
   /** Translated message for a failed request: the key of its problem slug, or the fallback. */

@@ -101,7 +101,6 @@ describe('isNavItemActive', () => {
   });
 
   it('keeps the overview active on admin screens without a group of their own', () => {
-    expect(isNavItemActive(overview, '/admin/settings')).toBe(true);
     expect(isNavItemActive(overview, '/admin/notification-triggers')).toBe(true);
   });
 

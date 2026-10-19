@@ -35,7 +35,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders navigation bar with accessible role and label', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const nav = compiled.querySelector('nav');
-    expect(nav?.getAttribute('aria-label')).toBe('Navegación de la cohorte');
+    expect(nav?.getAttribute('aria-label')).toBe('Navegación del curso');
 
     const menubar = compiled.querySelector('ul.nav-list');
     expect(menubar?.getAttribute('role')).toBe('menubar');
@@ -44,11 +44,11 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(6);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
-    expect(textContent).toContain('Chat');
+    expect(textContent).not.toContain('Chat');
     expect(textContent).toContain('Participantes');
     expect(textContent).not.toContain('Invitaciones');
     expect(textContent).not.toContain('Secciones');
@@ -91,6 +91,22 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(participantsLink.classList.contains('active')).toBe(true);
     expect(generalLink.classList.contains('active')).toBe(false);
+  });
+
+  it('shows a student only the content and their own attendance', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const hrefs = Array.from(compiled.querySelectorAll('a.nav-link')).map(l =>
+      l.getAttribute('href'),
+    );
+
+    expect(hrefs).toEqual([
+      '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/my-attendance',
+    ]);
+    expect(compiled.textContent).toContain('Asistencias');
   });
 
   it('supports accessible keyboard navigation attributes (CA-2)', () => {

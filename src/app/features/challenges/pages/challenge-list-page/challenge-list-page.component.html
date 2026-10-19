@@ -1,7 +1,10 @@
 <section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
   <header class="page-head">
     <div class="page-heading">
-      <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.catalog" />
+      </div>
       <p class="intro">{{ 'teacherCatalog.subtitle' | t }}</p>
     </div>
     <div class="page-actions">
@@ -190,6 +193,7 @@
               {{ 'teacherCatalog.reset' | t }}
             </generic-button>
           } @else {
+            <!-- ui-review: UI-035 empty-state action is the only primary action visible when catalog is empty -->
             <generic-button action variant="primary" (click)="openCreatePage()">
               {{ 'teacherCatalog.create' | t }}
             </generic-button>
@@ -219,6 +223,7 @@
               (content)="openContent($event)"
               (share)="onShare($event)"
               (unshare)="onUnshare($event)"
+              (viewStudentAttempts)="openStudentAttempts($event)"
             />
           </div>
         </div>
@@ -246,6 +251,7 @@
               [challenge]="item"
               [drawerMode]="true"
               [readOnlyView]="true"
+              [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"
               (activeTabChange)="setDrawerTab($event)"
               [currentUserId]="currentUserId()"

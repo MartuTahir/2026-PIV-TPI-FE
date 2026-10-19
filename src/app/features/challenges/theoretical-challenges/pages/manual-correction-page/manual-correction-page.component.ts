@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -159,7 +160,9 @@ export const gradeError = (
   ],
   template: `
     <section class="correction-page">
-      <app-theory-nav />
+      @if (showTheoryNav()) {
+        <app-theory-nav />
+      }
       <header class="page-header">
         <div>
           <generic-title [level]="2">{{ 'manualCorrection.title' | t }}</generic-title>
@@ -556,6 +559,12 @@ export const gradeError = (
 })
 export class ManualCorrectionPageComponent {
   private readonly i18n = inject(I18nPort);
+
+  /**
+   * The theoretical challenges menu (back to the catalog and the other tabs). The course
+   * gradebook mounts this page inside the course and turns it off through route data.
+   */
+  readonly showTheoryNav = input(true);
 
   protected readonly service = inject(ManualCorrectionService);
 

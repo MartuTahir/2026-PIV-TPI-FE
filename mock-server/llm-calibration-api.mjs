@@ -1,0 +1,1256 @@
+/**
+ * Mock of the teacher calibration endpoints of llm-service (OpenAPI 3.21.0), for
+ * `npm run mock:auth` + `npm run dev:ai-mock`: course rubrics and Golden Sets, the course
+ * calibration (stability group of 3 runs, metrics, two-step activation) and a challenge's own
+ * calibration. In memory, one state per course; snake_case like the real service, except the
+ * challenge draft (ChallengeOverlay), which the real service also answers in camelCase.
+ *
+ * Runs advance with the clock: queued for 1 s, then running until RUN_MS, then finished.
+ *
+ * Scenarios (`LLM_CALIBRATION_MOCK_SCENARIO`):
+ * - `ok` (default): every run passes PAR-14.
+ * - `fail`: the third run of every group ends out of tolerance, so the group fails.
+ * - `no-model`: starting a calibration answers 409 CALIBRATION_MODEL_NOT_SELECTED.
+ * - `estimate-fail`: the context estimate answers 503 (see `llm-calibration-catalog-api.mjs`).
+ */
+import { randomUUID } from 'node:crypto';
+
+import { registerLlmCalibrationCatalogMock } from './llm-calibration-catalog-api.mjs';
+
+const DIMENSIONS = ['AUTONOMY', 'CLARITY', 'PROGRESSION', 'COMPLIANCE', 'EFFICIENCY'];
+const LABELS = {
+  AUTONOMY: 'Autonomía',
+  CLARITY: 'Claridad',
+  PROGRESSION: 'Progresión',
+  COMPLIANCE: 'Cumplimiento',
+  EFFICIENCY: 'Eficiencia',
+};
+const RUN_MS = Number(process.env.LLM_CALIBRATION_MOCK_RUN_MS ?? 10_000);
+const QUEUED_MS = Math.min(1_000, RUN_MS / 4);
+const PREVIEW_TTL_MS = 10 * 60_000;
+const MODEL = 'mock-evaluator-deployment';
+
+const now = () => new Date().toISOString();
+
+const anchor = (behavior, score) => ({ behavior, reference_score: score, example: null });
+
+function templateDimensions() {
+  return DIMENSIONS.map(key => ({
+    key,
+    label: LABELS[key],
+    criterion: `Cómo se evalúa ${LABELS[key].toLowerCase()} en el intento.`,
+    anchors: {
+      low: anchor('Necesita ayuda constante.', 30),
+      medium: anchor('Avanza con alguna pista.', 60),
+      high: anchor('Resuelve por su cuenta.', 90),
+    },
+    weight: 20,
+  }));
+}
+
+const TEMPLATE = {
+  id: '10000000-0000-4000-8000-0000000000aa',
+  family_id: '10000000-0000-4000-8000-0000000000ab',
+  version: 1,
+  name: 'Rúbrica institucional de uso de IA',
+  state: 'PUBLISHED',
+  revision: 1,
+  dimensions: templateDimensions(),
+};
+
+function baseCase(order, statement, scores) {
+  return {
+    id: randomUUID(),
+    order,
+    transcript: [
+      { role: 'STUDENT', content: `No entiendo cómo empezar: ${statement}`, position: 0 },
+      { role: 'TUTOR', content: '¿Qué datos te da el enunciado?', position: 1 },
+      { role: 'STUDENT', content: 'Ya probé un caso chico y funciona.', position: 2 },
+    ],
+    reference_scores: Object.fromEntries(DIMENSIONS.map((key, i) => [key, scores[i]])),
+    challengeContext: { externalChallengeId: `base-${order}`, statement },
+    metadata: {},
+    author: 'plataforma',
+    review_state: 'REVIEWED',
+    score_justifications: {},
+  };
+}
+
+const BASE = {
+  id: '20000000-0000-4000-8000-0000000000aa',
+  family_id: '20000000-0000-4000-8000-0000000000ab',
+  name: 'Golden Set base de la plataforma',
+  version: 1,
+  state: 'PUBLISHED',
+  cases: [
+    baseCase(0, 'sumar los números de una lista', [80, 75, 70, 85, 72]),
+    baseCase(1, 'invertir una cadena', [55, 60, 50, 65, 58]),
+    baseCase(2, 'buscar el máximo de un arreglo', [90, 88, 85, 92, 80]),
+  ],
+};
+
+export function registerLlmCalibrationMock(app, { requireSession }) {
+  const scenario = process.env.LLM_CALIBRATION_MOCK_SCENARIO ?? 'ok';
+  const delayMs = Number(process.env.AI_MOCK_DELAY_MS ?? 400);
+  const courses = new Map();
+  const replies = new Map();
+
+  const send = (res, status, body) =>
+    setTimeout(
+      () => (body === undefined ? res.status(status).end() : res.status(status).json(body)),
+      delayMs,
+    );
+  /** RFC 7807 like the real service: a stable `code` the screens decide on. */
+  const problem = (res, status, code, detail, extra = {}) =>
+    send(res, status, {
+      type: `urn:tpi:llm:problem:${code.toLowerCase().replaceAll('_', '-')}`,
+      title: code,
+      status,
+      detail,
+      code,
+      request_id: randomUUID(),
+      ...extra,
+    });
+
+  const course = id => {
+    if (!courses.has(id)) {
+      courses.set(id, {
+        id,
+        rubrics: [],
+        goldenSets: [],
+        groups: [],
+        runs: [],
+        previews: new Map(),
+        active: null,
+        assignments: [],
+        challenges: new Map(),
+        imports: new Map(),
+      });
+    }
+    return courses.get(id);
+  };
+
+  const route = handler => (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    if (user.role !== 'ADMIN' && user.role !== 'PROFESSOR') {
+      problem(res, 403, 'forbidden', 'No tenés permiso para la calibración de este curso.');
+      return;
+    }
+    handler(req, res, req.params.courseId ? course(req.params.courseId) : null);
+  };
+
+  /** Same Idempotency-Key, same answer (the real service keeps the first one). */
+  const replay = (req, res) => {
+    const key = req.get('Idempotency-Key');
+    if (!key || !replies.has(key)) return false;
+    const [status, body] = replies.get(key);
+    send(res, status, body);
+    return true;
+  };
+  const remember = (req, status, body) => {
+    const key = req.get('Idempotency-Key');
+    if (key) replies.set(key, [status, body]);
+  };
+
+  // ---- Runs: state derived from the clock ------------------------------------------------
+  function runView(run) {
+    const elapsed = Date.now() - run.startedAt;
+    const view = {
+      id: run.id,
+      course_id: run.courseId,
+      stage: 'COURSE',
+      rubric_version_id: run.rubricId,
+      golden_set_version_id: run.goldenSetId,
+      model_deployment_id: MODEL,
+      reason: 'MANUAL',
+      created_at: run.createdAt,
+    };
+    if (elapsed < QUEUED_MS) return { ...view, state: 'QUEUED', progress: 0 };
+    if (elapsed < RUN_MS) {
+      return {
+        ...view,
+        state: 'RUNNING',
+        progress: Math.min(99, Math.round(((elapsed - QUEUED_MS) / (RUN_MS - QUEUED_MS)) * 100)),
+      };
+    }
+    const passed = !run.outOfTolerance;
+    return {
+      ...view,
+      state: passed ? 'PASSED' : 'FAILED',
+      progress: 100,
+      mae_final: passed ? 2.4 + run.seed * 0.3 : 7.8,
+      max_individual_error: passed ? 6 + run.seed : 14,
+      finished_at: new Date(run.startedAt + RUN_MS).toISOString(),
+    };
+  }
+
+  function groupView(group, state) {
+    const runs = group.runIds.map(id => runView(state.runs.find(run => run.id === id)));
+    const finals = runs.filter(run => run.state === 'PASSED' || run.state === 'FAILED');
+    const anyFailed = runs.some(run => run.state === 'FAILED');
+    const maes = runs.filter(run => run.mae_final !== undefined).map(run => run.mae_final);
+    const spread = maes.length ? Math.max(...maes) - Math.min(...maes) : undefined;
+    let groupState = 'RUNNING';
+    if (anyFailed) groupState = 'FAILED';
+    else if (finals.length === runs.length) groupState = spread <= 1 ? 'STABLE_PASSED' : 'FAILED';
+    return {
+      id: group.id,
+      state: groupState,
+      ...(spread !== undefined ? { mae_spread: Math.round(spread * 100) / 100 } : {}),
+      created_at: group.createdAt,
+      ...(groupState !== 'RUNNING' ? { finished_at: runs.at(-1).finished_at } : {}),
+      runs,
+    };
+  }
+
+  const findRun = (state, id) => state.runs.find(run => run.id === id);
+  const groupOf = (state, runId) => state.groups.find(group => group.runIds.includes(runId));
+  const published = (list, id) => list.find(item => item.id === id && item.state === 'PUBLISHED');
+
+  function newRun(state, { rubricId, goldenSetId, seed, outOfTolerance, challengeId = null }) {
+    const run = {
+      id: randomUUID(),
+      courseId: state.id,
+      rubricId,
+      goldenSetId,
+      seed,
+      outOfTolerance,
+      challengeId,
+      startedAt: Date.now(),
+      createdAt: now(),
+    };
+    state.runs.push(run);
+    return run;
+  }
+
+  // ---- Rubrics ---------------------------------------------------------------------------
+  const rubricBody = rubric => structuredClone(rubric);
+
+  app.get(
+    '/api/llm/rubric-templates',
+    route((req, res) => send(res, 200, { items: [rubricBody(TEMPLATE)] })),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/rubrics',
+    route((req, res, state) => send(res, 200, { items: state.rubrics.map(rubricBody) })),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/rubrics/:versionId',
+    route((req, res, state) => {
+      const rubric = state.rubrics.find(item => item.id === req.params.versionId);
+      return rubric
+        ? send(res, 200, rubricBody(rubric))
+        : problem(res, 404, 'not_found', 'La rúbrica no existe en el curso.');
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/rubrics',
+    route((req, res, state) => {
+      const { template_version_id: templateId, name } = req.body ?? {};
+      if (templateId !== TEMPLATE.id || !name?.trim())
+        return problem(res, 400, 'validation_error', 'Elegí una plantilla y un nombre.');
+      const rubric = {
+        id: randomUUID(),
+        family_id: randomUUID(),
+        version: 1,
+        name: name.trim(),
+        state: 'DRAFT',
+        revision: 1,
+        template_origin_version_id: TEMPLATE.id,
+        dimensions: templateDimensions(),
+      };
+      state.rubrics.push(rubric);
+      res.location(`/api/llm/courses/${req.params.courseId}/rubrics/${rubric.id}`);
+      return send(res, 201, rubricBody(rubric));
+    }),
+  );
+  app.patch(
+    '/api/llm/courses/:courseId/rubrics/:versionId',
+    route((req, res, state) => {
+      const rubric = state.rubrics.find(item => item.id === req.params.versionId);
+      if (!rubric) return problem(res, 404, 'not_found', 'La rúbrica no existe en el curso.');
+      const ifMatch = req.get('If-Match');
+      if (!ifMatch) return problem(res, 400, 'validation_error', 'Falta If-Match.');
+      if (rubric.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'Solo se edita un borrador.');
+      if (Number(ifMatch) !== rubric.revision)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El borrador fue actualizado en otro dispositivo; recargá antes de guardar',
+        );
+      const { name, dimensions } = req.body ?? {};
+      const keys = new Set((dimensions ?? []).map(dimension => dimension.key));
+      if (!name?.trim() || keys.size !== DIMENSIONS.length)
+        return problem(
+          res,
+          422,
+          'validation_error',
+          'El borrador debe incluir nombre y exactamente las cinco dimensiones',
+        );
+      Object.assign(rubric, { name: name.trim(), dimensions, revision: rubric.revision + 1 });
+      return send(res, 200, rubricBody(rubric));
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/rubrics/:versionId/publish',
+    route((req, res, state) => {
+      const rubric = state.rubrics.find(item => item.id === req.params.versionId);
+      if (!rubric) return problem(res, 404, 'not_found', 'La rúbrica no existe en el curso.');
+      if (rubric.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'Solo se publica un borrador.');
+      const weights = rubric.dimensions.map(dimension => Number(dimension.weight ?? 0));
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      if (weights.some(weight => weight <= 0) || Math.abs(total - 100) > 1e-9)
+        return problem(res, 422, 'validation_error', 'Weights must be positive and sum to 100');
+      const anchorsOk = rubric.dimensions.every(dimension => {
+        const levels = ['low', 'medium', 'high'].map(level => dimension.anchors?.[level]);
+        return (
+          levels.every(
+            level => level?.behavior?.trim() && Number.isInteger(level.reference_score),
+          ) &&
+          levels[0].reference_score < levels[1].reference_score &&
+          levels[1].reference_score < levels[2].reference_score
+        );
+      });
+      if (!anchorsOk)
+        return problem(res, 422, 'validation_error', 'Anchors must be complete and increasing');
+      state.rubrics
+        .filter(item => item.family_id === rubric.family_id && item.state === 'PUBLISHED')
+        .forEach(item => (item.state = 'SUPERSEDED'));
+      rubric.state = 'PUBLISHED';
+      suspendActive(state, 'NEW_RUBRIC_VERSION', run => run.rubricId !== rubric.id);
+      return send(res, 204);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/rubrics/:versionId/next-version',
+    route((req, res, state) => {
+      const rubric = state.rubrics.find(item => item.id === req.params.versionId);
+      if (rubric?.state !== 'PUBLISHED')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'Solo una versión publicada del curso puede originar una nueva versión',
+        );
+      const next = {
+        ...rubricBody(rubric),
+        id: randomUUID(),
+        version:
+          Math.max(
+            ...state.rubrics.filter(r => r.family_id === rubric.family_id).map(r => r.version),
+          ) + 1,
+        state: 'DRAFT',
+        revision: 1,
+      };
+      state.rubrics.push(next);
+      return send(res, 201, rubricBody(next));
+    }),
+  );
+
+  // ---- Golden Sets -----------------------------------------------------------------------
+  const summary = version => ({
+    id: version.id,
+    family_id: version.family_id,
+    name: version.name,
+    version: version.version,
+    state: version.state,
+    based_on_version_id: version.based_on_version_id ?? null,
+    cases: version.cases.map(item => ({
+      id: item.id,
+      order: item.order,
+      author: item.author,
+      review_state: item.review_state,
+    })),
+    created_at: version.created_at,
+  });
+  const detail = version => ({ ...summary(version), cases: structuredClone(version.cases) });
+  const findSet = (state, id) => state.goldenSets.find(item => item.id === id);
+
+  function validScores(scores) {
+    return DIMENSIONS.every(
+      key => Number.isInteger(scores?.[key]) && scores[key] >= 0 && scores[key] <= 100,
+    );
+  }
+
+  app.get(
+    '/api/llm/courses/:courseId/golden-sets',
+    route((req, res, state) => send(res, 200, { items: state.goldenSets.map(summary) })),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/golden-sets/base-versions',
+    route((req, res) =>
+      send(res, 200, {
+        items: [
+          {
+            id: BASE.id,
+            family_id: BASE.family_id,
+            name: BASE.name,
+            version: BASE.version,
+            case_count: BASE.cases.length,
+          },
+        ],
+      }),
+    ),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-sets',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      const name = req.body?.name?.trim();
+      if (!name) return problem(res, 422, 'validation_error', 'El Golden Set necesita un nombre.');
+      if (
+        state.goldenSets.some(
+          item => item.name === name && item.state !== 'SUPERSEDED' && item.version === 1,
+        )
+      )
+        return problem(res, 409, 'conflict', 'Ya hay un Golden Set con ese nombre en el curso.');
+      const version = {
+        id: randomUUID(),
+        family_id: randomUUID(),
+        name,
+        version: 1,
+        state: 'DRAFT',
+        cases: [],
+        created_at: now(),
+      };
+      state.goldenSets.push(version);
+      remember(req, 201, summary(version));
+      return send(res, 201, summary(version));
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-sets/copy-from-base/:baseVersionId',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (req.params.baseVersionId !== BASE.id)
+        return problem(res, 409, 'conflict', 'La versión base no existe o no está publicada');
+      if (state.goldenSets.some(item => item.based_on_version_id === BASE.id))
+        return problem(res, 409, 'conflict', 'El curso ya posee un Golden Set');
+      const version = {
+        id: randomUUID(),
+        family_id: randomUUID(),
+        name: BASE.name,
+        version: 1,
+        state: 'DRAFT',
+        based_on_version_id: BASE.id,
+        cases: BASE.cases.map(item => ({ ...structuredClone(item), id: randomUUID() })),
+        created_at: now(),
+      };
+      state.goldenSets.push(version);
+      remember(req, 201, summary(version));
+      return send(res, 201, summary(version));
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/golden-sets/:versionId',
+    route((req, res, state) => {
+      const version = findSet(state, req.params.versionId);
+      return version
+        ? send(res, 200, detail(version))
+        : problem(res, 404, 'not_found', 'El Golden Set no existe en el curso');
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-sets/:versionId/cases',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      const version = findSet(state, req.params.versionId);
+      if (version?.state !== 'DRAFT')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El caso sólo puede agregarse a un Golden Set borrador del curso',
+        );
+      if (version.cases.length >= 5)
+        return problem(res, 409, 'conflict', 'Un Golden Set admite como máximo cinco casos');
+      if (!validScores(req.body?.reference_scores))
+        return problem(
+          res,
+          400,
+          'validation',
+          'El puntaje de referencia es obligatorio y debe estar entre 0 y 100',
+        );
+      const item = {
+        id: randomUUID(),
+        order: version.cases.length,
+        transcript: req.body.transcript ?? [],
+        reference_scores: req.body.reference_scores,
+        challengeContext: req.body.challengeContext ?? null,
+        metadata: req.body.metadata ?? {},
+        author: 'mock-teacher',
+        review_state: 'DRAFT',
+        score_justifications: req.body.score_justifications ?? {},
+      };
+      version.cases.push(item);
+      const body = {
+        id: item.id,
+        order: item.order,
+        author: item.author,
+        review_state: item.review_state,
+      };
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+  app.patch(
+    '/api/llm/courses/:courseId/golden-sets/:versionId/cases/:caseId',
+    route((req, res, state) => {
+      const version = findSet(state, req.params.versionId);
+      const item = version?.cases.find(c => c.id === req.params.caseId);
+      if (version?.state !== 'DRAFT' || !item)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El caso sólo puede editarse en un Golden Set borrador del curso',
+        );
+      if (!validScores(req.body?.reference_scores))
+        return problem(
+          res,
+          400,
+          'validation',
+          'El puntaje de referencia es obligatorio y debe estar entre 0 y 100',
+        );
+      Object.assign(item, {
+        transcript: req.body.transcript ?? [],
+        reference_scores: req.body.reference_scores,
+        challengeContext: req.body.challengeContext ?? null,
+        metadata: req.body.metadata ?? {},
+        score_justifications: req.body.score_justifications ?? {},
+      });
+      return send(res, 200, {
+        id: item.id,
+        order: item.order,
+        author: item.author,
+        review_state: item.review_state,
+      });
+    }),
+  );
+  app.delete(
+    '/api/llm/courses/:courseId/golden-sets/:versionId/cases/:caseId',
+    route((req, res, state) => {
+      const version = findSet(state, req.params.versionId);
+      const index = version?.cases.findIndex(c => c.id === req.params.caseId) ?? -1;
+      if (version?.state !== 'DRAFT' || index < 0)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El caso sólo puede quitarse de un Golden Set borrador del curso',
+        );
+      version.cases.splice(index, 1);
+      return send(res, 204);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-sets/:versionId/publish',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      const version = findSet(state, req.params.versionId);
+      if (version?.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'Solo se publica un borrador.');
+      if (version.cases.length < 3 || version.cases.length > 5)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'Para publicar el Golden Set necesitás entre tres y cinco casos',
+        );
+      state.goldenSets
+        .filter(item => item.family_id === version.family_id && item.state === 'PUBLISHED')
+        .forEach(item => (item.state = 'SUPERSEDED'));
+      version.state = 'PUBLISHED';
+      suspendActive(state, 'NEW_GOLDEN_SET_VERSION', run => run.goldenSetId !== version.id);
+      remember(req, 200, undefined);
+      return send(res, 200);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-sets/:versionId/next-version',
+    route((req, res, state) => {
+      const version = findSet(state, req.params.versionId);
+      if (version?.state !== 'PUBLISHED')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'Solo una versión publicada del curso puede originar una nueva versión',
+        );
+      const next = {
+        ...structuredClone(version),
+        id: randomUUID(),
+        version:
+          Math.max(
+            ...state.goldenSets.filter(g => g.family_id === version.family_id).map(g => g.version),
+          ) + 1,
+        state: 'DRAFT',
+        based_on_version_id: version.id,
+        created_at: now(),
+      };
+      next.cases = next.cases.map(item => ({ ...item, id: randomUUID() }));
+      state.goldenSets.push(next);
+      return send(res, 201, summary(next));
+    }),
+  );
+  app.delete(
+    '/api/llm/courses/:courseId/golden-sets/:versionId',
+    route((req, res, state) => {
+      const version = findSet(state, req.params.versionId);
+      const used = state.runs.some(run => run.goldenSetId === version?.id);
+      if (version?.state !== 'DRAFT' || used)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'No se puede eliminar: el Golden Set fue publicado, calibrado o está vinculado a un desafío, examen o intento.',
+        );
+      state.goldenSets.splice(state.goldenSets.indexOf(version), 1);
+      return send(res, 204);
+    }),
+  );
+
+  /** Publishing a new rubric or Golden Set suspends the active calibration that used another one. */
+  function suspendActive(state, reason, isAffected) {
+    const active = state.active && findRun(state, state.active.calibration_run_id);
+    if (active && isAffected(active)) {
+      state.active = null;
+      state.suspendedReason = reason;
+    }
+  }
+
+  // ---- Course calibration ----------------------------------------------------------------
+
+  app.get(
+    '/api/llm/courses/:courseId/calibrations',
+    route((req, res, state) => send(res, 200, { items: state.runs.map(runView) })),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibration-history',
+    route((req, res, state) => {
+      // An empty value is invalid, as in llm-service: only a missing one takes the default.
+      const number = (value, fallback) =>
+        value === undefined ? fallback : value === '' ? Number.NaN : Number(value);
+      const page = number(req.query.page, 0);
+      const size = number(req.query.size, 20);
+      if (!Number.isInteger(page) || !Number.isInteger(size) || page < 0 || size < 1 || size > 100)
+        return problem(res, 400, 'validation_error', 'Paginación inválida.');
+      // Newest first, without the course id, as llm-service answers it.
+      const runs = [...state.runs]
+        .reverse()
+        .map(runView)
+        .map(({ course_id: _course, ...run }) => run);
+      return send(res, 200, {
+        items: runs.slice(page * size, page * size + size),
+        page,
+        size,
+        total_elements: runs.length,
+      });
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibrations/stability-groups',
+    route((req, res, state) =>
+      send(res, 200, { items: state.groups.map(group => groupView(group, state)) }),
+    ),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/calibrations',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      if (scenario === 'no-model')
+        return problem(
+          res,
+          409,
+          'CALIBRATION_MODEL_NOT_SELECTED',
+          'El administrador debe seleccionar un modelo candidato para calibrar',
+        );
+      const { rubric_version_id: rubricId, golden_set_version_id: goldenSetId } = req.body ?? {};
+      const goldenSet = published(state.goldenSets, goldenSetId);
+      if (!published(state.rubrics, rubricId) || !goldenSet)
+        return problem(
+          res,
+          409,
+          'CALIBRATION_VERSIONS_NOT_PUBLISHED',
+          'Las versiones publicadas no pertenecen al curso',
+        );
+      if (goldenSet.cases.length < 3)
+        return problem(
+          res,
+          400,
+          'CALIBRATION_GOLDEN_SET_INCOMPLETE',
+          'El Golden Set necesita al menos tres casos.',
+        );
+      const group = { id: randomUUID(), createdAt: now(), runIds: [] };
+      for (let seed = 0; seed < 3; seed++) {
+        const run = newRun(state, {
+          rubricId,
+          goldenSetId,
+          seed,
+          outOfTolerance: scenario === 'fail' && seed === 2,
+        });
+        group.runIds.push(run.id);
+      }
+      state.groups.unshift(group);
+      const first = runView(findRun(state, group.runIds[0]));
+      remember(req, 202, first);
+      return send(res, 202, first);
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibrations/:runId',
+    route((req, res, state) => {
+      const run = findRun(state, req.params.runId);
+      return run
+        ? send(res, 200, runView(run))
+        : problem(res, 404, 'not_found', 'La corrida no existe.');
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/calibrations/:runId/metrics',
+    route((req, res, state) => {
+      const run = findRun(state, req.params.runId);
+      if (!run) return problem(res, 404, 'not_found', 'La corrida no existe.');
+      const goldenSet = findSet(state, run.goldenSetId);
+      const view = runView(run);
+      const metrics = (goldenSet?.cases ?? []).flatMap((item, caseIndex) =>
+        DIMENSIONS.map((dimension, i) => {
+          const human = item.reference_scores[dimension] ?? 0;
+          const error = run.outOfTolerance
+            ? caseIndex === 0 && i === 0
+              ? 14
+              : 7
+            : (caseIndex + i + run.seed) % 6;
+          return {
+            run_id: run.id,
+            case_id: item.id,
+            subcriterion_id: null,
+            dimension,
+            human_score: human,
+            model_score: Math.min(100, human + error),
+            absolute_error: error,
+            threshold: 10,
+          };
+        }),
+      );
+      return send(res, 200, {
+        run_id: run.id,
+        metrics: view.state === 'RUNNING' || view.state === 'QUEUED' ? [] : metrics,
+      });
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/calibrations/:runId/activate-preview',
+    route((req, res, state) => {
+      const run = findRun(state, req.params.runId);
+      if (!run) return problem(res, 404, 'not_found', 'La corrida no existe.');
+      const token = randomUUID();
+      const migrable = [
+        '30000000-0000-4000-8000-000000000001',
+        '30000000-0000-4000-8000-000000000002',
+      ];
+      const locked = ['30000000-0000-4000-8000-000000000003'];
+      state.previews.set(token, {
+        runId: run.id,
+        migrable,
+        expiresAt: Date.now() + PREVIEW_TTL_MS,
+      });
+      return send(res, 200, {
+        preview_token: token,
+        migrable_challenge_ids: migrable,
+        locked_challenge_ids: locked,
+      });
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/calibrations/:runId/activate',
+    route((req, res, state) => {
+      const run = findRun(state, req.params.runId);
+      if (!run) return problem(res, 404, 'not_found', 'La corrida no existe.');
+      const { preview_token: token, challenge_ids: challengeIds } = req.body ?? {};
+      const preview = state.previews.get(token);
+      if (
+        !preview ||
+        preview.runId !== run.id ||
+        preview.expiresAt < Date.now() ||
+        !Array.isArray(challengeIds) ||
+        challengeIds.some(id => !preview.migrable.includes(id))
+      )
+        return problem(
+          res,
+          409,
+          'CALIBRATION_PREVIEW_INVALID',
+          'Confirmación de migración inválida',
+        );
+      const group = groupOf(state, run.id);
+      if (
+        runView(run).state !== 'PASSED' ||
+        !group ||
+        groupView(group, state).state !== 'STABLE_PASSED'
+      )
+        return problem(
+          res,
+          409,
+          'CALIBRATION_RUN_NOT_PASSED',
+          'Only a passed calibration can be activated',
+        );
+      state.previews.delete(token);
+      state.active = { course_id: state.id, calibration_run_id: run.id, activated_at: now() };
+      state.assignments = challengeIds.map(id => ({
+        challenge_id: id,
+        calibration_run_id: run.id,
+      }));
+      return send(res, 200, state.active);
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/active-calibration',
+    route((req, res, state) => (state.active ? send(res, 200, state.active) : send(res, 404))),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/challenge-calibration-assignments',
+    route((req, res, state) => send(res, 200, { items: state.assignments })),
+  );
+  // Attempts waiting for a calibration: two until the course activates one.
+  app.get(
+    '/api/llm/courses/:courseId/pending-evaluations',
+    route((req, res, state) => {
+      if (state.active) return send(res, 200, { items: [] });
+      const queuedAt = minutesAgo => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+      return send(res, 200, {
+        items: [
+          {
+            id: 'pending-1',
+            attempt_id: 'attempt-7f3a91c2',
+            state: 'WAITING_CALIBRATION',
+            reason: 'NO_ACTIVE_CALIBRATION',
+            queued_at: queuedAt(95),
+          },
+          {
+            id: 'pending-2',
+            attempt_id: 'attempt-b21d0e44',
+            state: 'WAITING_CALIBRATION',
+            reason: 'NO_ACTIVE_CALIBRATION',
+            queued_at: queuedAt(8),
+          },
+        ],
+      });
+    }),
+  );
+
+  // ---- Golden Set import in batches (the service's own row rules) ----------------------------
+
+  const importRowValid = row =>
+    Array.isArray(row?.transcript) &&
+    row.transcript.length > 0 &&
+    row.transcript.every(
+      message =>
+        (message?.role === 'STUDENT' || message?.role === 'TUTOR') &&
+        typeof message.content === 'string' &&
+        message.content.trim() !== '',
+    ) &&
+    typeof row.challengeContext?.statement === 'string' &&
+    row.challengeContext.statement.trim() !== '' &&
+    typeof row.author === 'string' &&
+    row.author.trim() !== '' &&
+    validScores(row.reference_scores);
+
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const { golden_set_version_id: versionId, format, rows } = req.body ?? {};
+      if (format !== 'CSV' && format !== 'JSON')
+        return problem(res, 400, 'validation_error', 'Formato de importación inválido');
+      if (!Array.isArray(rows) || rows.length === 0)
+        return problem(res, 400, 'validation_error', 'El lote debe tener filas');
+      if (findSet(state, versionId)?.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'El Golden Set no es un borrador del curso');
+      const batch = { id: randomUUID(), versionId, format, rows, state: 'PENDING' };
+      state.imports.set(batch.id, batch);
+      const body = {
+        id: batch.id,
+        golden_set_version_id: versionId,
+        format,
+        state: batch.state,
+        rows: rows.length,
+      };
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/validate',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      if (!batch || batch.state === 'COMMITTED')
+        return problem(res, 409, 'conflict', 'El lote no puede validarse');
+      batch.state = batch.rows.every(importRowValid) ? 'READY' : 'FAILED';
+      return send(res, 200, { id: batch.id, state: batch.state, rows: 0 });
+    }),
+  );
+  app.patch(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/rows/:rowNumber',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      const index = Number(req.params.rowNumber) - 1;
+      if (!batch || batch.state === 'COMMITTED' || !batch.rows[index])
+        return problem(res, 409, 'conflict', 'La fila no puede modificarse');
+      batch.rows[index] = req.body;
+      batch.state = 'PENDING';
+      return send(res, 204);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/golden-set-imports/:batchId/commit',
+    route((req, res, state) => {
+      const batch = state.imports.get(req.params.batchId);
+      const version = batch && findSet(state, batch.versionId);
+      if (batch?.state !== 'READY' || version?.state !== 'DRAFT')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El lote debe estar READY y todas sus filas deben ser válidas',
+        );
+      if (version.cases.length + batch.rows.length > 5)
+        return problem(res, 409, 'conflict', 'Un Golden Set admite como máximo cinco casos');
+      for (const row of batch.rows) {
+        version.cases.push({
+          id: randomUUID(),
+          order: version.cases.length,
+          transcript: row.transcript,
+          reference_scores: row.reference_scores,
+          challengeContext: row.challengeContext,
+          metadata: {},
+          author: row.author,
+          review_state: 'DRAFT',
+          score_justifications: row.score_justifications ?? {},
+        });
+      }
+      batch.state = 'COMMITTED';
+      return send(res, 201);
+    }),
+  );
+
+  // ---- A challenge's own calibration ------------------------------------------------------
+  const overlayView = (state, challengeId) => {
+    const overlay = state.challenges.get(challengeId)?.overlay;
+    return overlay ? { ...overlay } : null;
+  };
+  const challenge = (state, id) => {
+    if (!state.challenges.has(id)) state.challenges.set(id, { overlay: null, ownRunId: null });
+    return state.challenges.get(id);
+  };
+  const activeRunId = state => state.active?.calibration_run_id ?? null;
+
+  app.get(
+    '/api/llm/courses/:courseId/challenge-calibrations/:challengeId/governing',
+    route((req, res, state) => {
+      const own = challenge(state, req.params.challengeId).ownRunId;
+      if (own) return send(res, 200, { source: 'CHALLENGE', calibration_run_id: own });
+      const assigned = state.assignments.find(item => item.challenge_id === req.params.challengeId);
+      const inherited = assigned?.calibration_run_id ?? activeRunId(state);
+      return send(
+        res,
+        200,
+        inherited ? { source: 'COURSE', calibration_run_id: inherited } : { source: 'NONE' },
+      );
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/challenge-calibrations',
+    route((req, res, state) => {
+      const { challenge_id: challengeId, baseline_run_id: baseline } = req.body ?? {};
+      if (!challengeId || !baseline)
+        return problem(res, 400, 'validation_error', 'Falta el desafío o la base.');
+      if (baseline !== activeRunId(state))
+        return problem(
+          res,
+          409,
+          'CALIBRATION_PRECONDITION_REQUIRED',
+          'La base tiene que ser la calibración activa del curso.',
+        );
+      const entry = challenge(state, challengeId);
+      entry.overlay ??= {
+        id: randomUUID(),
+        courseId: state.id,
+        challengeId,
+        baselineId: baseline,
+        state: 'REVIEW_REQUIRED',
+        revision: 1,
+        goldenSetMode: 'INHERITED',
+        goldenSetVersionId: null,
+        skills: [],
+        dimensions: [],
+      };
+      return send(res, 200, overlayView(state, challengeId));
+    }),
+  );
+  app.get(
+    '/api/llm/courses/:courseId/challenge-calibrations/:challengeId/reviews',
+    route((req, res, state) => {
+      const view = overlayView(state, req.params.challengeId);
+      return view
+        ? send(res, 200, view)
+        : problem(res, 409, 'CALIBRATION_CHALLENGE_NOT_ELIGIBLE', 'El desafío no tiene borrador.');
+    }),
+  );
+  app.put(
+    '/api/llm/courses/:courseId/challenge-calibrations/:challengeId/draft',
+    route((req, res, state) => {
+      const entry = challenge(state, req.params.challengeId);
+      if (!entry.overlay)
+        return problem(res, 409, 'CALIBRATION_DRAFT_EXPIRED', 'El desafío no tiene borrador.');
+      if (req.body?.skills || req.body?.dimensions)
+        return problem(
+          res,
+          422,
+          'CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED',
+          'Por ahora la calibración propia del desafío solo admite reemplazar el Golden Set',
+        );
+      const id = req.body?.golden_set_version_id;
+      if (id && !published(state.goldenSets, id))
+        return problem(
+          res,
+          422,
+          'CALIBRATION_GOLDEN_SET_NOT_AVAILABLE',
+          'El Golden Set no está publicado en el curso.',
+        );
+      Object.assign(entry.overlay, {
+        goldenSetVersionId: id ?? entry.overlay.goldenSetVersionId,
+        goldenSetMode: id ? 'REPLACED' : entry.overlay.goldenSetMode,
+        state: 'REVIEW_REQUIRED',
+        revision: entry.overlay.revision + 1,
+      });
+      return send(res, 200, overlayView(state, req.params.challengeId));
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/challenge-calibrations/:challengeId/rebase',
+    route((req, res, state) => {
+      const entry = challenge(state, req.params.challengeId);
+      const { baseline_run_id: baseline, expected_revision: revision } = req.body ?? {};
+      if (!entry.overlay || revision !== entry.overlay.revision || baseline !== activeRunId(state))
+        return problem(
+          res,
+          409,
+          'CALIBRATION_REBASE_CONFLICT',
+          'No se pudo actualizar el borrador.',
+        );
+      Object.assign(entry.overlay, { baselineId: baseline, revision: revision + 1 });
+      return send(res, 200, overlayView(state, req.params.challengeId));
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/challenge-calibrations/:challengeId/runs',
+    route((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const entry = challenge(state, req.params.challengeId);
+      if (!entry.overlay)
+        return problem(
+          res,
+          409,
+          'CALIBRATION_CHALLENGE_DRAFT_REQUIRED',
+          'Creá primero el borrador de calibración del desafío',
+        );
+      if (!activeRunId(state))
+        return problem(
+          res,
+          409,
+          'CALIBRATION_PRECONDITION_REQUIRED',
+          'El curso necesita una calibración activa y aprobada antes de calibrar un desafío',
+        );
+      if (entry.overlay.baselineId !== activeRunId(state))
+        return problem(
+          res,
+          409,
+          'CALIBRATION_REBASE_REQUIRED',
+          'El borrador parte de una calibración anterior del curso: actualizalo (rebase) antes de correrlo',
+        );
+      if (scenario === 'no-model')
+        return problem(
+          res,
+          409,
+          'CALIBRATION_MODEL_NOT_SELECTED',
+          'El administrador debe seleccionar un modelo candidato para calibrar',
+        );
+      const base = findRun(state, activeRunId(state));
+      const run = newRun(state, {
+        rubricId: base.rubricId,
+        goldenSetId: entry.overlay.goldenSetVersionId ?? base.goldenSetId,
+        seed: 0,
+        outOfTolerance: scenario === 'fail',
+        challengeId: req.params.challengeId,
+      });
+      entry.overlay.state = 'RUNNING';
+      const body = runView(run);
+      remember(req, 202, body);
+      return send(res, 202, body);
+    }),
+  );
+  app.post(
+    '/api/llm/courses/:courseId/challenge-calibrations/:challengeId/activation',
+    route((req, res, state) => {
+      const entry = challenge(state, req.params.challengeId);
+      const run = findRun(state, req.body?.run_id);
+      if (!run || run.challengeId !== req.params.challengeId)
+        return problem(res, 404, 'not_found', 'La corrida no es de este desafío.');
+      const view = runView(run);
+      if (view.state !== 'PASSED')
+        return problem(
+          res,
+          409,
+          'CALIBRATION_RUN_NOT_PASSED',
+          `Solo se activa una calibración aprobada (estado: ${view.state})`,
+        );
+      entry.ownRunId = run.id;
+      if (entry.overlay) entry.overlay.state = 'PASSED';
+      return send(res, 200, { source: 'CHALLENGE', calibration_run_id: run.id });
+    }),
+  );
+  app.delete(
+    '/api/llm/courses/:courseId/challenge-calibrations/:challengeId/activation',
+    route((req, res, state) => {
+      if (!activeRunId(state))
+        return problem(
+          res,
+          409,
+          'CALIBRATION_PRECONDITION_REQUIRED',
+          'El curso no tiene una calibración activa para heredar',
+        );
+      const entry = challenge(state, req.params.challengeId);
+      entry.ownRunId = null;
+      entry.overlay = null;
+      return send(res, 200, { source: 'COURSE', calibration_run_id: activeRunId(state) });
+    }),
+  );
+
+  // ---- Administrative governance (ADMIN only) -----------------------------------------------
+
+  const policies = new Map();
+  const adminRoute = handler => (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    if (user.role !== 'ADMIN') return problem(res, 403, 'ADMIN_FORBIDDEN', 'Requiere rol ADMIN');
+    handler(req, res, user);
+  };
+  const reasonOk = req =>
+    typeof req.query.reason === 'string' &&
+    req.query.reason.trim() !== '' &&
+    req.query.reason.trim().length <= 500;
+  const paging = req => ({
+    page: Number(req.query.page ?? 0),
+    size: Number(req.query.size ?? 20),
+  });
+  const pageOf = (items, { page, size }) => ({
+    items: items.slice(page * size, page * size + size),
+    page,
+    size,
+    total_elements: items.length,
+  });
+
+  app.get(
+    '/api/llm/admin/audit-events',
+    adminRoute((req, res) => {
+      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
+      const events = [...courses.values()].flatMap(state =>
+        state.runs.map(run => ({
+          event_id: `${run.id}-started`,
+          course_id: state.id,
+          calibration_run_id: run.id,
+          actor_role: 'PROFESSOR',
+          action: 'calibration.run_started',
+          reason_code: 'MANUAL',
+          request_id: randomUUID(),
+          occurred_at: run.createdAt,
+        })),
+      );
+      const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+      const filtered = action ? events.filter(item => item.action === action) : events;
+      return send(res, 200, pageOf(filtered.reverse(), paging(req)));
+    }),
+  );
+  app.get(
+    '/api/llm/admin/calibration-drafts',
+    adminRoute((req, res) => {
+      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
+      const drafts = [...courses.values()].flatMap(state =>
+        [...state.challenges.entries()]
+          .filter(([, entry]) => entry.overlay)
+          .map(([challengeId, entry]) => ({
+            draft_id: entry.overlay.id,
+            course_id: state.id,
+            challenge_id: challengeId,
+            target_type: 'CHALLENGE',
+            revision: entry.overlay.revision ?? 1,
+            state: entry.overlay.state ?? 'DRAFT',
+            created_at: now(),
+            updated_at: now(),
+          })),
+      );
+      return send(res, 200, pageOf(drafts, paging(req)));
+    }),
+  );
+  app.get(
+    '/api/llm/admin/calibration-verification-policy',
+    adminRoute((req, res) => {
+      const policy = policies.get(req.query.course_id);
+      return policy
+        ? send(res, 200, policy)
+        : problem(res, 404, 'VERIFICATION_NOT_FOUND', 'El curso no tiene política');
+    }),
+  );
+  app.put(
+    '/api/llm/admin/calibration-verification-policy',
+    adminRoute((req, res, user) => {
+      if (replay(req, res)) return;
+      const {
+        course_cohort_id: courseId,
+        enabled,
+        interval_seconds: interval,
+        reason,
+      } = req.body ?? {};
+      if (!Number.isInteger(interval) || interval < 60 || interval > 31_536_000)
+        return problem(res, 400, 'validation_error', 'Intervalo inválido');
+      if (typeof reason === 'string' && reason.trim().length > 500)
+        return problem(res, 400, 'validation_error', 'Motivo demasiado largo');
+      if (!enabled && !(typeof reason === 'string' && reason.trim()))
+        return problem(res, 400, 'VERIFICATION_DISABLE_REASON_REQUIRED', 'Falta el motivo');
+      const policy = {
+        policy_id: policies.get(courseId)?.policy_id ?? randomUUID(),
+        course_cohort_id: courseId,
+        enabled: !!enabled,
+        interval_seconds: interval,
+        next_due_at: enabled ? new Date(Date.now() + interval * 1000).toISOString() : null,
+        last_run_at: null,
+        updated_by_user_id: user.id ?? null,
+        updated_at: now(),
+      };
+      policies.set(courseId, policy);
+      remember(req, 200, policy);
+      return send(res, 200, policy);
+    }),
+  );
+
+  registerLlmCalibrationCatalogMock(app, {
+    route,
+    send,
+    problem,
+    replay,
+    remember,
+    scenario,
+    findRun,
+    course,
+  });
+}

@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { ResourceRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -9,6 +9,7 @@ import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-test
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
@@ -24,6 +25,7 @@ import {
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CohortTeachingStaff } from '../../data-access/cohort-tutors.util';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
 
@@ -166,6 +168,18 @@ class CoursesServiceStub {
       startDate: '2026-03-01',
       endDate: '2026-07-15',
     });
+  }
+
+  readonly staffSignal = signal<ReadonlyMap<string, CohortTeachingStaff> | undefined>(undefined);
+  staffIds: () => readonly string[] = () => [];
+
+  getCohortsTeachingStaffResource(
+    cohortIds: () => readonly string[],
+  ): ResourceRef<ReadonlyMap<string, CohortTeachingStaff> | undefined> {
+    this.staffIds = cohortIds;
+    return { value: this.staffSignal } as unknown as ResourceRef<
+      ReadonlyMap<string, CohortTeachingStaff> | undefined
+    >;
   }
 
   getMyCohortsResource(
@@ -371,11 +385,70 @@ describe('CourseListPageComponent', () => {
       studentEl = studentFixture.nativeElement as HTMLElement;
     });
 
+    const setStudentCohortSettings = (settings: Record<string, unknown>): void => {
+      coursesService.mockCohortsSignal.set({
+        content: [
+          {
+            id: 'cohort-201',
+            courseBaseName: 'Legislación',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            settings,
+          },
+        ] as CourseCohortItem[],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      studentFixture.detectChanges();
+    };
+
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
       expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
       expect(studentEl.textContent).toContain('Legislación');
       expect(studentEl.textContent).not.toContain('Fabio');
+    });
+
+    it('asks the teaching staff of every student cohort', () => {
+      expect(coursesService.staffIds()).toEqual(['cohort-201', 'cohort-202']);
+    });
+
+    it('lists a professor assigned after the cohort was created', () => {
+      coursesService.staffSignal.set(
+        new Map([
+          [
+            'cohort-201',
+            {
+              active: [{ id: 'prof-9', name: 'Prof. Nueva', role: 'PROFESSOR' }],
+              withdrawn: [],
+            },
+          ],
+        ]),
+      );
+      studentFixture.detectChanges();
+
+      expect(studentEl.textContent).toContain('Prof. Nueva');
+    });
+
+    it('keeps the professors saved on creation while the staff is not loaded', () => {
+      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
+
+      expect(studentEl.textContent).toContain('Prof. Original');
+    });
+
+    it('drops a saved professor the staff reports as withdrawn', () => {
+      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
+      coursesService.staffSignal.set(
+        new Map([
+          ['cohort-201', { active: [], withdrawn: [{ id: 'prof-1', name: 'Prof. Original' }] }],
+        ]),
+      );
+      studentFixture.detectChanges();
+
+      expect(studentEl.textContent).not.toContain('Prof. Original');
     });
 
     it('loads every cohort in one page with the ALL filter', () => {
@@ -529,7 +602,7 @@ describe('CourseListPageComponent', () => {
 
       const emptyState = compiled.querySelector('generic-empty-state');
       expect(emptyState).toBeTruthy();
-      expect(es.t(component.emptyStateDescription())).toContain('No tenés cohortes activas');
+      expect(es.t(component.emptyStateDescription())).toContain('No tenés cursos activos');
     });
 
     it('navigates to course detail on onViewCohort and onManageCohort', () => {
@@ -684,6 +757,21 @@ describe('CourseListPageComponent', () => {
       expect(component.isSubmittingCohort()).toBe(false);
     });
 
+    it('sends a taken cohort name to the modal name field instead of the callout', () => {
+      coursesService.createCohortResponse = throwError(() =>
+        nameConflict('course-cohort-name-taken'),
+      );
+
+      component.createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2027-04-01',
+        endDate: '2027-08-01',
+      });
+
+      expect(component.cohortNameConflict()).toBe(true);
+      expect(component.cohortRequestError()).toBe('');
+    });
+
     it('deactivates a draft cohort and displays success message on onDeleteCohort', () => {
       const mockDraft: CourseCohortItem = {
         id: 'cohort-102',
@@ -835,6 +923,36 @@ describe('CourseListPageComponent', () => {
 
       expect(component.requestError()).toBe('No se pudo crear');
       expect(component.isSubmitting()).toBe(false);
+    });
+
+    it('explains in Spanish that the course base name is already taken', () => {
+      coursesService.createResponse = throwError(() => nameConflict('course-base-name-taken'));
+      component.institutionId.set('institution-1');
+      component.isCreateModalOpen.set(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
+
+      expect(component.requestError()).toBe(
+        'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
+      );
+      expect(component.isCreateModalOpen()).toBe(true);
+    });
+
+    it('explains in Spanish that the course base short name is already taken', () => {
+      coursesService.createResponse = throwError(() =>
+        nameConflict('course-base-short-name-taken'),
+      );
+      component.institutionId.set('institution-1');
+
+      component.createCourseBase({
+        institutionId: 'institution-1',
+        name: 'Inglés técnico',
+        shortName: 'ING-1',
+      });
+
+      expect(component.requestError()).toBe(
+        'Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.',
+      );
     });
 
     it('closes the create modal unless submitting', () => {

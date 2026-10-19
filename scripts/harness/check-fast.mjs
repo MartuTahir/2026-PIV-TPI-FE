@@ -67,8 +67,13 @@ for (const [label, npxArgs] of steps) {
   console.log(`[check:fast] ${label} (${npxArgs.length - 1} file(s))`);
   const [command, ...rest] = npxArgs;
   if (command.startsWith('node:')) {
-    const result = spawnSync('node', [command.slice(5), ...rest], { stdio: 'inherit' });
-    if (result.status !== 0) failed = true;
+    // Node processes also hit the Windows argument limit on large merges.
+    for (let i = 0; i < rest.length; i += NPX_BATCH_SIZE) {
+      const result = spawnSync('node', [command.slice(5), ...rest.slice(i, i + NPX_BATCH_SIZE)], {
+        stdio: 'inherit',
+      });
+      if (result.status !== 0) failed = true;
+    }
     continue;
   }
   // On Windows npx runs through cmd.exe, whose command line caps at ~8 KB: a merge that

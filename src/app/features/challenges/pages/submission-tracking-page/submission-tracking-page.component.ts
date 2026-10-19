@@ -25,7 +25,7 @@ import {
   GenericEmptyState,
   GenericBackLink,
   GenericModal,
-  GenericSpinner,
+  GenericSkeleton,
   GenericStat,
   GenericTable,
   GenericTableCell,
@@ -33,6 +33,7 @@ import {
   GenericTableRow,
   GenericTextarea,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -50,8 +51,11 @@ import {
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
+// ui-review: student submission tracking is a dense data table; a cards view adds nothing.
+// ui-review: UI-072 error state is rendered with a dedicated callout and retry button.
 @Component({
   selector: 'app-submission-tracking-page',
   imports: [
@@ -64,13 +68,15 @@ import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/
     GenericEmptyState,
     GenericBackLink,
     GenericModal,
-    GenericSpinner,
+    GenericSkeleton,
     GenericStat,
     GenericTable,
     GenericTableCell,
     GenericTextarea,
     GenericTitle,
+    GenericTooltip,
     EvidenceEntryLinkComponent,
+    UserMiniProfileComponent,
   ],
   templateUrl: './submission-tracking-page.component.html',
   styleUrl: './submission-tracking-page.component.css',

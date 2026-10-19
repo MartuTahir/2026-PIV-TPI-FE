@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import {
   ACCENT_PRESETS,
@@ -23,6 +23,8 @@ import {
 } from '../../../../core/accent/accent-color';
 import { TPipe } from '../../../../core/i18n';
 
+let nextPickerId = 0;
+
 /**
  * Accent colour picker of the appearance tab: recommended palettes, free 2D spectrum
  * with hue slider, HEX field, system colour picker and a live preview of the three
@@ -32,7 +34,7 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-accent-picker',
   standalone: true,
-  imports: [GenericButton, TPipe],
+  imports: [GenericButton, GenericIcon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './accent-picker.component.html',
   styleUrl: './accent-picker.component.css',
@@ -58,6 +60,7 @@ export class AccentPickerComponent {
   protected readonly hueDegrees = computed(() => Math.round(this.hsv().h));
   protected readonly saturationPercent = computed(() => Math.round(this.hsv().s * 100));
   protected readonly hexValid = computed(() => normalizeHex(this.hexDraft()) !== null);
+  protected readonly hexErrorId = `accent-hex-error-${nextPickerId++}`;
   protected readonly spectrumBackground = computed(() => `hsl(${this.hsv().h}, 100%, 50%)`);
 
   constructor() {

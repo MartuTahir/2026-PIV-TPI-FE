@@ -1,26 +1,26 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  computed,
   DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
   effect,
-  ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
   GenericMenuItem,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -30,7 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
@@ -67,29 +67,20 @@ const COLUMNS: GenericTableColumn[] = [
   { key: 'actions', header: 'Acciones', align: 'right', width: '1%' },
 ];
 
-const STATUS_LABELS: Record<string, string> = {
-  CONFIRMED: 'Confirmado',
-  CANDIDATE: 'Candidato',
-};
-
-/** Tab filter of the catalog. */
-export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
-
 /**
- * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
- * with the external parameters, searchable and filterable by status. An ADMIN
- * edits a parameter through the Slice 02 modal; this page owns the PUT call.
+ * Global parameters catalog (Slice 01, HU01): every parameter of the Backoffice registry merged
+ * with the external ones, searchable by key, name and description. It does not split them by
+ * status: a candidate parameter is listed like any other. An ADMIN edits a parameter through the
+ * Slice 02 drawer; this page owns the PUT call.
  */
 @Component({
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
     GenericSearchField,
-    GenericSegmented,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -112,6 +103,9 @@ export class ParameterCatalogPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
+  private readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly parametersResource = this.parametersService.parametersResource();
@@ -135,55 +129,22 @@ export class ParameterCatalogPageComponent {
   readonly pageSize = PAGE_SIZE;
 
   readonly tableRef = viewChild(GenericTable);
-  private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   readonly searchQuery = signal('');
-  readonly selectedTab = signal<CatalogTab>('ALL');
 
-  constructor() {
-    // The side panel is as tall as the table itself, not as the pager under it.
-    afterNextRender(() => {
-      const area = this.tableArea()?.nativeElement;
-      if (!area || typeof ResizeObserver === 'undefined') {
-        return;
-      }
-      let watchedWrap: HTMLElement | null = null;
-      const sync = (): void => {
-        const wrap = area.querySelector<HTMLElement>('.tpi-table-wrap');
-        // The table box is recreated after loading or an error; follow the current one too.
-        if (wrap && wrap !== watchedWrap) {
-          observer.observe(wrap);
-          watchedWrap = wrap;
-        }
-        area.parentElement?.style.setProperty(
-          '--table-height',
-          // Fractional height: offsetHeight rounds and leaves a 1px step against the panel.
-          wrap ? `${wrap.getBoundingClientRect().height}px` : 'auto',
-        );
-      };
-      const observer = new ResizeObserver(sync);
-      observer.observe(area);
-      sync();
-      this.destroyRef.onDestroy(() => observer.disconnect());
-    });
-  }
-
-  /** Resets table pagination to page 1 whenever search query or tab filter changes. */
+  /** Resets table pagination to page 1 whenever the search query changes. */
   private readonly resetPageOnFilterChange = effect(() => {
     this.searchQuery();
-    this.selectedTab();
     this.tableRef()?.page.set(1);
   });
 
-  /** Parameter being edited; `null` keeps the modal closed. */
+  /** Parameter being edited; `null` keeps the edit drawer closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
-  /** The edit panel while it is open, to ask it before its unsaved changes are replaced. */
-  private readonly editPanel = viewChild(ParameterEditModalComponent);
-  /** Parameter whose history is open in the side panel; `null` keeps it closed. */
+  /** Parameter whose history is open in the drawer; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
   /**
-   * Versions of the history open in the side panel; none while it is closed. value() throws while
+   * Versions of the history open in the drawer; none while it is closed. value() throws while
    * a resource is in error, so it is only read once hasValue() says so.
    */
   private readonly historyEntries = computed(() =>
@@ -208,6 +169,8 @@ export class ParameterCatalogPageComponent {
     }),
   );
   readonly historyError = computed(() => {
+    // t() translates once: reading the language makes the fallback follow a language switch.
+    this.i18n.lang();
     const error = this.historyResource.error();
     if (!error) {
       return null;
@@ -215,14 +178,25 @@ export class ParameterCatalogPageComponent {
     const body = error instanceof HttpErrorResponse ? (error.error as { message?: unknown }) : null;
     return typeof body?.message === 'string' && body.message
       ? body.message
-      : 'No se pudo cargar el historial del parámetro.';
+      : this.i18n.t('admin.backoffice.parameters.history.loadError');
   });
 
-  /** Key of the parameter open in the side panel, to edit or to read; marks its row in the table. */
+  /** Key of the parameter open in a drawer, to edit or to read; marks its row in the table. */
   readonly editingKey = computed(() => this.selectedParamForEdit()?.key ?? this.historyKey());
   readonly saving = signal(false);
   readonly saveError = signal('');
-  /** One Idempotency-Key per modal session, so a retry of the same change is a replay. */
+  /**
+   * Three-dots button of the row whose action opened the drawer. The menu destroys its own item
+   * when it picks, so the kit has no live element to hand the focus back to (WCAG 2.4.3): this
+   * page returns it to the row's button when the drawer closes.
+   */
+  private rowActionOpener: HTMLElement | null = null;
+  private readonly restoreFocusWhenDrawerCloses = effect(() => {
+    if (this.editingKey() === null) {
+      untracked(() => this.restoreRowActionFocus());
+    }
+  });
+  /** One Idempotency-Key per edit session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
   readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
@@ -241,76 +215,80 @@ export class ParameterCatalogPageComponent {
         combined.push(external);
       }
     }
-    // All parameters are enabled in the unified catalog; normalize legacy external/suspended.
-    return combined
-      .map(param => ({
-        ...param,
-        status:
-          param.status === 'SUSPENDED' || param.status === 'EXTERNAL' ? 'CONFIRMED' : param.status,
-      }))
-      .sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
+    // Every parameter is listed, whatever its status: the catalog does not tell them apart.
+    return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
     const query = this.searchQuery().toLowerCase().trim();
-    const tab = this.selectedTab();
-    return this.allParameters().filter(
-      param => matchesTab(param, tab) && matchesQuery(param, query),
-    );
+    return this.allParameters().filter(param => matchesQuery(param, query));
   });
 
-  readonly totalCount = computed(() => this.allParameters().length);
-  readonly confirmedCount = computed(
-    () => this.allParameters().filter(param => param.status === 'CONFIRMED').length,
-  );
-  readonly candidateCount = computed(
-    () => this.allParameters().filter(param => param.status === 'CANDIDATE').length,
-  );
   /** Rows of the table: the filtered parameters flattened for `generic-table`. */
   readonly rows = computed<GenericTableRow[]>(() =>
     this.filteredParameters().map(param => ({
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
-      status: param.status,
     })),
   );
-
-  readonly stateOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'ALL', label: 'Todos', count: this.totalCount() },
-    { value: 'CONFIRMED', label: 'Confirmados', count: this.confirmedCount() },
-    { value: 'CANDIDATE', label: 'Candidatos', count: this.candidateCount() },
-  ]);
-
-  selectTab(value: string): void {
-    if (value === 'ALL' || value === 'CONFIRMED' || value === 'CANDIDATE') {
-      this.selectedTab.set(value);
-      this.tableRef()?.page.set(1);
-    }
-  }
 
   /** Current value of a parameter, looked up by key: table rows only carry simple values. */
   valueOf(key: unknown): unknown {
     return this.allParameters().find(param => param.key === key)?.value;
   }
 
-  statusLabel(status: unknown): string {
-    return STATUS_LABELS[String(status)] ?? String(status);
-  }
-
   runRowAction(key: string, action: string): void {
+    // Read before the action runs: opening a drawer moves the focus.
+    const opener = this.findRowActionOpener();
+    let opened = false;
     if (action === 'edit') {
-      this.openEditByKey(key);
+      opened = this.openEditByKey(key);
     } else if (action === 'history') {
-      this.viewHistory(key);
+      opened = this.viewHistory(key);
+    }
+    // An action that opened nothing must not leave a stale opener behind.
+    if (opened) {
+      this.rowActionOpener = opener;
     }
   }
 
-  openEditByKey(key: unknown): void {
-    const param = this.allParameters().find(candidate => candidate.key === key);
-    if (param) {
-      this.openEditModal(param);
+  /** The menu emits while its item is still the focused element; its button is next to it. */
+  private findRowActionOpener(): HTMLElement | null {
+    return (
+      this.document.activeElement
+        ?.closest('app-row-actions-menu')
+        ?.querySelector<HTMLElement>('button.kebab') ?? null
+    );
+  }
+
+  /** Once the drawer is gone, gives the focus to the row button unless it already went elsewhere. */
+  private restoreRowActionFocus(): void {
+    if (!this.rowActionOpener) {
+      return;
     }
+    afterNextRender(
+      () => {
+        // Another drawer opened meanwhile: its opener is now the one to keep.
+        if (this.editingKey() !== null) {
+          return;
+        }
+        const opener = this.rowActionOpener;
+        const active = this.document.activeElement;
+        const lost = !active || active === this.document.body;
+        if (opener?.isConnected && lost) {
+          opener.focus();
+        }
+        this.rowActionOpener = null;
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** @returns whether the edit drawer opened. */
+  openEditByKey(key: unknown): boolean {
+    const param = this.allParameters().find(candidate => candidate.key === key);
+    return param ? this.openEditModal(param) : false;
   }
 
   loadCatalog(): void {
@@ -318,19 +296,20 @@ export class ParameterCatalogPageComponent {
   }
 
   /**
-   * Opens a parameter in the side panel. If the panel already holds changes that were not
-   * saved, it asks the admin first instead of replacing them without a word.
+   * Opens a parameter in the edit drawer. The drawers are modal, so no other one is open when
+   * a row action runs.
+   *
+   * @returns whether the drawer opened; a read-only role cannot open it.
    */
-  openEditModal(param: GlobalParameter): void {
+  openEditModal(param: GlobalParameter): boolean {
     if (this.isReadOnly()) {
-      return;
+      return false;
     }
-    this.leaveOpenEditor(() => {
-      this.historyKey.set(null);
-      this.idempotencyKey = generateIdempotencyKey();
-      this.saveError.set('');
-      this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
-    });
+    this.historyKey.set(null);
+    this.idempotencyKey = generateIdempotencyKey();
+    this.saveError.set('');
+    this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
+    return true;
   }
 
   closeEditModal(): void {
@@ -350,38 +329,34 @@ export class ParameterCatalogPageComponent {
     }
     this.saving.set(true);
     this.saveError.set('');
-    this.mutationService.update(param.key, payload, this.idempotencyKey).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.selectedParamForEdit.set(null);
-        this.parametersResource.reload();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.saveError.set(describeError(error, 'No se pudo guardar el cambio.'));
-      },
-    });
+    this.mutationService
+      .update(param.key, payload, this.idempotencyKey)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.selectedParamForEdit.set(null);
+          this.parametersResource.reload();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(describeError(error, 'No se pudo guardar el cambio.'));
+        },
+      });
   }
 
-  /** Opens the history in the side panel, in place of the edit form. */
-  viewHistory(key: string): void {
+  /**
+   * Opens the history in its drawer.
+   *
+   * @returns whether the drawer opened; it does not while a change is being saved.
+   */
+  viewHistory(key: string): boolean {
     if (this.saving()) {
-      return;
+      return false;
     }
-    this.leaveOpenEditor(() => {
-      this.selectedParamForEdit.set(null);
-      this.historyKey.set(key);
-    });
-  }
-
-  /** Runs `next` right away, or after the open edit panel lets its unsaved changes go. */
-  private leaveOpenEditor(next: () => void): void {
-    const panel = this.editPanel();
-    if (panel) {
-      panel.requestLeave(next);
-    } else {
-      next();
-    }
+    this.selectedParamForEdit.set(null);
+    this.historyKey.set(key);
+    return true;
   }
 
   closeHistory(): void {
@@ -416,13 +391,6 @@ export class ParameterCatalogPageComponent {
 /** Numeric part of a key such as "PAR-07"; keys without digits sort first. */
 function keyNumber(key: string): number {
   return parseInt(key.replace(/\D/g, ''), 10) || 0;
-}
-
-function matchesTab(param: GlobalParameter, tab: CatalogTab): boolean {
-  if (tab === 'ALL') {
-    return true;
-  }
-  return param.status === tab;
 }
 
 /** Searches key, name and description; the metadata may be missing on backend rows. */

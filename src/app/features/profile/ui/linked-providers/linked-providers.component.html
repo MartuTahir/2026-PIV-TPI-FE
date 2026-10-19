@@ -15,8 +15,9 @@
           </p>
           @if (usernameOf(provider.id)) {
             <generic-button
+              [block]="true"
               variant="ghost"
-              size="sm"
+              size="md"
               [disabled]="busyProvider() !== null"
               (click)="askUnlink(provider.id)"
             >
@@ -24,8 +25,9 @@
             </generic-button>
           } @else {
             <generic-button
+              [block]="true"
               variant="primary"
-              size="sm"
+              size="md"
               [disabled]="busyProvider() !== null"
               (click)="link(provider.id)"
             >
@@ -40,7 +42,7 @@
 
 @if (framed()) {
   <generic-card padding="md">
-    <generic-title [level]="3">Proveedores vinculados</generic-title>
+    <h2 class="section-title">Proveedores vinculados</h2>
     <ng-container [ngTemplateOutlet]="providerList" />
   </generic-card>
 } @else {

@@ -15,7 +15,6 @@ import type {
 import type { CustomRangeProblem } from './data-access/accounting-movements';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
-import type { PurchaseKind } from './data-access/accounting.models';
 import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
 
 /** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.page.title`. */
@@ -30,15 +29,15 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
 const ES = flatten(es);
 const EN = flatten(en);
 
-/** Every code the backend sends that the feature names: each one needs its translation. */
+/**
+ * Every failure the feature explains with its own copy: each one needs its translation. The ones
+ * common to every service (session, forbidden, unavailable) show the interceptor message.
+ */
 const ERROR_KINDS: AccountingLoadErrorKind[] = [
-  'session-expired',
-  'forbidden',
   'no-account',
   'provisioning',
   'inactive',
   'busy',
-  'unavailable',
   'client-error',
   'unknown',
 ];
@@ -57,7 +56,6 @@ const LIFE_TYPES: BackendLifeMovementType[] = [
   'LIFE_REVERSAL',
 ];
 
-const PURCHASE_KINDS: PurchaseKind[] = ['DIRECT_PURCHASE', 'AUCTION_BID'];
 const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid', 'future'];
 
 const keysBuiltInCode = (): string[] => [
@@ -69,9 +67,9 @@ const keysBuiltInCode = (): string[] => [
   ...ITEM_STATUSES.map(status => `accounting.itemStatus.${status}`),
   ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
   ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
-  ...PURCHASE_KINDS.map(kind => `accounting.purchases.kinds.${kind}`),
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
   'accounting.errors.busy.wait',
+  'accounting.errors.general.title',
   ...ITEM_REJECTION_CODES.map(code => `accounting.inventory.rejected.${code}`),
   'accounting.inventory.saveBusy',
   'accounting.inventory.saveInactive',

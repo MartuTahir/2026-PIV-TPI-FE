@@ -4,14 +4,18 @@ import { RouterLink } from '@angular/router';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
+  Difficulty,
   IconKey,
   NodeType,
   PrerequisiteMode,
+  RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
+import { combinedRuleOf } from '../../domain/rule-tree';
 import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -37,9 +41,11 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericIconButton,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 interface N {
@@ -55,6 +61,7 @@ interface N {
   nodeType?: NodeType;
   url?: string;
   available?: boolean;
+  challengeUnavailable?: boolean;
   visited?: boolean;
   passed?: boolean;
 }
@@ -81,8 +88,11 @@ interface Dlg {
   url: string;
   challengeId?: string;
   isMandatory?: boolean;
+  available?: boolean;
+  challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
+  difficulty?: Difficulty;
 }
 
 const DX = 220;
@@ -91,10 +101,10 @@ const DY = 150;
 const SECTION_COLOR = '#6366f1';
 
 const NODE_COLOR: Record<NodeType, string> = {
-  theory: '#f59e0b',
-  'theoretical-challenge': '#22c55e',
+  theory: 'var(--accent-gold-fill)',
+  'theoretical-challenge': 'var(--accent-success-fill)',
   'practical-challenge': '#0ea5e9',
-  boss: '#ef4444',
+  boss: 'var(--accent-danger-fill)',
   milestone: '#8b5cf6',
 };
 
@@ -139,6 +149,8 @@ function linesFor(s: string, untitled: string): string[] {
   selector: 'app-course-map-page',
   standalone: true,
   imports: [
+    GenericTitle,
+    GenericButtonStyle,
     RouterLink,
     EntityEditorDialogComponent,
     RulesWizardComponent,
@@ -159,7 +171,8 @@ export class CourseMapPageComponent {
   readonly store = inject(RoadmapStore);
 
   /** Files and links of a unit, read from Courses: a reading node links to one of them. */
-  readonly materialsOf = (sectionId: string) => this.store.materialChoicesOf(sectionId);
+  readonly materialsOf = (sectionId: string): MaterialChoices =>
+    this.store.materialChoicesOf(sectionId);
   /** Name of the course for the root node, from Courses (the roadmap only carries the id). */
   protected readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
   /** Motor challenge pool (HU-47) read for the node dialog. */
@@ -248,6 +261,7 @@ export class CourseMapPageComponent {
           nodeType: a.type,
           url: a.resourceUrl,
           available: a.available ?? true,
+          challengeUnavailable: a.challengeUnavailable ?? false,
           visited: done.has(a.id),
           passed: passed.has(a.id),
         });
@@ -357,9 +371,7 @@ export class CourseMapPageComponent {
 
   /** Saves the rules; the map redraws its edges from the store. On error the editor stays open. */
   onRulesSave(nodeId: string, choice: RulesChoice): void {
-    this.store.updateRules(nodeId, choice.mode, choice.prerequisiteIds, () =>
-      this.rulesNodeId.set(null),
-    );
+    this.store.saveRules(nodeId, choice, () => this.rulesNodeId.set(null));
   }
 
   /** Name of a node, for the title of its rules. */
@@ -374,6 +386,12 @@ export class CourseMapPageComponent {
 
   savedPrerequisitesOf(nodeId: string): string[] {
     return prerequisitesOf(this.store.connections(), nodeId);
+  }
+
+  /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
+  savedRuleOf(nodeId: string): RuleGroup | undefined {
+    const node = this.allActivities().find(candidate => candidate.id === nodeId);
+    return node ? combinedRuleOf(node) : undefined;
   }
 
   savedModeOf(nodeId: string): PrerequisiteMode {
@@ -461,6 +479,9 @@ export class CourseMapPageComponent {
       iconKey: a.iconKey,
       contentId: a.contentId,
       isMandatory: a.isMandatory,
+      difficulty: a.difficulty,
+      available: a.available,
+      challengeUnavailable: a.challengeUnavailable,
     });
   }
 
@@ -481,9 +502,18 @@ export class CourseMapPageComponent {
     const nodeId = d.nodeId;
     const current = this.store.sectionById(d.sectionId)?.activities.find(x => x.id === nodeId);
     if (!nodeId || !current) return;
-    this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () =>
-      this.dlg.set(null),
-    );
+    // Availability travels on its own endpoint (PATCH /nodes/{id}/availability), chained after the
+    // edit like in the course nodes list: the node PUT does not carry it (T-32.2).
+    const close = (): void => this.dlg.set(null);
+    const availabilityChanged =
+      r.available !== undefined && r.available !== (current.available ?? true);
+    this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
+      if (availabilityChanged && r.available !== undefined) {
+        this.store.updateAvailability(nodeId, r.available, close);
+      } else {
+        close();
+      }
+    });
   }
 
   removeSelected(): void {

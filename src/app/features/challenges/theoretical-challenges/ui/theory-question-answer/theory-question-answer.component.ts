@@ -166,7 +166,8 @@ import {
           }
           @case ('NUMERIC') {
             <generic-input
-              type="number"
+              type="text"
+              inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
@@ -175,7 +176,8 @@ import {
           }
           @case ('CALCULATED') {
             <generic-input
-              type="number"
+              type="text"
+              inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
@@ -184,7 +186,8 @@ import {
           }
           @case ('CALCULATED_SIMPLE') {
             <generic-input
-              type="number"
+              type="text"
+              inputmode="decimal"
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
@@ -287,7 +290,8 @@ import {
                     @case ('NUMERIC') {
                       <generic-input
                         class="cloze-blank cloze-number"
-                        type="number"
+                        type="text"
+                        inputmode="decimal"
                         [placeholder]="'theoryQuestion.number' | t"
                         [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [disabled]="disabled()"

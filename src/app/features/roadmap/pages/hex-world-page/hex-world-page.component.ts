@@ -112,12 +112,14 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
   type GenericMenuItem,
   GenericPopover,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 /** How long the controls line stays on screen after entering the unit. */
@@ -139,9 +141,11 @@ const HINT_MS = 8000;
     NpcDialogueComponent,
     HexNpcPromptComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericDropdown,
     GenericPopover,
     GenericSpinner,
+    GenericTitle,
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
@@ -369,6 +373,28 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.currentNodeDetail();
     return detail?.status === 'unlocked' ? detail : undefined;
+  });
+
+  /** The student opened the material of the reading on screen (viewer or new tab); per reading. */
+  protected readonly materialSeen = linkedSignal<string | undefined, boolean>({
+    source: () => this.reading()?.attachmentId,
+    computation: () => false,
+  });
+
+  /**
+   * «Finalizar» only once the content was really looked at: a reading with a material to open
+   * waits until the student opens it. One already read, one without an openable material (text,
+   * draft, unavailable) and the teacher preview finish as before. While the detail of a student's
+   * reading is loading it is not known yet whether there is a material, so it waits too.
+   */
+  protected readonly canFinishReading = computed(() => {
+    const m = this.reading();
+    if (!m) return false;
+    if (this.visitedIds().includes(m.attachmentId)) return true;
+    if (!this.isStudentSession() || !this.detailNodeId()) return true;
+    if (this.nodeDetail.isLoading()) return false;
+    const material = this.unlockedNodeDetail()?.material;
+    return !openableUrlOf(material) || this.materialSeen();
   });
 
   /** Whether the last attempt to open the material of the shown node failed; resets per node. */
@@ -899,6 +925,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       e.preventDefault();
       return;
     }
+    // Esc leaves the reading without finishing it; the material viewer, if open, closes first.
+    if (e.key === 'Escape' && this.reading()) {
+      const inDialog = !!(e.target as HTMLElement | null)?.closest('[role="dialog"]');
+      // The open viewer is the drawer panel (`role="dialog"`) inside the material access.
+      if (!inDialog && !document.querySelector('app-material-access [role="dialog"]')) {
+        e.preventDefault();
+        this.closeReading();
+      }
+      return;
+    }
     if (
       (e.key === 'e' || e.key === 'E') &&
       this.nearNpc() &&
@@ -1154,6 +1190,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.world3d.startReading();
   }
 
+  /** Name of this course's librarian (the guide the teacher renamed, T-69.2), Hernán by default. */
+  private librarianName(): string {
+    const librarian = this.layout?.npcs.find(n => n.role === 'librarian')?.character;
+    return npcName(this.i18n, librarian ?? LIBRARIAN);
+  }
+
+  /** Leaves the reading without marking it as read: it stays pending to finish later. */
+  closeReading(): void {
+    this.reading.set(null);
+    this.world3d.finishReading();
+  }
+
   finishReading(): void {
     const m = this.reading();
     if (m && !this.visitedIds().includes(m.attachmentId)) {
@@ -1170,7 +1218,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
       if (!this.layout?.annexesByNpc) {
         this.showToast(
-          this.i18n.t('hexWorld.toast.librarianSaved', { name: this.i18n.t(LIBRARIAN.name) }),
+          this.i18n.t('hexWorld.toast.librarianSaved', { name: this.librarianName() }),
         );
       }
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {

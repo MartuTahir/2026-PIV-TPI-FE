@@ -84,12 +84,12 @@
               class="map-node-hit"
             >
               <title>{{ n.label }} · {{ kindLabel[n.kind] | t }}</title>
-              <circle [attr.r]="n.r" [attr.fill]="n.color" stroke="#ffffff" stroke-width="2.5" />
+              <circle [attr.r]="n.r" [style.fill]="n.color" stroke="#ffffff" stroke-width="2.5" />
               @if (n.visited) {
                 <circle
                   [attr.r]="n.r + 4"
                   fill="none"
-                  stroke="#22c55e"
+                  class="visited-ring"
                   stroke-width="2"
                   stroke-dasharray="4 3"
                 />
@@ -157,8 +157,15 @@
           <generic-button variant="ghost" size="sm" (click)="select('')">✕</generic-button>
         </div>
 
-        <h2 class="side-title title-font">{{ emojiFor(s) }} {{ s.label }}</h2>
-        @if (s.kind === 'node' && s.available === false) {
+        <generic-title [level]="2" class="side-title">
+          {{ emojiFor(s) }} {{ s.label }}
+        </generic-title>
+        @if (s.kind === 'node' && s.challengeUnavailable) {
+          <generic-badge tone="danger" size="sm">
+            {{ 'courseMap.challengeUnavailable' | t }}
+          </generic-badge>
+          <p class="side-text">{{ 'courseMap.challengeUnavailableHint' | t }}</p>
+        } @else if (s.kind === 'node' && s.available === false) {
           <generic-badge tone="gold" appearance="outline" size="sm">
             {{ 'courseMap.unavailable' | t }}
           </generic-badge>
@@ -181,7 +188,7 @@
             <generic-button variant="primary" size="sm" (click)="openEdit()">
               {{ 'courseMap.edit' | t }}
             </generic-button>
-            <generic-button variant="secondary" size="sm" (click)="removeSelected()">
+            <generic-button variant="danger" size="sm" (click)="removeSelected()">
               {{ 'courseMap.delete' | t }}
             </generic-button>
             <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
@@ -190,7 +197,7 @@
             <generic-button variant="ghost" size="sm" (click)="moveSelected(1)">
               {{ 'courseMap.moveDown' | t }}
             </generic-button>
-            <generic-button variant="primary" size="sm" class="wide" (click)="openRules(s.id)">
+            <generic-button variant="secondary" size="sm" class="wide" (click)="openRules(s.id)">
               {{ 'courseBuilder.rules' | t }}
             </generic-button>
           }
@@ -206,7 +213,9 @@
           }
         </div>
       } @else {
-        <h2 class="side-heading title-font">{{ 'courseMap.mapView' | t }}</h2>
+        <generic-title [level]="2" class="side-heading">
+          {{ 'courseMap.mapView' | t }}
+        </generic-title>
         <p class="side-text">{{ 'courseMap.mapHint' | t }}</p>
         <p class="side-count">
           {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
@@ -214,7 +223,13 @@
 
         <div class="unit-list">
           @for (u of sections(); track u.id) {
-            <button (click)="select(u.id)" class="unit-item">
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              (click)="select(u.id)"
+              class="unit-item"
+            >
               <span class="unit-dot" [style.background]="sectionColor()"></span>
               <span class="unit-name">{{ u.name }}</span>
               <span class="unit-count">{{ countsFor(u.id).nodes }}🎯</span>
@@ -233,6 +248,7 @@
       [candidates]="nodeCandidates(nodeId)"
       [selected]="savedPrerequisitesOf(nodeId)"
       [mode]="savedModeOf(nodeId)"
+      [rule]="savedRuleOf(nodeId)"
       (cancelled)="rulesNodeId.set(null)"
       (completed)="onRulesSave(nodeId, $event)"
     />
@@ -250,8 +266,11 @@
       [initialUrl]="d.url"
       [initialChallengeId]="d.challengeId ?? ''"
       [initialIsMandatory]="d.isMandatory ?? true"
+      [initialAvailable]="d.available ?? true"
+      [challengeUnavailable]="d.challengeUnavailable ?? false"
       [initialIconKey]="d.iconKey"
       [initialContentId]="d.contentId"
+      [initialDifficulty]="d.difficulty"
       [materials]="store.materialChoicesOf(d.sectionId)"
       [challengePool]="challengePoolStore.catalog()"
       (retryMaterials)="store.loadMaterials()"
@@ -287,13 +306,14 @@
   </generic-empty-state>
 } @else {
   <generic-empty-state [title]="'courseMap.notFound' | t">
-    <generic-button
+    <a
+      genericButton
       action
       variant="primary"
       size="sm"
       [routerLink]="['/courses', store.courseCohortId(), 'general']"
     >
       {{ 'courseMap.toList' | t }}
-    </generic-button>
+    </a>
   </generic-empty-state>
 }

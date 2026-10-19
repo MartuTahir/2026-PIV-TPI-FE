@@ -5,6 +5,7 @@
 .alerts-filter-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 1rem;
   margin-bottom: 1.5rem;
 }
@@ -24,17 +25,23 @@
   align-items: stretch;
 }
 
+/* The card stretches to the height of its row, and the kit's inner card stretches with it. The
+   colored edge is drawn on that inner card, not on the host element, so it follows the card's
+   shape and never grows past it. */
 .alert-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  border-left: 4px solid var(--tpi-danger);
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease;
 }
 
-.alert-card.alert-resolved {
+.alert-card ::ng-deep .tpi-card {
+  flex: 1 1 auto;
+  border-left: 4px solid var(--tpi-danger);
+}
+
+.alert-card.alert-resolved ::ng-deep .tpi-card {
   border-left-color: var(--tpi-text-secondary);
 }
 
@@ -112,6 +119,7 @@
 
 .alert-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 0.5rem;
@@ -119,4 +127,13 @@
   padding-top: 0.75rem;
   border-top: 1px solid var(--tpi-border);
   min-height: 2.5rem;
+}
+
+.notify-button {
+  flex-shrink: 0;
+}
+
+.notified-button {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }

@@ -5,6 +5,7 @@ import type { AccountingLoadErrorKind } from './accounting-error';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
+  generalErrorMessageKey,
   toAccountingLoadError,
 } from './accounting-error';
 
@@ -59,6 +60,11 @@ describe('toAccountingLoadError', () => {
   const BY_LEGACY_ERROR: [string, number, AccountingLoadErrorKind, string][] = [
     ['ACCOUNT_NOT_FOUND', 404, 'no-account', 'ACCOUNTING_ACCOUNT_NOT_FOUND'],
     ['ACCOUNT_NOT_YET_PROVISIONED', 404, 'provisioning', 'ACCOUNTING_ACCOUNT_PROVISIONING'],
+    // GET .../accounts/me after an unenrollment (tpi-accounting#228): 409 while Courses still
+    // authorizes the student, 403 once it processed the unenrollment.
+    ['ACCOUNT_INACTIVE', 409, 'inactive', 'ACCOUNTING_ACCOUNT_INACTIVE'],
+    ['ACCESS_FORBIDDEN', 403, 'forbidden', 'FORBIDDEN'],
+    ['DEPENDENCY_UNAVAILABLE', 503, 'unavailable', 'SERVICE_UNAVAILABLE'],
     ['RESOURCE_BUSY', 503, 'busy', 'ACCOUNTING_ACCOUNT_BUSY'],
     ['DEPENDENCY_ERROR', 502, 'unavailable', 'BAD_GATEWAY'],
     ['POLICY_UNAVAILABLE', 503, 'unavailable', 'SERVICE_UNAVAILABLE'],
@@ -235,5 +241,26 @@ describe('equipmentSaveErrorKey', () => {
       'accounting.inventory.saveFailed',
     );
     expect(equipmentSaveErrorKey(httpError(0))).toBe('accounting.inventory.saveFailed');
+  });
+});
+
+describe('generalErrorMessageKey', () => {
+  it('reuses the interceptor message for the failures common to every service', () => {
+    expect(generalErrorMessageKey('session-expired')).toBe('errors.byType.not-authenticated');
+    expect(generalErrorMessageKey('forbidden')).toBe('errors.byType.access-denied');
+    expect(generalErrorMessageKey('unavailable')).toBe('errors.byType.service-unavailable');
+  });
+
+  it('leaves the failures only Accounting knows to its own copy', () => {
+    const own: AccountingLoadErrorKind[] = [
+      'no-account',
+      'provisioning',
+      'inactive',
+      'busy',
+      'client-error',
+      'unknown',
+    ];
+
+    expect(own.map(generalErrorMessageKey)).toEqual(own.map(() => undefined));
   });
 });

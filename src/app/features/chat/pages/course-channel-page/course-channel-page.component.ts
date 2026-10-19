@@ -7,11 +7,13 @@ import {
   inject,
   viewChild,
   input,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { map, of } from 'rxjs';
 
 import { GenericEmptyState } from '@2026-p4-fe/ui';
 
@@ -22,15 +24,22 @@ import { ChatChannelStateService } from '../../data-access/chat-channel-state.se
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
-import { CourseChannelStatus } from '../../data-access/chat.models';
+import { CourseChannelStatus, normalizeCourseChannel } from '../../data-access/chat.models';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
+import { MentionCandidate } from '../../data-access/chat-mentions.logic';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
 import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
-import { CourseChannelViewComponent } from '../../ui/course-channel-view/course-channel-view.component';
+import {
+  CourseChannelDraft,
+  CourseChannelViewComponent,
+} from '../../ui/course-channel-view/course-channel-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
+
+/** Shape of a server message id, so a malformed `?message=` is ignored. */
+const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
 
 /** Key this container registers its presence watch under. */
 const PRESENCE_OWNER = 'course-channel';
@@ -71,10 +80,13 @@ const PRESENCE_OWNER = 'course-channel';
         [sendError]="sendError()"
         [muted]="muted()"
         [muteBusy]="muteBusy()"
+        [mentionCandidates]="mentionCandidates()"
+        [showingOlder]="showingOlder()"
         (send)="send($event)"
         (retry)="reload()"
         (appeal)="appeals.open($event.id)"
         (mutedChange)="setMuted($event)"
+        (jumpToLatest)="aroundMessageId.set(null)"
       />
       <app-chat-appeal-dock #appeals />
     }
@@ -99,10 +111,44 @@ export class CourseChannelPageComponent {
     this.route?.snapshot.paramMap.get('courseId') ?? undefined,
   );
 
-  readonly courseChannelResource = this.chat.courseChannel(() => this.courseId());
-  readonly historyResource = this.chat.history(() => this.channelId());
+  /** Message to open the room on, given by the chat panel (a mention notification, HU3/16). */
+  readonly focusMessageId = input<string | null>(null);
 
-  readonly channel = computed(() => this.courseChannelResource.value());
+  /** `?message=` of the full-page route, the other way a mention notification opens the room. */
+  private readonly routeMessageId = toSignal(
+    this.route?.queryParamMap.pipe(map(params => params.get('message'))) ?? of(null),
+    { initialValue: null },
+  );
+
+  /** Message whose surroundings the feed shows; cleared to go back to the newest lines. */
+  readonly aroundMessageId = linkedSignal<string | null>(() => {
+    const requested = this.focusMessageId() ?? this.routeMessageId();
+    return requested && MESSAGE_ID.test(requested) ? requested : null;
+  });
+
+  readonly courseChannelResource = this.chat.courseChannel(() => this.courseId());
+  readonly historyResource = this.chat.history(
+    () => this.channelId(),
+    () => this.aroundMessageId(),
+  );
+
+  readonly channel = computed(() => {
+    const fetched = this.courseChannelResource.error() ? null : this.courseChannelResource.value();
+    if (fetched?.id) return fetched;
+    const courseId = this.courseId();
+    if (!courseId || this.chat.conversations.error()) return fetched ?? undefined;
+    const conversation = (this.chat.conversations.value() ?? []).find(
+      item => item.courseId === courseId && item.kind === 'GROUP',
+    );
+    if (!conversation) return fetched ?? undefined;
+    return normalizeCourseChannel({
+      id: conversation.id,
+      courseId: conversation.courseId,
+      status: conversation.canWrite ? 'ACTIVE' : 'READ_ONLY',
+      members: conversation.members,
+      memberIds: conversation.memberIds,
+    });
+  });
   readonly channelId = computed(() => this.channel()?.id);
 
   readonly authorId = computed<string | null>(() => this.auth.currentUser()?.id ?? null);
@@ -129,11 +175,15 @@ export class CourseChannelPageComponent {
     () => this.courseChannelResource.isLoading() || this.historyResource.isLoading(),
   );
 
-  readonly loadError = computed<string | null>(() =>
-    this.courseChannelResource.error() || this.historyResource.error()
-      ? this.i18n.t('chat.courseChannel.loadError')
-      : null,
-  );
+  readonly loadError = computed<string | null>(() => {
+    const channelMissing =
+      !this.channel()?.id &&
+      (this.courseChannelResource.error() ?? this.chat.conversations.error());
+    if (channelMissing || this.historyResource.error()) {
+      return this.i18n.t('chat.courseChannel.loadError');
+    }
+    return null;
+  });
 
   /** The course name is not part of the channel contract yet, so it stays generic. */
   readonly channelName = computed(() => this.i18n.t('chat.courseChannel.title'));
@@ -142,14 +192,29 @@ export class CourseChannelPageComponent {
    * Channel whose online count is read. Null while the channel resource is in
    * an error state, where reading its value would throw.
    */
-  readonly presenceChannelId = computed<string | null>(() =>
-    this.courseChannelResource.error() ? null : (this.channelId() ?? null),
-  );
+  readonly presenceChannelId = computed<string | null>(() => this.channel()?.id ?? null);
 
   /** People online in this channel; unavailable renders no line (HU3/18 T07). */
   readonly onlineCount = computed(() => this.presence.countOf(this.presenceChannelId()));
 
   readonly sending = computed(() => this.channelState.pendingCount() > 0);
+
+  /**
+   * Members that can be mentioned (HU3/16): only in an active group, never the author, and
+   * only people whose name the roster gave, since the mention is written as `@Name`.
+   */
+  readonly mentionCandidates = computed<MentionCandidate[]>(() => {
+    const channel = this.channel();
+    if (channel?.status !== 'ACTIVE' || this.readOnly()) {
+      return [];
+    }
+    const viewerId = this.authorId();
+    return channel.members.flatMap(member => {
+      const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
+      const role = this.roleFor(member.userId);
+      return name && role ? [{ userId: member.userId, name, role }] : [];
+    });
+  });
 
   readonly messages = computed<CourseChannelMessage[]>(() =>
     this.channelState.messages().map(message => ({
@@ -158,13 +223,19 @@ export class CourseChannelPageComponent {
       from: message.from,
       authorRole: this.roleFor(message.authorId),
       authorName: this.people.nameOf(message.authorId),
+      authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
       status: message.status,
       displayMessage: message.displayMessage,
       appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
+      mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
+      highlighted: message.id === this.aroundMessageId(),
     })),
   );
+
+  /** True while the feed shows the lines around a mentioned message, not the newest ones. */
+  readonly showingOlder = computed(() => this.aroundMessageId() !== null);
 
   constructor() {
     effect(() => {
@@ -177,10 +248,10 @@ export class CourseChannelPageComponent {
     effect(() => {
       const id = this.channelId();
       const viewerId = this.authorId();
+      if (!id || !viewerId || this.historyResource.error()) return;
       const page = this.historyResource.value();
-      if (id && viewerId && page) {
-        this.channelState.seedDelivered(page.messages, viewerId);
-      }
+      const messages = page?.messages;
+      if (messages) this.channelState.seedDelivered(messages, viewerId);
     });
 
     effect(() => {
@@ -194,13 +265,13 @@ export class CourseChannelPageComponent {
       .subscribe(raw => this.handleRealtimeError(raw));
   }
 
-  send(text: string): void {
+  send(draft: CourseChannelDraft): void {
     const authorId = this.authorId();
     if (!authorId || !this.channelId()) {
       return;
     }
     this.sendError.set(null);
-    this.channelState.sendMessage(authorId, text);
+    this.channelState.sendMessage(authorId, draft.text, draft.mentions);
   }
 
   /**
@@ -236,6 +307,12 @@ export class CourseChannelPageComponent {
   }
 
   private roleFor(authorId: string): string | null {
-    return this.channel()?.members.find(member => member.userId === authorId)?.role ?? null;
+    const listed = this.channel()
+      ?.members.find(member => member.userId === authorId)
+      ?.role.trim();
+    if (listed) {
+      return listed;
+    }
+    return this.people.roleOf(authorId);
   }
 }

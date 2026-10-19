@@ -56,12 +56,16 @@ export interface BackendNodeResponse {
   livesPolicy?: BackendLivesPolicy;
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteNodeIds?: string[];
+  /** The rule as a tree (HU-59); absent when the node has no rules, a flat rule is a one-level group. */
+  rule?: BackendRuleNode | null;
   /** Visible but not startable when false (T-01.4). Absent means available. */
   available?: boolean;
   /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
   iconKey?: BackendIconKey;
   /** Courses material linked to a content node (HU-04); null or absent means none. */
   contentId?: string | null;
+  /** The Motor archived the node's challenge (T-32.1); cleared when the teacher picks another. */
+  challengeUnavailable?: boolean;
   description?: string;
   difficulty?: BackendDifficulty;
   resourceUrl?: string;
@@ -82,6 +86,8 @@ export interface BackendSectionResponse {
   /** Unit rules (`prerequisite_mode` / `prerequisite_section_ids`); absent until the backend sends them. */
   prerequisiteMode?: PrerequisiteMode | null;
   prerequisiteSectionIds?: string[] | null;
+  /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
+  visible?: boolean;
   nodes: BackendNodeResponse[];
 }
 
@@ -169,10 +175,31 @@ export interface BackendPrerequisiteModeRequest {
   mode: PrerequisiteMode;
 }
 
-/** Body for `PATCH /nodes/{nodeId}/rules` (HU-13). */
+/** A node required by a rule tree (`element_id` on the wire). */
+export interface BackendRuleLeaf {
+  elementId: string;
+}
+
+/** Operands combined with `AND` / `OR`; operands may be groups. */
+export interface BackendRuleGroup {
+  op: PrerequisiteMode;
+  operands: BackendRuleNode[];
+}
+
+export type BackendRuleNode = BackendRuleLeaf | BackendRuleGroup;
+
+/** Body for `PATCH /nodes/{nodeId}/rules` (HU-13), flat form. */
 export interface BackendRulesRequest {
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+}
+
+/**
+ * Body for `PATCH /nodes/{nodeId}/rules` with a rule tree (HU-59). An empty root clears the rules.
+ * Only sent for nested rules: a flat rule keeps the flat body.
+ */
+export interface BackendRuleTreeRequest {
+  rule: BackendRuleGroup;
 }
 
 /** Body of `PATCH /sections/{sectionId}/rules` (unit rules), as `prerequisite_section_ids` on the wire. */
@@ -185,6 +212,7 @@ export interface BackendSectionRulesRequest {
 export interface BackendRulesResponse {
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+  rule?: BackendRuleNode | null;
 }
 
 /** Node status as the backend names it (only these three; no `failed` — see `NodeStatus`, FE model). */

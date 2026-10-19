@@ -195,7 +195,7 @@
 
 .preview-answer {
   font-size: 0.8125rem;
-  color: #34d399;
+  color: var(--good);
 }
 
 .editor-nav-row {

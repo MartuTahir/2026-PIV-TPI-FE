@@ -16,6 +16,7 @@
   "
   (keydown)="onKeyDown($event)"
   (keyup)="onKeyUp($event)"
+  (scroll)="keepUnscrolled($event)"
   (blur)="direction.set(0); climb.set(0)"
 >
   <!-- The page puts its own control here (the switch to the classic view), over the scene. -->

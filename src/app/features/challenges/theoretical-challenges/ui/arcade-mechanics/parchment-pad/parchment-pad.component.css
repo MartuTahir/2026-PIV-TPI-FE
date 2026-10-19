@@ -20,7 +20,11 @@
    place on the paper. */
 .stage {
   position: relative;
-  width: min(672px, 100%, max(14rem, calc((88cqh - 13rem) * 1.4)));
+  width: min(
+    var(--parch-max, 672px),
+    100%,
+    max(14rem, calc((var(--parch-room, 88cqh) - 13rem) * 1.4))
+  );
   aspect-ratio: 224 / 160;
   container-type: inline-size;
 

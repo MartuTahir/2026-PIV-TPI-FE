@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -6,14 +7,40 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { MeResponse } from '../../../../core/models/auth.model';
+import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
+import { TermsService } from '../../../auth/data-access/terms.service';
 import { ProfilePageComponent } from './profile-page.component';
 import { type Mock, vi } from 'vitest';
 import { GenericSwitch } from '@2026-p4-fe/ui';
+
+/** `TermsAcceptanceComponent`/`TermsHistoryComponent`/`MyTermsHistoryComponent` have their own specs. */
+function stubTermsService(): TermsService {
+  const emptyPage = { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 };
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => undefined,
+    isLoading: (): boolean => true,
+    error: (): unknown => undefined,
+  };
+  const pageResource = {
+    value: (): typeof emptyPage => emptyPage,
+    isLoading: (): boolean => false,
+    error: (): unknown => undefined,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+    versionResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+    historyResource: (): unknown => pageResource,
+    myHistoryResource: (): unknown => pageResource,
+    revokeTerms: (): Observable<void> => of(undefined),
+  } as unknown as TermsService;
+}
 
 @Component({ standalone: true, template: '' })
 class LoginRouteStub {}
@@ -99,6 +126,7 @@ describe('ProfilePageComponent logout confirmation', () => {
             takeNotice: (): null => null,
           },
         },
+        { provide: TermsService, useValue: stubTermsService() },
         {
           provide: AuthService,
           useValue: {
@@ -278,5 +306,458 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       'No se pudo guardar la preferencia',
     );
+  });
+
+  describe('dyslexia switch', () => {
+    // The mode writes to <html> and localStorage, which outlive the fixture.
+    afterEach(() => {
+      document.documentElement.removeAttribute('data-dyslexia');
+      localStorage.removeItem('tpi-dyslexia-mode');
+      document.documentElement.removeAttribute('data-vision');
+      localStorage.removeItem('tpi-vision');
+    });
+
+    it('turns the dyslexia font on and off from the appearance tab', () => {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(
+        item => item.textContent?.includes('Apariencia y color'),
+      );
+      if (!tab) throw new Error('Appearance tab not found');
+      tab.click();
+      fixture.detectChanges();
+
+      const dyslexiaSwitch = fixture.debugElement.query(
+        By.css('generic-switch[data-testid="dyslexia-switch"]'),
+      );
+      if (!dyslexiaSwitch) throw new Error('Dyslexia switch not found');
+      expect((dyslexiaSwitch.nativeElement as HTMLElement).textContent).toContain('Modo dislexia');
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', true);
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-dyslexia')).toBe('on');
+      expect((dyslexiaSwitch.componentInstance as GenericSwitch).checked()).toBe(true);
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', false);
+      fixture.detectChanges();
+      expect(document.documentElement.hasAttribute('data-dyslexia')).toBe(false);
+    });
+
+    it('pairs the colorblind and dyslexia switches with their contextual help', () => {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(
+        item => item.textContent?.includes('Apariencia y color'),
+      );
+      if (!tab) throw new Error('Appearance tab not found');
+      tab.click();
+      fixture.detectChanges();
+
+      const switchRows = Array.from(host.querySelectorAll<HTMLElement>('.switch-row'));
+      expect(switchRows.length).toBe(2);
+      expect(switchRows[0].querySelector('generic-switch')?.getAttribute('data-testid')).toBe(
+        'colorblind-switch',
+      );
+      expect(switchRows[1].querySelector('generic-switch')?.getAttribute('data-testid')).toBe(
+        'dyslexia-switch',
+      );
+
+      const colorblindSwitch = fixture.debugElement.query(
+        By.css('generic-switch[data-testid="colorblind-switch"]'),
+      );
+      if (!colorblindSwitch) throw new Error('Colorblind switch not found');
+      colorblindSwitch.triggerEventHandler('checkedChange', true);
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
+      expect(host.textContent).toContain(
+        'Con el modo daltonismo activo se usa el acento por defecto.',
+      );
+
+      const topics = fixture.debugElement
+        .queryAll(By.directive(HelpHintComponent))
+        .map(hint => (hint.componentInstance as HelpHintComponent).topic()!.id);
+      expect(topics).toEqual(['colorblind', 'dyslexia']);
+
+      colorblindSwitch.triggerEventHandler('checkedChange', false);
+      fixture.detectChanges();
+      expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
+    });
+  });
+});
+
+/** The "Próxima versión" callout: read/accept/dismiss a SCHEDULED version ahead of its effective date. */
+describe('ProfilePageComponent upcoming terms notice', () => {
+  let fixture: ComponentFixture<ProfilePageComponent>;
+  let host: HTMLElement;
+  let acceptTerms: Mock<(versionCode: string) => Observable<void>>;
+  let dismissTermsNotice: Mock<(versionCode?: string) => Observable<void>>;
+  let withdrawPreAcceptance: Mock<() => Observable<void>>;
+  let profileMe: Mock<() => Observable<MeResponse>>;
+
+  const upcomingSummary = {
+    versionCode: 'v2',
+    effectiveFrom: '2026-06-01T00:00:00Z',
+    enforcementDate: null,
+    changeSummary: 'Resumen de la próxima versión.',
+    sections: { STUDENT: '', PROFESSOR: '', GESTOR: '', ADMIN: '' },
+  };
+
+  const currentDoc: TermsOfServiceDocument = {
+    versionCode: 'v1',
+    effectiveFrom: '2025-01-01T00:00:00Z',
+    enforcementDate: null,
+    changeSummary: 'Resumen vigente.',
+    sections: { STUDENT: 'Texto vigente', PROFESSOR: '', GESTOR: '', ADMIN: '' },
+    upcoming: upcomingSummary,
+  };
+
+  const fullUpcomingDoc: TermsOfServiceDocument = {
+    ...upcomingSummary,
+    sections: { ...upcomingSummary.sections, STUDENT: 'Texto completo de la próxima versión.' },
+    upcoming: null,
+  };
+
+  function emptyPageResource(): object {
+    return {
+      value: () => ({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+      isLoading: () => false,
+      error: () => undefined,
+    };
+  }
+
+  function createFixture(meResponse: MeResponse): void {
+    acceptTerms = vi.fn(() => of(undefined));
+    dismissTermsNotice = vi.fn(() => of(undefined));
+    withdrawPreAcceptance = vi.fn(() => of(undefined));
+    profileMe = vi.fn(() => of(meResponse));
+
+    const currentResource = {
+      value: (): TermsOfServiceDocument => currentDoc,
+      isLoading: (): boolean => false,
+      error: (): unknown => undefined,
+    };
+    const upcomingResource = {
+      value: (): TermsOfServiceDocument => fullUpcomingDoc,
+      isLoading: (): boolean => false,
+      error: (): unknown => undefined,
+    };
+
+    TestBed.configureTestingModule({
+      imports: [ProfilePageComponent],
+      providers: [
+        provideRouter([{ path: 'login', component: LoginRouteStub }]),
+        provideSpanishI18n(),
+        {
+          provide: ProfileService,
+          useValue: {
+            me: (): Observable<MeResponse> => profileMe(),
+            myEnrollments: (): Observable<never[]> => of([]),
+            notificationPreferences: (): Observable<{ preferences: [] }> => of({ preferences: [] }),
+            updateNotificationPreference: (): Observable<{ preferences: [] }> =>
+              of({ preferences: [] }),
+            profileDetailsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              set: (): void => undefined,
+            }),
+          },
+        },
+        {
+          provide: GitLinkService,
+          useValue: { list: (): Observable<never[]> => of([]), takeNotice: (): null => null },
+        },
+        {
+          provide: TermsService,
+          useValue: {
+            currentTermsResource: (): unknown => currentResource,
+            versionResource: (): unknown => upcomingResource,
+            historyResource: (): unknown => emptyPageResource(),
+            myHistoryResource: (): unknown => emptyPageResource(),
+            acceptTerms: (versionCode: string): Observable<void> => acceptTerms(versionCode),
+            dismissTermsNotice: (versionCode?: string): Observable<void> =>
+              dismissTermsNotice(versionCode),
+            withdrawPreAcceptance: (): Observable<void> => withdrawPreAcceptance(),
+            revokeTerms: (): Observable<void> => of(undefined),
+          } as unknown as TermsService,
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            logout: (): Observable<void> => of(undefined),
+            setAvatarUrl: (): void => undefined,
+          },
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(ProfilePageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  function openSecurityTab(): void {
+    const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
+      item.textContent?.includes('Seguridad y sesión'),
+    );
+    tab?.click();
+    fixture.detectChanges();
+  }
+
+  function findButton(text: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === text,
+    );
+  }
+
+  it('shows read/accept/dismiss actions for the upcoming version', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(findButton('Leer')).toBeTruthy();
+    expect(findButton('Aceptar ahora')).toBeTruthy();
+    expect(findButton('Ignorar por ahora')).toBeTruthy();
+  });
+
+  it('expands the full text of the upcoming version, for the caller\'s own role, on "Leer"', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Texto completo de la próxima versión.');
+  });
+
+  it('accepts the upcoming version ahead of time and refreshes /me', () => {
+    createFixture(me);
+    openSecurityTab();
+    const callsBeforeAccepting = profileMe.mock.calls.length;
+
+    findButton('Aceptar ahora')?.click();
+    fixture.detectChanges();
+
+    expect(acceptTerms).toHaveBeenCalledWith('v2');
+    expect(profileMe.mock.calls.length).toBeGreaterThan(callsBeforeAccepting);
+  });
+
+  it("dismisses the upcoming version's notice without formally accepting it", () => {
+    createFixture(me);
+    openSecurityTab();
+
+    findButton('Ignorar por ahora')?.click();
+    fixture.detectChanges();
+
+    expect(dismissTermsNotice).toHaveBeenCalledWith('v2');
+    expect(host.textContent).toContain('Marcada como vista.');
+  });
+
+  it('keeps the upcoming notice dismissed on a fresh load when /me already reports it', () => {
+    createFixture({ ...me, termsLastSeenVersion: 'v2' });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Marcada como vista.');
+    expect(findButton('Ignorar por ahora')).toBeFalsy();
+  });
+
+  it('shows "already accepted" with a Leer button and a withdraw button once accepted', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Ya aceptaste esta versión');
+    expect(findButton('Aceptar ahora')).toBeFalsy();
+    expect(findButton('Leer')).toBeTruthy();
+    expect(findButton('Retirar mi aceptación')).toBeTruthy();
+  });
+
+  it('can still read the full text after accepting the upcoming version early', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Texto completo de la próxima versión.');
+  });
+
+  it('withdraws the early acceptance and refreshes /me without ending the session', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+    const callsBeforeWithdrawing = profileMe.mock.calls.length;
+
+    findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+
+    expect(withdrawPreAcceptance).toHaveBeenCalled();
+    expect(profileMe.mock.calls.length).toBeGreaterThan(callsBeforeWithdrawing);
+  });
+});
+
+/** The cancelled-launch notice (DEC-T24): tells a user a scheduled version isn't coming after all. */
+describe('ProfilePageComponent cancelled launch notice', () => {
+  let fixture: ComponentFixture<ProfilePageComponent>;
+  let host: HTMLElement;
+  let dismissCancelledTermsNotice: Mock<(versionCode: string) => Observable<void>>;
+
+  function findButton(text: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === text,
+    );
+  }
+
+  function createFixture(
+    meResponse: MeResponse,
+    options: { dismissFails?: boolean; current?: TermsOfServiceDocument } = {},
+  ): void {
+    dismissCancelledTermsNotice = vi.fn(() =>
+      options.dismissFails ? throwError(() => new Error('boom')) : of(undefined),
+    );
+    const termsStub = stubTermsService() as unknown as Record<string, unknown>;
+    if (options.current) {
+      const current = options.current;
+      termsStub['currentTermsResource'] = (): unknown => ({
+        value: (): TermsOfServiceDocument => current,
+        isLoading: (): boolean => false,
+        error: (): unknown => undefined,
+      });
+    }
+
+    TestBed.configureTestingModule({
+      imports: [ProfilePageComponent],
+      providers: [
+        provideRouter([{ path: 'login', component: LoginRouteStub }]),
+        provideSpanishI18n(),
+        {
+          provide: ProfileService,
+          useValue: {
+            me: (): Observable<MeResponse> => of(meResponse),
+            myEnrollments: (): Observable<never[]> => of([]),
+            notificationPreferences: (): Observable<{ preferences: [] }> => of({ preferences: [] }),
+            updateNotificationPreference: (): Observable<{ preferences: [] }> =>
+              of({ preferences: [] }),
+            profileDetailsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              set: (): void => undefined,
+            }),
+          },
+        },
+        {
+          provide: GitLinkService,
+          useValue: { list: (): Observable<never[]> => of([]), takeNotice: (): null => null },
+        },
+        {
+          provide: TermsService,
+          useValue: {
+            ...termsStub,
+            dismissCancelledTermsNotice: (versionCode: string): Observable<void> =>
+              dismissCancelledTermsNotice(versionCode),
+          } as unknown as TermsService,
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            logout: (): Observable<void> => of(undefined),
+            setAvatarUrl: (): void => undefined,
+          },
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(ProfilePageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  function openSecurityTab(): void {
+    const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
+      item.textContent?.includes('Seguridad y sesión'),
+    );
+    tab?.click();
+    fixture.detectChanges();
+  }
+
+  it('shows no notice when nothing was cancelled', () => {
+    createFixture(me);
+    openSecurityTab();
+    expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('shows which launch was cancelled and what continues', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('v2');
+    expect(host.textContent).toContain('v1');
+  });
+
+  it('dismisses the cancelled-launch notice and stops showing it', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+
+    findButton('Entendido')?.click();
+    fixture.detectChanges();
+
+    expect(dismissCancelledTermsNotice).toHaveBeenCalledWith('v2');
+    expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('keeps the notice and shows an error when dismissing fails', () => {
+    createFixture(
+      { ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' },
+      { dismissFails: true },
+    );
+    openSecurityTab();
+
+    findButton('Entendido')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('No pudimos registrar que lo viste');
+    expect(findButton('Entendido')?.disabled).toBe(false);
+  });
+
+  it('omits the "staying on" clause when no current version is reported', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2' });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('v2');
+    expect(host.textContent).not.toContain('Seguís con la versión actual');
+    expect(host.textContent).not.toContain('()');
+  });
+
+  describe('grace period callout', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const graceDoc = (enforcementDate: string): TermsOfServiceDocument => ({
+      versionCode: 'v2',
+      effectiveFrom: '2026-01-01T00:00:00Z',
+      enforcementDate,
+      changeSummary: 'Resumen del cambio.',
+      sections: { STUDENT: '', PROFESSOR: '', GESTOR: '', ADMIN: '' },
+      upcoming: null,
+    });
+
+    it('shows the callout while the deadline is still ahead', () => {
+      createFixture(
+        { ...me, termsVersion: 'v1' },
+        { current: graceDoc(new Date(Date.now() + 7 * DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).toContain('Nuevos términos vigentes');
+    });
+
+    it('hides the callout when the deadline already passed (stale /me or terms resource)', () => {
+      createFixture(
+        { ...me, termsVersion: 'v1' },
+        { current: graceDoc(new Date(Date.now() - DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nuevos términos vigentes');
+    });
+
+    it('hides the callout for an account with no accepted version', () => {
+      createFixture(
+        { ...me },
+        { current: graceDoc(new Date(Date.now() + 7 * DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nuevos términos vigentes');
+    });
   });
 });

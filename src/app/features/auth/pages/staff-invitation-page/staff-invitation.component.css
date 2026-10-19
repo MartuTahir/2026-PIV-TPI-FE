@@ -24,33 +24,6 @@
   font-size: var(--fs-ui);
 }
 
-.terms {
-  max-height: 12rem;
-  padding: var(--space-3) var(--space-4);
-  overflow-y: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.terms:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-.terms-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.terms-text {
-  margin: 0;
-  white-space: pre-line;
-}
-
 .foot {
   text-align: center;
   font-size: var(--fs-small);

@@ -23,7 +23,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
@@ -104,6 +104,10 @@ import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-r
 import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
 import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
 
@@ -215,6 +219,10 @@ export class ComposeQuizPageComponent {
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly bankService = inject(TheoryBankService);
   private readonly router = inject(Router);
+  /** Course context of the entry link: a roadmap node editor waits for this challenge. */
+  private readonly authoringContext = readChallengeAuthoringContext(
+    inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap ?? null,
+  );
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -957,7 +965,13 @@ export class ComposeQuizPageComponent {
           this.contentCatalog.reload();
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
-          this.leaveWith(this.router.navigate(['/challenges/theoretical/quizzes']));
+          // Opened from a roadmap node editor: back to the course, which links it to the node.
+          const handBack = nodeHandBackState(this.authoringContext, id);
+          this.leaveWith(
+            handBack && this.authoringContext.returnUrl
+              ? this.router.navigateByUrl(this.authoringContext.returnUrl, { state: handBack })
+              : this.router.navigate(['/challenges/theoretical/quizzes']),
+          );
         },
         error: (error: unknown) => {
           this.submitting.set(false);

@@ -42,8 +42,10 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { ChallengesService } from '../../data-access/challenges.service';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import {
   Challenge,
@@ -66,6 +68,7 @@ import {
 } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 
@@ -103,6 +106,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     GenericPagination,
     GenericSwitch,
     GenericViewToggle,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './challenge-list-page.component.html',
@@ -118,6 +122,8 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
  * is remembered per screen.
  */
 export class ChallengeListPageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly marketplace = inject(ChallengeMarketplaceService);
@@ -128,6 +134,11 @@ export class ChallengeListPageComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
+  /** Backoffice experience by difficulty, for the settings shown in the side panel. */
+  protected readonly xpByDifficulty = computed(
+    () => this.authoringParameters.parameters()?.xpByDifficulty ?? null,
+  );
   private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   /** Authoring actions need the challenge author: the engine rejects anyone else. */
@@ -767,6 +778,10 @@ export class ChallengeListPageComponent {
   openDelete(challenge: Challenge): void {
     this.selectedDeleteChallenge.set(challenge);
     this.isDeleteModalOpen.set(true);
+  }
+
+  openStudentAttempts(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id, 'attempts']);
   }
 
   /** Challenges returned by Motor that match the title query. */

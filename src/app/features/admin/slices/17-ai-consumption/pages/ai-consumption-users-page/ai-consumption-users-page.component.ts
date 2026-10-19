@@ -10,7 +10,6 @@ import {
 
 import {
   GenericButton,
-  GenericInput,
   GenericPagination,
   GenericTabs,
   GenericTabItem,
@@ -21,6 +20,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   ConsumptionRole,
   CourseBudget,
@@ -44,8 +44,8 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 
 /**
  * Container of the "Usuarios y total del curso" screen (Prompt 5, `[3.7.0]`). It switches between
- * the students and professors tabs, filters by an optional course (a full UUID), pages through the
- * service and lets the ADMIN fix the total of a course from a drawer. Every request failure shows
+ * the students and professors tabs, filters by an optional course picked by its name, pages through
+ * the service and lets the ADMIN fix the total of a course from a drawer. Every request failure shows
  * in place with a retry when the failure is retryable (503 or no answer); an audited-away answer
  * is treated as an error, never as an empty page. All amounts stay exact decimal strings.
  */
@@ -53,11 +53,11 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   selector: 'app-ai-consumption-users-page',
   standalone: true,
   imports: [
+    CoursePickerComponent,
     CoursePoolsComponent,
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
     GenericButton,
-    GenericInput,
     GenericPagination,
     GenericTabs,
     GenericTitle,
@@ -80,18 +80,13 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       </div>
 
       <div class="course-filter">
-        <generic-input
+        <app-course-picker
           [label]="'admin.aiConsumption.users.courseFilter.label' | t"
-          [placeholder]="'admin.aiConsumption.users.courseFilter.placeholder' | t"
-          [value]="courseId()"
-          [error]="courseError()"
+          [allowAll]="true"
+          [allLabel]="'admin.courseCatalog.allCourses' | t"
+          [value]="courseCohortId() ?? ''"
           (valueChange)="onCourseChange($event)"
         />
-        @if (courseId()) {
-          <generic-button variant="ghost" size="sm" (click)="clearCourse()">
-            {{ 'admin.aiConsumption.users.courseFilter.clear' | t }}
-          </generic-button>
-        }
       </div>
     </div>
 
@@ -221,10 +216,7 @@ export class AiConsumptionUsersPageComponent {
   /** Role of the tab on display; the query always sends it. */
   readonly role = signal<ConsumptionRole>('STUDENT');
 
-  /** Course the admin typed, kept as-is for the field. */
-  readonly courseId = signal('');
-
-  /** Course a complete and valid UUID carries to the query. */
+  /** Id of the course the admin picked; null for every course. */
   readonly courseCohortId = signal<string | null>(null);
 
   /** Zero-based page of the current tab. */
@@ -325,11 +317,6 @@ export class AiConsumptionUsersPageComponent {
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly roleTabsPrefix = ROLE_TABS_PREFIX;
-
-  readonly courseError = computed(() => {
-    const id = this.courseId();
-    return id && !isUuid(id) ? this.i18n.t('admin.aiConsumption.users.courseFilter.invalid') : '';
-  });
 
   readonly budgetOpen = signal(false);
   readonly budgetSending = signal(false);
@@ -433,20 +420,12 @@ export class AiConsumptionUsersPageComponent {
   }
 
   /**
-   * Keeps the typed course; only a complete and valid UUID actually filters the rows.
+   * Filters the rows by the course the admin picked, and goes back to the first page.
    *
-   * @param value course the admin typed.
+   * @param value id of the course picked; empty for every course.
    */
   onCourseChange(value: string): void {
-    this.courseId.set(value);
-    const trimmed = value.trim();
-    this.courseCohortId.set(isUuid(trimmed) ? trimmed : null);
-    this.page.set(0);
-  }
-
-  clearCourse(): void {
-    this.courseId.set('');
-    this.courseCohortId.set(null);
+    this.courseCohortId.set(value === '' ? null : value);
     this.page.set(0);
   }
 
@@ -459,14 +438,4 @@ export class AiConsumptionUsersPageComponent {
     this.usersResource.reload();
     this.reloadTick.update(tick => tick + 1);
   }
-}
-
-/**
- * Whether a value is a valid UUID (any version); the course filter only sends complete ids.
- *
- * @param value text to check.
- * @returns true for a canonical UUID.
- */
-export function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
 }

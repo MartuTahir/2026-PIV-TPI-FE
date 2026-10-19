@@ -6,13 +6,71 @@
       <table class="participants-table">
         <thead>
           <tr>
-            <th scope="col" class="name-col">{{ 'courses.participantsTable.name' | t }}</th>
-            <th scope="col" class="email-col">{{ 'courses.participantsTable.email' | t }}</th>
-            <th scope="col" class="role-col">{{ 'courses.participantsTable.role' | t }}</th>
-            <th scope="col" class="group-col">{{ 'courses.participantsTable.group' | t }}</th>
-            <th scope="col" class="status-col">{{ 'courses.participantsTable.status' | t }}</th>
-            <th scope="col" class="connection-col">
-              {{ 'courses.participantsTable.lastConnection' | t }}
+            <th scope="col" class="name-col tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('name')">
+                {{ 'courses.participantsTable.name' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th scope="col" class="email-col tpi-sortable-th" [attr.aria-sort]="ariaSort('email')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('email')">
+                {{ 'courses.participantsTable.email' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th scope="col" class="role-col tpi-sortable-th" [attr.aria-sort]="ariaSort('role')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('role')">
+                {{ 'courses.participantsTable.role' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th scope="col" class="group-col tpi-sortable-th" [attr.aria-sort]="ariaSort('group')">
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('group')">
+                {{ 'courses.participantsTable.group' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th
+              scope="col"
+              class="status-col tpi-sortable-th"
+              [attr.aria-sort]="ariaSort('status')"
+            >
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button type="button" class="tpi-th-content sort" (click)="toggleSort('status')">
+                {{ 'courses.participantsTable.status' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+            </th>
+            <th
+              scope="col"
+              class="connection-col tpi-sortable-th"
+              [attr.aria-sort]="ariaSort('lastConnection')"
+            >
+              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
+              <button
+                type="button"
+                class="tpi-th-content sort"
+                (click)="toggleSort('lastConnection')"
+              >
+                {{ 'courses.participantsTable.lastConnection' | t }}
+                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
             </th>
             @if (canEdit()) {
               <th scope="col" class="actions-col">{{ 'courses.participantsTable.actions' | t }}</th>
@@ -27,7 +85,16 @@
               [class.inactive-row]="isInactive(participant)"
             >
               <td class="name-cell">
-                <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                @if (participant.userId) {
+                  <app-user-mini-profile
+                    [userId]="participant.userId"
+                    [name]="getDisplayName(participant)"
+                  >
+                    <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                  </app-user-mini-profile>
+                } @else {
+                  <span class="user-fullname">{{ getDisplayName(participant) }}</span>
+                }
               </td>
               <td class="email-cell">
                 <span class="email-text">{{ participant.email }}</span>
