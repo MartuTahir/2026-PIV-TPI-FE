@@ -15,7 +15,6 @@
         [navLabel]="'challengeLibrary.navigation' | t"
         (itemClick)="$event.id === 'catalog' && requestCancel()"
       />
-      <app-help-hint [topic]="help.challengeForm" />
     </div>
   </ng-template>
   @if (isEditing() && !isFormInitialized()) {

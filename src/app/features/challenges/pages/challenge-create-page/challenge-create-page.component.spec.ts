@@ -331,12 +331,10 @@ describe('ChallengeCreatePageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     const triggers = [
-      ...root.querySelectorAll<HTMLButtonElement>(
-        '.crumb-row app-help-hint button, .title-row app-help-hint button',
-      ),
+      ...root.querySelectorAll<HTMLButtonElement>('.title-row app-help-hint button'),
     ];
+    expect(root.querySelector('.crumb-row app-help-hint')).toBeNull();
     expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toEqual([
-      'Ayuda: Formulario de creación del desafío',
       'Ayuda: Información básica',
     ]);
     for (const trigger of triggers) {
