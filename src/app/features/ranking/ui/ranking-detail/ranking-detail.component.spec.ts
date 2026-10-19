@@ -163,6 +163,39 @@ describe('RankingDetailComponent', () => {
     expect(roadmapDataMock.getProgress).not.toHaveBeenCalled();
   });
 
+  it('renders the streak HUD with the real current and best streak of the logged-in student', () => {
+    const streak = (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak');
+
+    expect(streak).toBeTruthy();
+    expect(streak?.getAttribute('aria-label')).toBe('4 días de racha. Racha máxima: 9 días');
+  });
+
+  it('leaves the streak at zero for a row that is not the logged-in student, so no streak leaks', () => {
+    const otherFixture = TestBed.createComponent(RankingDetailComponent);
+    otherFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-99' });
+    otherFixture.componentRef.setInput('total', 30);
+    otherFixture.detectChanges();
+
+    const streak = (otherFixture.nativeElement as HTMLElement).querySelector('app-streak .streak');
+    expect(streak?.getAttribute('aria-label')).toBe('0 días de racha. Racha máxima: 0 días');
+  });
+
+  it('falls back to a zero streak when the progress request fails instead of breaking the HUD', () => {
+    roadmapDataMock.getProgress.mockReturnValue(
+      throwError(() => new Error('progress unavailable')),
+    );
+
+    const failingFixture = TestBed.createComponent(RankingDetailComponent);
+    failingFixture.componentRef.setInput('row', MOCK_ROW);
+    failingFixture.componentRef.setInput('total', 30);
+    failingFixture.detectChanges();
+
+    const streak = (failingFixture.nativeElement as HTMLElement).querySelector(
+      'app-streak .streak',
+    );
+    expect(streak?.getAttribute('aria-label')).toBe('0 días de racha. Racha máxima: 0 días');
+  });
+
   it('identifies the logged-in student and fetches their badges, and not CURRENT_STUDENT_ID when they differ (T-14.3)', () => {
     currentUserSignal.set({ ...currentUserSignal()!, id: 'student-logged-in', role: 'student' });
     badgesDataMock.getStudentBadges.mockClear();
