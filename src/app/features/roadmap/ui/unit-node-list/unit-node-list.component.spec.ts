@@ -250,4 +250,17 @@ describe('UnitNodeListComponent', () => {
     const current = el.querySelector('a[aria-current="location"]');
     expect(current?.textContent).toContain('Condicionales');
   });
+
+  it('displays the unlock date when locked due to date_restricted (T-49.12)', () => {
+    const dateLocked: UnitNodeEntry = {
+      id: 'n-exam',
+      type: 'boss',
+      status: 'locked',
+      isMandatory: true,
+      blockReason: 'date_restricted',
+      availableAt: '24/10/2026',
+    };
+    const el = render([dateLocked]);
+    expect(el.textContent).toContain('Se habilita el 24/10/2026');
+  });
 });
