@@ -42,6 +42,8 @@ import {
   GenericEmptyState,
   GenericSegmented,
   type GenericSegmentedOption,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -72,6 +74,7 @@ function supportsWebgl(): boolean {
     GenericButton,
     GenericEmptyState,
     GenericSegmented,
+    GenericSelect,
     GenericSpinner,
     TPipe,
   ],
@@ -90,6 +93,17 @@ function supportsWebgl(): boolean {
               </h1>
             </div>
           </div>
+          @if (groupOptions().length > 1) {
+            <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
+            <div class="worlds-group">
+              <generic-select
+                [label]="'worldsPage.groupLabel' | t"
+                [options]="groupOptions()"
+                [value]="store.selectedGroupId() ?? ''"
+                (valueChange)="store.selectGroup($event)"
+              />
+            </div>
+          }
         </header>
 
         <!-- Main Navigation Area -->
@@ -160,6 +174,20 @@ function supportsWebgl(): boolean {
           </div>
         }
       </div>
+    } @else if (store.roadmapStatus() === 'group-required') {
+      <div class="worlds-group-pick">
+        <generic-empty-state
+          [title]="'worldsPage.groupPickTitle' | t"
+          [description]="'worldsPage.groupPickBody' | t"
+        />
+        <generic-select
+          [label]="'worldsPage.groupLabel' | t"
+          [placeholder]="'worldsPage.groupPlaceholder' | t"
+          [options]="groupOptions()"
+          value=""
+          (valueChange)="store.selectGroup($event)"
+        />
+      </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
         <generic-button action variant="primary" size="sm" routerLink="/courses">
@@ -212,6 +240,18 @@ function supportsWebgl(): boolean {
       background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
+    }
+
+    .worlds-group {
+      min-width: 12rem;
+    }
+
+    .worlds-group-pick {
+      display: grid;
+      gap: 1rem;
+      max-width: 28rem;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
     }
 
     .worlds-heading {
@@ -361,6 +401,10 @@ function supportsWebgl(): boolean {
 export class WorldsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+  /** Groups of the student, as options of the selector (HU-44, T-33.1). */
+  protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
+    this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
+  );
   /**
    * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
    * towers and chests by `worldSectionOf`, so the islands, the boat and the 3D keep working as is.
@@ -460,6 +504,9 @@ export class WorldsPageComponent implements OnDestroy {
     effect(() => {
       this.store.completedNodeIds();
       this.i18n.lang();
+      // Switching groups brings another roadmap: when it lands after the progress, the islands of
+      // the previous group must not stay on screen (T-33.1).
+      this.course();
       if (!this.engineStarted) return;
       untracked(() => {
         const sections = this.sections3d();
