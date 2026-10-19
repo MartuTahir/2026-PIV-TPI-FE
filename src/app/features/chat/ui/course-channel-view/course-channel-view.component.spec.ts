@@ -88,6 +88,16 @@ describe('CourseChannelViewComponent', () => {
     expect(writes).toContain(480);
   });
 
+  it('forwards report output when a message is reported', () => {
+    fixture.detectChanges();
+    const reported = vi.fn();
+    fixture.componentInstance.report.subscribe(reported);
+
+    fixture.componentInstance.report.emit(message);
+
+    expect(reported).toHaveBeenCalledWith(message);
+  });
+
   it('exposes the feed as a polite live log region', () => {
     fixture.detectChanges();
     const feed = (fixture.nativeElement as HTMLElement).querySelector('[role="log"]');

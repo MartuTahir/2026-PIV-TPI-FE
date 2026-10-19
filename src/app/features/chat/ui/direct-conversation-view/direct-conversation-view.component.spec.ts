@@ -87,6 +87,16 @@ describe('DirectConversationViewComponent', () => {
     expect(writes).toContain(480);
   });
 
+  it('forwards report output when a message is reported', () => {
+    fixture.detectChanges();
+    const reported = vi.fn();
+    fixture.componentInstance.report.subscribe(reported);
+
+    fixture.componentInstance.report.emit(teacherMessage);
+
+    expect(reported).toHaveBeenCalledWith(teacherMessage);
+  });
+
   it('shows the peer name and the institutional badge on each teacher message', () => {
     fixture.componentRef.setInput('title', 'Ana Paz');
     fixture.componentRef.setInput('institutional', true);
