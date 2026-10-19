@@ -197,6 +197,25 @@ describe('ChatService', () => {
     expect(result).toEqual(httpStub.getResult);
   });
 
+  it('reads a group channel when the id arrives as channelId or nested', () => {
+    let result: CourseChannel | undefined;
+    httpStub.getResult = {
+      channel: { channelId: 'g-2', courseId: 'course-1', status: 'ACTIVE', memberIds: ['user-1'] },
+    };
+
+    service.fetchCourseChannel('course-1').subscribe(channel => {
+      result = channel;
+    });
+
+    expect(result).toEqual({
+      id: 'g-2',
+      courseId: 'course-1',
+      type: 'COURSE_GROUP',
+      status: 'ACTIVE',
+      members: [{ userId: 'user-1', role: 'STUDENT' }],
+    });
+  });
+
   it('posts the directory and opens one offered conversation in camelCase', () => {
     const directoryRequest: DirectoryRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },

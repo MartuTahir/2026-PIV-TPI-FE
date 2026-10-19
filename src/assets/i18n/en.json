@@ -3909,6 +3909,7 @@
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
       "actionAppeal": "Request an appeal",
+      "actionReport": "Report",
       "statusPendingReview": "Under moderation review"
     },
     "appeal": {
@@ -4023,6 +4024,17 @@
       "unreadAria": "{{ count }} unread",
       "role": {
         "professor": "Teacher"
+      },
+      "filters": {
+        "label": "Filter by role",
+        "ALL": "All",
+        "STUDENT": "Students",
+        "PROFESSOR": "Teachers",
+        "ADMIN": "Admins",
+        "GESTOR": "Managers"
+      },
+      "appeals": {
+        "open": "Appeals"
       },
       "unknownPerson": "Person",
       "loading": "Loading conversations…",

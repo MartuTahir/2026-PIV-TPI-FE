@@ -57,7 +57,10 @@ class MockChatService {
   readonly reload = vi.fn();
 
   readonly conversationRows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.conversationRows.asReadonly() };
+  readonly conversations = {
+    value: this.conversationRows.asReadonly(),
+    error: (): undefined => undefined,
+  };
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
   muteHandler: (channelId: string, muted: boolean) => Observable<ChannelMuteState> = (
     channelId,
@@ -69,11 +72,13 @@ class MockChatService {
     return this.muteHandler(channelId, muted);
   }
 
+  readonly channelError = signal<unknown>(null);
+
   courseChannel(): HttpResourceRef<CourseChannel | undefined> {
     return {
       value: this.channelValue,
       isLoading: signal(false),
-      error: signal(null),
+      error: this.channelError,
       reload: this.reload,
     } as unknown as HttpResourceRef<CourseChannel | undefined>;
   }
@@ -198,6 +203,29 @@ describe('CourseChannelPageComponent', () => {
 
   it('initializes the shared channel state with the resolved channel id', () => {
     expect(channelState.initializeChannel).toHaveBeenCalledWith('channel-1');
+  });
+
+  it('opens the sala grupal from the GROUP conversation when the channel request fails', () => {
+    chatService.channelError.set(new Error('missing'));
+    chatService.conversationRows.set([
+      {
+        id: 'group-room',
+        kind: 'GROUP',
+        courseId: 'course-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['student-1', 'teacher-1'],
+        muted: false,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(channelState.initializeChannel).toHaveBeenCalledWith('group-room');
   });
 
   it('seeds the shared state with the REST history', () => {

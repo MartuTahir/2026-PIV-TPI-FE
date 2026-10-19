@@ -3910,11 +3910,12 @@
       "statusDelivered": "Entregado",
       "statusFailed": "Error de envío",
       "actionAppeal": "Solicitar apelación",
+      "actionReport": "Reportar",
       "statusPendingReview": "En revisión de moderación"
     },
     "appeal": {
       "title": "Pedir revisión",
-      "subtitle": "Un docente revisará el bloqueo del mensaje.",
+      "subtitle": "Un docente va a revisar este mensaje.",
       "reviewNoticeTitle": "Antes de enviar",
       "reviewNotice": "Explicá brevemente por qué creés que el mensaje debería revisarse. No incluyas datos sensibles.",
       "reasonLabel": "Motivo de la revisión",
@@ -4024,6 +4025,17 @@
       "unreadAria": "{{ count }} sin leer",
       "role": {
         "professor": "Docente"
+      },
+      "filters": {
+        "label": "Filtrar por rol",
+        "ALL": "Todos",
+        "STUDENT": "Alumnos",
+        "PROFESSOR": "Profesores",
+        "ADMIN": "Admins",
+        "GESTOR": "Gestores"
+      },
+      "appeals": {
+        "open": "Apelaciones"
       },
       "unknownPerson": "Persona",
       "loading": "Cargando conversaciones…",

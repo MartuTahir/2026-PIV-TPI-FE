@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import {
   GenericAvatar,
-  GenericBadge,
   GenericButtonStyle,
   GenericEmptyState,
   GenericSkeleton,
@@ -21,14 +20,7 @@ import type { PanelSearchResult } from '../../data-access/chat-panel.models';
 @Component({
   selector: 'app-chat-panel-search-results',
   standalone: true,
-  imports: [
-    GenericAvatar,
-    GenericBadge,
-    GenericButtonStyle,
-    GenericEmptyState,
-    GenericSkeleton,
-    TPipe,
-  ],
+  imports: [GenericAvatar, GenericButtonStyle, GenericEmptyState, GenericSkeleton, TPipe],
   templateUrl: './chat-panel-search-results.component.html',
   styleUrl: './chat-panel-search-results.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

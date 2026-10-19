@@ -143,9 +143,10 @@ describe('ChatPanelListComponent', () => {
     expect(items()[1].querySelector('.conv-muted')).toBeNull();
   });
 
-  it('shows the professor badge only for a professor row', () => {
-    expect(items()[1].textContent).toContain('Docente');
-    expect(items()[0].textContent).not.toContain('Docente');
+  it('marks a professor row without printing the role name', () => {
+    expect(items()[1].classList.contains('conv-item-professor')).toBe(true);
+    expect(items()[0].classList.contains('conv-item-professor')).toBe(false);
+    expect(items()[1].textContent).not.toContain('Docente');
   });
 
   it('shows the member count on a group row', () => {

@@ -72,11 +72,11 @@ describe('ChatPanelSearchResultsComponent', () => {
     expect(element.textContent).not.toContain('Alumno');
   });
 
-  it('marks only a professor, with the same "Docente" badge the conversation list uses', () => {
-    const badges = element.querySelectorAll('generic-badge');
+  it('marks a professor with a role cue and does not print the role name', () => {
+    const professor = element.querySelector('.search-name-professor');
 
-    expect(badges).toHaveLength(1);
-    expect(badges[0].textContent).toContain('Docente');
+    expect(professor?.textContent).toContain('Luis Paz');
+    expect(element.textContent).not.toContain('Docente');
     expect(element.textContent).not.toContain('Profesor');
   });
 

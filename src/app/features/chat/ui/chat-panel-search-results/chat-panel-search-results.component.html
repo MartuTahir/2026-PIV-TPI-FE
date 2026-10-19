@@ -36,12 +36,14 @@
               <generic-avatar size="md" [name]="result.name" aria-hidden="true" />
               <span class="search-body">
                 <span class="search-top">
-                  <span class="search-name">{{ result.name }}</span>
-                  @if (result.role === 'PROFESSOR') {
-                    <generic-badge tone="gold" size="sm">
-                      {{ 'chat.panel.role.professor' | t }}
-                    </generic-badge>
-                  }
+                  <span
+                    class="search-name"
+                    [class.search-name-professor]="result.role === 'PROFESSOR'"
+                    [class.search-name-admin]="result.role === 'ADMIN'"
+                    [class.search-name-student]="result.role === 'STUDENT'"
+                  >
+                    {{ result.name }}
+                  </span>
                 </span>
                 <span class="search-hint">{{ hintKey(result) | t }}</span>
               </span>

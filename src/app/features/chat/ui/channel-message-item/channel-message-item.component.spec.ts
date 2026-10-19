@@ -81,7 +81,8 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Docente');
+    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message--professor')).not.toBeNull();
   });
 
   it('labels a student message', () => {
@@ -94,7 +95,8 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Alumno');
+    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message--role-student')).not.toBeNull();
   });
 
   it('omits the role chip when the role cannot be resolved', () => {

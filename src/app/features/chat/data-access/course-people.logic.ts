@@ -92,17 +92,26 @@ export function directoryRequest(
   };
 }
 
+/** Peers a student may see only because that person already opened the room. */
+export interface CourseChatPeopleOptions {
+  readonly existingPeerIds?: ReadonlySet<string>;
+}
+
 /**
- * Classmates and the professor of this course.
- * A directory offer can hide someone or mark the room read-only. People the directory
- * omits stay visible: two students of the course, and that course's professor, can open a chat.
+ * People the actor may start a direct chat with.
+ * A gestor talks to nobody. An admin talks to admins and professors. A professor
+ * talks to the course students, the other professors of that course and admins.
+ * A student talks to classmates; a professor shows up only after that professor
+ * already opened the conversation.
  */
 export function courseChatPeople(
   actor: DirectoryPerson,
   roster: readonly RosterPerson[],
   offers: readonly ConversationOffer[],
   query: string,
+  options?: CourseChatPeopleOptions,
 ): CourseChatPerson[] {
+  if (actor.role === 'GESTOR') return [];
   const needle = query.trim().toLowerCase();
   const offerByPeer = new Map<string, ConversationOffer>();
   for (const offer of offers) {
@@ -112,7 +121,11 @@ export function courseChatPeople(
 
   for (const person of roster) {
     if (person.userId === actor.id) continue;
-    const kind = coursePairKind(actor.role, person.role);
+    const professorStarted =
+      actor.role === 'STUDENT' &&
+      person.role === 'PROFESSOR' &&
+      options?.existingPeerIds?.has(person.userId) === true;
+    const kind = professorStarted ? 'STUDENT_TEACHER' : coursePairKind(actor.role, person.role);
     if (!kind) continue;
     const offer = offerByPeer.get(person.userId);
     if (offer?.access === 'HIDDEN') continue;
@@ -131,14 +144,15 @@ export function courseChatPeople(
 }
 
 function coursePairKind(actor: ParticipantRole, peer: ParticipantRole): ConversationKind | null {
+  if (actor === 'GESTOR' || peer === 'GESTOR') return null;
   if (actor === 'STUDENT' && peer === 'STUDENT') return 'STUDENT_PAIR';
-  if (
-    (actor === 'STUDENT' && peer === 'PROFESSOR') ||
-    (actor === 'PROFESSOR' && peer === 'STUDENT')
-  ) {
-    return 'STUDENT_TEACHER';
+  if (actor === 'PROFESSOR' && peer === 'STUDENT') return 'STUDENT_TEACHER';
+  if (actor === 'PROFESSOR' && (peer === 'PROFESSOR' || peer === 'ADMIN')) {
+    return peer === 'ADMIN' ? 'ADMIN_DIRECT' : 'STAFF';
   }
-  if (actor === 'PROFESSOR' && peer === 'PROFESSOR') return 'STAFF';
+  if (actor === 'ADMIN' && (peer === 'ADMIN' || peer === 'PROFESSOR')) {
+    return peer === 'ADMIN' ? 'STAFF' : 'ADMIN_DIRECT';
+  }
   return null;
 }
 

@@ -452,7 +452,7 @@ describe('chat panel people search', () => {
   it('excludes the people the directory hides', () => {
     const roster = [
       rosterPerson('ana', 'Ana Uno', 'STUDENT'),
-      rosterPerson('luis', 'Ana Luis', 'PROFESSOR'),
+      rosterPerson('luis', 'Ana Luis', 'STUDENT'),
     ];
     const offers = [offer('ana', 'HIDDEN')];
 

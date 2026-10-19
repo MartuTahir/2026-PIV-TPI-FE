@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, of, tap, throwError } from 'rxjs';
 
@@ -18,6 +18,7 @@ import {
   courseUnread,
   groupRows,
   individualRows,
+  listPanelPeople,
   searchPeople as matchPanelPeople,
   unreadByChannel,
 } from './chat-panel.logic';
@@ -25,6 +26,7 @@ import type {
   ChatPanelTab,
   ChatPanelTarget,
   PanelDirectoryPerson,
+  PanelPersonRow,
   PanelSearchResult,
 } from './chat-panel.models';
 import type {
@@ -37,7 +39,9 @@ import type {
   OpenConversationRequest,
   ParticipantRole,
 } from './chat.models';
+import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
+import type { DirectoryUser } from './admin-support.models';
 import type { RosterPerson } from './course-people.logic';
 import {
   chatPhase,
@@ -90,6 +94,34 @@ export class ChatPanelDataService {
     new Map(),
   );
   private readonly offersPendingState = signal<ReadonlySet<string>>(new Set());
+  private readonly staffState = signal<readonly RosterPerson[]>([]);
+
+  constructor() {
+    // A group room often arrives as a GROUP conversation before, or instead of,
+    // GET /courses/{id}/channel. Keep that id so the sala grupal can open.
+    effect(() => {
+      const conversations = this.conversations();
+      this.groupChannelsState.update(current => {
+        let changed = false;
+        const next = new Map(current);
+        for (const conversation of conversations) {
+          if (conversation.kind !== 'GROUP' || !conversation.courseId) continue;
+          if (next.has(conversation.courseId)) continue;
+          next.set(
+            conversation.courseId,
+            normalizeCourseChannel({
+              id: conversation.id,
+              courseId: conversation.courseId,
+              status: conversation.canWrite ? 'ACTIVE' : 'READ_ONLY',
+              memberIds: conversation.memberIds,
+            }),
+          );
+          changed = true;
+        }
+        return changed ? next : current;
+      });
+    });
+  }
 
   /** Lifecycle of the last load. */
   readonly status = this.statusState.asReadonly();
@@ -137,7 +169,10 @@ export class ChatPanelDataService {
       .getMyCohorts('ACTIVE')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: cohorts => this.hydrate(cohorts),
+        next: cohorts => {
+          this.hydrate(cohorts);
+          this.loadStaff();
+        },
         error: () => {
           this.statusState.set('error');
         },
@@ -181,6 +216,7 @@ export class ChatPanelDataService {
     this.courseRostersState.set(new Map());
     this.offersState.set(new Map());
     this.offersPendingState.set(new Set());
+    this.staffState.set([]);
     this.load();
   }
 
@@ -260,11 +296,37 @@ export class ChatPanelDataService {
     return matchPanelPeople({
       courseId,
       actor,
-      roster: this.courseRostersState().get(courseId) ?? [],
+      roster: this.rosterFor(courseId, actor),
       offers: this.offersState().get(courseId) ?? [],
       conversations: this.conversations(),
       query,
     });
+  }
+
+  /**
+   * People the signed-in role may write to. Admins see admins and professors.
+   * Everyone else sees the selected course, plus admins when the role may contact them.
+   */
+  peopleFor(courseId: string | null): readonly PanelPersonRow[] {
+    const actor = this.actor();
+    if (!actor || actor.role === 'GESTOR') return [];
+    const scope = actor.role === 'ADMIN' ? 'staff' : courseId;
+    if (!scope) return [];
+    return listPanelPeople({
+      courseId: scope,
+      actor,
+      roster: this.rosterFor(scope, actor),
+      offers: actor.role === 'ADMIN' ? [] : (this.offersState().get(scope) ?? []),
+      conversations: this.conversations(),
+      query: '',
+      unread: this.unreadState(),
+      muted: this.mute.muted(),
+    });
+  }
+
+  /** Role of the signed-in person, as the chat directory understands it. */
+  actorRole(): ParticipantRole {
+    return chatRole(this.tokenStore.roles()[0] ?? null);
   }
 
   /**
@@ -280,8 +342,11 @@ export class ChatPanelDataService {
     const request: OpenConversationRequest = {
       actor,
       peer: { id: person.userId, role: person.role },
-      course: courseId === null ? null : this.courseFor(courseId, actor),
-      reason: null,
+      course:
+        actor.role === 'ADMIN' || person.role === 'ADMIN' || courseId === null
+          ? null
+          : this.courseFor(courseId, actor),
+      reason: person.role === 'ADMIN' || actor.role === 'ADMIN' ? 'Consulta de la cursada' : null,
     };
     return this.chat.openConversation(request);
   }
@@ -306,9 +371,51 @@ export class ChatPanelDataService {
     return id.trim() || null;
   }
 
-  /** Role the open call sends as the actor, taken from the session claims. */
-  private actorRole(): ParticipantRole {
-    return chatRole(this.tokenStore.roles()[0] ?? null);
+  /** Roster the directory may offer: course people, plus staff the role may contact. */
+  private rosterFor(courseId: string, actor: DirectoryPerson): readonly RosterPerson[] {
+    if (actor.role === 'ADMIN') {
+      return this.staffState().filter(
+        person => person.role === 'ADMIN' || person.role === 'PROFESSOR',
+      );
+    }
+    const course = this.courseRostersState().get(courseId) ?? [];
+    if (actor.role !== 'PROFESSOR') return course;
+    const known = new Set(course.map(person => person.userId));
+    const admins = this.staffState().filter(
+      person => person.role === 'ADMIN' && !known.has(person.userId),
+    );
+    return [...course, ...admins];
+  }
+
+  /** Admins and professors from the platform directory. A forbidden call stays empty. */
+  private loadStaff(): void {
+    const role = this.actorRole();
+    if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
+    this.http
+      .get<readonly DirectoryUser[]>('/users')
+      .pipe(
+        catchError(() => of<readonly DirectoryUser[]>([])),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(users => {
+        const rows = directoryRows(users);
+        const people = rows.flatMap(user => {
+          const staffRole = chatRole(user.role);
+          if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
+          const name = `${user.firstNames ?? ''} ${user.lastNames ?? ''}`.trim();
+          if (!user.id || !name) return [];
+          return [
+            {
+              userId: user.id,
+              name,
+              legajo: user.legajo ?? null,
+              role: staffRole,
+            },
+          ];
+        });
+        this.directory.remember(people);
+        this.staffState.set(people);
+      });
   }
 
   /** The course snapshot of `openWith`, built from the roster loaded during hydration. */
@@ -389,7 +496,7 @@ export class ChatPanelDataService {
     return this.chat.fetchCourseChannel(cohortId).pipe(
       catchError(() => of<CourseChannel | null>(null)),
       tap(channel => {
-        if (channel) {
+        if (channel?.id) {
           this.groupChannelsState.update(current => new Map(current).set(cohortId, channel));
         }
       }),
@@ -412,4 +519,15 @@ export class ChatPanelDataService {
   private loadUnread(): void {
     this.unread$().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
+}
+
+/** `GET /users` is a list, or a page under `content` / `items` / `data`. */
+function directoryRows(value: unknown): readonly DirectoryUser[] {
+  if (Array.isArray(value)) return value as DirectoryUser[];
+  if (!value || typeof value !== 'object') return [];
+  const raw = value as Record<string, unknown>;
+  for (const key of ['content', 'items', 'data']) {
+    if (Array.isArray(raw[key])) return raw[key] as DirectoryUser[];
+  }
+  return [];
 }
