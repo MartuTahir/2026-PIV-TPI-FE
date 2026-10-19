@@ -12153,6 +12153,13 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
+    "rubricLeave": {
+      "title": "Leave without saving the rubric?",
+      "description": "If you leave now, the rubric changes you have not saved will be lost.",
+      "warning": "Rubric changes are not saved automatically.",
+      "stay": "Keep editing",
+      "confirm": "Leave and discard"
+    },
     "discarded": "Changes discarded",
     "saved": "Changes saved",
     "saveError": "Could not save changes",

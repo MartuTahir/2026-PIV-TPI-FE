@@ -422,4 +422,77 @@ describe('RubricEditorComponent', () => {
       expect(editor().activeStyleChecks()).toEqual(['NAMING', 'LONG_METHOD']);
     });
   });
+
+  describe('unsaved changes', () => {
+    it('has none right after loading the stored rubric', () => {
+      render();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(0);
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+    });
+
+    it('counts a scheme change as one change', () => {
+      render();
+
+      fixture.componentInstance.chooseProfile('advanced@1');
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('counts the scheme, each moved slider and the style criteria in custom mode', () => {
+      render();
+
+      fixture.componentInstance.chooseProfile('custom');
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+
+      fixture.componentInstance.changeWeight('correctness', 30);
+      fixture.componentInstance.changeWeight('style', 50);
+      expect(fixture.componentInstance.pendingChanges()).toBe(3);
+
+      fixture.componentInstance.applyStyleChecks(['NAMING']);
+      expect(fixture.componentInstance.pendingChanges()).toBe(4);
+    });
+
+    it('goes back to zero when the stored rubric is restored by hand', () => {
+      render();
+
+      fixture.componentInstance.chooseProfile('advanced@1');
+      fixture.componentInstance.chooseProfile('introductory@1');
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(0);
+    });
+
+    it('reset drops every edit and goes back to the stored rubric', () => {
+      render();
+      fixture.componentInstance.chooseProfile('custom');
+      fixture.componentInstance.changeWeight('style', 50);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+
+      fixture.componentInstance.reset();
+
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.draft().mode).toBe('preset');
+      expect(fixture.componentInstance.draft().presetKey).toBe('introductory@1');
+    });
+
+    it('save() emits the same request as the form button', () => {
+      render();
+      fixture.componentInstance.chooseProfile('advanced@1');
+
+      fixture.componentInstance.save();
+
+      expect(emitted).toEqual([{ mode: 'preset', presetName: 'advanced', presetVersion: 1 }]);
+    });
+
+    it('save() does nothing while a save is in flight', () => {
+      render();
+      fixture.componentRef.setInput('saving', true);
+      fixture.detectChanges();
+
+      fixture.componentInstance.save();
+
+      expect(emitted).toEqual([]);
+    });
+  });
 });

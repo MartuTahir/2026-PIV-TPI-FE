@@ -12153,6 +12153,13 @@
     "privateTests": "Tests privados",
     "codeEditor": "Editor de código",
     "modified": "Modificado",
+    "rubricLeave": {
+      "title": "¿Salir sin guardar la rúbrica?",
+      "description": "Si salís ahora, se perderán los cambios de la rúbrica que todavía no guardaste.",
+      "warning": "Los cambios de la rúbrica no se guardan solos.",
+      "stay": "Seguir editando",
+      "confirm": "Salir y descartar"
+    },
     "discarded": "Cambios descartados",
     "saved": "Cambios guardados",
     "saveError": "No se pudieron guardar los cambios",
