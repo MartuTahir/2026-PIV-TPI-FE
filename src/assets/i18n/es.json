@@ -4483,6 +4483,17 @@
       },
       "mutedIndicator": "Silenciado"
     },
+    "reply": {
+      "inReplyTo": "En respuesta a",
+      "participant": "Participante",
+      "you": "Vos",
+      "unavailable": "Mensaje no disponible",
+      "replyingTo": "Respondiendo a {{ name }}",
+      "replyingToSomeone": "Respondiendo a un participante",
+      "barLabel": "Respuesta en curso",
+      "cancel": "Cancelar respuesta",
+      "parentGone": "El mensaje al que respondés ya no está disponible."
+    },
     "mute": {
       "actionMute": "Silenciar chat",
       "actionUnmute": "Activar el sonido del chat",

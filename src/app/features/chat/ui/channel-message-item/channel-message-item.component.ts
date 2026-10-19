@@ -26,6 +26,7 @@ import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
+import { ReplyQuote } from '../../data-access/chat-reply.logic';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
@@ -59,6 +60,8 @@ export interface CourseChannelMessage {
   readonly mentions?: readonly string[];
   /** The message a mention notification opened the room on. */
   readonly highlighted?: boolean;
+  /** The message this one answers, already with the author named (HU3/22). */
+  readonly replyTo?: ReplyQuote;
 }
 
 /**
@@ -129,6 +132,19 @@ export interface CourseChannelMessage {
           }
         }
       } @else {
+        @if (message().replyTo; as quote) {
+          <div class="message__quote" [class.message__quote--unavailable]="!quote.available">
+            <span class="message__sr-only">{{ 'chat.reply.inReplyTo' | t }}</span>
+            @if (quote.available) {
+              <span class="message__quote-name">
+                {{ quote.authorName ?? ('chat.reply.participant' | t) }}
+              </span>
+            }
+            <span class="message__quote-text">
+              {{ quote.available ? quote.text : ('chat.reply.unavailable' | t) }}
+            </span>
+          </div>
+        }
         <p class="message__text">
           @for (segment of segments(); track $index) {
             @if (segment.mention; as name) {
@@ -339,6 +355,34 @@ export interface CourseChannelMessage {
       box-shadow: inset 0 -2px 0 color-mix(in srgb, currentColor 35%, transparent);
     }
 
+    /* The answered message above the text, as in a messaging app: a bar, its author and two lines. */
+    .message__quote {
+      display: grid;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-2);
+      border-left: 3px solid color-mix(in srgb, currentColor 60%, transparent);
+      border-radius: var(--radius-control);
+      background: color-mix(in srgb, currentColor 12%, transparent);
+    }
+
+    .message__quote-name {
+      font-size: var(--fs-small);
+      font-weight: 700;
+    }
+
+    .message__quote-text {
+      display: -webkit-box;
+      overflow: hidden;
+      font-size: var(--fs-small);
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .message__quote--unavailable .message__quote-text {
+      font-style: italic;
+    }
+
     .message__text {
       margin: 0;
       overflow-wrap: anywhere;
@@ -464,6 +508,9 @@ export class ChannelMessageItemComponent {
     () => this.isBlocked() && SERVER_MESSAGE_ID.test(this.message().id),
   );
 
+  /** Only a message the server has stored can be answered: the backend refuses a parent it does not know. */
+  private readonly canReply = computed(() => SERVER_MESSAGE_ID.test(this.message().id));
+
   /** A message the dictionary let through can be reported with the same appeal. */
   readonly canReport = computed(
     () =>
@@ -486,9 +533,11 @@ export class ChannelMessageItemComponent {
   protected readonly menuItems = computed<MessageMenuItem[]>(() => {
     this.i18n.lang();
     const items: MessageMenuItem[] = [
-      { id: 'reply', label: this.i18n.t('chat.channel.actionReply') },
       { id: 'copy', label: this.i18n.t('chat.channel.actionCopy') },
     ];
+    if (this.canReply()) {
+      items.unshift({ id: 'reply', label: this.i18n.t('chat.channel.actionReply') });
+    }
     if (this.canReport()) {
       items.push({ id: 'report', label: this.i18n.t('chat.channel.actionReport'), danger: true });
     }

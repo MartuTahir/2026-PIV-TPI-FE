@@ -4482,6 +4482,17 @@
       },
       "mutedIndicator": "Muted"
     },
+    "reply": {
+      "inReplyTo": "In reply to",
+      "participant": "Participant",
+      "you": "You",
+      "unavailable": "Message not available",
+      "replyingTo": "Replying to {{ name }}",
+      "replyingToSomeone": "Replying to a participant",
+      "barLabel": "Reply in progress",
+      "cancel": "Cancel reply",
+      "parentGone": "The message you are replying to is no longer available."
+    },
     "mute": {
       "actionMute": "Mute chat",
       "actionUnmute": "Unmute chat",
