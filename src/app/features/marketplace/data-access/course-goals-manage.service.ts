@@ -6,7 +6,12 @@ import { Observable } from 'rxjs';
 import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
 import { snakeToCamel } from '../../../core/utils/case-converter.util';
-import { extractMarketSlug, marketErrorMessage, marketProblemOf } from './market-api-error';
+import {
+  MarketFieldError,
+  extractMarketSlug,
+  marketErrorMessage,
+  marketProblemOf,
+} from './market-api-error';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   GoalContributors,
@@ -148,18 +153,41 @@ export function normalizeGoalErrorField(rawField: string): string[] {
 }
 
 /**
+ * Texts for the closing time rejections whose backend message does not say what
+ * happened (`@Future` answers a raw "debe ser una fecha futura"), keyed by code.
+ */
+const CLOSES_AT_MESSAGES: Readonly<Record<string, string>> = {
+  VALIDATION_INVALID_VALUE: 'marketplace.goals.validation.closesAtMustBeFuture',
+  MARKET_GOAL_DURATION_EXCEEDED: 'marketplace.goals.validation.closesAtDurationExceeded',
+};
+
+/** The text shown for one field error: a translated one for known closing time codes. */
+function fieldErrorText(
+  fieldError: MarketFieldError,
+  aliases: readonly string[],
+  i18n: I18nPort | undefined,
+): string {
+  const key = fieldError.code ? CLOSES_AT_MESSAGES[fieldError.code] : undefined;
+  return i18n && key && aliases.includes('closes_at') ? i18n.t(key) : fieldError.message;
+}
+
+/**
  * Maps a tpi-market error with a problem+json body into a normalized error shape
  * keyed by both raw field paths and normalized form field IDs.
+ *
+ * @param i18n when given, the closing time rejections are explained in the active
+ *   language instead of with the backend's validation message
  */
-export function mapGoalApiError(error: unknown): GoalApiErrorDetails {
+export function mapGoalApiError(error: unknown, i18n?: I18nPort): GoalApiErrorDetails {
   const problem = marketProblemOf(error);
   const fieldErrors: GoalApiFieldErrors = {};
   for (const fieldError of problem?.errors ?? []) {
     const rawField = fieldError.field;
-    fieldErrors[rawField] = fieldError.message;
     const aliases = normalizeGoalErrorField(rawField);
+    const text = fieldErrorText(fieldError, aliases, i18n);
+    fieldErrors[rawField] = text;
     for (const key of aliases) {
-      fieldErrors[key] = fieldError.message;
+      fieldErrors[key] = text;
     }
   }
   return {
