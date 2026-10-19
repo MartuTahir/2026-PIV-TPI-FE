@@ -33,6 +33,7 @@ import {
   CourseCatalogManageOffer,
   ItemType,
 } from '../../data-access/catalog-manage.models';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalBenefitType,
   GoalContributionMode,
@@ -45,6 +46,8 @@ import {
 import {
   GoalFormErrors,
   isRewardItemAllowed,
+  MAX_GOAL_COIN_AMOUNT,
+  parseGoalAmountText,
   validateGoalCreate,
   validateGoalUpdate,
 } from '../../data-access/course-goals-manage-rules';
@@ -52,12 +55,10 @@ import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.servic
 
 let nextGoalFormId = 0;
 
-/** A typed amount, or undefined while the field is empty or not a number yet. */
+/** A typed amount to clamp, or undefined while empty or invalid: validation flags that text. */
 function parseAmount(raw: string): number | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  const value = Number(trimmed);
-  return Number.isNaN(value) ? undefined : value;
+  const value = parseGoalAmountText(raw);
+  return value === undefined || Number.isNaN(value) ? undefined : value;
 }
 
 /**
@@ -112,7 +113,9 @@ function parseAmount(raw: string): number | undefined {
           />
 
           <generic-input
-            type="number"
+            type="text"
+            inputmode="numeric"
+            class="tpi-num"
             [label]="'marketplace.goals.manage.form.targetAmount' | t"
             [placeholder]="'marketplace.goals.manage.form.targetAmountPlaceholder' | t"
             [error]="fieldError('targetAmount')"
@@ -120,11 +123,12 @@ function parseAmount(raw: string): number | undefined {
               hasContributions() ? ('marketplace.goals.manage.form.studentFavorHelp' | t) : ''
             "
             [disabled]="submitting()"
-            [min]="minTargetAmount()"
-            [max]="maxTargetAmount()"
             [value]="targetAmountStr()"
             (valueChange)="onTargetAmountChange($event)"
             (focusout)="clampTargetAmount()"
+            (keydown)="rejectNonDigits($event)"
+            (paste)="rejectNonDigits($event)"
+            (beforeinput)="rejectNonDigits($event)"
           />
         </fieldset>
       </generic-card>
@@ -358,7 +362,9 @@ function parseAmount(raw: string): number | undefined {
             <div class="fields-row">
               <div class="field-container">
                 <generic-input
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
                   [label]="'marketplace.goals.manage.form.minContribution' | t"
                   [placeholder]="'marketplace.goals.manage.form.minContributionPlaceholder' | t"
                   [error]="fieldError('minContribution')"
@@ -372,16 +378,20 @@ function parseAmount(raw: string): number | undefined {
                   [disabled]="
                     submitting() || (hasContributions() && initialMinContribution() === undefined)
                   "
-                  [max]="maxMinContribution()"
                   [value]="minContributionStr()"
                   (valueChange)="onMinContributionChange($event)"
                   (focusout)="clampMinContribution()"
+                  (keydown)="rejectNonDigits($event)"
+                  (paste)="rejectNonDigits($event)"
+                  (beforeinput)="rejectNonDigits($event)"
                 />
               </div>
 
               <div class="field-container">
                 <generic-input
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
                   [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
                   [placeholder]="'marketplace.goals.manage.form.maxPerStudentPlaceholder' | t"
                   [error]="fieldError('maxPerStudent')"
@@ -395,17 +405,21 @@ function parseAmount(raw: string): number | undefined {
                   [disabled]="
                     submitting() || (hasContributions() && initialMaxPerStudent() === undefined)
                   "
-                  [min]="minMaxPerStudent()"
                   [value]="maxPerStudentStr()"
                   (valueChange)="onMaxPerStudentChange($event)"
                   (focusout)="clampMaxPerStudent()"
+                  (keydown)="rejectNonDigits($event)"
+                  (paste)="rejectNonDigits($event)"
+                  (beforeinput)="rejectNonDigits($event)"
                 />
               </div>
             </div>
           } @else {
             <p class="help-text">{{ 'marketplace.goals.manage.form.modeFixedDesc' | t }}</p>
             <generic-input
-              type="number"
+              type="text"
+              inputmode="numeric"
+              class="tpi-num"
               [label]="'marketplace.goals.manage.form.fixedAmount' | t"
               [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
               [error]="fieldError('fixedAmount')"
@@ -414,6 +428,9 @@ function parseAmount(raw: string): number | undefined {
               "
               [disabled]="submitting() || hasContributions()"
               [(value)]="fixedAmountStr"
+              (keydown)="rejectNonDigits($event)"
+              (paste)="rejectNonDigits($event)"
+              (beforeinput)="rejectNonDigits($event)"
             />
           }
 
@@ -572,23 +589,28 @@ export class GoalFormComponent {
   readonly initialTargetAmount = computed(() => this.initialGoal()?.targetAmount ?? undefined);
   readonly committedAmount = computed(() => this.initialGoal()?.committedAmount ?? 0);
 
-  readonly minTargetAmount = computed(() =>
-    this.hasContributions() ? (this.committedAmount() > 0 ? this.committedAmount() : 1) : 1,
-  );
-  readonly maxTargetAmount = computed(() =>
-    this.hasContributions() ? this.initialTargetAmount() : undefined,
-  );
-  readonly maxMinContribution = computed(() =>
-    this.hasContributions() ? this.initialMinContribution() : undefined,
-  );
-  readonly minMaxPerStudent = computed(() =>
-    this.hasContributions() ? this.initialMaxPerStudent() : undefined,
-  );
-
   // Restricted edit clamps (D12) run when the field loses focus, once the number is
   // complete: clamping per keystroke would rewrite the first digit of "400" into the
   // committed amount, and a value clamped back to the last rendered one would never
   // reach the kit control. While typing, the validation error explains the bound.
+
+  /**
+   * Refuses a typed character, an inserted text (IME, drop, browsers that skip keydown) or
+   * a paste that is not digits, so "e", signs and decimal separators never reach an amount.
+   * Editing keys and shortcuts pass; whatever still gets in is flagged by validation, not coerced.
+   */
+  rejectNonDigits(event: KeyboardEvent | ClipboardEvent | InputEvent): void {
+    let inserted = '';
+    if (event instanceof InputEvent) {
+      inserted = event.data ?? '';
+    } else if (event instanceof KeyboardEvent) {
+      const plainKey = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+      inserted = plainKey ? event.key : '';
+    } else {
+      inserted = event.clipboardData?.getData('text').trim() ?? '';
+    }
+    if (/[^0-9]/.test(inserted)) event.preventDefault();
+  }
 
   onTargetAmountChange(val: string): void {
     this.targetAmountStr.set(val);
@@ -789,7 +811,7 @@ export class GoalFormComponent {
     this.i18n.lang();
     return this.eligibleOffers().map(offer => ({
       value: String(offer.id),
-      label: `${offer.customName} (${offer.coinPrice} ${this.i18n.t('marketplace.goals.manage.units.coins')})`,
+      label: `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${this.i18n.t('marketplace.goals.manage.units.coins')})`,
     }));
   });
 
@@ -927,14 +949,11 @@ export class GoalFormComponent {
   }
 
   readonly currentCreatePayload = computed((): Partial<GoalCreateRequest> => {
-    const rawTarget = this.targetAmountStr().trim();
-    const target = rawTarget ? Number(rawTarget) : undefined;
-    const rawMin = this.minContributionStr().trim();
-    const minC = rawMin ? Number(rawMin) : undefined;
-    const rawMax = this.maxPerStudentStr().trim();
-    const maxP = rawMax ? Number(rawMax) : undefined;
-    const rawFixed = this.fixedAmountStr().trim();
-    const fixed = rawFixed ? Number(rawFixed) : undefined;
+    // The raw text is validated, never coerced: Number() would read "1e3" as 1000.
+    const target = parseGoalAmountText(this.targetAmountStr());
+    const minC = parseGoalAmountText(this.minContributionStr());
+    const maxP = parseGoalAmountText(this.maxPerStudentStr());
+    const fixed = parseGoalAmountText(this.fixedAmountStr());
     const mode = this.contributionMode() as GoalContributionMode;
 
     return {
@@ -1082,7 +1101,9 @@ export class GoalFormComponent {
 
     const validation = this.validationErrors();
     const clientKey = validation[field];
-    if (clientKey) return this.i18n.t(clientKey);
+    if (clientKey) {
+      return this.i18n.t(clientKey, { max: formatCoinAmount(this.i18n, MAX_GOAL_COIN_AMOUNT) });
+    }
     return '';
   }
 

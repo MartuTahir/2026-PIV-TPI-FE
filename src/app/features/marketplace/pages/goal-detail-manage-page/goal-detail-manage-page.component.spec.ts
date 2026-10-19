@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
@@ -127,6 +127,26 @@ describe('GoalDetailManagePageComponent', () => {
     expect(textOf(fixture)).toContain('250');
     expect(textOf(fixture)).toContain('500');
     expect(textOf(fixture)).toContain('Alice');
+  });
+
+  it.each([
+    [{ minContribution: 1000, maxPerStudent: 2000000 }, ['Mín: 1.000', 'Máx: 2.000.000']],
+    [{ contributionMode: 'FIXED', fixedAmount: 5000 } as const, ['Cuota: 5.000']],
+  ])('groups the thousands of every amount (G11)', async (amounts, lines) => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush({
+      ...sampleGoal,
+      confirmedAmount: 123456789,
+      targetAmount: 987654321,
+      committedAmount: 1234567,
+      ...amounts,
+    });
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    for (const text of ['123.456.789', '/ 987.654.321', '(1.234.567', ...lines]) {
+      expect(textOf(fixture)).toContain(text);
+    }
   });
 
   it('opens cancel modal and sends cancel request for an OPEN goal', async () => {
