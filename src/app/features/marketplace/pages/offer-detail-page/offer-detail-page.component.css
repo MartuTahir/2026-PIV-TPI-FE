@@ -1,5 +1,5 @@
 :host {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--page-gap);
   min-width: 0;
 }

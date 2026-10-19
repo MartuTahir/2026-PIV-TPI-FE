@@ -5,7 +5,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -34,7 +34,7 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
     RouterLink,
     TPipe,

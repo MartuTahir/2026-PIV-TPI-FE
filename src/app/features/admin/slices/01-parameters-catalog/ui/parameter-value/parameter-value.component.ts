@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { GenericDisclosure } from '@2026-p4-fe/ui';
+
 import { buildParameterValueView } from '../../data-access/parameter-value-view';
 
 /**
@@ -10,6 +12,7 @@ import { buildParameterValueView } from '../../data-access/parameter-value-view'
  */
 @Component({
   selector: 'app-parameter-value',
+  imports: [GenericDisclosure],
   templateUrl: './parameter-value.component.html',
   styleUrl: './parameter-value.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

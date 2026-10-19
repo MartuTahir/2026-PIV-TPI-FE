@@ -15,16 +15,13 @@ import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
 import {
   GenericButton,
-  GenericCallout,
-  GenericDrawer,
+  GenericConfirmModal,
   GenericEmptyState,
-  GenericModal,
   GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   SystemSettings,
@@ -52,7 +49,7 @@ import {
   formatNumberPreview,
   rebaseDraft,
   toDraft,
-  validateInstitutionalDomain,
+  validateInstitutionalDomains,
   validateReportLimits,
   withCurrent,
   zoneOffset,
@@ -93,6 +90,7 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   dateTimeFormat: 'admin.settings.fields.dateTimeFormat.label',
   numberLocale: 'admin.settings.fields.numberLocale.label',
   reportLimits: 'admin.settings.groups.reports',
+  institutionalDomains: 'admin.settings.fields.institutionalDomain.label',
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
 };
 
@@ -127,14 +125,11 @@ function gitLinkErrorKey(error: unknown): string {
   standalone: true,
   imports: [
     GenericButton,
-    GenericCallout,
-    GenericDrawer,
+    GenericConfirmModal,
     GenericEmptyState,
-    GenericModal,
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
-    OverlayFocusDirective,
     SystemSettingsFormComponent,
     TPipe,
   ],
@@ -226,14 +221,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly saving = signal(false);
 
   /**
-   * Asks, in a drawer, before a change that reaches every user (language, time zone). A drawer
-   * and not a modal: the decision can be undone, so it must not block like one.
+   * Asks, in the kit's confirmation dialog, before a change that reaches every user (language,
+   * time zone). The dialog starts on its cancel button, since the change is global.
    */
   private readonly confirmingSave = signal(false);
 
-  /** The confirmation shows while there is still a language or time zone change to confirm. */
+  /**
+   * The confirmation shows while there is still a language or time zone change to confirm, and
+   * never while a save runs: the kit dialog has no disabled state for its confirm button.
+   */
   protected readonly showConfirmation = computed(
-    () => this.confirmingSave() && this.sensitiveChanges().length > 0,
+    () => this.confirmingSave() && !this.saving() && this.sensitiveChanges().length > 0,
   );
 
   /** A navigation held back by unsaved changes, waiting for the admin's answer. */
@@ -248,7 +246,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly limitErrors = computed(() => validateReportLimits(this.draft().reportLimits));
   private readonly domainError = computed(() =>
-    validateInstitutionalDomain(this.draft().institutionalDomain),
+    validateInstitutionalDomains(this.draft().institutionalDomains),
   );
 
   protected readonly errors = computed<SystemSettingsErrors>(() => {
@@ -262,6 +260,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
     const domainError = this.domainError();
     if (domainError && this.domainTouched()) {
+      shown.institutionalDomains = domainError;
       shown.institutionalDomain = domainError;
     }
     return shown;
@@ -322,6 +321,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         Object.keys(this.limitErrors()).length === 0
           ? { days: defaultDays.trim(), min: minDays.trim(), max: maxDays.trim() }
           : null,
+      institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
       gitLinkRequired: this.gitLinkDraft(),
     };
@@ -427,6 +427,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
   }
 
+  /** The institutional domains list was updated (added or removed). */
+  protected onDomainsChange(domains: string[]): void {
+    this.draft.update(draft => ({
+      ...draft,
+      institutionalDomains: domains,
+      institutionalDomain: domains[0] ?? '',
+    }));
+    this.clearSaveError('institutionalDomains');
+    this.clearSaveError('institutionalDomain');
+  }
+
   /** The institutional domain field lost focus: its validation error shows from now on. */
   protected onDomainBlur(): void {
     this.domainTouched.set(true);
@@ -442,6 +453,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** Validates, then saves, asking first when the change reaches every user. */
   protected save(): void {
+    if (this.saving()) return;
+    this.form()?.commitPendingDomainInput();
     const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
     const domainError = this.domainError();
     if (hasLimitErrors || domainError) {
@@ -461,8 +474,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       return;
     }
     if (this.sensitiveChanges().length > 0) {
-      // The drawer takes focus when it opens (OverlayFocusDirective), so a keyboard or screen
-      // reader user meets the question right away.
+      // The confirmation takes focus when it opens, so a keyboard or screen reader user meets
+      // the question right away.
       this.confirmingSave.set(true);
       return;
     }
@@ -475,6 +488,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    */
   protected confirmSave(): void {
     this.confirmingSave.set(false);
+    if (this.saving()) return;
     this.form()?.focusStatus();
     this.applyChanges();
   }

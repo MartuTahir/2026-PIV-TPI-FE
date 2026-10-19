@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 import { MatchingPair } from '../../data-access/theory-bank.models';
 
 import { TPipe } from '../../../../../core/i18n';
 /** Matching editor view; pair mutations and validation remain in the form. */
 @Component({
   selector: 'app-theory-matching-editor',
-  imports: [GenericButton, GenericInput, TPipe],
+  imports: [GenericButton, GenericCallout, GenericInput, TPipe],
   templateUrl: './theory-matching-editor.component.html',
   styleUrl: './theory-matching-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -282,7 +282,9 @@ describe('ActiveAlertsListComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const empty = root.querySelector('generic-empty-state');
     expect(empty).toBeTruthy();
-    expect(empty?.getAttribute('title')).toBe('Sin resultados');
+    expect(empty?.textContent).toContain('Sin resultados');
+    // Bound, not a static attribute: no native tooltip over the whole empty state.
+    expect(empty?.hasAttribute('title')).toBe(false);
   });
 
   it('renders enabled [ Notificar Alumnos ] button on active alerts without notifiedAt', () => {

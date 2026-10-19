@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
@@ -11,11 +12,16 @@ describe('GoogleIdentityService.render', () => {
   let host: HTMLElement;
   let service: GoogleIdentityService;
   let width = 300;
+  let browserWindow: Window;
+  let originalGoogle: Window['google'];
 
   beforeEach(() => {
+    width = 300;
+    browserWindow = TestBed.inject(DOCUMENT).defaultView ?? window;
+    originalGoogle = browserWindow.google;
     environment.googleClientId = 'test-client-id';
     renderButton = vi.fn<(parent: HTMLElement, options: Record<string, unknown>) => void>();
-    window.google = { accounts: { id: { initialize: vi.fn(), renderButton } } };
+    browserWindow.google = { accounts: { id: { initialize: vi.fn(), renderButton } } };
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -34,7 +40,7 @@ describe('GoogleIdentityService.render', () => {
 
   afterEach(() => {
     environment.googleClientId = originalClientId;
-    window.google = undefined;
+    browserWindow.google = originalGoogle;
     vi.unstubAllGlobals();
     TestBed.resetTestingModule();
   });

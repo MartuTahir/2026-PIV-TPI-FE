@@ -195,9 +195,9 @@ describe('CourseChannelPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  function muteSwitch(): HTMLInputElement | null {
-    return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'app-chat-mute-toggle input[role="switch"]',
+  function muteButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-chat-mute-toggle button.chat-mute',
     );
   }
 
@@ -412,15 +412,15 @@ describe('CourseChannelPageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('silences the group channel and shows it without reloading the channel', () => {
-    muteSwitch()?.click();
+    muteButton()?.click();
     fixture.detectChanges();
 
     expect(chatService.mutedCalls).toEqual([{ channelId: 'channel-1', muted: true }]);
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-chat-mute-toggle [role="status"]')
         ?.textContent,
@@ -431,9 +431,9 @@ describe('CourseChannelPageComponent', () => {
     const inFlight = new Subject<ChannelMuteState>();
     chatService.muteHandler = (): Observable<ChannelMuteState> => inFlight.asObservable();
 
-    muteSwitch()?.click();
+    muteButton()?.click();
     fixture.detectChanges();
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
 
     inFlight.error(new Error('nope'));
     fixture.detectChanges();
@@ -441,7 +441,7 @@ describe('CourseChannelPageComponent', () => {
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
-    expect(muteSwitch()?.checked).toBe(false);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('shows a send error for any other broker rejection', () => {
