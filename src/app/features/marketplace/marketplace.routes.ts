@@ -21,6 +21,7 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { unsavedGoalFormGuard } from './data-access/unsaved-goal-form.guard';
 import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
@@ -103,7 +104,15 @@ export const MARKETPLACE_ROUTES: Routes = [
   { path: 'manage/:courseId/edit/:offerId', component: EditOfferPageComponent },
   { path: 'manage/:courseId/sales', component: SalesSummaryPageComponent },
   { path: 'manage/:courseId/goals', component: CourseGoalsManagePageComponent },
-  { path: 'manage/:courseId/goals/publish', component: PublishGoalPageComponent },
+  {
+    path: 'manage/:courseId/goals/publish',
+    component: PublishGoalPageComponent,
+    canDeactivate: [unsavedGoalFormGuard],
+  },
   { path: 'manage/:courseId/goals/:goalId', component: GoalDetailManagePageComponent },
-  { path: 'manage/:courseId/goals/:goalId/edit', component: EditGoalPageComponent },
+  {
+    path: 'manage/:courseId/goals/:goalId/edit',
+    component: EditGoalPageComponent,
+    canDeactivate: [unsavedGoalFormGuard],
+  },
 ];

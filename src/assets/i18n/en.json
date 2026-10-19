@@ -4147,6 +4147,12 @@
         "subtitle": "Group objectives where students collaborate by gathering coins.",
         "backToCatalog": "Back to showcase management",
         "backToGoals": "Back to goals",
+        "unsavedLeave": {
+          "title": "You have unsaved changes",
+          "message": "You have unsaved changes. Leave anyway?",
+          "confirm": "Leave anyway",
+          "stay": "Keep editing"
+        },
         "create": "New goal",
         "createFirst": "Create the first goal",
         "loading": "Loading goals...",
