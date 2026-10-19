@@ -35,7 +35,7 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
   styles: `
     .market-access {
       position: absolute;
-      bottom: 5rem;
+      bottom: 1.5rem;
       left: 50%;
       z-index: 30;
       display: flex;
