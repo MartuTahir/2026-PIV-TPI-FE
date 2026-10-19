@@ -3,14 +3,22 @@
   gap: var(--space-4);
 }
 
-.summary {
-  display: block;
-}
-
 .details {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-4);
+  align-items: stretch;
+}
+
+.details > generic-card {
+  display: flex;
+  height: 100%;
+}
+
+.details > generic-card section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .panel-head {
@@ -24,6 +32,10 @@
   list-style: none;
   padding: 0;
   margin: 0;
+}
+
+.details .rows {
+  flex: 1;
 }
 
 .caption {

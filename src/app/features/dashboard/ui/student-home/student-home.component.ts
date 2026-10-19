@@ -5,11 +5,9 @@ import {
   GenericBadge,
   GenericButtonStyle,
   GenericCard,
-  GenericDashboard,
   GenericEmptyState,
   GenericListItem,
   GenericSkeleton,
-  GenericStat,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -31,36 +29,15 @@ import { RecentCoursesComponent } from '../recent-courses/recent-courses.compone
     GenericBadge,
     GenericButtonStyle,
     GenericCard,
-    GenericDashboard,
     GenericEmptyState,
     GenericListItem,
     GenericSkeleton,
-    GenericStat,
     GenericTitle,
     HomeAttendanceRowComponent,
     RecentCoursesComponent,
     TPipe,
   ],
   template: `
-    <generic-dashboard class="summary">
-      <generic-stat
-        icon="book"
-        [label]="'homeSummary.student.activeCourses' | t"
-        [value]="totalCourses()"
-      />
-      <generic-stat
-        icon="star"
-        [label]="'homeSummary.student.results' | t"
-        [value]="attempts.hasValue() ? completed().length : '—'"
-        [hint]="'homeSummary.student.resultsHint' | t"
-      />
-      <generic-stat
-        icon="clock"
-        [label]="'homeSummary.student.inProgress' | t"
-        [value]="attempts.hasValue() ? inProgress().length : '—'"
-      />
-    </generic-dashboard>
-
     <app-recent-courses
       [courses]="recentCourses()"
       (opened)="openCourse($event)"
@@ -154,7 +131,6 @@ export class StudentHomeComponent {
   private readonly router = inject(Router);
   private readonly stats = inject(CourseStatsService).statsByCourse;
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
-  readonly totalCourses = input.required<number>();
   protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
   protected readonly recentCourses = computed(() =>
     this.cohorts().map(cohort => toRecentCourseCard(cohort, this.stats().get(cohort.id) ?? null)),

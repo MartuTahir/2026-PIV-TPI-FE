@@ -68,10 +68,7 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
           </generic-button>
         </generic-callout>
       } @else if (role() === 'STUDENT') {
-        <app-student-home
-          [cohorts]="cohortsResource.value()?.content ?? []"
-          [totalCourses]="cohortsResource.value()?.totalElements ?? 0"
-        />
+        <app-student-home [cohorts]="cohortsResource.value()?.content ?? []" />
       } @else if (role() === 'PROFESSOR') {
         <app-professor-home
           [cohorts]="cohortsResource.value()?.content ?? []"
