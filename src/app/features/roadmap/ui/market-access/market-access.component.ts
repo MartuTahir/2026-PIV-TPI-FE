@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -17,21 +17,16 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
  */
 @Component({
   selector: 'app-market-access',
-  imports: [GenericBadge, GenericButton, TPipe],
+  imports: [GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="market-access" aria-live="polite">
-      <div>
-        <div class="market-access-head">
-          <h2 class="market-access-title title-font">{{ 'market.title' | t }}</h2>
-          <generic-badge tone="gold" size="sm">{{ 'market.open' | t }}</generic-badge>
-        </div>
-        <p class="market-access-hint">
-          {{ 'market.pressAction' | t }}
-          <kbd class="market-access-key">E</kbd>
-          {{ mode() === 'enter-shop' ? ('market.enterShop' | t) : ('market.openMarket' | t) }}
-        </p>
-      </div>
+      <span class="market-access-icon" aria-hidden="true">🏪</span>
+      <p class="market-access-hint">
+        {{ 'market.pressAction' | t }}
+        <kbd class="market-access-key">E</kbd>
+        {{ mode() === 'enter-shop' ? ('market.enterShop' | t) : ('market.openMarket' | t) }}
+      </p>
       <generic-button variant="gold" size="sm" class="market-access-cta" (click)="onActivate()">
         {{ mode() === 'enter-shop' ? ('market.enterCta' | t) : ('market.openCta' | t) }}
       </generic-button>
@@ -45,49 +40,31 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       z-index: 30;
       display: flex;
       align-items: center;
-      gap: 0.875rem;
-      padding: 0.875rem 1.25rem;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
       border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
       border-radius: var(--radius-card);
       background: var(--tpi-surface);
       box-shadow: var(--shadow-card);
-      color: var(--tpi-text, var(--text-primary));
+      color: var(--tpi-text);
       transform: translateX(-50%);
     }
+
+    .market-access-icon {
+      font-size: var(--fs-h1);
     }
-    .market-access-head {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .market-access-title {
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.025em;
-      color: var(--tpi-warning, var(--color-accent));
-    }
+
     .market-access-hint {
-      margin-top: 0.125rem;
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, var(--text-secondary));
+      margin: 0;
+      font-size: var(--fs-small);
     }
+
     .market-access-key {
-      padding: 0 0.375rem;
-      border: 1px solid color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 50%, transparent);
+      padding: 0.1rem 0.4rem;
+      border: 1px solid var(--accent-primary);
       border-radius: 0.25rem;
-      background: color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 20%, transparent);
       font-family: var(--font-ui);
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--tpi-warning, var(--color-accent));
-    }
-    .market-access-cta {
-      margin-left: var(--space-2);
-    }
-    @media (min-width: 640px) {
-      .market-access-title {
-        font-size: 0.875rem;
-      }
+      color: var(--accent-primary);
     }
   `,
 })

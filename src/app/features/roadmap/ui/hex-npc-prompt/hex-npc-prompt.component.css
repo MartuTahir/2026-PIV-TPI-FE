@@ -15,6 +15,10 @@
   transform: translateX(-50%);
 }
 
+.npc-prompt-icon {
+  font-size: var(--fs-h1);
+}
+
 .npc-prompt-text {
   margin: 0;
   font-size: var(--fs-small);

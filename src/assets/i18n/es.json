@@ -6761,8 +6761,8 @@
     "pressAction": "Pulsa",
     "enterShop": "o pulsa para entrar al Mercado",
     "openMarket": "o pulsa para abrir el Mercado",
-    "enterCta": "Entrar a la tienda 🏪",
-    "openCta": "Ir al Mercado 🏪"
+    "enterCta": "Entrar a la tienda",
+    "openCta": "Ir al Mercado"
   },
   "salesSummary": {
     "open": "Resumen de ventas",
@@ -12270,7 +12270,7 @@
     "repeat": "Repetir 🔁",
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
-    "talk": "Hablar 💬",
+    "talk": "Hablar",
     "worldLoading": "Cargando…",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "noMandatory": "sin lecturas obligatorias",
