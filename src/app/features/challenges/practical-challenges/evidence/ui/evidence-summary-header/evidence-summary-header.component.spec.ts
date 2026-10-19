@@ -49,14 +49,28 @@ describe('EvidenceSummaryHeaderComponent', () => {
   };
 
   const openPopover = (index = 0): void => {
-    const popover = fixture.debugElement.queryAll(By.directive(GenericPopover))[index]
-      .componentInstance as GenericPopover;
+    const popover = fixture.debugElement
+      .query(By.css('.summary__integrity'))
+      .queryAll(By.directive(GenericPopover))[index].componentInstance as GenericPopover;
     popover.open.set(true);
     fixture.detectChanges();
   };
 
   it('shows the chain verdict', () => {
     expect(render(summary)).toContain('Cadena continua');
+  });
+
+  it('places the capture help beside the evidence heading without changing its accessible name', () => {
+    render(summary);
+    const host = fixture.nativeElement as HTMLElement;
+    const button = host.querySelector(
+      'app-help-hint button[aria-label="Ayuda: Qué registra la evidencia"]',
+    );
+    expect(button).not.toBeNull();
+    expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
+    expect(
+      button?.closest('.summary__title-row')?.querySelector('[role="heading"]')?.textContent,
+    ).toContain('Evidencia de la sesión');
   });
 
   it('leaves confidence aggregates and capturer health to the charts', () => {

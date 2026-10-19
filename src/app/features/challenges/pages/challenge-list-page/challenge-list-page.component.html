@@ -8,9 +8,6 @@
       <p class="intro">{{ 'teacherCatalog.subtitle' | t }}</p>
     </div>
     <div class="page-actions">
-      <generic-button variant="ghost" (click)="openTheoreticalPage()">
-        {{ 'teacherCatalog.theoretical' | t }}
-      </generic-button>
       <generic-button variant="ghost" (click)="openMarketplacePage()">
         {{ 'teacherCatalog.marketplace' | t }}
       </generic-button>
@@ -254,6 +251,7 @@
               [challenge]="item"
               [drawerMode]="true"
               [readOnlyView]="true"
+              [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"
               (activeTabChange)="setDrawerTab($event)"
               [currentUserId]="currentUserId()"

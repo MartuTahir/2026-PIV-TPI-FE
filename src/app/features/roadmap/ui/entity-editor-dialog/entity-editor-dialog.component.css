@@ -224,3 +224,16 @@
   display: block;
   margin-bottom: var(--tpi-space-3);
 }
+
+.linked-mark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-micro);
+  color: var(--tpi-success);
+}
+
+.linked-mark:empty {
+  display: none;
+}

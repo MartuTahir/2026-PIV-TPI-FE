@@ -4,6 +4,7 @@ import {
   patchState,
   signalStore,
   withComputed,
+  withFeature,
   withLinkedState,
   withMethods,
   withProps,
@@ -13,6 +14,7 @@ import { HttpGenericService } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
+import { withTestCards } from './cards/cards.store-slice';
 import { readGradingExecution } from './grading-yaml.util';
 
 /**
@@ -313,6 +315,7 @@ export const AutoGradingStore = signalStore(
       imageOfSelectedProfile,
     };
   }),
+  withFeature(store => withTestCards(store.selectedProfile)),
   withMethods(store => ({
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
@@ -387,6 +390,7 @@ export const AutoGradingStore = signalStore(
       store._gradingYaml.set(null);
       patchState(store, {
         _selection: initialSelectionState,
+        cards: [],
       });
     },
   })),

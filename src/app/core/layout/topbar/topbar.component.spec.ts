@@ -361,4 +361,36 @@ describe('TopbarComponent', () => {
 
     expect(signedOut).toBe(1);
   });
+
+  describe('terms notice dots', () => {
+    it('shows no dot when nothing is pending', () => {
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-notice-dot')).toBeNull();
+    });
+
+    it('puts a dot on the chip and on "My profile" while a terms notice is pending', () => {
+      fixture.componentRef.setInput('termsPending', true);
+      fixture.detectChanges();
+
+      expect(trigger().querySelector('app-notice-dot')).not.toBeNull();
+      expect(trigger().getAttribute('aria-label')).toContain('navbar.account.termsPending');
+
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(menu()?.querySelector('a[href="/profile"] app-notice-dot')).not.toBeNull();
+    });
+
+    it('drops both dots once the notice is no longer pending', () => {
+      fixture.componentRef.setInput('termsPending', true);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('termsPending', false);
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-notice-dot')).toBeNull();
+    });
+  });
 });

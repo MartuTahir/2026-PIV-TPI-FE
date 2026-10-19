@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -24,12 +25,14 @@ import {
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { TopbarSlotService } from './topbar-slot.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -49,6 +52,7 @@ export interface TopbarUser {
   selector: 'app-topbar',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     ChatPanelPageComponent,
     GenericBadge,
@@ -57,6 +61,7 @@ export interface TopbarUser {
     GenericPopover,
     AccountPreferencesComponent,
     NotificationBellComponent,
+    NoticeDotComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,9 +74,13 @@ export interface TopbarUser {
 })
 export class TopbarComponent {
   private readonly themeService = inject(ThemeService);
+  /** Content the current page placed at the start of the bar. */
+  protected readonly slot = inject(TopbarSlotService);
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  /** A newer terms version is waiting: dots on the account chip and on "My profile". */
+  readonly termsPending = input(false);
   readonly signOut = output<void>();
   /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
   readonly photoExpired = output<void>();

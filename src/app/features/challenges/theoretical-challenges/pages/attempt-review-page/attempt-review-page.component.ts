@@ -327,6 +327,8 @@ export class AttemptReviewPageComponent {
 
   /** The attempt of the route (`attempts/:attemptId/review`). */
   readonly attemptId = input.required<string>();
+  readonly courseId = input<string>();
+  readonly challengeId = input<string>();
 
   /** True while the data is on its way. */
   readonly loading = signal(true);
@@ -347,7 +349,15 @@ export class AttemptReviewPageComponent {
   });
 
   /** Where "Volver al intento" goes: the attempt page of the same attempt. */
-  readonly backHref = computed(() => `/challenges/theoretical/attempts/${this.attemptId()}`);
+  readonly backHref = computed(() => {
+    const courseId = this.courseId();
+    const challengeId = this.challengeId();
+    return courseId
+      ? `/courses/${encodeURIComponent(courseId)}/my-attempts${
+          challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ''
+        }`
+      : `/challenges/theoretical/attempts/${this.attemptId()}`;
+  });
 
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);

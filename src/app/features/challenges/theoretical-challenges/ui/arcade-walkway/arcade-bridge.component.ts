@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { gapColor } from './gap-colors';
 import { ArcadeTerrainComponent } from './arcade-terrain.component';
 
 @Component({
@@ -16,4 +17,5 @@ export class ArcadeBridgeComponent {
   readonly plank = input<string | null>(null);
   readonly gapNumber = input.required<number>();
   readonly plankLabel = input<string | null>(null);
+  readonly tint = computed(() => gapColor(this.gapNumber()));
 }

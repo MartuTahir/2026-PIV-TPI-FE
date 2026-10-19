@@ -66,8 +66,11 @@ export class RankingDetailComponent {
 
   readonly total = input<number>(0);
 
-  /** PAR-12: a student has at most 3 lives. */
-  protected readonly maxLives = 3;
+  /**
+   * Most lives in the course (PAR-12), which Backoffice sets per course. Null while unknown: the
+   * lives are then shown alone, never against a made-up maximum.
+   */
+  readonly maxLives = input<number | null>(null);
 
   /** Distance to the position above, measured by the page over the whole list. */
   readonly gap = input<PositionGap | null>(null);
@@ -123,6 +126,11 @@ export class RankingDetailComponent {
   /** Badges show on the own row, and on any row the staff opens. */
   protected readonly canSeeBadges = computed(
     () => !!this.identified() && (this.isMe() || this.isStaff()),
+  );
+
+  /** The list of earned badges, with its total, is on screen: the plain count is not needed. */
+  protected readonly showsBadgeList = computed(
+    () => this.canSeeBadges() && !this.noCourse() && !this.hasBadgesError(),
   );
 
   private readonly badgesQuery = computed(() => {
