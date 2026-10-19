@@ -6984,7 +6984,21 @@
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
-      "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
+      "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
+      "movements": "Movements",
+      "auctions": "Auctions",
+      "movementsSubtitle": "Every lives and coins movement of the course, with its detail.",
+      "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one.",
+      "backToWallet": "Back to the wallet"
+    },
+    "recent": {
+      "movementsTitle": "Latest movements",
+      "auctionsTitle": "Latest auctions",
+      "movementsEmpty": "No movements in the last 3 months yet.",
+      "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
+      "seeMore": "See more",
+      "seeMoreMovements": "See all movements",
+      "seeMoreAuctions": "See all auctions"
     },
     "errors": {
       "session-expired": {
@@ -7065,9 +7079,10 @@
       "xp": "XP",
       "filterMovements": "See movements",
       "clearFilter": "Clear filter",
-      "coinsHint": "Ready to spend in the Market",
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
+      "xpRecentTitle": "Latest movements",
+      "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },
@@ -7114,7 +7129,7 @@
       "label": "Course backpack"
     },
     "panel": {
-      "title": "Inventory",
+      "title": "Equipment",
       "items": "{{ count }} items",
       "equipped": "Equipped",
       "nothingEquipped": "You have not equipped any item yet.",
