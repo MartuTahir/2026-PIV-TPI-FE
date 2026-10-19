@@ -604,10 +604,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.i18n.lang();
     const camera = this.i18n.t(
       this.view() === 'third'
-        ? 'hexWorld.camThird'
+        ? 'hexWorld.camThirdFull'
         : this.view() === 'first'
-          ? 'hexWorld.camFirst'
-          : 'hexWorld.camFree',
+          ? 'hexWorld.camFirstFull'
+          : 'hexWorld.camFreeFull',
     );
     const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
     const items: GenericMenuItem[] = [
