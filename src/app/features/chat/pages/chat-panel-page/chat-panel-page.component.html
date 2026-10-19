@@ -1,12 +1,14 @@
-<app-chat-panel [view]="state.view()" (back)="goBack()">
-  @if (hasCourses()) {
+<app-chat-panel [view]="appealsOpen() ? 'conversation' : state.view()" (back)="goBack()">
+  @if (!appealsOpen() && (hasCourses() || isAdmin())) {
     <div chatPanelTools class="panel-tools-row">
-      <app-chat-panel-course-picker
-        [courses]="data.courses()"
-        [selectedId]="state.courseId()"
-        [otherUnread]="otherUnread()"
-        (courseSelect)="selectCourse($event)"
-      />
+      @if (!isAdmin() && hasCourses()) {
+        <app-chat-panel-course-picker
+          [courses]="data.courses()"
+          [selectedId]="state.courseId()"
+          [otherUnread]="otherUnread()"
+          (courseSelect)="selectCourse($event)"
+        />
+      }
 
       <generic-search-field
         class="panel-search"
@@ -16,18 +18,51 @@
         [clearLabel]="'chat.panel.search.clear' | t"
         (valueChange)="state.setQuery($event)"
       />
+
+      @if (state.view() === 'list' && state.tab() === 'individual') {
+        <div class="role-filters" role="group" [attr.aria-label]="'chat.panel.filters.label' | t">
+          @for (filter of roleFilters(); track filter) {
+            <button
+              genericButton
+              type="button"
+              variant="quiet"
+              size="sm"
+              class="role-filter"
+              [class.role-filter-active]="roleFilter() === filter"
+              (click)="setRoleFilter(filter)"
+            >
+              {{ 'chat.panel.filters.' + filter | t }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (canReviewAppeals()) {
+        <button
+          genericButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="appeals-link"
+          (click)="openAppeals()"
+        >
+          {{ 'chat.panel.appeals.open' | t }}
+        </button>
+      }
     </div>
   }
 
-  @if (state.view() === 'list') {
-    @if (showsNoCourses()) {
+  @if (appealsOpen()) {
+    <app-professor-appeals-inbox [courseIdInput]="state.courseId()" [compact]="true" />
+  } @else if (state.view() === 'list') {
+    @if (showsNoCourses() && !isAdmin()) {
       <generic-empty-state
         [title]="'chat.panel.empty.noCourses.title' | t"
         [description]="'chat.panel.empty.noCourses.description' | t"
       />
     } @else if (isSearching()) {
       <app-chat-panel-search-results
-        [results]="searchResults()"
+        [results]="filteredSearch()"
         [loading]="searchLoading()"
         [busy]="opening()"
         (personSelect)="openResult($event)"
@@ -41,8 +76,11 @@
         [groupUnread]="groupUnread()"
         [status]="listStatus()"
         [presence]="presenceByUser()"
+        [directory]="state.tab() === 'individual' ? directoryPeople() : null"
+        [showGroup]="!isAdmin()"
         (tabChange)="state.selectTab($event)"
         (rowSelect)="state.openTarget($event.target)"
+        (personSelect)="openResult($event)"
         (retry)="reload()"
       />
     }

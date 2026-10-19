@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
-import { courseChatGuard } from './data-access/course-chat.guard';
+import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
@@ -31,13 +31,8 @@ export const COURSES_ROUTES: Routes = [
   },
   {
     path: ':cohortId/chat',
-    canActivate: [courseChatGuard],
-    loadComponent: () =>
-      import('../chat/pages/chat-desk/chat-desk.component').then(m => m.ChatDeskComponent),
-    data: {
-      title: 'Chat del curso',
-      description: 'Personas del curso con las que se puede abrir una conversación.',
-    },
+    canActivate: [redirectChatGuard],
+    children: [],
   },
   {
     path: ':cohortId',

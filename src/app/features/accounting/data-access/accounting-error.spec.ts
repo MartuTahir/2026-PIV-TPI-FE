@@ -60,6 +60,11 @@ describe('toAccountingLoadError', () => {
   const BY_LEGACY_ERROR: [string, number, AccountingLoadErrorKind, string][] = [
     ['ACCOUNT_NOT_FOUND', 404, 'no-account', 'ACCOUNTING_ACCOUNT_NOT_FOUND'],
     ['ACCOUNT_NOT_YET_PROVISIONED', 404, 'provisioning', 'ACCOUNTING_ACCOUNT_PROVISIONING'],
+    // GET .../accounts/me after an unenrollment (tpi-accounting#228): 409 while Courses still
+    // authorizes the student, 403 once it processed the unenrollment.
+    ['ACCOUNT_INACTIVE', 409, 'inactive', 'ACCOUNTING_ACCOUNT_INACTIVE'],
+    ['ACCESS_FORBIDDEN', 403, 'forbidden', 'FORBIDDEN'],
+    ['DEPENDENCY_UNAVAILABLE', 503, 'unavailable', 'SERVICE_UNAVAILABLE'],
     ['RESOURCE_BUSY', 503, 'busy', 'ACCOUNTING_ACCOUNT_BUSY'],
     ['DEPENDENCY_ERROR', 502, 'unavailable', 'BAD_GATEWAY'],
     ['POLICY_UNAVAILABLE', 503, 'unavailable', 'SERVICE_UNAVAILABLE'],

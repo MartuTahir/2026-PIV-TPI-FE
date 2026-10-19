@@ -18,6 +18,7 @@ export interface InvitationPeek {
   kind: InvitationKind;
   email: string;
   courseName: string;
+  courseCohortId?: string | null;
   nextStep: InvitationNextStep;
 }
 

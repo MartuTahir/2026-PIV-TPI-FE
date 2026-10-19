@@ -306,6 +306,38 @@ describe('ProfilePageComponent logout confirmation', () => {
       'No se pudo guardar la preferencia',
     );
   });
+
+  describe('dyslexia switch', () => {
+    // The mode writes to <html> and localStorage, which outlive the fixture.
+    afterEach(() => {
+      document.documentElement.removeAttribute('data-dyslexia');
+      localStorage.removeItem('tpi-dyslexia-mode');
+    });
+
+    it('turns the dyslexia font on and off from the appearance tab', () => {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(
+        item => item.textContent?.includes('Apariencia y color'),
+      );
+      if (!tab) throw new Error('Appearance tab not found');
+      tab.click();
+      fixture.detectChanges();
+
+      const dyslexiaSwitch = fixture.debugElement.query(
+        By.css('generic-switch[data-testid="dyslexia-switch"]'),
+      );
+      if (!dyslexiaSwitch) throw new Error('Dyslexia switch not found');
+      expect((dyslexiaSwitch.nativeElement as HTMLElement).textContent).toContain('Modo dislexia');
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', true);
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-dyslexia')).toBe('on');
+      expect((dyslexiaSwitch.componentInstance as GenericSwitch).checked()).toBe(true);
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', false);
+      fixture.detectChanges();
+      expect(document.documentElement.hasAttribute('data-dyslexia')).toBe(false);
+    });
+  });
 });
 
 /** The "Próxima versión" callout: read/accept/dismiss a SCHEDULED version ahead of its effective date. */

@@ -86,9 +86,10 @@
   gap: var(--space-1);
 }
 
-/* The color blind switch carries a hint, so it takes the whole row of the box. */
+/* The color blind and dyslexia switches carry hints, so they take the whole row of the box. */
 .mode.vision {
   grid-column: 1 / -1;
+  gap: var(--space-2);
 }
 
 .mode-label {

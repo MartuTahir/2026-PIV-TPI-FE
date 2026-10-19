@@ -2440,6 +2440,8 @@
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
       "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
+      "dyslexia": "Modo dislexia",
+      "dyslexiaHint": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.",
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
@@ -4211,11 +4213,12 @@
       "statusDelivered": "Entregado",
       "statusFailed": "Error de envío",
       "actionAppeal": "Solicitar apelación",
+      "actionReport": "Reportar",
       "statusPendingReview": "En revisión de moderación"
     },
     "appeal": {
       "title": "Pedir revisión",
-      "subtitle": "Un docente revisará el bloqueo del mensaje.",
+      "subtitle": "Un docente va a revisar este mensaje.",
       "reviewNoticeTitle": "Antes de enviar",
       "reviewNotice": "Explicá brevemente por qué creés que el mensaje debería revisarse. No incluyas datos sensibles.",
       "reasonLabel": "Motivo de la revisión",
@@ -4324,7 +4327,20 @@
       "members": "{{ count }} miembros",
       "unreadAria": "{{ count }} sin leer",
       "role": {
-        "professor": "Docente"
+        "professor": "Docente",
+        "student": "Alumno",
+        "admin": "Administrador"
+      },
+      "filters": {
+        "label": "Filtrar por rol",
+        "ALL": "Todos",
+        "STUDENT": "Alumnos",
+        "PROFESSOR": "Profesores",
+        "ADMIN": "Admins",
+        "GESTOR": "Gestores"
+      },
+      "appeals": {
+        "open": "Apelaciones"
       },
       "unknownPerson": "Persona",
       "loading": "Cargando conversaciones…",
@@ -6800,7 +6816,23 @@
       "join": "Ingresar al curso",
       "submitFailed": "No pudimos ingresar al curso. Probá de nuevo.",
       "sessionFailed": "Tu código se canjeó, pero no pudimos iniciar tu sesión. Probá de nuevo.",
-      "retrySession": "Reintentar el ingreso"
+      "retrySession": "Reintentar el ingreso",
+      "enrolling": {
+        "title": "Código aceptado",
+        "message": "Estamos matriculándote en {{ courseName }}.",
+        "messageNoCourse": "Estamos matriculándote en tu curso.",
+        "hint": "Esto suele tardar unos segundos.",
+        "spinnerLabel": "Matriculándote…",
+        "progressLabel": "Tiempo de espera de la matrícula",
+        "doneTitle": "¡Listo! Ya estás en {{ courseName }}",
+        "doneTitleNoCourse": "¡Listo! Ya estás matriculado.",
+        "doneHint": "Te llevamos al inicio…",
+        "timeoutTitle": "Tu código es válido",
+        "timeoutMessage": "Pero la matrícula todavía no se refleja. No tenés que volver a cargar el código.",
+        "retry": "Reintentar",
+        "goHome": "Ir al inicio",
+        "timeoutHint": "Si el problema sigue, avisale a tu profesor."
+      }
     }
   },
   "cohort": {
@@ -13158,6 +13190,13 @@
     "privateTests": "Tests privados",
     "codeEditor": "Editor de código",
     "modified": "Modificado",
+    "rubricLeave": {
+      "title": "¿Salir sin guardar la rúbrica?",
+      "description": "Si salís ahora, se perderán los cambios de la rúbrica que todavía no guardaste.",
+      "warning": "Los cambios de la rúbrica no se guardan solos.",
+      "stay": "Seguir editando",
+      "confirm": "Salir y descartar"
+    },
     "discarded": "Cambios descartados",
     "saved": "Cambios guardados",
     "saveError": "No se pudieron guardar los cambios",
