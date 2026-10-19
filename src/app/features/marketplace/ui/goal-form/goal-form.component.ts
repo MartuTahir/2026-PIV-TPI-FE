@@ -55,6 +55,7 @@ import {
   validateGoalUpdate,
 } from '../../data-access/course-goals-manage-rules';
 import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.service';
+import { publicationState } from '../../data-access/offer-publication';
 
 let nextGoalFormId = 0;
 
@@ -204,11 +205,7 @@ function parseAmount(raw: string): number | undefined {
                   <generic-select
                     [label]="'marketplace.goals.manage.form.selectOffer' | t"
                     [options]="offerSelectOptions()"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
-                    "
+                    [hint]="offerSelectHint()"
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="selectedOfferIdStr"
                   />
@@ -811,12 +808,74 @@ export class GoalFormComponent {
     ];
   });
 
+  /**
+   * Publication state of every eligible offer. A paused or expired offer stays
+   * selectable (the goal stores a copy, D27) but is labelled and listed last.
+   * Expired wins over paused, as in `publicationState`.
+   */
+  private readonly offerStates = computed(() => {
+    const now = new Date();
+    return new Map(this.eligibleOffers().map(offer => [offer.id, publicationState(offer, now)]));
+  });
+
+  /** Offer the stored reward points at when it is no longer in the course catalog. */
+  private readonly missingSelectedOfferId = computed(() => {
+    const id = Number(this.selectedOfferIdStr());
+    if (!id || this.eligibleOffers().some(offer => offer.id === id)) return undefined;
+    return id;
+  });
+
   readonly offerSelectOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return this.eligibleOffers().map(offer => ({
+    const states = this.offerStates();
+    const coins = this.i18n.t('marketplace.goals.manage.units.coins');
+    const label = (offer: CourseCatalogManageOffer): string => {
+      const state = states.get(offer.id);
+      const suffix =
+        state && state !== 'ACTIVE'
+          ? ` (${this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`)})`
+          : '';
+      return `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${coins})${suffix}`;
+    };
+    const eligible = this.eligibleOffers();
+    // Stable partition: active offers first, the rest keep the catalog order.
+    const ordered = [
+      ...eligible.filter(offer => states.get(offer.id) === 'ACTIVE'),
+      ...eligible.filter(offer => states.get(offer.id) !== 'ACTIVE'),
+    ];
+    const options: GenericSelectOption[] = ordered.map(offer => ({
       value: String(offer.id),
-      label: `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${this.i18n.t('marketplace.goals.manage.units.coins')})`,
+      label: label(offer),
     }));
+    const missingId = this.missingSelectedOfferId();
+    if (missingId !== undefined) {
+      const name = this.initialGoal()?.rewardItem?.customName ?? `#${missingId}`;
+      options.push({
+        value: String(missingId),
+        label: `${name} (${this.i18n.t('marketplace.goals.manage.form.offerStatus.missing')})`,
+      });
+    }
+    return options;
+  });
+
+  /** Locked-policy help plus the explanation for a paused, expired or missing selected offer. */
+  readonly offerSelectHint = computed(() => {
+    this.i18n.lang();
+    const parts: string[] = [];
+    if (this.hasContributions()) {
+      parts.push(this.i18n.t('marketplace.goals.manage.form.restrictedLockedHelp'));
+    }
+    const state = this.offerStates().get(Number(this.selectedOfferIdStr()));
+    if (state && state !== 'ACTIVE') {
+      parts.push(
+        this.i18n.t('marketplace.goals.manage.form.offerStatusHint', {
+          status: this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`),
+        }),
+      );
+    } else if (this.missingSelectedOfferId() !== undefined) {
+      parts.push(this.i18n.t('marketplace.goals.manage.form.offerMissingHint'));
+    }
+    return parts.join(' ');
   });
 
   readonly templateSelectOptions = computed<GenericSelectOption[]>(() => {
