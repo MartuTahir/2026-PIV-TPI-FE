@@ -80,7 +80,11 @@ import {
   toDateTimeLocal,
 } from '../../utils/challenge-authoring.util';
 import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
-import { readChallengeAuthoringContext } from '../../utils/challenge-authoring-context.util';
+import {
+  NODE_EDITOR_DRAFT_STATE_KEY,
+  type NodeEditorDraft,
+  readChallengeAuthoringContext,
+} from '../../utils/challenge-authoring-context.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -289,6 +293,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
   /** Lets one navigation through the leave guard, whatever its outcome. */
   private leaveConfirmed = false;
+
+  /** Basic values the entry URL filled in: leaving them untouched is not an unsaved change. */
+  private entryValues: { title: string; description: string; difficulty: ChallengeDifficulty } = {
+    title: '',
+    description: '',
+    difficulty: 'MEDIUM',
+  };
 
   /** Form field signals */
   readonly title = signal('');
@@ -570,11 +581,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         this.loadedSnapshot() !== this.formSnapshot()
       );
     }
+    const entry = this.entryValues;
     return (
-      this.title().trim() !== '' ||
-      this.description().trim() !== '' ||
+      this.title().trim() !== entry.title ||
+      this.description().trim() !== entry.description ||
       this.type() !== this.initialType() ||
-      this.difficulty() !== 'MEDIUM' ||
+      this.difficulty() !== entry.difficulty ||
       this.retries().trim() !== '2' ||
       this.approvalThreshold().trim() !== '70' ||
       this.deadlineDate() !== '' ||
@@ -621,6 +633,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   constructor() {
+    this.prefillFromEntryUrl();
+
     // The shared settings form starts with its first disclosure open for authoring.
     // A view starts folded, but its disclosures remain available for inspection.
     effect(() => {
@@ -827,6 +841,27 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   /**
+   * Fills the basic fields a course node editor already chose (title, description, difficulty),
+   * so the author does not type them twice. Only a new challenge reads them.
+   */
+  private prefillFromEntryUrl(): void {
+    const params = this.activatedRoute?.snapshot.queryParamMap;
+    if (!params || this.activeChallengeId()) return;
+    const difficulty = params.get('difficulty');
+    this.entryValues = {
+      title: params.get('title')?.trim() ?? '',
+      description: (params.get('description') ?? '').trim().slice(0, CHALLENGE_DESCRIPTION_MAX),
+      difficulty:
+        difficulty === 'BASIC' || difficulty === 'MEDIUM' || difficulty === 'ADVANCED'
+          ? difficulty
+          : 'MEDIUM',
+    };
+    this.title.set(this.entryValues.title);
+    this.description.set(this.entryValues.description);
+    this.difficulty.set(this.entryValues.difficulty);
+  }
+
+  /**
    * Continues the created challenge on its authoring screen, carrying the course
    * context in the query string so it can offer the way back.
    */
@@ -922,7 +957,22 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * the entry carried no safe return path.
    */
   private leaveAuthoring(): Promise<boolean> {
-    const returnUrl = this.authoringContext().returnUrl;
+    const { returnUrl, nodeUnitId } = this.authoringContext();
+    if (returnUrl && nodeUnitId) {
+      // Opened from a roadmap node editor: it reopens as it was when the author left it.
+      const params = this.activatedRoute?.snapshot.queryParamMap;
+      const nodeType = params?.get('nodeChallengeType');
+      const draft: NodeEditorDraft = {
+        nodeUnitId,
+        title: params?.get('title') ?? '',
+        description: params?.get('description') ?? '',
+        type:
+          nodeType === 'PRACTICAL' || nodeType === 'THEORETICAL' ? nodeType : this.initialType(),
+      };
+      return this.router.navigateByUrl(returnUrl, {
+        state: { [NODE_EDITOR_DRAFT_STATE_KEY]: draft },
+      });
+    }
     return returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/challenges']);
   }
 

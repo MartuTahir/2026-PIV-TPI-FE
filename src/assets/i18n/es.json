@@ -12264,6 +12264,21 @@
     "legendNode": "Nodo"
   },
   "entityEditor": {
+    "challengeList": {
+      "difficulty": "Dificultad",
+      "allDifficulties": "Todas",
+      "columns": { "title": "Título", "type": "Tipo", "difficulty": "Dificultad" },
+      "search": "Buscar por nombre",
+      "searchPlaceholder": "Nombre del desafío…",
+      "type": "Tipo de desafío",
+      "selected": "Desafío elegido: {{ title }}",
+      "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
+      "types": { "ALL": "Todos", "THEORETICAL": "Teórico", "PRACTICAL": "Práctico" }
+    },
+    "createChallenge": "Crear un desafío nuevo",
+    "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
+    "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
+    "difficultyPending": "La dificultad la define el desafío que elijas.",
     "defaultHeading": "Editar",
     "title": "Título",
     "titlePlaceholder": "Nombre o título...",
@@ -12321,13 +12336,11 @@
       "appearanceLives": "Apariencia y vidas",
       "rules": "Reglas de desbloqueo"
     },
-    "difficulty": "Dificultad del desafío",
     "difficulties": {
       "BASIC": "Básica",
       "MEDIUM": "Media",
       "ADVANCED": "Avanzada"
-    },
-    "difficultyXp": "Al superarlo da {{ xp }} XP."
+    }
   },
   "courseEditor": {
     "backToCourse": "← Volver a la materia",
@@ -12369,6 +12382,7 @@
     "editNodeHeading": "Editar nodo"
   },
   "roadmapNodes": {
+    "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
