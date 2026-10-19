@@ -23,8 +23,6 @@ import type { CourseAccounting } from '../../data-access/accounting.models';
 import {
   CourseAccountingRef,
   CourseAccountingService,
-  EquipSummaryRef,
-  PendingPurchasesRef,
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
@@ -112,11 +110,6 @@ interface Opened {
   accounting: CourseAccountingRef;
   coins: HttpResourceRef<CoinsPage | undefined>;
   lives: HttpResourceRef<LivesPage | undefined>;
-  /** Course the equipment summary is asked for; `undefined` while it is not asked. */
-  summaryCourse: () => string | undefined;
-  summary: EquipSummaryRef;
-  /** Course the purchases in progress are asked for; `undefined` while they are not asked. */
-  purchasesCourse: () => string | undefined;
   /** The equipment saves the page sent. */
   equip: ReturnType<typeof vi.fn<(courseId: string, ids: string[]) => unknown>>;
 }
@@ -128,31 +121,6 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const enrollments = stubResource<BackendCourseEnrollment[]>([], options.enrollments);
   const loaded = !options.accounting?.loading && !options.accounting?.error;
   let accounting = {} as CourseAccountingRef;
-  const purchasesAsked: (() => string | undefined)[] = [];
-  const pendingPurchases = (courseId: () => string | undefined): PendingPurchasesRef => {
-    purchasesAsked.push(courseId);
-    return {
-      value: computed(() => (courseId() ? [] : undefined)),
-      isLoading: signal(false),
-      error: signal(undefined),
-      reload: vi.fn<() => void>(),
-    };
-  };
-  const summaryAsked: (() => string | undefined)[] = [];
-  let summary = {} as EquipSummaryRef;
-  const equipSummary = (courseId: () => string | undefined): EquipSummaryRef => {
-    summaryAsked.push(courseId);
-    summary = {
-      value: computed(() =>
-        courseId() ? { currentLives: 3, reservedLives: 1, equipped: [], reserved: [] } : undefined,
-      ),
-      isLoading: signal(false),
-      error: signal(undefined),
-      reload: vi.fn<() => void>(),
-      applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
-    };
-    return summary;
-  };
   const courseAccounting = (courseId: () => string | undefined): CourseAccountingRef => {
     accounting = {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
@@ -179,8 +147,6 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           enrollments,
           courses: signal(listed ? courses : []),
           courseAccounting,
-          equipSummary,
-          pendingPurchases,
         },
       },
       {
@@ -214,9 +180,6 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     accounting,
     coins,
     lives,
-    summaryCourse: () => summaryAsked[0]?.(),
-    summary,
-    purchasesCourse: () => purchasesAsked[0]?.(),
     equip,
   };
 }
@@ -391,12 +354,11 @@ describe('AccountingPageComponent', () => {
     });
 
     it('shows the full list of movements at /accounting/movements', async () => {
-      const { host, purchasesCourse } = await open('/accounting/movements');
+      const { host } = await open('/accounting/movements');
 
       expect(host.querySelector('app-wallet-movements')).not.toBeNull();
       expect(host.querySelector('generic-section-card')).toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
-      expect(purchasesCourse()).toBeUndefined();
       expect(crumbText(host)).toContain('Movimientos');
     });
 
@@ -475,7 +437,7 @@ describe('AccountingPageComponent', () => {
     });
 
     it('saves the backpack and updates only the items, without reloading the course', async () => {
-      const { harness, equip, accounting, summary } = await open('/accounting/inventory', {
+      const { harness, equip, accounting } = await open('/accounting/inventory', {
         equipAnswer: of({ equipped: ['i-1', 'i-2'], unequipped: [], rejected: [] }),
       });
 
@@ -486,9 +448,7 @@ describe('AccountingPageComponent', () => {
 
       expect(equip).toHaveBeenCalledWith(first.courseId, ['i-1', 'i-2']);
       expect(accounting.applyEquipped).toHaveBeenCalledWith(['i-1', 'i-2']);
-      expect(summary.applyEquipped).toHaveBeenCalledWith(['i-1', 'i-2']);
       expect(accounting.reload).not.toHaveBeenCalled();
-      expect(summary.reload).not.toHaveBeenCalled();
       expect(harness.routeNativeElement?.querySelector('app-economy-inventory')).not.toBeNull();
     });
 
@@ -552,27 +512,6 @@ describe('AccountingPageComponent', () => {
       expect(accounting.reload).not.toHaveBeenCalled();
     });
 
-    it('shows the equipment summary of the picked course in the inventory', async () => {
-      const { host, summaryCourse } = await open('/accounting/inventory');
-
-      expect(summaryCourse()).toBe(first.courseId);
-      expect(host.querySelector('app-equip-summary')?.textContent).toContain('Vidas');
-    });
-
-    it('does not show nor ask for the purchases in progress', async () => {
-      const { host, purchasesCourse } = await open('/accounting');
-
-      expect(purchasesCourse()).toBeUndefined();
-      expect(host.querySelector('app-pending-purchases')).toBeNull();
-    });
-
-    it('does not ask for the equipment summary in the wallet', async () => {
-      const { host, summaryCourse } = await open('/accounting');
-
-      expect(summaryCourse()).toBeUndefined();
-      expect(host.querySelector('app-equip-summary')).toBeNull();
-    });
-
     it('shows a spinner while the courses load', async () => {
       const { host } = await open('/accounting', { enrollments: { loading: true } });
 
@@ -609,17 +548,6 @@ describe('AccountingPageComponent', () => {
       button(host, 'Reintentar')?.click();
 
       expect(accounting.reload).toHaveBeenCalledTimes(1);
-    });
-
-    it('reloads the equipment summary too from the retry of a failed course', async () => {
-      const { host, accounting, summary } = await open('/accounting/inventory', {
-        accounting: { error: true },
-      });
-
-      button(host, 'Reintentar')?.click();
-
-      expect(accounting.reload).toHaveBeenCalledTimes(1);
-      expect(summary.reload).toHaveBeenCalledTimes(1);
     });
 
     it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND, without a retry', async () => {

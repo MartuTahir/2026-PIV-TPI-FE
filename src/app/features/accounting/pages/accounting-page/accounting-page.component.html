@@ -49,12 +49,6 @@
       <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
-        <app-equip-summary
-          [summary]="equipSummary.value()"
-          [loading]="equipSummary.isLoading()"
-          [error]="equipSummaryError()"
-          (retry)="equipSummary.reload()"
-        />
         <app-economy-inventory
           [course]="loaded"
           [saving]="savingEquipment()"

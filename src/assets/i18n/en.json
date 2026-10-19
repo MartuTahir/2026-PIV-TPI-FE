@@ -6972,7 +6972,6 @@
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
       "wallet": "Wallet",
-      "market": "Market",
       "inventory": "Inventory"
     },
     "page": {
@@ -7144,15 +7143,6 @@
       "market": "Market",
       "viewInventory": "View inventory"
     },
-    "summary": {
-      "title": "Equipment summary",
-      "lives": "Lives",
-      "livesAtStake": "({{ count }} at stake in a challenge)",
-      "equipped": "Equipped",
-      "reserved": "In use by a challenge",
-      "byScope": "Equipped by scope",
-      "loading": "Loading the summary..."
-    },
     "movements": {
       "title": "Movements",
       "countOne": "1 movement",
@@ -7230,19 +7220,6 @@
           "LIFE_PURCHASE_CREDIT": "Market · Purchase",
           "LIFE_REVERSAL": "Reversal"
         }
-      }
-    },
-    "purchases": {
-      "title": "Purchases in progress",
-      "total": "{{ amount }} coins reserved",
-      "empty": "You have no purchases in progress.",
-      "loading": "Loading your purchases in progress...",
-      "expires": "The reservation expires on {{ when }}",
-      "coins": "{{ amount }} coins",
-      "hint": "These coins cannot be used until the purchase ends or the reservation expires.",
-      "kinds": {
-        "DIRECT_PURCHASE": "Market purchase",
-        "AUCTION_BID": "Auction bid"
       }
     },
     "help": {
@@ -7928,6 +7905,10 @@
       "grades": {
         "title": "Grades",
         "description": "Gradebook and course assessments."
+      },
+      "gradesCorrections": {
+        "title": "Pending corrections",
+        "description": "Open answers of theoretical challenges waiting for a grade."
       },
       "groups": {
         "title": "Groups",
@@ -9727,6 +9708,145 @@
       "intro": "API keys of this course and which model each AI function uses in it.",
       "back": "Back to settings",
       "loading": "Loading the course…"
+    },
+    "grades": {
+      "heading": "Grades",
+      "intro": "Computed by the Challenge Engine.",
+      "policy": "Final grade: {{ rule }}; passes above {{ threshold }}.",
+      "rule": {
+        "AVERAGE_MANDATORY": "average of the mandatory challenges",
+        "AVERAGE_ALL": "average of every challenge"
+      },
+      "toolbar": {
+        "label": "Grade filters",
+        "filters": "Filter by",
+        "searchLabel": "Search student",
+        "searchPlaceholder": "Name or file number",
+        "clearSearch": "Clear search",
+        "group": "Group",
+        "allGroups": "All groups",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "corrections": "Grade pending answers",
+        "submissions": "View submissions",
+        "section": "Section",
+        "allSections": "All sections",
+        "viewGroup": "Grades view",
+        "cards": "Cards",
+        "cardsTitle": "Show as cards",
+        "list": "List",
+        "listTitle": "Show as list"
+      },
+      "table": {
+        "caption": "Student grades per challenge",
+        "student": "Student",
+        "studentNumber": "File number {{ number }}",
+        "noStudentNumber": "No file number",
+        "final": "Final grade",
+        "status": "Status",
+        "optional": "optional",
+        "detail": "Breakdown",
+        "cellLabel": "{{ challenge }}: {{ state }}",
+        "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
+        "noScore": "No grade"
+      },
+      "cell": {
+        "notStarted": "Not started",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending correction",
+        "passed": "Passed",
+        "failed": "Failed"
+      },
+      "cellShort": {
+        "notStarted": "—",
+        "inProgress": "In progress",
+        "pendingCorrection": "Pending"
+      },
+      "status": {
+        "APPROVED": "Passed",
+        "FAILED": "Failed",
+        "IN_PROGRESS": "In progress",
+        "NOT_STARTED": "Not started"
+      },
+      "card": {
+        "passed": "{{ passed }} of {{ total }} challenges passed",
+        "pending": "{{ count }} pending corrections",
+        "noPending": "No pending corrections"
+      },
+      "states": {
+        "loading": "Loading grades…",
+        "loaded": "Showing {{ count }} students.",
+        "errorTitle": "We could not load the grades",
+        "errorDescription": "It may be a connection problem or one of the services. Try again in a few seconds.",
+        "retry": "Retry",
+        "noChallengesTitle": "There are no challenges to grade yet",
+        "noChallengesDescription": "Once the course has challenges published on its roadmap, their grades will show up here.",
+        "noStudentsTitle": "There are no students in the course yet",
+        "noStudentsDescription": "Grades show up once students have a validated enrollment.",
+        "filteredTitle": "No student matches the filters",
+        "filteredDescription": "Try another search or clear the filters.",
+        "clearFilters": "Clear filters"
+      },
+      "pagination": {
+        "noun": "students",
+        "nav": "Grades pagination"
+      },
+      "breakdown": {
+        "open": "Show the breakdown of {{ name }}",
+        "openShort": "Show breakdown",
+        "close": "Close breakdown",
+        "hide": "Hide the breakdown of {{ name }}",
+        "hideShort": "Hide breakdown",
+        "loading": "Loading the breakdown…",
+        "errorTitle": "We could not load the breakdown",
+        "errorDescription": "Try again in a few seconds.",
+        "retry": "Retry",
+        "final": "Final grade",
+        "status": "Status",
+        "threshold": "Passes above {{ threshold }}",
+        "mandatory": "Mandatory",
+        "optional": "Optional",
+        "summaryScore": "{{ score }} · {{ state }}",
+        "noAttempts": "No attempts yet.",
+        "empty": "This student has no graded challenges yet.",
+        "counted": "Counts toward the grade",
+        "attempt": "Attempt {{ number }}",
+        "attemptOther": "Extra attempt",
+        "score": "Grade: {{ score }}",
+        "submittedAt": "Submitted on {{ date }}",
+        "late": "Submitted late",
+        "category": {
+          "NORMAL": "Regular",
+          "RECOVERY": "Recovery",
+          "LLM": "AI assisted"
+        },
+        "attemptStatus": {
+          "PROVISIONING": "Preparing",
+          "STARTED": "In progress",
+          "SUBMITTED": "Submitted",
+          "EVALUATING": "Being graded",
+          "COMPLETED": "Graded",
+          "FAILED": "Closed without a grade"
+        },
+        "verdict": {
+          "PASSED": "Passed",
+          "FAILED": "Failed",
+          "PENDING": "Pending"
+        },
+        "closure": {
+          "EXPIRED": "Expired",
+          "CANCELLED": "Cancelled",
+          "ABANDONED": "Abandoned"
+        }
+      },
+      "export": {
+        "button": "Export CSV",
+        "done": "Downloaded the CSV with {{ count }} students.",
+        "fileName": "grades-course-{{ id }}.csv"
+      },
+      "csv": {
+        "studentNumber": "File number"
+      }
     },
     "calibration": {
       "challenge": {
@@ -11828,6 +11948,7 @@
     "castleHint": "Complete towers and chests. Follow the road 👣",
     "materialFailed": "We could not open the material, try again",
     "finish": "Finish ✅",
+    "finishHint": "Open the material to be able to finish.",
     "challengeTitle": "Challenge: {{ title }}",
     "tryAgain": "Try again! 💪",
     "keepExploring": "keep exploring",
@@ -11970,6 +12091,8 @@
     "openInNewTab": "Open in a new tab",
     "closeViewer": "Close material",
     "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
+    "pdfLoading": "Loading the PDF",
+    "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}"
   },
