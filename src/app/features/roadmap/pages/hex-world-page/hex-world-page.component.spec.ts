@@ -52,6 +52,7 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     setGuideNode: vi.fn(),
     refreshVisibility: vi.fn(),
     toggleView: vi.fn().mockReturnValue('third' as const),
+    setView: vi.fn().mockImplementation((v: unknown) => v),
     startReading: vi.fn(),
     finishReading: vi.fn(),
     destroy: vi.fn(),
@@ -845,6 +846,7 @@ describe('PlayComponent', () => {
       destroy: vi.fn(),
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
+      setView: vi.fn().mockImplementation((v: unknown) => v),
     };
 
     await TestBed.configureTestingModule({
@@ -2456,6 +2458,33 @@ describe('PlayComponent', () => {
       expect(page.view()).toBe('third');
       expect(navigate).not.toHaveBeenCalled();
       expect(before).toBe('free');
+    });
+
+    it('switches camera view using 1, 2, and 3 keys', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const page = fixture.componentInstance as unknown as { view(): string };
+      const toggle = toggleButton(fixture);
+      toggle.focus();
+
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
+      fixture.detectChanges();
+      expect(page.view()).toBe('first');
+
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+      fixture.detectChanges();
+      expect(page.view()).toBe('third');
+
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+      fixture.detectChanges();
+      expect(page.view()).toBe('free');
+    });
+
+    it('renders camera selection buttons in the HUD', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const group = html(fixture).querySelector('.hud-camera-group');
+      expect(group).toBeTruthy();
+      const buttons = group?.querySelectorAll('generic-button') ?? [];
+      expect(buttons.length).toBe(3);
     });
 
     it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {

@@ -58,6 +58,12 @@
   margin-left: auto;
 }
 
+.hud-camera-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .hud-level {
   min-width: 9rem;
 }

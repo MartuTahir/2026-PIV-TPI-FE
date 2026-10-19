@@ -877,6 +877,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.view.set(this.world3d.toggleView());
   }
 
+  /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
+  protected setView(view: View): void {
+    this.view.set(this.world3d.setView(view));
+  }
+
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
   protected toggleEffects(): void {
     const next = this.theme.toggleEffects();
@@ -914,6 +919,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.openTalk();
     } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
       this.toggleView();
+    } else if (e.key === '1' && !this.inShop()) {
+      this.setView('first');
+    } else if (e.key === '2' && !this.inShop()) {
+      this.setView('third');
+    } else if (e.key === '3' && !this.inShop()) {
+      this.setView('free');
     } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
       this.toggleEffects();
     } else if (

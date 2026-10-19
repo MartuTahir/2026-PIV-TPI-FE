@@ -2931,6 +2931,13 @@ export class World3dService {
     return view;
   }
 
+  /** Sets a specific camera view: first, third, or free (hides the body in first). */
+  setView(view: View): View {
+    const active = this.camController?.setView(view) ?? view;
+    this.charController?.setViewFirst(active === 'first');
+    return active;
+  }
+
   /**
    * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,

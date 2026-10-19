@@ -52,6 +52,39 @@
       </div>
 
       <div class="hud-actions">
+        <div
+          class="hud-camera-group"
+          role="group"
+          [attr.aria-label]="'hexWorld.cameraGroupAria' | t"
+        >
+          <generic-button
+            [variant]="view() === 'first' ? 'primary' : 'ghost'"
+            size="sm"
+            (click)="setView('first')"
+            [title]="'hexWorld.cam1Title' | t"
+            [attr.aria-pressed]="view() === 'first'"
+          >
+            1: {{ 'hexWorld.camFirst' | t }}
+          </generic-button>
+          <generic-button
+            [variant]="view() === 'third' ? 'primary' : 'ghost'"
+            size="sm"
+            (click)="setView('third')"
+            [title]="'hexWorld.cam2Title' | t"
+            [attr.aria-pressed]="view() === 'third'"
+          >
+            2: {{ 'hexWorld.camThird' | t }}
+          </generic-button>
+          <generic-button
+            [variant]="view() === 'free' ? 'primary' : 'ghost'"
+            size="sm"
+            (click)="setView('free')"
+            [title]="'hexWorld.cam3Title' | t"
+            [attr.aria-pressed]="view() === 'free'"
+          >
+            3: {{ 'hexWorld.camFree' | t }}
+          </generic-button>
+        </div>
         <generic-button
           variant="ghost"
           size="sm"
