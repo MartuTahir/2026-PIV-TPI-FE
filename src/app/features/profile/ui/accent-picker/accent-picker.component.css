@@ -70,6 +70,7 @@
 .palette-name {
   font-size: var(--fs-micro);
   font-weight: 700;
+  min-width: 0;
   text-align: start;
   overflow-wrap: break-word;
 }
