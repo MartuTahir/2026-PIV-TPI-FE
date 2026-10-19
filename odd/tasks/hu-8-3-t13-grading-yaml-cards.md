@@ -1,0 +1,103 @@
+# HU-8.3-T13 Load the test cards from `grading.yml` and write them back
+
+Objective: the auto-grading tab reads the `suites` of `tests/grading.yml` into test cards and writes the cards back
+to that file, so an existing configuration is shown and edited instead of starting empty.
+Branch: `feature/hu-8-3-t13-grading-yaml-cards` (from `origin/develop` 727b5fa3a). Delivery: ask-on-risk; no PR from
+this branch (front rule: Martín Lantieri integrates). Runner: Vitest through `ng test` (`npm run test`), full gate `npm run verify`.
+
+## Specs
+
+- S1 — Problem (Martín, 19/10/2026): "en la T8 aclarás que leer un grading.yml con suites y volcarlo a tarjetas no tiene
+  tarea. Hoy eso hace que un archivo que ya trae pruebas se vea con la lista vacía en la pestaña, y las tarjetas nuevas
+  tampoco se escriben al archivo." and "necesitamos el cableado de las tarjetas con el grading.yml (guardarlas y cargarlas)".
+- S2 — Scope agreed with the user (19/10/2026): "En caso de que el grading.yml ya exista y tenga cargadas las suites,
+  pasarlas a tarjetas del front cargando su información (nombre, id, puntos, etc). Cargar lo que el profesor configura en
+  las tarjetas en el grading.yml."
+- S3 — Read (pure function, no Angular, never throws): `readGradingSuites(text: string | null)` in
+  `auto-grading/data-access/cards/grading-yaml-to-cards.ts` returns `{ cards: TestCardDraft[]; unsupported: boolean }`.
+  Per suite: `id`, `name` (strings, empty when missing), `points` (integer or `null`), `scoring` (`proportional` |
+  `all_or_nothing`), `visibility` (`tests` | `status` | `score`, `tests` when missing), `className` = the single entry of
+  `select.classes` (empty when missing or `[]`), `methods` = `select.methods` (strings, source order), `typeId` =
+  `METHODS_CARD_TYPE_ID` when `select.methods` has at least one entry, otherwise `class`. Cards are in suite order.
+  Missing `suites`, `suites: []`, empty text or `null` → no cards, `unsupported: false`.
+- S4 — Loaded cards keep their ids: `idEdited: true` (renaming a loaded card does not change its suite id, which
+  results already reference); `collapsed: false`; new client `uid` from `TEST_CARD_UID_FACTORY` or `crypto.randomUUID()`.
+- S5 — A suite the card model cannot represent makes the read `unsupported: true` and no card is created: more than one
+  class in `select.classes`; a `select` key other than `classes` and `methods`; `scoring` or `visibility` outside the
+  allowed values; `points` that is not an integer; a suite or `suites` that is not a mapping/list; a non-string id, name,
+  class or method. Assumption (to confirm with the user/Martín): the Sandbox also accepts several classes per suite;
+  the form never rewrites such a file.
+- S6 — Store: the cards slice gains `loadCards(drafts)` that replaces `cards` with the drafts (uids assigned there).
+  `AutoGradingStore.applyGradingYaml(yaml)` also loads the cards from the same text and exposes `suitesUnsupported`.
+  `reset()` keeps clearing the cards.
+- S7 — Write: every card change (add, duplicate, remove, move, edit, even split) emits through the existing
+  `gradingYamlChange` output the text of `compileGradingYaml({ profileId, timeoutSec, memoryMb, cards })` (the single
+  compile point of T8). The authoring page already puts it into `draftFiles` and saves it with "Guardar"
+  (`syncTemplate`); no new HTTP call.
+- S8 — Nothing is written when: no profile is selected yet; the YAML is invalid (`yamlInvalid`); the read was
+  `unsupported`; or the compiled text equals the current `gradingYaml` input. Opening the tab never marks the template
+  as modified (no emission caused by loading).
+- S9 — Round trip: `compileGradingYaml` of the cards read from the T8 golden (`form-canonical-v1.golden.ts`) with its
+  profile and limits returns the golden byte for byte.
+- S10 — Unsupported warning: when `unsupported` is true the tests section shows a `GenericCallout` (tone warning) with
+  i18n keys `autoGrading.cards.unsupportedTitle` / `autoGrading.cards.unsupportedDescription` in `es.json` and
+  `en.json`, card editing is disabled, and the file is left untouched. Proposed text (es): "Este grading.yml tiene
+  pruebas que el formulario no puede editar" / "Editalo desde el archivo tests/grading.yml; el formulario no lo va a
+  sobrescribir." Only kit components and `--tpi-*` tokens.
+- S11 — Limits keep working: changing profile, timeout or memory still patches the file with `patchGradingExecution`,
+  and the existing `suites` stay in the emitted YAML.
+- S12 — Docs: the T8 Taiga note ("leer un YAML y volcarlo a tarjetas (no hay tarea)") and the `TODO(follow-up)` of
+  `AutoGradingPageComponent.canLeave` point to this task; the last T8 criterion ("Un solo punto de compilación para
+  validar, probar y publicar") gets its write side here (validation stays in T9).
+
+Out of scope: validation against the Sandbox (T9), dry-run (HU-9.2-T8), YAML panel (HU-9.3-T3), the visibility control
+(HU-8.4-T3), saving to the server (already done by the authoring page).
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+| --- | --- | --- | --- | --- |
+| U1 read: `readGradingSuites` + spec (golden round trip, S5 cases) | S3, S4, S5, S9 | inline | pending | |
+| U2 store: `loadCards`, `applyGradingYaml` loads cards, `suitesUnsupported` + specs | S4, S6 | inline | pending | |
+| U3 write: page emits compiled YAML on card changes, guards of S8, limits kept + specs | S7, S8, S11 | inline | pending | |
+| U4 UI: unsupported callout, editing disabled, i18n es/en + component spec | S10 | inline | pending | |
+| U5 docs and Taiga: TODO, T8 note, T11 blocked note, full `npm run verify` | S12 | inline | pending | |
+
+Route evidence: one behaviour (read and write go together, S2), units in order (U2 needs U1, U3 needs U2), each under
+~200 lines: no Writer trigger, all inline. Forecast ~600-700 authored lines; commits per unit.
+
+## Plan detail
+
+1. U1 (RED first): spec cases — empty/null/no suites; the golden's three suites map to the expected drafts; a
+   whole-class suite has `typeId: 'class'` and no methods; missing visibility → `tests`; quoted ambiguous scalars
+   (`'1234'`, `on`, `Outer$Inner`) come back as strings; each S5 case → `unsupported: true` and `cards: []`; round trip
+   with the golden. Parse with `parseOrThrow` from `grading-yaml.util.ts` (reuse it; on `GradingYamlParseError` return
+   no cards and let `yamlInvalid` keep reporting it).
+2. U2: `loadCards` in `cards.store-slice.ts` reuses `newUid`; `applyGradingYaml` in `auto-grading.store.ts` calls
+   `readGradingSuites` once per text. Slice spec without TestBed (existing pattern); store spec for load + reset.
+3. U3: in `AutoGradingPageComponent`, an `effect` on `store.cards()` (plus profile/limits) compiles and emits, skipping
+   the S8 cases. Set `lastEmittedYaml` before emitting so the input echo does not reload the cards (existing guard of
+   the second effect). Specs: adding a card emits YAML with the suite; opening with suites does not emit; a limits
+   change keeps the suites; invalid or unsupported YAML never emits.
+4. U4: callout in `test-cards-section` (container) fed by `store.suitesUnsupported()`; disable add/duplicate/edit.
+5. U5: update the TODO comment, Taiga notes; run `npm run verify` once at the end.
+
+Risk: item 1 (it changes the stored `tests/grading.yml` of existing challenges: a wrong mapping would overwrite the
+teacher's suites). Mitigations: S5 never rewrites what it cannot represent, S8 no write on load, S9 round trip test.
+Independent verifier at the end of the feature (Verification trigger).
+
+## Log
+
+- L1 (19/10/2026, user): "Hace el análisis, armá el plan de implementación de esa feature, crea la task en taiga con un
+  formato similar al de resto de tasks con ese nivel técnico (podes basarte en alguna de la HU 8.3 que tienen alcances
+  similares) y después arrancala. Martín ya sabe que lo voy a hacer yo a eso." Then: "hace todo eso que te pedí y dejá
+  el plan escrito en algún lado y dame un prompt para empezar la ejecución de la tarea en otra sesión limpia."
+- L2 (analysis on develop 727b5fa3a): `compileGradingYaml` has no production caller. The store reads only `profile` and
+  `limits` (`readGradingExecution`, `auto-grading.store.ts:93,150`); `suites` are ignored, so the cards start empty.
+  The page writes only `profile`/`limits` through `patchGradingExecution` (`auto-grading-page.component.ts:152-176`),
+  which keeps existing `suites`. Cards live only in the store. Saving to the server already exists:
+  `template-authoring-v2-page.component.ts:405-409` binds `(gradingYamlChange)="editContent($event, file.path)"`
+  for `tests/grading.yml`; `editContent` (:942) updates `draftFiles`, `isDirty` and the leave guard cover it, and
+  `save()` (:964) calls `syncTemplate`. Card type ids from the profile catalog: `methods` and `class`.
+- L3 (19/10/2026): Taiga task HU-8.3-T13 created: id 9414156, ref 11168, status New (move it to In progress at the
+  first source write). Execution starts in a new session.
