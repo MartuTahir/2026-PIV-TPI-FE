@@ -2865,7 +2865,6 @@
       "scaleOption": "0 to {{ scale }}",
       "scoreLabel": "Score assigned out of {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Drag to reorder. Scores split themselves; type one and it stays fixed.",
       "splitEvenly": "Split evenly",
       "newQuestion": "New question",
       "moveQuestion": "Move question {{ position }}",
@@ -2897,7 +2896,6 @@
         "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
         "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
       },
-      "typeSoon": "Coming soon",
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
       "addToQuiz": "Add to quiz",
@@ -2951,17 +2949,8 @@
       "shuffle": "Shuffle questions",
       "shuffleTitle": "Put the questions in a random order; each keeps its points",
       "gameMode": {
-        "title": "Game mode",
-        "hint": "Choose how this quiz is played. Then you build its questions.",
-        "continue": "Continue",
-        "soon": "Coming soon",
         "STANDARD": {
-          "title": "Classic",
-          "description": "The questions one after another, with their points. The student answers and gets a grade."
-        },
-        "WIZARD": {
-          "title": "Wizard",
-          "description": "A duel against the wizard: every answer is a spell."
+          "title": "Classic"
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
@@ -2970,7 +2959,6 @@
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
         "label": "Steps to create the quiz",
-        "mode": "Game mode",
         "compose": "Questions",
         "review": "Review and save"
       },
@@ -11560,7 +11548,7 @@
       "CHICKEN": "Chicken",
       "FOX": "Fox",
       "DEMON": "Flying demon",
-      "FLYING_DEMON": "Flying demon",
+      "OVNI": "UFO",
       "PENGUIN": "Penguin",
       "SNOWMAN": "Snowman",
       "YETI": "Yeti",
@@ -11579,7 +11567,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demon",
-      "UFO": "UFO",
       "ALPAKING": "Flying alien",
       "CACTORO": "Cactus man"
     },

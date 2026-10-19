@@ -2865,7 +2865,6 @@
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Arrastrá para ordenar. Los puntajes se reparten solos; si escribís uno, queda fijo.",
       "splitEvenly": "Repartir parejo",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
@@ -2897,7 +2896,6 @@
         "DRAG_AND_DROP_MARKERS": "Arrastra marcadores a su lugar.",
         "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
       },
-      "typeSoon": "Próximamente",
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
       "addToQuiz": "Agregar al cuestionario",
@@ -2951,17 +2949,8 @@
       "shuffle": "Mezclar preguntas",
       "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
       "gameMode": {
-        "title": "Modo de juego",
-        "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
-        "continue": "Continuar",
-        "soon": "Próximamente",
         "STANDARD": {
-          "title": "Clásico",
-          "description": "Las preguntas una tras otra, con su puntaje. El alumno responde y recibe su nota."
-        },
-        "WIZARD": {
-          "title": "Mago",
-          "description": "Un duelo contra el mago: cada respuesta es un hechizo."
+          "title": "Clásico"
         }
       },
       "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
@@ -2970,7 +2959,6 @@
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
         "label": "Pasos para crear el cuestionario",
-        "mode": "Modo de juego",
         "compose": "Preguntas",
         "review": "Revisión y guardado"
       },
@@ -11579,7 +11567,7 @@
       "CHICKEN": "Gallina",
       "FOX": "Zorro",
       "DEMON": "Demonio volador",
-      "FLYING_DEMON": "Demonio volador",
+      "OVNI": "OVNI",
       "PENGUIN": "Pingüino",
       "SNOWMAN": "Hombre de nieve",
       "YETI": "Yeti",
@@ -11598,7 +11586,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demonio",
-      "UFO": "OVNI",
       "ALPAKING": "Alien volador",
       "CACTORO": "Hombre cactus"
     },
