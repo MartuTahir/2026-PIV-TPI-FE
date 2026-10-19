@@ -43,7 +43,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
-  GenericIconButton,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -158,7 +157,6 @@ function linesFor(s: string, untitled: string): string[] {
     GenericBadge,
     GenericButton,
     GenericEmptyState,
-    GenericIconButton,
     GenericSpinner,
     TPipe,
   ],
