@@ -16,17 +16,17 @@ export interface ResolvedPanelTarget {
   readonly target: ChatPanelTarget;
 }
 
-/**
- * Conversation a chat notification points at, read from its `targetUrl`, or `null` when the
- * url is not a direct conversation or a course room (other chat urls keep navigating).
- * A course room keeps the `?message=` a mention points at; a malformed one is dropped.
- */
 /** True when the url is a chat route. Those routes no longer open a screen of their own. */
 export function isChatUrl(url: string | null): boolean {
   const path = (url ?? '').split(/[?#]/)[0];
   return CHAT_URL.test(path) || COURSE_CHAT_URL.test(path);
 }
 
+/**
+ * Conversation a chat notification points at, read from its `targetUrl`, or `null` when the
+ * url is not a direct conversation or a course room.
+ * A course room keeps the `?message=` a mention points at; a malformed one is dropped.
+ */
 export function chatTargetFromUrl(url: string | null): ChatPanelTarget | null {
   const [path, query = ''] = (url ?? '').split('#', 1)[0].split('?', 2);
   const direct = DIRECT_URL.exec(path);

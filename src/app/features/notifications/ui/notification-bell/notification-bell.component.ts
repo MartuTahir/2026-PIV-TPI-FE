@@ -22,6 +22,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
@@ -65,7 +66,17 @@ export class NotificationBellComponent {
   private readonly i18n = inject(I18nPort);
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
+  private readonly chatPanel = inject(ChatPanelStateService);
   private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
+
+  /**
+   * Chat notices stay in the list only for a role that has the panel. Anyone else
+   * would have nowhere to open them.
+   */
+  protected readonly visibleNotifications = computed(() => {
+    const items = this.service.notifications();
+    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
+  });
 
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
@@ -164,8 +175,13 @@ export class NotificationBellComponent {
   openItem(item: UserNotification): void {
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    // Chat itself opens only from the button beside this bell.
-    if (item.targetUrl && !isChatUrl(item.targetUrl)) {
+    // A chat notice opens this panel on its conversation, including the mentioned message.
+    // A role without the panel never reaches this click: those notices are not listed.
+    if (
+      item.targetUrl &&
+      !this.chatPanel.openFromUrl(item.targetUrl) &&
+      !isChatUrl(item.targetUrl)
+    ) {
       void this.router.navigateByUrl(item.targetUrl);
     }
   }

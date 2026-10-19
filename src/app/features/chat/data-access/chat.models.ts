@@ -38,13 +38,13 @@ export interface ArchiveFlags {
   readonly pendingModerationKept: boolean;
 }
 
-/** One room returned by `GET /api/notifications/chat/conversations`. */
 /** One participant of a conversation, with the role they hold in that room. */
 export interface ConversationMember {
   readonly userId: string;
   readonly role: string;
 }
 
+/** One room returned by `GET /api/notifications/chat/conversations`. */
 export interface Conversation {
   readonly id: string;
   readonly kind: ConversationKind;

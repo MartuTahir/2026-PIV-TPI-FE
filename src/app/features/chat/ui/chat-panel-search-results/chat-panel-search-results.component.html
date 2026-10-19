@@ -43,10 +43,10 @@
                     [class.search-name-student]="result.role === 'STUDENT'"
                   >
                     {{ result.name }}
-                    @if (roleLabelKey(result.role); as key) {
-                      <span class="visually-hidden">{{ key | t }}</span>
-                    }
                   </span>
+                  @if (roleLabelKey(result.role); as key) {
+                    <span class="visually-hidden">{{ key | t }}</span>
+                  }
                 </span>
                 <span class="search-hint">{{ hintKey(result) | t }}</span>
               </span>

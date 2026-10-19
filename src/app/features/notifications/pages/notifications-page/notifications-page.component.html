@@ -57,7 +57,7 @@
         <generic-skeleton [variant]="viewMode() === 'cards' ? 'card' : 'text'" [lines]="3" />
       }
     </div>
-  } @else if (feed.items().length === 0) {
+  } @else if (visibleItems().length === 0) {
     @if (isFiltered()) {
       <generic-empty-state
         [title]="'notifications.empty.filteredTitle' | t"
@@ -79,7 +79,7 @@
       [class.history-cards]="viewMode() === 'cards'"
       [attr.aria-busy]="feed.isLoading()"
     >
-      @for (item of feed.items(); track item.id) {
+      @for (item of visibleItems(); track item.id) {
         <li>
           <app-notification-card
             [item]="item"

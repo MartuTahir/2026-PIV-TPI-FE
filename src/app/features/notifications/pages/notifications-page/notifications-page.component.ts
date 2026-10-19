@@ -24,6 +24,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { readHistoryView, saveHistoryView } from '../../data-access/history-view-preference';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
@@ -66,6 +67,7 @@ export const HISTORY_PAGE_SIZE = 20;
 })
 export class NotificationsPageComponent {
   readonly service = inject(NotificationsService);
+  private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
@@ -85,6 +87,12 @@ export class NotificationsPageComponent {
   readonly page = computed(() => this.state().page);
   readonly viewMode = signal<ViewMode>(readHistoryView());
   protected readonly isFiltered = computed(() => hasActiveFilters(this.filters()));
+
+  /** Chat notices are listed only when this role can open them in the panel. */
+  protected readonly visibleItems = computed(() => {
+    const items = this.feed.items();
+    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
+  });
 
   /** Result count for the live region, so a filter change is announced. */
   protected readonly resultsAnnouncement = computed(() =>
@@ -159,8 +167,12 @@ export class NotificationsPageComponent {
     if (!item.isRead) {
       this.service.markAsRead(item.id);
     }
-    // Chat itself opens only from the button beside the bell.
-    if (item.targetUrl && !isChatUrl(item.targetUrl)) {
+    // A chat notice opens the panel on its conversation. It never navigates to a chat url.
+    if (
+      item.targetUrl &&
+      !this.chatPanel.openFromUrl(item.targetUrl) &&
+      !isChatUrl(item.targetUrl)
+    ) {
       void this.router.navigateByUrl(item.targetUrl);
     }
   }

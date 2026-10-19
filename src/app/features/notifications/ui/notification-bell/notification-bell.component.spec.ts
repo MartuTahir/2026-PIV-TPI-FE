@@ -227,10 +227,11 @@ describe('NotificationBellComponent', () => {
     expect(service.isPanelOpen()).toBe(false);
   });
 
-  it('does not open the chat or leave the page when the notification points at a chat', async () => {
+  it('opens the chat panel on the conversation instead of navigating to the full chat', async () => {
     const conversationId = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
     http.items = [{ ...notification('chat-1'), targetUrl: `/chat/direct/${conversationId}` }];
     await create();
+    TestBed.inject(ChatPanelStateService).setAvailable(true);
     clickTrigger();
 
     const item = host().querySelector('.bell-item');
@@ -241,10 +242,28 @@ describe('NotificationBellComponent', () => {
     fixture.detectChanges();
 
     const panel = TestBed.inject(ChatPanelStateService);
-    expect(panel.isOpen()).toBe(false);
-    expect(panel.pendingTarget()).toBeNull();
+    expect(panel.isOpen()).toBe(true);
+    expect(panel.pendingTarget()).toEqual({ kind: 'direct', conversationId });
     expect(navigated).toEqual([]);
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('hides a chat notification when the role has no chat panel', async () => {
+    http.items = [
+      {
+        ...notification('chat-1'),
+        title: 'Mencion en el chat',
+        targetUrl: '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+      },
+      notification('other'),
+    ];
+    await create();
+    clickTrigger();
+
+    expect(host().textContent).not.toContain('Mencion en el chat');
+    expect(host().textContent).toContain('Nuevo desafio');
+    expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
+    expect(navigated).toEqual([]);
   });
 
   it('follows the target url the backend stored for a market notification', async () => {

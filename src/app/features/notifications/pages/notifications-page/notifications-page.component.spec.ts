@@ -292,16 +292,34 @@ describe('NotificationsPageComponent', () => {
       expect(router.navigateByUrl).toHaveBeenCalledWith('/destino/b');
     });
 
-    it('does not open the chat or navigate when the notification points at a chat', () => {
-      const chatUrl = '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    it('opens the chat panel instead of navigating for a chat notification', () => {
+      const chatUrl =
+        '/chat/courses/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30?message=aa0e8400-e29b-41d4-a716-446655440000';
       create();
+      TestBed.inject(ChatPanelStateService).setAvailable(true);
 
       fixture.componentInstance.onNotificationSelected(
         notification('chat', { targetUrl: chatUrl }),
       );
 
-      expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
-      expect(TestBed.inject(ChatPanelStateService).pendingTarget()).toBeNull();
+      expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(true);
+      expect(TestBed.inject(ChatPanelStateService).pendingTarget()).toEqual({
+        kind: 'course',
+        courseId: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+        messageId: 'aa0e8400-e29b-41d4-a716-446655440000',
+      });
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('hides a chat notification when the signed-in role has no chat panel', () => {
+      http.items = [
+        notification('chat', { targetUrl: '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30' }),
+        notification('otro'),
+      ];
+      create();
+
+      expect(host().textContent).not.toContain('Aviso chat');
+      expect(host().textContent).toContain('Aviso otro');
       expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 

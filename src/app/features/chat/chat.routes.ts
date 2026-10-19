@@ -7,6 +7,12 @@ import { redirectChatGuard } from './data-access/redirect-chat.guard';
  */
 export const CHAT_ROUTES: Routes = [
   {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [redirectChatGuard],
+    children: [],
+  },
+  {
     path: '**',
     canActivate: [redirectChatGuard],
     children: [],
