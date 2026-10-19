@@ -1046,6 +1046,31 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.rubricDirty()).toBe(false);
     });
 
+    it('treats a changed base preset of a saved custom rubric as an unsaved change', () => {
+      const advancedPreset = {
+        ...storedRubric,
+        evaluationProfileId: 'profile-advanced',
+        profileName: 'advanced',
+        presetName: 'advanced',
+      };
+      const savedCustom = { ...storedRubric, mode: 'custom' };
+      rubricApi.profiles.value = (): unknown => [storedRubric, advancedPreset];
+      rubricApi.rubric.value = (): unknown => savedCustom;
+      const host = openRubric();
+      expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+
+      editor().chooseProfile('advanced@1');
+      editor().chooseProfile('custom');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      fixture.componentInstance.cancelLeave();
+      fixture.componentInstance.selectTab('content');
+      expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
+    });
+
     it('lets the navigation go with no rubric changes', () => {
       openRubric();
 

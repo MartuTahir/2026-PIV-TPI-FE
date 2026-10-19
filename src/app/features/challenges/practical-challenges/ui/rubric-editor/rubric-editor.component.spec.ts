@@ -476,6 +476,34 @@ describe('RubricEditorComponent', () => {
       expect(fixture.componentInstance.draft().presetKey).toBe('introductory@1');
     });
 
+    it('counts a changed base preset even when the draft is back in custom mode', () => {
+      const savedCustom: EvaluationRubricResponse = { ...introductory, mode: 'custom' };
+      render(savedCustom);
+      expect(fixture.componentInstance.pendingChanges()).toBe(0);
+
+      fixture.componentInstance.chooseProfile('advanced@1');
+      fixture.componentInstance.chooseProfile('custom');
+
+      expect(fixture.componentInstance.draft().mode).toBe('custom');
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+      fixture.componentInstance.save();
+      expect(emitted[0].mode).toBe('custom');
+      expect(emitted[0].presetName).toBe('advanced');
+    });
+
+    it('does not count the base preset again after going back to the saved one', () => {
+      const savedCustom: EvaluationRubricResponse = { ...introductory, mode: 'custom' };
+      render(savedCustom);
+
+      fixture.componentInstance.chooseProfile('advanced@1');
+      fixture.componentInstance.chooseProfile('custom');
+      fixture.componentInstance.chooseProfile('introductory@1');
+      fixture.componentInstance.chooseProfile('custom');
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(0);
+    });
+
     it('save() emits the same request as the form button', () => {
       render();
       fixture.componentInstance.chooseProfile('advanced@1');

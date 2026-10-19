@@ -238,9 +238,8 @@ export class RubricEditorComponent {
   readonly pendingChanges = computed(() => {
     const stored = this.rubric();
     const draft = this.draft();
-    const profileChanged =
-      draft.mode !== stored.mode ||
-      (draft.mode === 'preset' && draft.presetKey !== presetKeyOf(stored));
+    // The base preset travels in the request in custom mode too, so it counts whatever the mode.
+    const profileChanged = draft.mode !== stored.mode || draft.presetKey !== presetKeyOf(stored);
     if (draft.mode !== 'custom') return profileChanged ? 1 : 0;
     const storedWeights = rescaleRubricWeightsForDisplay(stored.weights);
     const moved = RUBRIC_DIMENSIONS.filter(
