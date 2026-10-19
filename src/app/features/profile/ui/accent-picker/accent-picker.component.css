@@ -36,6 +36,13 @@
   gap: var(--space-2);
 }
 
+/* Three columns left 32px per name on a phone, so names were cut ("Cyber Clan" read "Cy…"). */
+@media (width <= 480px) {
+  .palettes {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .palette {
   display: flex;
   align-items: center;
@@ -63,9 +70,8 @@
 .palette-name {
   font-size: var(--fs-micro);
   font-weight: 700;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-align: start;
+  overflow-wrap: break-word;
 }
 
 .sandbox {

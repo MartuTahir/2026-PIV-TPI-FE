@@ -108,6 +108,11 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
       white-space: nowrap;
     }
 
+    /* OpenDyslexic runs wider: at 320px "Economía" overflowed its 64px slot by 2px. */
+    :host-context([data-dyslexia='on']) .item span {
+      letter-spacing: -0.02em;
+    }
+
     .item:hover,
     .item[aria-current='page'] {
       color: var(--accent-primary);
