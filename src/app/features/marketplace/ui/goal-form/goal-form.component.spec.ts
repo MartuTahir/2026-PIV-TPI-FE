@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
-import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
+import { GoalCreateRequest, GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { GoalFormComponent } from './goal-form.component';
 
 describe('GoalFormComponent', () => {
@@ -266,6 +266,264 @@ describe('GoalFormComponent', () => {
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('Solo podés cambiarlo a favor de los alumnos');
+  });
+
+  describe('rendered behaviour (CA1, CA3, CA4, BDD-2)', () => {
+    function root(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function inputLabelled(label: string): HTMLInputElement {
+      const field = Array.from(root().querySelectorAll('generic-input')).find(
+        candidate => candidate.querySelector('label')?.textContent?.trim() === label,
+      );
+      const input = field?.querySelector('input');
+      if (!input) throw new Error(`No input labelled "${label}"`);
+      return input;
+    }
+
+    function typeInto(input: HTMLInputElement, value: string): void {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function leave(input: HTMLInputElement): void {
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    /** Text of every element an `aria-describedby` points to. */
+    function descriptionOf(element: Element): string {
+      return (element.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
+        .join(' | ');
+    }
+
+    function clickButton(label: string): void {
+      Array.from(root().querySelectorAll<HTMLButtonElement>('button'))
+        .find(button => button.textContent?.trim() === label)
+        ?.click();
+      fixture.detectChanges();
+    }
+
+    const contributedGoal: GoalProfessorView = {
+      goalId: 40,
+      title: 'Meta con aportes',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      minContribution: 20,
+      maxPerStudent: 100,
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 200,
+      committedAmount: 200,
+      progressPercent: 40,
+      contributorsCount: 4,
+      closesAt: '2026-12-01T23:59:00',
+      publishedAt: '2026-10-10T10:00:00',
+      remainingSeconds: 3600,
+      hasContributions: true,
+    };
+
+    function editContributed(overrides: Partial<GoalProfessorView> = {}): void {
+      fixture.componentRef.setInput('initialGoal', { ...contributedGoal, ...overrides });
+      fixture.detectChanges();
+    }
+
+    it('moves real focus to the first invalid control after a failed submit', () => {
+      inputLabelled('Título de la meta');
+      typeInto(inputLabelled('Título de la meta'), 'Meta con título');
+
+      clickButton('Publicar meta');
+
+      // The title is valid, so focus lands on the next invalid control: the target.
+      expect(document.activeElement).toBe(inputLabelled('Meta total de monedas'));
+      expect(inputLabelled('Meta total de monedas').getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('clamps the target between the committed and the original amount on leaving the field', () => {
+      editContributed();
+      const target = inputLabelled('Meta total de monedas');
+
+      typeInto(target, '800');
+      leave(target);
+      expect(target.value).toBe('500');
+
+      typeInto(target, '150');
+      leave(target);
+      expect(target.value).toBe('200');
+
+      typeInto(target, '400');
+      leave(target);
+      expect(target.value).toBe('400');
+    });
+
+    it('only lets the minimum go down and the cap go up', () => {
+      editContributed();
+      const min = inputLabelled('Aporte mínimo por alumno (opcional)');
+      const cap = inputLabelled('Aporte máximo por alumno (opcional)');
+
+      typeInto(min, '50');
+      leave(min);
+      expect(min.value).toBe('20');
+
+      typeInto(cap, '40');
+      leave(cap);
+      expect(cap.value).toBe('100');
+
+      typeInto(min, '10');
+      leave(min);
+      typeInto(cap, '150');
+      leave(cap);
+      expect([min.value, cap.value]).toEqual(['10', '150']);
+    });
+
+    it('locks absent minimum and cap whether the API sends null or omits them', () => {
+      editContributed({ minContribution: null, maxPerStudent: undefined });
+
+      const min = inputLabelled('Aporte mínimo por alumno (opcional)');
+      const cap = inputLabelled('Aporte máximo por alumno (opcional)');
+      expect(min.disabled).toBe(true);
+      expect(cap.disabled).toBe(true);
+      expect(descriptionOf(min)).toContain('Parámetro bloqueado porque la meta ya tiene aportes.');
+      expect(descriptionOf(cap)).toContain('Parámetro bloqueado porque la meta ya tiene aportes.');
+    });
+
+    it('links the exact help text to every restricted control and group', () => {
+      editContributed();
+
+      expect(descriptionOf(inputLabelled('Meta total de monedas'))).toContain(
+        'Solo podés cambiarlo a favor de los alumnos',
+      );
+      expect(descriptionOf(inputLabelled('Aporte mínimo por alumno (opcional)'))).toContain(
+        'Solo podés cambiarlo a favor de los alumnos',
+      );
+      expect(descriptionOf(inputLabelled('Descripción del beneficio externo'))).toContain(
+        'Parámetro bloqueado porque la meta ya tiene aportes.',
+      );
+
+      const groups = Array.from(root().querySelectorAll('.control-group[role="group"]'));
+      const byLabel = (label: string): Element | undefined =>
+        groups.find(g => g.getAttribute('aria-label') === label);
+      expect(descriptionOf(byLabel('Tipo de beneficio')!)).toContain('Parámetro bloqueado');
+      expect(descriptionOf(byLabel('Modalidad de aporte')!)).toContain('Parámetro bloqueado');
+      expect(descriptionOf(byLabel('Política si no se alcanza la meta')!)).toContain(
+        'Solo podés cambiarlo a favor de los alumnos',
+      );
+    });
+
+    it('BDD-2: with contributions it can neither raise the amount nor switch to FORFEIT', () => {
+      editContributed();
+      let emitted: unknown = null;
+      component.saveChanges.subscribe(patch => (emitted = patch));
+
+      const forfeit = Array.from(
+        root().querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+      ).find(radio => radio.value === 'FORFEIT');
+      expect(forfeit?.disabled).toBe(true);
+
+      typeInto(inputLabelled('Meta total de monedas'), '900');
+      clickButton('Guardar cambios');
+
+      expect(emitted).toBeNull();
+      expect(root().textContent).toContain(
+        'El monto objetivo solo puede reducirse en una meta con aportes.',
+      );
+    });
+
+    it('shows nested backend errors on their own field, never on the goal title', () => {
+      component.benefitType.set('EXTERNAL');
+      fixture.componentRef.setInput('serverFieldErrors', {
+        'external_benefit.title': 'El beneficio necesita un título',
+      });
+      fixture.detectChanges();
+
+      const external = inputLabelled('Descripción del beneficio externo');
+      expect(external.getAttribute('aria-invalid')).toBe('true');
+      expect(descriptionOf(external)).toContain('El beneficio necesita un título');
+      expect(inputLabelled('Título de la meta').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    function sourceGroup(): Element | undefined {
+      return Array.from(root().querySelectorAll('.control-group[role="group"]')).find(
+        group => group.getAttribute('aria-label') === 'Origen del ítem de recompensa',
+      );
+    }
+
+    it('focuses the reward source when no eligible offer exists and none was chosen', () => {
+      fixture.componentRef.setInput('courseOffers', []);
+      fixture.detectChanges();
+      typeInto(inputLabelled('Título de la meta'), 'Meta con ítem');
+      typeInto(inputLabelled('Meta total de monedas'), '500');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      clickButton('Publicar meta');
+
+      const firstSource = sourceGroup()?.querySelector('input[type="radio"]');
+      expect(document.activeElement).toBe(firstSource);
+      expect(descriptionOf(sourceGroup()!)).toContain(
+        'Tenés que configurar un ítem de recompensa.',
+      );
+    });
+
+    it('links the locked help to the reward source group of a contributed ITEM goal', () => {
+      editContributed({
+        benefitType: 'ITEM',
+        externalBenefit: undefined,
+        rewardItem: { sourceOfferId: 1 },
+      });
+
+      expect(descriptionOf(sourceGroup()!)).toContain(
+        'Parámetro bloqueado porque la meta ya tiene aportes.',
+      );
+    });
+
+    it('shows the backend reward specification error on the reward source group', () => {
+      fixture.componentRef.setInput('serverFieldErrors', {
+        rewardItem: 'La recompensa está incompleta',
+      });
+      fixture.detectChanges();
+
+      expect(descriptionOf(sourceGroup()!)).toContain('La recompensa está incompleta');
+      expect(sourceGroup()?.hasAttribute('data-invalid')).toBe(true);
+    });
+
+    it('sends an explicit empty description for a template without one (GoalRewardItemDto)', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.publishGoal.subscribe(request => (emitted = request));
+      component.title.set('Meta con escudo');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      component.rewardCustomName.set('Escudo del curso');
+      component.rewardChargesStr.set('2');
+      component.closesAt.set('2026-11-20T12:00');
+
+      component.submitCreate(true);
+
+      expect(emitted).not.toBeNull();
+      expect(emitted!.rewardItem).toMatchObject({
+        templateId: 'tpl-shield',
+        customName: 'Escudo del curso',
+        customDescription: '',
+      });
+    });
+
+    it('renders a backend policy error inside the linked policy group', () => {
+      fixture.componentRef.setInput('serverFieldErrors', { on_failure: 'Política no permitida' });
+      fixture.detectChanges();
+
+      const policy = Array.from(root().querySelectorAll('.control-group[role="group"]')).find(
+        group => group.getAttribute('aria-label') === 'Política si no se alcanza la meta',
+      );
+      expect(descriptionOf(policy!)).toContain('Política no permitida');
+    });
   });
 
   describe('reward policy round trip (R1-6)', () => {
