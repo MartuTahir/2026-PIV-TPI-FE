@@ -33,13 +33,14 @@ describe('UsersTableComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('renders a student with real money and its abbreviated id', async () => {
+  it('renders a student with real money and no id while the name is unknown', async () => {
     // GIVEN / WHEN
     await render('STUDENT');
 
     // THEN
     const student = component.rows()[0];
-    expect(text()).toContain('Usuario 09819779\u2026');
+    expect(text()).toContain('Usuario sin nombre');
+    expect(text()).not.toContain('09819779');
     expect(student['allocated']).toBe('US$ 50,00');
     expect(student['consumed']).toBe('US$ 16,75');
     expect(student['remaining']).toBe('US$ 33,25');
@@ -57,14 +58,6 @@ describe('UsersTableComponent', () => {
     expect(professor['remaining']).toBe('No aplica');
     expect(professor['consumed']).not.toBe('No aplica');
     expect(text()).toContain('No aplica');
-  });
-
-  it('keeps the unusable fields reachable through the title when there is no name', async () => {
-    // GIVEN / WHEN
-    await render('PROFESSOR');
-
-    // THEN
-    expect(component.rows()[0]['fullId']).toBe(PROFESSOR_UUID);
   });
 
   it('prints money with the separators of the Spanish locale', async () => {
@@ -103,21 +96,21 @@ describe('UsersTableComponent', () => {
     expect(aligned).toEqual(['allocated', 'consumed', 'remaining', 'calls', 'tokens']);
   });
 
-  it('breaks a long user id into its head and an ellipsis', async () => {
+  it('never puts a user or course id in the rows nor in a title', async () => {
     // GIVEN / WHEN
     await render('STUDENT');
 
     // THEN
-    expect(component.rows()[0]['id']).toBe('09819779\u2026');
-    expect(component.rows()[0]['fullId']).toBe(STUDENT_UUID);
+    expect(Object.values(component.rows()[0])).not.toContain(STUDENT_UUID);
+    expect(host().querySelector('[title]')).toBeNull();
   });
 
-  it('abbreviates the course id to fit the table', async () => {
+  it('shows "Curso sin nombre" while the course name is unknown', async () => {
     // GIVEN / WHEN
     await render('STUDENT');
 
     // THEN
-    expect(component.rows()[0]['course']).toBe('34f19b88\u2026');
+    expect(component.rows()[0]['course']).toBe('Curso sin nombre');
   });
 
   it('shows the resolved course name when courseNames has it', async () => {
@@ -143,14 +136,13 @@ describe('UsersTableComponent', () => {
     fixture.componentRef.setInput('userNames', new Map([[STUDENT_UUID, 'Ana María Pérez']]));
     fixture.detectChanges();
 
-    // THEN: the name replaces the fallback, the id stays as secondary data and in the title
+    // THEN: the name replaces the fallback, with no id beside it
     const row = component.rows()[0];
     expect(row['user']).toBe('Ana María Pérez');
-    expect(row['id']).toBe('09819779\u2026');
-    expect(row['fullId']).toBe(STUDENT_UUID);
+    expect(row['unnamed']).toBe(false);
     expect(text()).toContain('Ana María Pérez');
-    expect(text()).not.toContain('Usuario 09819779');
-    expect(host().querySelector('.user-cell')?.getAttribute('title')).toBe(STUDENT_UUID);
+    expect(text()).not.toContain('Usuario sin nombre');
+    expect(text()).not.toContain('09819779');
   });
 
   it('keeps the fallback for a user whose name is not resolved', async () => {
@@ -162,6 +154,7 @@ describe('UsersTableComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(component.rows()[0]['user']).toBe('Usuario 09819779\u2026');
+    expect(component.rows()[0]['user']).toBe('Usuario sin nombre');
+    expect(component.rows()[0]['unnamed']).toBe(true);
   });
 });

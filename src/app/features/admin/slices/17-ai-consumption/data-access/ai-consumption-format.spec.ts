@@ -15,32 +15,30 @@ describe('courseLabelOf', () => {
     ['c1', 'Paradigmas de Programación'],
   ]);
 
+  const UNNAMED = 'Curso sin nombre';
+
   it('returns the resolved course name when present in the names map', () => {
     // GIVEN / WHEN / THEN
-    expect(courseLabelOf(COURSE_ID, names)).toBe('Programación IV');
-    expect(courseLabelOf('c1', names)).toBe('Paradigmas de Programación');
+    expect(courseLabelOf(COURSE_ID, names, UNNAMED)).toBe('Programación IV');
+    expect(courseLabelOf('c1', names, UNNAMED)).toBe('Paradigmas de Programación');
   });
 
-  it('falls back to abbreviated uuid when not in the names map', () => {
+  it('shows the unnamed text, never the id, when the name is not resolved', () => {
     // GIVEN / WHEN / THEN
-    expect(courseLabelOf(COURSE_ID)).toBe('0776184b…');
-    expect(courseLabelOf(COURSE_ID, new Map())).toBe('0776184b…');
-  });
-
-  it('keeps short ids unchanged when not in names map', () => {
-    // GIVEN / WHEN / THEN
-    expect(courseLabelOf('abc', new Map())).toBe('abc');
+    expect(courseLabelOf(COURSE_ID, undefined, UNNAMED)).toBe(UNNAMED);
+    expect(courseLabelOf(COURSE_ID, new Map(), UNNAMED)).toBe(UNNAMED);
+    expect(courseLabelOf('abc', new Map(), UNNAMED)).toBe(UNNAMED);
   });
 
   it('returns empty string for empty or whitespace id', () => {
     // GIVEN / WHEN / THEN
-    expect(courseLabelOf('')).toBe('');
-    expect(courseLabelOf('   ')).toBe('');
+    expect(courseLabelOf('', names, UNNAMED)).toBe('');
+    expect(courseLabelOf('   ', names, UNNAMED)).toBe('');
   });
 
   it('trims whitespace before looking up name', () => {
     // GIVEN / WHEN / THEN
-    expect(courseLabelOf(`  ${COURSE_ID}  `, names)).toBe('Programación IV');
+    expect(courseLabelOf(`  ${COURSE_ID}  `, names, UNNAMED)).toBe('Programación IV');
   });
 });
 

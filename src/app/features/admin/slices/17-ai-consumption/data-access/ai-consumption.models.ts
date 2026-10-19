@@ -261,13 +261,13 @@ export interface CoursePool {
 }
 
 /**
- * Pagination of the users screen. The 3.7.0 contract has not published its fields yet: check them
- * against the OpenAPI once it is merged.
+ * Pagination of the users screen, as llm-service answers it (`total_items`, not `total_elements`:
+ * reading the latter left the pager without a total).
  */
 export interface UsersPage {
   number: number;
   size: number;
-  totalElements: number;
+  totalItems: number;
   totalPages: number;
 }
 

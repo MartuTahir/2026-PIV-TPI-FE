@@ -5462,7 +5462,8 @@
           "calls": "Calls",
           "tokens": "Tokens"
         },
-        "userNameless": "User {{ id }}",
+        "userNameless": "Unnamed user",
+        "courseUnnamed": "Unnamed course",
         "noApplicable": "Not applicable",
         "pools": {
           "title": "Course pools of this page",
@@ -5480,9 +5481,43 @@
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
-          "nav": "Users pagination",
+          "nav": "Pagination of",
+          "pageButton": "Page",
+          "professorsNoun": "professors per course",
           "showing": "Showing",
           "of": "of"
+        },
+        "professors": {
+          "caption": "AI consumption of each professor per course, from highest to lowest cost",
+          "unnamed": "Unnamed professor",
+          "detail": "View detail",
+          "detailFor": "View detail of {{ name }}",
+          "columns": {
+            "professor": "Professor",
+            "course": "Course",
+            "cost": "Cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "detail": "Detail"
+          },
+          "drawer": {
+            "subtitle": "AI consumption per course. Amounts are estimated.",
+            "close": "Close detail",
+            "totals": "Totals",
+            "cost": "Total cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "courses": "Courses",
+            "byCourse": "Per course",
+            "share": "{{ percent }} of their cost",
+            "usage": "{{ calls }} calls · {{ tokens }} tokens",
+            "partial": "The service returned only part of the courses. Filter by course to see the rest.",
+            "history": "Monthly history",
+            "historyPendingTitle": "No monthly history yet",
+            "historyPendingDescription": "The AI service only reports each professor's total per course. The month-by-month breakdown will show here once it publishes it.",
+            "emptyTitle": "No consumption to show",
+            "emptyDescription": "This professor no longer shows in the consumption for the chosen course."
+          }
         },
         "setBudget": "Set course total",
         "saving": "Saving…",
