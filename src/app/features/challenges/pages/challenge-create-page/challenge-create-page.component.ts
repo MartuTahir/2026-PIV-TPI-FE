@@ -27,7 +27,7 @@ import {
   GenericCheckbox,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericTextarea,
   GenericSelectOption,
@@ -36,7 +36,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -97,10 +96,9 @@ import { readChallengeAuthoringContext } from '../../utils/challenge-authoring-c
     TPipe,
     GenericCallout,
     GenericCheckbox,
-    GenericModal,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
-    OverlayFocusDirective,
     FieldHelpComponent,
     HelpHintComponent,
   ],

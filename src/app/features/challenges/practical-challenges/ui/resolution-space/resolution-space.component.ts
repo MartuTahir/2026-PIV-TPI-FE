@@ -10,11 +10,10 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
@@ -30,7 +29,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [OverlayFocusDirective, MonacoEditorComponent, GenericButton, GenericModal, TPipe],
+  imports: [MonacoEditorComponent, GenericButton, GenericConfirmModal, TPipe],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
@@ -122,22 +121,16 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
       }
 
-      <generic-modal
-        [open]="confirmOpen()"
-        (openChange)="confirmOpen.set($event)"
+      <generic-confirm-modal
+        [(open)]="confirmOpen"
         [title]="'practicalUi.resolution.confirmTitle' | t"
-        [subtitle]="'practicalUi.resolution.confirmSubtitle' | t"
+        [message]="'practicalUi.resolution.confirmSubtitle' | t"
+        [confirmLabel]="'practicalUi.resolution.confirm' | t"
+        [cancelLabel]="'practicalUi.resolution.cancel' | t"
+        (confirmed)="confirmSubmit()"
       >
         <p>{{ 'practicalUi.resolution.confirmBody' | t }}</p>
-        <div footer class="resolution-space__modal-actions">
-          <generic-button variant="ghost" size="sm" (click)="confirmOpen.set(false)">
-            {{ 'practicalUi.resolution.cancel' | t }}
-          </generic-button>
-          <generic-button variant="primary" size="sm" (click)="confirmSubmit()">
-            {{ 'practicalUi.resolution.confirm' | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+      </generic-confirm-modal>
     </section>
   `,
   styles: [
@@ -165,12 +158,6 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 
       .resolution-space__actions {
         display: flex;
-        gap: 0.5rem;
-      }
-
-      .resolution-space__modal-actions {
-        display: flex;
-        justify-content: flex-end;
         gap: 0.5rem;
       }
 

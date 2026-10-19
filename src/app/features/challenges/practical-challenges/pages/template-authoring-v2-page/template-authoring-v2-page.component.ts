@@ -23,7 +23,7 @@ import {
   GenericIconButton,
   GenericInput,
   GenericMenuItem,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -34,7 +34,6 @@ import {
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
   AUTHORING_TEMPLATE_PATHS,
@@ -91,10 +90,9 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericSpinner,
     GenericIconButton,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericTabs,
-    OverlayFocusDirective,
     RubricAuthoringTabComponent,
     AutoGradingPageComponent,
     ChallengeCalibrationPanelComponent,
@@ -424,56 +422,37 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           />
         }
         @if (deleteTarget(); as target) {
-          <generic-modal
-            tone="danger"
-            size="sm"
+          <generic-confirm-modal
+            destructive
             [open]="true"
             [title]="'practicalAuthoringV2.deleteTitle' | t"
-            [subtitle]="target.path"
-            [closeLabel]="'practicalAuthoringV2.cancelDelete' | t"
-            (closed)="cancelDeletion()"
+            [message]="
+              (target.isFolder
+                ? 'practicalAuthoringV2.deleteFolderConfirmation'
+                : 'practicalAuthoringV2.deleteFileConfirmation'
+              ) | t: { path: target.path }
+            "
+            [confirmLabel]="'practicalAuthoringV2.delete' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmDeletion()"
+            (cancelled)="cancelDeletion()"
           >
-            <p>
-              {{
-                (target.isFolder
-                  ? 'practicalAuthoringV2.deleteFolderConfirmation'
-                  : 'practicalAuthoringV2.deleteFileConfirmation'
-                ) | t: { path: target.path }
-              }}
-            </p>
             <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
-            <div footer class="creation-actions">
-              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelDeletion()">
-                {{ 'practicalAuthoringV2.cancel' | t }}
-              </generic-button>
-              <generic-button variant="danger" size="sm" (click)="confirmDeletion()">
-                {{ 'practicalAuthoringV2.delete' | t }}
-              </generic-button>
-            </div>
-          </generic-modal>
+          </generic-confirm-modal>
         }
         @if (pendingLeave()) {
-          <generic-modal
-            size="sm"
+          <generic-confirm-modal
+            destructive
             [open]="true"
             [title]="'practicalAuthoringV2.rubricLeave.title' | t"
-            [subtitle]="'practicalAuthoringV2.rubricLeave.description' | t"
-            [closeLabel]="'practicalAuthoringV2.rubricLeave.stay' | t"
-            (closed)="cancelLeave()"
+            [message]="'practicalAuthoringV2.rubricLeave.description' | t"
+            [confirmLabel]="'practicalAuthoringV2.rubricLeave.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.rubricLeave.stay' | t"
+            (confirmed)="confirmLeave()"
+            (cancelled)="cancelLeave()"
           >
-            <generic-callout
-              tone="warning"
-              [title]="'practicalAuthoringV2.rubricLeave.warning' | t"
-            />
-            <div footer class="creation-actions">
-              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelLeave()">
-                {{ 'practicalAuthoringV2.rubricLeave.stay' | t }}
-              </generic-button>
-              <generic-button variant="danger" size="sm" (click)="confirmLeave()">
-                {{ 'practicalAuthoringV2.rubricLeave.confirm' | t }}
-              </generic-button>
-            </div>
-          </generic-modal>
+            <p>{{ 'practicalAuthoringV2.rubricLeave.warning' | t }}</p>
+          </generic-confirm-modal>
         }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
       </section>
