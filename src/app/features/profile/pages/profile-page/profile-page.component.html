@@ -393,19 +393,18 @@
                       (deadline && deadline !== effective
                         ? 'profile.terms.upcomingTitleDeadline'
                         : 'profile.terms.upcomingTitle'
-                      ) | t: { date: effective ?? '', deadline: deadline ?? '' }
+                      )
+                        | t
+                          : {
+                              version: upcoming.versionCode,
+                              date: effective ?? '',
+                              deadline: deadline ?? '',
+                            }
                     "
                   >
-                    <p>
-                      {{
-                        'profile.terms.upcoming'
-                          | t: { version: upcoming.versionCode, summary: upcoming.changeSummary }
-                      }}
-                    </p>
-
                     @if (upcomingAlreadyAccepted()) {
                       <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
-                      <div class="row end">
+                      <div class="row start">
                         <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
                           {{
                             (readingUpcoming()
@@ -425,7 +424,7 @@
                       </div>
                     } @else if (upcomingDismissed()) {
                       <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
-                      <div class="row end">
+                      <div class="row start">
                         <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
                           {{
                             (readingUpcoming()
@@ -444,7 +443,7 @@
                         </generic-button>
                       </div>
                     } @else {
-                      <div class="row end">
+                      <div class="row start">
                         <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
                           {{
                             (readingUpcoming()
@@ -473,6 +472,7 @@
                     }
 
                     @if (readingUpcoming()) {
+                      <p class="upcoming-summary">{{ upcoming.changeSummary }}</p>
                       @if (upcomingDocResource.isLoading()) {
                         <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
                       } @else if (upcomingDocResource.error()) {

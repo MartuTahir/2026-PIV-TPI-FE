@@ -73,8 +73,18 @@
  * clustering them at the end. `.row.end`'s own `justify-content: flex-end` already pins a
  * single button just as well, so clearing the margin here is safe for that case too.
  */
-.row.end > generic-button {
+.row.end > generic-button,
+.row.start > generic-button {
   margin-left: 0;
+}
+
+.row.start {
+  justify-content: flex-start;
+}
+
+.upcoming-summary {
+  margin: var(--space-2) 0 0;
+  font-weight: 600;
 }
 
 .upcoming-text {

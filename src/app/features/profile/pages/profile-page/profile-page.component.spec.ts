@@ -484,8 +484,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     openSecurityTab();
 
     const title = host.querySelector('generic-callout[tone="info"]')?.textContent ?? '';
-    expect(title).toContain('Próxima versión, entra en vigencia el 01/06/2026');
-    expect(title).not.toContain('debés aceptarla');
+    expect(title).toContain('Próxima versión (v2): entra en vigencia el 01/06/2026');
+    expect(title).not.toContain('aceptala antes');
   });
 
   it('also names the acceptance deadline when it differs from the effective date', () => {
@@ -495,7 +495,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       openSecurityTab();
 
       expect(host.textContent).toContain(
-        'Próxima versión, entra en vigencia el 01/06/2026 (debés aceptarla antes del 15/07/2026)',
+        'Próxima versión (v2): vigente desde el 01/06/2026 · aceptala antes del 15/07/2026',
       );
     } finally {
       currentDoc.upcoming = upcomingSummary;
@@ -508,11 +508,25 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       createFixture(me);
       openSecurityTab();
 
-      expect(host.textContent).toContain('Próxima versión, entra en vigencia el 01/06/2026');
-      expect(host.textContent).not.toContain('debés aceptarla');
+      expect(host.textContent).toContain('Próxima versión (v2): entra en vigencia el 01/06/2026');
+      expect(host.textContent).not.toContain('aceptala antes');
     } finally {
       currentDoc.upcoming = upcomingSummary;
     }
+  });
+
+  it('keeps the change summary out of the banner until the caller taps "Leer"', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(host.textContent).not.toContain('Resumen de la próxima versión.');
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.upcoming-summary')?.textContent).toContain(
+      'Resumen de la próxima versión.',
+    );
   });
 
   it('shows read/accept/dismiss actions for the upcoming version', () => {
