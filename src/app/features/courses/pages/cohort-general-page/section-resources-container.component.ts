@@ -178,6 +178,32 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.addChallenge();
   }
 
+  /**
+   * «Añadir contenido → Actividad o recurso»: opens the node dialog on a new reading. False when
+   * the section is not a roadmap unit yet, so the card falls back to the resources page.
+   */
+  addContent(): boolean {
+    return this.nodes()?.addContent() ?? false;
+  }
+
+  /**
+   * Takes the teacher to the resources of the section to upload the one a new reading needs, with
+   * the way back to this page, where the node dialog opens again with the draft.
+   */
+  openSectionResources(): void {
+    void this.router.navigate(
+      [
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        'sections',
+        this.courseSectionId(),
+        'settings',
+      ],
+      { queryParams: { tab: 'resources', returnUrl: this.router.url } },
+    );
+  }
+
   /** Opens the rules of the section's roadmap unit, as its own unit head used to. */
   openUnitRules(): void {
     this.nodes()?.openUnitRules();

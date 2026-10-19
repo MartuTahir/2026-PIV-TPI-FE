@@ -49,7 +49,9 @@ También desaparece el contrato por `postMessage` entre la página y el iframe (
 - **Mapa hexagonal**: `pages/hex-world-page/`, `engine/world-3d.service.ts` (a pesar del nombre, es el motor del
   mapa hexagonal), `domain/world-gen/` y `src/assets/roadmap/world/`.
 - **Avatar** (lo usan el mapa hexagonal y el editor de avatar): `world-3d/avatar-preview.html`, `avatar-glb.js`,
-  `avatar-modular-core.js`, `world-3d/Assets/{CharacterV2,Cosmetics,Avatar}`.
+  `avatar-modular-core.js`, `world-3d/Assets/{CharacterV2,Avatar}`.
+- `world-3d/Assets/Cosmetics` (con `cosmetics.js`) se borró después: solo lo cargaba `avatar-preview.html`,
+  y el avatar actual usa los cosméticos de `assets/harbor/cosmetics/`.
 
 ## Pendiente sugerido
 

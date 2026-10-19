@@ -10,7 +10,7 @@
   },
   "src/app/features/admin/pages/users-list-page/users-list-page.component.html": {
     "table": 2,
-    "button": 5
+    "button": 4
   },
   "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.html": {
     "table": 6
@@ -128,9 +128,6 @@
   },
   "src/app/features/courses/ui/section-reorder-list/section-reorder-list.component.ts": {
     "button": 1
-  },
-  "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
-    "input": 1
   },
   "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {
     "button": 1

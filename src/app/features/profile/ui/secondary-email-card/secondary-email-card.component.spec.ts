@@ -39,6 +39,8 @@ describe('SecondaryEmailCardComponent', () => {
 
   it('opens the add modal from an empty card', () => {
     create();
+    expect(host.textContent).not.toContain('Agregá un correo personal de respaldo.');
+    expect(host.querySelector('app-help-hint')).not.toBeNull();
     clickLabel('Agregar correo');
     expect(host.textContent).toContain('Correo personal');
   });
