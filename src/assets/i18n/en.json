@@ -4336,7 +4336,8 @@
       "course": {
         "label": "Course",
         "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others"
+        "otherUnread": "+{{ count }} in others",
+        "unread": "{{ count }} unread"
       },
       "tabs": {
         "aria": "Chat type",

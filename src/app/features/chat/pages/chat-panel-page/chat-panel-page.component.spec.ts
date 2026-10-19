@@ -271,12 +271,16 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const trigger = element.querySelector<HTMLButtonElement>('.picker-trigger');
+    const trigger = element.querySelector<HTMLButtonElement>(
+      'app-chat-panel-course-picker [role="combobox"]',
+    );
     expect(trigger).not.toBeNull();
     trigger?.click();
     fixture.detectChanges();
 
-    const options = element.querySelectorAll<HTMLButtonElement>('.picker-option');
+    const options = element.querySelectorAll<HTMLElement>(
+      'app-chat-panel-course-picker [role="option"]',
+    );
     expect(options.length).toBe(2);
 
     options[1].click();
@@ -387,7 +391,7 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(element.querySelector('.picker-trigger')).not.toBeNull();
+    expect(element.querySelector('app-chat-panel-course-picker generic-select')).not.toBeNull();
     expect(element.textContent).toContain('Matemática');
     expect(element.textContent).toContain('+4 en otros');
   });
