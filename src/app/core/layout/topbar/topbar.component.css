@@ -32,6 +32,7 @@
 }
 
 .me-chip {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -49,6 +50,17 @@
 .me-chip:hover,
 .me-chip[aria-expanded='true'] {
   background: var(--bg-surface-alt);
+}
+
+.chip-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  pointer-events: none;
+}
+
+.item-dot {
+  margin-left: auto;
 }
 
 .me-name {

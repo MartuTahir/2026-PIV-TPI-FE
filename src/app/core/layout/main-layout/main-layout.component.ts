@@ -15,8 +15,6 @@ import { filter, fromEvent, skip } from 'rxjs';
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
-import { TermsService } from '../../../features/auth/data-access/terms.service';
-import { TermsNoticeBannerComponent } from '../../../features/auth/ui/terms-notice-banner/terms-notice-banner.component';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -45,7 +43,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
-    TermsNoticeBannerComponent,
   ],
   template: `
     <a class="skip-link" href="#main" (click)="skipToMain($event)">
@@ -60,17 +57,9 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           #topbar
           [user]="user()"
           [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
+          [termsPending]="termsPending()"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
-        />
-        <app-terms-notice-banner
-          [visible]="termsNoticeVisible()"
-          [doc]="termsNoticeDoc()"
-          [dismissing]="termsNoticeDismissing()"
-          [accepting]="termsNoticeAccepting()"
-          [error]="termsNoticeError()"
-          (dismiss)="dismissTermsNotice()"
-          (acceptNow)="acceptTermsNoticeNow()"
         />
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
@@ -254,7 +243,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 export class MainLayoutComponent {
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly termsService = inject(TermsService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
@@ -262,22 +250,9 @@ export class MainLayoutComponent {
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
+  /** A newer terms version is waiting: the account menu points the user to the profile. */
+  protected readonly termsPending = this.tokenStore.termsNoticePending;
   protected resizing = false;
-
-  /** Whether the session claims call for the terms notice at all (scenarios 4a/5a). */
-  private readonly termsNoticeWanted = computed(
-    () => this.tokenStore.newerTermsAvailable() && !this.tokenStore.termsReacceptanceRequired(),
-  );
-  private readonly currentTermsResource = this.termsService.currentTermsResource(
-    this.termsNoticeWanted,
-  );
-  protected readonly termsNoticeDoc = computed(() => this.currentTermsResource.value());
-  protected readonly termsNoticeVisible = computed(
-    () => this.termsNoticeWanted() && !!this.termsNoticeDoc(),
-  );
-  protected readonly termsNoticeDismissing = signal(false);
-  protected readonly termsNoticeAccepting = signal(false);
-  protected readonly termsNoticeError = signal(false);
 
   protected startPanelResize(event: PointerEvent): void {
     if (event.button !== 0) return;
@@ -377,44 +352,6 @@ export class MainLayoutComponent {
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),
-    });
-  }
-
-  /** "Entendido": marks the notice seen without formally accepting it (scenarios 4a/5a). */
-  protected dismissTermsNotice(): void {
-    if (this.termsNoticeDismissing()) return;
-    this.termsNoticeDismissing.set(true);
-    this.termsNoticeError.set(false);
-    this.termsService.dismissTermsNotice().subscribe({
-      next: () => {
-        this.termsNoticeDismissing.set(false);
-        this.tokenStore.patchClaims({ newerTermsAvailable: false });
-      },
-      error: () => {
-        this.termsNoticeDismissing.set(false);
-        this.termsNoticeError.set(true);
-      },
-    });
-  }
-
-  /** "Aceptar ya mismo": accepts ahead of the enforcementDate, while there's still time. */
-  protected acceptTermsNoticeNow(): void {
-    const versionCode = this.termsNoticeDoc()?.versionCode;
-    if (!versionCode || this.termsNoticeAccepting()) return;
-    this.termsNoticeAccepting.set(true);
-    this.termsNoticeError.set(false);
-    this.termsService.acceptTerms(versionCode).subscribe({
-      next: () => {
-        this.termsNoticeAccepting.set(false);
-        this.tokenStore.patchClaims({
-          newerTermsAvailable: false,
-          termsReacceptanceRequired: false,
-        });
-      },
-      error: () => {
-        this.termsNoticeAccepting.set(false);
-        this.termsNoticeError.set(true);
-      },
     });
   }
 }

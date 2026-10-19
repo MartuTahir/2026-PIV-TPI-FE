@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -9,6 +9,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
@@ -348,6 +349,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   let dismissTermsNotice: Mock<(versionCode?: string) => Observable<void>>;
   let withdrawPreAcceptance: Mock<() => Observable<void>>;
   let profileMe: Mock<() => Observable<MeResponse>>;
+  let patchClaims: Mock<(claims: unknown) => void>;
+  let termsNoticePending: WritableSignal<boolean>;
 
   const upcomingSummary = {
     versionCode: 'v2',
@@ -385,6 +388,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     dismissTermsNotice = vi.fn(() => of(undefined));
     withdrawPreAcceptance = vi.fn(() => of(undefined));
     profileMe = vi.fn(() => of(meResponse));
+    patchClaims = vi.fn();
+    termsNoticePending = signal(true);
 
     const currentResource = {
       value: (): TermsOfServiceDocument => currentDoc,
@@ -434,6 +439,16 @@ describe('ProfilePageComponent upcoming terms notice', () => {
             withdrawPreAcceptance: (): Observable<void> => withdrawPreAcceptance(),
             revokeTerms: (): Observable<void> => of(undefined),
           } as unknown as TermsService,
+        },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            termsNoticePending,
+            patchClaims: (claims: unknown): void => patchClaims(claims),
+            // PermissionsService reads these; no session claims in this spec.
+            hasAnyRole: (): boolean => false,
+            isAdmin: (): boolean => false,
+          },
         },
         {
           provide: AuthService,
@@ -512,6 +527,63 @@ describe('ProfilePageComponent upcoming terms notice', () => {
 
     expect(host.textContent).toContain('Marcada como vista.');
     expect(findButton('Ignorar por ahora')).toBeFalsy();
+  });
+
+  it('still lets the caller read and accept the upcoming version after dismissing it', () => {
+    createFixture({ ...me, termsLastSeenVersion: 'v2' });
+    openSecurityTab();
+
+    expect(findButton('Leer')).toBeTruthy();
+    expect(findButton('Aceptar ahora')).toBeTruthy();
+
+    findButton('Aceptar ahora')?.click();
+    fixture.detectChanges();
+
+    expect(acceptTerms).toHaveBeenCalledWith('v2');
+  });
+
+  it('clears the terms dots once the notice is dismissed', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    findButton('Ignorar por ahora')?.click();
+
+    expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: false });
+  });
+
+  it('clears the terms dots once the upcoming version is accepted', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    findButton('Aceptar ahora')?.click();
+
+    expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: false });
+  });
+
+  it('flags the security tab and the terms card while a notice is pending, and only then', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(host.querySelector('generic-tabs.terms-pending')).not.toBeNull();
+    expect(host.querySelector('#profile-terms-title app-notice-dot')).not.toBeNull();
+
+    termsNoticePending.set(false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-tabs.terms-pending')).toBeNull();
+    expect(host.querySelector('#profile-terms-title app-notice-dot')).toBeNull();
+  });
+
+  it('keeps the withdraw-acceptance button inside the current terms disclosure', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    const widget = host.querySelector('app-terms-acceptance');
+    const revoke = Array.from(widget?.querySelectorAll('generic-disclosure button') ?? []).find(
+      button => button.textContent?.trim() === 'Retirar mi aceptación',
+    );
+
+    expect(revoke).toBeTruthy();
   });
 
   it('shows "already accepted" with a Leer button and a withdraw button once accepted', () => {

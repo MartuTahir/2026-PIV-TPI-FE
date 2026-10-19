@@ -30,6 +30,23 @@
   justify-content: safe center;
 }
 
+/* Dot after the "Security and session" label while there is a terms notice waiting. */
+.tabs.terms-pending ::ng-deep .tpi-tab[data-tab-id='security']::after {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.title-with-dot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .pane {
   display: flex;
   flex-direction: column;

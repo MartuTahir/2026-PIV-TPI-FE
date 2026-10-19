@@ -48,7 +48,12 @@
       />
     }
 
-    <generic-tabs class="tabs" [tabs]="tabs()" [(activeId)]="activeTab" />
+    <generic-tabs
+      class="tabs"
+      [class.terms-pending]="termsPending()"
+      [tabs]="tabs()"
+      [(activeId)]="activeTab"
+    />
 
     <!-- TODO(ui-kit#34): label the panel with its tab once GenericTabs exposes tab ids. -->
     <section class="pane" role="tabpanel" [attr.aria-label]="activeTabLabel()">
@@ -309,7 +314,12 @@
           <div class="security-row">
             <generic-card>
               <section class="panel" aria-labelledby="profile-terms-title">
-                <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
+                <h2 id="profile-terms-title" class="title-with-dot">
+                  {{ 'profile.terms.title' | t }}
+                  @if (termsPending()) {
+                    <app-notice-dot [label]="'navbar.account.termsPending' | t" />
+                  }
+                </h2>
                 <p class="lead">{{ 'profile.terms.lead' | t }}</p>
                 @if (!me.termsVersion) {
                   <div class="row">
@@ -404,6 +414,24 @@
                       </div>
                     } @else if (upcomingDismissed()) {
                       <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
+                      <div class="row end">
+                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                          {{
+                            (readingUpcoming()
+                              ? 'profile.terms.upcomingHide'
+                              : 'profile.terms.upcomingRead'
+                            ) | t
+                          }}
+                        </generic-button>
+                        <generic-button
+                          variant="primary"
+                          size="sm"
+                          [disabled]="upcomingAccepting()"
+                          (click)="acceptUpcoming()"
+                        >
+                          {{ 'profile.terms.upcomingAccept' | t }}
+                        </generic-button>
+                      </div>
                     } @else {
                       <div class="row end">
                         <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">

@@ -15,14 +15,6 @@
     "entryTitle": "Version {{ version }}",
     "noun": "versions"
   },
-  "termsNotice": {
-    "title": "There's a new version of the Terms and Conditions",
-    "simple": "We published a new version. Accepting it isn't mandatory yet.",
-    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
-    "acceptNow": "Accept now",
-    "dismiss": "Got it",
-    "actionFailed": "We couldn't process that action. Please try again."
-  },
   "myTermsHistory": {
     "title": "Acceptance history",
     "summary": "A log of when you accepted or revoked each version.",
@@ -2051,6 +2043,7 @@
     "skipToContent": "Skip to content",
     "account": {
       "open": "Account menu for {{ name }}",
+      "termsPending": "There is news in the Terms and Conditions",
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",

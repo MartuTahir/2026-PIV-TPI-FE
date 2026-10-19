@@ -51,6 +51,8 @@ import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { NoticeDotComponent } from '../../../../core/ui/notice-dot/notice-dot.component';
 import {
   DESCRIPTION_MAX_LENGTH,
   UpdateProfileDetailsRequest,
@@ -148,6 +150,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TermsAcceptanceComponent,
     TermsHistoryComponent,
     MyTermsHistoryComponent,
+    NoticeDotComponent,
     BannerCropDialogComponent,
     ChangePasswordFormComponent,
   ],
@@ -207,6 +210,9 @@ export class ProfilePageComponent {
   protected readonly bannerDraft = signal<File | null>(null);
 
   private readonly termsService = inject(TermsService);
+  private readonly tokenStore = inject(TokenStoreService);
+  /** A newer terms version is waiting: dots on the security tab and on the terms card. */
+  protected readonly termsPending = this.tokenStore.termsNoticePending;
   /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
   protected readonly currentTermsResource = this.termsService.currentTermsResource();
   protected readonly upcomingTerms = computed(() => this.currentTermsResource.value()?.upcoming);
@@ -686,7 +692,10 @@ export class ProfilePageComponent {
       this.upcomingAccepting,
       this.upcomingActionError,
       'profile.terms.upcomingAcceptFailed',
-      () => this.refreshMe(),
+      () => {
+        this.tokenStore.patchClaims({ newerTermsAvailable: false });
+        this.refreshMe();
+      },
     );
   }
 
@@ -699,7 +708,13 @@ export class ProfilePageComponent {
       this.currentGraceAccepting,
       this.currentGraceError,
       'profile.terms.graceAcceptFailed',
-      () => this.refreshMe(),
+      () => {
+        this.tokenStore.patchClaims({
+          newerTermsAvailable: false,
+          termsReacceptanceRequired: false,
+        });
+        this.refreshMe();
+      },
     );
   }
 
@@ -728,6 +743,7 @@ export class ProfilePageComponent {
       () => {
         // Same value the backend just stored, without waiting for another GET /me.
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: upcoming.versionCode } : me));
+        this.tokenStore.patchClaims({ newerTermsAvailable: false });
         this.readingUpcoming.set(false);
       },
     );

@@ -15,14 +15,6 @@
     "entryTitle": "Versión {{ version }}",
     "noun": "versiones"
   },
-  "termsNotice": {
-    "title": "Hay una nueva versión de los Términos y Condiciones",
-    "simple": "Publicamos una nueva versión. Todavía no es obligatorio aceptarla.",
-    "withDeadline": "A partir del {{ date }} vas a tener que aceptar los nuevos términos.",
-    "acceptNow": "Aceptar ya mismo",
-    "dismiss": "Entendido",
-    "actionFailed": "No pudimos procesar la acción. Probá de nuevo."
-  },
   "myTermsHistory": {
     "title": "Historial de aceptaciones",
     "summary": "Registro de cuándo aceptaste o retiraste cada versión.",
@@ -2051,6 +2043,7 @@
     "skipToContent": "Saltar al contenido",
     "account": {
       "open": "Menú de cuenta de {{ name }}",
+      "termsPending": "Hay novedades en los Términos y Condiciones",
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
