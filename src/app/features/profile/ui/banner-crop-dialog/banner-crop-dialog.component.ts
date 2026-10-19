@@ -108,10 +108,9 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
               variant="quiet"
               size="sm"
               [disabled]="busy() || zoom() <= minZoom"
-              [attr.aria-label]="'profile.banner.adjust.zoomOut' | t"
               (click)="adjustZoom(-zoomStep)"
             >
-              −
+              {{ 'profile.banner.adjust.zoomOut' | t }}
             </generic-button>
             <output class="zoom-value" [attr.aria-label]="'profile.banner.adjust.zoomValue' | t">
               {{ zoomPercent() }}%
@@ -120,10 +119,9 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
               variant="quiet"
               size="sm"
               [disabled]="busy() || zoom() >= maxZoom"
-              [attr.aria-label]="'profile.banner.adjust.zoomIn' | t"
               (click)="adjustZoom(zoomStep)"
             >
-              +
+              {{ 'profile.banner.adjust.zoomIn' | t }}
             </generic-button>
           </div>
         </div>
