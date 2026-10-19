@@ -9,16 +9,13 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButtonStyle,
-  GenericCard,
-  GenericSkeleton,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { CurrentUserIdentity } from '../../../courses/data-access/cohort-tutors.util';
+import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CohortCardComponent } from '../../../courses/ui/cohort-card/cohort-card.component';
 import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendance-row.component';
 
 /** Signals already visible in one professor's course: attendance alert and enrollment queue. */
@@ -27,30 +24,23 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
   standalone: true,
   imports: [
     RouterLink,
+    CohortCardComponent,
     GenericBadge,
-    GenericButtonStyle,
-    GenericCard,
     GenericSkeleton,
-    GenericTitle,
     HomeAttendanceRowComponent,
     TPipe,
   ],
   template: `
-    <generic-card padding="md">
-      <article>
-        <div class="course-head">
-          <generic-title [level]="3">{{ name() }}</generic-title>
-          <a
-            genericButton
-            variant="ghost"
-            size="sm"
-            [routerLink]="['/courses', cohortId(), 'general']"
-          >
-            {{ 'homeSummary.openCourse' | t }}
-          </a>
-        </div>
+    <app-cohort-card
+      [cohort]="cohort()"
+      [currentUser]="currentUser()"
+      view="cards"
+      (viewCohort)="opened.emit($event.id)"
+      (openRoadmap)="openRoadmap.emit($event.id)"
+    >
+      <div dashboard-meta class="dashboard-meta">
         <app-home-attendance-row
-          [cohortId]="cohortId()"
+          [cohortId]="cohort().id"
           [name]="'homeSummary.professor.attendance' | t"
           [isStudent]="false"
           (flaggedChange)="flaggedChange.emit($event)"
@@ -62,31 +52,33 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
           } @else if (pending.error()) {
             <span>—</span>
           } @else {
-            <a [routerLink]="['/courses', cohortId(), 'participants']">
+            <a [routerLink]="['/courses', cohort().id, 'participants']">
               <generic-badge [tone]="pendingCount() > 0 ? 'gold' : 'success'" size="sm">
                 {{ pendingCount() }}
               </generic-badge>
             </a>
           }
         </div>
-        <a class="grade-link" [routerLink]="['/courses', cohortId(), 'grades']">
+        <a class="grade-link" [routerLink]="['/courses', cohort().id, 'grades']">
           {{ 'homeSummary.professor.grades' | t }} →
         </a>
-      </article>
-    </generic-card>
+      </div>
+    </app-cohort-card>
   `,
   styleUrl: './professor-course-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfessorCourseSummaryComponent {
   private readonly courses = inject(CoursesService);
-  readonly cohortId = input.required<string>();
-  readonly name = input.required<string>();
+  readonly cohort = input.required<CourseCohortItem>();
+  readonly currentUser = input<CurrentUserIdentity | null>(null);
   readonly flaggedChange = output<{ cohortId: string; count: number }>();
   readonly pendingChange = output<{ cohortId: string; count: number }>();
+  readonly opened = output<string>();
+  readonly openRoadmap = output<string>();
 
   protected readonly pending = this.courses.getCohortEnrollmentsResource(
-    () => this.cohortId(),
+    () => this.cohort().id,
     () => 'PENDING',
     () => 0,
     () => 1,
@@ -97,7 +89,7 @@ export class ProfessorCourseSummaryComponent {
 
   constructor() {
     effect(() => {
-      const id = this.cohortId();
+      const id = this.cohort().id;
       if (this.pending.hasValue()) {
         this.pendingChange.emit({ cohortId: id, count: this.pendingCount() });
       }

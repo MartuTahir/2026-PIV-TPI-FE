@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButtonStyle,
@@ -10,6 +10,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { ProfessorCourseSummaryComponent } from '../professor-course-summary/professor-course-summary.component';
@@ -40,14 +41,12 @@ import { ProfessorCourseSummaryComponent } from '../professor-course-summary/pro
         icon="users"
         [label]="'homeSummary.professor.flagged' | t"
         [value]="flaggedReady() ? flaggedTotal() : '—'"
-        [hint]="'homeSummary.professor.visibleHint' | t"
         [tone]="flaggedTotal() > 0 ? 'gold' : 'success'"
       />
       <generic-stat
         icon="clock"
         [label]="'homeSummary.professor.pending' | t"
         [value]="pendingReady() ? pendingTotal() : '—'"
-        [hint]="'homeSummary.professor.visibleHint' | t"
       />
     </generic-dashboard>
     <section aria-labelledby="professor-courses-heading">
@@ -68,10 +67,12 @@ import { ProfessorCourseSummaryComponent } from '../professor-course-summary/pro
           @for (course of visibleCourses(); track course.id) {
             <li>
               <app-professor-course-summary
-                [cohortId]="course.id"
-                [name]="course.courseBaseName"
+                [cohort]="course"
+                [currentUser]="currentUser()"
                 (flaggedChange)="setFlagged($event)"
                 (pendingChange)="setPending($event)"
+                (opened)="openCourse($event)"
+                (openRoadmap)="openRoadmap($event)"
               />
             </li>
           }
@@ -83,8 +84,11 @@ import { ProfessorCourseSummaryComponent } from '../professor-course-summary/pro
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfessorHomeComponent {
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   readonly totalCourses = input.required<number>();
+  protected readonly currentUser = this.auth.currentUser;
   protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
   private readonly flagged = signal<Record<string, number>>({});
   private readonly pending = signal<Record<string, number>>({});
@@ -107,5 +111,13 @@ export class ProfessorHomeComponent {
 
   protected setPending(event: { cohortId: string; count: number }): void {
     this.pending.update(current => ({ ...current, [event.cohortId]: event.count }));
+  }
+
+  protected openCourse(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId]);
+  }
+
+  protected openRoadmap(cohortId: string): void {
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 }

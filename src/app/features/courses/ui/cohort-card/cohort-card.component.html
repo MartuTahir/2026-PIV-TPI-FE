@@ -179,6 +179,8 @@
       @if (settings().tags && settings().tags.length > 0) {
         <app-course-tags [tags]="settings().tags" />
       }
+
+      <ng-content select="[dashboard-meta]" />
     </div>
 
     <footer class="tile-foot">
