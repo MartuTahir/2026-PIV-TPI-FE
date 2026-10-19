@@ -99,7 +99,15 @@ describe('AttendanceHistoryPageComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(async () => {
+    // The page shows the current week: pin the clock to the week of the fixture classes.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 12));
+
     saveRecords.mockReset();
     await TestBed.configureTestingModule({
       imports: [AttendanceHistoryPageComponent],
