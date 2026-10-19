@@ -120,7 +120,7 @@ describe('AttendanceStartPageComponent', () => {
     });
   });
 
-  it('opens a QR class and goes to its panel', () => {
+  it('opens a QR class labelled "QR" and goes to its panel', () => {
     buttonWithText('Iniciar clase con QR').click();
     fixture.detectChanges();
 

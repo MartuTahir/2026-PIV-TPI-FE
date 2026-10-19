@@ -42,12 +42,6 @@
       <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
-        <app-equip-summary
-          [summary]="equipSummary.value()"
-          [loading]="equipSummary.isLoading()"
-          [error]="equipSummaryError()"
-          (retry)="equipSummary.reload()"
-        />
         <app-economy-inventory
           [course]="loaded"
           [saving]="savingEquipment()"
@@ -59,12 +53,6 @@
           [course]="loaded"
           [active]="resourceFilter()"
           (filter)="filterBy($event)"
-        />
-        <app-pending-purchases
-          [purchases]="pendingPurchases.value()"
-          [loading]="pendingPurchases.isLoading()"
-          [error]="pendingPurchasesError()"
-          (retry)="pendingPurchases.reload()"
         />
         <div class="wallet">
           <app-wallet-movements
