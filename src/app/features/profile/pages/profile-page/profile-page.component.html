@@ -178,6 +178,13 @@
                     [checked]="colorblind()"
                     (checkedChange)="setColorblind($event)"
                   />
+                  <generic-switch
+                    data-testid="dyslexia-switch"
+                    [label]="'profile.appearance.dyslexia' | t"
+                    [hint]="'profile.appearance.dyslexiaHint' | t"
+                    [checked]="dyslexia()"
+                    (checkedChange)="setDyslexia($event)"
+                  />
                 </div>
               </div>
 
