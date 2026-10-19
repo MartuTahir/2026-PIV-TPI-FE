@@ -1,9 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
+import { Observable, timeout } from 'rxjs';
+
 import { HttpGenericService } from '../../../core/http';
 import { GoalPageResponse } from './course-goals-manage.models';
-import { GoalStudentView } from './course-goals-student.models';
+import {
+  GoalContributionRequest,
+  GoalContributionResponse,
+  GoalStudentView,
+} from './course-goals-student.models';
 
 /**
  * tpi-market's page size cap. The student list asks for one full page and splits it into
@@ -13,7 +19,13 @@ import { GoalStudentView } from './course-goals-student.models';
 export const STUDENT_GOALS_FETCH_SIZE = 100;
 
 /**
- * Student queries for the collective goals of a course (US-9478, US-9481).
+ * Longest wait for tpi-market to accept a contribution (`202`). A timed out request may still
+ * have been processed: the retry must reuse the same idempotency key.
+ */
+export const CONTRIBUTION_REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Student queries and commands for the collective goals of a course (US-9478, US-9481).
  * Never calls the contributors endpoint: students do not see who contributed nor how much (D16).
  */
 @Injectable({ providedIn: 'root' })
@@ -56,5 +68,27 @@ export class CourseGoalsStudentService {
       const gid = goalId();
       return id && gid ? `${this.goalsBasePath(id)}/${gid}` : undefined;
     });
+  }
+
+  /**
+   * Contributes to an open goal (US-9473). Accounting confirms the hold later, so the `202`
+   * carries a contribution still in flight. Fails with an RxJS `TimeoutError` after
+   * {@link CONTRIBUTION_REQUEST_TIMEOUT_MS}; a retry must reuse the same idempotency key.
+   * @param courseId the course-cohort id
+   * @param goalId the goal id
+   * @param request the amount and the idempotency key of this attempt
+   * @returns the accepted contribution with its real amount
+   */
+  contribute(
+    courseId: string,
+    goalId: number,
+    request: GoalContributionRequest,
+  ): Observable<GoalContributionResponse> {
+    return this.httpService
+      .post<GoalContributionResponse, GoalContributionRequest>(
+        `${this.goalsBasePath(courseId)}/${goalId}/contributions`,
+        request,
+      )
+      .pipe(timeout(CONTRIBUTION_REQUEST_TIMEOUT_MS));
   }
 }

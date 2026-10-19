@@ -2,11 +2,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
-import { GoalStudentView } from '../../data-access/course-goals-student.models';
+import {
+  GoalContributionResponse,
+  GoalStudentView,
+} from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalDetailStudentPageComponent } from './goal-detail-student-page.component';
@@ -51,6 +55,12 @@ describe('GoalDetailStudentPageComponent', () => {
   const hasValue = signal(true);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  let contributions: Subject<GoalContributionResponse>[] = [];
+  const contribute = vi.fn(() => {
+    const response = new Subject<GoalContributionResponse>();
+    contributions.push(response);
+    return response;
+  });
 
   const native = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => native().textContent ?? '';
@@ -65,6 +75,8 @@ describe('GoalDetailStudentPageComponent', () => {
     hasValue.set(true);
     error.set(undefined);
     reload.mockClear();
+    contribute.mockClear();
+    contributions = [];
 
     await TestBed.configureTestingModule({
       imports: [GoalDetailStudentPageComponent],
@@ -76,6 +88,7 @@ describe('GoalDetailStudentPageComponent', () => {
           provide: CourseGoalsStudentService,
           useValue: {
             get: vi.fn().mockReturnValue({ value, isLoading: loading, hasValue, error, reload }),
+            contribute,
           },
         },
         {
@@ -267,7 +280,9 @@ describe('GoalDetailStudentPageComponent', () => {
     native().querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
     expect(reload).toHaveBeenCalled();
   });
-  describe('contribution (Taiga #9568)', () => {
+  describe('contribution (Taiga #9568, #9569)', () => {
+    afterEach(() => fixture.destroy());
+
     const type = (value: string): void => {
       const input = native().querySelector<HTMLInputElement>('app-goal-contribution-form input');
       if (!input) throw new Error('no amount field');
@@ -298,21 +313,82 @@ describe('GoalDetailStudentPageComponent', () => {
 
       expect(dialog()).not.toBeNull();
       expect(dialog()?.textContent).toContain('Vas a aportar 60 monedas');
-      expect(fixture.componentInstance.acceptedAmount()).toBeNull();
+      expect(contribute).not.toHaveBeenCalled();
 
       dialog()?.querySelectorAll<HTMLButtonElement>('generic-button button')[0].click();
       fixture.detectChanges();
       expect(dialog()).toBeNull();
-      expect(fixture.componentInstance.acceptedAmount()).toBeNull();
+      expect(contribute).not.toHaveBeenCalled();
     });
 
-    it('accepts the amount once the student confirms', () => {
+    const confirm = (): void => {
+      dialog()?.querySelectorAll<HTMLButtonElement>('generic-button button')[1].click();
+      fixture.detectChanges();
+    };
+
+    it('sends the confirmed amount with an idempotency key once the student confirms', () => {
       show(openGoal);
       type('60');
       submit();
-      dialog()?.querySelectorAll<HTMLButtonElement>('generic-button button')[1].click();
+      confirm();
+      expect(contribute).toHaveBeenCalledOnce();
+      const [courseId, goalId, request] = contribute.mock.calls[0] as unknown as [
+        string,
+        number,
+        { amount: number; idempotencyKey: string },
+      ];
+      expect([courseId, goalId, request.amount]).toEqual(['COURSE_PROG4_2026', 10, 60]);
+      expect(request.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+      expect(text()).toContain('Enviando tu aporte');
+    });
+
+    it('disables the form while the contribution is in flight and shows the real amount', () => {
+      show(openGoal);
+      type('500');
+      submit();
+      confirm();
+      const button = native().querySelector<HTMLButtonElement>(
+        'app-goal-contribution-form generic-button button',
+      );
+      expect(button?.disabled).toBe(true);
+
+      contributions[0].next({
+        contributionId: 1,
+        requestedAmount: 130,
+        effectiveAmount: 90,
+        status: 'INCREASE_REQUESTED',
+        myTotalAmount: 140,
+        goalConfirmedAmount: 400,
+        goalTargetAmount: 1000,
+      });
       fixture.detectChanges();
-      expect(fixture.componentInstance.acceptedAmount()).toBe(60);
+      expect(text()).toContain('Estamos reservando tus 90 monedas');
+      expect(reload).toHaveBeenCalled();
+
+      show({
+        myContribution: {
+          ...baseGoal.myContribution,
+          confirmedAmount: 140,
+          pendingAmount: 0,
+          status: 'HELD',
+        },
+      });
+      expect(text()).toContain('Aportaste 90 monedas a la meta.');
+    });
+
+    it('explains a backend rejection', () => {
+      show(openGoal);
+      type('60');
+      submit();
+      confirm();
+      contributions[0].error(
+        new HttpErrorResponse({
+          status: 409,
+          error: { type: 'https://tpi.example/problems/contribution-in-progress', status: 409 },
+        }),
+      );
+      fixture.detectChanges();
+      expect(text()).toContain('Ya tenés un aporte en proceso');
     });
 
     it('shows the loss warning in the confirmation of a forfeit goal (BDD 1)', () => {

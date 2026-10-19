@@ -4359,7 +4359,17 @@
           "clamped": "We set it to {{ amount }} coins, the most you can contribute now.",
           "errors": {
             "required": "Type how many coins you want to contribute.",
-            "belowMinimum": "Your first contribution must be at least {{ min }} coins."
+            "belowMinimum": "Your first contribution must be at least {{ min }} coins.",
+            "goalAlreadyFunded": "The goal is already funded, so there is no need to contribute.",
+            "goalNotOpen": "The goal no longer takes contributions.",
+            "contributionInProgress": "You already have a contribution in progress. Wait for it to be confirmed to contribute again.",
+            "contributionAboveStudentMax": "You already reached the per-student contribution cap.",
+            "fixedContributionAlreadyMade": "You already paid your quota in this goal.",
+            "contributionBelowMinimum": "Your first contribution is below the goal minimum. Raise the amount and try again.",
+            "goalNotFound": "We could not find this goal. It may have been deleted.",
+            "idempotencyConflict": "We could not register the contribution. Try again.",
+            "uncertain": "We do not know whether your contribution arrived. Retry: if it was already registered, it is not charged twice.",
+            "generic": "We could not make the contribution. Try again in a few seconds."
           },
           "fixed": "Your contribution is {{ amount }} coins.",
           "fixedRemainder": "Your contribution is {{ amount }} coins (what is missing).",
@@ -4379,6 +4389,25 @@
             "noWithdraw": "Contributions cannot be withdrawn.",
             "accept": "Contribute {{ amount }} coins",
             "cancel": "Cancel"
+          },
+          "status": {
+            "sendingTitle": "Sending your contribution",
+            "sending": "We are sending your contribution of {{ amount }} coins.",
+            "trackingTitle": "Contribution in progress",
+            "tracking": "We are holding your {{ amount }} coins. It is confirmed in a few seconds.",
+            "adjusted": "You asked for {{ requested }} coins, but you could only contribute {{ amount }}: that is what we hold.",
+            "slowTitle": "Your contribution is still in progress",
+            "slow": "Holding your {{ amount }} coins is taking longer than usual. There is no need to contribute again: refresh in a while.",
+            "confirmedTitle": "Contribution confirmed!",
+            "confirmed": "You contributed {{ amount }} coins to the goal.",
+            "rejectedTitle": "We could not hold your coins",
+            "rejected": "The contribution of {{ amount }} coins was not made and nothing was charged. Check that you have enough balance and try again.",
+            "releasedTitle": "The goal closed before confirming your contribution",
+            "released": "We are returning the {{ amount }} coins.",
+            "failedTitle": "We could not make the contribution",
+            "retry": "Retry",
+            "refresh": "Refresh",
+            "dismiss": "Close"
           }
         }
       }

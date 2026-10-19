@@ -62,3 +62,25 @@ export interface GoalStudentView {
   remainingSeconds: number;
   myContribution: GoalMyContribution;
 }
+
+/** Body of a contribution, as tpi-market's `GoalContributionRequestDto`. */
+export interface GoalContributionRequest {
+  /** Whole coins the student asked for; the backend may lower it (D13). */
+  amount: number;
+  /** One key per confirmed attempt, reused only to retry that same attempt. */
+  idempotencyKey: string;
+}
+
+/** `202` of a contribution, as tpi-market's `GoalContributionResponseDto`. */
+export interface GoalContributionResponse {
+  contributionId: number;
+  requestedAmount: number;
+  /** Real amount after the backend clamp (D13). */
+  effectiveAmount: number;
+  /** `HOLD_REQUESTED` or `INCREASE_REQUESTED`: Accounting confirms it later. */
+  status: GoalContributionStatus;
+  /** The student's total in the goal, counting this contribution. */
+  myTotalAmount: number;
+  goalConfirmedAmount: number;
+  goalTargetAmount: number;
+}

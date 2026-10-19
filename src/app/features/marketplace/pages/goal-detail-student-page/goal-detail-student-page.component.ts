@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -20,6 +29,10 @@ import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
+  ContributionTarget,
+  GoalContributionSubmissionService,
+} from '../../data-access/goal-contribution-submission.service';
+import {
   formatGoalDate,
   goalOutcomeText,
   remainingTimeText,
@@ -32,6 +45,7 @@ import {
 import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributionConfirmComponent } from '../../ui/goal-contribution-confirm/goal-contribution-confirm.component';
 import { GoalContributionFormComponent } from '../../ui/goal-contribution-form/goal-contribution-form.component';
+import { GoalContributionStatusComponent } from '../../ui/goal-contribution-status/goal-contribution-status.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 const STUDENT = 'marketplace.goals.student';
@@ -43,6 +57,7 @@ const STUDENT = 'marketplace.goals.student';
  */
 @Component({
   selector: 'app-goal-detail-student-page',
+  providers: [GoalContributionSubmissionService],
   imports: [
     RouterLink,
     GenericBadge,
@@ -57,6 +72,7 @@ const STUDENT = 'marketplace.goals.student';
     GenericStat,
     GoalContributionConfirmComponent,
     GoalContributionFormComponent,
+    GoalContributionStatusComponent,
     MarketHeaderComponent,
     TPipe,
   ],
@@ -246,10 +262,18 @@ const STUDENT = 'marketplace.goals.student';
                 />
               }
             </div>
+            @if (contributionState(); as state) {
+              <app-goal-contribution-status
+                [state]="state"
+                (retry)="retryContribution()"
+                (refresh)="goalResource.reload()"
+                (dismiss)="submission.reset()"
+              />
+            }
             @if (g.status === 'OPEN') {
               <app-goal-contribution-form
                 [goal]="g"
-                [busy]="sending()"
+                [busy]="submission.busy()"
                 (contributeRequested)="askConfirmation($event)"
               />
             }
@@ -274,6 +298,7 @@ export class GoalDetailStudentPageComponent {
   private readonly goalsService = inject(CourseGoalsStudentService);
   private readonly context = inject(CourseMarketContextService);
   private readonly i18n = inject(I18nPort);
+  readonly submission = inject(GoalContributionSubmissionService);
 
   readonly courseId = input.required<string>();
   readonly goalId = input.required<string>();
@@ -316,25 +341,45 @@ export class GoalDetailStudentPageComponent {
   /** Amount the student asked to contribute, kept while the confirmation is shown. */
   readonly pendingAmount = signal<number | null>(null);
   readonly confirmOpen = signal(false);
-  /** True while a confirmed contribution is being sent. */
-  readonly sending = signal(false);
+
+  /** Status of the last contribution, only for the goal on screen. */
+  readonly contributionState = computed(() => {
+    const state = this.submission.state();
+    return state && state.goalId === this.goal()?.goalId ? state : null;
+  });
+
+  private readonly contributionTarget: ContributionTarget = {
+    reload: () => this.goalResource.reload(),
+  };
+
+  constructor() {
+    // Every freshly loaded goal tells whether Accounting confirmed or rejected the hold.
+    effect(() => this.submission.observe(this.goal()));
+    // Another goal in the same page instance starts without the previous result.
+    effect(() => {
+      this.goalId();
+      untracked(() => this.submission.reset());
+    });
+  }
 
   /** Every contribution goes through the mandatory confirmation first (D7, CA1). */
   askConfirmation(amount: number): void {
-    if (this.sending()) return;
+    if (this.submission.busy()) return;
     this.pendingAmount.set(amount);
     this.confirmOpen.set(true);
   }
 
-  /** Last amount the student accepted in the confirmation; nothing is accepted without it. */
-  readonly acceptedAmount = signal<number | null>(null);
-
-  /**
-   * The student accepted the confirmation. Sending the contribution with its idempotency key,
-   * the in-progress state and the backend errors land with Taiga #9569.
-   */
+  /** The student accepted the confirmation: send it with a new idempotency key (CA2). */
   onContributionConfirmed(amount: number): void {
-    this.acceptedAmount.set(amount);
+    const goal = this.goal();
+    if (!goal) return;
+    this.submission.submit(this.courseId(), goal, amount, this.contributionTarget);
+  }
+
+  /** Sends the failed attempt again with its idempotency key: it is never charged twice. */
+  retryContribution(): void {
+    const goal = this.goal();
+    if (goal) this.submission.retry(goal, this.contributionTarget);
   }
 
   readonly rewardItemKind = computed<ItemKind>(() => {

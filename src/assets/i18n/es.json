@@ -4360,7 +4360,17 @@
           "clamped": "Lo ajustamos a {{ amount }} monedas, lo máximo que podés aportar ahora.",
           "errors": {
             "required": "Escribí cuántas monedas querés aportar.",
-            "belowMinimum": "Tu primer aporte tiene que ser de al menos {{ min }} monedas."
+            "belowMinimum": "Tu primer aporte tiene que ser de al menos {{ min }} monedas.",
+            "goalAlreadyFunded": "La meta ya se completó, así que no hace falta que aportes.",
+            "goalNotOpen": "La meta ya no recibe aportes.",
+            "contributionInProgress": "Ya tenés un aporte en proceso. Esperá a que se confirme para aportar de nuevo.",
+            "contributionAboveStudentMax": "Ya llegaste al tope de aporte por alumno.",
+            "fixedContributionAlreadyMade": "Ya pagaste tu cuota en esta meta.",
+            "contributionBelowMinimum": "Tu primer aporte no llega al mínimo de la meta. Aumentá el monto y probá de nuevo.",
+            "goalNotFound": "No encontramos esta meta. Puede que la hayan borrado.",
+            "idempotencyConflict": "No pudimos registrar el aporte. Probá de nuevo.",
+            "uncertain": "No sabemos si tu aporte llegó. Reintentá: si ya se había registrado, no se cobra dos veces.",
+            "generic": "No pudimos hacer el aporte. Probá de nuevo en unos segundos."
           },
           "fixed": "Tu aporte es de {{ amount }} monedas.",
           "fixedRemainder": "Tu aporte es de {{ amount }} monedas (lo que falta).",
@@ -4380,6 +4390,25 @@
             "noWithdraw": "Los aportes no se pueden retirar.",
             "accept": "Aportar {{ amount }} monedas",
             "cancel": "Cancelar"
+          },
+          "status": {
+            "sendingTitle": "Enviando tu aporte",
+            "sending": "Estamos enviando tu aporte de {{ amount }} monedas.",
+            "trackingTitle": "Aporte en proceso",
+            "tracking": "Estamos reservando tus {{ amount }} monedas. Se confirma en unos segundos.",
+            "adjusted": "Pediste {{ requested }} monedas, pero solo podías aportar {{ amount }}: es lo que vamos a reservar.",
+            "slowTitle": "Tu aporte sigue en proceso",
+            "slow": "Reservar tus {{ amount }} monedas está tardando más de lo normal. No hace falta que vuelvas a aportar: actualizá en un rato.",
+            "confirmedTitle": "¡Aporte confirmado!",
+            "confirmed": "Aportaste {{ amount }} monedas a la meta.",
+            "rejectedTitle": "No pudimos reservar tus monedas",
+            "rejected": "El aporte de {{ amount }} monedas no se hizo y no se te cobró nada. Revisá que tengas saldo suficiente y probá de nuevo.",
+            "releasedTitle": "La meta cerró antes de confirmar tu aporte",
+            "released": "Te devolvemos las {{ amount }} monedas.",
+            "failedTitle": "No pudimos hacer el aporte",
+            "retry": "Reintentar",
+            "refresh": "Actualizar",
+            "dismiss": "Cerrar"
           }
         }
       }

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { GoalContributionResponse } from './course-goals-student.models';
 import { CourseGoalsStudentService } from './course-goals-student.service';
 
 describe('CourseGoalsStudentService', () => {
@@ -127,5 +128,31 @@ describe('CourseGoalsStudentService', () => {
     TestBed.runInInjectionContext(() => service.list(() => undefined));
     TestBed.tick();
     http.expectNone(() => true);
+  });
+
+  it('posts a contribution with its idempotency key and reads the real amount', () => {
+    let result: GoalContributionResponse | undefined;
+    service
+      .contribute(COURSE_ID, 42, { amount: 200, idempotencyKey: 'key-1' })
+      .subscribe(response => (result = response));
+
+    const req = http.expectOne(`${BASE_URL}/42/contributions`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ amount: 200, idempotency_key: 'key-1' });
+    req.flush(
+      {
+        contribution_id: 7,
+        requested_amount: 200,
+        effective_amount: 120,
+        status: 'HOLD_REQUESTED',
+        my_total_amount: 120,
+        goal_confirmed_amount: 880,
+        goal_target_amount: 1000,
+      },
+      { status: 202, statusText: 'Accepted' },
+    );
+
+    expect(result?.effectiveAmount).toBe(120);
+    expect(result?.myTotalAmount).toBe(120);
   });
 });
