@@ -44,7 +44,7 @@ import { InlineAttemptService } from '../../data-access/inline-attempt.service';
 import { writeHttpFailure } from '../../data-access/write-http-error';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
-import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
+import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 
 /** Delay between the last edit and its autosave, in milliseconds. */
 export const AUTOSAVE_DELAY_MS = 1500;
@@ -86,13 +86,14 @@ interface CodeSegment {
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
  * An inline attempt (bug hunting or code completion) is solved right here, in
  * the browser: the answer autosaves, the student submits it and sees the grade.
- * Any other attempt is paired with the desktop app by the launch page, which
- * this page renders when the backend says the attempt is not inline.
+ * Any other attempt goes through the attempt entry when the backend says it is not inline:
+ * it pairs the attempt with the desktop app, except the Sokoban minigame, which it sends to
+ * its browser screen.
  */
 @Component({
   selector: 'app-practical-attempt-page',
   imports: [
-    AttemptLaunchPageComponent,
+    AttemptEntryComponent,
     CodeLinePickerComponent,
     GenericButton,
     GenericCallout,
@@ -111,7 +112,7 @@ interface CodeSegment {
       [loading]="!notInline() && viewResource.isLoading() && !view()"
     />
     @if (notInline()) {
-      <app-attempt-launch-page [attemptId]="attemptId()" />
+      <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (viewResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>

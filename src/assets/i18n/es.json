@@ -6972,7 +6972,6 @@
       "home": "Inicio",
       "breadcrumb": "Ruta de Economía",
       "wallet": "Billetera",
-      "market": "Mercado",
       "inventory": "Inventario"
     },
     "page": {
@@ -7130,15 +7129,6 @@
       "market": "Mercado",
       "viewInventory": "Ver inventario"
     },
-    "summary": {
-      "title": "Resumen de equipamiento",
-      "lives": "Vidas",
-      "livesAtStake": "({{ count }} en juego en un desafío)",
-      "equipped": "Equipados",
-      "reserved": "En uso en un desafío",
-      "byScope": "Equipados por alcance",
-      "loading": "Cargando el resumen..."
-    },
     "movements": {
       "title": "Movimientos",
       "countOne": "1 movimiento",
@@ -7216,19 +7206,6 @@
           "LIFE_PURCHASE_CREDIT": "Mercado · Compra",
           "LIFE_REVERSAL": "Reversión"
         }
-      }
-    },
-    "purchases": {
-      "title": "Compras en curso",
-      "total": "{{ amount }} monedas reservadas",
-      "empty": "No tenés compras en curso.",
-      "loading": "Cargando tus compras en curso...",
-      "expires": "La reserva vence el {{ when }}",
-      "coins": "{{ amount }} monedas",
-      "hint": "Estas monedas no se pueden usar hasta que la compra termine o la reserva venza.",
-      "kinds": {
-        "DIRECT_PURCHASE": "Compra en el mercado",
-        "AUCTION_BID": "Oferta en una subasta"
       }
     },
     "help": {
@@ -7932,6 +7909,10 @@
       "grades": {
         "title": "Calificaciones",
         "description": "Libro de calificaciones y evaluaciones de la cursada."
+      },
+      "gradesCorrections": {
+        "title": "Corrección pendiente",
+        "description": "Respuestas abiertas de los desafíos teóricos que esperan nota."
       },
       "groups": {
         "title": "Grupos",
@@ -9731,6 +9712,145 @@
       "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
       "back": "Volver a la configuración",
       "loading": "Cargando el curso…"
+    },
+    "grades": {
+      "heading": "Calificaciones",
+      "intro": "Calculadas por el Motor de Desafíos.",
+      "policy": "Nota final: {{ rule }}; aprueba con más de {{ threshold }}.",
+      "rule": {
+        "AVERAGE_MANDATORY": "promedio de los desafíos obligatorios",
+        "AVERAGE_ALL": "promedio de todos los desafíos"
+      },
+      "toolbar": {
+        "label": "Filtros de calificaciones",
+        "filters": "Filtrar por",
+        "searchLabel": "Buscar alumno",
+        "searchPlaceholder": "Nombre o legajo",
+        "clearSearch": "Borrar búsqueda",
+        "group": "Grupo",
+        "allGroups": "Todos los grupos",
+        "status": "Estado",
+        "allStatuses": "Todos los estados",
+        "corrections": "Corregir pendientes",
+        "submissions": "Ver entregas",
+        "section": "Sección",
+        "allSections": "Todas las secciones",
+        "viewGroup": "Vista de calificaciones",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver como tarjetas",
+        "list": "Lista",
+        "listTitle": "Ver como lista"
+      },
+      "table": {
+        "caption": "Calificaciones de los alumnos por desafío",
+        "student": "Alumno",
+        "studentNumber": "Legajo {{ number }}",
+        "noStudentNumber": "Sin legajo",
+        "final": "Nota final",
+        "status": "Estado",
+        "optional": "optativo",
+        "detail": "Desglose",
+        "cellLabel": "{{ challenge }}: {{ state }}",
+        "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
+        "noScore": "Sin nota"
+      },
+      "cell": {
+        "notStarted": "Sin empezar",
+        "inProgress": "En curso",
+        "pendingCorrection": "Pendiente de corrección",
+        "passed": "Aprobado",
+        "failed": "Desaprobado"
+      },
+      "cellShort": {
+        "notStarted": "—",
+        "inProgress": "En curso",
+        "pendingCorrection": "Pendiente"
+      },
+      "status": {
+        "APPROVED": "Aprobado",
+        "FAILED": "Desaprobado",
+        "IN_PROGRESS": "En curso",
+        "NOT_STARTED": "Sin empezar"
+      },
+      "card": {
+        "passed": "{{ passed }} de {{ total }} desafíos aprobados",
+        "pending": "{{ count }} pendientes de corrección",
+        "noPending": "Sin correcciones pendientes"
+      },
+      "states": {
+        "loading": "Cargando calificaciones…",
+        "loaded": "Se muestran {{ count }} alumnos.",
+        "errorTitle": "No pudimos cargar las calificaciones",
+        "errorDescription": "Puede ser un problema de conexión o de alguno de los servicios. Probá de nuevo en unos segundos.",
+        "retry": "Reintentar",
+        "noChallengesTitle": "Todavía no hay desafíos para calificar",
+        "noChallengesDescription": "Cuando el curso tenga desafíos publicados en el roadmap, sus notas van a aparecer acá.",
+        "noStudentsTitle": "Todavía no hay alumnos en el curso",
+        "noStudentsDescription": "Las notas aparecen cuando hay alumnos con la inscripción validada.",
+        "filteredTitle": "Ningún alumno coincide con los filtros",
+        "filteredDescription": "Probá con otra búsqueda o limpiá los filtros.",
+        "clearFilters": "Limpiar filtros"
+      },
+      "pagination": {
+        "noun": "alumnos",
+        "nav": "Paginación de calificaciones"
+      },
+      "breakdown": {
+        "open": "Ver desglose de {{ name }}",
+        "openShort": "Ver desglose",
+        "close": "Cerrar desglose",
+        "hide": "Ocultar desglose de {{ name }}",
+        "hideShort": "Ocultar desglose",
+        "loading": "Cargando el desglose…",
+        "errorTitle": "No pudimos cargar el desglose",
+        "errorDescription": "Probá de nuevo en unos segundos.",
+        "retry": "Reintentar",
+        "final": "Nota final",
+        "status": "Estado",
+        "threshold": "Aprueba con más de {{ threshold }}",
+        "mandatory": "Obligatorio",
+        "optional": "Optativo",
+        "summaryScore": "{{ score }} · {{ state }}",
+        "noAttempts": "Todavía no hay intentos.",
+        "empty": "Este alumno todavía no tiene desafíos con nota.",
+        "counted": "Cuenta para la nota",
+        "attempt": "Intento {{ number }}",
+        "attemptOther": "Intento extra",
+        "score": "Nota: {{ score }}",
+        "submittedAt": "Entregado el {{ date }}",
+        "late": "Entregado tarde",
+        "category": {
+          "NORMAL": "Normal",
+          "RECOVERY": "Recuperación",
+          "LLM": "Con IA"
+        },
+        "attemptStatus": {
+          "PROVISIONING": "Preparando",
+          "STARTED": "En curso",
+          "SUBMITTED": "Entregado",
+          "EVALUATING": "En corrección",
+          "COMPLETED": "Corregido",
+          "FAILED": "Cerrado sin nota"
+        },
+        "verdict": {
+          "PASSED": "Aprobado",
+          "FAILED": "Desaprobado",
+          "PENDING": "Pendiente"
+        },
+        "closure": {
+          "EXPIRED": "Vencido",
+          "CANCELLED": "Anulado",
+          "ABANDONED": "Abandonado"
+        }
+      },
+      "export": {
+        "button": "Exportar CSV",
+        "done": "Se descargó el CSV con {{ count }} alumnos.",
+        "fileName": "calificaciones-curso-{{ id }}.csv"
+      },
+      "csv": {
+        "studentNumber": "Legajo"
+      }
     },
     "calibration": {
       "challenge": {
@@ -11832,6 +11952,7 @@
     "castleHint": "Completa torres y cofres. Sigue el camino 👣",
     "materialFailed": "No pudimos abrir el material, intentá de nuevo",
     "finish": "Finalizar ✅",
+    "finishHint": "Abrí el material para poder finalizar.",
     "challengeTitle": "Desafío: {{ title }}",
     "tryAgain": "¡Inténtalo de nuevo! 💪",
     "keepExploring": "seguir explorando",
@@ -11974,6 +12095,8 @@
     "openInNewTab": "Abrir en pestaña nueva",
     "closeViewer": "Cerrar material",
     "videoUnsupported": "Tu navegador no puede reproducir este video. Abrilo en una pestaña nueva.",
+    "pdfLoading": "Cargando el PDF",
+    "pdfFailed": "No pudimos mostrar el PDF acá. Abrilo en una pestaña nueva.",
     "download": "Descargar material",
     "downloadNamed": "Descargar material: {{ title }}"
   },

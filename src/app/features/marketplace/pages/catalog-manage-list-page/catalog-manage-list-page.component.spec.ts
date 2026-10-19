@@ -247,34 +247,8 @@ describe('CatalogManageListPageComponent', () => {
       expect(element().querySelector('generic-badge')).toBeNull();
     });
 
-    describe('section nav', () => {
-      function nav(): HTMLElement | null {
-        return element().querySelector('nav[aria-label="Secciones de Economía"]');
-      }
-
-      it('links the wallet, the market and the inventory, marking the market as current', () => {
-        const links = Array.from(nav()?.querySelectorAll('a') ?? []);
-
-        expect(links.map(a => a.textContent?.trim())).toEqual([
-          'Billetera',
-          'Mercado',
-          'Inventario',
-        ]);
-        expect(links.map(a => a.getAttribute('href'))).toEqual([
-          '/accounting',
-          '/marketplace',
-          '/accounting/inventory',
-        ]);
-        expect(links.map(a => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
-      });
-
-      it('uses the kit tab classes and icons hidden from assistive tech', () => {
-        expect(nav()?.classList).toContain('tpi-tabs');
-        expect(nav()?.querySelectorAll('a.tpi-tab').length).toBe(3);
-        nav()
-          ?.querySelectorAll('svg')
-          .forEach(icon => expect(icon.getAttribute('aria-hidden')).toBe('true'));
-      });
+    it('does not show the Economía section nav: the market is no longer one of its tabs', () => {
+      expect(element().querySelector('nav[aria-label="Secciones de Economía"]')).toBeNull();
     });
 
     it('switches between the cards and the list view', () => {

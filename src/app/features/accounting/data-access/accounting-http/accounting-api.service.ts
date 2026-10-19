@@ -8,11 +8,9 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { ACCOUNTING_ENDPOINTS } from './accounting-endpoints';
 import {
   BackendAccountState,
-  BackendActiveCoinHolds,
   BackendCoinsMovement,
   BackendEquipSelection,
   BackendEquipSelectionRequest,
-  BackendEquipSummary,
   BackendHistoryPage,
   BackendInventory,
   BackendItemHistoryEntry,
@@ -116,13 +114,6 @@ export class AccountingApiService {
     return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myItems(id));
   }
 
-  /** Signal-based query of the own coins reserved by Market orders in progress. */
-  myCoinHoldsResource(
-    courseId: () => string | undefined,
-  ): HttpResourceRef<BackendActiveCoinHolds | undefined> {
-    return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myCoinHolds(id));
-  }
-
   /** Signal-based query of the own coins movements, newest first. */
   myCoinsMovementsResource(
     query: () => AccountingHistoryQuery | undefined,
@@ -157,16 +148,6 @@ export class AccountingApiService {
     ref: () => AccountingStudentRef | undefined,
   ): HttpResourceRef<BackendInventory | undefined> {
     return this.query(ref, r => ACCOUNTING_ENDPOINTS.studentItems(r.courseId, r.studentId));
-  }
-
-  /**
-   * ADMIN, or STUDENT for their own id: lives and items of a student, the summary
-   * Roadmap reads.
-   */
-  studentEquipSummaryResource(
-    ref: () => AccountingStudentRef | undefined,
-  ): HttpResourceRef<BackendEquipSummary | undefined> {
-    return this.query(ref, r => ACCOUNTING_ENDPOINTS.studentEquipSummary(r.courseId, r.studentId));
   }
 
   /** ADMIN: every item instance of a student, with its order and consuming challenge. */

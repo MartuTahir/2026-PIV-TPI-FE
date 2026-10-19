@@ -120,11 +120,11 @@ describe('AttendanceStartPageComponent', () => {
     });
   });
 
-  it('opens a QR class and goes to its panel', () => {
+  it('opens a QR class labelled "QR" and goes to its panel', () => {
     buttonWithText('Iniciar clase con QR').click();
     fixture.detectChanges();
 
-    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR' });
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR', label: 'QR' });
     expect(router.navigate).toHaveBeenCalledWith([
       '/courses',
       'cohort-1',
@@ -141,7 +141,7 @@ describe('AttendanceStartPageComponent', () => {
     fixture.detectChanges();
 
     expect(document.body.textContent).not.toContain('Ya hay una clase hoy');
-    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR' });
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR', label: 'QR' });
   });
 
   it('continues with the existing QR class when there is one', () => {

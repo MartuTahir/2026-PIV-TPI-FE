@@ -49,8 +49,6 @@ import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/acc
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
-import { PendingPurchasesComponent } from '../../ui/pending-purchases/pending-purchases.component';
-import { EquipSummaryComponent } from '../../ui/equip-summary/equip-summary.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
@@ -88,8 +86,6 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     EconomyInventoryComponent,
     EconomyNavComponent,
     EconomyStatsComponent,
-    EquipSummaryComponent,
-    PendingPurchasesComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
   ],
@@ -147,30 +143,12 @@ export class AccountingPageComponent {
   protected readonly accounting = this.data.courseAccounting(() => this.courseId());
   protected readonly course = this.accounting.value;
 
-  /** Equipment summary of the picked course; only asked for in the inventory view. */
-  protected readonly equipSummary = this.data.equipSummary(() =>
-    this.isInventory() ? this.courseId() : undefined,
-  );
-  protected readonly equipSummaryError = computed(() => {
-    const error = this.equipSummary.error();
-    return error ? toAccountingLoadError(error) : undefined;
-  });
-
   /** True while the last equipment selection is being saved. */
   protected readonly savingEquipment = signal(false);
   /** Message key of the last save that did not go through; cleared when the course changes. */
   protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
     source: this.courseId,
     computation: () => null,
-  });
-
-  /** Coins reserved by Market orders in progress; only asked for in the wallet view. */
-  protected readonly pendingPurchases = this.data.pendingPurchases(() =>
-    this.isInventory() ? undefined : this.courseId(),
-  );
-  protected readonly pendingPurchasesError = computed(() => {
-    const error = this.pendingPurchases.error();
-    return error ? toAccountingLoadError(error) : undefined;
   });
 
   /** Why the list of courses could not be read, explained without the backend message. */
@@ -322,12 +300,8 @@ export class AccountingPageComponent {
     );
   }
 
-  /** Retry of the picked course: the summary is read from the same course, so it goes too. */
   protected reloadCourse(): void {
     this.accounting.reload();
-    if (this.isInventory()) {
-      this.equipSummary.reload();
-    }
   }
 
   /**
@@ -350,13 +324,11 @@ export class AccountingPageComponent {
             this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
           this.accounting.applyEquipped(result.equipped);
-          this.equipSummary.applyEquipped(result.equipped);
         },
         error: (error: unknown) => {
           this.savingEquipment.set(false);
           this.equipmentError.set(equipmentSaveErrorKey(error));
           this.accounting.reloadItems();
-          this.equipSummary.reload();
         },
       });
   }
