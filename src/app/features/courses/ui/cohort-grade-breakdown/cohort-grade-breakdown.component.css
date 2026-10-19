@@ -1,7 +1,7 @@
 :host {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .loading,
@@ -9,27 +9,27 @@
 .challenge {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .outcome {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
+  gap: var(--space-5);
   margin: 0;
 }
 
 .fact {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .fact dt {
@@ -57,7 +57,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--space-1);
   margin: 0;
   color: var(--tpi-text-secondary);
 }
@@ -65,16 +65,16 @@
 .attempts {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .attempt {
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--tpi-border);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
 }
 
 /* The counted attempt is also named by its badge, so the border is only a second cue. */
@@ -85,14 +85,14 @@
 .attempt-title {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
   font-weight: 600;
   color: var(--tpi-text);
 }
 
 .attempt-facts {
-  margin: 0.25rem 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }

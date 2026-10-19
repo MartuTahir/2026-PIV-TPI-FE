@@ -47,29 +47,32 @@
     }
 
     <ng-template genericTableCell="open" let-row>
-      <button
-        type="button"
-        genericButton
-        variant="quiet"
-        size="sm"
-        iconOnly
-        [attr.data-student]="row['id']"
-        [attr.aria-expanded]="isOpen(row)"
-        [attr.aria-label]="
-          (isOpen(row) ? 'courses.grades.breakdown.hide' : 'courses.grades.breakdown.open')
-            | t: { name: row['student'] }
-        "
-        [attr.title]="
+      <generic-tooltip
+        [text]="
           (isOpen(row)
             ? 'courses.grades.breakdown.hideShort'
             : 'courses.grades.breakdown.openShort'
           ) | t
         "
-        (click)="toggle(row)"
-        (keydown.escape)="isOpen(row) && toggle(row)"
       >
-        <generic-icon name="eye" [size]="16" label="" />
-      </button>
+        <button
+          type="button"
+          genericButton
+          variant="quiet"
+          size="sm"
+          iconOnly
+          [attr.data-student]="row['id']"
+          [attr.aria-expanded]="isOpen(row)"
+          [attr.aria-label]="
+            (isOpen(row) ? 'courses.grades.breakdown.hide' : 'courses.grades.breakdown.open')
+              | t: { name: row['student'] }
+          "
+          (click)="toggle(row)"
+          (keydown.escape)="isOpen(row) && toggle(row)"
+        >
+          <generic-icon name="eye" [size]="16" label="" />
+        </button>
+      </generic-tooltip>
     </ng-template>
 
     <ng-template genericTableCell="final" let-row>

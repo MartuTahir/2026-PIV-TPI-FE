@@ -20,6 +20,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTableRowDetail,
+  GenericTooltip,
   Tone,
 } from '@2026-p4-fe/ui';
 
@@ -82,6 +83,7 @@ const cellKey = (index: number): string => 'c' + index;
     GenericTable,
     GenericTableCell,
     GenericTableRowDetail,
+    GenericTooltip,
     TPipe,
   ],
   templateUrl: './cohort-grades-table.component.html',

@@ -65,6 +65,7 @@ type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filt
  * The whole cohort is loaded once and every filter, and the pagination, runs locally.
  * A student's breakdown opens under their row (or inside their card), keeping the grid in sight.
  */
+// ui-review: the cards/list GenericViewToggle lives in CohortGradesToolbarComponent.
 @Component({
   selector: 'app-cohort-grades-page',
   standalone: true,
