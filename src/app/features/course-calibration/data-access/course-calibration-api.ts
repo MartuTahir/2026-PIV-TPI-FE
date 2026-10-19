@@ -3,12 +3,14 @@ import { computed, inject, Injectable, Signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ActivationPreview,
   ActiveCalibration,
   BaseGoldenSetVersion,
   CalibrationRun,
+  ChallengeAssignment,
   ChallengeOverlay,
   failureAnswer,
   GoldenSetCaseInput,
@@ -17,12 +19,15 @@ import {
   GoldenSetVersion,
   GoverningCalibration,
   HistoryPage,
+  ImportBatch,
   Page,
+  PendingEvaluation,
   RubricDimension,
   RubricVersion,
   RunMetrics,
   StabilityGroup,
 } from './calibration.models';
+import { ImportFormat, ImportRow } from './golden-set-import';
 
 /**
  * A read-only view of a resource whose `value()` never throws. Angular's `value()` throws while the
@@ -40,7 +45,7 @@ export interface CalibrationResource<T> {
  * @param ref the underlying resource
  * @returns the same resource with a `value()` that is undefined while there is no value
  */
-function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
+export function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
   return {
     value: computed(() => (ref.hasValue() ? ref.value() : undefined)),
     isLoading: ref.isLoading,
@@ -53,17 +58,29 @@ function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
 const WIRE = { context: skipCaseConversion() };
 
 /**
+ * The wire casing, without the global error toast: for requests whose screen explains its own
+ * failures (otherwise the same failure shows twice).
+ */
+export const QUIET_WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
+
+/**
  * @param courseId the course cohort
  * @returns base path of its calibration resources
  */
 export const coursePath = (courseId: string): string =>
   `/llm/courses/${encodeURIComponent(courseId)}`;
 
-/** The Idempotency-Key the start endpoints require: fresh unless a retry passes its own. */
-const idempotent = (
+/**
+ * The Idempotency-Key the start endpoints require: fresh unless a retry passes its own.
+ *
+ * @param options the wire options to send it with (`QUIET_WIRE` for screens that explain their
+ *   own failures)
+ */
+export const idempotent = (
   key: string = crypto.randomUUID(),
+  options: typeof WIRE = WIRE,
 ): { headers: HttpHeaders; context: typeof WIRE.context } => ({
-  ...WIRE,
+  ...options,
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
 });
 
@@ -590,5 +607,83 @@ export class ChallengeCalibrationService {
       `${this.challengePath(courseId, challengeId)}/activation`,
       WIRE,
     );
+  }
+}
+
+/** Which run grades each challenge of the course, and the attempts still waiting for one. */
+@Injectable({ providedIn: 'root' })
+export class CourseEvaluationStatusService {
+  private readonly http = inject(HttpGenericService);
+
+  assignmentsResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<ChallengeAssignment>> {
+    return safe(
+      this.http.resource<Page<ChallengeAssignment>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/challenge-calibration-assignments`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  pendingResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<PendingEvaluation>> {
+    return safe(
+      this.http.resource<Page<PendingEvaluation>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/pending-evaluations`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+}
+
+/** Golden Set import in batches: create, validate, fix a row, commit into the draft. */
+@Injectable({ providedIn: 'root' })
+export class CourseGoldenSetImportsService {
+  private readonly http = inject(HttpGenericService);
+
+  private path(courseId: string, batchId?: string): string {
+    const base = `${coursePath(courseId)}/golden-set-imports`;
+    return batchId ? `${base}/${encodeURIComponent(batchId)}` : base;
+  }
+
+  /** A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). */
+  create(
+    courseId: string,
+    versionId: string,
+    format: ImportFormat,
+    rows: readonly ImportRow[],
+    idempotencyKey?: string,
+  ): Observable<ImportBatch> {
+    return this.http.post<ImportBatch>(
+      this.path(courseId),
+      { golden_set_version_id: versionId, format, rows },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** The service checks every row and answers READY or FAILED, never which row failed. */
+  validate(courseId: string, batchId: string): Observable<ImportBatch> {
+    return this.http.post<ImportBatch>(`${this.path(courseId, batchId)}/validate`, null, WIRE);
+  }
+
+  /** Replaces one row (numbered from 1) of a batch that failed validation. */
+  replaceRow(
+    courseId: string,
+    batchId: string,
+    rowNumber: number,
+    row: ImportRow,
+  ): Observable<void> {
+    return this.http.patch<void>(`${this.path(courseId, batchId)}/rows/${rowNumber}`, row, WIRE);
+  }
+
+  /** Adds the rows of a READY batch to the draft as cases. */
+  commit(courseId: string, batchId: string): Observable<void> {
+    return this.http.post<void>(`${this.path(courseId, batchId)}/commit`, null, WIRE);
   }
 }

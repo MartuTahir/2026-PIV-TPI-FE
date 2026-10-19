@@ -1,0 +1,187 @@
+/**
+ * Wire types of the practical review screen, as they arrive once the shared case-converter
+ * interceptor has turned snake_case into camelCase. Practical types come from
+ * `docs/app_doc/student-feedback-contract.md` and its DTOs; Motor types from its attempt DTOs.
+ */
+
+export const DIMENSION_TYPES = ['CORRECTNESS', 'PERFORMANCE', 'COMPLEXITY', 'STYLE'] as const;
+export type DimensionType = (typeof DIMENSION_TYPES)[number];
+
+export const FEEDBACK_SEVERITIES = ['ERROR', 'WARNING', 'INFO'] as const;
+export type FeedbackSeverity = (typeof FEEDBACK_SEVERITIES)[number];
+
+/**
+ * Statuses of a correction. `COMPLETED` is not `PASSED`: it only says the engine finished
+ * grading. The wire field stays a plain string so a new status never breaks the screen.
+ */
+export const ENGINE_STATUSES = ['COMPLETED', 'NO_COMPILE', 'PARTIAL_PENDING', 'ERROR'] as const;
+
+/** One finding. Branch on `code`/`params` when present, never on `message`. */
+export interface FeedbackItem {
+  source?: string | null;
+  category?: string | null;
+  severity?: string | null;
+  dimension?: string | null;
+  file?: string | null;
+  method?: string | null;
+  line?: number | null;
+  column?: number | null;
+  caseName?: string | null;
+  /** Localized by the back with `Accept-Language`; legacy items keep their stored language. */
+  message?: string | null;
+  messageKey?: string | null;
+  messageArgs?: unknown[] | null;
+  /** Stable code, derived by the back from the message key. Absent on unmapped items. */
+  code?: string | null;
+  params?: Record<string, unknown> | null;
+}
+
+export interface DimensionEvidence {
+  issues?: FeedbackItem[] | null;
+  testsPassed?: number | null;
+  testsTotal?: number | null;
+  failedCases?: string[] | null;
+  avgExecutionTimeMs?: number | string | null;
+  avgRamKb?: number | string | null;
+  timedOutCount?: number | null;
+}
+
+export interface DimensionResult {
+  dimension: string;
+  source?: string | null;
+  state: string;
+  /** 0-100. */
+  subScore: number | string | null;
+  /** Percentage the dimension weighed with; `contribution = subScore * weight / 100`. */
+  weight: number | string | null;
+  contribution: number | string | null;
+  evidence?: DimensionEvidence | null;
+}
+
+/** Rubric snapshot of a correction. Absent (`null`) on corrections made before it existed. */
+export interface CorrectionRubric {
+  /** `preset` or `custom`. */
+  mode: string;
+  presetName?: string | null;
+  presetVersion?: number | null;
+  profileName?: string | null;
+  profileVersion?: number | null;
+  correctnessThreshold?: number | string | null;
+  weights?: {
+    correctness: number;
+    performance: number;
+    complexity: number;
+    style: number;
+  } | null;
+  styleChecks?: string[] | null;
+}
+
+/** `GET /attempts/{attemptId}/correction` of Practical. */
+export interface Correction {
+  correctionId?: string | null;
+  challengeId?: string | null;
+  attemptId: string;
+  status: string;
+  verdict?: string | null;
+  /** Technical quality 0-100. It is NOT the academic grade. */
+  quality: number | string | null;
+  reason?: string | null;
+  feedback?: string[] | null;
+  feedbackItems?: FeedbackItem[] | null;
+  dimensions?: DimensionResult[] | null;
+  profileVersion?: number | null;
+  rubric?: CorrectionRubric | null;
+  engineVersion?: string | null;
+  submittedSha?: string | null;
+  challengeVersionSha?: string | null;
+  evaluatedAt?: string | null;
+}
+
+/** `GET /attempts/{attemptId}/submission`. */
+export interface SubmissionMetadata {
+  attemptId: string;
+  challengeId?: string | null;
+  submittedSha?: string | null;
+  createdAt?: string | null;
+  submittedAt?: string | null;
+  /** Time between attempt creation and submission, in ms. It is not active time. */
+  elapsedToSubmissionMs?: number | null;
+  filesAvailable: boolean;
+}
+
+export interface SubmissionFile {
+  path: string;
+  content: string;
+}
+
+/** `GET /attempts/{attemptId}/submission/files`. */
+export interface SubmissionFiles {
+  attemptId: string;
+  submittedSha?: string | null;
+  files: SubmissionFile[];
+}
+
+/** `GET /challenges/{challengeId}/intentos/{attemptId}` of Motor. */
+export interface MotorAttemptResult {
+  attemptId: string;
+  challengeId: string;
+  /** Course of the attempt; the history and the progress are read for this course only. */
+  courseId: string | null;
+  attemptNumber: number | null;
+  status: string;
+  startedAt: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  resolutionDurationSeconds: number | null;
+  /** Raw score. Motor masks it (null) while the visibility policy hides it. */
+  score: number | null;
+  verdict: string | null;
+  closureReason: string | null;
+}
+
+/** Route reference: the attempt and the challenge it belongs to. */
+export interface ReviewRef {
+  attemptId: string;
+  challengeId: string;
+}
+
+/** One attempt of the challenge, taken from the student's own attempt list. */
+export interface ChallengeAttempt {
+  attemptId: string;
+  attemptNumber: number | null;
+  status: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  score: number | null;
+  /** Score after the retry penalty, as computed by Motor. */
+  effectiveScore: number | null;
+  verdict: string | null;
+  closureReason: string | null;
+  late: boolean;
+}
+
+export interface ChallengeAttemptList {
+  courseId: string;
+  title: string | null;
+  attempts: ChallengeAttempt[];
+}
+
+/** Challenge progress of the student, from Motor's course progress (existing endpoint). */
+export interface ChallengeProgress {
+  attemptsUsed: number | null;
+  attemptsLeft: number | null;
+  /** Score Motor counts for the challenge. Which attempt produced it is not exposed. */
+  countedScore: number | null;
+}
+
+/** Motor's course progress page (`GET /courses/{courseId}/progress`). */
+export interface CourseProgressWirePage {
+  content: {
+    challengeId: string;
+    attemptsUsed: number | null;
+    attemptsLeft: number | null;
+    countedScore?: number | null;
+  }[];
+  page: number;
+  totalPages: number;
+}

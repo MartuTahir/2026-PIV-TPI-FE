@@ -48,7 +48,8 @@
     }
 
     <div class="rule" role="status" aria-live="polite">
-      <p [class.rule-ok]="countOk()">
+      <p class="rule-count" [class.rule-ok]="countOk()">
+        <generic-icon [name]="countOk() ? 'check' : 'alert'" [size]="14" />
         {{
           'courses.calibration.goldenSetEditor.caseCount'
             | t: { count: cases().length, min: minCases, max: maxCases }
@@ -67,9 +68,14 @@
         [description]="'courses.calibration.goldenSetEditor.emptyBody' | t: { min: minCases }"
       >
         @if (canAdd()) {
-          <a action genericButton variant="primary" size="sm" [routerLink]="casesBase() + '/new'">
-            {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
-          </a>
+          <div action class="empty-actions">
+            <a genericButton variant="primary" size="sm" [routerLink]="casesBase() + '/new'">
+              {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
+            </a>
+            <generic-button variant="ghost" size="sm" (click)="importOpen.set(true)">
+              {{ 'courses.calibration.import.open' | t }}
+            </generic-button>
+          </div>
         }
       </generic-empty-state>
     } @else {
@@ -148,6 +154,9 @@
           <a genericButton variant="ghost" [routerLink]="casesBase() + '/new'">
             {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
           </a>
+          <generic-button variant="ghost" (click)="importOpen.set(true)">
+            {{ 'courses.calibration.import.open' | t }}
+          </generic-button>
         } @else {
           <span class="limit">
             {{ 'courses.calibration.goldenSetEditor.limit' | t: { max: maxCases } }}
@@ -201,3 +210,13 @@
     (confirmed)="publish()"
   />
 </section>
+
+@if (importOpen() && courseId(); as id) {
+  <app-golden-set-import-modal
+    [(open)]="importOpen"
+    [courseId]="id"
+    [versionId]="versionId()"
+    [existingCases]="cases().length"
+    (imported)="onImported($event)"
+  />
+}

@@ -390,6 +390,70 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
   });
 });
 
+describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01 CA8, T-32.2)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Renders the editor of a saved practical node whose challenge the Motor archived. */
+  async function openArchived(challengeUnavailable = true): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Desafío de Funciones');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-archived');
+    fixture.componentRef.setInput('initialAvailable', false);
+    fixture.componentRef.setInput('challengeUnavailable', challengeUnavailable);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('says the Motor archived the challenge and how to fix the node', async () => {
+    await openArchived();
+
+    expect(text()).toContain('El Motor dio de baja este desafío');
+    expect(text()).toContain('Elegí otro desafío y marcá «Disponible»');
+    expect(component.challengeOptions()[0]).toEqual({
+      value: 'challenge-archived',
+      label: 'Desafío dado de baja por el Motor',
+    });
+  });
+
+  it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
+    await openArchived();
+
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('El Motor dio de baja este desafío');
+    expect(text()).toContain('Marcá «Disponible» para que los alumnos vuelvan a ver el nodo');
+
+    component.available.set(true);
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('Marcá «Disponible» para que los alumnos vuelvan a ver el nodo');
+  });
+
+  it('keeps the usual wording for a challenge that is only missing from the catalog', async () => {
+    await openArchived(false);
+
+    expect(text()).not.toContain('El Motor dio de baja este desafío');
+    expect(component.challengeOptions()[0].label).toBe('Desafío actual (no está en el catálogo)');
+  });
+});
+
 describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;

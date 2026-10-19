@@ -48,7 +48,6 @@ describe('WorldsComponent (island map)', () => {
     resize: vi.fn(),
     destroy: vi.fn(),
     setAtmosphere: vi.fn(),
-    resetCameraZoom: vi.fn(),
   };
 
   beforeEach(() => {
@@ -447,16 +446,13 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.setAtmosphere).toHaveBeenCalledWith('night');
   });
 
-  it('allows resetting camera zoom from the diorama overlay', async () => {
+  it('does not render manual zoom button, keeping the archipelago at optimal zoom framing', async () => {
     const fixture = await create();
     TestBed.tick();
     const zoomBtn = fixture.debugElement
       .queryAll(By.css('.worlds-atmosphere-overlay button'))
       .find(el => (el.nativeElement as HTMLElement).textContent?.includes('100%'));
-    expect(zoomBtn).toBeTruthy();
-    (zoomBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
-    fixture.detectChanges();
-    expect(mock3d.resetCameraZoom).toHaveBeenCalledTimes(1);
+    expect(zoomBtn).toBeFalsy();
   });
 
   describe('group of the student (HU-44, T-33.1)', () => {

@@ -34,6 +34,7 @@ import {
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
@@ -63,6 +64,7 @@ function createErrorKey(err: unknown): string {
   selector: 'app-badges-catalog-page',
   imports: [
     PixelIconComponent,
+    StudentBadgesComponent,
     RouterLink,
     GenericBadge,
     GenericButton,
@@ -83,6 +85,8 @@ function createErrorKey(err: unknown): string {
 export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
   protected readonly roles = inject(RoadmapRoleService);
+  /** A student sees «Mis insignias» instead of the catalog. */
+  protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
   private readonly route = inject(ActivatedRoute);
@@ -112,6 +116,11 @@ export class BadgesCatalogPageComponent {
   }
 
   load(): void {
+    // The student does not read the catalog (it is the professor's): «Mis insignias» loads itself
+    if (this.isStudent()) {
+      this.loading.set(false);
+      return;
+    }
     const id = this.courseCohortId();
     if (!id) {
       this._badges.set([]);

@@ -99,13 +99,6 @@ export class AlertsService {
   }
 
   /**
-   * Triggers immediate threshold evaluation across all enabled indicators.
-   */
-  evaluateThresholds(): Observable<Alert[]> {
-    return this.http.post<Alert[], Record<string, never>>(`${ALERTS_ENDPOINT}/evaluate`, {});
-  }
-
-  /**
    * Manually resolves an active alert.
    *
    * @param id alert unique identifier.

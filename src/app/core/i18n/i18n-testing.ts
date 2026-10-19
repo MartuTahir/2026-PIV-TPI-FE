@@ -2,6 +2,7 @@ import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { Provider, Signal, computed, signal } from '@angular/core';
 
+import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
 import { I18nParams, LangCode, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
@@ -107,4 +108,20 @@ export function spanishI18n(extra: Record<string, string> = {}): FakeI18nPort {
 /** Provides `FakeI18nPort` backed by the real Spanish dictionary, for specs that assert on copy. */
 export function provideSpanishI18n(extra: Record<string, string> = {}): Provider {
   return { provide: I18nPort, useValue: spanishI18n(extra) };
+}
+
+/** The English dictionary flattened once, like the Spanish one. */
+let flatEnglish: Readonly<Record<string, string>> | null = null;
+
+/** `FakeI18nPort` backed by the real English dictionary, with `lang()` set to `'en'`. */
+export function englishI18n(extra: Record<string, string> = {}): FakeI18nPort {
+  flatEnglish ??= flatten(en);
+  const port = new FakeI18nPort({ ...flatEnglish, ...extra });
+  void port.setLang('en');
+  return port;
+}
+
+/** Provides `FakeI18nPort` backed by the real English dictionary, for specs that check the English copy. */
+export function provideEnglishI18n(extra: Record<string, string> = {}): Provider {
+  return { provide: I18nPort, useValue: englishI18n(extra) };
 }

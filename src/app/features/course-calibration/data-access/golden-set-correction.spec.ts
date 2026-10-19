@@ -14,7 +14,11 @@ import {
   ScoreCorrection,
 } from './calibration.models';
 import { CourseCalibrationRunsService, CourseGoldenSetsService } from './course-calibration-api';
-import { CorrectionDraftLeftError, GoldenSetCorrectionService } from './golden-set-correction';
+import {
+  CorrectionDraftLeftError,
+  GoldenSetCorrectionService,
+  PublishUnconfirmedError,
+} from './golden-set-correction';
 
 const SCORES = { AUTONOMY: 80, CLARITY: 70, PROGRESSION: 60, COMPLIANCE: 90, EFFICIENCY: 75 };
 
@@ -201,6 +205,30 @@ describe('GoldenSetCorrectionService', () => {
 
     expect(error).toBe(failure);
     expect(goldenSets.remove).toHaveBeenCalledWith('c1', 'gs2');
+  });
+
+  it('does not roll back when it cannot tell whether the lost publish went through', () => {
+    goldenSets.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 504 })));
+    goldenSets.detail.mockImplementation((_course: string, id: string) =>
+      id === 'gs1'
+        ? of(BASE)
+        : goldenSets.detail.mock.calls.filter(call => call[1] === 'gs2').length === 1
+          ? of(DRAFT)
+          : throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
+    let error: unknown;
+
+    TestBed.inject(GoldenSetCorrectionService)
+      .publishCorrections('c1', 'gs1', [CORRECTION])
+      .subscribe({
+        error: (value: unknown) => {
+          error = value;
+        },
+      });
+
+    expect(error).toBeInstanceOf(PublishUnconfirmedError);
+    expect((error as PublishUnconfirmedError).draft.id).toBe('gs2');
+    expect(goldenSets.remove).not.toHaveBeenCalled();
   });
 
   it('does not read the version again after a publish the backend refused', () => {

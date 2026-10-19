@@ -1,9 +1,9 @@
-<div class="field-container">
-  <span class="field-label" [id]="instanceId + '-label'">{{ label() }}</span>
+<div class="field-container tpi-field">
+  <span [id]="instanceId + '-label'">{{ label() }}</span>
   <button
     #trigger
     type="button"
-    class="dropdown-trigger"
+    class="dropdown-trigger tpi-control"
     [attr.aria-labelledby]="instanceId + '-label'"
     [attr.aria-controls]="instanceId + '-panel'"
     [attr.aria-expanded]="isOpen()"

@@ -39,7 +39,6 @@ import { ArchipelagoDockService } from '../../data-access/session/archipelago-do
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericEmptyState,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -73,7 +72,6 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
-    GenericButtonStyle,
     GenericEmptyState,
     GenericSegmented,
     GenericSelect,
@@ -118,7 +116,7 @@ function supportsWebgl(): boolean {
                 {{ 'worldsPage.hint' | t }}
               </div>
 
-              <!-- Atmosphere & Zoom Floating Controls HUD -->
+              <!-- Atmosphere Floating Controls HUD -->
               <div
                 class="worlds-atmosphere-overlay"
                 role="toolbar"
@@ -131,17 +129,6 @@ function supportsWebgl(): boolean {
                   [value]="atmosphere()"
                   (valueChange)="onAtmosphereChange($event)"
                 />
-                <button
-                  type="button"
-                  genericButton
-                  variant="secondary"
-                  (click)="resetZoom()"
-                  [title]="'worldsPage.resetZoomTitle' | t"
-                  [attr.aria-label]="'worldsPage.resetZoomTitle' | t"
-                >
-                  <span aria-hidden="true">🔍</span>
-                  <span>{{ 'worldsPage.resetZoom' | t }}</span>
-                </button>
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -711,12 +698,6 @@ export class WorldsPageComponent implements OnDestroy {
     this.atmosphere.set(mode);
     if (this.engineStarted) {
       this.archipelago3d.setAtmosphere(mode);
-    }
-  }
-
-  protected resetZoom(): void {
-    if (this.engineStarted) {
-      this.archipelago3d.resetCameraZoom();
     }
   }
 

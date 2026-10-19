@@ -270,7 +270,7 @@ describe('ReportResultsComponent', () => {
     ]);
   });
 
-  it('rows_groupedByCourse_showTheCourseNameOrShortId', async () => {
+  it('rows_groupedByCourse_showTheCourseNameOrSayItIsUnnamed_neverAPieceOfTheId', async () => {
     // GIVEN / WHEN
     const c1 = '0776184b-9e91-4a76-b1b3-759eb057f97a';
     const c2 = '34f19b88-1065-4f46-813c-74cf47113115';
@@ -288,10 +288,10 @@ describe('ReportResultsComponent', () => {
     fixture.componentRef.setInput('courseNames', new Map([[c1, 'Programación IV']]));
     fixture.detectChanges();
 
-    // THEN: resolved courses show their name, unresolved ones show their short id, missing ones show MISSING_VALUE
+    // THEN: resolved courses show their name, unresolved ones say they have none, missing ones show MISSING_VALUE
     expect(component.rows().map(row => row['COURSE'])).toEqual([
       'Programación IV',
-      '34f19b88…',
+      'Curso sin nombre',
       MISSING_VALUE,
     ]);
   });
