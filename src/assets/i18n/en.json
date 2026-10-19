@@ -2061,7 +2061,9 @@
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "signOutConfirmTitle": "Sign out?",
+      "signOutConfirmText": "Are you sure you want to sign out?"
     },
     "roles": {
       "STUDENT": "Student",
@@ -2249,6 +2251,16 @@
   },
   "profile": {
     "loading": "Loading your profile…",
+    "busy": {
+      "verifying": "Verifying…",
+      "confirming": "Confirming…",
+      "disabling": "Turning off…",
+      "sending": "Sending…",
+      "saving": "Saving…",
+      "accepting": "Accepting…",
+      "withdrawing": "Withdrawing…",
+      "loadingProviders": "Loading linked providers…"
+    },
     "googleAccount": {
       "title": "Sign in with Google",
       "emptyTitle": "No Google account linked",
@@ -2432,6 +2444,11 @@
         "unlinkFailed": "We couldn't unlink the account. Try again."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Unlink provider",
+      "unlinkText": "Are you sure you want to unlink {{ provider }}?",
+      "unlink": "Unlink"
+    },
     "appearance": {
       "title": "Personalization and appearance",
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
@@ -2557,6 +2574,8 @@
       "upcomingDismissFailed": "We couldn't mark it as seen. Try again in a few seconds.",
       "upcomingWithdraw": "Withdraw my acceptance",
       "upcomingWithdrawFailed": "We couldn't withdraw your acceptance. Try again in a few seconds.",
+      "upcomingWithdrawConfirmTitle": "Withdraw your early acceptance?",
+      "upcomingWithdrawConfirmText": "You will have to accept the new version again before it takes effect.",
       "revoke": "Withdraw my acceptance",
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
@@ -2573,7 +2592,9 @@
     },
     "error": {
       "title": "We couldn't load your profile",
-      "description": "Try reloading the page in a few seconds."
+      "description": "Try reloading the page in a few seconds.",
+      "notFoundTitle": "We couldn't find this profile.",
+      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
     },
     "breadcrumb": "Breadcrumb",
     "banner": {
@@ -4315,7 +4336,8 @@
       "course": {
         "label": "Course",
         "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others"
+        "otherUnread": "+{{ count }} in others",
+        "unread": "{{ count }} unread"
       },
       "tabs": {
         "aria": "Chat type",
@@ -13384,6 +13406,39 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "retry": "Retry",
+      "clearFilters": "Clear filters",
+      "clearFiltersCount": "Clear filters ({{ count }})",
+      "back": "Back",
+      "close": "Close",
+      "confirm": "Confirm",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "edit": "Edit"
+    },
+    "states": {
+      "loading": "Loading…",
+      "filtered": {
+        "title": "No results match these filters",
+        "description": "Try other filters or clear them to see everything."
+      },
+      "loadError": {
+        "title": "We couldn't load the information",
+        "description": "Try again in a few seconds."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filters",
+      "search": "Search",
+      "all": "All",
+      "results": "{{ count }} results",
+      "resultsOne": "1 result",
+      "more": "More filters"
+    },
     "pagination": {
       "showing": "Showing",
       "of": "of",
@@ -13634,6 +13689,7 @@
     },
     "page": {
       "lead": "Notice history of your account.",
+      "searchRegion": "Search and filter notifications",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",
@@ -13849,5 +13905,10 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alerts"
+    }
   }
 }

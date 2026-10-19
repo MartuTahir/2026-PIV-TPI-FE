@@ -16,6 +16,7 @@ import {
   GenericBadge,
   GenericBackLink,
   GenericCallout,
+  GenericCellName,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -54,6 +55,7 @@ export type AttemptFilterOption =
     GenericBackLink,
     GenericBadge,
     GenericCallout,
+    GenericCellName,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -436,6 +438,16 @@ export class ChallengeStudentAttemptsPageComponent {
 
   rowFor(row: GenericTableRow): EnrichedCourseAttempt {
     return this.rowMap().get(String(row['id']))!;
+  }
+
+  /** Secondary line of the student cell: the student number and the email, when known. */
+  studentSub(item: EnrichedCourseAttempt): string {
+    const parts: string[] = [];
+    if (item.studentNumber) {
+      parts.push(`${this.i18n.t('studentAttempts.legajo')}: ${item.studentNumber}`);
+    }
+    if (item.studentEmail) parts.push(item.studentEmail);
+    return parts.join(' · ');
   }
 
   onCourseChange(courseId: string): void {

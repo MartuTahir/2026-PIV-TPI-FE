@@ -2061,7 +2061,9 @@
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
-      "signOut": "Cerrar sesión"
+      "signOut": "Cerrar sesión",
+      "signOutConfirmTitle": "¿Cerrar sesión?",
+      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -2249,6 +2251,16 @@
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "busy": {
+      "verifying": "Verificando…",
+      "confirming": "Confirmando…",
+      "disabling": "Desactivando…",
+      "sending": "Enviando…",
+      "saving": "Guardando…",
+      "accepting": "Aceptando…",
+      "withdrawing": "Retirando…",
+      "loadingProviders": "Cargando los proveedores vinculados…"
+    },
     "googleAccount": {
       "title": "Entrar con Google",
       "emptyTitle": "Sin cuenta de Google vinculada",
@@ -2432,6 +2444,11 @@
         "unlinkFailed": "No pudimos desvincular la cuenta. Probá de nuevo."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Desvincular proveedor",
+      "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
+      "unlink": "Desvincular"
+    },
     "appearance": {
       "title": "Personalización y apariencia",
       "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
@@ -2557,6 +2574,8 @@
       "upcomingDismissFailed": "No pudimos marcarla como vista. Probá de nuevo en unos segundos.",
       "upcomingWithdraw": "Retirar mi aceptación",
       "upcomingWithdrawFailed": "No pudimos quitar tu aceptación. Probá de nuevo en unos segundos.",
+      "upcomingWithdrawConfirmTitle": "¿Retirar tu aceptación anticipada?",
+      "upcomingWithdrawConfirmText": "Vas a tener que aceptar la nueva versión otra vez antes de que entre en vigencia.",
       "revoke": "Retirar mi aceptación",
       "revokeConfirmTitle": "¿Retirar tu aceptación?",
       "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",
@@ -2573,7 +2592,9 @@
     },
     "error": {
       "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos."
+      "description": "Probá recargando la página en unos segundos.",
+      "notFoundTitle": "No encontramos este perfil.",
+      "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
     "breadcrumb": "Miga de pan",
     "banner": {
@@ -4316,7 +4337,8 @@
       "course": {
         "label": "Curso",
         "aria": "Elegir curso",
-        "otherUnread": "+{{ count }} en otros"
+        "otherUnread": "+{{ count }} en otros",
+        "unread": "{{ count }} sin leer"
       },
       "tabs": {
         "aria": "Tipo de chat",
@@ -13403,6 +13425,39 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "retry": "Reintentar",
+      "clearFilters": "Limpiar filtros",
+      "clearFiltersCount": "Limpiar filtros ({{ count }})",
+      "back": "Volver",
+      "close": "Cerrar",
+      "confirm": "Confirmar",
+      "delete": "Eliminar",
+      "deleting": "Eliminando…",
+      "edit": "Editar"
+    },
+    "states": {
+      "loading": "Cargando…",
+      "filtered": {
+        "title": "No hay resultados con estos filtros",
+        "description": "Probá con otros filtros o limpialos para ver todo."
+      },
+      "loadError": {
+        "title": "No pudimos cargar la información",
+        "description": "Probá de nuevo en unos segundos."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filtros",
+      "search": "Buscar",
+      "all": "Todos",
+      "results": "{{ count }} resultados",
+      "resultsOne": "1 resultado",
+      "more": "Más filtros"
+    },
     "pagination": {
       "showing": "Mostrando",
       "of": "de",
@@ -13653,6 +13708,7 @@
     },
     "page": {
       "lead": "Historial de avisos de tu cuenta.",
+      "searchRegion": "Buscar y filtrar notificaciones",
       "results": "{{ count }} notificaciones",
       "listHeading": "Lista de notificaciones",
       "errorDescription": "Revisá tu conexión e intentá de nuevo.",
@@ -13868,5 +13924,10 @@
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar"
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alertas"
+    }
   }
 }

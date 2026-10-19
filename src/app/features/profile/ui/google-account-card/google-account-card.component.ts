@@ -4,27 +4,25 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericConfirmModal,
   GenericInput,
-  GenericModal,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Presentational Google account card. It does not call the backend. */
 @Component({
   selector: 'app-google-account-card',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericConfirmModal,
     GenericInput,
-    GenericModal,
     GenericText,
     GenericTitle,
     GoogleButtonComponent,

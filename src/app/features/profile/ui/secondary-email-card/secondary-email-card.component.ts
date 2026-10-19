@@ -14,9 +14,9 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericDrawer,
   GenericInput,
-  GenericModal,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -35,9 +35,9 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericDrawer,
     GenericInput,
-    GenericModal,
     GenericText,
     GenericTitle,
     TPipe,
@@ -142,10 +142,6 @@ export class SecondaryEmailCardComponent {
   protected askRemove(): void {
     if (this.busy()) return;
     this.confirmOpen.set(true);
-  }
-
-  protected cancelRemove(): void {
-    this.confirmOpen.set(false);
   }
 
   protected confirmRemove(): void {

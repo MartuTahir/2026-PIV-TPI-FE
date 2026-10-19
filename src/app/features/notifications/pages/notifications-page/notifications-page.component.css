@@ -26,13 +26,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.history-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
 .history-filters {
   flex: 1 1 28rem;
   min-width: 0;

@@ -33,10 +33,10 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
             {{ appeal().createdAt | date: 'dd/MM/yyyy HH:mm' }}
           </time>
           <div class="appeal-card__badges">
-            <generic-badge tone="magenta" appearance="outline" size="sm">
+            <generic-badge tone="secondary" appearance="outline" size="sm">
               {{ appeal().detectedCategory }}
             </generic-badge>
-            <generic-badge [tone]="severityTone()" appearance="solid" size="sm">
+            <generic-badge [tone]="severityTone()" appearance="soft" size="sm">
               {{ severityLabel() }}
             </generic-badge>
           </div>
@@ -390,12 +390,12 @@ export class AppealCardComponent {
   readonly severityTone = computed<ArcadeTone>(() => {
     const sev = (this.appeal().severity ?? '').toUpperCase();
     if (sev === 'HIGH') {
-      return 'red';
+      return 'danger';
     }
     if (sev === 'MEDIUM') {
       return 'gold';
     }
-    return 'cyan';
+    return 'primary';
   });
 
   /** Localized label for severity badge. */

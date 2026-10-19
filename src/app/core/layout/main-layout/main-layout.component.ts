@@ -87,7 +87,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         aria-valuemin="28"
         aria-valuemax="58"
         [attr.aria-valuetext]="'navbar.panel.width' | t: { percent: panelWidthPercent() }"
-        [attr.title]="'navbar.panel.resizeHelp' | t"
+        aria-describedby="shell-panel-resize-help"
         (pointerdown)="startPanelResize($event)"
         (pointermove)="movePanelResize($event)"
         (pointerup)="stopPanelResize($event)"
@@ -95,6 +95,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         (lostpointercapture)="resizing = false"
         (keydown)="onPanelResizeKeydown($event)"
       ></div>
+      <!-- The keyboard help is read with the separator instead of living in a native title. -->
+      <span id="shell-panel-resize-help" class="tpi-sr-only">
+        {{ 'navbar.panel.resizeHelp' | t }}
+      </span>
     </div>
 
     <app-bottom-nav [items]="navigation().primary" [secondary]="navigation().secondary" />

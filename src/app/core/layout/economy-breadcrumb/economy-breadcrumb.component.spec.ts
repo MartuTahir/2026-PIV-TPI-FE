@@ -61,19 +61,30 @@ describe('EconomyBreadcrumbComponent', () => {
   });
 
   it('navigates to the clicked ancestor and to the dashboard from the home icon', () => {
-    breadcrumb().triggerEventHandler('itemClick', { href: '/accounting' });
+    breadcrumb().triggerEventHandler('itemClick', { id: 'economy', label: 'Economía' });
     breadcrumb().triggerEventHandler('homeClick', undefined);
 
     expect(navigate.mock.calls).toEqual([['/accounting'], ['/dashboard']]);
   });
 
-  it('does nothing when the current page, which has no link, is clicked', () => {
-    breadcrumb().triggerEventHandler('itemClick', { href: undefined });
+  it('does nothing when the current page, which has no route, is clicked', () => {
+    breadcrumb().triggerEventHandler('itemClick', { id: 'course', label: 'Angular Avanzado' });
 
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('carries the course query param in the wallet and inventory links', () => {
+  it('renders the ancestors as buttons, so a click never reloads the page', () => {
+    fixture.componentRef.setInput('course', 'Angular Avanzado');
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('generic-breadcrumb a').length).toBe(0);
+    const ancestors = Array.from(host.querySelectorAll('generic-breadcrumb button')).map(button =>
+      button.textContent?.trim(),
+    );
+    expect(ancestors).toEqual(['Inicio', 'Economía', 'Billetera']);
+  });
+
+  it('carries the course query param in the wallet and inventory routes', () => {
     fixture.componentRef.setInput('course', 'Angular Avanzado');
     fixture.componentRef.setInput('courseId', 'course-node-api');
     fixture.componentRef.setInput('section', {
@@ -82,11 +93,12 @@ describe('EconomyBreadcrumbComponent', () => {
     });
     fixture.detectChanges();
 
-    const links = host.querySelectorAll<HTMLAnchorElement>('generic-breadcrumb a');
-    const hrefs = Array.from(links).map(a => a.getAttribute('href'));
-    expect(hrefs).toEqual([
-      '/accounting?course=course-node-api',
-      '/accounting/inventory?course=course-node-api',
+    breadcrumb().triggerEventHandler('itemClick', { id: 'economy', label: 'Economía' });
+    breadcrumb().triggerEventHandler('itemClick', { id: 'section', label: 'Inventario' });
+
+    expect(navigate.mock.calls).toEqual([
+      ['/accounting?course=course-node-api'],
+      ['/accounting/inventory?course=course-node-api'],
     ]);
   });
 });

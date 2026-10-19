@@ -3,8 +3,8 @@
   position: relative;
 }
 
-/* The kit's .tpi-icon-btn draws the square button of the shell topbar; this anchors the badge. */
-.bell-trigger {
+/* Anchors the unread badge on the corner of the popover trigger, like the chat one. */
+.bell {
   position: relative;
 }
 
@@ -15,29 +15,13 @@
   pointer-events: none;
 }
 
-.bell-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: transparent;
-}
-
+/* Content of the kit popover panel, which draws the surface, border and shadow. */
 .bell-panel {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  z-index: 21;
   display: grid;
   gap: 0.75rem;
-  width: min(26rem, 90vw);
-  max-width: 90vw;
   max-height: min(32rem, 80vh);
   overflow: hidden auto;
   padding: 1rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  color: var(--tpi-text);
 }
 
 .bell-header {
@@ -135,15 +119,6 @@
   gap: 0.5rem;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
-}
-
-.bell-error {
-  margin: 0;
-  color: var(--tpi-danger);
-}
-
-.bell-clear {
-  justify-self: center;
 }
 
 .bell-footer {

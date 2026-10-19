@@ -82,7 +82,7 @@ interface DeskCourse {
             routerLinkActive="rail__appeals--active"
           >
             <span>Bandeja de apelaciones</span>
-            <generic-badge tone="red" size="sm">{{ pendingAppeals() }}</generic-badge>
+            <generic-badge tone="danger" size="sm">{{ pendingAppeals() }}</generic-badge>
           </a>
         }
 

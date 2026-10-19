@@ -72,12 +72,14 @@ describe('TeacherCatalogTableComponent', () => {
     expect(selected as Challenge | null).toEqual(draft);
   });
 
-  it('marks title as selected when selectedChallengeId matches', async () => {
+  it('marks the open challenge row as current through the table selectedRowKey', async () => {
+    expect(element.querySelector('tr[aria-current="true"]')).toBeNull();
+
     fixture.componentRef.setInput('selectedChallengeId', draft.id);
     await fixture.whenStable();
 
-    const toggle = element.querySelector<HTMLButtonElement>('.title-toggle')!;
-    expect(toggle.classList.contains('is-selected')).toBe(true);
+    const current = element.querySelector('tr[aria-current="true"]');
+    expect(current?.querySelector('.title-toggle')?.textContent).toContain(draft.title);
   });
 
   it('exposes the panel relationship from the row trigger', async () => {

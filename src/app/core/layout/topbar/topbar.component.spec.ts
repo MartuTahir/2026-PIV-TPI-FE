@@ -350,14 +350,40 @@ describe('TopbarComponent', () => {
     expect(menu()).toBeNull();
   });
 
-  it('emits signOut from the menu', () => {
+  it('asks before signing out from the menu and emits signOut only on confirm', () => {
     let signedOut = 0;
     fixture.componentInstance.signOut.subscribe(() => signedOut++);
     trigger().click();
     fixture.detectChanges();
 
     host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    fixture.detectChanges();
+
+    const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(menu()).toBeNull();
+    expect(signedOut).toBe(0);
+
+    const buttons = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    fixture.detectChanges();
 
     expect(signedOut).toBe(1);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+  });
+
+  it('keeps the session when the sign-out confirmation is cancelled', () => {
+    let signedOut = 0;
+    fixture.componentInstance.signOut.subscribe(() => signedOut++);
+    trigger().click();
+    fixture.detectChanges();
+    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    fixture.detectChanges();
+
+    host().querySelector<HTMLButtonElement>('generic-confirm-modal button')!.click();
+    fixture.detectChanges();
+
+    expect(signedOut).toBe(0);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericConfirmModal,
   GenericIcon,
   GenericIconButton,
   GenericPopover,
@@ -52,6 +53,7 @@ export interface TopbarUser {
     RouterLink,
     ChatPanelPageComponent,
     GenericBadge,
+    GenericConfirmModal,
     GenericIcon,
     GenericIconButton,
     GenericPopover,
@@ -123,6 +125,8 @@ export class TopbarComponent {
   }
 
   protected readonly menuOpen = signal(false);
+  /** Open while the user confirms signing out from the account menu. */
+  protected readonly signOutConfirmOpen = signal(false);
   protected readonly theme = this.themeService.theme;
 
   protected readonly fullName = computed(() => {
@@ -190,8 +194,9 @@ export class TopbarComponent {
     this.photoRetried = false;
   }
 
+  /** Closes the menu and asks before ending the session; `signOut` goes out on confirm. */
   protected onSignOut(): void {
     this.closeMenu();
-    this.signOut.emit();
+    this.signOutConfirmOpen.set(true);
   }
 }
