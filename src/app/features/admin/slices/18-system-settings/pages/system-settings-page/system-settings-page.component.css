@@ -26,24 +26,11 @@
   gap: var(--space-3);
 }
 
-/* The confirmation drawer: the consequence first, then each change it applies. */
-.confirm-body {
-  display: grid;
-  gap: var(--space-5);
-}
-
-/* Each confirmed change: the setting, what it was and, stronger, what it becomes. */
+/* Each change the confirmation applies, under its question. */
 .confirm-changes {
   display: grid;
   gap: var(--space-3);
-  margin: 0;
-}
-
-.confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
 }
 
 .confirm-change {
@@ -69,22 +56,4 @@
 .leave-pending {
   margin: 0;
   color: var(--tpi-text);
-}
-
-.modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
-@media (width <= 40rem) {
-  .modal-actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
-  .modal-actions > * {
-    width: 100%;
-  }
 }

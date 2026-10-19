@@ -15,16 +15,13 @@ import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
-  GenericCallout,
-  GenericDrawer,
+  GenericConfirmModal,
   GenericEmptyState,
-  GenericModal,
   GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   SystemSettings,
@@ -112,14 +109,11 @@ export function saveErrorKey(error: unknown): string {
   standalone: true,
   imports: [
     GenericButton,
-    GenericCallout,
-    GenericDrawer,
+    GenericConfirmModal,
     GenericEmptyState,
-    GenericModal,
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
-    OverlayFocusDirective,
     SystemSettingsFormComponent,
     TPipe,
   ],
@@ -363,8 +357,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
     if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
     if (this.sensitiveChanges().length > 0) {
-      // The drawer takes focus when it opens (OverlayFocusDirective), so a keyboard or screen
-      // reader user meets the question right away.
+      // The confirmation takes focus when it opens, so a keyboard or screen reader user meets
+      // the question right away.
       this.confirmingSave.set(true);
       return;
     }

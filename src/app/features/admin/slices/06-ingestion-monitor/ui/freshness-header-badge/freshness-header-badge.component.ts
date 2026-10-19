@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
-import { ArcadeTone, GenericBadge, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericTooltip, Tone } from '@2026-p4-fe/ui';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { sourceLabel } from '../../data-access/ingestion-labels';
@@ -13,7 +13,7 @@ export const MAX_LISTED_SOURCES = 3;
 
 /** Overall freshness shown in a report header; the label always carries text, never color alone. */
 export interface FreshnessHeaderStatus {
-  tone: ArcadeTone;
+  tone: Tone;
   label: string;
   /** Detail shown in the tooltip: which sources are behind and the threshold. */
   detail: string;
@@ -60,7 +60,7 @@ function summarizeStats(stats: SourceIngestionStats[]): FreshnessHeaderStatus {
   const staleSources = stats.filter(source => source.stale);
   if (staleSources.length === 0) {
     return {
-      tone: 'green',
+      tone: 'success',
       label: '✓ Datos sincronizados',
       detail: `Todas las fuentes recibieron eventos en los últimos ${thresholdMinutes} min.`,
     };

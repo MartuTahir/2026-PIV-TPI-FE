@@ -5030,6 +5030,11 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "reportBuilder": {
+      "rowsNoun": "rows",
+      "resultsCaption": "Report results"
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",
@@ -5043,6 +5048,10 @@
       "required": "required"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelling…",
+      "deleting": "Deleting…",
+      "scheduling": "Scheduling…",
+      "saving": "Saving…",
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
       "loading": "Loading versions…",
@@ -5138,6 +5147,7 @@
       }
     },
     "whitelist": {
+      "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
       "invite": "Invite",
@@ -5405,6 +5415,7 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
         "tabLabel": "Choose which role to see",
@@ -5475,6 +5486,7 @@
         "setBudgetEmpty": "No course to edit"
       },
       "providers": {
+        "tableCaption": "Balance by provider",
         "title": "Balance by provider",
         "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
         "includeNonAi": "Include courses without AI",
@@ -5540,10 +5552,12 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
-        "location": "Location in the Backoffice"
+        "location": "Location in the Backoffice",
+        "sections": "Sections of the group"
       },
       "groups": {
         "accounts": "Accounts",
@@ -5773,6 +5787,7 @@
           "system": "System"
         },
         "table": {
+          "caption": "Administrative audit history",
           "columns": {
             "occurredAt": "When",
             "event": "Event",
@@ -6113,6 +6128,7 @@
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "profile": {
+        "loading": "Loading the calibration profile…",
         "title": "Institutional calibration profile",
         "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
         "unavailableTitle": "Calibration unavailable",
@@ -6129,6 +6145,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Calibration runs",
         "title": "Calibration runs",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
@@ -6235,6 +6252,7 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "tableCaption": "Students of the course",
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",
@@ -6251,6 +6269,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Searching…",
       "link": "Audit, drafts and verification",
       "title": "Calibration governance",
       "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",

@@ -50,9 +50,10 @@ describe('SystemSettingsPageComponent', () => {
   const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
-  const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
+  const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+  /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
-    element.querySelector('generic-drawer [role="dialog"]');
+    element.querySelector('generic-confirm-modal:not([destructive]) [role="alertdialog"]');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -146,15 +147,14 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('asks in a drawer, not a modal, before a language or time zone change reaches every user', async () => {
+  it('asks for confirmation before a language or time zone change reaches every user', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[0], 'en');
 
     await submit();
 
     expect(update).not.toHaveBeenCalled();
-    expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
-    expect(confirmation()?.getAttribute('aria-label')).toBe(
+    expect(confirmation()?.querySelector('h2')?.textContent?.trim()).toBe(
       '¿Aplicar el cambio a toda la plataforma?',
     );
     expect(confirmation()?.textContent).toContain('Antes: Español');

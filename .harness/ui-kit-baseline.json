@@ -5,19 +5,10 @@
   "src/app/core/layout/topbar/topbar.component.html": {
     "button": 2
   },
-  "src/app/core/ui/row-actions-menu/row-actions-menu.component.ts": {
-    "button": 2
-  },
   "src/app/core/ui/side-panel/side-panel.component.ts": {
     "button": 1
   },
-  "src/app/features/admin/pages/trigger-catalog-page/trigger-catalog-page.component.ts": {
-    "table": 1
-  },
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.html": {
-    "button": 1
-  },
-  "src/app/features/admin/pages/user-role-page/user-role-page.component.html": {
     "button": 1
   },
   "src/app/features/admin/pages/users-list-page/users-list-page.component.html": {
@@ -49,25 +40,15 @@
   "src/app/features/admin/slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component.ts": {
     "input": 2
   },
-  "src/app/features/admin/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
+  "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
     "button": 2,
     "input": 2
   },
   "src/app/features/admin/ui/otp-input/otp-input.html": {
     "input": 1
   },
-  "src/app/features/admin/ui/searchable-select/searchable-select.component.ts": {
+  "src/app/shared/ui/searchable-select/searchable-select.component.ts": {
     "input": 1
-  },
-  "src/app/features/admin/ui/trigger-form-modal/trigger-form-modal.component.ts": {
-    "button": 1,
-    "input": 3,
-    "select": 2,
-    "textarea": 1
-  },
-  "src/app/features/admin/ui/trigger-status-dialog/trigger-status-dialog.component.ts": {
-    "button": 1,
-    "textarea": 1
   },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline.component.ts": {
     "button": 4

@@ -30,7 +30,7 @@ describe('summarizeFreshness', () => {
 
     // THEN
     expect(status).toEqual({
-      tone: 'green',
+      tone: 'success',
       label: '✓ Datos sincronizados',
       detail: 'Todas las fuentes recibieron eventos en los últimos 15 min.',
     });
