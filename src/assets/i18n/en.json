@@ -2114,6 +2114,12 @@
     }
   },
   "auth": {
+    "help": {
+      "rememberDevice": {
+        "title": "Remember this device",
+        "step1": "We won't ask for the code on this browser for 10 days. Don't use it on shared computers."
+      }
+    },
     "acceptTerms": {
       "title": "Terms and conditions",
       "lead": "To continue, you have to accept or reject the current terms and conditions.",
@@ -2175,6 +2181,8 @@
       "back": "Back to sign in",
       "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
       "sentToSecondary": "We sent the code to your backup email.",
+      "rememberDeviceLabel": "Remember this device",
+      "rememberDeviceNotSaved": "We couldn't remember this device. You're signed in anyway; next time we'll ask for the code.",
       "sendSecondary": "Send to the backup address",
       "sendInstitutional": "Send to the institutional address",
       "errors": {
@@ -2776,6 +2784,52 @@
         "failed": "We could not save the changes. Try again."
       }
     },
+    "trustedDevices": {
+      "title": "Trusted devices",
+      "lead": "On these browsers we don't ask for the verification code when you sign in. We always ask for your password.",
+      "maxHint": "Up to {{ max }} devices.",
+      "disabledByAdmin": "This feature is turned off by the administrator: devices can't be remembered.",
+      "trimmed": "{{ count }} older devices were removed because the maximum is now {{ max }}.",
+      "loading": "Loading trusted devices",
+      "loadErrorTitle": "We couldn't load your devices",
+      "loadErrorText": "Try again in a few seconds.",
+      "retry": "Retry",
+      "emptyTitle": "You have no trusted devices",
+      "emptyText": "You can remember a device when you verify your code at sign-in.",
+      "listLabel": "Trusted devices",
+      "current": "This device",
+      "lastUsed": "Last sign-in",
+      "revoke": "Revoke",
+      "revokeAll": "Revoke all",
+      "cancel": "Cancel",
+      "confirmOneTitle": "Revoke this device?",
+      "confirmOnePrefix": "You are about to remove",
+      "confirmOneSuffix": "from your trusted devices. Next time you sign in from there we'll ask for the verification code.",
+      "confirmOne": "Revoke",
+      "confirmAllTitle": "Revoke all devices?",
+      "trimmedOne": "1 older device was removed because the maximum is now {{ max }}.",
+      "confirmAllTextOne": "You are about to remove your only trusted device, which is this one. Next time you sign in we'll ask for the verification code.",
+      "details": "Details of {{ name }}",
+      "ipLabel": "IP: {{ ip }}",
+      "addedOn": "Added on {{ date }}",
+      "rename": "Rename",
+      "renameLabel": "Device name",
+      "renameHint": "For example, \"Home laptop\". Leave it empty to remove the name.",
+      "save": "Save",
+      "saving": "Saving…",
+      "renamed": "Name saved",
+      "nameTooLong": "The name can have up to 40 characters.",
+      "nameInvalid": "That name is not valid. Use up to 40 characters, with no control characters.",
+      "confirmAllText": "You are about to remove {{ count }} trusted devices, including this one. Next time you sign in from any of them we'll ask for the verification code.",
+      "confirmAll": "Revoke all",
+      "revokedOne": "Device revoked",
+      "revokedAll": "Devices revoked",
+      "errors": {
+        "notFound": "That device was no longer in the list. We refreshed the data.",
+        "renameFailed": "We couldn't save the name. Try again.",
+        "unknown": "We couldn't revoke the device. Try again."
+      }
+    },
     "totp": {
       "title": "Authenticator",
       "loading": "Loading…",
@@ -2879,6 +2933,10 @@
         "title": "Sign out",
         "step1": "Sign out on this device when you use public or shared computers.",
         "step2": "Your progress and coins stay saved in your account."
+      },
+      "trustedDevices": {
+        "title": "Trusted devices",
+        "step1": "On these browsers we do not ask for the verification code when you sign in."
       }
     }
   },
