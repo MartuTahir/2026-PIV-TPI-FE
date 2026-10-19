@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericProgress,
@@ -20,6 +21,7 @@ import { TPipe } from '../../../../../core/i18n';
 @Component({
   selector: 'app-quiz-score-footer',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericProgress,

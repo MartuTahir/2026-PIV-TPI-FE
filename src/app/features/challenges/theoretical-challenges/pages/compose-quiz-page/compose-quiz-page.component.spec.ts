@@ -1060,9 +1060,9 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(page.randomOrder()).toBe(true);
-      expect(element.querySelector('app-quiz-score-footer generic-switch')?.textContent).toContain(
-        'Cada intento ve las preguntas en un orden propio',
-      );
+      const field = element.querySelector('app-quiz-score-footer .random-order-field');
+      expect(field?.textContent).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('generic-badge')?.textContent?.trim()).toBe('ON');
     });
   });
 });
