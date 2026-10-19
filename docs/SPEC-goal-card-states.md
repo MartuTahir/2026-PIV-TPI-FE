@@ -8,7 +8,8 @@ Issue de Taiga #11155 (relacionada con la US-9480). Pantalla: listado de metas c
 - Las cards de una misma fila tienen **la misma altura**, y cada fila mide lo que su card más alta, no lo que la más alta de toda la grilla. Las acciones quedan siempre al pie de la card.
 - Una meta `OPEN` avisa cuando **cierra pronto** y cuando su **cierre está en proceso**.
 - Una meta cuyo monto confirmado **supera el objetivo** lo muestra.
-- La fecha de cierre se muestra en la hora correcta, tanto en la card como en el detalle de la meta.
+- La vista de lista (tabla) muestra los mismos avisos que las cards: la guía de listados pide los mismos datos en las dos vistas.
+- La fecha de cierre se muestra en la hora correcta en la card, en la tabla y en el detalle de la meta.
 
 ## Estado del cierre (solo metas `OPEN`)
 
@@ -34,7 +35,7 @@ Se calcula en el navegador a partir de `closesAt` y del reloj, no con `remaining
 
 ## Fecha de cierre
 
-`closesAt` llega como `LocalDateTime` sin zona y está en UTC (los contenedores de tpi-market corren en UTC). Leerlo con `new Date(closesAt)` lo toma como hora local y corre el cierre 3 h en Argentina. La card y la página de detalle pasan a leerlo con `parseMarketDateTime` (`data-access/offer-publication.ts`), que es lo que ya hacen las ofertas.
+`closesAt` llega como `LocalDateTime` sin zona y está en UTC (los contenedores de tpi-market corren en UTC). Leerlo con `new Date(closesAt)` lo toma como hora local y corre el cierre 3 h en Argentina. La card, la tabla y la página de detalle pasan a leerlo con `parseMarketDateTime` (`data-access/offer-publication.ts`), que es lo que ya hacen las ofertas.
 
 ## Piezas
 
@@ -47,7 +48,7 @@ Se calcula en el navegador a partir de `closesAt` y del reloj, no con `remaining
 | `CourseGoalsManagePageComponent` | `marketplace/pages/course-goals-manage-page/` | `now = signal(new Date())` con un `setInterval` de 30 s que se limpia con `DestroyRef`, igual que `catalog-manage-page`. Se lo pasa a cada card. Sin `grid-auto-rows: 1fr`.                                  |
 | `GoalDetailManagePageComponent`  | `marketplace/pages/goal-detail-manage-page/`  | `formattedDeadline` lee `closesAt` con `parseMarketDateTime`. Nada más cambia.                                                                                                                               |
 
-El marco único sale de dejar que `.tpi-card` (la clase interna de `generic-card`) sea el marco: el CSS de la card le da `height: 100%`, el layout en columna y el resaltado en `:host(:hover)` y `:host(:focus-within)`, con `::ng-deep` acotado a la card como en `admin-dashboard-home`. `.goal-card` deja de tener borde, fondo y padding.
+El marco único es el de `generic-card`, sin `::ng-deep` (regla UI-004 de `docs/skills/ui-review`): el host `generic-card` es una grilla de alto completo, así la `.tpi-card` de adentro se estira sola, y el contenido va en un `.goal-card` propio en columna, sin borde, fondo ni padding. El resaltado de hover y foco es el mismo que el kit usa en `GenericContentCard`: un brillo `--focus-glow` con `box-shadow` sobre `generic-card`. `GenericContentCard` en sí no sirve acá: admite badges o una métrica (no las dos) y una sola acción al pie.
 
 ## Reglas
 
@@ -58,15 +59,15 @@ El marco único sale de dejar que `.tpi-card` (la clase interna de `generic-card
 
 ## Fuera de esta issue
 
-| Tema                                      | Dónde va                       |
-| ----------------------------------------- | ------------------------------ |
-| Vista de tabla del listado                | La issue es sobre las tarjetas |
-| Montos sin tope y sin separador de miles  | Issue #11154                   |
-| Aportantes con UUID y título duplicado    | Issue #11156                   |
-| Estados de cierre en la página de detalle | Solo se corrige la hora        |
+| Tema                                      | Dónde va                |
+| ----------------------------------------- | ----------------------- |
+| Montos sin tope y sin separador de miles  | Issue #11154            |
+| Aportantes con UUID y título duplicado    | Issue #11156            |
+| Estados de cierre en la página de detalle | Solo se corrige la hora |
 
 ## Pruebas
 
 - Funciones de estado: en curso, justo en el borde de 24 h, cierra pronto, justo en el cierre, cierre en proceso; meta no `OPEN` sin badges; fecha con y sin zona; objetivo igual y mayor al monto; objetivo en 0.
 - `goal-card.component.spec.ts`: muestra cada badge en su caso y ninguno en una meta en curso; con el objetivo superado muestra 250 % y el `aria-valuetext`; la fecha se muestra en UTC convertida a la hora local.
-- `course-goals-manage-page` y `goal-detail-manage-page`: sus specs siguen verdes.
+- `course-goals-manage-page.component.spec.ts`: la fila de la tabla muestra el aviso de cierre, el % real y la fecha en UTC.
+- `goal-detail-manage-page.component.spec.ts`: la fecha de cierre se lee en UTC.
