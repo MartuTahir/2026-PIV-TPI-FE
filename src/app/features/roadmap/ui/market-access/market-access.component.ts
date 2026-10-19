@@ -27,7 +27,7 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
         <kbd class="market-access-key">E</kbd>
         {{ mode() === 'enter-shop' ? ('market.enterShop' | t) : ('market.openMarket' | t) }}
       </p>
-      <generic-button variant="gold" size="sm" class="market-access-cta" (click)="onActivate()">
+      <generic-button variant="primary" size="sm" class="market-access-cta" (click)="onActivate()">
         {{ mode() === 'enter-shop' ? ('market.enterCta' | t) : ('market.openCta' | t) }}
       </generic-button>
     </aside>
