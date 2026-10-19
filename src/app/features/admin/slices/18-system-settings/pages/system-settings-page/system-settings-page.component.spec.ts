@@ -50,6 +50,8 @@ describe('SystemSettingsPageComponent', () => {
   const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
   const domainInput = (): HTMLInputElement => inputs()[0];
   const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
+  const domainBadges = (): HTMLElement[] =>
+    Array.from(element.querySelectorAll('.domain-badge-item'));
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
   const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
@@ -107,8 +109,8 @@ describe('SystemSettingsPageComponent', () => {
       'dd/MM/yyyy HH:mm',
       'es-AR',
     ]);
-    expect(domainInput().value).toBe('institucion.edu');
-    expect(domainInput().placeholder).toBe('institucion.edu');
+    expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
+    expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
     expect(limitInputs().map(input => input.value)).toEqual(['7', '30', '180']);
     expect(selects()[1].selectedOptions[0].textContent).toContain(
       'GMT-03:00 · Córdoba (Argentina)',
@@ -221,26 +223,59 @@ describe('SystemSettingsPageComponent', () => {
     expect(limitInputs()[1].getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('validates institutional domain, shows error on blur and saves SYS-06', async () => {
+  it('validates institutional domains, allows adding and removing multiple domains, and saves SYS-06', async () => {
     const update = vi.spyOn(settings, 'update');
-    type(domainInput(), '');
-    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
 
-    leave(domainInput());
-    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
-    expect(element.textContent).toContain('El dominio institucional es obligatorio.');
+    // Add a second domain with leading @ and comma separated
+    type(domainInput(), '  @frc.utn.edu.ar, @gmail.com  ');
+    button('Agregar').click();
+    await settle();
 
-    type(domainInput(), 'invalid-domain');
-    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
-    expect(element.textContent).toContain(
-      'Ingresá un dominio válido (por ejemplo, institucion.edu).',
+    expect(domainBadges().map(b => b.textContent?.trim())).toEqual([
+      'institucion.edu',
+      'frc.utn.edu.ar',
+      'gmail.com',
+    ]);
+
+    // Try adding duplicate domain
+    type(domainInput(), 'GMAIL.COM');
+    button('Agregar').click();
+    await settle();
+    expect(element.textContent).toContain('Ese dominio ya está en la lista.');
+
+    // Remove the original domain
+    const removeButtons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
     );
+    removeButtons[0].click();
+    await settle();
 
-    type(domainInput(), '  MI-UNIVERSIDAD.EDU.AR  ');
-    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
+    expect(domainBadges().map(b => b.textContent?.trim())).toEqual(['frc.utn.edu.ar', 'gmail.com']);
 
     await submit();
-    expect(update.mock.calls).toEqual([['SYS-06', 'mi-universidad.edu.ar']]);
+    expect(update.mock.calls).toEqual([['SYS-06', ['frc.utn.edu.ar', 'gmail.com']]]);
+  });
+
+  it('auto-commits pending valid domain typed in the input when submitting', async () => {
+    const update = vi.spyOn(settings, 'update');
+    type(domainInput(), '  @custom.edu.ar  ');
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', ['institucion.edu', 'custom.edu.ar']]]);
+  });
+
+  it('shows error when all institutional domains are removed', async () => {
+    const removeButtons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
+    );
+    removeButtons[0].click();
+    await settle();
+
+    await submit();
+    expect(element.textContent).toContain(
+      'Tenés que configurar al menos un dominio institucional.',
+    );
+    expect(button('Guardar cambios').disabled).toBe(false);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {
@@ -456,10 +491,14 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('shows a dash for the domain preview while the domain is invalid', () => {
-      type(domainInput(), 'invalid domain');
+    it('shows a dash for the domain preview while the domain is invalid or empty', async () => {
+      const removeButtons = Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
+      );
+      removeButtons[0].click();
+      await settle();
 
-      expect(preview()).toContain('Dominio institucional—');
+      expect(preview()).toMatch(/Dominios institucionales\s*—/);
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {

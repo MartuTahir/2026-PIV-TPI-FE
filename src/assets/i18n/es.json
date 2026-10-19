@@ -6381,8 +6381,13 @@
       },
       "fields": {
         "institutionalDomain": {
-          "label": "Dominio institucional",
-          "hint": "Dominio de correo electrónico institucional de la plataforma."
+          "label": "Dominios institucionales",
+          "hint": "Podés configurar uno o varios dominios permitidos (por ejemplo institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
+          "addInputLabel": "Agregar nuevo dominio",
+          "addPlaceholder": "ej. frc.utn.edu.ar, gmail.com",
+          "addHint": "Ingresá un dominio o varios separados por coma.",
+          "add": "Agregar",
+          "remove": "Eliminar dominio {{ domain }}"
         },
         "language": {
           "label": "Idioma predeterminado",
@@ -6439,7 +6444,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Vista previa",
-        "institutionalDomain": "Dominio institucional",
+        "institutionalDomain": "Dominios institucionales",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "date": "Fecha y hora",
@@ -6465,8 +6470,9 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
-        "domainRequired": "El dominio institucional es obligatorio.",
-        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu).",
+        "domainRequired": "Tenés que configurar al menos un dominio institucional.",
+        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",
+        "domainAlreadyAdded": "Ese dominio ya está en la lista.",
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",
         "minAboveDefault": "El mínimo no puede ser mayor que el período por defecto.",
         "defaultBelowMin": "El período por defecto no puede ser menor que el mínimo.",

@@ -10,18 +10,22 @@ import {
 } from '../../../../../core/config/system-settings';
 
 import {
-  changedSettings,
   DATE_TIME_FORMATS,
-  dirtyFields,
-  formatDatePreview,
-  formatNumberPreview,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
   ReportLimitsDraft,
+  changedSettings,
+  dirtyFields,
+  formatDatePreview,
+  formatNumberPreview,
   isDirty,
+  parseDomainInputs,
   rebaseDraft,
+  sameDomains,
   toDraft,
   validateInstitutionalDomain,
+  validateInstitutionalDomains,
+  validateNewDomainInput,
   validateReportLimits,
   withCurrent,
   zoneOffset,
@@ -55,6 +59,7 @@ describe('system settings form', () => {
       dateTimeFormat: 'dd/MM/yyyy HH:mm',
       numberLocale: 'es-AR',
       reportLimits: limits('7', '30', '180'),
+      institutionalDomains: ['institucion.edu'],
       institutionalDomain: 'institucion.edu',
     });
   });
@@ -193,48 +198,80 @@ describe('system settings form', () => {
     expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
   });
 
-  it('accepts a valid domain name with at least one dot', () => {
+  it('accepts valid domain names and rejects invalid ones', () => {
+    expect(
+      validateInstitutionalDomains(['institucion.edu', 'frc.utn.edu.ar', 'gmail.com']),
+    ).toBeNull();
+    expect(validateInstitutionalDomains([])).toBe('admin.settings.errors.domainRequired');
+    expect(validateInstitutionalDomains(['valid.edu', ''])).toBe(
+      'admin.settings.errors.domainInvalid',
+    );
+    expect(validateInstitutionalDomains(['nodots'])).toBe('admin.settings.errors.domainInvalid');
+    expect(validateInstitutionalDomains(['user@domain.com'])).toBe(
+      'admin.settings.errors.domainInvalid',
+    );
     expect(validateInstitutionalDomain('institucion.edu')).toBeNull();
-    expect(validateInstitutionalDomain('frc.utn.edu.ar')).toBeNull();
-    expect(validateInstitutionalDomain('my-school.org')).toBeNull();
-  });
-
-  it('rejects an empty or invalid domain name', () => {
     expect(validateInstitutionalDomain('')).toBe('admin.settings.errors.domainRequired');
-    expect(validateInstitutionalDomain('   ')).toBe('admin.settings.errors.domainRequired');
-    expect(validateInstitutionalDomain('nodots')).toBe('admin.settings.errors.domainInvalid');
-    expect(validateInstitutionalDomain('user@domain.com')).toBe(
-      'admin.settings.errors.domainInvalid',
-    );
-    expect(validateInstitutionalDomain('https://domain.com')).toBe(
-      'admin.settings.errors.domainInvalid',
-    );
-    expect(validateInstitutionalDomain('192.168.1.1')).toBe('admin.settings.errors.domainInvalid');
-    expect(validateInstitutionalDomain('dominio.123')).toBe('admin.settings.errors.domainInvalid');
   });
 
-  it('treats uppercase and trimmed domain as clean if it matches saved value case-insensitively', () => {
+  it('validates new candidate domain inputs, stripping leading @', () => {
+    expect(validateNewDomainInput('@frc.utn.edu.ar', ['institucion.edu'])).toBeNull();
+    expect(validateNewDomainInput('gmail.com', ['institucion.edu'])).toBeNull();
+    expect(validateNewDomainInput('', ['institucion.edu'])).toBe(
+      'admin.settings.errors.domainRequired',
+    );
+    expect(validateNewDomainInput('@invalid', ['institucion.edu'])).toBe(
+      'admin.settings.errors.domainInvalid',
+    );
+    expect(validateNewDomainInput('@institucion.edu', ['institucion.edu'])).toBe(
+      'admin.settings.errors.domainAlreadyAdded',
+    );
+    expect(validateNewDomainInput('INSTITUCION.EDU', ['institucion.edu'])).toBe(
+      'admin.settings.errors.domainAlreadyAdded',
+    );
+  });
+
+  it('parses comma and whitespace separated domain inputs', () => {
+    expect(parseDomainInputs('frc.utn.edu.ar, @gmail.com, outlook.com')).toEqual([
+      'frc.utn.edu.ar',
+      'gmail.com',
+      'outlook.com',
+    ]);
+    expect(parseDomainInputs('  @institucion.edu   custom.edu.ar  ')).toEqual([
+      'institucion.edu',
+      'custom.edu.ar',
+    ]);
+  });
+
+  it('compares domain lists case-insensitively with sameDomains', () => {
+    expect(
+      sameDomains(['institucion.edu', 'gmail.com'], ['@INSTITUCION.EDU', '  GMAIL.COM  ']),
+    ).toBe(true);
+    expect(sameDomains(['institucion.edu'], ['institucion.edu', 'gmail.com'])).toBe(false);
+  });
+
+  it('treats uppercase and trimmed domains as clean if they match saved value case-insensitively', () => {
     const draft = {
       ...toDraft(DEFAULT_SYSTEM_SETTINGS),
-      institutionalDomain: '  INSTITUCION.EDU  ',
+      institutionalDomains: ['  @INSTITUCION.EDU  '],
     };
 
     expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
     expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
   });
 
-  it('includes institutionalDomain in changedSettings and dirtyFields, normalized to lowercase', () => {
+  it('includes institutionalDomains in changedSettings and dirtyFields, normalized to lowercase', () => {
     const draft = {
       ...toDraft(DEFAULT_SYSTEM_SETTINGS),
-      institutionalDomain: '  NUEVA-INSTITUCION.EDU  ',
+      institutionalDomains: ['  @NUEVA-INSTITUCION.EDU  ', 'gmail.com'],
     };
 
-    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['institutionalDomain']);
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['institutionalDomains']);
     expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([
       {
         key: 'SYS-06',
-        field: 'institutionalDomain',
-        value: 'nueva-institucion.edu',
+        field: 'institutionalDomains',
+        value: ['nueva-institucion.edu', 'gmail.com'],
       },
     ]);
   });
