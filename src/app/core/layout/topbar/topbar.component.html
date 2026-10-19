@@ -22,12 +22,14 @@
         [open]="chatPanel.isOpen()"
         (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <generic-icon popoverTrigger name="chat" [size]="18" />
-        @if (unreadTotal() > 0) {
-          <generic-badge popoverTrigger tone="danger" size="sm" appCountBubble corner>
-            {{ unreadLabel() }}
-          </generic-badge>
-        }
+        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+          <generic-icon name="chat" [size]="18" />
+          @if (unreadTotal() > 0) {
+            <generic-badge tone="danger" size="sm" appCountBubble corner>
+              {{ unreadLabel() }}
+            </generic-badge>
+          }
+        </span>
         <div class="chat-panel-host">
           <app-chat-panel-page />
         </div>

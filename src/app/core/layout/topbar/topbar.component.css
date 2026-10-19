@@ -282,7 +282,9 @@
   height: min(640px, 70vh);
 }
 
-/* The popover host wraps only the chat icon: the unread bubble pins on its corner, like the bell's. */
-.actions > generic-popover {
+/* The chat trigger wears what the bell wears: the kit ghost icon button (frame, hover and press
+   animation). The popover owns the real button, so the classes go on the element it projects. The
+   unread bubble pins on the corner of that frame. */
+.chat-trigger {
   position: relative;
 }

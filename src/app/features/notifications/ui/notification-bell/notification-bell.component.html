@@ -8,12 +8,14 @@
   [open]="service.isPanelOpen()"
   (openChange)="onOpenChange($event)"
 >
-  <generic-icon popoverTrigger name="bell" [size]="18" />
-  @if (service.unreadCount() > 0) {
-    <generic-badge popoverTrigger tone="danger" size="sm" appCountBubble corner>
-      {{ service.badgeLabel() }}
-    </generic-badge>
-  }
+  <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon bell-trigger">
+    <generic-icon name="bell" [size]="18" />
+    @if (service.unreadCount() > 0) {
+      <generic-badge tone="danger" size="sm" appCountBubble corner>
+        {{ service.badgeLabel() }}
+      </generic-badge>
+    }
+  </span>
 
   <div class="bell-panel" aria-live="polite">
     <header class="bell-header">
