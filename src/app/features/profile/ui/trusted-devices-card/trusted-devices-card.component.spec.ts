@@ -165,17 +165,15 @@ describe('TrustedDevicesCardComponent', () => {
     expect(revokedAll).toHaveBeenCalledOnce();
   });
 
-  it('warns that revoking this device also asks for the code here', () => {
+  it('uses the same single paragraph when the device to revoke is the current one', () => {
     create(LIST);
 
     deviceButton(0).click();
     fixture.detectChanges();
-    expect(host.textContent).toContain('Es el dispositivo que estás usando ahora');
 
-    click('Cancelar');
-    deviceButton(1).click();
-    fixture.detectChanges();
-    expect(host.textContent).not.toContain('Es el dispositivo que estás usando ahora');
+    const body = host.querySelectorAll('generic-modal p');
+    expect(body).toHaveLength(1);
+    expect(host.textContent).toContain('te vamos a pedir el código de verificación');
   });
 
   it('uses the singular when one device is trimmed or the only one is revoked', () => {

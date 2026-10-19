@@ -146,11 +146,6 @@ export class TrustedDevicesCardComponent {
     return pending?.kind === 'one' ? displayName(pending.device) : '';
   });
 
-  protected readonly pendingIsCurrent = computed(() => {
-    const pending = this.pending();
-    return pending?.kind === 'one' && pending.device.current;
-  });
-
   protected readonly draft = signal('');
   /** The name is longer than the backend accepts (the input also stops it while typing). */
   private readonly tooLong = computed(() => this.draft().trim().length > MAX_DEVICE_NAME_LENGTH);
