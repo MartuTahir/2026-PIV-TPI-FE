@@ -4,6 +4,7 @@
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
     "viewFull": "Ver términos vigentes",
     "viewFullWithVersion": "Ver términos vigentes ({{ version }})",
+    "viewFullSummary": "Texto completo de los Términos y Condiciones que rigen hoy en la plataforma.",
     "acceptLabel": "Acepto los Términos y Condiciones"
   },
   "termsHistory": {

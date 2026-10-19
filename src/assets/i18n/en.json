@@ -4,6 +4,7 @@
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
     "viewFull": "View current terms",
     "viewFullWithVersion": "View current terms ({{ version }})",
+    "viewFullSummary": "Full text of the Terms and Conditions in force on the platform today.",
     "acceptLabel": "I accept the Terms and Conditions"
   },
   "termsHistory": {

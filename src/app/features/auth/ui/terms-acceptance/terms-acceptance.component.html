@@ -6,7 +6,11 @@
   @if (!summaryInside()) {
     <p class="change-summary">{{ doc.changeSummary }}</p>
   }
-  <generic-disclosure [title]="disclosureTitle()" [(open)]="expanded">
+  <generic-disclosure
+    [title]="disclosureTitle()"
+    [summary]="'termsAcceptance.viewFullSummary' | t"
+    [(open)]="expanded"
+  >
     @if (summaryInside()) {
       <p class="change-summary">{{ doc.changeSummary }}</p>
     }
