@@ -3,6 +3,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCheckbox,
+  GenericIcon,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -14,7 +15,15 @@ import { TPipe } from '../../../../../core/i18n';
 /** Multiple-choice editor view; scoring state and validation stay in the form. */
 @Component({
   selector: 'app-theory-choice-editor',
-  imports: [GenericBadge, GenericButton, GenericCheckbox, GenericInput, GenericSelect, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCheckbox,
+    GenericIcon,
+    GenericInput,
+    GenericSelect,
+    TPipe,
+  ],
   templateUrl: './theory-choice-editor.component.html',
   styleUrl: './theory-choice-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

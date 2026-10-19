@@ -24,10 +24,12 @@
               <generic-button
                 variant="ghost"
                 size="sm"
+                iconOnly
+                destructive
+                [ariaLabel]="'theoryForm.removeConcept' | t: { n: $index + 1 }"
                 (click)="removeLeft.emit($index)"
-                [title]="'theoryForm.remove' | t"
               >
-                ✕
+                <generic-icon name="close" [size]="16" />
               </generic-button>
             }
           </div>
@@ -57,10 +59,12 @@
               <generic-button
                 variant="ghost"
                 size="sm"
+                iconOnly
+                destructive
+                [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
                 (click)="removeRight.emit($index)"
-                [title]="'theoryForm.remove' | t"
               >
-                ✕
+                <generic-icon name="close" [size]="16" />
               </generic-button>
             }
           </div>

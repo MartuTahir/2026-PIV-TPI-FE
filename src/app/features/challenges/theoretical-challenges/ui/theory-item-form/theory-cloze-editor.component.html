@@ -99,10 +99,12 @@
                   <generic-button
                     variant="ghost"
                     size="sm"
+                    iconOnly
+                    destructive
+                    [ariaLabel]="'theoryForm.removeOption' | t: { n: j + 1 }"
                     (click)="optionRemoved.emit({ blankIndex: b, optionIndex: j })"
-                    [title]="'theoryForm.removeOption' | t"
                   >
-                    ✕
+                    <generic-icon name="close" [size]="16" />
                   </generic-button>
                 }
               </div>
@@ -158,10 +160,12 @@
                   <generic-button
                     variant="ghost"
                     size="sm"
+                    iconOnly
+                    destructive
+                    [ariaLabel]="'theoryForm.removeAnswer' | t: { n: j + 1 }"
                     (click)="answerRemoved.emit({ blankIndex: b, answerIndex: j })"
-                    [title]="'theoryForm.removeAnswer' | t"
                   >
-                    ✕
+                    <generic-icon name="close" [size]="16" />
                   </generic-button>
                 }
               </div>

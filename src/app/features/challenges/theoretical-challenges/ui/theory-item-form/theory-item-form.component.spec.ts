@@ -625,4 +625,33 @@ describe('TheoryItemFormComponent', () => {
       expect(lead?.querySelector('.statement-code')).not.toBeNull();
     });
   });
+
+  describe('icon-only buttons', () => {
+    const namesOf = (el: HTMLElement): string[] =>
+      Array.from(el.querySelectorAll('.ordering-item-row button')).map(
+        button => button.getAttribute('aria-label') ?? '',
+      );
+
+    it('names the move and remove buttons of each ordering row by its position', () => {
+      const { fixture, component } = render('ORDERING');
+      component.addOrderingItem();
+      fixture.detectChanges();
+
+      const names = namesOf(fixture.nativeElement as HTMLElement);
+      expect(names).toContain('Subir el elemento 2');
+      expect(names).toContain('Bajar el elemento 1');
+      expect(names).toContain('Eliminar el elemento 3');
+      expect(names.every(name => name !== '')).toBe(true);
+    });
+
+    it('draws no character as the icon of a remove button', () => {
+      const { fixture, component } = render('SHORT_ANSWER');
+      component.addSaAnswer();
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.textContent).not.toContain('✕');
+      expect(el.querySelector('[aria-label="Eliminar la respuesta 2"]')).not.toBeNull();
+    });
+  });
 });

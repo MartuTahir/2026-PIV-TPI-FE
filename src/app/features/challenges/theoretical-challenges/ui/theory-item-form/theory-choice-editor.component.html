@@ -118,10 +118,12 @@
           <generic-button
             variant="ghost"
             size="sm"
+            iconOnly
+            destructive
+            [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
             (click)="optionRemoved.emit($index)"
-            [title]="'theoryForm.removeOption' | t"
           >
-            ✕
+            <generic-icon name="close" [size]="16" />
           </generic-button>
         }
       </div>

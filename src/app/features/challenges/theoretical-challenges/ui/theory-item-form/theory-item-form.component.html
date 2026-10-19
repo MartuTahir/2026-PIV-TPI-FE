@@ -196,10 +196,12 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  iconOnly
+                  destructive
+                  [ariaLabel]="'theoryForm.removeAnswer' | t: { n: $index + 1 }"
                   (click)="removeSaAnswer($index)"
-                  [title]="'theoryForm.remove' | t"
                 >
-                  ✕
+                  <generic-icon name="close" [size]="16" />
                 </generic-button>
               }
             </div>
@@ -349,10 +351,12 @@
                         <generic-button
                           variant="ghost"
                           size="sm"
+                          iconOnly
+                          destructive
+                          [ariaLabel]="'theoryForm.removeOption' | t: { n: optIdx + 1 }"
                           (click)="removeMwGapOption(gapIdx, optIdx)"
-                          [title]="'theoryForm.removeOption' | t"
                         >
-                          ✕
+                          <generic-icon name="close" [size]="16" />
                         </generic-button>
                       }
                     </div>
@@ -472,10 +476,12 @@
             <generic-button
               variant="ghost"
               size="sm"
+              iconOnly
+              destructive
+              [ariaLabel]="'theoryForm.removeVariable' | t: { n: v + 1 }"
               (click)="removeCalcVariable(v)"
-              [title]="'theoryForm.removeVariable' | t"
             >
-              ✕
+              <generic-icon name="close" [size]="16" />
             </generic-button>
           }
         </div>

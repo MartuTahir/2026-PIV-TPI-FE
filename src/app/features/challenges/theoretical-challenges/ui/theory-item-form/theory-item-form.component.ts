@@ -21,6 +21,7 @@ import {
 import {
   GenericButton,
   GenericCheckbox,
+  GenericIcon,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -662,6 +663,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     TheoryOrderingEditorComponent,
     GenericButton,
     GenericCheckbox,
+    GenericIcon,
     GenericInput,
     GenericSelect,
     GenericTextarea,

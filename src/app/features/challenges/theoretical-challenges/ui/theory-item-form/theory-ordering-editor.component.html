@@ -20,33 +20,37 @@
           />
         </div>
         <div class="reorder-buttons">
-          <button
-            type="button"
-            class="move-btn"
+          <generic-button
+            variant="ghost"
+            size="sm"
+            iconOnly
             [disabled]="$index === 0"
+            [ariaLabel]="'theoryForm.moveUp' | t: { n: $index + 1 }"
             (click)="moveUp.emit($index)"
-            [title]="'theoryForm.moveUp' | t"
           >
-            ▲
-          </button>
-          <button
-            type="button"
-            class="move-btn"
+            <generic-icon name="arrow-up" [size]="16" />
+          </generic-button>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            iconOnly
             [disabled]="$index === items().length - 1"
+            [ariaLabel]="'theoryForm.moveDown' | t: { n: $index + 1 }"
             (click)="moveDown.emit($index)"
-            [title]="'theoryForm.moveDown' | t"
           >
-            ▼
-          </button>
+            <generic-icon name="arrow-down" [size]="16" />
+          </generic-button>
         </div>
         @if (items().length > 2) {
           <generic-button
             variant="ghost"
             size="sm"
+            iconOnly
+            destructive
+            [ariaLabel]="'theoryForm.removeItem' | t: { n: $index + 1 }"
             (click)="removeItem.emit($index)"
-            [title]="'theoryForm.removeItem' | t"
           >
-            ✕
+            <generic-icon name="close" [size]="16" />
           </generic-button>
         }
       </div>
