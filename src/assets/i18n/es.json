@@ -6967,6 +6967,7 @@
       "wallet": "Billetera",
       "inventory": "Inventario",
       "course": "Curso",
+      "noOtherCourses": "No tenés otros cursos",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",

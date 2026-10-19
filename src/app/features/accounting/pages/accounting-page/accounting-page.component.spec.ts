@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericSegmented, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericDropdown, GenericSelect } from '@2026-p4-fe/ui';
 
 import { ACCOUNTING_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
@@ -248,12 +248,46 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open('/accounting');
 
       harness.fixture.debugElement
-        .query(By.directive(GenericSegmented))
-        .triggerEventHandler('valueChange', third.courseId);
+        .query(By.directive(GenericDropdown))
+        .triggerEventHandler('itemSelect', { id: third.courseId, label: third.courseName });
       await settle(harness);
 
       expect(TestBed.inject(Router).url).toContain(`course=${third.courseId}`);
       expect(crumb(host)).toContain(third.courseName);
+    });
+
+    it('names the current course on the picker and lists only the other ones', async () => {
+      const { harness } = await open(`/accounting?course=${second.courseId}`);
+
+      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      expect(picker.label()).toBe(second.courseName);
+      expect(picker.items().map(item => item.label)).toEqual([first.courseName, third.courseName]);
+    });
+
+    it('opens the course menu as wide as the picker', async () => {
+      const { host, harness } = await open(`/accounting?course=${second.courseId}`);
+      const trigger = host.querySelector<HTMLButtonElement>(
+        '.course-switch [aria-haspopup="menu"]',
+      )!;
+      vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({ width: 312 } as DOMRect);
+
+      trigger.click();
+      await settle(harness);
+
+      const menu = document.getElementById(trigger.getAttribute('aria-controls') ?? '');
+      expect(menu?.style.width).toBe('312px');
+      expect(menu?.style.minWidth).toBe('312px');
+    });
+
+    it('says there are no other courses when the student has only one', async () => {
+      const { harness } = await open('/accounting', { courses: [first] });
+
+      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      expect(picker.items()).toEqual([
+        { id: 'no-other-courses', label: 'No tenés otros cursos', disabled: true },
+      ]);
     });
 
     it('keeps the course when the student opens the inventory from the wallet', async () => {
@@ -490,7 +524,7 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('generic-segmented')).toBeNull();
+      expect(host.querySelector('.course-switch generic-dropdown')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(enrollments.reload).toHaveBeenCalledTimes(1);
@@ -499,7 +533,7 @@ describe('AccountingPageComponent', () => {
     it('keeps the course switch while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
-      expect(host.querySelector('generic-segmented')).not.toBeNull();
+      expect(host.querySelector('.course-switch generic-dropdown')).not.toBeNull();
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
     });
@@ -508,7 +542,7 @@ describe('AccountingPageComponent', () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
-      expect(host.querySelector('generic-segmented')).not.toBeNull();
+      expect(host.querySelector('.course-switch generic-dropdown')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 

@@ -6,26 +6,35 @@
   />
 
   <header class="page-header">
-    <div class="heading">
+    <!-- The course picker sits on the row of the title; the subtitle goes below both. -->
+    <div class="title-row">
       <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
-      <generic-subtitle>
-        @if (isInventory()) {
-          {{ 'accounting.page.inventorySubtitle' | t }}
-        } @else {
-          {{ 'accounting.page.walletSubtitle' | t }}
-        }
-      </generic-subtitle>
+      @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
+        <div
+          class="course-switch"
+          role="group"
+          [attr.aria-label]="'accounting.page.course' | t"
+          (click)="matchMenuWidth($event)"
+          (keydown)="matchMenuWidth($event)"
+        >
+          <generic-dropdown
+            [label]="current.courseName"
+            [items]="courseItems()"
+            align="right"
+            (itemSelect)="onCourseChange($event.id)"
+          >
+            <generic-icon name="book" [size]="18" />
+          </generic-dropdown>
+        </div>
+      }
     </div>
-    @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
-      <generic-segmented
-        class="course-switch"
-        size="sm"
-        [label]="'accounting.page.course' | t"
-        [options]="courseOptions()"
-        [value]="current.courseId"
-        (valueChange)="onCourseChange($event)"
-      />
-    }
+    <generic-subtitle class="subtitle">
+      @if (isInventory()) {
+        {{ 'accounting.page.inventorySubtitle' | t }}
+      } @else {
+        {{ 'accounting.page.walletSubtitle' | t }}
+      }
+    </generic-subtitle>
   </header>
 
   @if (enrollments.isLoading()) {

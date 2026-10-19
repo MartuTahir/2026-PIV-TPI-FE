@@ -6966,6 +6966,7 @@
       "wallet": "Wallet",
       "inventory": "Inventory",
       "course": "Course",
+      "noOtherCourses": "You don't have other courses",
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",

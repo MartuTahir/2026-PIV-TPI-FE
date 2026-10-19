@@ -13,22 +13,24 @@
 
 .page-header {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title-row {
+  display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
 }
 
-.heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.subtitle {
   max-width: 60ch;
 }
 
 .course-switch {
   max-width: 100%;
-  overflow-x: auto;
 }
 
 .wallet {
