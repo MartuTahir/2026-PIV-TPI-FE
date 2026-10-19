@@ -1,7 +1,9 @@
 <section class="kpi-dashboard-page">
   <header class="page-head">
-    <generic-title [level]="2">KPIs de satisfacción</generic-title>
-    <p class="page-subtitle">Métricas CSAT consolidadas y agregadas por curso.</p>
+    <div class="head-titles">
+      <generic-title [level]="2">KPIs de satisfacción</generic-title>
+      <p class="page-subtitle">Métricas CSAT consolidadas y agregadas por curso.</p>
+    </div>
   </header>
 
   <generic-callout tone="info" title="Anonimato protegido">
@@ -17,6 +19,38 @@
         [value]="course()"
         (valueChange)="course.set($event)"
       />
+    </div>
+
+    <div class="export-toolbar">
+      <div class="toolbar-field">
+        <generic-input
+          type="date"
+          label="Desde"
+          [value]="fromDate()"
+          (valueChange)="fromDate.set($event)"
+        />
+      </div>
+      <div class="toolbar-field">
+        <generic-input
+          type="date"
+          label="Hasta"
+          [value]="toDate()"
+          [error]="periodError() ?? ''"
+          (valueChange)="toDate.set($event)"
+        />
+      </div>
+      @if (activeCourseId(); as courseId) {
+        <div class="toolbar-action">
+          <app-course-csv-button
+            [courseId]="courseId"
+            [from]="fromDate()"
+            [to]="toDate()"
+            [disabled]="isPeriodInvalid()"
+            [downloading]="isDownloading()"
+            (download)="downloadCourseCsv($event)"
+          />
+        </div>
+      }
     </div>
   }
 

@@ -1243,5 +1243,14 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     }),
   );
 
-  registerLlmCalibrationCatalogMock(app, { route, send, problem, scenario });
+  registerLlmCalibrationCatalogMock(app, {
+    route,
+    send,
+    problem,
+    replay,
+    remember,
+    scenario,
+    findRun,
+    course,
+  });
 }

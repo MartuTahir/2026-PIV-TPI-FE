@@ -136,6 +136,22 @@
       >
         {{ 'courses.calibration.assignments.link' | t }}
       </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'shadow-runs']"
+      >
+        {{ 'courses.calibration.shadow.link' | t }}
+      </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'skills']"
+      >
+        {{ 'courses.calibration.skillCatalog.link' | t }}
+      </a>
     </div>
   </div>
   <p class="muted">{{ 'courses.calibration.groups.intro' | t }}</p>

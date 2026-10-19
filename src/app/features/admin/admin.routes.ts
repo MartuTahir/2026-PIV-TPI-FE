@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
+import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
 
 const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
   import('./slices/08-resilience-error-api/ui/admin-route-placeholder.component').then(
@@ -12,14 +13,6 @@ const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
 export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
   // the shell's wildcard child would otherwise capture their paths.
-  {
-    path: 'settings',
-    canMatch: [permissionGuard('editGlobalConfig')],
-    loadComponent: () =>
-      import('./pages/global-config-page/global-config-page.component').then(
-        m => m.GlobalConfigPageComponent,
-      ),
-  },
   {
     path: 'notification-triggers',
     loadComponent: () =>
@@ -59,6 +52,16 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
             m => m.ParameterCatalogPageComponent,
+          ),
+      },
+      // 18-system-settings (HU19, ADMIN-only, as PUT /backoffice/system-settings/{key})
+      {
+        path: 'settings',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        canDeactivate: [unsavedSettingsGuard],
+        loadComponent: () =>
+          import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
+            m => m.SystemSettingsPageComponent,
           ),
       },
       // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)

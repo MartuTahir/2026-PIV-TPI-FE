@@ -43,6 +43,32 @@ describe('caseConverterInterceptor', () => {
     expect(response.firstName).toBe('Ana');
   });
 
+  it('preserves literal dynamic keys inside parameters while converting the payload shape', () => {
+    http
+      .patch('/api/course/course-cohorts/cohort-1/configuration', {
+        courseCohortId: 'cohort-1',
+        parameters: {
+          'PAR-03': { optional: 60, mandatory: 100 },
+        },
+      })
+      .subscribe();
+
+    const request = controller.expectOne('/api/course/course-cohorts/cohort-1/configuration');
+    const requestBody = request.request.body as {
+      course_cohort_id: string;
+      parameters: Record<string, { optional: number; mandatory: number }>;
+    };
+    expect(requestBody).toEqual({
+      course_cohort_id: 'cohort-1',
+      parameters: {
+        'PAR-03': { optional: 60, mandatory: 100 },
+      },
+    });
+    expect(requestBody.parameters['PAR-03']).toBeDefined();
+    expect(requestBody.parameters['_p_a_r-03']).toBeUndefined();
+    request.flush({ course_cohort_id: 'cohort-1', parameters: { 'PAR-03': { optional: 60 } } });
+  });
+
   it('bypasses the conversion for a request that sets SKIP_CASE_CONVERSION', () => {
     const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
     http

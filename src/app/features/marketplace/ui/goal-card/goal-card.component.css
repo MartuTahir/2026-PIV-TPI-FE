@@ -1,0 +1,109 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-lg);
+  transition: border-color 0.15s ease;
+}
+
+.goal-card:hover {
+  border-color: var(--tpi-primary);
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.goal-title-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+.goal-title {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: var(--fs-h3);
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--tpi-text);
+}
+
+.goal-title-link:hover .goal-title {
+  color: var(--tpi-primary);
+}
+
+:host-context([data-appearance='sober']) .goal-title {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.coins-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.percent {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.contributors,
+.deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+}

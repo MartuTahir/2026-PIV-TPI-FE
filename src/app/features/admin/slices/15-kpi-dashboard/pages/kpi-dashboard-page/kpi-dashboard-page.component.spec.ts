@@ -1,9 +1,12 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
@@ -34,11 +37,17 @@ const COURSE_KPI: CsatKpi = {
 
 describe('KpiDashboardPageComponent', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
+  let component: KpiDashboardPageComponent;
   let courseKpis: ReturnType<typeof signal<CsatKpi[]>>;
   let kpi: ReturnType<typeof signal<CsatKpi | null>>;
   let isLoading: ReturnType<typeof signal<boolean>>;
   let loadError: ReturnType<typeof signal<unknown>>;
   let reloadMock: ReturnType<typeof vi.fn>;
+  let downloadCourseKpisCsvMock: ReturnType<typeof vi.fn>;
+  let exportServiceMock: { saveBlob: ReturnType<typeof vi.fn> };
+  let toastServiceMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
+  const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
   beforeEach(async () => {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
@@ -46,6 +55,10 @@ describe('KpiDashboardPageComponent', () => {
     isLoading = signal(false);
     loadError = signal<unknown>(undefined);
     reloadMock = vi.fn();
+    downloadCourseKpisCsvMock = vi.fn().mockReturnValue(of(validBlob));
+    exportServiceMock = { saveBlob: vi.fn() };
+    toastServiceMock = { success: vi.fn(), error: vi.fn() };
+
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
@@ -56,11 +69,21 @@ describe('KpiDashboardPageComponent', () => {
             kpi,
             courseKpis,
             platformKpis: {
+              value: signal([PLATFORM_KPI, COURSE_KPI]),
               isLoading,
               error: loadError,
               reload: reloadMock,
             } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
+            downloadCourseKpisCsv: downloadCourseKpisCsvMock,
           },
+        },
+        {
+          provide: ExportService,
+          useValue: exportServiceMock,
+        },
+        {
+          provide: ToastService,
+          useValue: toastServiceMock,
         },
         {
           provide: AdminCourseCatalogService,
@@ -97,6 +120,7 @@ describe('KpiDashboardPageComponent', () => {
       .compileComponents();
 
     fixture = TestBed.createComponent(KpiDashboardPageComponent);
+    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
@@ -179,6 +203,13 @@ describe('KpiDashboardPageComponent', () => {
     expect(host().textContent).toContain('Sin KPIs');
   });
 
+  it('renders the course CSV button when a course is available in the report', () => {
+    fixture.detectChanges();
+    const csvBtn = host().querySelector('app-course-csv-button');
+    expect(csvBtn).not.toBeNull();
+    expect(csvBtn?.textContent).toContain('Descargar CSV');
+  });
+
   describe('course filter', () => {
     const picker = (): HTMLInputElement | null =>
       host().querySelector<HTMLInputElement>('app-course-picker input');
@@ -221,6 +252,100 @@ describe('KpiDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('app-course-picker')).toBeNull();
+    });
+  });
+
+  describe('Export Toolbar & CSV Download (HU22 / S3-26)', () => {
+    it('defaults to a 30-day period ending today (SYS-05)', () => {
+      expect(component.periodDays()).toBe(30);
+      expect(component.isPeriodInvalid()).toBe(false);
+      expect(component.periodError()).toBeNull();
+    });
+
+    it('flags period as invalid and blocks download when period is less than 7 days (SYS-05)', () => {
+      component.fromDate.set('2026-10-15');
+      component.toDate.set('2026-10-18'); // 3 days
+
+      expect(component.periodDays()).toBe(3);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toBe('El período mínimo es de 7 días (SYS-05).');
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+      expect(downloadCourseKpisCsvMock).not.toHaveBeenCalled();
+    });
+
+    it('downloads course KPI CSV and saves blob on success', () => {
+      component.downloadCourseCsv({
+        courseId: 'C-101',
+        from: '2026-09-18',
+        to: '2026-10-18',
+      });
+
+      expect(downloadCourseKpisCsvMock).toHaveBeenCalledWith('C-101', {
+        from: '2026-09-18',
+        to: '2026-10-18',
+      });
+      expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-101.csv');
+      expect(toastServiceMock.success).toHaveBeenCalledWith(
+        'Reporte descargado',
+        'Se descargó el CSV del curso C-101',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('handles empty blob without saving and shows error toast', () => {
+      const emptyBlob = new Blob([], { type: 'text/csv' });
+      downloadCourseKpisCsvMock.mockReturnValue(of(emptyBlob));
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al descargar',
+        'El reporte CSV está vacío.',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('handles JSON error response blob without saving and shows error toast', () => {
+      const jsonErrorBlob = new Blob(['{"error":"not found"}'], { type: 'application/json' });
+      downloadCourseKpisCsvMock.mockReturnValue(of(jsonErrorBlob));
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al descargar',
+        'No se pudo generar el reporte CSV.',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('catches saveBlob exceptions safely and displays error toast', () => {
+      exportServiceMock.saveBlob.mockImplementation(() => {
+        throw new Error('Save failed');
+      });
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al guardar',
+        'No se pudo guardar el archivo en el navegador.',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('handles HTTP error gracefully and displays error toast', () => {
+      downloadCourseKpisCsvMock.mockReturnValue(throwError(() => new Error('Server error')));
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al descargar',
+        'No se pudo descargar el reporte CSV',
+      );
+      expect(component.isDownloading()).toBe(false);
     });
   });
 

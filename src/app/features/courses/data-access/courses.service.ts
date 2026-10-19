@@ -27,6 +27,10 @@ import {
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
+  CohortParametersConfiguration,
+  CohortParametersPatchRequest,
+} from './cohort-parameters.models';
+import {
   CloneCourseCohortRequest,
   CohortStatus,
   CourseCohortPageResponse,
@@ -555,6 +559,41 @@ export class CoursesService {
       `/course/course-cohorts/${courseCohortId}`,
       payload,
       inlineErrorOptions(),
+    );
+  }
+
+  /** Reads the effective Courses parameters for one cohort, including its revision. */
+  getCohortParametersResource(
+    cohortId: () => string | null | undefined,
+  ): HttpResourceRef<CohortParametersConfiguration | undefined> {
+    return this.httpService.resource<CohortParametersConfiguration>(() => {
+      const id = cohortId();
+      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/configuration` : undefined;
+    });
+  }
+
+  /** Creates or updates only the cohort parameter overrides supplied by the editor. */
+  patchCohortParameters(
+    cohortId: string,
+    revision: number,
+    payload: CohortParametersPatchRequest,
+  ): Observable<CohortParametersConfiguration> {
+    return this.httpService.patch<CohortParametersConfiguration, CohortParametersPatchRequest>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration`,
+      payload,
+      { headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` } },
+    );
+  }
+
+  /** Removes a cohort override so Courses resolves the current global default again. */
+  restoreCohortParameter(
+    cohortId: string,
+    key: string,
+    revision: number,
+  ): Observable<CohortParametersConfiguration> {
+    return this.httpService.delete<CohortParametersConfiguration>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/configuration/${encodeURIComponent(key)}`,
+      { headers: { 'If-Match': `"${revision}"` } },
     );
   }
 
