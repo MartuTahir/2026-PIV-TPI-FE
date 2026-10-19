@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { CurrentUserIdentity } from '../../../courses/data-access/cohort-tutors.util';
@@ -26,6 +26,7 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
     RouterLink,
     CohortCardComponent,
     GenericBadge,
+    GenericButtonStyle,
     GenericSkeleton,
     HomeAttendanceRowComponent,
     TPipe,
@@ -34,11 +35,10 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
     <app-cohort-card
       [cohort]="cohort()"
       [currentUser]="currentUser()"
-      view="cards"
+      view="summary"
       (viewCohort)="opened.emit($event.id)"
-      (openRoadmap)="openRoadmap.emit($event.id)"
     >
-      <div dashboard-meta class="dashboard-meta">
+      <div dashboard-body class="dashboard-summary">
         <app-home-attendance-row
           [cohortId]="cohort().id"
           [name]="'homeSummary.professor.attendance' | t"
@@ -59,8 +59,18 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
             </a>
           }
         </div>
-        <a class="grade-link" [routerLink]="['/courses', cohort().id, 'grades']">
-          {{ 'homeSummary.professor.grades' | t }} →
+      </div>
+      <div dashboard-actions class="summary-actions">
+        <a genericButton variant="primary" size="sm" [routerLink]="['/courses', cohort().id]">
+          {{ 'homeSummary.openCourse' | t }}
+        </a>
+        <a
+          genericButton
+          variant="ghost"
+          size="sm"
+          [routerLink]="['/courses', cohort().id, 'grades']"
+        >
+          {{ 'homeSummary.professor.grades' | t }}
         </a>
       </div>
     </app-cohort-card>
@@ -75,7 +85,6 @@ export class ProfessorCourseSummaryComponent {
   readonly flaggedChange = output<{ cohortId: string; count: number }>();
   readonly pendingChange = output<{ cohortId: string; count: number }>();
   readonly opened = output<string>();
-  readonly openRoadmap = output<string>();
 
   protected readonly pending = this.courses.getCohortEnrollmentsResource(
     () => this.cohort().id,

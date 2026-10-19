@@ -3,12 +3,9 @@
   min-width: 0;
 }
 
-.dashboard-meta {
+.dashboard-summary {
   display: grid;
   gap: var(--space-2);
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: var(--border-width) solid var(--tpi-border);
 }
 
 .requests {
@@ -17,14 +14,15 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 32px;
-}
-
-.requests,
-.grade-link {
   font-size: var(--fs-small);
 }
 
-.grade-link {
-  display: inline-block;
-  color: var(--link-color);
+.summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.summary-actions a {
+  flex: 1 1 10rem;
 }

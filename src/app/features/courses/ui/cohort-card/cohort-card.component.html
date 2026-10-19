@@ -1,4 +1,51 @@
-@if (view() === 'list') {
+@if (view() === 'summary') {
+  <article
+    class="cohort-card tile-card tpi-card tpi-studs summary-card"
+    [class.status-active]="cohort().status === 'ACTIVE'"
+    [class.status-draft]="cohort().status === 'DRAFT'"
+    [class.status-archived]="cohort().status === 'ARCHIVED'"
+    [class.has-color]="!!color()"
+    [style.--cohort-color]="color() | visionColor"
+    tabindex="0"
+    role="article"
+    [attr.aria-labelledby]="'cohort-title-' + cohort().id"
+    (keydown.enter)="onCardEnter($event)"
+  >
+    <header class="tile-head">
+      <div class="header-main">
+        <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
+          @if (color()) {
+            <span
+              class="color-mark"
+              [style.background]="color() | visionColor"
+              aria-hidden="true"
+            ></span>
+          }
+          {{ displayName() }}
+        </h2>
+      </div>
+      <generic-badge
+        [tone]="statusInfo().tone"
+        appearance="solid"
+        size="sm"
+        [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
+      >
+        <span class="badge-content">
+          <generic-icon [name]="statusInfo().icon" [size]="14" />
+          <span class="badge-text">{{ statusInfo().label | t }}</span>
+        </span>
+      </generic-badge>
+    </header>
+
+    <div class="tile-body summary-body">
+      <ng-content select="[dashboard-body]" />
+    </div>
+
+    <footer class="tile-foot summary-foot">
+      <ng-content select="[dashboard-actions]" />
+    </footer>
+  </article>
+} @else if (view() === 'list') {
   <article
     class="cohort-card cohort-card-row tile-card tpi-card tpi-studs"
     [class.status-active]="cohort().status === 'ACTIVE'"
@@ -179,8 +226,6 @@
       @if (settings().tags && settings().tags.length > 0) {
         <app-course-tags [tags]="settings().tags" />
       }
-
-      <ng-content select="[dashboard-meta]" />
     </div>
 
     <footer class="tile-foot">
