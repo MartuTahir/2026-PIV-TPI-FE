@@ -2,11 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
@@ -100,9 +102,11 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           (manageInvitations)="goToInvitations(currentCohort.id)"
         />
 
+        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
           [courseName]="courseDisplayName()"
+          [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
         />
@@ -148,6 +152,14 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       display: flex;
       flex-direction: column;
       min-height: 100vh;
+    }
+
+    .sticky-nav-sentinel {
+      height: 1px;
+      width: 100%;
+      margin-bottom: -1px;
+      opacity: 0;
+      pointer-events: none;
     }
 
     .state-container {
@@ -248,12 +260,32 @@ export class CohortLayoutPageComponent {
     };
   });
 
+  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
+  readonly isNavSticky = signal(false);
+
   constructor() {
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
       if (id) {
         this.facade.loadCohort(id);
       }
+    });
+
+    effect(onCleanup => {
+      const sentinel = this.navSentinel()?.nativeElement;
+      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+      const observer = new IntersectionObserver(
+        entries => {
+          for (const entry of entries) {
+            this.isNavSticky.set(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+          }
+        },
+        { threshold: [0, 1] },
+      );
+
+      observer.observe(sentinel);
+      onCleanup(() => observer.disconnect());
     });
   }
 

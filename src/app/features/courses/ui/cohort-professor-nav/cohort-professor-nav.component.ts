@@ -26,7 +26,7 @@ interface NavTab {
   template: `
     <nav class="cohort-nav" [attr.aria-label]="'courses.nav.aria' | t">
       <div class="nav-container">
-        @if (courseName()) {
+        @if (isSticky() && courseName()) {
           <div class="nav-course-identity">
             <span class="nav-course-name" [title]="courseName()">{{ courseName() }}</span>
             <span class="nav-separator" aria-hidden="true">|</span>
@@ -97,6 +97,24 @@ interface NavTab {
       gap: 0.75rem;
       margin-right: 0.75rem;
       flex-shrink: 0;
+      animation: nav-fade-in 0.18s ease-out;
+    }
+
+    @keyframes nav-fade-in {
+      from {
+        opacity: 0;
+        transform: translateX(-4px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .nav-course-identity {
+        animation: none;
+      }
     }
 
     .nav-course-name {
@@ -180,6 +198,7 @@ interface NavTab {
 export class CohortProfessorNavComponent {
   readonly cohortId = input.required<string>();
   readonly courseName = input<string>('');
+  readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
 

@@ -120,8 +120,18 @@ describe('CohortProfessorNavComponent', () => {
     });
   });
 
-  it('renders the course name and separator in the navigation bar when courseName is provided', () => {
+  it('does not render course name when not sticky even if courseName is provided', () => {
     fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', false);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.nav-course-identity')).toBeNull();
+  });
+
+  it('renders the course name and separator in the navigation bar when sticky and courseName is provided', () => {
+    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', true);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
