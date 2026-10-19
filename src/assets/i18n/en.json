@@ -6815,7 +6815,23 @@
       "join": "Join the cohort",
       "submitFailed": "We couldn't join the cohort. Please try again.",
       "sessionFailed": "Your code was redeemed, but we could not sign you in. Try again.",
-      "retrySession": "Retry sign-in"
+      "retrySession": "Retry sign-in",
+      "enrolling": {
+        "title": "Code accepted",
+        "message": "We are enrolling you in {{ courseName }}.",
+        "messageNoCourse": "We are enrolling you in your course.",
+        "hint": "This usually takes a few seconds.",
+        "spinnerLabel": "Enrolling you…",
+        "progressLabel": "Enrollment wait time",
+        "doneTitle": "Done! You are now in {{ courseName }}",
+        "doneTitleNoCourse": "Done! You are now enrolled.",
+        "doneHint": "Taking you to the home page…",
+        "timeoutTitle": "Your code is valid",
+        "timeoutMessage": "But the enrollment is not showing yet. You do not need to enter the code again.",
+        "retry": "Retry",
+        "goHome": "Go to home",
+        "timeoutHint": "If the problem persists, tell your professor."
+      }
     }
   },
   "cohort": {

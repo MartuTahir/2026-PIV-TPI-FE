@@ -19,7 +19,9 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 function passwordsMatch(group: {
   value: { newPassword: string; confirmPassword: string };
 }): ValidationErrors | null {
-  return group.value.newPassword === group.value.confirmPassword ? null : { mismatch: true };
+  return group.value.newPassword.trim() === group.value.confirmPassword.trim()
+    ? null
+    : { mismatch: true };
 }
 
 function scorePassword(password: string): number {
@@ -95,6 +97,9 @@ export class ResetPasswordPageComponent {
   }
 
   protected submit(): void {
+    this.form.controls.newPassword.setValue(this.form.controls.newPassword.value.trim());
+    this.form.controls.confirmPassword.setValue(this.form.controls.confirmPassword.value.trim());
+    this.newPassword.set(this.form.controls.newPassword.value);
     if (!this.token || this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
       return;
