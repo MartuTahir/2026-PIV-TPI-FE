@@ -156,7 +156,10 @@ describe('QuestionEditorPageComponent', () => {
       clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
       expect(form().mcCorrectIndex()).toBe(2);
 
-      clickButton('✕', query('.options-list .option-row:nth-child(3)'));
+      query<HTMLButtonElement>(
+        '.options-list .option-row:nth-child(3) button[aria-label="Eliminar la opción 3"]',
+      ).click();
+      fixture.detectChanges();
 
       expect(form().mcOptions().length).toBe(2);
       expect(form().mcCorrectIndex()).toBe(1);
@@ -250,9 +253,13 @@ describe('QuestionEditorPageComponent', () => {
       typeByPlaceholder('Elemento en la posición 3', 'C');
 
       const upButtons = (): HTMLButtonElement[] =>
-        Array.from(host().querySelectorAll<HTMLButtonElement>('button[title="Subir posición"]'));
+        Array.from(
+          host().querySelectorAll<HTMLButtonElement>('button[aria-label^="Subir el elemento"]'),
+        );
       const downButtons = (): HTMLButtonElement[] =>
-        Array.from(host().querySelectorAll<HTMLButtonElement>('button[title="Bajar posición"]'));
+        Array.from(
+          host().querySelectorAll<HTMLButtonElement>('button[aria-label^="Bajar el elemento"]'),
+        );
 
       expect(upButtons()[0].disabled).toBe(true);
       expect(downButtons()[2].disabled).toBe(true);
