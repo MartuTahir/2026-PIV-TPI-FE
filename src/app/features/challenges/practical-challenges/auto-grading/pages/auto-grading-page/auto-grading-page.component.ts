@@ -21,6 +21,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
@@ -45,6 +47,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     ExecutionLimitsFormComponent,
     OverlayFocusDirective,
     TestCardsSectionComponent,
@@ -56,6 +59,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
 })
 export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly challengeId = input<string | null>(null);
   readonly gradingYaml = input<string | null>(null);

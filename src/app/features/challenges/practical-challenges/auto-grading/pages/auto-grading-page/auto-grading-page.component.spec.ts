@@ -238,6 +238,18 @@ describe('AutoGradingPageComponent', () => {
     expect(formEl).not.toBeNull();
   });
 
+  it('puts the help button beside the profile term of the summary, not inside a heading', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    selectedProfileIdSignal.set('java21-junit');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const hint = host.querySelector('.auto-grading-summary app-help-hint');
+    expect(hint).not.toBeNull();
+    expect(hint?.closest('h1, h2, h3, h4, h5, h6')).toBeNull();
+  });
+
   describe('challenge scope (point 1)', () => {
     it('resets the store before loading when the page is created', () => {
       fixture.componentRef.setInput('challengeId', 'challenge-a');

@@ -57,6 +57,7 @@
             <div class="auto-grading-summary-item">
               <div class="title-row">
                 <span class="auto-grading-summary-term">{{ 'autoGrading.profile' | t }}</span>
+                <app-help-hint [topic]="help.profile" />
               </div>
               <p class="auto-grading-summary-value">
                 {{ selectedProfileName() ?? ('autoGrading.notConfigured' | t) }}
