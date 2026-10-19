@@ -7343,20 +7343,15 @@
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
-      "reservedTitle": "En uso en un desafío",
-      "reservedHint": "Quedan reservados hasta que termine el desafío.",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "searchIn": "Buscar en {{ scope }}",
-      "noMatch": "Ningún ítem coincide con \"{{ query }}\".",
-      "poolEmpty": "Sin ítems disponibles",
       "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · 3 por fila",
       "rowHint": "{{ scope }} o de todos los desafíos",
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a su grupo o usá Quitar.",
+      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
@@ -7371,9 +7366,41 @@
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
       },
-      "page": "{{ page }} / {{ total }}",
-      "previousPage": "Página anterior de {{ scope }}",
-      "nextPage": "Página siguiente de {{ scope }}"
+      "filters": {
+        "title": "Ítems disponibles",
+        "search": "Buscar ítems por nombre",
+        "scopes": "Filtrar por alcance",
+        "kinds": "Filtrar por tipo",
+        "fitsNow": "Solo los que entran en la mochila ahora",
+        "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
+        "sortTrigger": "Ordenar: {{ sort }}",
+        "sort": {
+          "name": "Nombre",
+          "units": "Más unidades",
+          "usesLeft": "Menos usos restantes"
+        },
+        "results": "{{ count }} de {{ total }} ítems disponibles",
+        "clear": "Limpiar filtros",
+        "noMatchTitle": "Ningún ítem coincide con tus filtros",
+        "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
+        "noun": "ítems"
+      },
+      "detailTitle": "Ítem seleccionado",
+      "kindDescriptions": {
+        "SHIELD": "Absorbe fallos en desafíos.",
+        "LIFE": "Devuelve vidas perdidas.",
+        "BOOST_XP": "Multiplica la XP que ganás por un tiempo.",
+        "BOOST_COINS": "Multiplica las monedas que ganás."
+      },
+      "kinds": {
+        "SHIELD": "Escudos",
+        "LIFE": "Vidas",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Monedas",
+        "STREAK_FREEZE": "Rachas",
+        "LOOT_CHEST": "Cofres",
+        "OTHER": "Otros"
+      }
     },
     "slot": {
       "units": "unidades",
