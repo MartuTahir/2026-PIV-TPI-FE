@@ -85,7 +85,8 @@ export const CHAT_ITEM: NavItem = {
 };
 
 /** Roles that get the chat shortcut in the top bar. */
-export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR'];
+/** Gestor has no conversations, so the chat icon stays hidden for that role. */
+export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
 const marketplace: NavItem = {
   path: '/marketplace',
   labelKey: 'navbar.items.marketplace',

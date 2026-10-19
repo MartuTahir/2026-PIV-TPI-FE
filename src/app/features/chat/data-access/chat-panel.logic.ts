@@ -1,4 +1,4 @@
-import type { ChatPanelTarget, PanelSearchResult } from './chat-panel.models';
+import type { ChatPanelTarget, PanelPersonRow, PanelSearchResult } from './chat-panel.models';
 import type {
   ChatUnreadBreakdown,
   Conversation,
@@ -228,7 +228,9 @@ export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult
   if (!needle) {
     return [];
   }
-  return courseChatPeople(args.actor, args.roster, args.offers, '')
+  return courseChatPeople(args.actor, args.roster, args.offers, '', {
+    existingPeerIds: existingPeerIds(args),
+  })
     .filter(person => queryMatches(person.name, person.legajo, needle))
     .map(person => ({
       userId: person.userId,
@@ -239,11 +241,60 @@ export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult
       access: person.access,
       existingConversationId: existingConversationId(
         args.conversations,
-        args.courseId,
+        args.actor.role === 'ADMIN' ? null : args.courseId,
         person.userId,
       ),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/**
+ * Everyone the actor may write to in this course, including people without a room yet.
+ * A blank search still returns the full allowed list. Unread and mute come from the
+ * room when one already exists.
+ */
+export function listPanelPeople(
+  args: SearchPeopleArgs & {
+    readonly unread: ReadonlyMap<string, number>;
+    readonly muted: ReadonlyMap<string, boolean>;
+  },
+): readonly PanelPersonRow[] {
+  const peers = existingPeerIds(args);
+  return courseChatPeople(args.actor, args.roster, args.offers, args.query, {
+    existingPeerIds: peers,
+  })
+    .map(person => {
+      const conversationId = existingConversationId(
+        args.conversations,
+        args.actor.role === 'ADMIN' ? null : args.courseId,
+        person.userId,
+      );
+      return {
+        userId: person.userId,
+        name: person.name,
+        legajo: person.legajo,
+        role: person.role,
+        kind: person.kind,
+        access: person.access,
+        existingConversationId: conversationId,
+        unread: conversationId ? (args.unread.get(conversationId) ?? 0) : 0,
+        muted: conversationId ? (args.muted.get(conversationId) ?? false) : false,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'es') || a.userId.localeCompare(b.userId));
+}
+
+/** Counterparts that already share a direct room with the actor. */
+function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
+  const peers = new Set<string>();
+  for (const conversation of args.conversations) {
+    if (conversation.kind === 'GROUP') continue;
+    if (args.actor.role !== 'ADMIN' && conversation.courseId !== args.courseId) continue;
+    for (const memberId of conversation.memberIds) {
+      if (memberId !== args.actor.id) peers.add(memberId);
+    }
+  }
+  return peers;
 }
 
 /** Whether the name or the legajo contains the already normalised needle. */
@@ -257,12 +308,12 @@ function queryMatches(name: string, legajo: string | null, needle: string): bool
  */
 function existingConversationId(
   conversations: readonly Conversation[],
-  courseId: string,
+  courseId: string | null,
   personId: string,
 ): string | null {
   const found = conversations.find(
     conversation =>
-      conversation.courseId === courseId &&
+      (courseId === null || conversation.courseId === courseId) &&
       conversation.kind !== 'GROUP' &&
       conversation.memberIds.includes(personId),
   );

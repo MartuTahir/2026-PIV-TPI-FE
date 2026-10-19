@@ -12,7 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
-import { GenericEmptyState, GenericSearchField } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericEmptyState, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -20,13 +20,18 @@ import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { resolvePendingTarget } from '../../data-access/chat-notification-target';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { PanelRow, otherCoursesUnread, tabUnread } from '../../data-access/chat-panel.logic';
-import { PanelSearchResult } from '../../data-access/chat-panel.models';
+import {
+  ChatRoleFilter,
+  PanelPersonRow,
+  PanelSearchResult,
+} from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelCoursePickerComponent } from '../../ui/chat-panel-course-picker/chat-panel-course-picker.component';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
+import { ProfessorAppealsInboxComponent } from '../professor-appeals-inbox/professor-appeals-inbox.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 
@@ -52,8 +57,10 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericSearchField,
+    ProfessorAppealsInboxComponent,
     TPipe,
   ],
   // The hosted conversation views were drawn for a full page: tell them they live in the panel.
@@ -71,6 +78,26 @@ export class ChatPanelPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
+  readonly canReviewAppeals = computed(
+    () => this.data.actorRole() === 'PROFESSOR' || this.data.actorRole() === 'ADMIN',
+  );
+  readonly appealsOpen = signal(false);
+  readonly roleFilter = signal<ChatRoleFilter>('ALL');
+
+  readonly roleFilters = computed<readonly ChatRoleFilter[]>(() => {
+    const role = this.data.actorRole();
+    if (role === 'ADMIN') return ['ALL', 'ADMIN', 'PROFESSOR'];
+    if (role === 'PROFESSOR') return ['ALL', 'STUDENT', 'PROFESSOR', 'ADMIN'];
+    return ['ALL', 'STUDENT', 'PROFESSOR'];
+  });
+
+  readonly directoryPeople = computed<readonly PanelPersonRow[]>(() => {
+    const people = this.data.peopleFor(this.isAdmin() ? null : this.state.courseId());
+    const filter = this.roleFilter();
+    return filter === 'ALL' ? people : people.filter(person => person.role === filter);
+  });
+
   readonly individualRows = computed<readonly PanelRow[]>(() => {
     const courseId = this.state.courseId();
     return courseId === null ? [] : this.data.rowsFor(courseId, 'individual');
@@ -86,15 +113,15 @@ export class ChatPanelPageComponent {
    * batch per refresh (HU3/18 T07), never one call per row.
    */
   readonly listedPeerIds = computed<readonly string[]>(() =>
-    this.individualRows()
-      .map(row => row.peerId)
-      .filter((peerId): peerId is string => peerId !== null),
+    this.directoryPeople().map(person => person.userId),
   );
 
   /** Presence of the listed people, keyed by user id. */
   readonly presenceByUser = this.presence.presence;
 
-  readonly individualUnread = computed(() => tabUnread(this.individualRows()));
+  readonly individualUnread = computed(() =>
+    this.directoryPeople().reduce((total, person) => total + person.unread, 0),
+  );
   readonly groupUnread = computed(() => tabUnread(this.groupRows()));
 
   readonly otherUnread = computed(() =>
@@ -204,7 +231,7 @@ export class ChatPanelPageComponent {
 
     effect(() => {
       const courseId = this.state.courseId();
-      if (!this.isSearching() || courseId === null) {
+      if (courseId === null || this.isAdmin()) {
         return;
       }
       untracked(() => this.data.ensureOffers(courseId));
@@ -226,8 +253,31 @@ export class ChatPanelPageComponent {
     });
   }
 
-  /** Back from a conversation to the list, with the unread counts brought up to date. */
+  /** People search also respects the role filter. */
+  readonly filteredSearch = computed(() => {
+    const filter = this.roleFilter();
+    const results = this.searchResults();
+    return filter === 'ALL' ? results : results.filter(person => person.role === filter);
+  });
+
+  setRoleFilter(filter: ChatRoleFilter): void {
+    this.roleFilter.set(filter);
+  }
+
+  openAppeals(): void {
+    this.appealsOpen.set(true);
+    this.state.back();
+  }
+
+  closeAppeals(): void {
+    this.appealsOpen.set(false);
+  }
+
   goBack(): void {
+    if (this.appealsOpen()) {
+      this.appealsOpen.set(false);
+      return;
+    }
     this.state.back();
     this.data.refreshUnread();
   }

@@ -2440,6 +2440,8 @@
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
       "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
+      "dyslexia": "Dyslexia mode",
+      "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
@@ -4210,6 +4212,7 @@
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
       "actionAppeal": "Request an appeal",
+      "actionReport": "Report",
       "statusPendingReview": "Under moderation review"
     },
     "appeal": {
@@ -4323,7 +4326,20 @@
       "members": "{{ count }} members",
       "unreadAria": "{{ count }} unread",
       "role": {
-        "professor": "Teacher"
+        "professor": "Teacher",
+        "student": "Student",
+        "admin": "Administrator"
+      },
+      "filters": {
+        "label": "Filter by role",
+        "ALL": "All",
+        "STUDENT": "Students",
+        "PROFESSOR": "Teachers",
+        "ADMIN": "Admins",
+        "GESTOR": "Managers"
+      },
+      "appeals": {
+        "open": "Appeals"
       },
       "unknownPerson": "Person",
       "loading": "Loading conversations…",
@@ -6799,7 +6815,23 @@
       "join": "Join the cohort",
       "submitFailed": "We couldn't join the cohort. Please try again.",
       "sessionFailed": "Your code was redeemed, but we could not sign you in. Try again.",
-      "retrySession": "Retry sign-in"
+      "retrySession": "Retry sign-in",
+      "enrolling": {
+        "title": "Code accepted",
+        "message": "We are enrolling you in {{ courseName }}.",
+        "messageNoCourse": "We are enrolling you in your course.",
+        "hint": "This usually takes a few seconds.",
+        "spinnerLabel": "Enrolling you…",
+        "progressLabel": "Enrollment wait time",
+        "doneTitle": "Done! You are now in {{ courseName }}",
+        "doneTitleNoCourse": "Done! You are now enrolled.",
+        "doneHint": "Taking you to the home page…",
+        "timeoutTitle": "Your code is valid",
+        "timeoutMessage": "But the enrollment is not showing yet. You do not need to enter the code again.",
+        "retry": "Retry",
+        "goHome": "Go to home",
+        "timeoutHint": "If the problem persists, tell your professor."
+      }
     }
   },
   "cohort": {
@@ -9045,7 +9077,29 @@
         "aria": "Attendance sections",
         "take": "Take attendance",
         "history": "History and alerts",
+        "ranking": "Ranking",
         "settings": "Attendance settings"
+      },
+      "studentNav": {
+        "mine": "My attendance"
+      },
+      "ranking": {
+        "aria": "Attendance ranking",
+        "title": "Attendance ranking",
+        "columns": {
+          "position": "#",
+          "student": "Student",
+          "percent": "Attendance"
+        },
+        "you": "You",
+        "mine": "Your position",
+        "search": "Search student",
+        "noResults": "No student matches the search",
+        "noun": "students",
+        "noData": "No class has been given yet: the ranking is built once there is attendance.",
+        "emptyTitle": "There are no students to show",
+        "emptyBody": "Enabled students will show up here.",
+        "loadError": "We could not load the ranking"
       },
       "readOnly": {
         "title": "Read only",
@@ -9106,8 +9160,7 @@
         "INVALID_QR_STEP": "The QR time must be between 3 and 5 seconds."
       },
       "start": {
-        "templateLabel": "Statuses of this course:",
-        "configure": "Configure",
+        "methodTitle": "Attendance methods",
         "errorTitle": "We could not open the list",
         "manual": {
           "title": "Manual entry",
@@ -9130,6 +9183,15 @@
           "createAnother": "Create class"
         }
       },
+      "observation": {
+        "field": "Note",
+        "add": "Add a note",
+        "close": "Close the note",
+        "count": "{{ used }} of {{ max }} characters",
+        "tooLong": "The note can have up to {{ max }} characters. Shorten it to save it.",
+        "save": "Save",
+        "cancel": "Cancel"
+      },
       "manual": {
         "tableAria": "Student list of the class",
         "empty": "There are no enabled students in this course yet.",
@@ -9137,27 +9199,31 @@
           "index": "No.",
           "student": "Student",
           "status": "Status",
+          "observation": "Notes",
           "alerts": "Alerts"
         },
-        "unmarked": "Unmarked",
+        "present": "Present",
+        "absent": "Absent",
+        "observationOf": "Note about {{ student }}",
+        "addObservation": "Add a note…",
         "noName": "Student without a name",
         "endOfList": "You reached the end of the list.",
         "noClassTitle": "There is no open class",
         "noClassBody": "Open a list from “Take attendance” to start marking.",
         "backToStart": "Go to Take attendance",
         "loadError": "We could not load the class.",
-        "counter": "{{ marked }} of {{ total }} students marked",
         "modeLabel": "Entry mode",
         "modeKeys": "Keyboard",
         "modeChecks": "Checkboxes",
         "legendAria": "Statuses and number of students with each one",
-        "hintKeys": "Click the status of a student and press the status letter. It moves to the next one by itself.",
-        "hintChecks": "Tick the status checkbox of each student. Ticking another one replaces the previous one.",
+        "helpLabel": "Help about the class list",
+        "hintKeys": "Click a student to pick them and use the keys: the letter of Present or Absent marks them and moves to the next one, the letter of another tag adds or removes it, Delete leaves them absent with no tags, and the arrows move you around the list. Click the note to write it.",
+        "hintChecks": "Tick “Present” for each student who came; if it is not ticked, the student is absent. The other boxes add a tag to the present one, for example “Arrived late”. Click the note to write it (up to 200 characters) and save the attendance when you are done.",
         "pastClass": "Record changed: who changed it and when stays saved.",
         "save": "Save attendance",
         "saving": "Saving…",
         "saved": "Attendance saved.",
-        "discard": "Discard and go back",
+        "discard": "Back",
         "nextKey": {
           "label": "Key to move to the next student",
           "change": "Next student: {{ key }} (change)",
@@ -9176,17 +9242,22 @@
       "history": {
         "loadError": "We could not load the history.",
         "stats": {
-          "classes": "Classes given",
+          "classes": "Classes",
           "average": "Average attendance",
           "flagged": "Students flagged"
         },
         "columns": {
           "student": "Student",
           "absences": "Absences",
-          "attendance": "Attendance"
+          "attendance": "Attendance",
+          "observation": "Notes"
         },
         "alerts": {
           "title": "Absence alerts",
+          "noteOf": "Note about the absences of {{ student }}",
+          "helpLabel": "Help about the absence alerts",
+          "noteHelp": "The note of each alert is shown to the student.",
+          "noteSaved": "Note saved.",
           "emptyTitle": "Nobody reached the absence limit.",
           "emptyBody": "When a student does, they will show up in this list.",
           "show": "Show students",
@@ -9198,19 +9269,50 @@
           "emptyBody": "Open a list from “Take attendance” to start the history.",
           "saved": "Change saved.",
           "cellAria": "Status of {{ student }} in the class of {{ date }}: {{ status }}",
-          "hint": "Click a cell and press the letter of the status to change it; it moves to the cell below by itself. Use the arrows to move around the table. Letters:",
-          "hintReadOnly": "Your role only allows viewing attendance. Status letters:",
-          "filter": {
-            "from": "From",
-            "to": "To",
-            "thisWeek": "This week",
-            "invalidRange": "The “From” date cannot be later than “To”.",
-            "emptyTitle": "There are no classes in the chosen dates.",
-            "emptyBody": "Change the range or go back to “This week”."
-          }
+          "hint": "Select a cell to edit it with the keys (status letters, arrows to move around) and click the note icon to read it.",
+          "helpLabel": "Help about the attendance by class table",
+          "search": {
+            "label": "Search student",
+            "placeholder": "Search by name",
+            "clear": "Clear the search",
+            "emptyTitle": "No student matches the search.",
+            "emptyBody": "Try another name or clear the search."
+          },
+          "observationOf": "Note of {{ student }} in the class of {{ date }}",
+          "hasObservation": "Has a note",
+          "hintReadOnly": "Your role only allows viewing attendance. Click the note icon to read it."
+        }
+      },
+      "mine": {
+        "title": "My attendance",
+        "loadError": "We could not load your attendance.",
+        "loadErrorHint": "Try again in a few seconds.",
+        "observationOf": "Note of the class of {{ date }}",
+        "alert": "You are on alert for absences",
+        "alertObservations": "Notes from your professors",
+        "me": "My attendance",
+        "emptyTitle": "There are no classes yet.",
+        "emptyBody": "When your professors take attendance, your statuses will show up here.",
+        "cellAria": "Your status in the class of {{ date }}: {{ status }}",
+        "stats": {
+          "attendance": "My attendance",
+          "absences": "My absences"
         }
       },
       "settings": {
+        "groups": {
+          "manual": {
+            "title": "Manual attendance",
+            "summary": "Attendance statuses of the class list"
+          },
+          "qr": {
+            "title": "QR attendance",
+            "summary": "Code time and suspicion alerts"
+          },
+          "absences": {
+            "summary": "Applies to manual and QR attendance"
+          }
+        },
         "saved": "Changes saved. They apply to the whole course.",
         "reset": "Restore defaults",
         "suggestions": {
@@ -9219,13 +9321,11 @@
         },
         "statuses": {
           "title": "Attendance statuses",
-          "help": "Present and Absent are always there. The value tells how much each status counts: 1 is full attendance and 0 is an absence.",
+          "help": "Present and Absent are always there: a student is one or the other. The other statuses add to the present one, for example “Arrived late” or “Left early”, and do not change the percentage or the absences.",
           "empty": "There are no statuses yet.",
-          "color": "Color",
+          "preview": "Preview",
           "name": "Name",
           "letter": "Letter",
-          "value": "Value",
-          "valueFixed": "Fixed",
           "active": "Active",
           "remove": "Remove",
           "removeHeader": "Remove status",
@@ -9236,8 +9336,7 @@
         "errors": {
           "emptyName": "The name cannot be empty.",
           "invalidLetter": "The letter must be a single letter from A to Z.",
-          "duplicateLetter": "The letter {{ letter }} is already used by “{{ name }}”. Pick another.",
-          "invalidValue": "The value must be between 0 and 1."
+          "duplicateLetter": "The letter {{ letter }} is already used by “{{ name }}”. Pick another."
         },
         "alerts": {
           "title": "Suspicion alerts",
@@ -9247,13 +9346,19 @@
         },
         "threshold": {
           "title": "Absence alert",
-          "help": "A student shows up in the alerts when reaching this limit. Unmarked classes count as absences.",
+          "help": "A student shows up in the alerts when reaching this limit. Classes where the student was not present count as absences.",
           "type": "How it is measured",
           "typeCount": "Number of absences",
           "typePercent": "Percentage of absences",
-          "count": "Absences (1 to 30)",
+          "count": "Absences",
+          "countRange": "Enter a whole number greater than 0.",
           "percent": "Percentage of absences (1 to 100)",
           "range": "Enter a whole number between {{ min }} and {{ max }}."
+        },
+        "confirmRemove": {
+          "title": "Remove status",
+          "body": "There are attendances with this status. If you remove it, it disappears from all of them. If you only want to stop seeing it, you can deactivate it. Are you sure you want to remove it?",
+          "confirm": "Remove"
         },
         "confirmHigh": {
           "title": "We recommend not turning off high alerts",
@@ -9268,7 +9373,7 @@
         "qr": {
           "title": "QR code",
           "help": "How many seconds pass before the code shown in the classroom changes.",
-          "seconds": "Seconds until it changes (3 to 5)",
+          "seconds": "Seconds until it changes",
           "range": "Enter a whole number between {{ min }} and {{ max }}."
         }
       },
@@ -9334,7 +9439,13 @@
         },
         "roster": {
           "title": "Students",
-          "hint": "Click the status of a student and press the letter to change it. Letters:"
+          "hint": "Click the status of a student and press the letter to change it.",
+          "helpLabel": "Help about the student list",
+          "search": {
+            "label": "Search student",
+            "placeholder": "Search by name",
+            "clear": "Clear the search"
+          }
         },
         "wifiNotice": "To register your attendance, use the university wifi."
       },
@@ -13022,6 +13133,13 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
+    "rubricLeave": {
+      "title": "Leave without saving the rubric?",
+      "description": "If you leave now, the rubric changes you have not saved will be lost.",
+      "warning": "Rubric changes are not saved automatically.",
+      "stay": "Keep editing",
+      "confirm": "Leave and discard"
+    },
     "discarded": "Changes discarded",
     "saved": "Changes saved",
     "saveError": "Could not save changes",
