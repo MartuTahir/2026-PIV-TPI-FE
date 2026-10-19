@@ -2445,6 +2445,8 @@
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
       "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
+      "dyslexia": "Modo dislexia",
+      "dyslexiaHint": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.",
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
