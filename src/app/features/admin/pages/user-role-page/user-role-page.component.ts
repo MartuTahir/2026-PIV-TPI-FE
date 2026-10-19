@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { TPipe } from '../../../../core/i18n';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
@@ -39,6 +40,7 @@ import {
     GenericCallout,
     GenericRadioGroup,
     GenericTitle,
+    TPipe,
   ],
   // RoleLabelPipe names the roles exactly as the rest of the app does.
   providers: [RoleLabelPipe],

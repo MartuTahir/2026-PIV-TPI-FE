@@ -4,6 +4,7 @@
       [heading]="'admin.userCreate.title' | t"
       [subtitle]="'admin.userCreate.subtitle' | t"
       [closeDisabled]="loading()"
+      [closeLabel]="'admin.userCreate.closeLabel' | t"
       (closed)="cancelled.emit()"
     >
       <ng-container [ngTemplateOutlet]="intro" />

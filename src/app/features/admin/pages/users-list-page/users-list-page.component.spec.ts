@@ -286,9 +286,9 @@ describe('UsersListPageComponent', () => {
     expect(panel?.querySelector('input[type="radio"]:checked')).not.toBeNull();
     expect(rows()[0].classList.contains('is-editing')).toBe(true);
 
-    Array.from(panel?.querySelectorAll<HTMLButtonElement>('header button') ?? [])
-      .find(button => button.textContent?.trim() === 'Cancelar')
-      ?.click();
+    const close = panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]');
+    expect(close?.textContent?.trim()).toBe('Cerrar');
+    close?.click();
     fixture.detectChanges();
     expect(host().querySelector('aside.side-panel-area')).toBeNull();
   });

@@ -5159,6 +5159,9 @@
         "email": "Ingresá un email válido."
       }
     },
+    "userRole": {
+      "closeLabel": "Cerrar panel de rol"
+    },
     "whitelist": {
       "rejecting": "Rechazando…",
       "inviteLabel": "Invitar por email",

@@ -3,6 +3,7 @@
     heading="Cambiar rol"
     [subtitle]="userName()"
     [closeDisabled]="loading()"
+    [closeLabel]="'admin.userRole.closeLabel' | t"
     (closed)="cancelled.emit()"
   >
     <ng-container [ngTemplateOutlet]="picker" />

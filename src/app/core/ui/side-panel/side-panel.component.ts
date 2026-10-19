@@ -5,7 +5,7 @@ import { GenericButtonStyle } from '@2026-p4-fe/ui';
 import { TPipe } from '../../i18n';
 
 /**
- * Frame of a panel that sits beside a table (title, cancel button, scrolling body and
+ * Frame of a panel that sits beside a table (title, close button, scrolling body and
  * actions pinned to the bottom). It fills the height its parent gives it, so a flex row
  * makes it as tall as the table next to it. Actions go in
  * `<ng-container ngProjectAs="[panelActions]">` so each button is a direct flex item.
@@ -30,9 +30,10 @@ import { TPipe } from '../../i18n';
         variant="ghost"
         size="sm"
         [disabled]="closeDisabled()"
+        [attr.aria-label]="closeLabel() || null"
         (click)="closed.emit()"
       >
-        {{ 'common.actions.cancel' | t }}
+        {{ 'common.actions.close' | t }}
       </button>
     </header>
 
@@ -101,6 +102,11 @@ export class SidePanelComponent {
   readonly heading = input.required<string>();
   /** Secondary line under the title, e.g. whose data is being edited. */
   readonly subtitle = input<string>();
+  /**
+   * Accessible name of the close button when the visible «Cerrar» is not enough to tell it apart
+   * from the panel's own actions, e.g. «Cerrar panel de rol». It should start with the visible text.
+   */
+  readonly closeLabel = input('');
   /** Blocks closing while a request is in flight. */
   readonly closeDisabled = input(false);
   readonly closed = output();
