@@ -264,7 +264,9 @@
                 />
               </div>
               @if (notificationPreferencesError()) {
-                <p role="alert">{{ notificationPreferencesError() }}</p>
+                <generic-callout tone="danger" density="compact">
+                  {{ notificationPreferencesError() }}
+                </generic-callout>
               }
             </section>
           </generic-card>

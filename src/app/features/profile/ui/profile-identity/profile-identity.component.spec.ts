@@ -154,7 +154,7 @@ describe('ProfileIdentityComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.banner.fallback')).not.toBeNull();
-    expect(element.querySelector('.banner-error[role="alert"]')?.textContent).toContain(
+    expect(element.querySelector('.banner-status [role="alert"]')?.textContent).toContain(
       'El banner no es válido.',
     );
   });

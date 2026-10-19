@@ -140,8 +140,9 @@
       }
     </div>
   } @else if (profile() === null) {
-    <generic-card padding="md" class="error-card">
-      <p>No encontramos este perfil.</p>
-    </generic-card>
+    <generic-empty-state
+      [title]="'profile.error.notFoundTitle' | t"
+      [description]="'profile.error.notFoundDescription' | t"
+    />
   }
 </div>

@@ -2590,7 +2590,9 @@
     },
     "error": {
       "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos."
+      "description": "Probá recargando la página en unos segundos.",
+      "notFoundTitle": "No encontramos este perfil.",
+      "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
     "breadcrumb": "Miga de pan",
     "banner": {

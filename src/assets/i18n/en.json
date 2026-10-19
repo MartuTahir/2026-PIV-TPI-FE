@@ -2590,7 +2590,9 @@
     },
     "error": {
       "title": "We couldn't load your profile",
-      "description": "Try reloading the page in a few seconds."
+      "description": "Try reloading the page in a few seconds.",
+      "notFoundTitle": "We couldn't find this profile.",
+      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
     },
     "breadcrumb": "Breadcrumb",
     "banner": {

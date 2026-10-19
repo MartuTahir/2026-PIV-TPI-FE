@@ -69,13 +69,16 @@ const DEFAULT_PAGE_SIZE = 10;
       @if (loading()) {
         <generic-spinner size="sm" [label]="'profile.accessHistory.loading' | t" />
       } @else if (failed()) {
-        <generic-empty-state
-          [title]="'profile.accessHistory.errorTitle' | t"
-          [description]="'profile.accessHistory.errorDescription' | t"
-        />
-        <generic-button variant="secondary" size="sm" (click)="retry()">
-          {{ 'profile.accessHistory.retry' | t }}
-        </generic-button>
+        <div role="alert">
+          <generic-empty-state
+            [title]="'profile.accessHistory.errorTitle' | t"
+            [description]="'profile.accessHistory.errorDescription' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="retry()">
+              {{ 'profile.accessHistory.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        </div>
       } @else if (entries().length === 0) {
         <div role="status">
           <generic-empty-state [description]="'profile.accessHistory.empty' | t" />

@@ -104,11 +104,13 @@ const PAGE_SIZES = [10, 25, 50];
               [description]="'profile.students.errorDescription' | t"
             />
           } @else if (students().length === 0) {
-            <p class="empty" role="status">
-              {{
-                (search().trim() ? 'profile.students.emptySearch' : 'profile.students.empty') | t
-              }}
-            </p>
+            <div role="status">
+              <generic-empty-state
+                [description]="
+                  (search().trim() ? 'profile.students.emptySearch' : 'profile.students.empty') | t
+                "
+              />
+            </div>
           } @else {
             @if (mode() === 'cards') {
               <ul class="cards" role="list">

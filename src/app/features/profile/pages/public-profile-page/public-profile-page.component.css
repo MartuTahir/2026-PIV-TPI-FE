@@ -267,14 +267,6 @@ dd {
   color: var(--text-muted);
 }
 
-.error-card {
-  text-align: center;
-}
-
-.error-card p {
-  color: var(--text-muted);
-}
-
 @media (width <= 700px) {
   .identity {
     grid-template-columns: 1fr;
