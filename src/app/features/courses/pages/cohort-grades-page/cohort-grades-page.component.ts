@@ -106,7 +106,8 @@ export class CohortGradesPageComponent {
   readonly search = signal('');
   readonly groupId = signal('');
   readonly status = signal('');
-  readonly onlyPending = signal(false);
+  /** Section whose challenges are shown as columns, `''` for every section. */
+  readonly sectionId = signal('');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
   readonly pageSize = PAGE_SIZE;
@@ -118,7 +119,6 @@ export class CohortGradesPageComponent {
     search: this.search(),
     groupId: this.groupId() || null,
     status: (this.status() || null) as CourseGradeStatus | null,
-    onlyPendingCorrection: this.onlyPending(),
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
@@ -146,6 +146,22 @@ export class CohortGradesPageComponent {
     return this.visibleRows().slice(start, start + this.pageSize);
   });
 
+  /** Indexes of the columns of the chosen section, so a long roadmap still fits the screen. */
+  private readonly shownIndexes = computed<number[]>(() => {
+    const sectionId = this.sectionId();
+    return this.columns().flatMap((column, index) =>
+      !sectionId || column.sectionId === sectionId ? [index] : [],
+    );
+  });
+
+  readonly shownColumns = computed(() => this.shownIndexes().map(index => this.columns()[index]));
+
+  /** The grid only drops columns: the final grade is still the whole course's. */
+  readonly shownPageRows = computed<GradebookRow[]>(() => {
+    const indexes = this.shownIndexes();
+    return this.pageRows().map(row => ({ ...row, cells: indexes.map(index => row.cells[index]) }));
+  });
+
   readonly view = computed<GradebookView>(() => {
     const snapshot = this.snapshot();
     if (!snapshot) {
@@ -166,6 +182,19 @@ export class CohortGradesPageComponent {
     return [
       { value: '', label: this.i18n.t('courses.grades.toolbar.allGroups') },
       ...groups.map(group => ({ value: group.id, label: group.name })),
+    ];
+  });
+
+  /** Roadmap sections in order, each once. */
+  readonly sectionOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const sections = new Map<string, string>();
+    for (const column of this.columns()) {
+      sections.set(column.sectionId, column.sectionName);
+    }
+    return [
+      { value: '', label: this.i18n.t('courses.grades.toolbar.allSections') },
+      ...Array.from(sections, ([value, label]) => ({ value, label })),
     ];
   });
 
@@ -191,21 +220,6 @@ export class CohortGradesPageComponent {
       rule: this.i18n.t('courses.grades.rule.' + matrix.rule),
       threshold: matrix.approvalThreshold,
     });
-  });
-
-  readonly calculatedAt = computed<string | null>(() => {
-    const raw = this.snapshot()?.matrix?.calculatedAt;
-    const date = raw ? new Date(raw) : null;
-    if (!date || Number.isNaN(date.getTime())) {
-      return null;
-    }
-    // 24-hour clock: the 12-hour "a. m." suffix ends in a period and reads badly mid-sentence.
-    const formatted = new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'short',
-      timeStyle: 'short',
-      hourCycle: 'h23',
-    }).format(date);
-    return this.i18n.t('courses.grades.calculatedAt', { date: formatted });
   });
 
   /** Spoken status of the list: loading, then how many students the filters leave. */
@@ -295,7 +309,6 @@ export class CohortGradesPageComponent {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
     this.status.set('');
-    this.onlyPending.set(NO_GRADEBOOK_FILTERS.onlyPendingCorrection);
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */

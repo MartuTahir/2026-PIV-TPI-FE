@@ -18,6 +18,11 @@ describe('CohortGradesToolbarComponent', () => {
   });
 
   it('offers search, export and view on top, and the filters in a labelled group', () => {
+    fixture.componentRef.setInput('sectionOptions', [
+      { value: '', label: 'Todas las secciones' },
+      { value: 's1', label: 'Unidad 1' },
+      { value: 's2', label: 'Unidad 2' },
+    ]);
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
@@ -33,8 +38,8 @@ describe('CohortGradesToolbarComponent', () => {
       'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
-    expect(host.querySelectorAll('generic-select')).toHaveLength(2);
-    expect(host.querySelector('generic-switch')).not.toBeNull();
+    expect(host.querySelectorAll('generic-select')).toHaveLength(3);
+    expect(host.querySelector('generic-switch')).toBeNull();
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
   });
 
@@ -56,7 +61,7 @@ describe('CohortGradesToolbarComponent', () => {
     expect(requests).toBe(1);
   });
 
-  it('hides the group filter when the course has no groups', () => {
+  it('hides the group and section filters when there is nothing to choose', () => {
     fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
     fixture.detectChanges();
 

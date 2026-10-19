@@ -162,12 +162,9 @@ describe('CohortGradesPageComponent', () => {
   it('opens as a list with the grading policy and the grid, without a pager for one page', async () => {
     const host = await render();
 
-    const policy = Array.from(host.querySelectorAll('.policy span')).map(text);
-    expect(policy).toEqual([
-      'Nota final: promedio de los desafíos obligatorios · Aprueba con más de 60',
-      '·',
-      'Actualizado 17/10/26, 10:00',
-    ]);
+    expect(text(host.querySelector('.page-subtitle'))).toBe(
+      'Calculadas por el Motor de Desafíos. Nota final: promedio de los desafíos obligatorios; aprueba con más de 60.',
+    );
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
     expect(host.querySelector('app-cohort-grades-cards')).toBeNull();
     expect(host.querySelector('generic-pagination')).toBeNull();
@@ -220,12 +217,44 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.pageRows()).toHaveLength(20);
   });
 
+  it('shows only the challenges of the chosen section, keeping each cell under its column', async () => {
+    const base = snapshot();
+    load = () =>
+      of({
+        ...base,
+        columns: [
+          ...base.columns,
+          {
+            challengeId: 'c2',
+            title: 'Arrays TP',
+            sectionId: 's2',
+            sectionName: 'Unit 2',
+            mandatory: true,
+            approvalThreshold: 60,
+          },
+        ],
+      });
+    await render();
+    const page = fixture.componentInstance;
+
+    expect(page.sectionOptions().map(option => option.label)).toEqual([
+      'Todas las secciones',
+      'Unit 1',
+      'Unit 2',
+    ]);
+    page.sectionId.set('s2');
+
+    expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c2']);
+    expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c2']);
+    expect(page.columns()).toHaveLength(2);
+  });
+
   it('goes back to the first page when a filter changes', async () => {
     await render();
     const page = fixture.componentInstance;
 
     page.page.set(1);
-    page.onlyPending.set(true);
+    page.status.set('APPROVED');
 
     expect(page.page()).toBe(0);
   });
@@ -263,8 +292,8 @@ describe('CohortGradesPageComponent', () => {
     const host = await render();
     const page = fixture.componentInstance;
 
-    Array.from(host.querySelectorAll<HTMLButtonElement>('app-cohort-grades-table tbody button'))
-      .find(button => text(button).includes('Ver desglose'))
+    host
+      .querySelector<HTMLButtonElement>('app-cohort-grades-table button[data-student="u1"]')
       ?.click();
     fixture.detectChanges();
     await fixture.whenStable();

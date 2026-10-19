@@ -6,7 +6,6 @@ import {
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
-  GenericSwitch,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -15,7 +14,8 @@ import { TPipe } from '../../../../core/i18n';
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, the export action and the
- * cards/list toggle on the first row, then the labelled filters.
+ * cards/list toggle on the first row, then the labelled filters. The section filter narrows the
+ * challenge columns, so a roadmap with many challenges still fits the screen.
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
@@ -25,7 +25,6 @@ import { TPipe } from '../../../../core/i18n';
     GenericIcon,
     GenericSearchField,
     GenericSelect,
-    GenericSwitch,
     GenericViewToggle,
     TPipe,
   ],
@@ -77,11 +76,14 @@ import { TPipe } from '../../../../core/i18n';
           [label]="'courses.grades.toolbar.status' | t"
           [options]="statusOptions()"
         />
-        <generic-switch
-          class="pending"
-          [(checked)]="onlyPending"
-          [label]="'courses.grades.toolbar.onlyPending' | t"
-        />
+        @if (sectionOptions().length > 2) {
+          <generic-select
+            class="filter"
+            [(value)]="sectionId"
+            [label]="'courses.grades.toolbar.section' | t"
+            [options]="sectionOptions()"
+          />
+        }
       </div>
     </section>
   `,
@@ -93,6 +95,11 @@ export class CohortGradesToolbarComponent {
   readonly groupOptions = input.required<GenericSelectOption[]>();
   /** Course status options, the first one meaning "every status". */
   readonly statusOptions = input.required<GenericSelectOption[]>();
+  /**
+   * Roadmap section options, the first one meaning "every section"; shown only when the roadmap
+   * has more than one section.
+   */
+  readonly sectionOptions = input<GenericSelectOption[]>([]);
   /** False when the filters leave no student, so there is nothing to export. */
   readonly canExport = input(true);
 
@@ -101,7 +108,8 @@ export class CohortGradesToolbarComponent {
   readonly groupId = model('');
   /** Selected course status, `''` for every status. */
   readonly status = model('');
-  readonly onlyPending = model(false);
+  /** Section whose challenges are shown as columns, `''` for every section. */
+  readonly sectionId = model('');
   readonly viewMode = model<ViewMode>('list');
 
   /** The CSV of the students the filters leave was requested. */

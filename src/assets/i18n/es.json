@@ -9623,9 +9623,8 @@
     },
     "grades": {
       "heading": "Calificaciones",
-      "intro": "Notas de cada alumno, calculadas por el Motor de Desafíos. Son de solo lectura.",
-      "policy": "Nota final: {{ rule }} · Aprueba con más de {{ threshold }}",
-      "calculatedAt": "Actualizado {{ date }}",
+      "intro": "Calculadas por el Motor de Desafíos.",
+      "policy": "Nota final: {{ rule }}; aprueba con más de {{ threshold }}.",
       "rule": {
         "AVERAGE_MANDATORY": "promedio de los desafíos obligatorios",
         "AVERAGE_ALL": "promedio de todos los desafíos"
@@ -9640,7 +9639,8 @@
         "allGroups": "Todos los grupos",
         "status": "Estado",
         "allStatuses": "Todos los estados",
-        "onlyPending": "Solo con correcciones pendientes",
+        "section": "Sección",
+        "allSections": "Todas las secciones",
         "viewGroup": "Vista de calificaciones",
         "cards": "Tarjetas",
         "cardsTitle": "Ver como tarjetas",
@@ -9655,7 +9655,7 @@
         "final": "Nota final",
         "status": "Estado",
         "optional": "optativo",
-        "actions": "Acciones",
+        "detail": "Desglose",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
         "noScore": "Sin nota"

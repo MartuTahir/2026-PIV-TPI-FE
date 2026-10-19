@@ -50,8 +50,3 @@
   flex: 0 1 14rem;
   min-width: min(14rem, 100%);
 }
-
-/* The switch has no label above it: line it up with the selects' input row. */
-.pending {
-  padding-block-end: var(--space-2);
-}

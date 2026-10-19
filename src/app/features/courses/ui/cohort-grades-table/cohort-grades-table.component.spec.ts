@@ -78,7 +78,7 @@ describe('CohortGradesTableComponent', () => {
         expect.stringContaining('Loops TP'),
         expect.stringContaining('Extra quiz (optativo)'),
         expect.stringContaining('Nota final'),
-        expect.stringContaining('Acciones'),
+        expect.stringContaining('Desglose'),
       ]),
     );
     expect(headers.some(header => header.includes('Loops TP ('))).toBe(false);
@@ -108,19 +108,22 @@ describe('CohortGradesTableComponent', () => {
   it('opens the breakdown under the row from its action, and a second click closes it', () => {
     const picked: (string | null)[] = [];
     fixture.componentInstance.selectionChange.subscribe(id => picked.push(id));
-    const secondRow = host.querySelectorAll('tbody tr')[1];
-    const action = Array.from(secondRow.querySelectorAll('button')).find(button =>
-      text(button).includes('Ver desglose'),
-    );
-    action?.click();
+    const eye = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('button[data-student="u2"]');
+    expect(text(eye())).toBe('');
+    expect(eye()?.getAttribute('aria-label')).toBe('Ver desglose de Gómez, Luis');
+    expect(eye()?.getAttribute('aria-expanded')).toBe('false');
+    eye()?.click();
     expect(picked).toEqual(['u2']);
 
     fixture.componentRef.setInput('selectedStudentId', 'u2');
     fixture.componentRef.setInput('breakdownState', 'loading');
     fixture.detectChanges();
     expect(host.querySelector('app-cohort-grade-breakdown')).not.toBeNull();
+    expect(eye()?.getAttribute('aria-expanded')).toBe('true');
+    expect(eye()?.getAttribute('aria-label')).toBe('Ocultar desglose de Gómez, Luis');
 
-    action?.click();
+    eye()?.click();
     expect(picked).toEqual(['u2', null]);
   });
 

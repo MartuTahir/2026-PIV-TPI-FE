@@ -1,16 +1,7 @@
 <section class="grades" aria-labelledby="grades-heading">
   <header class="page-header">
     <h2 class="page-title" id="grades-heading">{{ 'courses.grades.heading' | t }}</h2>
-    <p class="page-subtitle">{{ 'courses.grades.intro' | t }}</p>
-    @if (policy(); as policyText) {
-      <p class="policy">
-        <span>{{ policyText }}</span>
-        @if (calculatedAt(); as updated) {
-          <span aria-hidden="true">·</span>
-          <span>{{ updated }}</span>
-        }
-      </p>
-    }
+    <p class="page-subtitle">{{ 'courses.grades.intro' | t }} {{ policy() }}</p>
   </header>
 
   <p class="visually-hidden" aria-live="polite">{{ liveStatus() }}</p>
@@ -52,7 +43,8 @@
         [(search)]="search"
         [(groupId)]="groupId"
         [(status)]="status"
-        [(onlyPending)]="onlyPending"
+        [sectionOptions]="sectionOptions()"
+        [(sectionId)]="sectionId"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         (exportRequested)="exportCsv()"
@@ -82,8 +74,9 @@
           />
         } @else {
           <app-cohort-grades-table
-            [columns]="columns()"
-            [rows]="pageRows()"
+            [columns]="shownColumns()"
+            [rows]="shownPageRows()"
+            [breakdownColumns]="columns()"
             [selectedStudentId]="selectedStudentId()"
             [breakdownState]="breakdownState()"
             [breakdown]="breakdownData()"

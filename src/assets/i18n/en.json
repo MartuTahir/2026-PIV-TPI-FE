@@ -9604,9 +9604,8 @@
     },
     "grades": {
       "heading": "Grades",
-      "intro": "Each student’s grades, computed by the Challenge Engine. They are read-only.",
-      "policy": "Final grade: {{ rule }} · Passes above {{ threshold }}",
-      "calculatedAt": "Updated {{ date }}",
+      "intro": "Computed by the Challenge Engine.",
+      "policy": "Final grade: {{ rule }}; passes above {{ threshold }}.",
       "rule": {
         "AVERAGE_MANDATORY": "average of the mandatory challenges",
         "AVERAGE_ALL": "average of every challenge"
@@ -9621,7 +9620,8 @@
         "allGroups": "All groups",
         "status": "Status",
         "allStatuses": "All statuses",
-        "onlyPending": "Only with pending corrections",
+        "section": "Section",
+        "allSections": "All sections",
         "viewGroup": "Grades view",
         "cards": "Cards",
         "cardsTitle": "Show as cards",
@@ -9636,7 +9636,7 @@
         "final": "Final grade",
         "status": "Status",
         "optional": "optional",
-        "actions": "Actions",
+        "detail": "Breakdown",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
         "noScore": "No grade"

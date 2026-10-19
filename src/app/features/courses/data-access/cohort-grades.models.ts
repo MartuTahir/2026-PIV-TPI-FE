@@ -192,7 +192,6 @@ export interface GradebookFilters {
   search: string;
   groupId: string | null;
   status: CourseGradeStatus | null;
-  onlyPendingCorrection: boolean;
 }
 
 /** Filters that show every student. */
@@ -200,7 +199,6 @@ export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
   search: '',
   groupId: null,
   status: null,
-  onlyPendingCorrection: false,
 };
 
 /** Inputs of the gradebook load. */

@@ -1,11 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+} from '@angular/core';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
   GenericIcon,
   GenericIconName,
   GenericTable,
-  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -29,8 +39,6 @@ import {
 
 /** Table rows hold primitives only, so pagination is done by the page, never by the table. */
 const SINGLE_PAGE = 10_000;
-
-const BREAKDOWN_ACTION = 'breakdown';
 
 const CELL_TONE: Record<GradeCellState, Tone> = {
   notStarted: 'neutral',
@@ -61,7 +69,7 @@ const cellKey = (index: number): string => 'c' + index;
  * Students x challenges grade grid. Each cell shows the counted score (or a short state) with a
  * tone and an icon, plus a full spoken label; the final column spells the course outcome.
  * A student's breakdown opens as the detail of their row (the kit's pattern for "see detail"
- * from a row action), so the grid stays in sight and nothing covers the page.
+ * from outside the table), from an icon-only eye button, so the grid stays in sight.
  */
 @Component({
   selector: 'app-cohort-grades-table',
@@ -69,6 +77,7 @@ const cellKey = (index: number): string => 'c' + index;
   imports: [
     CohortGradeBreakdownComponent,
     GenericBadge,
+    GenericButtonStyle,
     GenericIcon,
     GenericTable,
     GenericTableCell,
@@ -81,11 +90,15 @@ const cellKey = (index: number): string => 'c' + index;
 })
 export class CohortGradesTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Challenge columns, in roadmap order. */
   readonly columns = input.required<GradebookColumn[]>();
-  /** Rows of the current page. */
+  /** Rows of the current page, with one cell per shown column. */
   readonly rows = input.required<GradebookRow[]>();
+  /** Every challenge, to order the breakdown like the whole gradebook; defaults to `columns`. */
+  readonly breakdownColumns = input<GradebookColumn[] | null>(null);
 
   /** Student whose breakdown is open under their row, or null. */
   readonly selectedStudentId = input<string | null>(null);
@@ -102,6 +115,8 @@ export class CohortGradesTableComponent {
     return id ? [id] : [];
   });
 
+  protected readonly detailColumns = computed(() => this.breakdownColumns() ?? this.columns());
+
   protected readonly singlePage = SINGLE_PAGE;
   protected readonly cellKey = cellKey;
 
@@ -117,18 +132,7 @@ export class CohortGradesTableComponent {
         align: 'center' as const,
       })),
       { key: 'final', header: this.i18n.t('courses.grades.table.final'), sortable: true },
-    ];
-  });
-
-  /** One row action, like the edit pencil of the participants table. */
-  protected readonly actions = computed<GenericTableAction[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        id: BREAKDOWN_ACTION,
-        label: this.i18n.t('courses.grades.breakdown.openShort'),
-        icon: 'eye',
-      },
+      { key: 'open', header: this.i18n.t('courses.grades.table.detail'), align: 'center' },
     ];
   });
 
@@ -151,18 +155,30 @@ export class CohortGradesTableComponent {
     });
   });
 
-  /** The action toggles: a second click on the open row closes its breakdown. */
-  protected onAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
-    if (event.action.id !== BREAKDOWN_ACTION) {
-      return;
-    }
-    const id = String(event.row['id']);
-    this.selectionChange.emit(this.selectedStudentId() === id ? null : id);
+  protected isOpen(row: GenericTableRow): boolean {
+    return this.selectedStudentId() === row['id'];
   }
 
-  /** The detail was closed from inside (its ✕ or Esc). */
+  /** The eye toggles: a second click on the open row closes its breakdown. */
+  protected toggle(row: GenericTableRow): void {
+    const id = String(row['id']);
+    this.selectionChange.emit(this.isOpen(row) ? null : id);
+  }
+
+  /** The detail was closed from inside (its ✕ or Esc): focus goes back to that row's eye. */
   protected onExpandedChange(keys: string[]): void {
-    this.selectionChange.emit(keys.at(-1) ?? null);
+    const closed = this.selectedStudentId();
+    const next = keys.at(-1) ?? null;
+    this.selectionChange.emit(next);
+    if (closed && !next) {
+      afterNextRender(
+        () =>
+          this.host.nativeElement
+            .querySelector<HTMLButtonElement>(`button[data-student="${CSS.escape(closed)}"]`)
+            ?.focus(),
+        { injector: this.injector },
+      );
+    }
   }
 
   protected cellState(row: GenericTableRow, index: number): GradeCellState {

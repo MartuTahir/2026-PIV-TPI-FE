@@ -31,15 +31,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.policy {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
 .skeletons {
   display: flex;
   flex-direction: column;
