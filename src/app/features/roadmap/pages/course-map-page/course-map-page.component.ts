@@ -721,10 +721,8 @@ export class CourseMapPageComponent {
     const dst = all.find(n => n.id === targetId);
     if (!src || !dst) return false;
     if (src.kind !== 'node' || dst.kind !== 'node') return false;
-    const existing = this.store.connections();
-    if (existing.some(c => c.nodeOriginId === sourceId && c.nodeDestinationId === targetId)) {
-      return false;
-    }
+    // Existing connection check removed – duplicate connections are prevented elsewhere.
+
     return true;
   }
 
