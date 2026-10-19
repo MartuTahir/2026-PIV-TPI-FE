@@ -136,12 +136,12 @@ describe('TeacherCatalogTableComponent', () => {
       });
       component.onActionSelect(draft, 'publish');
       expect(publishFired).toBe(true);
-      expect(element.querySelector('.cards app-row-actions-menu')).not.toBeNull();
+      expect(element.querySelector('.cards generic-dropdown')).not.toBeNull();
     });
   });
 
   it('exposes kebab menu actions and emits authoring events', async () => {
-    const kebab = element.querySelector<HTMLButtonElement>('.kebab');
+    const kebab = element.querySelector<HTMLButtonElement>('generic-dropdown button');
     expect(kebab).not.toBeNull();
     kebab!.click();
     await fixture.whenStable();

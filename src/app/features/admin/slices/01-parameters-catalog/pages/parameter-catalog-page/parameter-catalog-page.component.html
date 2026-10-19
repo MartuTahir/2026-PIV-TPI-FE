@@ -67,10 +67,12 @@
         </ng-template>
 
         <ng-template genericTableCell="actions" let-row>
-          <app-row-actions-menu
+          <generic-dropdown
+            iconOnly
+            align="right"
+            [attr.data-row-key]="row.key"
             [label]="'Acciones de ' + row.key"
-            [items]="rowActions"
-            [disabled]="isReadOnly()"
+            [items]="rowMenuItems()"
             [attr.title]="isReadOnly() ? 'Solo ADMIN puede editar parámetros' : null"
             (itemSelect)="runRowAction(row.key, $event.id)"
           />

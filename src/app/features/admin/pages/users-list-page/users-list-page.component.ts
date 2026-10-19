@@ -18,6 +18,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDropdown,
   GenericEmptyState,
   GenericMenuItem,
   GenericPagination,
@@ -32,7 +33,6 @@ import { I18nPort } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
-import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { MultiSelectDropdownComponent } from '../../ui/multi-select-dropdown/multi-select-dropdown.component';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
@@ -137,7 +137,7 @@ function statusValues(raw: string | undefined): string[] {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    RowActionsMenuComponent,
+    GenericDropdown,
     UserDeleteDialogComponent,
     UserRolePageComponent,
     UserCreatePageComponent,

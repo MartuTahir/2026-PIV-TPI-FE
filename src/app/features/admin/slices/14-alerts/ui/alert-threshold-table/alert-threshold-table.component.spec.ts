@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AlertThreshold } from '../../data-access/alerts.models';
@@ -90,9 +91,14 @@ describe('AlertThresholdTableComponent', () => {
   /** Opens the three-dots menu of the first row and picks an item by its label. */
   function pickRowAction(label: string): void {
     const root = fixture.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('tbody tr app-row-actions-menu button')!.click();
+    root.querySelector<HTMLButtonElement>('tbody tr generic-dropdown button')!.click();
     fixture.detectChanges();
-    Array.from(root.querySelectorAll<HTMLElement>('tbody tr [role="menuitem"]'))
+    // The kit menu renders in a CDK overlay, outside the table.
+    Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    )
       .find(item => item.textContent?.trim() === label)!
       .click();
   }

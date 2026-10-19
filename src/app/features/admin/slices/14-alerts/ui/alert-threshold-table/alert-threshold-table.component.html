@@ -11,6 +11,11 @@
     [searchable]="false"
     [pageSize]="10"
     emptyMessage="No hay umbrales configurados."
+    actionsHeader="Acciones"
+    actionsMode="menu"
+    actionsLabelKey="name"
+    [actions]="rowActions"
+    (actionClick)="onAction($event.row['index'], $event.action)"
   >
     <ng-template genericTableCell="indicator" let-row>
       <span class="indicator-name">{{ row.name }}</span>
@@ -30,15 +35,6 @@
       } @else {
         <generic-badge tone="neutral" size="sm">Deshabilitado</generic-badge>
       }
-    </ng-template>
-
-    <!-- Same three-dots menu as the users list: the row actions take one narrow column. -->
-    <ng-template genericTableCell="actions" let-row>
-      <app-row-actions-menu
-        [label]="'Acciones para ' + row.name"
-        [items]="rowActions"
-        (itemSelect)="onAction(row.index, $event)"
-      />
     </ng-template>
   </generic-table>
 }

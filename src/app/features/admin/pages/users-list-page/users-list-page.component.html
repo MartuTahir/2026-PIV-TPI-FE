@@ -193,7 +193,9 @@
                     {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
                   </td>
                   <td class="col-fit actions">
-                    <app-row-actions-menu
+                    <generic-dropdown
+                      iconOnly
+                      align="right"
                       [label]="'Acciones para ' + user.firstNames + ' ' + user.lastNames"
                       [items]="menuFor(user)"
                       (itemSelect)="onAction(user, $event)"

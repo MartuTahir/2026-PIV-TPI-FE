@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -46,6 +47,13 @@ describe('UsersListPageComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const rows = (): HTMLElement[] => Array.from(host().querySelectorAll<HTMLElement>('tbody tr'));
+  /** Entries of the open row menu, which the kit renders in a CDK overlay outside the page. */
+  const menuItems = (): HTMLButtonElement[] =>
+    Array.from(
+      TestBed.inject(OverlayContainer)
+        .getContainerElement()
+        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+    );
   const firstCells = (): string[] =>
     rows().map(row => row.querySelector('.user-name')?.textContent?.trim() ?? '');
 
@@ -200,7 +208,7 @@ describe('UsersListPageComponent', () => {
 
   it('names the actions button of each row after its user', async () => {
     await load(buildUsers(25));
-    const button = rows()[0].querySelector('app-row-actions-menu button');
+    const button = rows()[0].querySelector('generic-dropdown button');
     expect(button?.getAttribute('aria-label')).toContain('Acciones para Nombre24 Apellido');
   });
 
@@ -214,29 +222,25 @@ describe('UsersListPageComponent', () => {
   it('offers only the profile in the menu of a user the session cannot edit', async () => {
     canEdit = false;
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    const items = Array.from(
-      rows()[0].querySelectorAll('app-row-actions-menu [role="menuitem"]'),
-    ).map(item => item.textContent?.trim());
+    const items = menuItems().map(item => item.textContent?.trim());
     expect(items).toEqual(['Ver perfil']);
   });
 
   it('offers profile, role and delete in the menu of a user the session can edit', async () => {
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    const items = Array.from(
-      rows()[0].querySelectorAll('app-row-actions-menu [role="menuitem"]'),
-    ).map(item => item.textContent?.trim());
+    const items = menuItems().map(item => item.textContent?.trim());
     expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
   });
 
   it('opens the delete confirmation as a modal over the list', async () => {
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === 'Eliminar')
       ?.click();
     fixture.detectChanges();
@@ -258,9 +262,9 @@ describe('UsersListPageComponent', () => {
       'Enviar invitación',
     );
 
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === 'Cambiar rol')
       ?.click();
     fixture.detectChanges();
@@ -270,9 +274,9 @@ describe('UsersListPageComponent', () => {
 
   it('opens the role panel beside the table with the current role preselected', async () => {
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
-    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === 'Cambiar rol')
       ?.click();
     fixture.detectChanges();
