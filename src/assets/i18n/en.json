@@ -7243,12 +7243,10 @@
       "clearFilters": "Clear filters",
       "more": "More info",
       "detail": {
-        "kind": "Type",
         "date": "Date and time",
-        "amount": "Change",
-        "origin": "Origin",
-        "reversal": "Reverts an earlier movement",
-        "id": "Operation ID"
+        "amount": "Amount",
+        "status": "Status",
+        "reversed": "Reverted"
       },
       "resource": "Resource",
       "resources": {
@@ -7256,8 +7254,8 @@
         "coins": "Coins",
         "lives": "Lives"
       },
-      "searchLabel": "Challenge or class",
-      "searchPlaceholder": "Search by name",
+      "searchLabel": "Movement type",
+      "searchPlaceholder": "Purchase, challenge, life…",
       "period": "Period",
       "periods": {
         "1": "Last month",
@@ -7299,18 +7297,22 @@
         "lifeOther": "lives"
       },
       "kinds": {
+        "otherCoins": "Other coins movement",
+        "otherLives": "Other lives movement",
         "coins": {
-          "CHALLENGE_CREDIT": "Challenge",
-          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
-          "AUCTION_WIN_DEBIT": "Market · Auction",
-          "COINS_REVERSAL": "Reversal"
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
+          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
+          "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
+          "COINS_REVERSAL": "Reversal of a movement"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
-          "CHALLENGE_DEDUCT": "Challenge",
-          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
-          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
-          "LIFE_REVERSAL": "Reversal"
+          "CHALLENGE_DEDUCT": "Life lost in a challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
+          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_REVERSAL": "Reversal of a movement"
         }
       }
     },
