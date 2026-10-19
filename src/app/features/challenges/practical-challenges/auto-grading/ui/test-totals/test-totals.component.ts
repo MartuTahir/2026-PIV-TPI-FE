@@ -39,6 +39,7 @@ export class TestTotalsComponent {
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
 
   readonly summary = computed(() => {
+    this.i18n.lang();
     const { tests, methods, points } = this.totals();
     const { kind, amount } = this.status();
     return this.i18n.t('autoGrading.totals.summary', {
@@ -51,6 +52,7 @@ export class TestTotalsComponent {
 
   /** Why the split button is disabled, or an empty string when it is enabled. */
   readonly splitDisabledReason = computed(() => {
+    this.i18n.lang();
     const count = this.cards().length;
     if (count === 0) {
       return this.i18n.t('autoGrading.totals.splitNoCards');

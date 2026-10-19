@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { TEST_CLASSES } from '../../data-access/test-tree/testing/test-classes.fixture';
+import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
 import { ClassMethodsSelectorComponent } from './class-methods-selector.component';
 
 const BASIC = 'ar.edu.utn.dijkstra.BasicDijkstraTest';
@@ -138,5 +140,31 @@ describe('ClassMethodsSelectorComponent', () => {
     inputs[1].value = 'testUno, testDos';
     inputs[1].dispatchEvent(new Event('input'));
     expect(methodChanges).toEqual([['testUno', 'testDos']]);
+  });
+});
+
+describe('ClassMethodsSelectorComponent when the language changes', () => {
+  it('rewrites its errors and hint in the new language', async () => {
+    TestBed.configureTestingModule({
+      imports: [ClassMethodsSelectorComponent],
+      providers: [provideLangTaggedI18n()],
+    });
+    const fixture = TestBed.createComponent(ClassMethodsSelectorComponent);
+    fixture.componentRef.setInput('treeStatus', 'tree');
+    fixture.componentRef.setInput('classes', TEST_CLASSES);
+    fixture.componentRef.setInput('selectsMethods', true);
+    fixture.componentRef.setInput('className', 'ar.edu.utn.Gone');
+    fixture.componentRef.setInput('methods', []);
+    fixture.detectChanges();
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    const selector = fixture.componentInstance;
+    expect(selector.classError()).toBe('[en] La clase ya no está en el repo de tests');
+    expect(selector.methodsError()).toMatch(/^\[en\] Elegí al menos un método/);
+    fixture.componentRef.setInput('className', BASIC);
+    fixture.detectChanges();
+    expect(selector.classHint()).toBe('[en] Encontrada en el repo de tests.');
   });
 });

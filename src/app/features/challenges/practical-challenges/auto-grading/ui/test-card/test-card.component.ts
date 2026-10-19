@@ -105,30 +105,36 @@ export class TestCardComponent {
       ),
   );
 
-  readonly header = computed(() =>
-    this.i18n.t('autoGrading.cards.header', {
+  readonly header = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('autoGrading.cards.header', {
       i: this.position(),
       n: this.total(),
       name: this.card().name,
-    }),
-  );
+    });
+  });
 
-  readonly typeText = computed(() =>
-    this.errors().typeId ? this.i18n.t('autoGrading.cards.typeUnavailable') : this.typeLabel(),
-  );
+  readonly typeText = computed(() => {
+    this.i18n.lang();
+    return this.errors().typeId
+      ? this.i18n.t('autoGrading.cards.typeUnavailable')
+      : this.typeLabel();
+  });
 
   readonly pointsText = computed(() => {
+    this.i18n.lang();
     const points = this.card().points;
     return points === null
       ? this.i18n.t('autoGrading.cards.pointsUnset')
       : this.i18n.t('autoGrading.cards.points', { n: points });
   });
 
-  readonly errorCountText = computed(() =>
-    this.errorCount() === 1
+  readonly errorCountText = computed(() => {
+    this.i18n.lang();
+    return this.errorCount() === 1
       ? this.i18n.t('autoGrading.cards.errorCountOne')
-      : this.i18n.t('autoGrading.cards.errorCount', { n: this.errorCount() }),
-  );
+      : this.i18n.t('autoGrading.cards.errorCount', { n: this.errorCount() });
+  });
 
   readonly nameError = computed(() => this.errorText(ERROR_KEYS.name, this.errors().name));
   readonly idError = computed(() => this.errorText(ERROR_KEYS.id, this.errors().id));
@@ -140,21 +146,25 @@ export class TestCardComponent {
     return points === null ? '' : String(points);
   });
 
-  readonly scoringOptions = computed<GenericSelectOption[]>(() =>
-    SCORING_MODES.map(mode => ({
+  readonly scoringOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return SCORING_MODES.map(mode => ({
       value: mode,
       label: this.i18n.t(`autoGrading.cards.scoring.${mode}`),
-    })),
-  );
+    }));
+  });
 
-  readonly menuItems = computed<GenericMenuItem[]>(() => [
-    {
-      id: 'duplicate',
-      label: this.i18n.t('autoGrading.cards.actions.duplicate'),
-      disabled: !this.canDuplicate(),
-    },
-    { id: 'remove', label: this.i18n.t('autoGrading.cards.actions.remove'), danger: true },
-  ]);
+  readonly menuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'duplicate',
+        label: this.i18n.t('autoGrading.cards.actions.duplicate'),
+        disabled: !this.canDuplicate(),
+      },
+      { id: 'remove', label: this.i18n.t('autoGrading.cards.actions.remove'), danger: true },
+    ];
+  });
 
   /**
    * Emits the typed points: empty is `null`; decimals are kept so validation can reject them.
@@ -192,6 +202,7 @@ export class TestCardComponent {
     keys: Readonly<Record<Code, string>>,
     code?: Code,
   ): string {
+    this.i18n.lang();
     return code ? this.i18n.t(`autoGrading.cards.errors.${keys[code]}`) : '';
   }
 }

@@ -1,10 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { CardErrors } from '../../data-access/cards/card-validation';
 import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
 import { TestCardComponent } from './test-card.component';
 
 const CARD: TestCard = {
@@ -138,5 +140,35 @@ describe('TestCardComponent', () => {
     button('move-down')?.click();
 
     expect(moves).toEqual(['up', 'down']);
+  });
+});
+
+describe('TestCardComponent when the language changes', () => {
+  it('rewrites every text it builds in the new language', async () => {
+    TestBed.configureTestingModule({
+      imports: [TestCardComponent],
+      providers: [provideLangTaggedI18n()],
+    });
+    const fixture = TestBed.createComponent(TestCardComponent);
+    fixture.componentRef.setInput('card', { ...CARD, points: null });
+    fixture.componentRef.setInput('errors', { points: 'required', typeId: 'unavailable' });
+    fixture.detectChanges();
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    const card = fixture.componentInstance;
+    const texts = [
+      card.header(),
+      card.typeText(),
+      card.pointsText(),
+      card.errorCountText(),
+      card.pointsError(),
+      ...card.scoringOptions().map(option => option.label),
+      ...card.menuItems().map(item => item.label),
+    ];
+    expect(texts.filter(text => !text.startsWith('[en] '))).toEqual([]);
+    const title = (fixture.nativeElement as HTMLElement).querySelector('generic-title');
+    expect(title?.textContent?.trim()).toBe('[en] Prueba 1 de 1: Casos base');
   });
 });

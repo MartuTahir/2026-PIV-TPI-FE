@@ -101,6 +101,7 @@ export class ClassMethodsSelectorComponent {
   );
 
   readonly classError = computed(() => {
+    this.i18n.lang();
     const error = this.errors().className;
     if (error === null) {
       return '';
@@ -109,17 +110,19 @@ export class ClassMethodsSelectorComponent {
     return this.i18n.t(`autoGrading.testTree.errors.${key[error]}`);
   });
 
-  readonly classHint = computed(() =>
-    this.treeStatus() === 'tree' && this.classMethods().length > 0
+  readonly classHint = computed(() => {
+    this.i18n.lang();
+    return this.treeStatus() === 'tree' && this.classMethods().length > 0
       ? this.i18n.t('autoGrading.testTree.foundInRepo')
-      : '',
-  );
+      : '';
+  });
 
-  readonly methodsError = computed(() =>
-    this.errors()
+  readonly methodsError = computed(() => {
+    this.i18n.lang();
+    return this.errors()
       .methods.map(error => this.methodsErrorText(error))
-      .join(' '),
-  );
+      .join(' ');
+  });
 
   /** Typed method list; keeps what the user wrote while it still parses to the stored methods. */
   readonly methodsText = linkedSignal<readonly string[], string>({

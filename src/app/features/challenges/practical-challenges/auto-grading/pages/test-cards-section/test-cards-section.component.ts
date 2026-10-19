@@ -87,6 +87,7 @@ export class TestCardsSectionComponent {
 
   /** Why a card cannot be added, or an empty string when it can. */
   readonly addDisabledReason = computed(() => {
+    this.i18n.lang();
     if (this.store.cards().length >= MAX_TEST_CARDS) {
       return this.i18n.t('autoGrading.cards.addMaxReached');
     }

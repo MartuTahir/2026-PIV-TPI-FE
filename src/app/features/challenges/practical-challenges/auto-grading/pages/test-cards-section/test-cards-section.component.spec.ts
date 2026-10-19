@@ -3,9 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { GradingProfilesWire } from '../../data-access/auto-grading.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
 import { TestCardsSectionComponent } from './test-cards-section.component';
 
 const PROFILES: GradingProfilesWire = {
@@ -185,6 +187,24 @@ describe('TestCardsSectionComponent', () => {
     expect(host.querySelector('app-class-methods-selector select')).toBeNull();
     expect(host.textContent).toContain(
       'La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.',
+    );
+  });
+});
+
+describe('TestCardsSectionComponent when the language changes', () => {
+  it('rewrites why a card cannot be added in the new language', async () => {
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideLangTaggedI18n()],
+    });
+    const fixture = TestBed.createComponent(TestCardsSectionComponent);
+    fixture.detectChanges();
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.addDisabledReason()).toBe(
+      '[en] Elegí un perfil de ejecución para agregar pruebas.',
     );
   });
 });
