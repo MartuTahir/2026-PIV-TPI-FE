@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { Observable, of } from 'rxjs';
-import { vi } from 'vitest';
+import { Observable, of, throwError } from 'rxjs';
+import { beforeEach, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -10,16 +10,25 @@ import { GitLinkService } from '../../data-access/git-link.service';
 import { GithubLinkPageComponent } from './github-link-page.component';
 
 describe('GithubLinkPageComponent', () => {
+  beforeEach(() => {
+    gitLinkRequired = true;
+    refreshFails = false;
+  });
+
   const t = (key: string, params?: Record<string, string | number>): string =>
     spanishI18n().t(key, params);
   let fixture: ComponentFixture<GithubLinkPageComponent>;
   let host: HTMLElement;
   let navigate: ReturnType<typeof vi.fn>;
   let onboardingPending: boolean;
+  let gitLinkRequired = true;
+  let list: ReturnType<typeof vi.fn>;
+  let refreshFails = false;
   let links: { provider: string; username: string; linkedAt: string }[];
 
   function setup(): void {
     navigate = vi.fn().mockResolvedValue(true);
+    list = vi.fn(() => of(links));
     TestBed.configureTestingModule({
       imports: [GithubLinkPageComponent],
       providers: [
@@ -30,18 +39,22 @@ describe('GithubLinkPageComponent', () => {
           useValue: {
             patchOnboarding: (): Observable<void> => of(undefined),
             patchOnboardingClaims: vi.fn(),
-            refresh: (): Observable<{ expiresIn: number }> => of({ expiresIn: 60 }),
+            refresh: (): Observable<{ expiresIn: number }> =>
+              refreshFails ? throwError(() => new Error('down')) : of({ expiresIn: 60 }),
           },
         },
         {
           provide: TokenStoreService,
-          useValue: { onboardingPending: () => onboardingPending },
+          useValue: {
+            onboardingPending: () => onboardingPending,
+            gitLinkRequired: () => gitLinkRequired,
+          },
         },
         {
           provide: GitLinkService,
           useValue: {
             hasNotice: () => false,
-            list: () => of(links),
+            list,
             takeNotice: () => null,
           },
         },
@@ -145,5 +158,40 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(
       t('onboarding.steps.repositories.highlights.invitationEmail'),
     );
+  });
+
+  describe('when linking is not required', () => {
+    beforeEach(() => {
+      gitLinkRequired = false;
+      links = [];
+    });
+
+    it('goes straight to the tour without listing links and drops the repositories step', () => {
+      onboardingPending = false;
+      setup();
+
+      expect(list).not.toHaveBeenCalled();
+      const stepper = host.querySelector('generic-stepper');
+      expect(stepper?.textContent).not.toContain(t('onboarding.stepper.repositories'));
+      expect(host.textContent).toContain(t('onboarding.stepCount', { current: 1, total: 2 }));
+    });
+
+    it('enters the dashboard once the tour is done', () => {
+      onboardingPending = false;
+      setup();
+      finishTour();
+
+      expect(navigate).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('does not force linking when the refresh after the tour fails', () => {
+      onboardingPending = true;
+      refreshFails = true;
+      setup();
+      finishTour();
+
+      expect(navigate).toHaveBeenCalledWith('/dashboard');
+      expect(host.textContent).not.toContain(t('onboarding.steps.repositories.body'));
+    });
   });
 });

@@ -20,6 +20,8 @@ export interface SessionClaims {
   newerTermsAvailable: boolean;
   /** `enforcementDate` of the currently active terms version, or null if it never blocks. */
   termsEnforcementDate: string | null;
+  /** This account must link a git provider to finish onboarding (always false outside students). */
+  gitLinkRequired: boolean;
 }
 
 export interface LoginRequest {
@@ -209,6 +211,8 @@ export interface MeResponse {
   mustChangePassword: boolean;
   firstLogin: boolean;
   guidedTourCompleted: boolean;
+  /** Absent in answers from a backend that predates the switch, which means required. */
+  gitLinkRequired?: boolean;
   githubUsername?: string;
   avatarRef?: string | null;
   /** Presigned GET url (valid ~1h), or null when the user has no photo. */
