@@ -121,10 +121,6 @@ export class CameraController {
     return this.view;
   }
 
-  setView(view: View): void {
-    this.view = view;
-  }
-
   startReading(): void {
     this.savedCam = { yaw: this.yaw, dist: this.dist, height: this.height };
     this.mode = 'reading';
