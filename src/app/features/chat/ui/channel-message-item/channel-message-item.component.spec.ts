@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { EMPTY, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 try {
@@ -10,6 +11,7 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
   ChannelMessageItemComponent,
@@ -23,7 +25,10 @@ describe('ChannelMessageItemComponent', () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ChannelMessageItemComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: MiniProfileService, useValue: { get: (): Observable<never> => EMPTY } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChannelMessageItemComponent);
@@ -201,5 +206,34 @@ describe('ChannelMessageItemComponent', () => {
 
     const icon = statusElement?.querySelector('[aria-hidden="true"]');
     expect(icon?.textContent?.trim()).toBe('🕒');
+  });
+
+  describe('profile card of the author', () => {
+    const base: CourseChannelMessage = {
+      id: '1',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      authorName: 'Ana Torres',
+      status: 'DELIVERED',
+    };
+
+    it("opens the card from someone else's name", () => {
+      const element = render({ ...base, authorId: 'u-1' });
+      expect(element.querySelector('app-user-mini-profile .message__name')?.textContent).toContain(
+        'Ana Torres',
+      );
+    });
+
+    it('leaves the name alone when the message carries no author', () => {
+      const element = render(base);
+      expect(element.querySelector('app-user-mini-profile')).toBeNull();
+      expect(element.querySelector('.message__name')?.textContent).toContain('Ana Torres');
+    });
+
+    it("does not offer the viewer's own line", () => {
+      const element = render({ ...base, from: 'me', authorId: 'u-1' });
+      expect(element.querySelector('app-user-mini-profile')).toBeNull();
+    });
   });
 });

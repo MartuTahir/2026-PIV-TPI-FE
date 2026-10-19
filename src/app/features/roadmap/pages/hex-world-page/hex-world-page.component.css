@@ -187,6 +187,11 @@
   font-size: 1.875rem;
 }
 
+.hud-panel-reading > .hud-icon,
+.hud-panel-reading > .hud-title {
+  text-align: center;
+}
+
 .hud-icon-bounce {
   animation: hud-bounce 1s infinite;
 }
@@ -302,12 +307,17 @@
 
 /* The closing action of the reading sits apart from the material, under a divider (T-33.4). */
 .hud-reading-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
   margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--tpi-border);
 }
 
 .hud-reading-footer .hud-btn {
+  justify-content: center;
   margin-top: 0;
 }
 
