@@ -91,6 +91,19 @@ describe('theoretical challenge authorization', () => {
     expect(guardedRedirects).toEqual([]);
   });
 
+  it('lands the empty path on the pending corrections, the only tab left (HU36)', () => {
+    const root = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === '');
+
+    expect(root?.redirectTo).toBe('corrections');
+  });
+
+  it('keeps the AI generator routes unmounted while it is hidden (HU85, HU86/HU87)', () => {
+    const paths = THEORETICAL_CHALLENGES_ROUTES.map(route => route.path);
+
+    expect(paths).not.toContain('generator');
+    expect(paths).not.toContain('generator/:cohortId/requests/:requestId');
+  });
+
   it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
     const shortcut = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === 'quizzes/new');
     const authoring = THEORETICAL_CHALLENGES_ROUTES.find(

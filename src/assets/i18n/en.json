@@ -2,8 +2,9 @@
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
-    "viewFull": "View full terms",
-    "viewFullWithVersion": "View full terms (version {{ version }})",
+    "viewFull": "View current terms",
+    "viewFullWithVersion": "View current terms ({{ version }})",
+    "viewFullSummary": "Full text of the Terms and Conditions in force on the platform today.",
     "acceptLabel": "I accept the Terms and Conditions"
   },
   "termsHistory": {
@@ -15,15 +16,9 @@
     "entryTitle": "Version {{ version }}",
     "noun": "versions"
   },
-  "termsNotice": {
-    "title": "There's a new version of the Terms and Conditions",
-    "simple": "We published a new version. Accepting it isn't mandatory yet.",
-    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
-    "acceptNow": "Accept now",
-    "dismiss": "Got it",
-    "actionFailed": "We couldn't process that action. Please try again."
-  },
   "myTermsHistory": {
+    "title": "Acceptance history",
+    "summary": "A log of when you accepted or revoked each version.",
     "loading": "Loading your history…",
     "loadError": "We couldn't load your history. Try again in a few seconds.",
     "empty": "You haven't accepted or revoked any terms yet.",
@@ -2080,6 +2075,7 @@
     "skipToContent": "Skip to content",
     "account": {
       "open": "Account menu for {{ name }}",
+      "termsPending": "There is news in the Terms and Conditions",
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",
@@ -2554,7 +2550,6 @@
     "terms": {
       "title": "Terms and conditions",
       "lead": "Academic code of conduct and use of the virtual campus.",
-      "accepted": "Accepted (version {{ version }})",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
       "close": "Close terms",
@@ -2565,13 +2560,18 @@
       "graceBody": "From {{ date }} on, you'll need to accept the new terms to keep using the platform: {{ summary }}",
       "graceAccept": "Accept now",
       "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
+      "currentNoticeTitle": "New version in force ({{ version }})",
+      "currentNoticeBody": "This version is already in force and does not block your use. You can read it below, accept it or mark it as seen.",
+      "currentNoticeDismiss": "Got it",
+      "currentNoticeAccept": "Accept now",
+      "currentNoticeFailed": "We couldn't process that action. Try again in a few seconds.",
       "cancelledNoticeTitle": "Launch cancelled",
       "cancelledNoticeBody": "The launch of version {{ cancelled }} was cancelled. You're staying on the current version ({{ continuing }}).",
       "cancelledNoticeBodyNoContinuing": "The launch of version {{ cancelled }} was cancelled. Nothing changes in your terms.",
       "cancelledNoticeDismiss": "Got it",
       "cancelledNoticeDismissFailed": "We couldn't record that you saw it. Try again in a few seconds.",
-      "upcomingTitle": "Next version",
-      "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
+      "upcomingTitle": "Next version ({{ version }}): takes effect on {{ date }}",
+      "upcomingTitleDeadline": "Next version ({{ version }}): effective {{ date }} · accept it before {{ deadline }}",
       "upcomingRead": "Read",
       "upcomingHide": "Hide",
       "upcomingAccept": "Accept now",
@@ -2865,7 +2865,6 @@
       "scaleOption": "0 to {{ scale }}",
       "scoreLabel": "Score assigned out of {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Drag to reorder. Scores split themselves; type one and it stays fixed.",
       "splitEvenly": "Split evenly",
       "newQuestion": "New question",
       "moveQuestion": "Move question {{ position }}",
@@ -2897,7 +2896,6 @@
         "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
         "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
       },
-      "typeSoon": "Coming soon",
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
       "addToQuiz": "Add to quiz",
@@ -2951,17 +2949,8 @@
       "shuffle": "Shuffle questions",
       "shuffleTitle": "Put the questions in a random order; each keeps its points",
       "gameMode": {
-        "title": "Game mode",
-        "hint": "Choose how this quiz is played. Then you build its questions.",
-        "continue": "Continue",
-        "soon": "Coming soon",
         "STANDARD": {
-          "title": "Classic",
-          "description": "The questions one after another, with their points. The student answers and gets a grade."
-        },
-        "WIZARD": {
-          "title": "Wizard",
-          "description": "A duel against the wizard: every answer is a spell."
+          "title": "Classic"
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
@@ -2970,7 +2959,6 @@
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
         "label": "Steps to create the quiz",
-        "mode": "Game mode",
         "compose": "Questions",
         "review": "Review and save"
       },
@@ -4455,7 +4443,8 @@
       "mutedIndicator": "Muted"
     },
     "mute": {
-      "switchLabel": "Mute chat",
+      "actionMute": "Mute chat",
+      "actionUnmute": "Unmute chat",
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
@@ -5117,6 +5106,7 @@
       "versionCodeHint": "Format X.Y.Z (e.g. 1.2.0). It has to be higher than the current version, and you can't skip a major number (e.g. from v1.x.x to v3.x.x) - but going straight to v2.x.x, or raising minor/patch freely, is fine. Can't be changed after the version is created.",
       "changeSummary": "Change summary",
       "locale": "Language",
+      "readingRegion": "Text of version {{ version }} for {{ role }}",
       "role": "Role",
       "close": "Close",
       "missingLocales": "Missing content in: {{ locales }}. The fallback language will show until you fill it in.",
@@ -6776,6 +6766,7 @@
       "level": "Current level",
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
+      "levelXp": "Level {{ level }} · XP",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -6800,12 +6791,13 @@
       },
       "checklist": {
         "title": "Promotion conditions",
-        "zone": "Be in the promotion zone (P90)",
+        "zone": "Be in the top 10 % of the course (P90)",
         "zoneOff": "The zones turn on with 10 or more enrolled",
         "lostLives": "Lose no lives",
         "lostLivesValue": "{{ n }} lost",
         "mandatory": "Pass every mandatory item",
         "mandatoryValue": "{{ pct }} % passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
@@ -8345,6 +8337,13 @@
       "lockedPrerequisites": "Complete these first: {{ titles }}.",
       "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
+      "activitiesOne": "1 activity",
+      "subsectionsOne": "1 subsection",
+      "subsectionsMany": "{{ count }} subsections",
+      "resourcesOne": "1 resource",
+      "resourcesMany": "{{ count }} resources",
+      "challengesOne": "1 challenge",
+      "challengesMany": "{{ count }} challenges",
       "format": "{{ style }} format",
       "styles": {
         "BANNER": "Banner",
@@ -11560,7 +11559,7 @@
       "CHICKEN": "Chicken",
       "FOX": "Fox",
       "DEMON": "Flying demon",
-      "FLYING_DEMON": "Flying demon",
+      "OVNI": "UFO",
       "PENGUIN": "Penguin",
       "SNOWMAN": "Snowman",
       "YETI": "Yeti",
@@ -11579,7 +11578,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demon",
-      "UFO": "UFO",
       "ALPAKING": "Flying alien",
       "CACTORO": "Cactus man"
     },
@@ -12155,6 +12153,7 @@
       "node_unavailable": "This node is not available",
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
+      "group_restricted": "This unit is not open for your group",
       "unknown": "Not available for now",
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
@@ -12532,6 +12531,10 @@
     "lockedTitle": "Complete the required units to enter"
   },
   "worldsPage": {
+    "groupLabel": "Group",
+    "groupPlaceholder": "Pick a group",
+    "groupPickTitle": "Pick your group",
+    "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
     "title": "🌍 {{ name }} Archipelago",
@@ -13853,12 +13856,118 @@
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "image": "Base image",
+    "configure": "Configure",
+    "drawerSubtitle": "Choose the execution profile and its limits.",
+    "done": "Done",
+    "notConfigured": "Not configured",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
+    "help": {
+      "profile": {
+        "title": "Execution profile",
+        "step1": "A profile is the environment where your challenge's tests run.",
+        "step2": "It sets the image, the time and memory limits and the test types you can add."
+      },
+      "image": {
+        "title": "Base image",
+        "step1": "It is the image of the environment where the code runs.",
+        "step2": "It is set by the profile you chose, so it cannot be changed here."
+      }
+    },
     "timeout": "Time limit",
     "timeoutUnit": "{{ n }} s",
     "memory": "Memory limit",
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "A profile must be selected"
+    },
+    "totals": {
+      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · Score: {{ p }} of 100 ({{ status }})",
+      "complete": "complete",
+      "missing": "{{ n }} missing",
+      "over": "{{ n }} over",
+      "overlaps": "Overlaps: {{ value }}",
+      "overlapsNotValidated": "not validated",
+      "overlapsNotValidatedTitle": "Overlaps not validated",
+      "overlapsNotValidatedDescription": "It has not been checked yet whether the same test is in more than one card. It is verified when the configuration is validated against the Sandbox.",
+      "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
+      "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
+      "splitEvenly": "Split points evenly",
+      "splitNoCards": "Add at least one test to split the points.",
+      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)"
+    },
+    "testTree": {
+      "classLabel": "Test class",
+      "classPlaceholder": "Choose a class",
+      "foundInRepo": "Found in the test repository.",
+      "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
+      "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
+      "methodsLabel": "Methods",
+      "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodGone": "{{ name }} (no longer in the class)",
+      "methodsChosen": "{{ n }} of {{ total }} chosen",
+      "errors": {
+        "classRequired": "Enter the test class.",
+        "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
+        "classNotInTree": "The class is no longer in the test repository",
+        "methodsRequired": "Choose at least one method",
+        "invalidName": "\"{{ name }}\" is not a valid method name.",
+        "duplicate": "\"{{ name }}\" is repeated.",
+        "tooMany": "At most 100 methods per test."
+      }
+    },
+    "cards": {
+      "sectionTitle": "2. Tests",
+      "defaultName": "Test {{ n }}",
+      "copySuffix": " (copy)",
+      "add": "Add test",
+      "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
+      "addNeedsProfile": "Choose an execution profile to add tests.",
+      "empty": "There are no tests yet. Add the first one with \"Add test\".",
+      "header": "Test {{ i }} of {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "no score",
+      "errorCount": "{{ n }} errors",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "type not available",
+      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
+      "actions": {
+        "collapse": "Collapse {{ name }}",
+        "expand": "Expand {{ name }}",
+        "moveUp": "Move {{ name }} up",
+        "moveDown": "Move {{ name }} down",
+        "more": "More actions for {{ name }}",
+        "duplicate": "Duplicate",
+        "remove": "Remove"
+      },
+      "fields": {
+        "name": "Name",
+        "id": "ID",
+        "idHint": "Generated from the name; once you edit it, it stops following it.",
+        "points": "Score",
+        "scoring": "Scoring mode"
+      },
+      "scoring": {
+        "proportional": "Proportional",
+        "all_or_nothing": "All or nothing"
+      },
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "idRequired": "Enter an ID.",
+        "idTooLong": "The ID allows up to 64 characters.",
+        "idFormat": "The ID starts with a letter or digit and only allows letters, digits, dot, dash and underscore.",
+        "idTrailingDot": "The ID cannot end with a dot.",
+        "idDuplicate": "Another test already has this ID.",
+        "pointsRequired": "Enter the score.",
+        "pointsNotInteger": "The score must be a whole number.",
+        "pointsMin": "The minimum score is 1.",
+        "scoringRequired": "Choose a scoring mode.",
+        "scoringInvalid": "Choose a valid scoring mode.",
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
+      }
     }
   },
   "studentAttempts": {

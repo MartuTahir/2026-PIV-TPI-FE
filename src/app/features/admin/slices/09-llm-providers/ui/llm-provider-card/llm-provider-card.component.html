@@ -67,11 +67,10 @@
     </span>
     <generic-dropdown
       align="right"
-      [label]="'admin.llm.providers.card.actions' | t"
+      iconOnly
+      [label]="('admin.llm.providers.card.actions' | t) + ': ' + provider.displayName"
       [items]="menuItems()"
       (itemSelect)="pick($event)"
-    >
-      <span class="visually-hidden">{{ provider.displayName }}:</span>
-    </generic-dropdown>
+    />
   </div>
 </article>

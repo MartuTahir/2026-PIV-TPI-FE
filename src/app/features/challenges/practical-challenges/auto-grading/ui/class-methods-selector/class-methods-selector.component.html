@@ -1,0 +1,74 @@
+<div class="class-methods-selector">
+  @switch (treeStatus()) {
+    @case ('tree') {
+      <generic-select
+        [label]="'autoGrading.testTree.classLabel' | t"
+        [placeholder]="'autoGrading.testTree.classPlaceholder' | t"
+        [options]="classOptions()"
+        [value]="className()"
+        [error]="classError()"
+        [hint]="classHint()"
+        [required]="true"
+        (valueChange)="onClassChange($event)"
+      />
+      @if (selectsMethods() && (classMethods().length > 0 || goneMethods().length > 0)) {
+        <fieldset
+          class="class-methods-selector-methods"
+          [attr.aria-describedby]="methodsError() ? methodsErrorId : null"
+        >
+          <legend class="class-methods-selector-legend">
+            {{ 'autoGrading.testTree.methodsLabel' | t }}
+            <span class="class-methods-selector-count">
+              {{
+                'autoGrading.testTree.methodsChosen'
+                  | t: { n: chosenCount(), total: classMethods().length }
+              }}
+            </span>
+          </legend>
+          @for (method of classMethods(); track method) {
+            <generic-checkbox
+              [label]="method"
+              [checked]="chosenMethods().includes(method)"
+              (checkedChange)="onMethodToggle(method, $event)"
+            />
+          }
+          @for (method of goneMethods(); track method) {
+            <generic-checkbox
+              [label]="'autoGrading.testTree.methodGone' | t: { name: method }"
+              [checked]="true"
+              (checkedChange)="onMethodToggle(method, $event)"
+            />
+          }
+        </fieldset>
+      }
+      @if (selectsMethods() && methodsError()) {
+        <p class="class-methods-selector-error" [id]="methodsErrorId">{{ methodsError() }}</p>
+      }
+    }
+    @default {
+      <generic-callout tone="warning" [live]="false">
+        {{ 'autoGrading.testTree.manualNotice' | t }}
+      </generic-callout>
+      <generic-input
+        [label]="'autoGrading.testTree.classLabel' | t"
+        [hint]="'autoGrading.testTree.classManualHint' | t"
+        [value]="className()"
+        [error]="classError()"
+        [required]="true"
+        autocomplete="off"
+        (valueChange)="onClassChange($event)"
+      />
+      @if (selectsMethods()) {
+        <generic-input
+          [label]="'autoGrading.testTree.methodsLabel' | t"
+          [hint]="'autoGrading.testTree.methodsManualHint' | t"
+          [value]="methodsText()"
+          [error]="methodsError()"
+          [required]="true"
+          autocomplete="off"
+          (valueChange)="onMethodsTyped($event)"
+        />
+      }
+    }
+  }
+</div>

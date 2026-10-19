@@ -115,21 +115,19 @@
 
 /*
  * Cards: as many columns as fit, so the page needs less scrolling, and every row as tall as the
- * tallest card so they all have the same size, with or without the "Usado por" disclosure. A
- * column never gets narrower than 30rem: below that the "Usado por" block, which shares the card
- * width with the key and the status, gets too tight and its title wraps.
+ * tallest card so they all have the same size, with or without the "Usado por" disclosure.
  */
 .list.cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
   grid-auto-rows: 1fr;
   gap: var(--space-3);
 }
 
 /*
- * Narrower than two columns of cards (2 x 30rem plus the page margins): one card per row, each as
+ * Narrower than two columns of cards (2 x 26rem plus the page margins): one card per row, each as
  * tall as its own content, so opening a disclosure does not stretch every card on the screen.
  */
-@media (width < 70rem) {
+@media (width < 62rem) {
   .list.cards {
     grid-auto-rows: auto;
   }

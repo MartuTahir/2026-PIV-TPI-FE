@@ -533,8 +533,10 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
 
     h2 {
       margin-bottom: 0.25rem;
-      font-size: 1.25rem;
+      font-size: var(--fs-h2);
+      font-weight: 700;
       color: var(--tpi-text);
+      letter-spacing: -0.01em;
     }
 
     .intro {

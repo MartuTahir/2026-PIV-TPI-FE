@@ -5,15 +5,16 @@
 }
 
 /*
- * One structure for every card: who it is and its key on the first row, what uses it and its
- * status on the second. The second row takes the spare height, so a card stretched by the grid
- * keeps its content at the top, and opening "Usado por" only makes the card grow downward.
+ * One structure for every card: who it is and its status with the ⋮ menu on the first row, what
+ * uses it and its key on the second. The second row takes the spare height, so a card stretched
+ * by the grid keeps its content at the top, and opening "Usado por" only makes the card grow
+ * downward.
  */
 .provider {
   display: grid;
   grid-template:
-    'identity key' auto
-    'usage side' 1fr / minmax(0, 1fr) auto;
+    'identity side' auto
+    'usage key' 1fr / minmax(0, 1fr) minmax(8rem, auto);
   gap: var(--space-3) var(--space-4);
   align-items: start;
   min-width: 0;
@@ -60,7 +61,7 @@
   min-width: 0;
 }
 
-/* Lines up with the middle of the status badge and the actions button beside it. */
+/* Lines up with the middle of the key mask beside it. */
 .none {
   padding-block: var(--space-1);
   margin: 0;
@@ -127,7 +128,10 @@
   color: var(--tpi-text-secondary);
 }
 
-/* List view: one dense line (identity, key, status), with the usage right under it. */
+/*
+ * List view: one dense line (identity, key, status), with the usage right under it. The key
+ * comes before the status here, the opposite of the card view.
+ */
 .row {
   grid-template:
     'identity key side' auto
@@ -142,8 +146,8 @@
     grid-template:
       'identity' auto
       'usage' auto
-      'key' auto
-      'side' auto / minmax(0, 1fr);
+      'side' auto
+      'key' auto / minmax(0, 1fr);
     align-items: start;
   }
 
@@ -156,16 +160,4 @@
     justify-content: flex-start;
     justify-self: start;
   }
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }
