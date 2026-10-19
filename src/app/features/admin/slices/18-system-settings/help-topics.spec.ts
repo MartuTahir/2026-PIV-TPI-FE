@@ -32,7 +32,7 @@ describe('SYSTEM_SETTINGS_HELP_TOPICS', () => {
     const topicKeys = Object.keys(SYSTEM_SETTINGS_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['formats', 'overview', 'region', 'reportPeriod']);
+    expect(topicKeys).toEqual(['formats', 'organization', 'overview', 'region', 'reportPeriod']);
   });
 
   for (const topic of topics) {
