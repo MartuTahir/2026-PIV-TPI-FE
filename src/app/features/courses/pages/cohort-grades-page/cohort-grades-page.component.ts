@@ -45,7 +45,7 @@ import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [

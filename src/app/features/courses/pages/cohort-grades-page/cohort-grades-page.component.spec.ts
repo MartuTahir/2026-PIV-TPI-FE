@@ -203,7 +203,7 @@ describe('CohortGradesPageComponent', () => {
     expect(page.visibleRows()).toHaveLength(2);
   });
 
-  it('pages a cohort of more than 20 students with the kit pager', async () => {
+  it('pages a cohort of more than 10 students with the kit pager', async () => {
     const students = Array.from({ length: 25 }, (_, index) => ({
       userId: 'u' + index,
       fullName: 'Alumno ' + index,
@@ -214,7 +214,7 @@ describe('CohortGradesPageComponent', () => {
     const host = await render();
 
     expect(host.querySelector('.pagination generic-pagination')).not.toBeNull();
-    expect(fixture.componentInstance.pageRows()).toHaveLength(20);
+    expect(fixture.componentInstance.pageRows()).toHaveLength(10);
   });
 
   it('shows only the challenges of the chosen section, keeping each cell under its column', async () => {
