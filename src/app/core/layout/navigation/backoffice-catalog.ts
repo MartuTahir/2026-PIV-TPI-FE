@@ -68,12 +68,6 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'editGlobalConfig',
       },
       {
-        id: 'git-link',
-        labelKey: `${NAV}.gitLink`,
-        route: '/admin/settings/git-link',
-        capability: 'editGlobalConfig',
-      },
-      {
         id: 'legal-terms',
         labelKey: `${NAV}.legalTerms`,
         route: '/admin/legal/terms',

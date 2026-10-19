@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, Subject, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,8 +16,13 @@ import {
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
+import {
+  GitLinkSettings,
+  GitLinkSettingsService,
+} from '../../data-access/git-link-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
 describe('SystemSettingsPageComponent', () => {
@@ -29,9 +35,23 @@ describe('SystemSettingsPageComponent', () => {
   };
   let element: HTMLElement;
 
+  /** The stored repository linking setting; `undefined` stands for a failed load. */
+  let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
+  let gitLinkReload: ReturnType<typeof vi.fn>;
+  let gitLinkUpdate: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    gitLinkStored = signal<GitLinkSettings | undefined>({
+      gitLinkRequired: true,
+      updatedAt: '2026-10-19T10:00:00Z',
+      updatedBy: 'Ada Lovelace',
+    });
+    gitLinkReload = vi.fn();
+    gitLinkUpdate = vi.fn((gitLinkRequired: boolean) =>
+      of({ gitLinkRequired, updatedAt: '2026-10-19T12:00:00Z', updatedBy: 'Grace Hopper' }),
+    );
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
       providers: [
@@ -39,6 +59,24 @@ describe('SystemSettingsPageComponent', () => {
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
+        {
+          provide: GitLinkSettingsService,
+          useValue: {
+            // Like a real httpResource: value() throws once the load failed.
+            settingsResource: (): unknown => ({
+              value: (): GitLinkSettings => {
+                const stored = gitLinkStored();
+                if (stored === undefined) throw new Error('Resource is in an error state');
+                return stored;
+              },
+              hasValue: (): boolean => gitLinkStored() !== undefined,
+              isLoading: (): boolean => false,
+              set: (value: GitLinkSettings): void => gitLinkStored.set(value),
+              reload: gitLinkReload,
+            }),
+            update: gitLinkUpdate,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(SystemSettingsPageComponent);
@@ -47,7 +85,16 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
-  const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
+  const inputs = (): HTMLInputElement[] =>
+    Array.from(element.querySelectorAll('input:not([role="switch"])'));
+  const gitLinkSwitch = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>('input[role="switch"]')!;
+  const toggleGitLink = (): void => {
+    gitLinkSwitch().click();
+    fixture.detectChanges();
+  };
+  const domainInput = (): HTMLInputElement => inputs()[0];
+  const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
   const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
@@ -105,7 +152,9 @@ describe('SystemSettingsPageComponent', () => {
       'dd/MM/yyyy HH:mm',
       'es-AR',
     ]);
-    expect(inputs().map(input => input.value)).toEqual(['7', '30', '180']);
+    expect(domainInput().value).toBe('institucion.edu');
+    expect(domainInput().placeholder).toBe('institucion.edu');
+    expect(limitInputs().map(input => input.value)).toEqual(['7', '30', '180']);
     expect(selects()[1].selectedOptions[0].textContent).toContain(
       'GMT-03:00 · Córdoba (Argentina)',
     );
@@ -119,7 +168,7 @@ describe('SystemSettingsPageComponent', () => {
 
   it('names what is pending as soon as a setting changes', () => {
     choose(selects()[2], 'yyyy-MM-dd HH:mm');
-    type(inputs()[1], '45');
+    type(limitInputs()[1], '45');
 
     expect(element.textContent).toContain(
       'Sin guardar: Formato de fecha y hora y Período de los reportes.',
@@ -130,7 +179,7 @@ describe('SystemSettingsPageComponent', () => {
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[3], 'en-US');
-    type(inputs()[1], '14');
+    type(limitInputs()[1], '14');
 
     await submit();
 
@@ -200,26 +249,48 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   it('waits for the admin to leave a limit before pointing at its problem', () => {
-    type(inputs()[1], '3');
+    type(limitInputs()[1], '3');
 
-    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBeNull();
 
-    leave(inputs()[1]);
+    leave(limitInputs()[1]);
 
-    expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
-    expect(inputs()[0].getAttribute('aria-invalid')).toBeNull();
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(limitInputs()[0].getAttribute('aria-invalid')).toBeNull();
     expect(element.textContent).toContain(
       'El período por defecto no puede ser menor que el mínimo.',
     );
 
-    type(inputs()[1], '30');
+    type(limitInputs()[1], '30');
 
-    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('validates institutional domain, shows error on blur and saves SYS-06', async () => {
+    const update = vi.spyOn(settings, 'update');
+    type(domainInput(), '');
+    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
+
+    leave(domainInput());
+    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
+    expect(element.textContent).toContain('El dominio institucional es obligatorio.');
+
+    type(domainInput(), 'invalid-domain');
+    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
+    expect(element.textContent).toContain(
+      'Ingresá un dominio válido (por ejemplo, institucion.edu).',
+    );
+
+    type(domainInput(), '  MI-UNIVERSIDAD.EDU.AR  ');
+    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', 'mi-universidad.edu.ar']]);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {
     const update = vi.spyOn(settings, 'update');
-    type(inputs()[1], '200');
+    type(limitInputs()[1], '200');
 
     await submit();
 
@@ -227,8 +298,8 @@ describe('SystemSettingsPageComponent', () => {
     expect(element.textContent).toContain(
       'El período por defecto no puede ser mayor que el máximo.',
     );
-    expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
-    expect(inputs()[2].getAttribute('aria-invalid')).toBe('true');
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(limitInputs()[2].getAttribute('aria-invalid')).toBe('true');
   });
 
   it('keeps a rejected value next to its error while applying the others', async () => {
@@ -257,7 +328,7 @@ describe('SystemSettingsPageComponent', () => {
   it('moves focus to the message of a period the server rejected, and says nothing was saved', async () => {
     settings.update = (): Observable<never> =>
       throwError(() => new HttpErrorResponse({ status: 400 }));
-    type(inputs()[2], '200');
+    type(limitInputs()[2], '200');
 
     await submit();
 
@@ -345,6 +416,106 @@ describe('SystemSettingsPageComponent', () => {
     );
   });
 
+  describe('repository linking', () => {
+    const group = (): HTMLElement =>
+      element.querySelector<HTMLElement>('[aria-labelledby="h-settings-git-link"]')!;
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('shows the stored value, who changed it last and how it reads in the preview', () => {
+      expect(group().textContent).toContain('Vinculación de repositorios');
+      expect(gitLinkSwitch().checked).toBe(true);
+      expect(group().textContent).toContain('Ada Lovelace');
+      expect(preview()).toContain('Vinculación de repositorios Obligatoria');
+    });
+
+    it('waits for the save button like every other setting', async () => {
+      const update = vi.spyOn(settings, 'update');
+      toggleGitLink();
+
+      expect(gitLinkUpdate).not.toHaveBeenCalled();
+      expect(element.textContent).toContain('Sin guardar: Vinculación de repositorios.');
+      expect(preview()).toContain('Vinculación de repositorios Opcional');
+
+      await submit();
+
+      expect(gitLinkUpdate).toHaveBeenCalledWith(false);
+      expect(update).not.toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalled();
+      expect(gitLinkSwitch().checked).toBe(false);
+      expect(group().textContent).toContain('Grace Hopper');
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('saves it together with the other changed settings', async () => {
+      const update = vi.spyOn(settings, 'update');
+      toggleGitLink();
+      choose(selects()[3], 'en-US');
+
+      expect(element.textContent).toContain(
+        'Sin guardar: Formato de números y Vinculación de repositorios.',
+      );
+
+      await submit();
+
+      expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
+      expect(gitLinkUpdate).toHaveBeenCalledWith(false);
+    });
+
+    it('goes back to the stored value when the changes are discarded', () => {
+      toggleGitLink();
+      button('Descartar cambios').click();
+      fixture.detectChanges();
+
+      expect(gitLinkSwitch().checked).toBe(true);
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('holds a navigation back while the switch is unsaved', () => {
+      toggleGitLink();
+
+      expect(fixture.componentInstance.canLeave('/admin/parameters')).toBe(false);
+    });
+
+    it('explains a concurrent change and shows the current value', async () => {
+      gitLinkUpdate.mockReturnValue(
+        throwError(() => new ApiError({ status: 409 } as ProblemDetails, 'conflict')),
+      );
+      toggleGitLink();
+
+      await submit();
+
+      expect(gitLinkReload).toHaveBeenCalled();
+      expect(group().textContent).toContain(
+        'Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual.',
+      );
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('keeps the rejected value next to its error when the save fails', async () => {
+      gitLinkUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      toggleGitLink();
+
+      await submit();
+
+      expect(gitLinkSwitch().checked).toBe(false);
+      expect(group().textContent).toContain('No se pudo guardar. Intentá de nuevo.');
+    });
+
+    it('offers to retry inside its group when it cannot be loaded, and the rest still works', () => {
+      gitLinkStored.set(undefined);
+      fixture.detectChanges();
+
+      expect(element.querySelector('input[role="switch"]')).toBeNull();
+      expect(group().textContent).toContain('No se pudo cargar esta opción.');
+      expect(selects().length).toBe(4);
+      expect(preview()).toContain('Vinculación de repositorios — ');
+
+      button('Reintentar').click();
+      expect(gitLinkReload).toHaveBeenCalled();
+    });
+  });
+
   describe('help', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(
@@ -358,6 +529,8 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
+        'Ayuda: Organización',
+        'Ayuda: Vinculación de repositorios',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -375,6 +548,8 @@ describe('SystemSettingsPageComponent', () => {
       }
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
+        'h-settings-organization',
+        'h-settings-git-link',
         'h-settings-region',
         'h-settings-formats',
         'h-settings-reports',
@@ -404,6 +579,7 @@ describe('SystemSettingsPageComponent', () => {
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
     it('shows how the saved settings look, beside the form', () => {
+      expect(preview()).toContain('institucion.edu');
       expect(preview()).toContain('Español');
       expect(preview()).toContain('GMT-03:00 · Córdoba (Argentina)');
       expect(preview()).toContain('25/10/2026 14:45');
@@ -414,7 +590,7 @@ describe('SystemSettingsPageComponent', () => {
     it('follows the draft as the admin changes it', () => {
       choose(selects()[2], 'yyyy-MM-dd HH:mm');
       choose(selects()[3], 'en-US');
-      type(inputs()[1], '45');
+      type(limitInputs()[1], '45');
 
       expect(preview()).toContain('2026-10-25 14:45');
       expect(preview()).toContain('1,234,567.89');
@@ -422,9 +598,15 @@ describe('SystemSettingsPageComponent', () => {
     });
 
     it('hides the period while the limits are not valid', () => {
-      type(inputs()[1], '500');
+      type(limitInputs()[1], '500');
 
       expect(preview()).not.toContain('días (entre');
+    });
+
+    it('shows a dash for the domain preview while the domain is invalid', () => {
+      type(domainInput(), 'invalid domain');
+
+      expect(preview()).toContain('Dominio institucional—');
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {

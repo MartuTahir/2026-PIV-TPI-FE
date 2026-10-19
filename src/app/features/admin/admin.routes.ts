@@ -252,15 +252,6 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Términos y condiciones' },
       },
-      // 21-git-link-settings (ADMIN-only): must students link a git provider to finish onboarding
-      {
-        path: 'settings/git-link',
-        canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
-          import('./slices/21-git-link-settings/pages/git-link-settings-page/git-link-settings-page.component').then(
-            m => m.GitLinkSettingsPageComponent,
-          ),
-      },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {
         path: 'users',

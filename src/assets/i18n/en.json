@@ -400,7 +400,7 @@
     "fields": {
       "retriesHint": "Suggested: 2. With 0 there is a single attempt.",
       "retriesSingleHint": "A single attempt: no wait or penalty to configure.",
-      "thresholdHint": "Suggested: 70.",
+      "thresholdHint": "Suggested: 60.",
       "title": "Challenge title",
       "titlePlaceholder": "E.g. Introduction to algorithms",
       "titleHint": "Maximum 100 characters.",
@@ -410,7 +410,7 @@
       "typeLockedHint": "Modality set by the course section",
       "difficulty": "Difficulty",
       "retries": "Allowed retries",
-      "threshold": "Passing score (0 to {{ maximum }})",
+      "threshold": "Minimum passing score",
       "mandatory": "Required challenge",
       "mandatoryHint": "Students must complete it to advance. It also sets the standard coins.",
       "deadline": "Submission deadline",
@@ -491,7 +491,7 @@
       "optionalNote": "Everything is optional: if you change nothing, the standard values apply.",
       "customizedCount": "Customized values: {{ count }}",
       "allStandard": "Everything on standard values",
-      "sectionsTitle": "Advanced settings",
+      "sectionsTitle": "Settings",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "switchLabel": "Advanced configuration",
@@ -1782,18 +1782,18 @@
   "challengeHelp": {
     "ariaLabel": "Help about: {{ field }}",
     "names": {
-      "approvalThreshold": "Approval threshold"
+      "approvalThreshold": "Minimum passing score"
     },
     "live": {
-      "retries": "Today in Backoffice (PAR-13): at most {{ max }} retries.",
-      "xp": "Today in Backoffice (PAR-01), base XP: easy {{ easy }} · medium {{ medium }} · hard {{ hard }}.",
+      "retries": "You can allow up to {{ max }} retries.",
+      "xp": "Today, passing gives {{ easy }} points on Easy, {{ medium }} on Medium and {{ hard }} on Hard.",
       "quality": "Today in Backoffice (PAR-04): variation of up to {{ percent }} %.",
       "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %.",
       "llm": "Today in Backoffice (PAR-02), XP by complexity: low {{ low }} · medium {{ medium }} · high {{ high }}."
     },
-    "retries": "What it does: how many more times a student may try after the first attempt (total attempts = 1 + retries). When: 0 for a single chance. Watch out: with 0 there is no wait or penalty to set; Backoffice sets the ceiling.",
-    "approvalThreshold": "What it does: minimum score to pass, within the scale you set under Grading. Watch out: by default it has to be exceeded: with a threshold of 70, a 70 fails unless you tick \"Inclusive threshold\".",
-    "difficulty": "What it does: labels the difficulty and sets the base experience a student gets on approval. Watch out: changing it changes the challenge base XP.",
+    "retries": "How many more times the student may try if they do not pass on the first attempt.\nWith 0, the student gets a single chance.",
+    "approvalThreshold": "Score the student has to exceed to pass, from 0 to 100.\nFor example, with 60 they pass from 61: exactly 60 is not enough.",
+    "difficulty": "How hard the challenge is.\nThe experience a student earns for passing depends on it: if you change it, the experience below changes too.",
     "mandatory": "What it does: tells whether students must complete it to advance. Watch out: it also sets the standard coins, higher when mandatory.",
     "timeLimitMinutes": "What it does: limits how long each attempt may last once opened (1 to 10080 min, up to 7 days). When: timed tests. Empty = no limit. Watch out: a short time cuts the student off mid-way and the action below applies.",
     "onTimeLimit": "What it does: decides what happens when time runs out: Submit (what exists is sent), Close (the attempt is closed as expired) or Mark as late (stays open, flagged). When: only with a time limit. Watch out: Close prevents continuing; Mark as late does not cut the student off.",
@@ -1807,7 +1807,7 @@
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
     "coins": "What it does: coins the student receives on approval (0 to 100000). When: to reward more demanding challenges. Empty = standard amount, which depends on the challenge being mandatory or optional. Watch out: high amounts unbalance the course economy.",
-    "xpMultiplier": "What it does: multiplies the challenge base experience, from 0.00 to 10.00. When: for example 1.5 for an especially demanding one. Empty = base XP unchanged. Watch out: high values speed up levelling; with 0 the challenge gives no experience.",
+    "xpMultiplier": "Experience points the challenge gives the student; with 0 points it gives no experience.\nBy default it brings the points Backoffice sets for the chosen difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "What it does: lets students use inventory items in this challenge. When: turn it off in assessments where you want no help. Watch out: turning it off clears the allowed effects and the maximum per attempt.",
@@ -1836,7 +1836,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xpMultiplier": "E.g., 1.5 adds 50% XP",
+      "xpMultiplier": "Choose the difficulty",
       "maxItemsPerAttempt": "No limit",
       "coinsStandard": "Engine standard"
     },
@@ -1867,6 +1867,7 @@
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
       "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
+      "xpPoints": "Enter between 0 and {{ maximum }} points.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
@@ -1883,13 +1884,13 @@
     "rewards": {
       "title": "Rewards",
       "coins": "Coins on approval",
-      "xpMultiplier": "Experience multiplier",
+      "xpMultiplier": "Experience",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
       "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
     },
     "items": {
       "title": "Items",
-      "itemsAllowed": "Allow items",
+      "itemsAllowed": "Allow item use",
       "allowedItemEffects": "Allowed effects",
       "effectsHint": "If none is checked, every effect is allowed.",
       "unknownEffects": "This challenge limited items to effects that no longer exist ({{ effects }}). Check the effects to allow before saving.",
@@ -2252,8 +2253,6 @@
     "loading": "Loading your profile…",
     "googleAccount": {
       "title": "Sign in with Google",
-      "emptyTitle": "No Google account linked",
-      "emptyDescription": "Link your Google account to sign in without a password.",
       "link": "Link Google",
       "linked": "Linked",
       "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
@@ -2290,8 +2289,6 @@
       "resend": "Resend verification",
       "pending": "Pending",
       "verified": "Verified",
-      "emptyTitle": "No backup email",
-      "emptyDescription": "Add a personal email as a backup.",
       "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
       "modalTitle": "Backup email",
       "emailLabel": "Personal email",
@@ -2440,7 +2437,6 @@
       "theme": "Visual theme",
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
-      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
       "dyslexia": "Dyslexia mode",
       "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
@@ -2457,12 +2453,11 @@
       "eyedropper": "System colour picker",
       "reset": "Reset",
       "save": "Save",
-      "saved": "Colour saved: {{ hex }}",
+      "saved": "Colour saved",
       "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",
-      "lead": "Manage the password of your institutional account.",
       "password": "Password",
       "changePassword": "Change password",
       "sessionsTitle": "Active sessions",
@@ -2604,7 +2599,8 @@
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
-      }
+      },
+      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards."
     },
     "photo": {
       "change": "Change photo",
@@ -2620,7 +2616,8 @@
         "failed": "We could not upload the photo. Try again.",
         "removeFailed": "We could not remove the photo. Try again."
       },
-      "add": "Add photo"
+      "add": "Add photo",
+      "hint": "JPG, PNG or WebP · up to 5 MB"
     },
     "bio": {
       "label": "Your description",
@@ -2720,12 +2717,11 @@
       }
     },
     "totp": {
-      "title": "Authenticator app",
+      "title": "Authenticator",
       "loading": "Loading…",
       "on": "On",
       "off": "Off",
       "onHint": "When you sign in we ask for the 6-digit code from your app instead of mailing it.",
-      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
       "codesLeft": "Recovery codes available: {{ count }}.",
       "lowTitle": "You are running low on recovery codes",
       "lowText": "Generate new codes before you run out.",
@@ -2776,6 +2772,53 @@
         "setupRequired": "You have to start the setup first.",
         "setupConflict": "Something changed at the same time. Try again.",
         "unknown": "We could not complete the action. Try again."
+      }
+    },
+    "help": {
+      "password": {
+        "title": "Password",
+        "step1": "Manage the password of your institutional account.",
+        "step2": "It is the key you use to sign in to the platform with your institutional email.",
+        "step3": "Change it if you suspect someone else knows it."
+      },
+      "google": {
+        "title": "Google account",
+        "step1": "Link your Google account to sign in without a password.",
+        "step2": "To link it you confirm a code we send to your institutional email."
+      },
+      "secondaryEmail": {
+        "title": "Secondary email",
+        "step1": "Add a personal email as a backup.",
+        "step2": "It is an alternative email where you can also receive platform notices.",
+        "step3": "You have to verify it with a code before it counts."
+      },
+      "totp": {
+        "title": "Two-step verification",
+        "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+        "step2": "It asks for a code from your authenticator app besides the password when you sign in.",
+        "step3": "Keep the recovery codes: they work if you lose access to the app."
+      },
+      "sessions": {
+        "title": "Active sessions",
+        "step1": "They are the devices where your account is signed in right now.",
+        "step2": "Close the ones you do not recognise."
+      },
+      "colorblind": {
+        "title": "Color blind mode",
+        "step1": "Swaps the green and red of states for colors that stay distinct with any type of color blindness."
+      },
+      "dyslexia": {
+        "title": "Dyslexia mode",
+        "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
+      },
+      "notifications": {
+        "title": "Access request notifications",
+        "step1": "Choose which request updates you want to receive."
+      },
+      "signOut": {
+        "title": "Sign out",
+        "step1": "Sign out on this device when you use public or shared computers.",
+        "step2": "Your progress and coins stay saved in your account."
       }
     }
   },
@@ -5016,19 +5059,6 @@
       "noneHint": "There are no courses to pick yet.",
       "required": "required"
     },
-    "gitLinkSettings": {
-      "title": "Repository linking",
-      "lead": "Choose whether students must link a repository provider to finish onboarding.",
-      "loading": "Loading settings…",
-      "loadError": "We could not load the settings. Try again in a few seconds.",
-      "switchLabel": "Require linking a repository provider",
-      "switchHint": "When off, onboarding ends with the tour and each student can link their account later from the profile.",
-      "lastChange": "Last change: {{ by }}, {{ date }}.",
-      "unknownAuthor": "an administrator",
-      "saved": "Settings saved.",
-      "saveError": "We could not save the change. Try again.",
-      "conflict": "Someone else changed this setting at the same time. Showing the current value."
-    },
     "legalTerms": {
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
@@ -5543,8 +5573,7 @@
       "sections": {
         "users": "Users",
         "whitelist": "Access requests",
-        "parameters": "Parameters",
-        "gitLink": "Repository linking",
+        "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
         "providers": "LLM providers",
         "models": "LLM models",
@@ -5560,7 +5589,7 @@
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
         "audit": "Audit",
-        "settings": "System"
+        "settings": "System settings"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -6327,11 +6356,17 @@
         "retry": "Try again"
       },
       "groups": {
+        "organization": "Organization",
         "region": "Language and region",
         "formats": "Formats",
-        "reports": "Report period"
+        "reports": "Report period",
+        "gitLink": "Repository linking"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Institutional domain",
+          "hint": "Institutional email domain of the platform."
+        },
         "language": {
           "label": "Default language",
           "hint": "The one people see when they have not chosen another in their browser."
@@ -6359,6 +6394,10 @@
         "maxDays": {
           "label": "Maximum",
           "hint": "Days of the longest period."
+        },
+        "gitLinkRequired": {
+          "label": "Require linking a repository provider",
+          "hint": "When off, onboarding ends with the tour and each student can link their account later from the profile."
         }
       },
       "languages": {
@@ -6387,12 +6426,16 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Preview",
+        "institutionalDomain": "Institutional domain",
         "language": "Default language",
         "timeZone": "Official time zone",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
-        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})"
+        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})",
+        "gitLink": "Repository linking",
+        "gitLinkRequired": "Required",
+        "gitLinkOptional": "Optional"
       },
       "actions": {
         "save": "Save changes",
@@ -6412,6 +6455,8 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "domainRequired": "The institutional domain is required.",
+        "domainInvalid": "Enter a valid domain name (for example, institucion.edu).",
         "days": "Enter a whole number of days between 1 and {{ max }}.",
         "minAboveDefault": "The minimum cannot be longer than the default period.",
         "defaultBelowMin": "The default period cannot be shorter than the minimum.",
@@ -6444,6 +6489,11 @@
           "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
           "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
         },
+        "organization": {
+          "title": "Organization",
+          "step1": "Sets the default institutional email domain for the platform.",
+          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
+        },
         "region": {
           "title": "Language and region",
           "step1": "The default language is the language the platform opens in; each person can change it and their choice is saved in their browser.",
@@ -6458,7 +6508,20 @@
           "title": "Report period",
           "step1": "A report's period is the number of days its data covers.",
           "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days."
+        },
+        "gitLink": {
+          "title": "Repository linking",
+          "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
+          "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
+          "step3": "It is on by default, and while no provider is configured nobody has to link."
         }
+      },
+      "gitLink": {
+        "lastChange": "Last change: {{ by }}, {{ date }}.",
+        "unknownAuthor": "an administrator",
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again.",
+        "conflict": "Someone else changed this option at the same time. Showing the current value."
       }
     }
   },
@@ -8404,6 +8467,9 @@
     },
     "sectionSettings": {
       "title": "Section settings",
+      "nodeDraftTitle": "You are creating new content",
+      "nodeDraftBody": "Upload the resource here. When you go back, the content opens again with what you typed and the new resource already chosen.",
+      "nodeDraftBack": "Back to the new content",
       "back": "← Back to General",
       "savedTitle": "Settings saved",
       "loading": "Loading section settings...",
@@ -11671,107 +11737,107 @@
         "Rogue_Hooded": "Hooded"
       },
       "HAIR_OPTIONS": {
-        "default": "👤 Original / Default",
-        "mage": "🧙 Mage (Long)",
-        "ranger": "🏹 Ranger (Wavy)",
-        "knight": "🛡️ Knight (Short)",
-        "rogue": "🗡️ Rogue (Messy)",
-        "none": "🚫 None (Shaved)"
+        "default": "Original / Default",
+        "mage": "Mage (Long)",
+        "ranger": "Ranger (Wavy)",
+        "knight": "Knight (Short)",
+        "rogue": "Rogue (Messy)",
+        "none": "None (Shaved)"
       },
       "BEARD_OPTIONS": {
-        "none": "🚫 None",
-        "long": "🧔 Long beard",
-        "short": "🧔 Short beard",
-        "mask": "🥷 Face mask"
+        "none": "None",
+        "long": "Long beard",
+        "short": "Short beard",
+        "mask": "Face mask"
       },
       "SHOES_OPTIONS": {
         "sneakers": "Urban Sneakers"
       },
       "BACK_OPTIONS": {
-        "none": "🚫 None",
-        "cape": "🧣 Cape",
-        "backpack": "🎒 Backpack",
-        "keyboard_back": "⌨️ Gamer Keyboard",
-        "giant_usb": "💾 Giant USB",
-        "guitar": "🎸 Guitar",
-        "shield_badge_gltf": "🛡️ Emblem Shield",
-        "shield_badge_color_gltf": "🛡️ Emblem Shield (Color)",
-        "shield_round_gltf": "🛡️ Round Shield",
-        "shield_round_barbarian_gltf": "🛡️ Barbarian Shield",
-        "shield_round_color_gltf": "🛡️ Round Shield (Color)",
-        "shield_spikes_gltf": "🛡️ Spiked Shield",
-        "shield_spikes_color_gltf": "🛡️ Spiked Shield (Color)",
-        "shield_square_gltf": "🛡️ Square Shield",
-        "shield_square_color_gltf": "🛡️ Square Shield (Color)",
-        "Skeleton_Shield_Large_A_gltf": "🛡️ Large Shield A",
-        "Skeleton_Shield_Large_B_gltf": "🛡️ Large Shield B",
-        "Skeleton_Shield_Small_A_gltf": "🛡️ Small Shield A",
-        "Skeleton_Shield_Small_B_gltf": "🛡️ Small Shield B"
+        "none": "None",
+        "cape": "Cape",
+        "backpack": "Backpack",
+        "keyboard_back": "⌨ Gamer Keyboard",
+        "giant_usb": "Giant USB",
+        "guitar": "Guitar",
+        "shield_badge_gltf": "Emblem Shield",
+        "shield_badge_color_gltf": "Emblem Shield (Color)",
+        "shield_round_gltf": "Round Shield",
+        "shield_round_barbarian_gltf": "Barbarian Shield",
+        "shield_round_color_gltf": "Round Shield (Color)",
+        "shield_spikes_gltf": "Spiked Shield",
+        "shield_spikes_color_gltf": "Spiked Shield (Color)",
+        "shield_square_gltf": "Square Shield",
+        "shield_square_color_gltf": "Square Shield (Color)",
+        "Skeleton_Shield_Large_A_gltf": "Large Shield A",
+        "Skeleton_Shield_Large_B_gltf": "Large Shield B",
+        "Skeleton_Shield_Small_A_gltf": "Small Shield A",
+        "Skeleton_Shield_Small_B_gltf": "Small Shield B"
       },
       "HEAD_ITEM_OPTIONS": {
-        "none": "🚫 None",
-        "headphones": "🎧 Gamer Headphones",
-        "propeller_hat": "🚁 Propeller Cap",
-        "saiyan_scouter": "👁️ Saiyan Scouter",
-        "gamer_glasses": "👓 Gamer Glasses",
-        "bear_hat": "🐻 Bear Hat",
-        "helmet": "🪖 Helmet",
-        "skel_helmet": "🪖 Skeleton Helmet",
-        "skel_mage_hat": "🧙 Skeleton Hat",
-        "skel_hood": "🥷 Skeleton Hood",
-        "star_orbit": "⭐ Little Stars",
-        "flower_antennae": "🌸 Flower Antennae"
+        "none": "None",
+        "headphones": "Gamer Headphones",
+        "propeller_hat": "Propeller Cap",
+        "saiyan_scouter": "Saiyan Scouter",
+        "gamer_glasses": "Gamer Glasses",
+        "bear_hat": "Bear Hat",
+        "helmet": "Helmet",
+        "skel_helmet": "Skeleton Helmet",
+        "skel_mage_hat": "Skeleton Hat",
+        "skel_hood": "Skeleton Hood",
+        "star_orbit": "Little Stars",
+        "flower_antennae": "Flower Antennae"
       },
       "PET_OPTIONS": {
-        "none": "🚫 None",
-        "ovni": "🛸 UFO",
-        "drone": "🤖 Drone",
-        "owl": "🦉 Owl",
-        "bat": "🦇 Bat",
-        "ghost": "👻 Ghost",
-        "demon": "😈 Imp",
-        "alpaking": "🦙 Flying alien",
-        "dragon": "🐉 Dragon",
-        "chicken": "🐔 Chicken",
-        "fox": "🦊 Fox",
-        "robot": "🤖 Robot",
-        "alien": "👽 Alien",
-        "cactoro": "🌵 Cactoro",
-        "demon_walk": "👹 Walking demon",
-        "ninja": "🥷 Ninja",
-        "penguin": "🐧 Penguin",
-        "robot_v2": "🦾 Robot V2",
-        "snowman": "⛄ Snowman",
-        "yeti": "❄️ Yeti",
-        "zombie": "🧟 Zombie"
+        "none": "None",
+        "ovni": "UFO",
+        "drone": "Drone",
+        "owl": "Owl",
+        "bat": "Bat",
+        "ghost": "Ghost",
+        "demon": "Imp",
+        "alpaking": "Flying alien",
+        "dragon": "Dragon",
+        "chicken": "Chicken",
+        "fox": "Fox",
+        "robot": "Robot",
+        "alien": "Alien",
+        "cactoro": "Cactoro",
+        "demon_walk": "Walking demon",
+        "ninja": "Ninja",
+        "penguin": "Penguin",
+        "robot_v2": "Robot V2",
+        "snowman": "Snowman",
+        "yeti": "Yeti",
+        "zombie": "Zombie"
       },
       "HAND_BASE": {
-        "none": "🚫 None",
-        "mouse_gamer": "🖱️ Gamer Mouse",
-        "rubber_duck": "🦆 Rubber Duck",
-        "mate_argentino": "🧉 Mate",
-        "energy_can": "⚡ Red Bull",
-        "pokeball": "🔴 Pokéball",
-        "keyboard_gamer": "⌨️ Gamer Keyboard"
+        "none": "None",
+        "mouse_gamer": "Gamer Mouse",
+        "rubber_duck": "Rubber Duck",
+        "mate_argentino": "Mate",
+        "energy_can": "Red Bull",
+        "pokeball": "Pokéball",
+        "keyboard_gamer": "⌨ Gamer Keyboard"
       },
       "HAND_WEAPONS": {
-        "sword_1handed_gltf": "🗡️ Sword 1H",
-        "sword_2handed_gltf": "⚔️ Sword 2H",
-        "axe_1handed_gltf": "🪓 Axe 1H",
-        "axe_2handed_gltf": "🪓 Axe 2H",
-        "dagger_gltf": "🗡️ Dagger",
-        "staff_gltf": "🪄 Staff",
-        "wand_gltf": "✨ Wand",
-        "bow_withString_gltf": "🏹 Bow",
-        "crossbow_1handed_gltf": "🎯 Crossbow",
-        "Skeleton_Blade_gltf": "🗡️ Skeleton Blade",
-        "Skeleton_Axe_gltf": "🪓 Skeleton Axe",
-        "Skeleton_Staff_gltf": "🪄 Skeleton Staff",
-        "Skeleton_Crossbow_gltf": "🎯 Skeleton Crossbow",
-        "mug_full_gltf": "🍺 Full Mug",
-        "mug_empty_gltf": "🍺 Empty Mug",
-        "smokebomb_gltf": "💨 Smoke Bomb",
-        "puzzlecube_complete_gltf": "🧩 Rubik Cube"
+        "sword_1handed_gltf": "Sword 1H",
+        "sword_2handed_gltf": "Sword 2H",
+        "axe_1handed_gltf": "Axe 1H",
+        "axe_2handed_gltf": "Axe 2H",
+        "dagger_gltf": "Dagger",
+        "staff_gltf": "Staff",
+        "wand_gltf": "Wand",
+        "bow_withString_gltf": "Bow",
+        "crossbow_1handed_gltf": "Crossbow",
+        "Skeleton_Blade_gltf": "Skeleton Blade",
+        "Skeleton_Axe_gltf": "Skeleton Axe",
+        "Skeleton_Staff_gltf": "Skeleton Staff",
+        "Skeleton_Crossbow_gltf": "Skeleton Crossbow",
+        "mug_full_gltf": "Full Mug",
+        "mug_empty_gltf": "Empty Mug",
+        "smokebomb_gltf": "Smoke Bomb",
+        "puzzlecube_complete_gltf": "Rubik Cube"
       },
       "WITH_HOOD": {
         "Rogue_Hooded": "Hooded"
@@ -11924,7 +11990,7 @@
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
     "settings": "⚙️ Settings",
     "settingsCamera": "🎥 Camera: {{ mode }}",
-    "settingsAvatar": "🧍 Character: {{ name }}",
+    "settingsAvatar": "Character: {{ name }}",
     "controlsHelp": "World controls",
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
@@ -12337,6 +12403,16 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialSourceLabel": "Where does the content come from?",
+    "materialSourceUnit": "Choose a material of the unit",
+    "materialSourceUnitHint": "A file already in the section.",
+    "materialSourceNew": "Upload a new resource",
+    "materialSourceNewHint": "Upload it now and, when you come back, it is linked to the node.",
+    "linkedResourceMark": "Resource linked",
+    "linkedResourceToast": "Resource linked successfully",
+    "missingResourceTitle": "We could not find the new resource",
+    "missingResourceBody": "If it is still being processed, wait a moment and press «Refresh list»; you can also pick another material of the unit.",
+    "refreshList": "Refresh list",
     "challengeMandatory": "Mandatory challenge",
     "challengeMandatoryHint": "It counts to complete the unit and to promote in the ranking.",
     "sections": {
@@ -12413,6 +12489,7 @@
     "removeResourceAria": "Remove the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
+    "newContentHeading": "New content",
     "biome": "Unit biome",
     "dragHint": "Drag a node to change its order in the unit.",
     "removeConfirmTitle": "Delete this node?",

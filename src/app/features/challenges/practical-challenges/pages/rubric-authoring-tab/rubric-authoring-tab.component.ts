@@ -93,10 +93,8 @@ export class RubricAuthoringTabComponent {
   readonly pendingChanges = computed(() => this.editor()?.pendingChanges() ?? 0);
   /** Whether there is something to save or discard. */
   readonly isDirty = computed(() => this.pendingChanges() > 0);
-  /** Whether the header's save button can act: changes, valid rubric and no save in flight. */
-  readonly canSaveChanges = computed(
-    () => this.isDirty() && !this.saving() && (this.editor()?.canSave() ?? false),
-  );
+  /** Shares the editor button's validation, including confirmation of an unchanged preset. */
+  readonly canSaveChanges = computed(() => !this.saving() && (this.editor()?.canSave() ?? false));
 
   constructor() {
     effect(() => this.service.select(this.challengeId()));

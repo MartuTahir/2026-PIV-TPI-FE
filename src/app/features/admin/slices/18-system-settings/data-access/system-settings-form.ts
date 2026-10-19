@@ -1,6 +1,7 @@
 import { formatDate } from '@angular/common';
 
 import {
+  INSTITUTIONAL_DOMAIN_PATTERN,
   ReportLimits,
   SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
@@ -90,6 +91,7 @@ export interface SystemSettingsDraft {
   dateTimeFormat: string;
   numberLocale: string;
   reportLimits: ReportLimitsDraft;
+  institutionalDomain: string;
 }
 
 /**
@@ -114,6 +116,7 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
       defaultDays: String(defaultDays),
       maxDays: String(maxDays),
     },
+    institutionalDomain: settings.institutionalDomain.trim().toLowerCase(),
   };
 }
 
@@ -206,6 +209,20 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
   return errors;
 }
 
+/**
+ * Checks the institutional domain: mandatory, valid domain name with at least one dot.
+ */
+export function validateInstitutionalDomain(domain: string): string | null {
+  const trimmed = domain.trim();
+  if (!trimmed) {
+    return 'admin.settings.errors.domainRequired';
+  }
+  if (!INSTITUTIONAL_DOMAIN_PATTERN.test(trimmed)) {
+    return 'admin.settings.errors.domainInvalid';
+  }
+  return null;
+}
+
 /** One pending PUT: the key and the value it sends. */
 export interface SettingChange<K extends SystemSettingKey = SystemSettingKey> {
   key: K;
@@ -259,6 +276,16 @@ export function changedSettings(
   ) {
     changes.push({ key: SYSTEM_SETTING_KEYS.reportLimits, field: 'reportLimits', value: limits });
   }
+  if (
+    draft.institutionalDomain.trim().toLowerCase() !==
+    saved.institutionalDomain.trim().toLowerCase()
+  ) {
+    changes.push({
+      key: SYSTEM_SETTING_KEYS.institutionalDomain,
+      field: 'institutionalDomain',
+      value: draft.institutionalDomain.trim().toLowerCase(),
+    });
+  }
   return changes;
 }
 
@@ -279,6 +306,12 @@ export function dirtyFields(
     )
   ) {
     fields.push('reportLimits');
+  }
+  if (
+    draft.institutionalDomain.trim().toLowerCase() !==
+    savedDraft.institutionalDomain.trim().toLowerCase()
+  ) {
+    fields.push('institutionalDomain');
   }
   return fields;
 }
