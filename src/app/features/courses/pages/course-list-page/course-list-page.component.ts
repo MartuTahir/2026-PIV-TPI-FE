@@ -319,7 +319,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .course-page {
       display: grid;
-      gap: 1.75rem;
+      gap: var(--page-gap);
     }
 
     .page-header {

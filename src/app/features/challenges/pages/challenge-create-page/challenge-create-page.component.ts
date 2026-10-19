@@ -29,7 +29,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -37,7 +37,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -119,10 +118,9 @@ const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coi
     TPipe,
     GenericCallout,
     GenericCard,
-    GenericModal,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
-    OverlayFocusDirective,
     FieldHelpComponent,
     HelpHintComponent,
     TeachingDestinationPickerComponent,

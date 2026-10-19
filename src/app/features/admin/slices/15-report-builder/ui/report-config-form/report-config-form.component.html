@@ -176,7 +176,7 @@
 
   @if (visibleErrors().length > 0) {
     <!-- Empty kit title: its default "Error" fails WCAG AA contrast (3.97:1) on the dark theme. -->
-    <generic-callout tone="danger" title="">
+    <generic-callout tone="danger" [title]="''">
       <div id="report-config-errors" role="alert">
         <p class="callout-title"><strong>Revisá la definición del reporte</strong></p>
         <ul class="errors">
@@ -215,7 +215,7 @@
 @if (saveDialogOpen()) {
   <generic-drawer
     [open]="true"
-    title="Guardar como plantilla"
+    [title]="'Guardar como plantilla'"
     subtitle="Guarda la definición actual para volver a generarla en un clic"
     size="sm"
     (closed)="closeSaveDialog()"
@@ -241,7 +241,7 @@
         [disabled]="saving()"
         (click)="saveAsTemplate()"
       >
-        Guardar plantilla
+        {{ saving() ? 'Guardando...' : 'Guardar plantilla' }}
       </generic-button>
     </div>
   </generic-drawer>

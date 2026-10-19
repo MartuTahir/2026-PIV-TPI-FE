@@ -6,15 +6,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericConfirmModal,
   GenericInput,
-  GenericModal,
   GenericText,
   GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Presentational Google account card. It does not call the backend. */
 @Component({
@@ -23,12 +22,11 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   imports: [
     HelpHintComponent,
     GenericIcon,
-    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericConfirmModal,
     GenericInput,
-    GenericModal,
     GenericText,
     GoogleButtonComponent,
     TPipe,

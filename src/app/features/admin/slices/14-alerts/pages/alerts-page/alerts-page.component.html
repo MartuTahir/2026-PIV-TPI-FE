@@ -42,8 +42,9 @@
     [attr.aria-busy]="isLoading()"
   >
     @if (isLoading()) {
-      <div class="loading-state">
-        <generic-spinner size="lg" label="Cargando datos de alertas…" />
+      <div class="loading-state" role="status">
+        <span class="tpi-sr-only">Cargando datos de alertas…</span>
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else {
       @if (activeTab() === 'thresholds') {
@@ -75,30 +76,16 @@
     }
   </section>
 
-  <generic-modal
-    [open]="isDeleteModalOpen()"
-    title="Confirmar eliminación"
-    size="sm"
-    (closed)="cancelDeleteThreshold()"
-  >
-    <p class="delete-warning">
-      ¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer.
-    </p>
-
-    <div class="modal-footer" footer>
-      <generic-button variant="ghost" type="button" (click)="cancelDeleteThreshold()">
-        Cancelar
-      </generic-button>
-      <generic-button
-        variant="danger"
-        type="button"
-        [disabled]="isMutating()"
-        (click)="confirmDeleteThreshold()"
-      >
-        Eliminar umbral
-      </generic-button>
-    </div>
-  </generic-modal>
+  <generic-confirm-modal
+    destructive
+    [title]="'Confirmar eliminación'"
+    message="¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer."
+    confirmLabel="Eliminar umbral"
+    cancelLabel="Cancelar"
+    [(open)]="isDeleteModalOpen"
+    (confirmed)="confirmDeleteThreshold()"
+    (cancelled)="cancelDeleteThreshold()"
+  />
 
   <app-alert-notify-modal
     [open]="isNotifyModalOpen()"

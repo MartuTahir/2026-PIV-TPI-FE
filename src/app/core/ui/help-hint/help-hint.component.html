@@ -20,11 +20,10 @@
         <generic-button
           variant="ghost"
           size="sm"
-          [iconOnly]="true"
           [ariaLabel]="'core.helpHint.close' | t"
           (click)="requestClose()"
         >
-          <generic-icon name="close" [size]="16" />
+          {{ 'common.actions.close' | t }}
         </generic-button>
       </div>
 

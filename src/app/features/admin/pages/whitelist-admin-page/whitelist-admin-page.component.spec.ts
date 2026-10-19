@@ -186,7 +186,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
   /** The dialog buttons, apart from the row buttons that share their labels. */
   function dialogButton(label: string): HTMLButtonElement {
     const result = Array.from(
-      compiled.querySelectorAll<HTMLButtonElement>('generic-modal button'),
+      compiled.querySelectorAll<HTMLButtonElement>(
+        'generic-modal button, generic-confirm-modal button',
+      ),
     ).find(item => item.textContent?.trim() === label);
     expect(result).toBeDefined();
     return result!;
@@ -466,7 +468,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       show('Habilitados');
       click('Quitar');
       const dialog = normalize(
-        Array.from(compiled.querySelectorAll('generic-modal'))
+        Array.from(compiled.querySelectorAll('generic-modal, generic-confirm-modal'))
           .map(item => item.textContent)
           .join(' '),
       );
@@ -482,7 +484,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       click('Quitar');
       dialogButton('Cancelar').click();
       fixture.detectChanges();
-      expect(compiled.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(compiled.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
       http.expectNone(`${API.whitelist}/entry-0`);
     });
   });

@@ -16,6 +16,7 @@ import {
   GenericBadge,
   GenericBackLink,
   GenericCallout,
+  GenericCellName,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -54,6 +55,7 @@ export type AttemptFilterOption =
     GenericBackLink,
     GenericBadge,
     GenericCallout,
+    GenericCellName,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -438,6 +440,16 @@ export class ChallengeStudentAttemptsPageComponent {
     return this.rowMap().get(String(row['id']))!;
   }
 
+  /** Secondary line of the student cell: the student number and the email, when known. */
+  studentSub(item: EnrichedCourseAttempt): string {
+    const parts: string[] = [];
+    if (item.studentNumber) {
+      parts.push(`${this.i18n.t('studentAttempts.legajo')}: ${item.studentNumber}`);
+    }
+    if (item.studentEmail) parts.push(item.studentEmail);
+    return parts.join(' · ');
+  }
+
   onCourseChange(courseId: string): void {
     this.selectedCourseId.set(courseId);
     this.page.set(0);
@@ -562,13 +574,5 @@ export class ChallengeStudentAttemptsPageComponent {
       dateStyle: 'short',
       timeStyle: 'short',
     }).format(parsed);
-  }
-
-  navigateBack(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    void this.router.navigateByUrl('/challenges');
   }
 }

@@ -1,6 +1,6 @@
 @if (alerts().length === 0) {
   <generic-empty-state
-    title="No hay alertas registradas"
+    [title]="'No hay alertas registradas'"
     description="No se detectaron transgresiones de umbrales en los indicadores monitoreados."
   />
 } @else {
@@ -28,7 +28,7 @@
 
   @if (filteredAlerts().length === 0) {
     <generic-empty-state
-      title="Sin resultados"
+      [title]="'Sin resultados'"
       description="No se encontraron alertas que coincidan con los filtros de búsqueda aplicados."
     />
   } @else {

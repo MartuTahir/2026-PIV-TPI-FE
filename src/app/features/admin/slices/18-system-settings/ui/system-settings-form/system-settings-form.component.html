@@ -210,17 +210,18 @@
               {{ 'admin.settings.actions.upToDate' | t }}
             }
           </p>
+          <!-- Cancel-like action first and quiet, the main action last (UI standards). -->
           <div class="action-buttons">
-            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
-              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
-            </generic-button>
             <generic-button
               type="button"
-              variant="secondary"
+              variant="ghost"
               [disabled]="!dirty() || saving()"
               (click)="discard.emit()"
             >
               {{ 'admin.settings.actions.discard' | t }}
+            </generic-button>
+            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
+              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
             </generic-button>
           </div>
         </div>
