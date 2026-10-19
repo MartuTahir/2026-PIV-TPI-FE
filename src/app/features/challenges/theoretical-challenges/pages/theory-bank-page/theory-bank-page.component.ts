@@ -20,7 +20,7 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
   BankPage,
   BankSort,
@@ -104,7 +105,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericEmptyState,
     GenericInput,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -112,12 +113,12 @@ export const parseSortOption = (value: string): BankSort | undefined => {
   ],
   template: `
     <app-theory-nav />
-    <section class="bank-page">
+    <section class="bank-page" [attr.aria-busy]="items.isLoading()">
       <header class="bank-header">
         <div class="bank-title">
           <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
           @if (items.hasValue()) {
-            <generic-badge tone="cyan" appearance="outline">
+            <generic-badge tone="primary" appearance="outline">
               {{
                 (totalItems() === 1 ? 'theoryBankUi.countOne' : 'theoryBankUi.countMany')
                   | t: { n: totalItems() }
@@ -131,7 +132,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               {{ 'theoryBankUi.generate' | t }}
             </generic-button>
           }
-          <generic-button variant="magenta" (click)="goToCreateQuestion()">
+          <generic-button variant="primary" (click)="goToCreateQuestion()">
             {{ 'theoryBankUi.newQuestion' | t }}
           </generic-button>
         </div>
@@ -189,10 +190,19 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
       </div>
 
+      <p class="tpi-sr-only" role="status">
+        @if (items.isLoading()) {
+          {{ 'theoryBankUi.searching' | t }}
+        }
+      </p>
       @if (items.isLoading() && !lastPage()) {
-        <generic-spinner [label]="'theoryBankUi.searching' | t" />
+        <div class="bank-skeleton" aria-hidden="true">
+          @for (row of skeletonRows; track row) {
+            <generic-skeleton variant="text" [lines]="1" />
+          }
+        </div>
       } @else if (items.error() && !lastPage()) {
-        <generic-callout tone="red" [title]="'theoryBankUi.loadFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'theoryBankUi.loadFailedTitle' | t">
           <p>{{ 'theoryBankUi.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="items.reload()">
             {{ 'theoryBankUi.retry' | t }}
@@ -205,7 +215,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               {{ 'theoryBankUi.clearSearch' | t }}
             </generic-button>
           } @else {
-            <generic-button action variant="magenta" (click)="goToCreateQuestion()">
+            <generic-button action variant="primary" (click)="goToCreateQuestion()">
               {{ 'theoryBankUi.newQuestion' | t }}
             </generic-button>
           }
@@ -213,7 +223,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       } @else {
         <div class="bank-table-container">
           @if (items.error()) {
-            <generic-callout tone="red" [title]="'theoryBankUi.refreshFailedTitle' | t">
+            <generic-callout tone="danger" [title]="'theoryBankUi.refreshFailedTitle' | t">
               <p>{{ 'theoryBankUi.refreshFailedBody' | t }}</p>
               <generic-button variant="ghost" size="sm" (click)="items.reload()">
                 {{ 'theoryBankUi.retry' | t }}
@@ -253,13 +263,17 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       :host {
         display: block;
         min-width: 0;
-        padding: var(--space-4) var(--space-5);
+      }
+
+      .bank-skeleton {
+        display: grid;
+        gap: var(--space-2);
       }
 
       .bank-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-3);
+        gap: var(--page-gap);
         min-width: 0;
       }
 
@@ -432,6 +446,9 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Rows the table lays out before it would paginate on its own. */
   readonly rowsPerScreen = ROWS_PER_SCREEN;
+
+  /** One placeholder row per question of a page while the first page loads. */
+  readonly skeletonRows = Array.from({ length: BANK_LIST_PAGE_SIZE }, (_, index) => index);
 
   /** Columns of the bank table, without client-side sorting. */
   readonly columns = computed((): GenericTableColumn[] => {

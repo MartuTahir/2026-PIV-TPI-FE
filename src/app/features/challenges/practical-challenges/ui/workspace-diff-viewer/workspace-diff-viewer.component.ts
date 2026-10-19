@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSpinner, GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
@@ -36,7 +36,7 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
 @Component({
   selector: 'app-workspace-diff-viewer',
   standalone: true,
-  imports: [GenericEmptyState, MonacoDiffEditorComponent, TPipe],
+  imports: [GenericEmptyState, GenericSpinner, GenericTabs, MonacoDiffEditorComponent, TPipe],
   template: `
     @if (changes().length === 0) {
       <generic-empty-state
@@ -44,33 +44,35 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
         [description]="'practicalUi.diff.emptyDescription' | t"
       />
     } @else {
-      <div class="diff-viewer__tabs" role="tablist">
-        @for (change of changes(); track change.path) {
-          <button
-            type="button"
-            class="diff-viewer__tab"
-            [class.diff-viewer__tab--active]="change.path === activePath()"
-            [title]="change.path"
-            (click)="select(change.path)"
-          >
-            {{ basename(change.path) }}
-            <span class="diff-viewer__kind diff-viewer__kind--{{ change.kind }}">
-              {{ kindLabel(change.kind) }}
-            </span>
-          </button>
+      <generic-tabs
+        #changeTabsRef
+        [tabs]="changeTabs()"
+        [activeId]="activePath() ?? ''"
+        (tabChange)="select($event.id)"
+      />
+
+      <div
+        role="tabpanel"
+        [id]="changeTabsRef.panelId(activePath() ?? '')"
+        [attr.aria-labelledby]="changeTabsRef.tabId(activePath() ?? '')"
+      >
+        @defer {
+          <app-monaco-diff-editor
+            class="diff-viewer__editor"
+            [original]="activeOriginal()"
+            [modified]="activeModified()"
+            [language]="language()"
+          />
+        } @placeholder {
+          <div class="diff-viewer__loading">
+            <generic-spinner size="sm" [label]="'practicalUi.diff.loading' | t" />
+          </div>
+        } @loading {
+          <div class="diff-viewer__loading">
+            <generic-spinner size="sm" [label]="'practicalUi.diff.loading' | t" />
+          </div>
         }
       </div>
-
-      @defer {
-        <app-monaco-diff-editor
-          class="diff-viewer__editor"
-          [original]="activeOriginal()"
-          [modified]="activeModified()"
-          [language]="language()"
-        />
-      } @placeholder {
-        <div class="diff-viewer__loading">{{ 'practicalUi.diff.loading' | t }}</div>
-      }
     }
   `,
   styles: [
@@ -78,51 +80,6 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
       :host {
         display: grid;
         gap: 0.75rem;
-      }
-
-      .diff-viewer__tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-      }
-
-      .diff-viewer__tab {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        padding: 0.375rem 0.75rem;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        background: transparent;
-        border: 1px solid transparent;
-        border-bottom: none;
-        border-radius: var(--tpi-radius-sm) var(--tpi-radius-sm) 0 0;
-        cursor: pointer;
-      }
-
-      .diff-viewer__tab--active {
-        color: var(--tpi-text, #111827);
-        background: var(--tpi-surface-alt);
-        border-color: var(--tpi-border, #e5e7eb);
-      }
-
-      .diff-viewer__kind {
-        font-size: 0.6875rem;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-      }
-
-      .diff-viewer__kind--modified {
-        color: var(--tpi-warning);
-      }
-
-      .diff-viewer__kind--added {
-        color: var(--tpi-success);
-      }
-
-      .diff-viewer__kind--removed {
-        color: var(--tpi-danger);
       }
 
       .diff-viewer__editor {
@@ -173,6 +130,14 @@ export class WorkspaceDiffViewerComponent {
    * Path of the file whose diff is currently shown.
    */
   readonly activePath = signal<string | undefined>(undefined);
+
+  /** One tab per changed file, with the kind of change in words. */
+  readonly changeTabs = computed<GenericTabItem[]>(() =>
+    this.changes().map(change => ({
+      id: change.path,
+      label: `${this.basename(change.path)} · ${this.kindLabel(change.kind)}`,
+    })),
+  );
 
   /**
    * Original content of the active file, or an empty string when it is new.

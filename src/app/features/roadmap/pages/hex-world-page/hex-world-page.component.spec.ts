@@ -16,7 +16,7 @@ import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
-import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
+import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -318,6 +318,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -963,6 +970,7 @@ describe('PlayComponent', () => {
                   refreshVisibility: vi.fn(),
                   startReading: vi.fn(),
                   finishReading: vi.fn(),
+                  startCelebration: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -1024,6 +1032,89 @@ describe('PlayComponent', () => {
 
       expect(html.textContent).toContain('Vista previa del docente');
       expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('shows a teacher the detail of the chest and a button to see its content', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Ver contenido');
+      expect(html.textContent).toContain('Vista previa del docente');
+      // A student reads; a teacher only looks.
+      expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('lets a teacher open the content and close it without registering a reading', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+      const markContentRead = vi.spyOn(TestBed.inject(RoadmapStore), 'markContentRead');
+      const chest = chestOf('u1-a1', 'u1');
+      await walkUpTo(fixture, chest);
+
+      fixture.componentInstance.startReading(chest);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      const html = fixture.nativeElement as HTMLElement;
+      const button = html.querySelector<HTMLElement>('.hud-panel-reading .hud-btn');
+      expect(button?.textContent).toContain('Cerrar');
+      expect(html.textContent).not.toContain('Finalizar');
+
+      fixture.componentInstance.finishReading();
+      fixture.detectChanges();
+
+      expect(markContentRead).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.visitedIds()).not.toContain('u1-a1');
+      expect(html.querySelector('.hud-panel-reading')).toBeNull();
+    });
+
+    it('falls back to the roadmap data for a teacher when the backend refuses the detail', async () => {
+      class Refusing extends InMemoryRoadmapAdapter {
+        override getNodeDetail(): Observable<NodeDetail> {
+          return throwError(() => ({ status: 403 }));
+        }
+      }
+      const fixture = await openSection('u1', Refusing, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Introducción de la unidad');
+      expect(html.textContent).toContain('Vista previa del docente');
+      expect(html.textContent).not.toContain('No se pudo cargar el contenido');
+    });
+
+    it('completes a unit without challenges by reading its chests: it has no tower to pass', async () => {
+      class ContentOnly extends InMemoryRoadmapAdapter {
+        override getRoadmap(courseId: string): Observable<Roadmap> {
+          return super.getRoadmap(courseId).pipe(
+            map(roadmap => ({
+              ...roadmap,
+              sections: roadmap.sections.map(section =>
+                section.id === 'u1'
+                  ? { ...section, activities: section.activities.filter(a => a.type === 'theory') }
+                  : section,
+              ),
+            })),
+          );
+        }
+      }
+      const fixture = await openSection('u1', ContentOnly);
+      const component = fixture.componentInstance;
+      const layout = (component as unknown as { layout: WorldLayout }).layout;
+
+      expect(component.towerIds()).toEqual([]);
+      expect(layout.attachments.length).toBeGreaterThan(0);
+      // Its stretch needs nothing to open, and the unit is not done before reading.
+      expect(component.isOpenGroup('__content_u1')).toBe(true);
+      expect(component.allComplete()).toBe(false);
+
+      for (const chest of layout.attachments) {
+        component.startReading(chest);
+        component.finishReading();
+      }
+      fixture.detectChanges();
+
+      expect(component.allComplete()).toBe(true);
     });
 
     it('never shows a chest of a locked unit: the island is blocked instead', async () => {

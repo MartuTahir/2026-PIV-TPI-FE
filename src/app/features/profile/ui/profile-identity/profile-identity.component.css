@@ -64,13 +64,6 @@
   color: var(--text-muted);
 }
 
-.banner-error {
-  margin: 0;
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--urgent);
-}
-
 .identity {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -100,14 +93,6 @@
 
 :host-context([data-appearance='sober']) .photo-col generic-avatar {
   border-radius: 50%;
-}
-
-.photo-error {
-  margin: 0;
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  text-align: center;
-  color: var(--urgent);
 }
 
 .main {

@@ -20,7 +20,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericText,
 } from '@2026-p4-fe/ui';
 
@@ -72,7 +72,7 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     GenericCard,
     GenericEmptyState,
     GenericIcon,
-    GenericSpinner,
+    GenericPageLoading,
     GenericText,
     TPipe,
     EvidenceSummaryHeaderComponent,
@@ -93,9 +93,14 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
         <span>{{ 'courses.grades.breakdown.backToStudent' | t }}</span>
       </a>
     }
+    <generic-page-loading
+      [title]="'evidencePanel.loading' | t"
+      [level]="2"
+      [loading]="state() === 'loading'"
+    />
     @switch (state()) {
       @case ('loading') {
-        <generic-spinner [label]="'evidencePanel.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       }
       @case ('forbidden') {
         <generic-callout tone="danger" [title]="'evidencePanel.states.forbidden.title' | t">
@@ -208,9 +213,8 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     .evidence-page {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: var(--page-gap);
       width: 100%;
-      margin-inline: auto;
     }
     .evidence-back {
       gap: var(--space-2);

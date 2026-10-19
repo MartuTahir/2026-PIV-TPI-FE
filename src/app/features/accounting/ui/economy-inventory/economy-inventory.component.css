@@ -16,24 +16,10 @@
   font-size: var(--fs-small);
 }
 
-/* Suitcase: a handle above a card with one compartment per scope. */
+/* Suitcase: a card with one compartment per scope, top-aligned with the catalog. */
 .suitcase {
   position: sticky;
   top: var(--space-4);
-  padding-top: var(--space-4);
-}
-
-.handle {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 7.5rem;
-  height: 1.625rem;
-  border: var(--border-width) solid var(--border-subtle);
-  border-bottom: 0;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  box-shadow: inset 0 0 0 6px var(--bg-surface-alt);
-  transform: translateX(-50%);
 }
 
 .suitcase-body {
