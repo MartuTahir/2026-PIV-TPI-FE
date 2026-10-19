@@ -1116,6 +1116,68 @@ describe('ChallengeCreatePageComponent', () => {
       );
     });
 
+    it('fills the basic fields a roadmap node editor already chose', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        title: 'Bucles',
+        description: 'Practicar for',
+        difficulty: 'ADVANCED',
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      expect(component.title()).toBe('Bucles');
+      expect(component.description()).toBe('Practicar for');
+      expect(component.difficulty()).toBe('ADVANCED');
+    });
+
+    it('continues to the authoring screen carrying the node that waits for the challenge', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'PRACTICAL',
+        nodeUnitId: 'unit-7',
+        returnUrl: COURSE_RETURN_URL,
+      });
+      fillRequired();
+
+      component.onSubmit();
+
+      // The node is linked when the author leaves the authoring flow, once the challenge exists.
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      const [path, extras] = navigate.mock.calls[0] as [
+        string[],
+        { queryParams: Record<string, string> },
+      ];
+      expect(path).toEqual(['/challenges', 'practical', 'setup', 'challenge-123']);
+      expect(extras.queryParams['nodeUnitId']).toBe('unit-7');
+    });
+
+    it('goes back to the node editor, as it was, when the creation is cancelled', async () => {
+      await openWithContext({
+        origin: 'course',
+        type: 'THEORETICAL',
+        title: 'Bucles',
+        description: 'Practicar for',
+        nodeUnitId: 'unit-7',
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      // The values the node editor filled in are not a draft to confirm.
+      expect(component.hasUnsavedChanges()).toBe(false);
+      component.requestCancel();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL, {
+        state: {
+          reopenNodeEditor: {
+            nodeUnitId: 'unit-7',
+            title: 'Bucles',
+            description: 'Practicar for',
+            type: 'THEORETICAL',
+          },
+        },
+      });
+    });
+
     it('labels the first breadcrumb as the way back to the course when a return path exists', async () => {
       await openWithContext({
         origin: 'course',

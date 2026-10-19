@@ -288,29 +288,62 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
   });
 
-  it('offers the challenges of the modality of the selected node type', async () => {
+  it('lists the challenges of both types, ordered by type, with their type', async () => {
     await openChallenge(CHALLENGE_POOL);
-    component.isChallengeDropdownOpen.set(true);
-    fixture.detectChanges();
 
-    expect(component.challengeOptions().map(option => option.value)).toEqual([
-      '22222222-2222-2222-2222-222222222222',
+    expect(component.filteredChallenges().map(c => c.title)).toEqual([
+      'Práctica de punteros',
+      'Quiz de memoria',
     ]);
-    expect(text()).toContain('Desafío del Motor');
-    expect(text()).toContain('Quiz de memoria');
+    expect(text()).toContain('Teórico');
+    expect(text()).toContain('Práctico');
+    expect(text()).not.toContain('Estado');
   });
 
-  it('saves the difficulty of a challenge node and shows the XP it gives', async () => {
-    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
-    // A challenge node is only saved with its challenge (canSave).
-    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+  it('filters the list by type', async () => {
+    await openChallenge(CHALLENGE_POOL);
 
-    component.difficultyValue = 'ADVANCED';
+    component.setChallengeTypeFilter('PRACTICAL');
+    expect(component.filteredChallenges().map(c => c.title)).toEqual(['Práctica de punteros']);
+    component.setChallengeTypeFilter('THEORETICAL');
+    expect(component.filteredChallenges().map(c => c.title)).toEqual(['Quiz de memoria']);
+  });
+
+  it('filters the list by difficulty and titles its columns', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    component.setChallengeDifficultyFilter('BASIC');
+    expect(component.filteredChallenges().map(c => c.title)).toEqual(['Quiz de memoria']);
+    component.setChallengeDifficultyFilter('ALL');
+    expect(component.filteredChallenges().length).toBe(2);
+    fixture.detectChanges();
+    const columns = (fixture.nativeElement as HTMLElement).querySelector('.challenge-columns');
+    expect(columns?.textContent).toContain('Título');
+    expect(columns?.textContent).toContain('Tipo');
+    expect(columns?.textContent).toContain('Dificultad');
+  });
+
+  it('turns the node into the type of the challenge picked from the list', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+
+    expect(component.nodeType()).toBe('practical-challenge');
+    expect(component.challengeId()).toBe('11111111-1111-1111-1111-111111111111');
+  });
+
+  it('takes the difficulty from the chosen challenge, without a selector, and shows its XP', async () => {
+    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    expect(text()).toContain(es.entityEditor.difficultyPending);
+
+    // A challenge node is only saved with its challenge (canSave).
+    component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
     fixture.detectChanges();
 
-    expect(text()).toContain(`Al superarlo da ${component.difficultyXp()} XP.`);
+    expect(text()).toContain('Media. Al superarlo da 250 XP.');
+    expect(component.difficultyXp()).toBe(250);
     const res = saved();
-    expect(res.difficulty).toBe('ADVANCED');
+    expect(res.difficulty).toBe('MEDIUM');
     // Only what the backend stores leaves the dialog: no XP, coins, items, dates nor retries.
     for (const key of ['baseXp', 'rewardCoins', 'allowedItems', 'startDate', 'endDate', 'isExam']) {
       expect(key in res).toBe(false);
@@ -332,10 +365,9 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
   it('filters the challenge list as the teacher types in the kit search field', async () => {
     await openChallenge(CHALLENGE_POOL);
 
-    component.onChallengeSearch('memoria');
+    component.challengeSearch.set('memoria');
     fixture.detectChanges();
 
-    expect(component.isChallengeDropdownOpen()).toBe(true);
     expect(component.filteredChallenges().map(c => c.title)).toEqual(['Quiz de memoria']);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-search-field'),
@@ -786,5 +818,62 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
 
     component.title.set('x'.repeat(81));
     expect(component.canSave()).toBe(false);
+  });
+});
+
+describe('EntityEditorDialogComponent — create a challenge for a new node', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  async function openNewChallengeNode(
+    isNew: boolean,
+  ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', isNew);
+    fixture.componentRef.setInput('initialTitle', 'Bucles');
+    fixture.componentRef.setInput('initialDescription', ' Practicar for ');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialDifficulty', 'ADVANCED');
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('hands what the dialog holds to the challenge creation', async () => {
+    const fixture = await openNewChallengeNode(true);
+    let requested: EditorResult | undefined;
+    fixture.componentInstance.createChallenge.subscribe(r => (requested = r));
+
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button button'),
+    ).find(b => b.textContent?.includes(es.entityEditor.createChallenge));
+    button?.click();
+
+    expect(requested).toEqual({ title: 'Bucles', description: 'Practicar for' });
+  });
+
+  it('hides the node type when the challenge sets it', async () => {
+    const fixture = await openNewChallengeNode(true);
+    const labels = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(labels()).toContain('Tipo de nodo');
+
+    fixture.componentRef.setInput('hideNodeType', true);
+    fixture.detectChanges();
+
+    expect(labels()).not.toContain('Tipo de nodo');
+  });
+
+  it('does not offer it when editing an existing node', async () => {
+    const fixture = await openNewChallengeNode(false);
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      es.entityEditor.createChallenge,
+    );
   });
 });

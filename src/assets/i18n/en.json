@@ -12122,6 +12122,21 @@
     "legendNode": "Node"
   },
   "entityEditor": {
+    "challengeList": {
+      "difficulty": "Difficulty",
+      "allDifficulties": "All",
+      "columns": { "title": "Title", "type": "Type", "difficulty": "Difficulty" },
+      "search": "Search by name",
+      "searchPlaceholder": "Challenge name…",
+      "type": "Challenge type",
+      "selected": "Chosen challenge: {{ title }}",
+      "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
+      "types": { "ALL": "All", "THEORETICAL": "Theoretical", "PRACTICAL": "Practical" }
+    },
+    "createChallenge": "Create a new challenge",
+    "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
+    "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
+    "difficultyPending": "The challenge you choose sets the difficulty.",
     "defaultHeading": "Edit",
     "title": "Title",
     "titlePlaceholder": "Name or title...",
@@ -12179,13 +12194,11 @@
       "appearanceLives": "Appearance and lives",
       "rules": "Unlock rules"
     },
-    "difficulty": "Challenge difficulty",
     "difficulties": {
       "BASIC": "Basic",
       "MEDIUM": "Medium",
       "ADVANCED": "Advanced"
-    },
-    "difficultyXp": "Passing it gives {{ xp }} XP."
+    }
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
@@ -12227,6 +12240,7 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
     "removeResourceConfirmAria": "Confirm deleting the material {{ name }}",

@@ -67,7 +67,10 @@ import {
 } from '../../data-access/inline-answer-key';
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
-import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 
 /**
@@ -399,7 +402,9 @@ const writeEditorHeight = (key: string, height: number): void => {
   ],
   template: `
     <section class="content">
-      <a [routerLink]="backTarget()" class="content__back">{{ backLabelKey() | t }}</a>
+      <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
+        {{ backLabelKey() | t }}
+      </a>
 
       <generic-page-loading
         [loading]="pageLoading()"
@@ -1000,6 +1005,11 @@ export class ChallengeContentPageComponent implements OnDestroy {
     const returnUrl = this.authoringContext().returnUrl;
     return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
   });
+
+  /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
+  readonly backState = computed(() =>
+    nodeHandBackState(this.authoringContext(), this.challengeId()),
+  );
 
   /** Translation key of the back link, which names the course it returns to. */
   readonly backLabelKey = computed(() =>
@@ -1778,7 +1788,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
     this.commitContent(() => {
       const returnUrl = this.authoringContext().returnUrl;
       if (returnUrl) {
-        void this.router.navigateByUrl(returnUrl).catch(() => undefined);
+        void this.router
+          .navigateByUrl(returnUrl, { state: this.backState() })
+          .catch(() => undefined);
       } else {
         void this.router.navigate(['/challenges']);
       }
