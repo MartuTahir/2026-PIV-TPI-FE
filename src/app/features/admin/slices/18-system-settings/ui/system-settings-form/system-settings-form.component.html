@@ -5,6 +5,7 @@
         <generic-title id="h-settings-organization" [level]="3">
           {{ 'admin.settings.groups.organization' | t }}
         </generic-title>
+        <app-help-hint [topic]="help().organization" />
       </div>
 
       <div class="fields">
@@ -20,6 +21,7 @@
           [error]="errors().institutionalDomain ? (errors().institutionalDomain! | t) : ''"
           [value]="draft().institutionalDomain"
           [disabled]="saving()"
+          [required]="true"
           (valueChange)="fieldChange.emit({ field: 'institutionalDomain', value: $event })"
           (focusout)="domainBlur.emit()"
         />
@@ -167,7 +169,7 @@
         <dl class="preview">
           <div class="preview-row">
             <dt>{{ 'admin.settings.preview.institutionalDomain' | t }}</dt>
-            <dd class="preview-sample">{{ preview().institutionalDomain || '—' }}</dd>
+            <dd class="preview-sample">{{ preview().institutionalDomain ?? '—' }}</dd>
           </div>
           <div class="preview-row">
             <dt>{{ 'admin.settings.preview.language' | t }}</dt>

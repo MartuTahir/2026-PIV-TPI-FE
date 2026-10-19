@@ -271,7 +271,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         Object.keys(this.limitErrors()).length === 0
           ? { days: defaultDays.trim(), min: minDays.trim(), max: maxDays.trim() }
           : null,
-      institutionalDomain: draft.institutionalDomain.trim(),
+      institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
     };
   });
 

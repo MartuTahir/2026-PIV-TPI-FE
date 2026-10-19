@@ -210,12 +210,24 @@ describe('system settings form', () => {
     expect(validateInstitutionalDomain('https://domain.com')).toBe(
       'admin.settings.errors.domainInvalid',
     );
+    expect(validateInstitutionalDomain('192.168.1.1')).toBe('admin.settings.errors.domainInvalid');
+    expect(validateInstitutionalDomain('dominio.123')).toBe('admin.settings.errors.domainInvalid');
   });
 
-  it('includes institutionalDomain in changedSettings and dirtyFields', () => {
+  it('treats uppercase and trimmed domain as clean if it matches saved value case-insensitively', () => {
     const draft = {
       ...toDraft(DEFAULT_SYSTEM_SETTINGS),
-      institutionalDomain: 'nueva-institucion.edu',
+      institutionalDomain: '  INSTITUCION.EDU  ',
+    };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([]);
+  });
+
+  it('includes institutionalDomain in changedSettings and dirtyFields, normalized to lowercase', () => {
+    const draft = {
+      ...toDraft(DEFAULT_SYSTEM_SETTINGS),
+      institutionalDomain: '  NUEVA-INSTITUCION.EDU  ',
     };
 
     expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['institutionalDomain']);

@@ -50,7 +50,18 @@ describe('toSystemSettings', () => {
     expect(toSystemSettings([entry('SYS-06', 'custom.edu.ar')]).institutionalDomain).toBe(
       'custom.edu.ar',
     );
-    for (const invalid of ['', '   ', 'notadomain', 'user@domain.com', 'http://domain.com']) {
+    expect(toSystemSettings([entry('SYS-06', '  CUSTOM.EDU.AR  ')]).institutionalDomain).toBe(
+      'custom.edu.ar',
+    );
+    for (const invalid of [
+      '',
+      '   ',
+      'notadomain',
+      'user@domain.com',
+      'http://domain.com',
+      '192.168.1.1',
+      'dominio.123',
+    ]) {
       expect(toSystemSettings([entry('SYS-06', invalid)]).institutionalDomain).toBe(
         DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
       );

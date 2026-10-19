@@ -152,7 +152,7 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
 
 const isInstitutionalDomain = (value: unknown): value is string =>
   typeof value === 'string' &&
-  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(
     value.trim(),
   );
 
@@ -178,6 +178,8 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
     return isValid(value) ? value : fallback;
   };
 
+  const domainValue = byKey.get(SYSTEM_SETTING_KEYS.institutionalDomain);
+
   return {
     language: pick(SYSTEM_SETTING_KEYS.language, isLanguage, DEFAULT_SYSTEM_SETTINGS.language),
     timeZone: pick(SYSTEM_SETTING_KEYS.timeZone, isTimeZone, DEFAULT_SYSTEM_SETTINGS.timeZone),
@@ -196,10 +198,8 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
       isReportLimits,
       DEFAULT_SYSTEM_SETTINGS.reportLimits,
     ),
-    institutionalDomain: pick(
-      SYSTEM_SETTING_KEYS.institutionalDomain,
-      isInstitutionalDomain,
-      DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
-    ),
+    institutionalDomain: isInstitutionalDomain(domainValue)
+      ? domainValue.trim().toLowerCase()
+      : DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
   };
 }

@@ -236,7 +236,7 @@ describe('SystemSettingsPageComponent', () => {
       'Ingresá un dominio válido (por ejemplo, institucion.edu).',
     );
 
-    type(domainInput(), 'mi-universidad.edu.ar');
+    type(domainInput(), '  MI-UNIVERSIDAD.EDU.AR  ');
     expect(domainInput().getAttribute('aria-invalid')).toBeNull();
 
     await submit();
@@ -384,6 +384,7 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
+        'Ayuda: Organización',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -401,6 +402,7 @@ describe('SystemSettingsPageComponent', () => {
       }
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
+        'h-settings-organization',
         'h-settings-region',
         'h-settings-formats',
         'h-settings-reports',
@@ -452,6 +454,12 @@ describe('SystemSettingsPageComponent', () => {
       type(limitInputs()[1], '500');
 
       expect(preview()).not.toContain('días (entre');
+    });
+
+    it('shows a dash for the domain preview while the domain is invalid', () => {
+      type(domainInput(), 'invalid domain');
+
+      expect(preview()).toContain('Dominio institucional —');
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {

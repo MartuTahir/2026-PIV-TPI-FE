@@ -33,6 +33,7 @@ export const SYSTEM_SETTINGS_HELP_SOURCES: Readonly<
   Record<keyof typeof SYSTEM_SETTINGS_HELP_TOPICS, HelpSources>
 > = {
   overview: [`${CATALOG} (L2-4)`, `${CONTROLLER} (L106-107)`, OWNER],
+  organization: [`${CATALOG} (SYS-06)`, RULES, OWNER],
   region: [`${CATALOG} (L33-34)`, `${LANG_PREFERENCE} (L6-18)`, OWNER],
   formats: [`${CATALOG} (L35-36)`, FORMAT_OPTIONS, OWNER],
   reportPeriod: [`${CATALOG} (L37)`, `${RULES} (L164, L186)`, OWNER],

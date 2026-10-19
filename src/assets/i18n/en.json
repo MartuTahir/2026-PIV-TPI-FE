@@ -6437,6 +6437,11 @@
           "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
           "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
         },
+        "organization": {
+          "title": "Organization",
+          "step1": "The institutional domain restricts the email addresses accepted during new user self-registration.",
+          "step2": "It must be a valid domain name (for example, institucion.edu) and changes take effect for subsequent registrations."
+        },
         "region": {
           "title": "Language and region",
           "step1": "The default language is the language the platform opens in; each person can change it and their choice is saved in their browser.",

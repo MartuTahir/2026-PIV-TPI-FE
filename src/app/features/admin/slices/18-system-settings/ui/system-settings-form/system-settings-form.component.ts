@@ -47,7 +47,7 @@ export interface SettingsPreview {
   date: string | null;
   number: string | null;
   period: { days: string; min: string; max: string } | null;
-  institutionalDomain: string;
+  institutionalDomain: string | null;
 }
 
 /** A change to one of the report limits. */

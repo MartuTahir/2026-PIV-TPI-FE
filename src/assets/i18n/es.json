@@ -6438,6 +6438,11 @@
           "step1": "Son los ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y período de los reportes.",
           "step2": "Solo un administrador puede cambiarlos, y los cambios se aplican apenas se guardan."
         },
+        "organization": {
+          "title": "Organización",
+          "step1": "El dominio institucional restringe el correo electrónico aceptado durante el registro de nuevos usuarios.",
+          "step2": "Debe ser un dominio válido (por ejemplo, institucion.edu) y su cambio aplica a las próximas registraciones."
+        },
         "region": {
           "title": "Idioma y región",
           "step1": "El idioma predeterminado es el idioma en el que se abre la plataforma; cada persona puede cambiarlo y su elección queda guardada en su navegador.",

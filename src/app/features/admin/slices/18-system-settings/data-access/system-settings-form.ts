@@ -115,7 +115,7 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
       defaultDays: String(defaultDays),
       maxDays: String(maxDays),
     },
-    institutionalDomain: settings.institutionalDomain,
+    institutionalDomain: settings.institutionalDomain.trim().toLowerCase(),
   };
 }
 
@@ -213,7 +213,7 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
  * separated by dots, with at least one dot (SYS-06, e.g. institucion.edu).
  */
 export const DOMAIN_PATTERN =
-  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 
 /**
  * Checks the institutional domain: mandatory, valid domain name with at least one dot.
@@ -282,7 +282,10 @@ export function changedSettings(
   ) {
     changes.push({ key: SYSTEM_SETTING_KEYS.reportLimits, field: 'reportLimits', value: limits });
   }
-  if (draft.institutionalDomain.trim() !== saved.institutionalDomain.trim()) {
+  if (
+    draft.institutionalDomain.trim().toLowerCase() !==
+    saved.institutionalDomain.trim().toLowerCase()
+  ) {
     changes.push({
       key: SYSTEM_SETTING_KEYS.institutionalDomain,
       field: 'institutionalDomain',
@@ -310,7 +313,10 @@ export function dirtyFields(
   ) {
     fields.push('reportLimits');
   }
-  if (draft.institutionalDomain.trim() !== savedDraft.institutionalDomain.trim()) {
+  if (
+    draft.institutionalDomain.trim().toLowerCase() !==
+    savedDraft.institutionalDomain.trim().toLowerCase()
+  ) {
     fields.push('institutionalDomain');
   }
   return fields;
