@@ -12,7 +12,7 @@ import { Router } from '@angular/router';
 
 import { concatMap, finalize, Observable, of } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericConfirmModal, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -77,6 +77,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericIcon,
     GenericSpinner,
     HelpHintComponent,
@@ -146,7 +147,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               (cancelled)="goBack()"
               (fileSelected)="publishFile($event)"
               (externalSubmitted)="publishExternal($event)"
-              (contentDeleteRequested)="deleteContent($event)"
+              (contentDeleteRequested)="askDeleteContent($event)"
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
@@ -209,6 +210,17 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           />
         }
       }
+
+      <generic-confirm-modal
+        [open]="contentToDelete() !== null"
+        [title]="'courses.resources.confirmDelete.title' | t"
+        [message]="'courses.resources.confirmDelete.body' | t: { title: contentToDeleteTitle() }"
+        [confirmLabel]="'courses.resources.confirmDelete.confirm' | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        [destructive]="true"
+        (confirmed)="confirmDeleteContent()"
+        (cancelled)="contentToDelete.set(null)"
+      />
     </section>
   `,
   styles: `
@@ -331,6 +343,12 @@ export class SectionSettingsPageComponent {
     if (this.contentResource.error()) return [];
     return this.contentResource.value() ?? [];
   });
+  /** Resource the professor asked to delete, waiting for the confirmation. */
+  readonly contentToDelete = signal<string | null>(null);
+  readonly contentToDeleteTitle = computed(
+    () =>
+      this.sectionContents().find(content => content.id === this.contentToDelete())?.title ?? '',
+  );
   readonly canWrite = this.facade.canWrite;
   readonly courseName = computed(() => {
     this.i18n.lang();
@@ -511,6 +529,17 @@ export class SectionSettingsPageComponent {
         error: (error: unknown) =>
           this.contentRequestError.set(contentErrorMessage(error, this.i18n)),
       });
+  }
+
+  askDeleteContent(contentId: string): void {
+    if (!this.canWrite() || this.isPublishingContent()) return;
+    this.contentToDelete.set(contentId);
+  }
+
+  confirmDeleteContent(): void {
+    const contentId = this.contentToDelete();
+    this.contentToDelete.set(null);
+    if (contentId) this.deleteContent(contentId);
   }
 
   deleteContent(contentId: string): void {

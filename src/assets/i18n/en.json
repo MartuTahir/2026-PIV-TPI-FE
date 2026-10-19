@@ -10119,6 +10119,11 @@
       }
     },
     "resources": {
+      "confirmDelete": {
+        "title": "Delete resource",
+        "body": "Do you want to delete “{{ title }}” from the section?",
+        "confirm": "Delete"
+      },
       "openErrorTitle": "Couldn't open the file",
       "popupBlocked": "The browser blocked the new tab. Allow pop-ups and try again.",
       "opening": "Opening file...",
@@ -11178,6 +11183,11 @@
           "countRange": "Enter a whole number greater than 0.",
           "percent": "Percentage of absences (1 to 100)",
           "range": "Enter a whole number between {{ min }} and {{ max }}."
+        },
+        "confirmDelete": {
+          "title": "Remove status",
+          "body": "Do you want to remove the status “{{ name }}”?",
+          "confirm": "Remove"
         },
         "confirmRemove": {
           "title": "Remove status",

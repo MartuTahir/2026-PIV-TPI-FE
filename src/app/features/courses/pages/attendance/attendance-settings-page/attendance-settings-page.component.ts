@@ -13,8 +13,8 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericDisclosure,
   GenericConfirmModal,
+  GenericDisclosure,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -119,7 +119,7 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
               [readOnly]="!canWrite()"
               [serverErrors]="statusErrors()"
               (edit)="editStatus($event)"
-              (remove)="removeStatus($event)"
+              (remove)="askRemoveStatus($event)"
             />
             @if (canWrite()) {
               <div class="row">
@@ -252,6 +252,19 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
         </div>
       }
     </div>
+
+    <generic-confirm-modal
+      [open]="statusToDelete() !== null"
+      [title]="'courses.attendance.settings.confirmDelete.title' | t"
+      [message]="
+        'courses.attendance.settings.confirmDelete.body' | t: { name: statusToDeleteName() }
+      "
+      [confirmLabel]="'courses.attendance.settings.confirmDelete.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmDeleteStatus()"
+      (cancelled)="cancelDeleteStatus()"
+    />
 
     <generic-confirm-modal
       [open]="statusToRemove() !== null"
@@ -446,6 +459,11 @@ export class AttendanceSettingsPageComponent {
   protected readonly confirmation = signal<HideConfirmation>(null);
   /** Status whose removal waits for the professor to confirm it, because records carry it. */
   protected readonly statusToRemove = signal<string | null>(null);
+  /** Status the professor asked to remove, waiting for the first confirmation. */
+  protected readonly statusToDelete = signal<string | null>(null);
+  protected readonly statusToDeleteName = computed(
+    () => this.store.statuses().find(status => status.id === this.statusToDelete())?.name ?? '',
+  );
   protected readonly thresholdError = signal('');
   protected readonly qrError = signal('');
 
@@ -535,6 +553,20 @@ export class AttendanceSettingsPageComponent {
         }
       },
     });
+  }
+
+  protected askRemoveStatus(statusId: string): void {
+    this.statusToDelete.set(statusId);
+  }
+
+  protected confirmDeleteStatus(): void {
+    const statusId = this.statusToDelete();
+    this.statusToDelete.set(null);
+    if (statusId) this.removeStatus(statusId);
+  }
+
+  protected cancelDeleteStatus(): void {
+    this.statusToDelete.set(null);
   }
 
   protected removeStatus(statusId: string, force = false): void {
