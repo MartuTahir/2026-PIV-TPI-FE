@@ -183,12 +183,11 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .alerts-page {
         display: grid;
-        gap: 1.5rem;
+        gap: 1.25rem;
       }
 
       .page-header {
