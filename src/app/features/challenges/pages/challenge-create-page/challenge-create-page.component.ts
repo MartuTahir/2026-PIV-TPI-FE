@@ -193,13 +193,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const only = options.cohorts.length === 1 ? options.cohorts[0] : undefined;
     return only ? { courseId: only.courseId, cohortId: only.value } : undefined;
   });
-  readonly practicalDestinationLabel = computed(
-    () =>
-      this.teaching
-        .options()
-        .cohorts.find(option => option.value === this.practicalDestination()?.cohortId)?.label ??
-      '',
-  );
   readonly practicalConfigurationValid = computed(
     () =>
       !!this.practicalDestination() &&
