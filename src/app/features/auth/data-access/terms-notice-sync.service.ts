@@ -37,6 +37,8 @@ export class TermsNoticeSyncService {
   readonly serverChanges = this.changes.asReadonly();
 
   private baseline: string | null = null;
+  /** The part of the snapshot only an admin can move: the announced version and its revision. */
+  private baselineAdmin: string | null = null;
   /** Whose answers the baseline is made of: a different account starts from scratch. */
   private baselineUser: string | null = null;
   private checking = false;
@@ -73,6 +75,7 @@ export class TermsNoticeSyncService {
     const user = this.tokenStore.userId();
     if (user !== this.baselineUser) {
       this.baseline = null;
+      this.baselineAdmin = null;
       this.baselineUser = user;
     }
     // The re-acceptance requirement also comes from the server, not from what a button assumed.
@@ -93,13 +96,21 @@ export class TermsNoticeSyncService {
       me.preAcceptedTermsVersion ?? null,
       me.currentTermsVersion ?? null,
     ]);
+    // What the caller's own action can move (dismissal, pre-acceptance, the flag) is told apart
+    // from what only an admin moves: a relaunch landing during the caller's action still counts.
+    const adminPart = JSON.stringify([
+      me.scheduledTermsVersion ?? null,
+      me.scheduledTermsRevision ?? null,
+      me.currentTermsVersion ?? null,
+    ]);
     const known = this.baseline !== null;
     const changed = snapshot !== this.baseline;
+    const adminChanged = adminPart !== this.baselineAdmin;
     this.baseline = snapshot;
+    this.baselineAdmin = adminPart;
     // The first read only records where things stand; the claim may still need aligning.
-    if (!own && ((known && changed) || (!known && flagChanged))) {
-      this.changes.update(count => count + 1);
-    }
+    const reload = known ? (own ? adminChanged : changed) : !own && flagChanged;
+    if (reload) this.changes.update(count => count + 1);
   }
 
   private finish(): void {

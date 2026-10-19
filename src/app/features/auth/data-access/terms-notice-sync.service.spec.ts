@@ -232,6 +232,33 @@ describe('TermsNoticeSyncService', () => {
       expect(service.serverChanges()).toBe(0);
     });
 
+    it('still reports an admin relaunch that lands while the caller own action is in flight', () => {
+      claim = true;
+      me.mockReturnValue(
+        of({
+          newerTermsAvailable: true,
+          scheduledTermsVersion: 'v2',
+          scheduledTermsRevision: 'r1',
+        }),
+      );
+      service.check();
+
+      // The caller dismissed v2, but before that read an admin relaunched it: r1 -> r2.
+      me.mockReturnValue(
+        of({
+          newerTermsAvailable: true,
+          scheduledTermsVersion: 'v2',
+          scheduledTermsRevision: 'r2',
+        }),
+      );
+      service.check({ own: true });
+      expect(service.serverChanges()).toBe(1);
+
+      // The poll that follows finds nothing new: it must not be the only chance to notice.
+      service.check();
+      expect(service.serverChanges()).toBe(1);
+    });
+
     it('keeps the dot on when another notice is still waiting', () => {
       claim = true;
       me.mockReturnValue(
