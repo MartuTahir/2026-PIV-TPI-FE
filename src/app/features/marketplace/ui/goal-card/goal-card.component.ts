@@ -181,6 +181,7 @@ export const GOAL_STATUS_TONE: Record<
                 {{ 'marketplace.goals.manage.actions.edit' | t }}
               </a>
 
+              <!-- ui-review: cancelling a goal cannot be undone and opens a confirmation first -->
               <generic-button
                 variant="danger"
                 size="sm"
