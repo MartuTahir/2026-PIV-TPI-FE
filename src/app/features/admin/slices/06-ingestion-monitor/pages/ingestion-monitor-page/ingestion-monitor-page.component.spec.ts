@@ -149,6 +149,12 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(capturedSourceTeam?.()).toBe('T03');
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(element().querySelector('app-ingestion-events-table thead')?.textContent).toContain(
+      'Evento',
+    );
+    expect(element().querySelector('app-ingestion-events-table thead')?.textContent).toContain(
+      'Fecha de Registro',
+    );
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
     expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
 

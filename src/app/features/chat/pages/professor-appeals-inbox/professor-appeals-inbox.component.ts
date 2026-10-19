@@ -264,6 +264,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
 
     .appeals-inbox__list {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 1.25rem;
       margin: 0;
       padding: 0;
@@ -271,11 +272,13 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     }
 
     .appeals-inbox__item {
+      min-width: 0;
       margin: 0;
       padding: 0;
     }
 
     .appeals-inbox--compact {
+      grid-template-columns: minmax(0, 1fr);
       align-content: start;
       justify-items: stretch;
       min-height: 0;
