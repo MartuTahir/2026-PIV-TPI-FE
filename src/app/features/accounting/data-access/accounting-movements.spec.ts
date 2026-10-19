@@ -9,6 +9,7 @@ import {
   filterMovements,
   groupMovementsByDay,
   isMovementPeriod,
+  movementDayLabel,
   periodMonths,
   periodStart,
   summarizeMovements,
@@ -60,13 +61,22 @@ describe('accounting movements', () => {
     expect(movements.map(m => m.id)).toEqual(['coins-a', 'lives-c', 'coins-b']);
   });
 
-  it('falls back to the movement kind when there is no description', () => {
-    expect(movements[1].title).toBe('Desafío');
+  it('names each movement from its kind, never from the backend description', () => {
+    const [purchase] = toWalletMovements(
+      [coin('p', -150, '2026-10-07T10:00:00', 'Coin hold 3cd62bbc-fd1f-4ab9-abdd confirmed')],
+      [],
+      translateEs,
+    );
+
+    expect(purchase.title).toBe('Compra en Mercado');
+    expect(movements[0].title).toBe('Desafío resuelto');
+    expect(movements[1].title).toBe('Vida perdida en un desafío');
   });
 
-  it('filters by resource and accent-insensitive query', () => {
+  it('filters by resource and accent-insensitive query on the title', () => {
     expect(filterMovements(movements, 'lives', '')).toHaveLength(1);
-    expect(filterMovements(movements, 'all', 'pocion')).toHaveLength(1);
+    expect(filterMovements(movements, 'all', 'compra')).toHaveLength(1);
+    expect(filterMovements(movements, 'all', 'DESAFIO')).toHaveLength(2);
   });
 
   it('summarizes gained, spent and lives', () => {
@@ -81,6 +91,62 @@ describe('accounting movements', () => {
     const groups = groupMovementsByDay(movements, SPANISH_DAYS, new Date('2026-10-08T12:00:00'));
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
+  });
+});
+
+describe('movement origin and state', () => {
+  const at = '2026-10-07T10:00:00';
+  const rowOf = (
+    coins: BackendCoinsMovement[],
+    lives: BackendLivesMovement[] = [],
+  ): ReturnType<typeof toWalletMovements> => toWalletMovements(coins, lives, translateEs);
+
+  it('gives a short type apart from the title', () => {
+    const [purchase, credit] = rowOf([coin('a', -150, at), coin('b', 20, at)]);
+
+    expect(purchase.title).toBe('Compra en Mercado');
+    expect(purchase.typeLabel).toBe('Compra');
+    expect(credit.typeLabel).toBe('Desafío resuelto');
+  });
+
+  it('says where a movement comes from', () => {
+    const [market, challenge] = rowOf([coin('a', -150, at), coin('b', 20, at)]);
+
+    expect(market.originLabel).toBe('Mercado');
+    expect(challenge.originLabel).toBe('Desafío');
+  });
+
+  it('has no origin for the starting lives or a reversal', () => {
+    const [initial] = rowOf([], [{ ...life('l', 3, at), movementType: 'INITIAL_CREDIT' }]);
+    const [reversal] = rowOf([coin('r', 300, at, null, 'COINS_REVERSAL')]);
+
+    expect(initial.originLabel).toBeNull();
+    expect(initial.title).toBe('Vidas iniciales');
+    expect(reversal.originLabel).toBeNull();
+  });
+
+  it('marks as reverted only the movement a later entry undid', () => {
+    const [reverted, plain] = rowOf([
+      { ...coin('a', -150, at), reversedByEntryId: 'entry-1' },
+      coin('b', 20, at),
+    ]);
+
+    expect(reverted.reversed).toBe(true);
+    expect(plain.reversed).toBe(false);
+  });
+});
+
+describe('movementDayLabel', () => {
+  const labels = { locale: 'es-AR', today: 'Hoy', yesterday: 'Ayer' };
+  const now = new Date(2026, 9, 8, 12);
+
+  it('names today and yesterday', () => {
+    expect(movementDayLabel(new Date(2026, 9, 8, 9), labels, now)).toBe('Hoy');
+    expect(movementDayLabel(new Date(2026, 9, 7, 23), labels, now)).toBe('Ayer');
+  });
+
+  it('writes older days as day and month', () => {
+    expect(movementDayLabel(new Date(2026, 9, 2, 9), labels, now)).toBe('2 oct');
   });
 });
 
