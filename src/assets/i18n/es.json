@@ -374,6 +374,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Configuración del práctico",
+      "preparing": "Preparando contenido…",
+      "retry": "Continuar al contenido",
+      "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
+      "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
+      "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
+      "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
+    },
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
     "editTitle": "Edición de desafío",
@@ -4333,6 +4342,11 @@
       "statusFailed": "Error de envío",
       "actionAppeal": "Solicitar apelación",
       "actionReport": "Reportar",
+      "actionReply": "Responder",
+      "actionCopy": "Copiar",
+      "menuLabel": "Acciones del mensaje de {{ name }}",
+      "copied": "Mensaje copiado",
+      "copyFailed": "No se pudo copiar el mensaje",
       "statusPendingReview": "En revisión de moderación"
     },
     "appeal": {
@@ -4502,7 +4516,8 @@
       "mutedIndicator": "Silenciado"
     },
     "mute": {
-      "switchLabel": "Silenciar chat",
+      "actionMute": "Silenciar chat",
+      "actionUnmute": "Activar el sonido del chat",
       "stateMuted": "Chat silenciado",
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
@@ -6824,6 +6839,7 @@
       "level": "Nivel actual",
       "xp": "XP total",
       "xpHint": "{{ pct }}% del nivel actual",
+      "levelXp": "Nivel {{ level }} · XP",
       "lives": "Vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
@@ -6848,12 +6864,13 @@
       },
       "checklist": {
         "title": "Condiciones de promoción",
-        "zone": "Estar en la zona de promoción (P90)",
+        "zone": "Estar en el 10 % superior del curso (P90)",
         "zoneOff": "Las zonas se activan con 10 o más inscriptos",
         "lostLives": "No perder vidas",
         "lostLivesValue": "{{ n }} perdidas",
         "mandatory": "Aprobar todos los obligatorios",
         "mandatoryValue": "{{ pct }} % aprobado",
+        "mandatoryCount": "{{ passed }} de {{ total }} obligatorios superados ({{ pct }} %)",
         "ok": "Cumplido",
         "pending": "Pendiente",
         "unknown": "Sin dato"
@@ -7285,12 +7302,10 @@
       "clearFilters": "Limpiar filtros",
       "more": "Más info",
       "detail": {
-        "kind": "Tipo",
         "date": "Fecha y hora",
-        "amount": "Movimiento",
-        "origin": "Origen",
-        "reversal": "Revierte un movimiento anterior",
-        "id": "ID de operación"
+        "amount": "Monto",
+        "status": "Estado",
+        "reversed": "Revertido"
       },
       "resource": "Recurso",
       "resources": {
@@ -7298,8 +7313,8 @@
         "coins": "Monedas",
         "lives": "Vidas"
       },
-      "searchLabel": "Desafío o clase",
-      "searchPlaceholder": "Buscá por nombre",
+      "searchLabel": "Tipo de movimiento",
+      "searchPlaceholder": "Compra, desafío, vida…",
       "period": "Período",
       "periods": {
         "1": "Último mes",
@@ -7341,18 +7356,22 @@
         "lifeOther": "vidas"
       },
       "kinds": {
+        "otherCoins": "Otro movimiento de monedas",
+        "otherLives": "Otro movimiento de vidas",
         "coins": {
-          "CHALLENGE_CREDIT": "Desafío",
-          "DIRECT_PURCHASE_DEBIT": "Mercado · Compra",
-          "AUCTION_WIN_DEBIT": "Mercado · Subasta",
-          "COINS_REVERSAL": "Reversión"
+          "CHALLENGE_CREDIT": "Desafío resuelto",
+          "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",
+          "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
+          "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
+          "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
+          "COINS_REVERSAL": "Reversión de un movimiento"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
-          "CHALLENGE_DEDUCT": "Desafío",
-          "CHALLENGE_RECOVERY_CREDIT": "Recuperación",
-          "LIFE_PURCHASE_CREDIT": "Mercado · Compra",
-          "LIFE_REVERSAL": "Reversión"
+          "CHALLENGE_DEDUCT": "Vida perdida en un desafío",
+          "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
+          "LIFE_REVERSAL": "Reversión de un movimiento"
         }
       }
     },

@@ -187,6 +187,22 @@ const TERMS_SYNC_MS = 60_000;
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 
+      /* Challenge authoring uses the available viewport instead of the shell's reading width. */
+      .content:has(app-challenge-create-page) {
+        max-width: none;
+        margin-inline: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(
+          100dvh - var(--shell-header-height) - var(--shell-pad-top) - var(--shell-pad-bottom)
+        );
+      }
+
+      .content:has(app-challenge-create-page) > app-challenge-create-page {
+        flex: 1;
+        min-height: 0;
+      }
+
       .content:focus {
         outline: none;
       }
