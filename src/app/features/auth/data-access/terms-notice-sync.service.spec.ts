@@ -103,6 +103,30 @@ describe('TermsNoticeSyncService', () => {
       expect(service.serverChanges()).toBe(1);
     });
 
+    it('notices a cancel + edit + reschedule of the same code that fell between two reads', () => {
+      me.mockReturnValue(
+        of({
+          newerTermsAvailable: true,
+          scheduledTermsVersion: 'v2',
+          scheduledTermsRevision: 'r1',
+        }),
+      );
+      service.check();
+
+      // Nothing else moved for an account that dismissed nothing: only the schedule revision.
+      me.mockReturnValue(
+        of({
+          newerTermsAvailable: true,
+          scheduledTermsVersion: 'v2',
+          scheduledTermsRevision: 'r2',
+        }),
+      );
+      service.check();
+
+      expect(patchClaims).not.toHaveBeenCalled();
+      expect(service.serverChanges()).toBe(1);
+    });
+
     it('notices another version being announced in place of the previous one', () => {
       me.mockReturnValue(of({ newerTermsAvailable: true, scheduledTermsVersion: 'v2' }));
       service.check();

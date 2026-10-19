@@ -19,7 +19,9 @@ export interface TermsCheckOptions {
  * The flag lives in the session claims, which are only read at login / refresh, so an admin
  * scheduling a version would otherwise reach nobody until they reload. The shell calls
  * {@link check} on a timer. Each answer is reduced to a snapshot of what the notice is about
- * (the announced version, a pending cancellation, what the account dismissed or pre-accepted):
+ * (the announced version and its revision, a pending cancellation, what the account dismissed or
+ * pre-accepted). The revision matters because an admin can cancel, edit and schedule the same code
+ * again between two reads, which changes nothing else for an account that dismissed nothing:
  * the flag alone is not enough, because a cancelled launch that is relaunched under the same
  * code leaves it at `true` while everything behind it changed. When the snapshot changes, the
  * claim is aligned (the dots follow) and {@link serverChanges} ticks, so a screen showing the
@@ -71,6 +73,7 @@ export class TermsNoticeSyncService {
     const snapshot = JSON.stringify([
       next,
       me.scheduledTermsVersion ?? null,
+      me.scheduledTermsRevision ?? null,
       me.cancelledTermsVersion ?? null,
       me.termsLastSeenVersion ?? null,
       me.preAcceptedTermsVersion ?? null,

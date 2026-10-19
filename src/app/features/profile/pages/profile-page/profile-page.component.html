@@ -409,6 +409,37 @@
                     </div>
                   </generic-callout>
                 }
+                @if (currentUnacknowledged(); as current) {
+                  <generic-callout
+                    tone="info"
+                    [title]="
+                      'profile.terms.currentNoticeTitle' | t: { version: current.versionCode }
+                    "
+                  >
+                    <p>{{ 'profile.terms.currentNoticeBody' | t }}</p>
+                    @if (currentNoticeError()) {
+                      <generic-callout tone="danger">{{ currentNoticeError() }}</generic-callout>
+                    }
+                    <div class="row start">
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="currentNoticeDismissing()"
+                        (click)="dismissCurrentNotice()"
+                      >
+                        {{ 'profile.terms.currentNoticeDismiss' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="primary"
+                        size="sm"
+                        [disabled]="currentNoticeAccepting()"
+                        (click)="acceptCurrentNotice()"
+                      >
+                        {{ 'profile.terms.currentNoticeAccept' | t }}
+                      </generic-button>
+                    </div>
+                  </generic-callout>
+                }
                 @if (upcomingTerms(); as upcoming) {
                   <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
                   @let effective = upcoming.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC';

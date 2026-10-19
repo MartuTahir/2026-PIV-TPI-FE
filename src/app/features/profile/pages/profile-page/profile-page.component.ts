@@ -248,6 +248,24 @@ export class ProfilePageComponent {
     return current;
   });
   protected readonly currentGraceAccepting = signal(false);
+
+  /**
+   * The ACTIVE version when it carries no deadline (so it never blocks), the caller accepted an
+   * older one and has not marked this one as seen. Nothing else in the profile lets the caller
+   * clear that notice, so it gets its own callout; with a deadline the grace callout above applies.
+   */
+  protected readonly currentUnacknowledged = computed(() => {
+    const current = this.currentTermsResource.value();
+    const me = this.me();
+    if (!current || !me?.termsVersion || me.termsReacceptanceRequired) return null;
+    if (current.enforcementDate != null) return null;
+    if (me.termsVersion === current.versionCode) return null;
+    if (me.termsLastSeenVersion === current.versionCode) return null;
+    return current;
+  });
+  protected readonly currentNoticeDismissing = signal(false);
+  protected readonly currentNoticeAccepting = signal(false);
+  protected readonly currentNoticeError = signal<string | null>(null);
   protected readonly currentGraceError = signal<string | null>(null);
 
   /**
@@ -365,6 +383,8 @@ export class ProfilePageComponent {
       seenServerChanges = changes;
       untracked(() => {
         this.currentTermsResource.reload();
+        // An expanded upcoming text is keyed by its code, which a relaunch keeps: read it again.
+        this.upcomingDocResource.reload();
         this.refreshMe();
       });
     });
@@ -734,6 +754,38 @@ export class ProfilePageComponent {
   }
 
   /** Accepts the currently ACTIVE version early, before its grace period's deadline. */
+  /** "Entendido" on a non-blocking ACTIVE version: marks it as seen without accepting it. */
+  protected dismissCurrentNotice(): void {
+    const current = this.currentUnacknowledged();
+    if (!current || this.currentNoticeDismissing()) return;
+    this.runTermsAction(
+      this.termsService.dismissTermsNotice(current.versionCode),
+      this.currentNoticeDismissing,
+      this.currentNoticeError,
+      'profile.terms.currentNoticeFailed',
+      () => {
+        this.me.update(me => (me ? { ...me, termsLastSeenVersion: current.versionCode } : me));
+        this.termsSync.check({ own: true });
+      },
+    );
+  }
+
+  /** Accepts a non-blocking ACTIVE version the caller had not accepted. */
+  protected acceptCurrentNotice(): void {
+    const current = this.currentUnacknowledged();
+    if (!current || this.currentNoticeAccepting()) return;
+    this.runTermsAction(
+      this.termsService.acceptTerms(current.versionCode),
+      this.currentNoticeAccepting,
+      this.currentNoticeError,
+      'profile.terms.currentNoticeFailed',
+      () => {
+        this.termsSync.check({ own: true });
+        this.refreshMe();
+      },
+    );
+  }
+
   protected acceptCurrentGrace(): void {
     const current = this.currentGracePending();
     if (!current || this.currentGraceAccepting()) return;

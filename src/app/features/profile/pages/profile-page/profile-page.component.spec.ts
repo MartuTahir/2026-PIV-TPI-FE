@@ -396,6 +396,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   let termsNoticePending: WritableSignal<boolean>;
   let serverChanges: WritableSignal<number>;
   let reloadCurrentTerms: Mock<() => void>;
+  let reloadUpcomingDoc: Mock<() => void>;
 
   const upcomingSummary = {
     versionCode: 'v2',
@@ -438,6 +439,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     termsNoticePending = signal(true);
     serverChanges = signal(0);
     reloadCurrentTerms = vi.fn();
+    reloadUpcomingDoc = vi.fn();
 
     const currentResource = {
       value: (): TermsOfServiceDocument => currentDoc,
@@ -449,6 +451,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       value: (): TermsOfServiceDocument => fullUpcomingDoc,
       isLoading: (): boolean => false,
       error: (): unknown => undefined,
+      reload: (): void => reloadUpcomingDoc(),
     };
 
     TestBed.configureTestingModule({
@@ -553,7 +556,72 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     fixture.detectChanges();
 
     expect(reloadCurrentTerms).toHaveBeenCalledTimes(1);
+    // The expanded text of a relaunched code must not stay the old one.
+    expect(reloadUpcomingDoc).toHaveBeenCalledTimes(1);
     expect(profileMe.mock.calls.length).toBeGreaterThan(meCalls);
+  });
+
+  describe('a non-blocking version in force that the caller has not acknowledged', () => {
+    const accepted = { ...me, termsVersion: 'v0' };
+
+    it('offers to mark it as seen or accept it, since nothing else clears its dot', () => {
+      createFixture(accepted);
+      openSecurityTab();
+
+      expect(host.textContent).toContain('Nueva versión vigente (v1)');
+      expect(findButton('Entendido')).toBeTruthy();
+    });
+
+    it('marks it as seen with the version code and lets the server decide the dots', () => {
+      createFixture(accepted);
+      openSecurityTab();
+
+      findButton('Entendido')?.click();
+      fixture.detectChanges();
+
+      expect(dismissTermsNotice).toHaveBeenCalledWith('v1');
+      expect(termsCheck).toHaveBeenCalledWith({ own: true });
+      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+    });
+
+    it('accepts it from the notice', () => {
+      createFixture(accepted);
+      openSecurityTab();
+      const notice = Array.from(host.querySelectorAll('generic-callout')).find(callout =>
+        callout.textContent?.includes('Nueva versión vigente (v1)'),
+      );
+
+      Array.from(notice?.querySelectorAll('button') ?? [])
+        .find(button => button.textContent?.trim() === 'Aceptar ahora')
+        ?.click();
+
+      expect(acceptTerms).toHaveBeenCalledWith('v1');
+      expect(termsCheck).toHaveBeenCalledWith({ own: true });
+    });
+
+    it('does not show up once the caller accepted that version or marked it as seen', () => {
+      createFixture({ ...me, termsVersion: 'v1' });
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+
+      TestBed.resetTestingModule();
+      createFixture({ ...accepted, termsLastSeenVersion: 'v1' });
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+    });
+
+    it('stays out when the version has a deadline: the grace notice covers it', () => {
+      const withDeadline = { ...currentDoc, enforcementDate: '2099-01-01T00:00:00Z' };
+      currentDoc.enforcementDate = withDeadline.enforcementDate;
+      try {
+        createFixture(accepted);
+        openSecurityTab();
+
+        expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+      } finally {
+        currentDoc.enforcementDate = null;
+      }
+    });
   });
 
   it('says in the title when the upcoming version takes effect', () => {
