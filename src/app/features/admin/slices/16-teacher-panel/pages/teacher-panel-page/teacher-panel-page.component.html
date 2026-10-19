@@ -108,13 +108,13 @@
             (valueChange)="search.set($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Riesgo"
+            label="Riesgo"
             [options]="filterItems()"
             [selected]="filter()"
             (chosen)="onRiskFilterChange($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Evolución"
+            label="Evolución"
             [options]="trendItems()"
             [selected]="trendFilter()"
             (chosen)="onTrendFilterChange($event)"

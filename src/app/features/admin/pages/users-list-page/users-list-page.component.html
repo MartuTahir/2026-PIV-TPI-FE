@@ -12,19 +12,21 @@
       [value]="searchText()"
       (valueChange)="setQuery($event)"
     />
-    <app-multi-select-dropdown
+    <generic-filter-chips
       class="toolbar-filter"
       label="Rol"
+      [multiple]="true"
       [options]="roleOptions()"
-      [selected]="roleFilter()"
-      (selectionChange)="setRole($event)"
+      [value]="roleFilter()"
+      (valueChange)="setRole($event)"
     />
-    <app-multi-select-dropdown
+    <generic-filter-chips
       class="toolbar-filter"
       label="Estado"
+      [multiple]="true"
       [options]="statusOptions"
-      [selected]="statusFilter()"
-      (selectionChange)="setStatus($event)"
+      [value]="statusFilter()"
+      (valueChange)="setStatus($event)"
     />
     <div class="toolbar-clear">
       @if (hasFilters()) {

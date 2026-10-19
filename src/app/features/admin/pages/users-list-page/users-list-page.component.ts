@@ -20,6 +20,7 @@ import {
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
+  GenericFilterChips,
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
@@ -34,7 +35,6 @@ import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { AdminUser } from '../../data-access/admin-users.model';
-import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
   UserDeleteDialogComponent,
@@ -132,7 +132,6 @@ function statusValues(raw: string | undefined): string[] {
     NgTemplateOutlet,
     RouterLink,
     RoleLabelPipe,
-    MultiSelectDropdownComponent,
     GenericAvatar,
     GenericBadge,
     GenericButton,
@@ -142,6 +141,7 @@ function statusValues(raw: string | undefined): string[] {
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,
+    GenericFilterChips,
     GenericPagination,
     GenericSearchField,
     GenericSkeleton,
