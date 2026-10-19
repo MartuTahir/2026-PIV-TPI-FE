@@ -13,11 +13,11 @@ describe('AlertSeverityBadgeComponent', () => {
     fixture = TestBed.createComponent(AlertSeverityBadgeComponent);
   });
 
-  it('renders a critical alert in red', () => {
+  it('renders a critical alert with the danger tone', () => {
     fixture.componentRef.setInput('severity', 'CRITICA');
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.tone()).toBe('red');
+    expect(fixture.componentInstance.tone()).toBe('danger');
     expect(textOf(fixture)).toContain('Crítica');
   });
 

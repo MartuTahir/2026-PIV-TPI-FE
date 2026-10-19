@@ -15,7 +15,6 @@ import {
 
 import {
   GenericButton,
-  GenericIcon,
   GenericPopover,
   GenericStatusIcon,
   GenericTitle,
@@ -38,7 +37,7 @@ import { HelpTopic } from './help-hint.models';
 @Component({
   selector: 'app-help-hint',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
+  imports: [GenericButton, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help-hint.component.html',
   styleUrl: './help-hint.component.css',
@@ -62,9 +61,6 @@ export class HelpHintComponent {
 
   /** Accessible name of the button; by default "Ayuda: <title>". */
   readonly buttonLabel = input('');
-
-  /** Mark of the button: the "i" of a concept, or the "?" of a form field. */
-  readonly glyph = input<'info' | 'question'>('info');
 
   /**
    * Side of the button where the pop opens (it flips by itself when there is no room). A screen

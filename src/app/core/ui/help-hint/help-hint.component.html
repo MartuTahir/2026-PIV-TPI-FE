@@ -9,11 +9,7 @@
   (closed)="onClosed()"
 >
   <span popoverTrigger class="glyph">
-    @if (glyph() === 'question') {
-      <span class="question" aria-hidden="true">?</span>
-    } @else {
-      <generic-status-icon tone="info" [size]="16" />
-    }
+    <generic-status-icon tone="info" [size]="16" />
   </span>
 
   <!-- The content is only created while the help is open: with many hints on a page, nothing is built for the closed ones. -->
@@ -24,11 +20,10 @@
         <generic-button
           variant="ghost"
           size="sm"
-          [iconOnly]="true"
           [ariaLabel]="'core.helpHint.close' | t"
           (click)="requestClose()"
         >
-          <generic-icon name="close" [size]="16" />
+          {{ 'common.actions.close' | t }}
         </generic-button>
       </div>
 

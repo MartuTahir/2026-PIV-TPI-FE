@@ -155,14 +155,8 @@
       <generic-callout tone="danger">
         <div class="alert-row">
           <span>{{ actionError() }}</span>
-          <generic-button
-            variant="quiet"
-            size="sm"
-            iconOnly
-            [ariaLabel]="'courses.common.close' | t"
-            (click)="dismissActionError()"
-          >
-            <generic-icon name="close" [size]="14" label="" />
+          <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
+            {{ 'common.actions.close' | t }}
           </generic-button>
         </div>
       </generic-callout>

@@ -11,7 +11,7 @@
         <div class="status-summary">
           <generic-badge
             [tone]="configuredCount() >= 5 ? 'success' : 'gold'"
-            appearance="solid"
+            appearance="soft"
             size="md"
           >
             {{ 'roscoCreator.ready' | t: { done: configuredCount(), enabled: enabledCount() } }}

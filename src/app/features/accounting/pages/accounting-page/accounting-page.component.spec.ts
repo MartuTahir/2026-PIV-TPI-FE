@@ -401,7 +401,9 @@ describe('AccountingPageComponent', () => {
       expect(latest.querySelectorAll('.recent-row').length).toBe(5);
       expect(auctions.querySelectorAll('.recent-row').length).toBe(2);
       expect(auctions.querySelectorAll('.recent-row generic-item-icon').length).toBe(2);
-      expect(auctions.textContent).toContain('Espada');
+      // The backend description is free text that may carry ids: the row is named by its kind.
+      expect(auctions.textContent).toContain('Subasta ganada en Mercado');
+      expect(auctions.textContent).not.toContain('Espada');
     });
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {

@@ -34,12 +34,12 @@ describe('FieldHelpComponent', () => {
     expect(button().getAttribute('aria-label')).toBe('Ayuda sobre: Reintentos permitidos');
   });
 
-  it('hides the decorative question mark from assistive technology', async () => {
+  it('uses the shared information icon for every field help button', async () => {
     await render('coins');
 
-    const glyph = (fixture.nativeElement as HTMLElement).querySelector('.question');
-    expect(glyph?.getAttribute('aria-hidden')).toBe('true');
-    expect(glyph?.textContent?.trim()).toBe('?');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('generic-status-icon[tone="info"]')).not.toBeNull();
+    expect(root.querySelector('.question')).toBeNull();
   });
 
   it('is reachable by keyboard like any button', async () => {

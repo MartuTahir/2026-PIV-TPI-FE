@@ -197,9 +197,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
           <generic-button
             variant="ghost"
             size="sm"
-            [iconOnly]="true"
-            [ariaLabel]="'evidencePanel.timeline.zoom.out' | t"
-            [attr.title]="'evidencePanel.timeline.zoom.out' | t"
             [disabled]="chartZoom() <= minChartZoom"
             (click)="zoomChart(1 / 1.5)"
           >
@@ -212,14 +209,12 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               <circle cx="10" cy="10" r="6" />
               <path d="m15 15 5 5M7 10h6" />
             </svg>
+            {{ 'evidencePanel.timeline.zoom.out' | t }}
           </generic-button>
           <span class="timeline__zoom-value" role="status">{{ chartZoom().toFixed(1) }}×</span>
           <generic-button
             variant="ghost"
             size="sm"
-            [iconOnly]="true"
-            [ariaLabel]="'evidencePanel.timeline.zoom.in' | t"
-            [attr.title]="'evidencePanel.timeline.zoom.in' | t"
             [disabled]="chartZoom() >= maxChartZoom"
             (click)="zoomChart(1.5)"
           >
@@ -232,13 +227,11 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               <circle cx="10" cy="10" r="6" />
               <path d="m15 15 5 5M7 10h6M10 7v6" />
             </svg>
+            {{ 'evidencePanel.timeline.zoom.in' | t }}
           </generic-button>
           <generic-button
             variant="ghost"
             size="sm"
-            [iconOnly]="true"
-            [ariaLabel]="'evidencePanel.timeline.zoom.reset' | t"
-            [attr.title]="'evidencePanel.timeline.zoom.reset' | t"
             [disabled]="chartZoom() === 1"
             (click)="resetChartZoom()"
           >
@@ -250,6 +243,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             >
               <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
             </svg>
+            {{ 'evidencePanel.timeline.zoom.reset' | t }}
           </generic-button>
         </div>
         <div
@@ -540,12 +534,10 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             <generic-button
               variant="ghost"
               size="sm"
-              [iconOnly]="true"
-              [destructive]="true"
               [ariaLabel]="'evidencePanel.detail.drawer.close' | t"
               (click)="closeDetail()"
             >
-              <generic-icon name="close" [size]="20" aria-hidden="true" />
+              {{ 'common.actions.close' | t }}
             </generic-button>
           </header>
           <div class="timeline__detail-body">
@@ -692,7 +684,10 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       inset-block-end: 2.75rem;
       z-index: 2;
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       align-items: center;
+      max-width: calc(100% - 1.5rem);
       gap: 0.25rem;
       padding: 0.25rem;
       border: 1px solid var(--tpi-border);
