@@ -35,6 +35,14 @@ export interface ArcadeQuestionSignView {
           readonly before: string;
           readonly gap: string | null;
           readonly near: boolean;
+          /** The gap's color, shared with its plank and its hole. */
+          readonly color?: string;
+        }[];
+        /** The planks each hole can take, so the options of every gap are read in one place. */
+        readonly options?: readonly {
+          readonly gap: number;
+          readonly color: string;
+          readonly words: readonly string[];
         }[];
       }
     | {

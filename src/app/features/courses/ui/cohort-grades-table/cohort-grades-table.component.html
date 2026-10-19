@@ -14,6 +14,8 @@
   >
     <ng-template genericTableRowDetail>
       <app-cohort-grade-breakdown
+        [cohortId]="cohortId()"
+        [expandedChallengeId]="expandedChallengeId()"
         [state]="breakdownState()"
         [breakdown]="breakdown()"
         [columns]="detailColumns()"

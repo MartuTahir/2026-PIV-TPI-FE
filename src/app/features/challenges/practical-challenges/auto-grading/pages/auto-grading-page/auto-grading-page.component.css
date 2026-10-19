@@ -61,3 +61,40 @@
   display: block;
   width: 100%;
 }
+
+.auto-grading-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.auto-grading-summary-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6, 1.5rem);
+  margin: 0;
+}
+
+.auto-grading-summary-term {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.auto-grading-summary-value {
+  margin: 0;
+  font-weight: 500;
+  color: var(--tpi-text);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
