@@ -2931,6 +2931,12 @@ export class World3dService {
     return view;
   }
 
+  /** Sets the camera view mode directly. */
+  setView(view: View): void {
+    this.camController?.setView(view);
+    this.charController?.setViewFirst(view === 'first');
+  }
+
   /**
    * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
@@ -3308,7 +3314,10 @@ export class World3dService {
         ? build.baseHeight
         : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
     const leftHand = this.findPart(g, n => n.includes('handslot') && n.endsWith('l'));
-    if (book && leftHand) leftHand.add(book);
+    if (book && leftHand) {
+      book.rotation.y = Math.PI;
+      leftHand.add(book);
+    }
     await this.attachMentorProps(g, h, biomeAccessory(this.biome).props);
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
     return [g, clipSets.flat()];

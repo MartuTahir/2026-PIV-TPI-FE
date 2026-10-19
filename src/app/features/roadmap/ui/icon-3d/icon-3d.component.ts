@@ -4,10 +4,14 @@ import * as THREE from 'three';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { ICON_CAMERA_POSITION, buildIconObject, orientIconForCamera } from './icon-3d-geometries';
 
+/** Cache of rendered 2D icon canvases to prevent WebGL context exhaustion across rapid toggles. */
+const ICON_CACHE = new Map<string, HTMLCanvasElement>();
+
 /**
  * Static 3D render (Three.js, no animation loop) of one icon of the catalog — used by the
  * challenge icon picker (HU-43, T-43.3) so it matches the roadmap's 3D worlds instead of
- * pixel art. One WebGLRenderer per icon, disposed on destroy; renders once, not per frame.
+ * pixel art. Disposed cleanly on destroy with forced context loss, and cached on 2D canvas
+ * to prevent browser WebGL context exhaustion when toggling panels.
  * Degrades to a blank canvas (no throw) where WebGL isn't available, e.g. jsdom in tests.
  */
 @Component({
@@ -31,12 +35,29 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.renderer?.dispose();
+    if (this.renderer) {
+      try {
+        this.renderer.forceContextLoss();
+        this.renderer.dispose();
+      } catch {
+        // Ignored on teardown
+      }
+      this.renderer = undefined;
+    }
   }
 
   private render(): void {
     const canvas = this.canvasRef().nativeElement;
     const size = this.size();
+    const iconKey = this.iconKey();
+    const cacheKey = `${iconKey}_${size}`;
+
+    const cached = ICON_CACHE.get(cacheKey);
+    if (cached) {
+      const ctx = canvas.getContext('2d');
+      ctx?.drawImage(cached, 0, 0);
+      return;
+    }
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setSize(size, size, false);
@@ -55,9 +76,19 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
     fill.position.set(-2, -1, -1);
     scene.add(fill);
 
-    const iconKey = this.iconKey();
     scene.add(orientIconForCamera(iconKey, buildIconObject(iconKey), ICON_CAMERA_POSITION));
 
     renderer.render(scene, camera);
+
+    try {
+      const copy = document.createElement('canvas');
+      copy.width = size;
+      copy.height = size;
+      const copyCtx = copy.getContext('2d');
+      copyCtx?.drawImage(canvas, 0, 0);
+      ICON_CACHE.set(cacheKey, copy);
+    } catch {
+      // Ignored if 2d context or draw fails
+    }
   }
 }

@@ -125,6 +125,26 @@ import {
 /** How long the controls line stays on screen after entering the unit. */
 const HINT_MS = 8000;
 
+export const CAMERA_VIEW_KEY = 'tpi.camera.view';
+
+export function readCameraView(): View {
+  try {
+    const val = localStorage.getItem(CAMERA_VIEW_KEY);
+    if (val === 'third' || val === 'first' || val === 'free') return val;
+  } catch {
+    // Storage access can throw in private browsing.
+  }
+  return 'third';
+}
+
+export function storeCameraView(view: View): void {
+  try {
+    localStorage.setItem(CAMERA_VIEW_KEY, view);
+  } catch {
+    // Storage access can throw in private browsing.
+  }
+}
+
 @Component({
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -619,7 +639,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
-  readonly view = signal<View>('free');
+  readonly view = signal<View>(readCameraView());
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -880,6 +900,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.theme.environment(),
       )
       .then(() => {
+        this.world3d.setView(this.view());
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.loading.set(false);
         this.worldReady.set(true);
@@ -894,9 +915,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     window.location.reload();
   }
 
+  /** Switches to a specific camera view and saves preference. */
+  setCameraView(nextView: View): void {
+    this.view.set(nextView);
+    storeCameraView(nextView);
+    this.world3d.setView(nextView);
+  }
+
   /** Toggles first/third person camera (also with the V key). */
   protected toggleView(): void {
-    this.view.set(this.world3d.toggleView());
+    const views: View[] = ['third', 'first', 'free'];
+    const currentIndex = views.indexOf(this.view());
+    const next = views[(currentIndex + 1) % views.length];
+    this.setCameraView(next);
   }
 
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
@@ -918,10 +949,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     // Escape closes the topmost layer first: talk, then the inventory panel,
-    // then the shop. Guarded by state (not `return` unconditionally) so a
+    // then contents, then challenge, then reading, then the shop. Guarded by state (not `return` unconditionally) so a
     // closed layer falls through to the next one instead of swallowing the key.
     if (e.key === 'Escape' && this.inventoryOpen()) {
       this.closeInventory();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.contentsOpen()) {
+      this.contentsOpen.set(false);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.challenge()) {
+      this.challenge.set(null);
       e.preventDefault();
       return;
     }
@@ -934,6 +975,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.closeReading();
       }
       return;
+    }
+    // Enter closes contents or challenge when not focused on an interactive control.
+    if (e.key === 'Enter' && !onControl) {
+      if (this.contentsOpen()) {
+        this.contentsOpen.set(false);
+        e.preventDefault();
+        return;
+      }
+      if (this.challenge()) {
+        this.challenge.set(null);
+        e.preventDefault();
+        return;
+      }
     }
     if (
       (e.key === 'e' || e.key === 'E') &&
