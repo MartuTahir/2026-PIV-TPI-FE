@@ -27,20 +27,13 @@
   }
 }
 
-/*
- * Rendered in the top bar. The breadcrumb keeps a bottom margin of its own: the row cancels it so
- * the bar centers the text, and the help sits on the text line, not on the breadcrumb box.
- */
+/* Rendered in the top bar; cancel the breadcrumb's bottom margin so the bar centers its text. */
 .crumb-row {
   display: flex;
   align-items: flex-start;
   gap: var(--space-1);
   min-width: 0;
   margin-bottom: calc(var(--space-3) * -1);
-}
-
-.crumb-row app-help-hint {
-  margin-top: calc(var(--space-1) / -2);
 }
 
 .title-row {
