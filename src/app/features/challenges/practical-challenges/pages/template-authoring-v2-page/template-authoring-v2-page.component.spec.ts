@@ -989,14 +989,42 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(actions.hidden).toBe(true);
     });
 
-    it('starts unchanged and disables both buttons', () => {
+    it('starts unchanged and allows confirming the valid rubric from the header', () => {
       const host = openRubric();
 
       expect(host.querySelector('.challenge-actions .status')?.textContent).toContain(
         'Sin cambios',
       );
       expect(host.querySelector('.status-dirty')).toBeNull();
-      expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([true, false]);
+    });
+
+    it('confirms the unchanged rubric from the header before saving edited IDE content', () => {
+      const host = openRubric();
+
+      headerButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(rubricApi.save).toHaveBeenCalledTimes(1);
+      expect(rubricApi.save.mock.calls[0] as unknown).toEqual([
+        { mode: 'preset', presetName: 'introductory', presetVersion: 1 },
+      ]);
+      expect(fixture.componentInstance.rubricDirty()).toBe(false);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      fixture.componentInstance.selectTab('content');
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      fixture.detectChanges();
+      headerButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).toHaveBeenCalledWith(
+        [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
+        [],
+      );
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
     });
 
     it('reports the rubric changes with the same dirty style as the content', () => {
