@@ -385,7 +385,6 @@ export const gradeError = (
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .correction-page {

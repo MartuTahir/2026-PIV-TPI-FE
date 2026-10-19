@@ -734,12 +734,11 @@ const writeEditorHeight = (key: string, height: number): void => {
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .content {
         display: grid;
-        gap: 1.5rem;
+        gap: 1.25rem;
       }
 
       .content__back {

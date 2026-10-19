@@ -59,7 +59,6 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .preview-page {

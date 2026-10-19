@@ -8,9 +8,7 @@
 
 .tracking {
   display: grid;
-  gap: var(--space-5);
-  max-width: 75rem;
-  margin-inline: auto;
+  gap: 1.25rem;
   color: var(--tpi-text);
 }
 

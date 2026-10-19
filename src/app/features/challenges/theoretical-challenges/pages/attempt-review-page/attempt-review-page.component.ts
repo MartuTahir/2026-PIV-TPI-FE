@@ -234,14 +234,11 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .review-page {
         display: grid;
-        gap: 1rem;
-        max-width: 48rem;
-        margin: 0 auto;
+        gap: 1.25rem;
       }
 
       .visually-hidden {

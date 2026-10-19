@@ -283,8 +283,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     `
       .review-page {
         display: grid;
-        gap: 1.5rem;
-        max-width: 60rem;
+        gap: 1.25rem;
       }
 
       .header,

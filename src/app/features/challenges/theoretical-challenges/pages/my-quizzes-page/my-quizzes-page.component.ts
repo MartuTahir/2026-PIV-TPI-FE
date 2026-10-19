@@ -125,13 +125,12 @@ const PAGE_SIZE = 20;
       :host {
         display: block;
         min-width: 0;
-        padding: var(--space-4) var(--space-5);
       }
 
       .quizzes-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-3);
+        gap: 1.25rem;
         min-width: 0;
       }
 
