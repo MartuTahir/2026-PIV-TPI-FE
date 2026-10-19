@@ -17,3 +17,10 @@
   font-weight: 500;
   color: var(--tpi-text);
 }
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}

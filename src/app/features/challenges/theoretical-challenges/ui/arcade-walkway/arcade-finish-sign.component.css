@@ -6,7 +6,7 @@
 :host(.finish-sign) {
   position: absolute;
   z-index: 5;
-  top: 8cqh;
+  top: max(8cqh, 4.5rem);
   left: 50%;
   display: grid;
   justify-items: center;

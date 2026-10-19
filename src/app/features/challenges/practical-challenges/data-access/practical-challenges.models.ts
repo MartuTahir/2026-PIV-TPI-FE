@@ -48,6 +48,15 @@ export enum AttemptStatus {
 }
 
 /**
+ * How an attempt is solved, decided by the backend per attempt and mirroring
+ * its `ResolutionMode` enum: in the desktop app, or in the browser.
+ */
+export enum ResolutionMode {
+  Workspace = 'WORKSPACE',
+  Inline = 'INLINE',
+}
+
+/**
  * Full detail of an attempt, matching `AttemptDetailResponse`.
  *
  * Only student-visible fields are modelled: correction-reserved content is not
@@ -61,6 +70,8 @@ export interface AttemptDetail {
   readonly challengeRepositoryUrl: string | null;
   readonly challengeVersionCommitSha: string | null;
   readonly status: AttemptStatus;
+  /** How this attempt is solved, so the screen opens the right one. */
+  readonly resolutionMode: ResolutionMode;
   readonly creationDatetime: string;
 }
 
