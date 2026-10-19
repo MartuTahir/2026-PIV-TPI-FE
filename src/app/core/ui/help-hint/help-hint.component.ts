@@ -22,7 +22,7 @@ import {
   PopoverPlacement,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../i18n';
+import { I18nPort, TPipe } from '../../i18n';
 import { HelpTopic } from './help-hint.models';
 
 /**
@@ -49,8 +49,22 @@ export class HelpHintComponent {
   private readonly overlays = inject(OverlayContainer);
   private readonly root = viewChild<ElementRef<HTMLElement>>('root');
 
-  /** What to explain. */
-  readonly topic = input.required<HelpTopic>();
+  private readonly i18n = inject(I18nPort);
+
+  /** What to explain, as translation keys. Leave it unset to pass `title` and `steps` instead. */
+  readonly topic = input<HelpTopic | null>(null);
+
+  /** Already translated title, used when there is no `topic` (e.g. a field help built in code). */
+  readonly title = input('');
+
+  /** Already translated steps, used when there is no `topic`. */
+  readonly steps = input<readonly string[]>([]);
+
+  /** Accessible name of the button; by default "Ayuda: <title>". */
+  readonly buttonLabel = input('');
+
+  /** Mark of the button: the "i" of a concept, or the "?" of a form field. */
+  readonly glyph = input<'info' | 'question'>('info');
 
   /**
    * Side of the button where the pop opens (it flips by itself when there is no room). A screen
@@ -60,8 +74,8 @@ export class HelpHintComponent {
 
   protected readonly open = signal(false);
   /** Current step. It goes back to the first one when the topic changes. */
-  protected readonly index = linkedSignal<HelpTopic, number>({
-    source: this.topic,
+  protected readonly index = linkedSignal<readonly string[], number>({
+    source: () => this.stepTexts(),
     computation: () => 0,
   });
   /** The pop is fading out: it closes when that finishes. */
@@ -69,9 +83,24 @@ export class HelpHintComponent {
   /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */
   private closeRun = 0;
 
-  protected readonly stepKeys = computed(() => this.topic().stepKeys);
-  protected readonly total = computed(() => this.stepKeys().length);
-  protected readonly stepKey = computed(() => this.stepKeys()[this.index()]);
+  /** Title of the pop, from the topic key or the given text. */
+  protected readonly titleText = computed(() => {
+    this.i18n.lang();
+    const topic = this.topic();
+    return topic ? this.i18n.t(topic.titleKey) : this.title();
+  });
+  /** Text of every step, from the topic keys or the given texts. */
+  protected readonly stepTexts = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    const topic = this.topic();
+    return topic ? topic.stepKeys.map(key => this.i18n.t(key)) : this.steps();
+  });
+  protected readonly triggerText = computed(() => {
+    this.i18n.lang();
+    return this.buttonLabel() || this.i18n.t('core.helpHint.trigger', { topic: this.titleText() });
+  });
+  protected readonly total = computed(() => this.stepTexts().length);
+  protected readonly stepText = computed(() => this.stepTexts()[this.index()]);
   protected readonly isFirst = computed(() => this.index() === 0);
   protected readonly isLast = computed(() => this.index() === this.total() - 1);
 

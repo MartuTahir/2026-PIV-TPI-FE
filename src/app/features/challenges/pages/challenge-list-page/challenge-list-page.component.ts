@@ -45,6 +45,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { ChallengesService } from '../../data-access/challenges.service';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import {
   Challenge,
@@ -133,6 +134,11 @@ export class ChallengeListPageComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
+  /** Backoffice experience by difficulty, for the settings shown in the side panel. */
+  protected readonly xpByDifficulty = computed(
+    () => this.authoringParameters.parameters()?.xpByDifficulty ?? null,
+  );
   private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   /** Authoring actions need the challenge author: the engine rejects anyone else. */

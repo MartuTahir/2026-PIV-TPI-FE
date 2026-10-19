@@ -3,9 +3,7 @@
 }
 
 generic-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  display: grid;
 }
 
 /* Same size as the profile's other section headings (the panels' h2). */
@@ -43,4 +41,12 @@ generic-card {
   flex-direction: column;
   gap: var(--space-1);
   margin: 0;
+}
+
+/* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
+.provider-row > generic-button {
+  display: block;
+  width: var(--profile-action-width, 16rem);
+  max-width: 100%;
+  margin-left: auto;
 }
