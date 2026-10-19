@@ -2776,7 +2776,7 @@
       "emptyText": "You can remember a device when you verify your code at sign-in.",
       "listLabel": "Trusted devices",
       "current": "This device",
-      "lastUsed": "Last used",
+      "lastUsed": "Last sign-in",
       "revoke": "Revoke",
       "revokeAll": "Revoke all",
       "closeDialog": "Close dialog",

@@ -2776,7 +2776,7 @@
       "emptyText": "Podés recordar un dispositivo al verificar tu código cuando iniciás sesión.",
       "listLabel": "Dispositivos de confianza",
       "current": "Este dispositivo",
-      "lastUsed": "Último uso",
+      "lastUsed": "Último ingreso",
       "revoke": "Revocar",
       "revokeAll": "Revocar todos",
       "closeDialog": "Cerrar diálogo",

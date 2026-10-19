@@ -221,7 +221,7 @@ describe('TrustedDevicesCardComponent', () => {
     expect(row.textContent).toContain('Renombrar');
     expect(row.textContent).toContain('Revocar');
     expect(row.textContent).not.toContain('Agregado el');
-    expect(row.textContent).not.toContain('Último uso');
+    expect(row.textContent).not.toContain('Último ingreso');
   });
 
   it('labels the details button with the device name, and the custom name wins', () => {
@@ -242,7 +242,7 @@ describe('TrustedDevicesCardComponent', () => {
 
     expect(text).toContain('Windows · Chrome');
     expect(text).toContain('Agregado el');
-    expect(text).toContain('Último uso');
+    expect(text).toContain('Último ingreso');
     expect(text).toContain('Córdoba, Argentina');
     expect(text).toContain('IP: 10.0.0.1');
     expect(text).not.toMatch(/[·]\s*(IP|$)/);
@@ -258,7 +258,7 @@ describe('TrustedDevicesCardComponent', () => {
 
     expect(text).not.toContain('Android · Firefox');
     expect(text).toContain('Agregado el');
-    expect(text).toContain('Último uso');
+    expect(text).toContain('Último ingreso');
     expect(text).toContain('IP: 10.0.0.1');
     expect(text).not.toContain('Córdoba');
     expect(text).not.toContain('·');
