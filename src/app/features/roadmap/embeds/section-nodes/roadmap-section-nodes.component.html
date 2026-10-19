@@ -28,6 +28,7 @@
   @if (canWrite() && un && rows().length > 1) {
     <p class="drag-hint">{{ 'roadmapNodes.dragHint' | t }}</p>
   }
+  <p class="sr-only move-status" aria-live="polite">{{ moveAnnouncement() }}</p>
 
   @if (!un) {
     <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
@@ -48,6 +49,7 @@
         (dragover)="canWrite() && onRowDragOver($event, row)"
         (drop)="canWrite() && un && onRowDrop(un.id, row)"
         (dragend)="canWrite() && onRowDragEnd()"
+        [attr.data-row-key]="rowKey(row)"
       >
         <span class="node-icon" aria-hidden="true">
           <generic-icon [name]="iconOf(row)" [size]="20" />
@@ -88,26 +90,6 @@
         </span>
         @if (canWrite()) {
           <span class="node-actions">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="!node || !un || !canMoveUp(row) || isDropping()"
-              [ariaLabel]="'courseBuilder.moveUp' | t"
-              (click)="node && un && moveNode(un.id, node.id, 'up')"
-            >
-              <generic-icon name="arrow-up" [size]="14" />
-              {{ 'common.actions.moveUp' | t }}
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="!node || !un || !canMoveDown(row) || isDropping()"
-              [ariaLabel]="'courseBuilder.moveDown' | t"
-              (click)="node && un && moveNode(un.id, node.id, 'down')"
-            >
-              <generic-icon name="arrow-down" [size]="14" />
-              {{ 'common.actions.moveDown' | t }}
-            </generic-button>
             <generic-button
               variant="ghost"
               size="sm"

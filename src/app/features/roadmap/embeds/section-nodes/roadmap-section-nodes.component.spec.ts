@@ -254,20 +254,53 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.isMandatory).toBe(!node.isMandatory);
   });
 
-  it('moves a node down and disables moving the first up and the last down', () => {
+  it('has no move buttons: the order changes by dragging or from the keyboard', () => {
+    const { fixture } = unitWhere(s => s.activities.length >= 2);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('[aria-label="Subir nodo"], [aria-label="Bajar nodo"]')).toBeNull();
+    expect(text(fixture)).not.toContain('Subir');
+    expect(text(fixture)).not.toContain('Bajar');
+    expect(root.querySelector('.drag-hint')?.textContent).toContain('Alt + ↑');
+  });
+
+  it('moves a node with Alt+Arrow keys, announces its place and keeps the focus', async () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
-    const up = root.querySelectorAll<HTMLButtonElement>('[aria-label="Subir nodo"]');
-    const down = root.querySelectorAll<HTMLButtonElement>('[aria-label="Bajar nodo"]');
     const [first, second] = section.activities;
+    const firstRow = root.querySelectorAll<HTMLElement>('li')[0];
+    const control = firstRow.querySelector<HTMLElement>('.node-actions button');
+    if (!control) throw new Error('the row has no control to focus');
+    control.focus();
 
-    expect(up[0].disabled).toBe(true);
-    expect(down[down.length - 1].disabled).toBe(true);
-
-    down[0].click();
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(root.querySelector('.move-status')?.textContent).toContain(
+      `«${first.name}» quedó en la posición 2 de`,
+    );
+    expect(document.activeElement).toBe(control);
+  });
+
+  it('ignores arrows without Alt, and never moves past the ends of the unit', () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 2);
+    const root = fixture.nativeElement as HTMLElement;
+    const before = nodeIds(section.id);
+    const rows = root.querySelectorAll<HTMLElement>('li');
+    const press = (row: HTMLElement, key: string, altKey: boolean): void => {
+      row.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true }));
+      fixture.detectChanges();
+    };
+
+    press(rows[0], 'ArrowDown', false);
+    press(rows[0], 'ArrowUp', true);
+    press(rows[section.activities.length - 1], 'ArrowDown', true);
+
+    expect(nodeIds(section.id)).toEqual(before);
   });
 
   it('removes a node from its row button, named in its accessible label, once confirmed', () => {
@@ -709,7 +742,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.pendingRemoval()).toBeNull();
     });
 
-    it('offers every node action on a resource; move and remove wait for its node', () => {
+    it('offers every node action on a resource', () => {
       const { fixture } = mountWith([FILE]);
       const row = rowOf(fixture, FILE.title);
       const labels = Array.from(row.querySelectorAll('generic-button')).map(
@@ -720,12 +753,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       // Rules are edited inside the node dialog now: no separate button on the row.
       expect(labels.some(l => l.includes('Reglas'))).toBe(false);
       expect(labels).toContain('Eliminar');
-      expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
-        true,
-      );
-      expect(row.querySelector<HTMLButtonElement>('[aria-label="Bajar nodo"]')?.disabled).toBe(
-        true,
-      );
     });
 
     it('edits a resource as a new reading node linked to it', () => {

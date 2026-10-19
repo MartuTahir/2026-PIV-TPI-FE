@@ -1,6 +1,7 @@
 import { DOCUMENT, Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
+  afterNextRender,
   ApplicationRef,
   Component,
   computed,
@@ -135,7 +136,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
 /**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
  * Its resources are its reading nodes: they are listed together with the challenges, all with the
- * look of a Courses resource and the same actions (move, edit, rules, remove). The section is the
+ * look of a Courses resource and the same actions (reorder, edit, rules, remove). The section is the
  * roadmap unit named after it (HU-36); the `RoadmapStore` must already be open on the cohort,
  * which `RoadmapCourseStatusComponent` does once for the whole page.
  */
@@ -155,6 +156,8 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     GenericTitle,
     TPipe,
   ],
+  // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
+  host: { '(keydown)': 'onKeydown($event)' },
   templateUrl: './roadmap-section-nodes.component.html',
   styleUrl: './roadmap-section-nodes.component.css',
 })
@@ -281,6 +284,10 @@ export class RoadmapSectionNodesComponent {
         });
       }
     });
+    effect(() => {
+      this.rows();
+      untracked(() => this.restoreFocus());
+    });
     inject(DestroyRef).onDestroy(() => this.dialogOutlet?.dispose());
   }
 
@@ -316,7 +323,7 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
   }
 
-  /** Rows that are nodes, in order: the arrows move a node only among these. */
+  /** Rows that are nodes, in order: the keyboard moves a node only among these. */
   private nodeRows(): NodeRow[] {
     return this.rows().filter(r => r.kind === 'node');
   }
@@ -327,18 +334,6 @@ export class RoadmapSectionNodesComponent {
     return this.nodeRows().findIndex(r => this.rowKey(r) === key);
   }
 
-  /** A node can move up only if another node precedes it (ignores pending resource rows). */
-  canMoveUp(row: NodeRow): boolean {
-    return this.nodePosition(row) > 0;
-  }
-
-  /** A node can move down only if another node follows it (ignores pending resource rows). */
-  canMoveDown(row: NodeRow): boolean {
-    const position = this.nodePosition(row);
-    return position >= 0 && position < this.nodeRows().length - 1;
-  }
-
-  /** Node being dragged in the list (drag-and-drop reorder); null when not dragging. */
   /** Row being dragged (a node or a material), for the drop cue and the move. */
   readonly dragRow = signal<NodeRow | null>(null);
   /** Row the dragged item hovers, and the half of it (before/after) it would land on. */
@@ -347,8 +342,7 @@ export class RoadmapSectionNodesComponent {
   readonly isDropping = signal(false);
 
   onRowDragStart(event: DragEvent, row: NodeRow): void {
-    // The row is draggable, so a press that starts on the action buttons (arrows, edit, rules,
-    // remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
+    // The row is draggable, so a press that starts on the action buttons (edit, remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
     if (this.pressedOnActions || this.isDropping()) {
       event.preventDefault();
       return;
@@ -433,11 +427,96 @@ export class RoadmapSectionNodesComponent {
     this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end', reset, reset);
   }
 
-  moveNode(sectionId: string, nodeId: string, direction: 'up' | 'down'): void {
+  /** Row of the list an event happened in, read from the `data-row-key` of its item. */
+  private rowFromEvent(event: Event): NodeRow | undefined {
+    const target = event.target instanceof Element ? event.target : null;
+    const key = target?.closest<HTMLElement>('li[data-row-key]')?.dataset['rowKey'];
+    return key === undefined ? undefined : this.rows().find(row => this.rowKey(row) === key);
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    const row = this.rowFromEvent(event);
+    if (row) this.onRowKeydown(event, row);
+  }
+
+  /**
+   * Keyboard alternative to dragging (WCAG 2.1.1, 2.5.7): Alt+ArrowUp / Alt+ArrowDown, from any
+   * control of a node row, moves the node one place among the nodes of the unit. The new position
+   * is announced and the focus stays on the control that had it.
+   */
+  onRowKeydown(event: KeyboardEvent, row: NodeRow): void {
+    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    const unit = this.unit();
+    if (!this.canWrite() || !unit || row.kind !== 'node') return;
+    event.preventDefault();
+    const direction = event.key === 'ArrowUp' ? 'up' : 'down';
+    const position = this.nodePosition(row);
+    const total = this.nodeRows().length;
+    const target = direction === 'up' ? position - 1 : position + 1;
+    if (position < 0 || target < 0 || target >= total) return;
+    const focused = event.target instanceof HTMLElement ? event.target : null;
+    this.moveNode(unit.id, row.node.id, direction, () => {
+      this.moveAnnouncement.set(
+        this.i18n.t('roadmapNodes.movedTo', {
+          name: row.node.name,
+          position: target + 1,
+          total,
+        }),
+      );
+      if (focused) {
+        this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
+        this.restoreFocus();
+      }
+    });
+  }
+
+  /** Polite announcement of the last keyboard move, read by screen readers. */
+  readonly moveAnnouncement = signal('');
+
+  /** Control to focus again once its node row shows at its new position after a keyboard move. */
+  private pendingFocus: { element: HTMLElement; nodeId: string; position: number } | null = null;
+
+  /**
+   * Gives the focus back to the control once its row has been redrawn in its new place: moving a
+   * row in the DOM drops the focus of what is inside it. Runs again whenever the rows change,
+   * since the store reloads the order after confirming the move.
+   */
+  private restoreFocus(): void {
+    const pending = this.pendingFocus;
+    if (!pending) return;
+    const position = this.nodeRows().findIndex(
+      r => r.kind === 'node' && r.node.id === pending.nodeId,
+    );
+    if (position !== pending.position) return;
+    this.pendingFocus = null;
+    afterNextRender(
+      () => {
+        const { element } = pending;
+        if (element.isConnected && this.document.activeElement !== element) element.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private moveNode(
+    sectionId: string,
+    nodeId: string,
+    direction: 'up' | 'down',
+    onOk: () => void,
+  ): void {
     if (this.isDropping()) return;
     this.isDropping.set(true);
     const reset = (): void => this.isDropping.set(false);
-    this.store.moveActivity(sectionId, nodeId, direction, reset, reset);
+    this.store.moveActivity(
+      sectionId,
+      nodeId,
+      direction,
+      () => {
+        reset();
+        onOk();
+      },
+      reset,
+    );
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */
