@@ -167,7 +167,6 @@ function readInitialMoment(): AtmosphereMode {
               [hasError]="coursesError()"
               [editorHidden]="editorMode()"
               (courseOpened)="openCourse($event)"
-              (chatOpened)="openChat($event)"
               (retryRequested)="reloadCourses()"
             />
           </div>
@@ -426,10 +425,6 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected openCourse(cohortId: string): void {
     void this.router.navigate(['/roadmap/play', cohortId]);
-  }
-
-  protected openChat(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   protected retryInit(): void {

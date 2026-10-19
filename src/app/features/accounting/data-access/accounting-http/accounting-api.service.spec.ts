@@ -25,9 +25,6 @@ describe('ACCOUNTING_ENDPOINTS', () => {
   it('builds course-scoped paths under /accounting, encoding the ids', () => {
     expect(ACCOUNTING_ENDPOINTS.myAccount('c-1')).toBe('/accounting/courses/c-1/accounts/me');
     expect(ACCOUNTING_ENDPOINTS.myItems('c 1')).toBe('/accounting/courses/c%201/accounts/me/items');
-    expect(ACCOUNTING_ENDPOINTS.studentEquipSummary('c-1', 's-1')).toBe(
-      '/accounting/courses/c-1/accounts/s-1/equip-summary',
-    );
     expect(ACCOUNTING_ENDPOINTS.myEquippedItems('c-1')).toBe(
       '/accounting/courses/c-1/accounts/me/items/equipped',
     );
@@ -126,17 +123,6 @@ describe('AccountingApiService', () => {
     );
     expect(req.request.params.keys()).toEqual(['page']);
     req.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
-  });
-
-  it('reads the own coin holds through the gateway path', async () => {
-    const holds = TestBed.runInInjectionContext(() => api.myCoinHoldsResource(() => 'c-1'));
-    TestBed.tick();
-
-    http.expectOne('/api/accounting/courses/c-1/accounts/me/coin-holds').flush({ activeHolds: [] });
-    await new Promise(resolve => setTimeout(resolve));
-    TestBed.tick();
-
-    expect(holds.value()).toEqual({ activeHolds: [] });
   });
 });
 
@@ -243,18 +229,18 @@ describe('AccountingApiService failures with the problem+json contract', () => {
   });
 
   it('keeps the signal-based reads quiet too', async () => {
-    const holds = TestBed.runInInjectionContext(() => api.myCoinHoldsResource(() => 'c-1'));
+    const items = TestBed.runInInjectionContext(() => api.myItemsResource(() => 'c-1'));
     const history = TestBed.runInInjectionContext(() =>
       api.studentCoinsMovementsResource(() => ({ courseId: 'c-1', studentId: 's-1' })),
     );
     TestBed.tick();
 
-    fail('/api/accounting/courses/c-1/accounts/me/coin-holds');
+    fail('/api/accounting/courses/c-1/accounts/me/items');
     fail('/api/accounting/courses/c-1/accounts/s-1/coins-movements');
     await new Promise(resolve => setTimeout(resolve));
     TestBed.tick();
 
-    expect(holds.error()).toBeDefined();
+    expect(items.error()).toBeDefined();
     expect(history.error()).toBeDefined();
     expect(toast.error).not.toHaveBeenCalled();
   });

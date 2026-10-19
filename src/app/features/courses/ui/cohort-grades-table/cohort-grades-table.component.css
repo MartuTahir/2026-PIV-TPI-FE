@@ -1,0 +1,51 @@
+:host {
+  display: block;
+}
+
+/* A cohort can have many challenges: the grid scrolls sideways instead of squeezing cells. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.student {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 10rem;
+}
+
+.student-name {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.student-number {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.cell {
+  display: inline-flex;
+  white-space: nowrap;
+}
+
+.final {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.final-score {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

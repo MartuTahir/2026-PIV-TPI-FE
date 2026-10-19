@@ -102,6 +102,7 @@ export class RegisterPageComponent {
         : this.tab() === 'professor'
           ? this.professorForm
           : this.gestorForm;
+    form.controls.password.setValue(form.controls.password.value.trim());
     if (form.invalid || this.loading()) {
       form.markAllAsTouched();
       return;

@@ -9,6 +9,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
@@ -305,6 +306,78 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       'No se pudo guardar la preferencia',
     );
+  });
+
+  describe('dyslexia switch', () => {
+    // The mode writes to <html> and localStorage, which outlive the fixture.
+    afterEach(() => {
+      document.documentElement.removeAttribute('data-dyslexia');
+      localStorage.removeItem('tpi-dyslexia-mode');
+      document.documentElement.removeAttribute('data-vision');
+      localStorage.removeItem('tpi-vision');
+    });
+
+    it('turns the dyslexia font on and off from the appearance tab', () => {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(
+        item => item.textContent?.includes('Apariencia y color'),
+      );
+      if (!tab) throw new Error('Appearance tab not found');
+      tab.click();
+      fixture.detectChanges();
+
+      const dyslexiaSwitch = fixture.debugElement.query(
+        By.css('generic-switch[data-testid="dyslexia-switch"]'),
+      );
+      if (!dyslexiaSwitch) throw new Error('Dyslexia switch not found');
+      expect((dyslexiaSwitch.nativeElement as HTMLElement).textContent).toContain('Modo dislexia');
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', true);
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-dyslexia')).toBe('on');
+      expect((dyslexiaSwitch.componentInstance as GenericSwitch).checked()).toBe(true);
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', false);
+      fixture.detectChanges();
+      expect(document.documentElement.hasAttribute('data-dyslexia')).toBe(false);
+    });
+
+    it('pairs the colorblind and dyslexia switches with their contextual help', () => {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(
+        item => item.textContent?.includes('Apariencia y color'),
+      );
+      if (!tab) throw new Error('Appearance tab not found');
+      tab.click();
+      fixture.detectChanges();
+
+      const switchRows = Array.from(host.querySelectorAll<HTMLElement>('.switch-row'));
+      expect(switchRows.length).toBe(2);
+      expect(switchRows[0].querySelector('generic-switch')?.getAttribute('data-testid')).toBe(
+        'colorblind-switch',
+      );
+      expect(switchRows[1].querySelector('generic-switch')?.getAttribute('data-testid')).toBe(
+        'dyslexia-switch',
+      );
+
+      const colorblindSwitch = fixture.debugElement.query(
+        By.css('generic-switch[data-testid="colorblind-switch"]'),
+      );
+      if (!colorblindSwitch) throw new Error('Colorblind switch not found');
+      colorblindSwitch.triggerEventHandler('checkedChange', true);
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
+      expect(host.textContent).toContain(
+        'Con el modo daltonismo activo se usa el acento por defecto.',
+      );
+
+      const topics = fixture.debugElement
+        .queryAll(By.directive(HelpHintComponent))
+        .map(hint => (hint.componentInstance as HelpHintComponent).topic()!.id);
+      expect(topics).toEqual(['colorblind', 'dyslexia']);
+
+      colorblindSwitch.triggerEventHandler('checkedChange', false);
+      fixture.detectChanges();
+      expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
+    });
   });
 });
 

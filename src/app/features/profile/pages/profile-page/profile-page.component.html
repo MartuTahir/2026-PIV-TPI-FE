@@ -73,8 +73,9 @@
                 <p class="lead">{{ 'profile.professor.lead' | t }}</p>
                 <div class="row end">
                   <generic-button
+                    [block]="true"
                     variant="primary"
-                    size="sm"
+                    size="md"
                     (click)="navigate('/profile/whitelist-request')"
                   >
                     {{ 'profile.professor.action' | t }}
@@ -107,8 +108,9 @@
                     }
                   </span>
                   <generic-button
+                    [block]="true"
                     variant="primary"
-                    size="sm"
+                    size="md"
                     (click)="navigate('/admin/whitelist')"
                   >
                     <generic-icon name="key" [size]="16" />
@@ -128,13 +130,20 @@
               [errorMessage]="detailsError()"
               (editRequested)="startEditingDetails()"
               (cancelled)="cancelEditingDetails()"
-              [historyEnabled]="accessHistoryVisible"
-              (historyRequested)="requestHistory()"
               (saved)="saveDetails($event)"
             />
           }
 
-          <app-linked-providers />
+          <div class="security-row">
+            @if (profileDetails(); as extended) {
+              <app-profile-activity-card
+                [details]="extended"
+                [historyEnabled]="accessHistoryVisible"
+                (historyRequested)="requestHistory()"
+              />
+            }
+            <app-linked-providers />
+          </div>
         }
 
         @case ('appearance') {
@@ -168,16 +177,27 @@
                   <span class="mode-label">{{ 'navbar.language' | t }}</span>
                   <app-language-switcher />
                 </div>
-                <div class="mode vision">
-                  <span class="mode-label" aria-hidden="true">
-                    {{ 'profile.appearance.vision' | t }}
-                  </span>
-                  <generic-switch
-                    [label]="'profile.appearance.colorblind' | t"
-                    [hint]="'profile.appearance.colorblindHint' | t"
-                    [checked]="colorblind()"
-                    (checkedChange)="setColorblind($event)"
-                  />
+                <div class="mode">
+                  <div class="switch-row">
+                    <generic-switch
+                      data-testid="colorblind-switch"
+                      [label]="'profile.appearance.colorblind' | t"
+                      [checked]="colorblind()"
+                      (checkedChange)="setColorblind($event)"
+                    />
+                    <app-help-hint [topic]="help.colorblind" />
+                  </div>
+                </div>
+                <div class="mode">
+                  <div class="switch-row">
+                    <generic-switch
+                      data-testid="dyslexia-switch"
+                      [label]="'profile.appearance.dyslexia' | t"
+                      [checked]="dyslexia()"
+                      (checkedChange)="setDyslexia($event)"
+                    />
+                    <app-help-hint [topic]="help.dyslexia" />
+                  </div>
                 </div>
               </div>
 
@@ -205,13 +225,21 @@
           }
 
           <!-- How you sign in, who signed in, then the housekeeping: terms and sign out. -->
-          <div class="security-row">
+          <div class="security-row compact">
             <generic-card>
               <section class="panel" aria-labelledby="profile-password-title">
-                <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
-                <p class="lead">{{ 'profile.security.lead' | t }}</p>
+                <div class="title-row">
+                  <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
+                  <app-help-hint [topic]="help.password" />
+                </div>
                 <div class="row end">
-                  <generic-button variant="primary" size="md" (click)="passwordOpen.set(true)">
+                  <generic-button
+                    [block]="true"
+                    variant="primary"
+                    size="md"
+                    (click)="passwordOpen.set(true)"
+                  >
+                    <generic-icon name="key" [size]="16" />
                     {{ 'profile.security.changePassword' | t }}
                   </generic-button>
                 </div>
@@ -225,10 +253,12 @@
           <!-- Opt-in/out of the staff access request notifications. -->
           <generic-card>
             <section class="panel" aria-labelledby="profile-notifications-title">
-              <h2 id="profile-notifications-title">
-                {{ 'profile.notificationPreferences.title' | t }}
-              </h2>
-              <p class="lead">{{ 'profile.notificationPreferences.lead' | t }}</p>
+              <div class="title-row start">
+                <h2 id="profile-notifications-title">
+                  {{ 'profile.notificationPreferences.title' | t }}
+                </h2>
+                <app-help-hint [topic]="help.notifications" />
+              </div>
               <div class="switches" [attr.aria-busy]="notificationPreferencesLoading()">
                 <generic-switch
                   [label]="'profile.notificationPreferences.requested' | t"
@@ -266,35 +296,38 @@
 
           <div class="security-row">
             <generic-card>
-              <section class="panel" aria-labelledby="profile-sessions-title">
-                <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
-                <p class="lead">{{ 'profile.security.sessionsLead' | t }}</p>
-                <div class="row end">
-                  <generic-button
-                    variant="primary"
-                    size="sm"
-                    (click)="navigate('/profile/sessions')"
-                  >
-                    {{ 'profile.security.manageSessions' | t }}
-                  </generic-button>
+              <section class="panel inline" aria-labelledby="profile-sessions-title">
+                <div class="title-row start">
+                  <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
+                  <app-help-hint [topic]="help.sessions" />
                 </div>
+                <generic-button
+                  [block]="true"
+                  variant="primary"
+                  size="md"
+                  (click)="navigate('/profile/sessions')"
+                >
+                  <generic-icon name="users" [size]="16" />
+                  {{ 'profile.security.manageSessions' | t }}
+                </generic-button>
               </section>
             </generic-card>
             <generic-card>
-              <section class="panel danger" aria-labelledby="profile-signout-title">
-                <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
-                <p class="lead">{{ 'profile.signOut.lead' | t }}</p>
-                <div class="row">
-                  <span class="muted note">{{ 'profile.signOut.note' | t }}</span>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [destructive]="true"
-                    (click)="requestLogout()"
-                  >
-                    {{ 'navbar.account.signOut' | t }}
-                  </generic-button>
+              <section class="panel inline" aria-labelledby="profile-signout-title">
+                <div class="title-row start">
+                  <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
+                  <app-help-hint [topic]="help.signOut" />
                 </div>
+                <generic-button
+                  [block]="true"
+                  variant="ghost"
+                  size="md"
+                  [destructive]="true"
+                  (click)="requestLogout()"
+                >
+                  <generic-icon name="logout" [size]="16" />
+                  {{ 'navbar.account.signOut' | t }}
+                </generic-button>
               </section>
             </generic-card>
           </div>
@@ -383,7 +416,12 @@
                     @if (upcomingAlreadyAccepted()) {
                       <p class="muted">{{ 'profile.terms.upcomingAlreadyAccepted' | t }}</p>
                       <div class="row end">
-                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                        <generic-button
+                          [block]="true"
+                          variant="ghost"
+                          size="md"
+                          (click)="toggleReadUpcoming()"
+                        >
                           {{
                             (readingUpcoming()
                               ? 'profile.terms.upcomingHide'
@@ -392,8 +430,9 @@
                           }}
                         </generic-button>
                         <generic-button
+                          [block]="true"
                           variant="ghost"
-                          size="sm"
+                          size="md"
                           [disabled]="upcomingWithdrawing()"
                           (click)="withdrawUpcomingAcceptance()"
                         >
@@ -404,7 +443,12 @@
                       <p class="muted">{{ 'profile.terms.upcomingDismissed' | t }}</p>
                     } @else {
                       <div class="row end">
-                        <generic-button variant="ghost" size="sm" (click)="toggleReadUpcoming()">
+                        <generic-button
+                          [block]="true"
+                          variant="ghost"
+                          size="md"
+                          (click)="toggleReadUpcoming()"
+                        >
                           {{
                             (readingUpcoming()
                               ? 'profile.terms.upcomingHide'
@@ -413,16 +457,18 @@
                           }}
                         </generic-button>
                         <generic-button
+                          [block]="true"
                           variant="ghost"
-                          size="sm"
+                          size="md"
                           [disabled]="upcomingDismissing()"
                           (click)="dismissUpcoming()"
                         >
                           {{ 'profile.terms.upcomingDismiss' | t }}
                         </generic-button>
                         <generic-button
+                          [block]="true"
                           variant="primary"
-                          size="sm"
+                          size="md"
                           [disabled]="upcomingAccepting()"
                           (click)="acceptUpcoming()"
                         >
@@ -450,7 +496,12 @@
                 }
                 <app-terms-acceptance [role]="me.role" [showCheckbox]="false" />
                 <div class="row end">
-                  <generic-button variant="ghost" size="sm" (click)="requestRevoke()">
+                  <generic-button
+                    [block]="true"
+                    variant="ghost"
+                    size="md"
+                    (click)="requestRevoke()"
+                  >
                     {{ 'profile.terms.revoke' | t }}
                   </generic-button>
                 </div>

@@ -75,11 +75,15 @@ import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component'
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
+import { ProfileActivityCardComponent } from '../../ui/profile-activity-card/profile-activity-card.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
@@ -143,6 +147,8 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     AccessHistoryPanelComponent,
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
+    ProfileActivityCardComponent,
+    HelpHintComponent,
     ProfileIdentityComponent,
     TermsAcceptanceComponent,
     TermsHistoryComponent,
@@ -155,6 +161,11 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   styleUrls: ['./profile-page.component.css', '../../ui/profile-panel.css'],
 })
 export class ProfilePageComponent {
+  protected readonly help = PROFILE_HELP_TOPICS;
+
+  /** Id of the notice about the accent colour that is on screen, if any. */
+  private accentToastId: string | null = null;
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
@@ -165,6 +176,7 @@ export class ProfilePageComponent {
   private readonly appearanceService = inject(AppearanceService);
   private readonly accentService = inject(AccentService);
   private readonly visionService = inject(VisionService);
+  private readonly dyslexiaMode = inject(DyslexiaModeService);
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
@@ -286,6 +298,7 @@ export class ProfilePageComponent {
   protected readonly appearance = this.appearanceService.appearance;
   protected readonly accent = this.accentService.accent;
   protected readonly colorblind = computed(() => this.visionService.mode() === 'colorblind');
+  protected readonly dyslexia = this.dyslexiaMode.enabled;
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -444,18 +457,28 @@ export class ProfilePageComponent {
     this.visionService.set(enabled ? 'colorblind' : 'default');
   }
 
+  protected setDyslexia(enabled: boolean): void {
+    this.dyslexiaMode.set(enabled);
+  }
+
   protected previewAccent(hex: string): void {
     this.accentService.preview(hex);
   }
 
   protected saveAccent(hex: string): void {
     this.accentService.set(hex);
-    this.toast.success(this.i18n.t('profile.appearance.saved', { hex: hex.toUpperCase() }));
+    this.showAccentToast('success', this.i18n.t('profile.appearance.saved'));
+  }
+
+  /** Repeated saves replace the notice instead of piling up a new one each time. */
+  private showAccentToast(kind: 'success' | 'info', message: string): void {
+    if (this.accentToastId) this.toast.dismiss(this.accentToastId);
+    this.accentToastId = this.toast.show(kind, message);
   }
 
   protected resetAccent(): void {
     this.accentService.reset();
-    this.toast.info(this.i18n.t('profile.appearance.resetDone'));
+    this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
   private loadEnrollments(): void {

@@ -85,7 +85,8 @@ export const CHAT_ITEM: NavItem = {
 };
 
 /** Roles that get the chat shortcut in the top bar. */
-export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR'];
+/** Gestor has no conversations, so the chat icon stays hidden for that role. */
+export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
 const marketplace: NavItem = {
   path: '/marketplace',
   labelKey: 'navbar.items.marketplace',
@@ -133,9 +134,6 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [
       dashboard,
       courses,
-      // For a student the challenges section is their own attempt history:
-      // `/challenges` itself is the authoring catalog (PROFESSOR only).
-      { path: '/attempts', labelKey: 'navbar.items.challenges', icon: 'swords' },
       ranking,
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
     ],
@@ -145,7 +143,6 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [
       dashboard,
       courses,
-      challenges,
       { path: '/ranking', labelKey: 'navbar.items.gamification', icon: 'trophy' },
       marketplace,
     ],

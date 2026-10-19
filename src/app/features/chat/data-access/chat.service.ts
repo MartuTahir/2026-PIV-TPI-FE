@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import {
@@ -17,6 +17,7 @@ import {
   DirectoryRequest,
   OpenConversationRequest,
   SendChatMessageRequest,
+  normalizeCourseChannel,
 } from './chat.models';
 
 const CHAT_API = '/notifications/chat';
@@ -50,13 +51,16 @@ export class ChatService {
    * The backend hides a DRAFT channel from students.
    */
   courseChannel(courseId: () => string | undefined): HttpResourceRef<CourseChannel | undefined> {
-    return this.http.resource<CourseChannel>(() => {
-      const id = courseId();
-      if (!id) {
-        return undefined;
-      }
-      return { url: `${CHAT_API}/courses/${id}/channel` };
-    });
+    return this.http.resource<CourseChannel>(
+      () => {
+        const id = courseId();
+        if (!id) {
+          return undefined;
+        }
+        return { url: `${CHAT_API}/courses/${id}/channel` };
+      },
+      { parse: normalizeCourseChannel },
+    );
   }
 
   /**
@@ -170,6 +174,8 @@ export class ChatService {
    * The backend hides a DRAFT channel from students.
    */
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
-    return this.http.get<CourseChannel>(`${CHAT_API}/courses/${courseId}/channel`);
+    return this.http
+      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`)
+      .pipe(map(normalizeCourseChannel));
   }
 }

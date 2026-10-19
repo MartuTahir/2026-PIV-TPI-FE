@@ -95,6 +95,7 @@ describe('MainLayoutComponent', () => {
           provide: TokenStoreService,
           useValue: {
             roles: signal<Role[]>([role]),
+            userId: signal('user-1'),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
             // The terms notice banner reads these; no newer version by default in these specs.

@@ -24,6 +24,7 @@ import { PanelCourse, PanelRow } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
   PanelDirectoryPerson,
+  PanelPersonRow,
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
@@ -125,6 +126,20 @@ class ChatPanelDataServiceStub {
   readonly rowsFor = vi.fn((_courseId: string, tab: ChatPanelTab): readonly PanelRow[] =>
     tab === 'individual' ? [DIRECT_ROW] : [],
   );
+  readonly actorRole = vi.fn(() => 'STUDENT' as const);
+  readonly peopleFor = vi.fn((): readonly PanelPersonRow[] => [
+    {
+      userId: 'u-ana',
+      name: 'Ana Pérez',
+      legajo: null,
+      role: 'STUDENT',
+      kind: 'STUDENT_PAIR',
+      access: 'OPEN',
+      existingConversationId: '1',
+      unread: 0,
+      muted: false,
+    },
+  ]);
 }
 
 describe('ChatPanelPageComponent', () => {

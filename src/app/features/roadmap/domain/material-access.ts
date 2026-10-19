@@ -111,6 +111,21 @@ export async function probeMaterialDisposition(
   }
 }
 
+/**
+ * Reads the bytes of a PDF material for the in-page viewer. Like the probe, it never sends the
+ * app's cookies to the storage: the signature in the URL is what authorizes it.
+ * @throws when the storage does not answer the file
+ */
+export async function loadMaterialPdf(
+  url: string,
+  signal: AbortSignal,
+  fetchFn: FetchLike = (u, init) => fetch(u, init),
+): Promise<Blob> {
+  const response = await fetchFn(url, { method: 'GET', credentials: 'omit', signal });
+  if (!response.ok) throw new Error(`material ${response.status}`);
+  return response.blob();
+}
+
 /** The URL of a published material that is safe to open, if it has one. */
 export function openableUrlOf(material: NodeMaterial | undefined): string | undefined {
   return material?.status === 'published' && isOpenableMaterialUrl(material.accessUrl)
