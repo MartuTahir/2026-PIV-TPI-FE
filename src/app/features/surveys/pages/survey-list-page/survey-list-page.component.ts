@@ -46,12 +46,11 @@ import { SurveysService } from '../../data-access/surveys.service';
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .placeholder-page {
         display: grid;
-        gap: 1rem;
+        gap: 1.25rem;
       }
 
       .context {
