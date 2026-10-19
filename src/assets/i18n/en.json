@@ -374,6 +374,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Practical challenge settings",
+      "preparing": "Preparing content…",
+      "retry": "Continue to content",
+      "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
+      "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
+      "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
+    },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
     "editTitle": "Challenge editing",

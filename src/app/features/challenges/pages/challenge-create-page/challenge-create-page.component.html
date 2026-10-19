@@ -37,6 +37,7 @@
   <form
     class="create-challenge-form"
     [hidden]="isEditing() && !isFormInitialized()"
+    [attr.aria-busy]="submitting()"
     (submit)="$event.preventDefault(); onSubmit()"
     novalidate
   >
@@ -49,6 +50,9 @@
         <p>{{ errorMessage() }}</p>
       </generic-callout>
     }
+    <p class="tpi-sr-only" role="status">
+      {{ preparingPractical() ? ('challengeForm.practical.preparing' | t) : '' }}
+    </p>
     @if (isReadOnly()) {
       <generic-callout tone="info" [title]="'challengeForm.viewNoticeTitle' | t">
         <p>{{ 'challengeForm.viewNotice' | t }}</p>
@@ -128,6 +132,56 @@
           </div>
         </div>
       </generic-card>
+
+      @if (needsPracticalPreparation()) {
+        <generic-card padding="sm" class="card-wide">
+          <section class="form-section" aria-labelledby="practical-configuration-title">
+            <generic-title [level]="2" id="practical-configuration-title">
+              {{ 'challengeForm.practical.title' | t }}
+            </generic-title>
+            <div class="intro-grid">
+              <generic-select
+                [label]="'contentPage.language' | t"
+                [options]="languageOptions"
+                [required]="true"
+                [(value)]="programmingLanguage"
+                [disabled]="fieldsDisabled()"
+              />
+              <generic-select
+                [label]="'contentPage.challengeType' | t"
+                [options]="practicalTypeOptions()"
+                [required]="true"
+                [(value)]="practicalType"
+                [disabled]="fieldsDisabled()"
+              />
+            </div>
+            @if (hasCourseDestinationContext()) {
+              @if (teaching.loading()) {
+                <p role="status">{{ 'teachingDestination.loading' | t }}</p>
+              } @else if (!practicalDestination()) {
+                <generic-empty-state
+                  [title]="'teachingDestination.failed' | t"
+                  [description]="'challengeForm.practical.contextUnavailable' | t"
+                >
+                  <generic-button action type="button" variant="ghost" (click)="teaching.reload()">
+                    {{ 'teachingDestination.retry' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              }
+            } @else {
+              <app-teaching-destination-picker
+                [options]="teaching.options()"
+                [loading]="teaching.loading()"
+                [failed]="!!teaching.error() || !teaching.enabled()"
+                [disabled]="fieldsDisabled()"
+                [selection]="practicalDestination()"
+                (selectionChange)="selectedDestination.set($event)"
+                (retry)="teaching.reload()"
+              />
+            }
+          </section>
+        </generic-card>
+      }
 
       <generic-card padding="sm" class="card-wide">
         <div class="dates-grid">
@@ -227,12 +281,16 @@
       <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
         {{
           (submitting()
-            ? isEditing()
-              ? 'challengeForm.saving'
-              : 'challengeForm.creating'
-            : isEditing()
-              ? 'challengeForm.save'
-              : 'teacherCatalog.create'
+            ? preparingPractical()
+              ? 'challengeForm.practical.preparing'
+              : isEditing()
+                ? 'challengeForm.saving'
+                : 'challengeForm.creating'
+            : createdChallenge()
+              ? 'challengeForm.practical.retry'
+              : isEditing()
+                ? 'challengeForm.save'
+                : 'teacherCatalog.create'
           ) | t
         }}
       </generic-button>
