@@ -14,6 +14,7 @@ export const SYSTEM_SETTING_KEYS = {
   dateTimeFormat: 'SYS-03',
   numberLocale: 'SYS-04',
   reportLimits: 'SYS-05',
+  institutionalDomain: 'SYS-06',
 } as const;
 
 export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
@@ -70,6 +71,8 @@ export interface SystemSettings {
   /** Locale used to format numbers, one of `SUPPORTED_NUMBER_LOCALES`. */
   numberLocale: SystemNumberLocale;
   reportLimits: ReportLimits;
+  /** Institutional email domain accepted in user self-registration (SYS-06). */
+  institutionalDomain: string;
 }
 
 /** The value type each key accepts in `PUT /system-settings/{key}`. */
@@ -79,6 +82,7 @@ export interface SystemSettingValueMap {
   'SYS-03': string;
   'SYS-04': SystemNumberLocale;
   'SYS-05': ReportLimits;
+  'SYS-06': string;
 }
 
 /**
@@ -91,6 +95,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   dateTimeFormat: 'dd/MM/yyyy HH:mm',
   numberLocale: 'es-AR',
   reportLimits: { minDays: 7, defaultDays: 30, maxDays: 180 },
+  institutionalDomain: 'institucion.edu',
 };
 
 const isNonBlankString = (value: unknown): value is string =>
@@ -146,6 +151,16 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
 };
 
 /**
+ * Domain pattern (SYS-06, e.g. institucion.edu): labels of letters, digits and inner hyphens,
+ * separated by dots, with at least one dot. RFC 1123 / ICANN: the TLD must start with a letter.
+ */
+export const INSTITUTIONAL_DOMAIN_PATTERN =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
+const isInstitutionalDomain = (value: unknown): value is string =>
+  typeof value === 'string' && INSTITUTIONAL_DOMAIN_PATTERN.test(value.trim());
+
+/**
  * Types the list the backend returns. Each key falls back to its default on its own,
  * so one bad value never hides the others.
  */
@@ -167,6 +182,8 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
     return isValid(value) ? value : fallback;
   };
 
+  const domainValue = byKey.get(SYSTEM_SETTING_KEYS.institutionalDomain);
+
   return {
     language: pick(SYSTEM_SETTING_KEYS.language, isLanguage, DEFAULT_SYSTEM_SETTINGS.language),
     timeZone: pick(SYSTEM_SETTING_KEYS.timeZone, isTimeZone, DEFAULT_SYSTEM_SETTINGS.timeZone),
@@ -185,5 +202,8 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
       isReportLimits,
       DEFAULT_SYSTEM_SETTINGS.reportLimits,
     ),
+    institutionalDomain: isInstitutionalDomain(domainValue)
+      ? domainValue.trim().toLowerCase()
+      : DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
   };
 }
