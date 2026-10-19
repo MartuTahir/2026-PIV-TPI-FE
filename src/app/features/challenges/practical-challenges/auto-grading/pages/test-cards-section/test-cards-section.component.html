@@ -3,14 +3,24 @@
     {{ 'autoGrading.cards.sectionTitle' | t }}
   </generic-title>
 
-  <app-test-totals [cards]="store.cards()" (split)="onSplit($event)" />
+  @if (store.suitesUnsupported()) {
+    <generic-callout tone="warning" [title]="'autoGrading.cards.unsupportedTitle' | t">
+      <generic-text>{{ 'autoGrading.cards.unsupportedDescription' | t }}</generic-text>
+    </generic-callout>
+  } @else {
+    <app-test-totals [cards]="store.cards()" (split)="onSplit($event)" />
+  }
 
   <div class="test-cards-section-toolbar">
-    @if (store.cards().length === 0) {
+    @if (store.cards().length === 0 && !store.suitesUnsupported()) {
       <generic-text>{{ 'autoGrading.cards.empty' | t }}</generic-text>
     }
     <div class="test-cards-section-add">
-      @if (addDisabledReason(); as reason) {
+      @if (store.suitesUnsupported()) {
+        <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
+          {{ 'autoGrading.cards.add' | t }}
+        </generic-button>
+      } @else if (addDisabledReason(); as reason) {
         <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
           {{ 'autoGrading.cards.add' | t }}
         </generic-button>

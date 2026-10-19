@@ -14409,6 +14409,8 @@
       "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
       "addNeedsProfile": "Choose an execution profile to add tests.",
       "empty": "There are no tests yet. Add the first one with \"Add test\".",
+      "unsupportedTitle": "This grading.yml has tests the form cannot edit",
+      "unsupportedDescription": "Edit it in the tests/grading.yml file; the form will not overwrite it.",
       "header": "Test {{ i }} of {{ n }}: {{ name }}",
       "points": "{{ n }} pts",
       "pointsUnset": "no score",

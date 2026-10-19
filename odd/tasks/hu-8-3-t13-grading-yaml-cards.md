@@ -62,8 +62,8 @@ Out of scope: validation against the Sandbox (T9), dry-run (HU-9.2-T8), YAML pan
 | --- | --- | --- | --- | --- |
 | U1 read: `readGradingSuites` + spec (golden round trip, S5 cases) | S3, S4, S5, S9 | inline | done (RED: module missing; GREEN 171/171 data-access) | 1a3fb9485 |
 | U2 store: `loadCards`, `applyGradingYaml` loads cards, `suitesUnsupported` + specs | S4, S6 | inline | done (RED: loadCards/suitesUnsupported missing; GREEN 263/263 auto-grading) | 386056959 |
-| U3 write: page emits compiled YAML on card changes, guards of S8, limits kept + specs | S7, S8, S11 | inline | done (RED: 3 emission specs failed; GREEN 271/271 auto-grading) | U3 commit |
-| U4 UI: unsupported callout, editing disabled, i18n es/en + component spec | S10 | inline | pending | |
+| U3 write: page emits compiled YAML on card changes, guards of S8, limits kept + specs | S7, S8, S11 | inline | done (RED: 3 emission specs failed; GREEN 271/271 auto-grading) | b013d7ff9 |
+| U4 UI: unsupported callout, editing disabled, i18n es/en + component spec | S10 | inline | done (RED: warning spec failed; GREEN 272/272 auto-grading) | U4 commit |
 | U5 docs and Taiga: TODO, T8 note, T11 blocked note, full `npm run verify` | S12 | inline | pending | |
 
 Route evidence: one behaviour (read and write go together, S2), units in order (U2 needs U1, U3 needs U2), each under

@@ -189,6 +189,39 @@ describe('TestCardsSectionComponent', () => {
       'La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.',
     );
   });
+
+  it('shows the unsupported warning and locks editing when the suites cannot be cards', async () => {
+    await loadProfiles();
+
+    store.applyGradingYaml(
+      [
+        'schemaVersion: 1',
+        'profile: java21-junit',
+        'suites:',
+        '  - scoring: proportional',
+        '    select:',
+        '      classes:',
+        '        - a.B',
+        '        - a.C',
+        '',
+      ].join('\n'),
+    );
+    fixture.detectChanges();
+
+    const callout = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout?.textContent).toContain(
+      'Este grading.yml tiene pruebas que el formulario no puede editar',
+    );
+    expect(callout?.textContent).toContain(
+      'Editalo desde el archivo tests/grading.yml; el formulario no lo va a sobrescribir.',
+    );
+    expect(host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button')?.disabled).toBe(
+      true,
+    );
+    expect(host.querySelector('generic-dropdown')).toBeNull();
+    expect(host.querySelector('app-test-totals')).toBeNull();
+    expect(host.textContent).not.toContain('Todavía no hay pruebas');
+  });
 });
 
 describe('TestCardsSectionComponent when the language changes', () => {

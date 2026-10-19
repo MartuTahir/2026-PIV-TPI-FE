@@ -12,6 +12,7 @@ import {
 
 import {
   GenericButton,
+  GenericCallout,
   GenericDropdown,
   GenericMenuItem,
   GenericText,
@@ -33,13 +34,15 @@ let nextSectionId = 0;
 /**
  * Container of the "2. Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
  * cards from `AutoGradingStore`, derives the test tree from the template files, and turns the card events into
- * store calls, announcing moves and keeping the keyboard focus on the moved card.
+ * store calls, announcing moves and keeping the keyboard focus on the moved card. When the suites of
+ * `grading.yml` cannot be cards (HU-8.3-T13) it shows a warning and offers no editing.
  */
 @Component({
   selector: 'app-test-cards-section',
   standalone: true,
   imports: [
     GenericButton,
+    GenericCallout,
     GenericDropdown,
     GenericText,
     GenericTitle,
