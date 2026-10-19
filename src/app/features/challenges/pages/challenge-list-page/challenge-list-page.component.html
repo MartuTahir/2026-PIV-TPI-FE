@@ -21,12 +21,12 @@
   </header>
 
   <div class="status-tabs-viewport">
-    <generic-tabs
+    <generic-segmented
       class="status-tabs"
-      idPrefix="challenge-catalog-status"
-      [tabs]="statusOptions()"
-      [activeId]="activeFilters().status"
-      (tabChange)="setStatus($event.id)"
+      [label]="'teacherCatalog.columns.status' | t"
+      [options]="statusOptions()"
+      [value]="activeFilters().status"
+      (valueChange)="setStatus($event)"
     />
   </div>
 
@@ -54,9 +54,9 @@
         ({{ activeFilterCount() }})
       }
     </button>
-    <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search and buttons. -->
     <generic-view-toggle
       class="view-toggle"
+      size="control"
       [mode]="viewMode()"
       (modeChange)="setViewMode($event)"
       [groupLabel]="'teacherCatalog.view.label' | t"

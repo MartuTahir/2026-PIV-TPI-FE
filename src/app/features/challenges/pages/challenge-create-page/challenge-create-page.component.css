@@ -107,14 +107,12 @@
     grid-column: auto;
   }
 
-  .page-actions,
-  .modal-actions {
+  .page-actions {
     flex-direction: column-reverse;
     align-items: stretch;
   }
 
-  .page-actions > *,
-  .modal-actions > * {
+  .page-actions > * {
     width: 100%;
   }
 }
@@ -137,12 +135,6 @@
   margin-right: var(--space-2);
   font-weight: 600;
   color: var(--tpi-text);
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
 }
 
 /* Advanced settings: every group below the basics, one disclosure each. */

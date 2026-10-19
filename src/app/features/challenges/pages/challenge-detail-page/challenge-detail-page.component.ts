@@ -21,8 +21,9 @@ import {
   GenericTitle,
   GenericCallout,
   GenericEmptyState,
+  GenericDateTimeField,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -31,7 +32,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
@@ -89,13 +89,13 @@ import {
     TPipe,
     GenericCallout,
     GenericEmptyState,
+    GenericDateTimeField,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericSkeleton,
     GenericCheckbox,
     GenericTextarea,
-    OverlayFocusDirective,
   ],
   templateUrl: './challenge-detail-page.component.html',
   styleUrls: ['./challenge-detail-page.component.css'],

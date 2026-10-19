@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import {
   GenericBadge,
   GenericButton,
+  GenericCallout,
+  GenericIcon,
   GenericInput,
+  GenericSegmented,
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
@@ -14,7 +17,17 @@ import { TPipe } from '../../../../../core/i18n';
 /** Cloze editor view; draft mutations and request construction remain in the form. */
 @Component({
   selector: 'app-theory-cloze-editor',
-  imports: [GenericBadge, GenericButton, GenericInput, GenericSelect, GenericTextarea, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericIcon,
+    GenericInput,
+    GenericSegmented,
+    GenericSelect,
+    GenericTextarea,
+    TPipe,
+  ],
   templateUrl: './theory-cloze-editor.component.html',
   styleUrl: './theory-cloze-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

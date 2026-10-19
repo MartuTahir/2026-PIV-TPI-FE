@@ -106,9 +106,10 @@
             [disabled]="saving()"
           />
         </div>
-        <generic-input
-          type="datetime-local"
+        <generic-date-time-field
           [label]="'challengeForm.fields.deadline' | t"
+          [dateLabel]="'challengeForm.fields.deadlineDate' | t"
+          [minuteStep]="1"
           [hint]="'challengeForm.fields.deadlineHint' | t"
           [(value)]="deadline"
           [error]="deadlineError()"

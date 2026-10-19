@@ -19,9 +19,9 @@
         [placeholder]="'challengeLibrary.search' | t"
         [clearLabel]="'challengeLibrary.clearSearch' | t"
       />
-      <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search. -->
       <generic-view-toggle
         class="view-toggle"
+        size="control"
         [mode]="viewMode()"
         (modeChange)="setViewMode($event)"
         [groupLabel]="'challengeLibrary.view.label' | t"

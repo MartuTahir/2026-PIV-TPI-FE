@@ -135,12 +135,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-}
-
 @media (width <= 40rem) {
   .form-row {
     grid-template-columns: minmax(0, 1fr);

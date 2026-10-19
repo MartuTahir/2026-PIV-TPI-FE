@@ -102,7 +102,7 @@ export const followedStatusMessage = (
     <app-theory-nav />
     <main class="generator-page">
       <generic-back-link
-        href="/challenges/theoretical/bank"
+        link="/challenges/theoretical/bank"
         [label]="'theoretical.generator.back' | t"
       />
       <header class="header">

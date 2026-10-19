@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -13,10 +16,11 @@ describe('ResolutionSpaceComponent', () => {
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   const tabs = (): HTMLButtonElement[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.resolution-space__tab'));
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]'));
 
-  const dirtyDots = (): NodeListOf<Element> =>
-    (fixture.nativeElement as HTMLElement).querySelectorAll('.resolution-space__dot');
+  /** File tabs whose label says the file has unsaved changes. */
+  const dirtyDots = (): HTMLButtonElement[] =>
+    tabs().filter(tab => tab.textContent?.includes('Con cambios sin guardar'));
 
   const files: WorkspaceFileDto[] = [
     { path: 'src/Main.java', content: 'class Main {}' },
@@ -241,6 +245,24 @@ describe('ResolutionSpaceComponent', () => {
       let emitted: WorkspaceFileDto[] | undefined;
       component.submitRequested.subscribe(value => (emitted = value));
       component.confirmSubmit();
+
+      expect(emitted).toEqual(files);
+      expect(component.confirmOpen()).toBe(false);
+    });
+
+    it('asks for the delivery with the kit confirmation, which submits once confirmed', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.confirmOpen.set(true);
+      fixture.detectChanges();
+
+      let emitted: WorkspaceFileDto[] | undefined;
+      component.submitRequested.subscribe(value => (emitted = value));
+      const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+      expect(modal.title()).toBe('¿Entregar el intento?');
+      modal.confirm();
 
       expect(emitted).toEqual(files);
       expect(component.confirmOpen()).toBe(false);

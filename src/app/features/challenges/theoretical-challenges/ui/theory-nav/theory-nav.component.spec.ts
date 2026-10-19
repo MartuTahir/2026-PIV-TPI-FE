@@ -1,7 +1,7 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 
 import { TheoryNavComponent } from './theory-nav.component';
 
@@ -17,7 +17,7 @@ describe('TheoryNavComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([{ path: '**', children: [] }])],
     });
   });
 
@@ -40,17 +40,24 @@ describe('TheoryNavComponent', () => {
     expect(links[3]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
   });
 
-  it('goes back to the challenge catalog without reloading the page', () => {
+  it('marks the entry point of the current page with aria-current', async () => {
     const { fixture } = render();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-    const back = (fixture.nativeElement as HTMLElement).querySelector('generic-button.back');
+    await TestBed.inject(Router).navigateByUrl('/challenges/theoretical/bank');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const current = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'nav a[aria-current="page"]',
+    );
+    expect(current.length).toBe(1);
+    expect(current[0]?.textContent?.trim()).toBe('Banco de preguntas');
+  });
+
+  it('goes back to the challenge catalog with a router link', () => {
+    const { fixture } = render();
+    const back = (fixture.nativeElement as HTMLElement).querySelector('generic-back-link a');
 
     expect(back?.textContent).toContain('Catálogo de desafíos');
-    (back as HTMLElement).click();
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('a[href="/challenges"]'),
-    ).toBeNull();
+    expect(back?.getAttribute('href')).toBe('/challenges');
   });
 });

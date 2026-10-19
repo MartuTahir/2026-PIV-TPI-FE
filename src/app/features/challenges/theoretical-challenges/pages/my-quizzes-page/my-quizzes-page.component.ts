@@ -7,7 +7,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericPagination,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -37,7 +37,7 @@ const PAGE_SIZE = 20;
     GenericCard,
     GenericEmptyState,
     GenericPagination,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -45,15 +45,24 @@ const PAGE_SIZE = 20;
   ],
   template: `
     <app-theory-nav />
-    <section class="quizzes-page">
+    <section class="quizzes-page" [attr.aria-busy]="resource.isLoading()">
       <header class="quizzes-header">
         <generic-title [level]="2">{{ 'myQuizzes.title' | t }}</generic-title>
       </header>
 
+      <p class="tpi-sr-only" role="status">
+        @if (resource.isLoading()) {
+          {{ 'myQuizzes.searching' | t }}
+        }
+      </p>
       @if (resource.isLoading() && !resource.hasValue()) {
-        <generic-spinner [label]="'myQuizzes.searching' | t" />
+        <div class="quizzes-skeleton" aria-hidden="true">
+          @for (row of skeletonRows; track row) {
+            <generic-skeleton variant="text" [lines]="1" />
+          }
+        </div>
       } @else if (resource.error()) {
-        <generic-callout tone="red" [title]="'myQuizzes.loadFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'myQuizzes.loadFailedTitle' | t">
           <p>{{ 'myQuizzes.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="resource.reload()">
             {{ 'myQuizzes.retry' | t }}
@@ -169,6 +178,9 @@ export class MyQuizzesPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly pageSize = PAGE_SIZE;
+
+  /** One placeholder row per quiz of a page while the first page loads. */
+  readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   /** Zero-based page of the listing. */
   readonly page = signal(0);
