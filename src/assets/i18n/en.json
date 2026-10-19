@@ -6821,6 +6821,90 @@
     }
   },
   "courses": {
+    "parameters": {
+      "title": "Course parameters",
+      "subtitle": "Current course values and personalized settings.",
+      "revision": "Revision {{ revision }}",
+      "loading": "Loading parameters...",
+      "errorTitle": "We couldn't load the parameters",
+      "retry": "Retry",
+      "listLabel": "Configurable parameters",
+      "tableLabel": "Cohort parameters table",
+      "tableKey": "Key",
+      "tableParameter": "Parameter",
+      "tableValue": "Current value",
+      "tableActions": "Actions",
+      "actionsFor": "Actions for {{ key }}",
+      "searchPlaceholder": "Search by key, name or description",
+      "empty": "No parameter matches the search.",
+      "editAria": "Edit {{ name }}",
+      "editTitle": "Edit parameter",
+      "saveErrorTitle": "The change could not be saved",
+      "nonRetroactiveTitle": "This change is not retroactive",
+      "nonRetroactiveDescription": "The change takes effect when saved and does not affect historical records.",
+      "currentValueVersion": "Current value (v{{ version }})",
+      "default": "Global default",
+      "overridden": "Custom",
+      "edit": "Edit",
+      "editorHint": "The change applies only to this cohort.",
+      "currentValue": "Current effective value",
+      "newValue": "New value",
+      "booleanLabel": "Enabled value",
+      "jsonValue": "New structured value",
+      "jsonHint": "Use valid JSON.",
+      "selectHint": "Choose a parameter to edit it.",
+      "save": "Save change",
+      "saving": "Saving...",
+      "restore": "Restore default",
+      "invalidTitle": "Check the value",
+      "invalidJson": "The value must be valid JSON.",
+      "errors": {
+        "generic": "We couldn't save the parameters. Try again.",
+        "invalid": "The backend rejected one of the values.",
+        "forbidden": "You don't have permission to change these parameters.",
+        "conflict": "The configuration changed. Review the values and save again.",
+        "revisionRequired": "We refreshed the configuration. Review it and try again.",
+        "unavailable": "Global defaults are unavailable. Try again later."
+      },
+      "fields": {
+        "easy": "Easy",
+        "medium": "Medium",
+        "hard": "Hard",
+        "low": "Low",
+        "high": "High",
+        "mandatory": "Required",
+        "optional": "Optional",
+        "level_1": "Level 1",
+        "level_2": "Level 2",
+        "level_3": "Level 3",
+        "level_4": "Level 4",
+        "level_5": "Level 5",
+        "initial_lives": "Initial lives",
+        "max_lives": "Maximum lives"
+      },
+      "items": {
+        "PAR01": {
+          "name": "Base XP by difficulty",
+          "description": "Experience for each difficulty."
+        },
+        "PAR02": { "name": "XP by complexity", "description": "Experience by complexity." },
+        "PAR03": {
+          "name": "Coins per challenge",
+          "description": "Coins for completing a challenge."
+        },
+        "PAR04": { "name": "Quality variation", "description": "Quality variation margin." },
+        "PAR05": { "name": "AI adjustment", "description": "Adjustment from assisted evaluation." },
+        "PAR08": { "name": "Experience value", "description": "Value used by Courses." },
+        "PAR09": { "name": "Level curve", "description": "Experience required per level." },
+        "PAR12": {
+          "name": "Initial and maximum lives",
+          "description": "Initial amount and maximum lives."
+        },
+        "PAR13": { "name": "Maximum attempts", "description": "Maximum number of attempts." },
+        "PAR19": { "name": "Passing percentage", "description": "Percentage required to pass." },
+        "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
+      }
+    },
     "common": {
       "retry": "Retry",
       "loading": "Loading...",
@@ -7387,6 +7471,11 @@
     },
     "settings": {
       "title": "Course settings",
+      "tabsAria": "Cohort settings sections",
+      "tabs": {
+        "configuration": "Configuration",
+        "parameters": "Parameters"
+      },
       "intro": "Customize how this course is identified and run: name, descriptions, color, modality, course dates, enrollment period and student capacity.",
       "status": {
         "ACTIVE": "Active",

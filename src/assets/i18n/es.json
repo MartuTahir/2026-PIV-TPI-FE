@@ -3629,6 +3629,7 @@
       "readOnlyTitle": "Solo lectura",
       "readOnlyPublish": "Sos profesor de solo lectura de este curso: solo el titular puede publicar ofertas.",
       "cohortFailedTitle": "No pudimos cargar el curso",
+
       "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
       "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
       "loadingTemplates": "Cargando plantillas...",
@@ -6821,6 +6822,108 @@
     }
   },
   "courses": {
+    "parameters": {
+      "title": "Par\u00e1metros del curso",
+      "subtitle": "Valores actuales del curso y ajustes personalizados.",
+      "revision": "Revisi\u00f3n {{ revision }}",
+      "loading": "Cargando par\u00e1metros...",
+      "errorTitle": "No pudimos cargar los par\u00e1metros",
+      "retry": "Reintentar",
+      "listLabel": "Par\u00e1metros configurables",
+      "tableLabel": "Tabla de par\u00e1metros del curso",
+      "tableKey": "Clave",
+      "tableParameter": "Par\u00e1metro",
+      "tableValue": "Valor vigente",
+      "tableActions": "Acciones",
+      "actionsFor": "Acciones de {{ key }}",
+      "searchPlaceholder": "Buscar por clave, nombre o descripci\u00f3n",
+      "empty": "Ning\u00fan par\u00e1metro coincide con la b\u00fasqueda.",
+      "editAria": "Editar {{ name }}",
+      "editTitle": "Modificar par\u00e1metro",
+      "saveErrorTitle": "No se pudo guardar el cambio",
+      "nonRetroactiveTitle": "Este cambio no es retroactivo",
+      "nonRetroactiveDescription": "La modificaci\u00f3n entra en vigencia al guardarse y no afecta registros hist\u00f3ricos.",
+      "currentValueVersion": "Valor vigente actual (v{{ version }})",
+      "default": "Default global",
+      "overridden": "Personalizado",
+      "edit": "Editar",
+      "editorHint": "El cambio se aplica solo a este curso.",
+      "currentValue": "Valor efectivo actual",
+      "newValue": "Nuevo valor",
+      "booleanLabel": "Valor habilitado",
+      "jsonValue": "Nuevo valor estructurado",
+      "jsonHint": "Us\u00e1 JSON v\u00e1lido.",
+      "selectHint": "Eleg\u00ed un par\u00e1metro para editarlo.",
+      "save": "Guardar cambio",
+      "saving": "Guardando...",
+      "restore": "Restaurar default",
+      "invalidTitle": "Revis\u00e1 el valor",
+      "invalidJson": "El valor debe ser un JSON v\u00e1lido.",
+      "errors": {
+        "generic": "No pudimos guardar los par\u00e1metros. Prob\u00e1 de nuevo.",
+        "invalid": "El backend rechaz\u00f3 uno de los valores.",
+        "forbidden": "No ten\u00e9s permisos para modificar estos par\u00e1metros.",
+        "conflict": "La configuraci\u00f3n cambi\u00f3. Revis\u00e1 los valores y guard\u00e1 de nuevo.",
+        "revisionRequired": "Recargamos la configuraci\u00f3n. Revis\u00e1 y reintent\u00e1.",
+        "unavailable": "Los defaults globales no est\u00e1n disponibles. Reintent\u00e1 m\u00e1s tarde."
+      },
+      "fields": {
+        "easy": "F\u00e1cil",
+        "medium": "Medio",
+        "hard": "Dif\u00edcil",
+        "low": "Baja",
+        "high": "Alta",
+        "mandatory": "Obligatorio",
+        "optional": "Opcional",
+        "level_1": "Nivel 1",
+        "level_2": "Nivel 2",
+        "level_3": "Nivel 3",
+        "level_4": "Nivel 4",
+        "level_5": "Nivel 5",
+        "initial_lives": "Vidas iniciales",
+        "max_lives": "Vidas m\u00e1ximas"
+      },
+      "items": {
+        "PAR01": {
+          "name": "XP base por dificultad",
+          "description": "Experiencia para cada dificultad."
+        },
+        "PAR02": {
+          "name": "XP por complejidad",
+          "description": "Experiencia seg\u00fan complejidad."
+        },
+        "PAR03": {
+          "name": "Monedas por desaf\u00edo",
+          "description": "Monedas por completar un desaf\u00edo."
+        },
+        "PAR04": {
+          "name": "Variaci\u00f3n por calidad",
+          "description": "Margen de variaci\u00f3n por calidad."
+        },
+        "PAR05": {
+          "name": "Ajuste por IA",
+          "description": "Ajuste de la evaluaci\u00f3n asistida."
+        },
+        "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por el curso." },
+        "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
+        "PAR12": {
+          "name": "Vidas iniciales y m\u00e1ximo",
+          "description": "Cantidad inicial y l\u00edmite de vidas."
+        },
+        "PAR13": {
+          "name": "Intentos m\u00e1ximos",
+          "description": "Cantidad m\u00e1xima de intentos."
+        },
+        "PAR19": {
+          "name": "Porcentaje de aprobaci\u00f3n",
+          "description": "Porcentaje requerido para aprobar."
+        },
+        "PAR20": {
+          "name": "Tiempo de resoluci\u00f3n",
+          "description": "Tiempo permitido para resolver."
+        }
+      }
+    },
     "common": {
       "retry": "Reintentar",
       "loading": "Cargando...",
@@ -7387,6 +7490,11 @@
     },
     "settings": {
       "title": "Configuración del curso",
+      "tabsAria": "Secciones de configuración de la cohorte",
+      "tabs": {
+        "configuration": "Configuración",
+        "parameters": "Parámetros"
+      },
       "intro": "Personalizá cómo se identifica este curso y cómo se cursa: nombre, descripciones, color, modalidad, fechas de cursada, período de inscripción y cupo de alumnos.",
       "status": {
         "ACTIVE": "Activo",
