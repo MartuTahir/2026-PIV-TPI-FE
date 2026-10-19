@@ -4056,6 +4056,15 @@
         "contributorsCount": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
         "remainingSeconds": "{{ seconds }}s restantes",
+        "deadline": {
+          "closingSoon": "Cierra pronto",
+          "closing": "Cierre en proceso",
+          "closingHint": "La fecha de cierre ya pasó. La meta se está cerrando y en unos segundos va a mostrar si se financió o falló."
+        },
+        "overTarget": {
+          "label": "Objetivo superado",
+          "hint": "Se confirmaron más monedas que el objetivo de la meta."
+        },
         "status": {
           "ALL": "Todas",
           "OPEN": "Abierta",
