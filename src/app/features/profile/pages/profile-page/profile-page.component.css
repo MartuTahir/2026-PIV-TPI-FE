@@ -34,6 +34,8 @@
 }
 
 /* Dot after the "Security and session" label while there is a terms notice waiting. */
+
+/* ui-review: GenericTabs has no per-tab indicator yet; it exposes data-tab-id on each button. */
 .tabs.terms-pending ::ng-deep .tpi-tab[data-tab-id='security']::after {
   content: '';
   display: inline-block;

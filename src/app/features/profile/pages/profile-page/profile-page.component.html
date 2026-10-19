@@ -410,7 +410,7 @@
                   </generic-callout>
                 }
                 @if (upcomingTerms(); as upcoming) {
-                  <!-- Dates in UTC, like every other terms date on this screen. -->
+                  <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
                   @let effective = upcoming.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC';
                   @let deadline = upcoming.enforcementDate | date: 'dd/MM/yyyy' : 'UTC';
                   <generic-callout

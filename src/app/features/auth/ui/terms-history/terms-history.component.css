@@ -12,6 +12,8 @@
  * The kit rotates `details[open] .chevron` for every descendant, so while this section is open the
  * arrows of the closed versions inside it stay turned too. Each row turns only with its own state.
  */
+
+/* ui-review: the kit rotates every nested .chevron under an open details; no variant fixes it. */
 .versions ::ng-deep details.tpi-disclosure:not([open]) .chevron {
   border-color: var(--border-subtle);
   color: var(--text-muted);
