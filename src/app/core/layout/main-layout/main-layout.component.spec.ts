@@ -1,42 +1,19 @@
-import { HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TermsService } from '../../../features/auth/data-access/terms.service';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { AuthService } from '../../auth/auth.service';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
-import { Role, TermsOfServiceDocument } from '../../models/auth.model';
+import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { MainLayoutComponent } from './main-layout.component';
-
-const TERMS_DOC: TermsOfServiceDocument = {
-  versionCode: 'v4',
-  effectiveFrom: '2026-01-01T00:00:00Z',
-  enforcementDate: null,
-  changeSummary: 'Resumen de la v4.',
-  sections: { STUDENT: '', PROFESSOR: '', GESTOR: '', ADMIN: '' },
-  upcoming: null,
-};
-
-function fakeTermsService(doc: TermsOfServiceDocument | undefined): TermsService {
-  const resource = {
-    value: (): TermsOfServiceDocument | undefined => doc,
-    isLoading: (): boolean => false,
-    error: (): unknown => undefined,
-  };
-  return {
-    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
-      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
-    dismissTermsNotice: vi.fn(() => of(undefined)),
-    acceptTerms: vi.fn(() => of(undefined)),
-  } as unknown as TermsService;
-}
 
 @Component({ standalone: true, template: '<p>page</p>' })
 class PageStub {}
@@ -47,22 +24,18 @@ describe('MainLayoutComponent', () => {
   let router: Router;
   let logout: ReturnType<typeof vi.fn>;
   let refreshAvatarUrl: ReturnType<typeof vi.fn>;
-  let patchClaims: ReturnType<typeof vi.fn>;
+  let termsCheck: ReturnType<typeof vi.fn>;
 
   const main = (): HTMLElement => host.querySelector('main#main')!;
 
   function create(
     role: Role = 'STUDENT',
     avatarUrl: string | null = null,
-    terms: {
-      newerTermsAvailable?: boolean;
-      reacceptanceRequired?: boolean;
-      service?: TermsService;
-    } = {},
+    terms: { termsNoticePending?: boolean } = {},
   ): void {
     refreshAvatarUrl = vi.fn();
+    termsCheck = vi.fn();
     logout = vi.fn((): Observable<void> => of(undefined));
-    patchClaims = vi.fn();
     TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
       providers: [
@@ -98,13 +71,14 @@ describe('MainLayoutComponent', () => {
             userId: signal('user-1'),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
-            // The terms notice banner reads these; no newer version by default in these specs.
-            newerTermsAvailable: (): boolean => terms.newerTermsAvailable ?? false,
-            termsReacceptanceRequired: (): boolean => terms.reacceptanceRequired ?? false,
-            patchClaims,
+            // The shell reads this for the account dots; no pending notice by default.
+            termsNoticePending: (): boolean => terms.termsNoticePending ?? false,
           },
         },
-        { provide: TermsService, useValue: terms.service ?? fakeTermsService(undefined) },
+        {
+          provide: TermsNoticeSyncService,
+          useValue: { serverChanges: signal(0), isBusy: (): boolean => false, check: termsCheck },
+        },
       ],
     });
     router = TestBed.inject(Router);
@@ -203,49 +177,32 @@ describe('MainLayoutComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/login');
   });
 
-  it('hides the terms notice banner when there is no newer version', () => {
-    create('STUDENT', null, { newerTermsAvailable: false });
+  it('asks in the background whether the terms have news, so the dots need no reload', () => {
+    vi.useFakeTimers();
+    try {
+      create();
+      // One read when the shell starts, so later changes are told apart from what was already there.
+      expect(termsCheck).toHaveBeenCalledTimes(1);
 
-    expect(host.querySelector('app-terms-notice-banner generic-callout')).toBeFalsy();
+      vi.advanceTimersByTime(60_000);
+
+      expect(termsCheck).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('shows the terms notice banner and dismisses it through the shared TermsService', () => {
-    const service = fakeTermsService(TERMS_DOC);
-    create('STUDENT', null, { newerTermsAvailable: true, service });
+  it('shows no terms banner, and no dot on the account chip when nothing is pending', () => {
+    create('STUDENT', null, { termsNoticePending: false });
 
-    const callout = host.querySelector('app-terms-notice-banner generic-callout');
-    expect(callout).toBeTruthy();
-
-    (fixture.componentInstance as unknown as { dismissTermsNotice(): void }).dismissTermsNotice();
-
-    expect(service.dismissTermsNotice).toHaveBeenCalledTimes(1);
-    expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: false });
+    expect(host.querySelector('app-terms-notice-banner')).toBeNull();
+    expect(host.querySelector('.me-chip app-notice-dot')).toBeNull();
   });
 
-  it('accepts the resolved version now and clears both claims', () => {
-    const service = fakeTermsService(TERMS_DOC);
-    create('STUDENT', null, { newerTermsAvailable: true, service });
+  it('puts a dot on the account chip instead of a banner while a terms notice is pending', () => {
+    create('STUDENT', null, { termsNoticePending: true });
 
-    (
-      fixture.componentInstance as unknown as { acceptTermsNoticeNow(): void }
-    ).acceptTermsNoticeNow();
-
-    expect(service.acceptTerms).toHaveBeenCalledWith('v4');
-    expect(patchClaims).toHaveBeenCalledWith({
-      newerTermsAvailable: false,
-      termsReacceptanceRequired: false,
-    });
-  });
-
-  it('leaves the claim untouched when dismissing the notice fails', () => {
-    const service = fakeTermsService(TERMS_DOC);
-    (service.dismissTermsNotice as ReturnType<typeof vi.fn>).mockReturnValue(
-      throwError(() => new Error('down')),
-    );
-    create('STUDENT', null, { newerTermsAvailable: true, service });
-
-    (fixture.componentInstance as unknown as { dismissTermsNotice(): void }).dismissTermsNotice();
-
-    expect(patchClaims).not.toHaveBeenCalled();
+    expect(host.querySelector('app-terms-notice-banner')).toBeNull();
+    expect(host.querySelector('.me-chip app-notice-dot')).not.toBeNull();
   });
 });

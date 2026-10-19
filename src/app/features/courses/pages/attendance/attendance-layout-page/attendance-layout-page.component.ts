@@ -37,7 +37,7 @@ interface AttendanceTab {
   template: `
     <section class="attendance">
       <header class="page-header">
-        <generic-title [level]="1">{{ 'courses.attendance.title' | t }}</generic-title>
+        <generic-title [level]="2">{{ 'courses.attendance.title' | t }}</generic-title>
         <nav class="tabs" [attr.aria-label]="'courses.attendance.nav.aria' | t">
           @for (tab of tabs; track tab.path) {
             <a

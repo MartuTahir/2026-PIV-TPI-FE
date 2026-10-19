@@ -27,6 +27,7 @@ import {
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
@@ -64,6 +65,7 @@ export interface TopbarUser {
     GenericPopover,
     AccountPreferencesComponent,
     NotificationBellComponent,
+    NoticeDotComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,6 +83,8 @@ export class TopbarComponent {
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  /** A newer terms version is waiting: dots on the account chip and on "My profile". */
+  readonly termsPending = input(false);
   readonly signOut = output<void>();
   /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
   readonly photoExpired = output<void>();

@@ -73,7 +73,7 @@ interface MembershipChangeResult {
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ 'courses.groups.eyebrow' | t }}</span>
-          <h1>{{ 'courses.groups.title' | t }}</h1>
+          <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
           <p>{{ 'courses.groups.subtitle' | t }}</p>
         </div>
         @if (canWrite()) {
@@ -318,7 +318,15 @@ interface MembershipChangeResult {
       border-bottom: 1px solid var(--tpi-border);
     }
 
-    .page-header h1,
+    .page-header h2,
+    .page-title {
+      margin: 0;
+      font-size: var(--fs-h2);
+      font-weight: 700;
+      color: var(--tpi-text);
+      letter-spacing: -0.01em;
+    }
+
     .group-copy h2 {
       margin: 0;
       color: var(--tpi-text);
