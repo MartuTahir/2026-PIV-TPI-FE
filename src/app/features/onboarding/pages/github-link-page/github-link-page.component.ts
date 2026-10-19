@@ -106,14 +106,14 @@ export class GithubLinkPageComponent {
 
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  /** Read once: the setting does not change while the person is in the tour. */
-  private readonly linkRequired = this.tokenStore.gitLinkRequired();
+  /** Follows the claims: a refresh after the tour brings any change an ADMIN made meanwhile. */
+  private readonly linkRequired = this.tokenStore.gitLinkRequired;
   private entering = false;
   /** An error came back from the provider. Stay on the list so it can be read. */
   private readonly showingNotice = this.gitLinks.hasNotice();
 
   constructor() {
-    if (!this.linkRequired) {
+    if (!this.linkRequired()) {
       this.phase.set('tour');
       return;
     }
@@ -144,7 +144,7 @@ export class GithubLinkPageComponent {
 
   protected readonly progressSteps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    const shown = this.linkRequired ? [...TOUR_STEPS, REPOSITORIES_STEP] : TOUR_STEPS;
+    const shown = this.linkRequired() ? [...TOUR_STEPS, REPOSITORIES_STEP] : TOUR_STEPS;
     return shown.map(step => ({
       id: step.id,
       label: this.i18n.t(`onboarding.stepper.${step.id}`),
@@ -176,8 +176,12 @@ export class GithubLinkPageComponent {
           },
           error: () => {
             this.loading.set(false);
-            if (this.linkRequired) this.phase.set('link');
-            else this.enter();
+            if (this.linkRequired()) {
+              this.phase.set('link');
+              return;
+            }
+            // Without a confirmed first_login=false the gate stays: the button retries.
+            this.errorMessage.set('No pudimos confirmar el onboarding. Probá de nuevo.');
           },
         });
       },

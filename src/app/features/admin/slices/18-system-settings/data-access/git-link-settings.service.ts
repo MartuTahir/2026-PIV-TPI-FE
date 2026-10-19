@@ -9,7 +9,10 @@ import { HttpGenericService } from '../../../../../core/http';
 export interface GitLinkSettings {
   gitLinkRequired: boolean;
   updatedAt: string | null;
+  /** Id of the ADMIN who wrote the current value. */
   updatedBy: string | null;
+  /** Their full name; null when there is no author or the account is gone. */
+  updatedByName: string | null;
 }
 
 /** Admin data access for the "git link required" onboarding switch. */

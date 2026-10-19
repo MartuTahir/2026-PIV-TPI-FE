@@ -81,7 +81,7 @@ export type GitLinkField =
       status: 'ready';
       required: boolean;
       updatedAt: string | null;
-      updatedBy: string | null;
+      updatedByName: string | null;
       error: string | null;
     };
 

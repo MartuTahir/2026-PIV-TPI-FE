@@ -46,11 +46,17 @@ describe('SystemSettingsPageComponent', () => {
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
       updatedAt: '2026-10-19T10:00:00Z',
-      updatedBy: 'Ada Lovelace',
+      updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+      updatedByName: 'Ada Lovelace',
     });
     gitLinkReload = vi.fn();
     gitLinkUpdate = vi.fn((gitLinkRequired: boolean) =>
-      of({ gitLinkRequired, updatedAt: '2026-10-19T12:00:00Z', updatedBy: 'Grace Hopper' }),
+      of({
+        gitLinkRequired,
+        updatedAt: '2026-10-19T12:00:00Z',
+        updatedBy: '5d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f4a',
+        updatedByName: 'Grace Hopper',
+      }),
     );
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
@@ -476,7 +482,21 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain('Vinculación de repositorios');
       expect(gitLinkSwitch().checked).toBe(true);
       expect(group().textContent).toContain('Ada Lovelace');
+      expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
       expect(preview()).toContain('Vinculación de repositorios Obligatoria');
+    });
+
+    it('never shows the author id when the name is missing', () => {
+      gitLinkStored.set({
+        gitLinkRequired: true,
+        updatedAt: '2026-10-19T10:00:00Z',
+        updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+        updatedByName: null,
+      });
+      fixture.detectChanges();
+
+      expect(group().textContent).toContain('un administrador');
+      expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
     });
 
     it('waits for the save button like every other setting', async () => {

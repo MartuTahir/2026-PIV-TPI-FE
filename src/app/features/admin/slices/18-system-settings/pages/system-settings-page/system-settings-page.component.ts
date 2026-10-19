@@ -194,12 +194,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected readonly gitLink = computed<GitLinkField>(() => {
     if (this.gitLinkSettings.hasValue()) {
-      const { updatedAt, updatedBy } = this.gitLinkSettings.value();
+      const { updatedAt, updatedByName } = this.gitLinkSettings.value();
       return {
         status: 'ready',
         required: this.gitLinkDraft() ?? true,
         updatedAt,
-        updatedBy,
+        updatedByName,
         error: this.gitLinkError(),
       };
     }

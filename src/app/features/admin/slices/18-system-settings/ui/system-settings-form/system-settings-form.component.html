@@ -99,7 +99,9 @@
                 'admin.settings.gitLink.lastChange'
                   | t
                     : {
-                        by: gitLinkField.updatedBy ?? ('admin.settings.gitLink.unknownAuthor' | t),
+                        by:
+                          gitLinkField.updatedByName ??
+                          ('admin.settings.gitLink.unknownAuthor' | t),
                         date: (gitLinkField.updatedAt | date: 'medium') ?? '',
                       }
               }}

@@ -29,11 +29,17 @@ describe('GitLinkSettingsService', () => {
     const req = http.expectOne('/api/users/admin/settings/git-link');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ git_link_required: false });
-    req.flush({ git_link_required: false, updated_at: '2026-10-19T10:00:00Z', updated_by: 'Ada' });
+    req.flush({
+      git_link_required: false,
+      updated_at: '2026-10-19T10:00:00Z',
+      updated_by: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+      updated_by_name: 'Ada Lovelace',
+    });
     expect(result).toEqual({
       gitLinkRequired: false,
       updatedAt: '2026-10-19T10:00:00Z',
-      updatedBy: 'Ada',
+      updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+      updatedByName: 'Ada Lovelace',
     });
   });
 });
