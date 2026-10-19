@@ -220,8 +220,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * TODO(follow-up): Wire unsaved changes tracking once saving is implemented.
-   * The form will read/write `tests/grading.yml` through G05's `template/files` and `template/sync`.
+   * Always true: every change is emitted through `gradingYamlChange` into the draft of the
+   * authoring page, whose leave guard and "Guardar" own the unsaved changes (HU-8.3-T13).
    */
   canLeave(_targetUrl?: string): boolean {
     return true;
