@@ -7341,20 +7341,15 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
-      "reservedTitle": "In use by a challenge",
-      "reservedHint": "They stay reserved until the challenge ends.",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "searchIn": "Search in {{ scope }}",
-      "noMatch": "No item matches \"{{ query }}\".",
-      "poolEmpty": "No available items",
       "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
       "rowHint": "{{ scope }} or any-challenge items",
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
-      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to its group or use Remove.",
+      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to the item list or use Remove.",
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
@@ -7369,9 +7364,41 @@
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed."
       },
-      "page": "{{ page }} / {{ total }}",
-      "previousPage": "Previous page of {{ scope }}",
-      "nextPage": "Next page of {{ scope }}"
+      "filters": {
+        "title": "Available items",
+        "search": "Search items by name",
+        "scopes": "Filter by scope",
+        "kinds": "Filter by type",
+        "fitsNow": "Only what fits the backpack now",
+        "fitsNowHint": "Hides the items with no free slot in their row.",
+        "sortTrigger": "Sort: {{ sort }}",
+        "sort": {
+          "name": "Name",
+          "units": "Most units",
+          "usesLeft": "Fewest uses left"
+        },
+        "results": "{{ count }} of {{ total }} available items",
+        "clear": "Clear filters",
+        "noMatchTitle": "No item matches your filters",
+        "noMatchDescription": "Try another search or clear the filters to see all your items.",
+        "noun": "items"
+      },
+      "detailTitle": "Selected item",
+      "kindDescriptions": {
+        "SHIELD": "Absorbs failures in challenges.",
+        "LIFE": "Gives back lost lives.",
+        "BOOST_XP": "Multiplies the XP you earn for a while.",
+        "BOOST_COINS": "Multiplies the coins you earn."
+      },
+      "kinds": {
+        "SHIELD": "Shields",
+        "LIFE": "Lives",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Coins",
+        "STREAK_FREEZE": "Streaks",
+        "LOOT_CHEST": "Chests",
+        "OTHER": "Other"
+      }
     },
     "slot": {
       "units": "units",
