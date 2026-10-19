@@ -31,11 +31,100 @@
   overflow-x: auto;
 }
 
+/* Latest movements and auctions on the wider side, the glance at the inventory on the other. */
 .wallet {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-4);
   align-items: start;
+}
+
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.recent-list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Same row as the full list of movements (wallet-movements), without its detail toggle. */
+.recent-row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+}
+
+.recent-row + .recent-row {
+  border-top: var(--border-width) solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+}
+
+.ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: color-mix(in srgb, var(--cf) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.ico.coins {
+  --cf: var(--accent-gold-fill);
+}
+
+.ico.lives {
+  --cf: var(--accent-danger-fill);
+}
+
+.recent-main {
+  min-width: 0;
+}
+
+.recent-name,
+.recent-meta {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-name {
+  color: var(--text-primary);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.recent-meta {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.recent-amount {
+  white-space: nowrap;
+}
+
+.recent-state {
+  margin-top: var(--space-3);
+}
+
+.recent-empty {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.see-more {
+  display: flex;
+  width: fit-content;
+  margin: var(--space-2) 0 0 auto;
 }
 
 @media (width < 1100px) {

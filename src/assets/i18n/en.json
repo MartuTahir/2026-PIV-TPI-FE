@@ -6969,7 +6969,20 @@
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
-      "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
+      "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
+      "movements": "Movements",
+      "auctions": "Auctions",
+      "movementsSubtitle": "Every lives and coins movement of the course, with its detail.",
+      "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one."
+    },
+    "recent": {
+      "movementsTitle": "Latest movements",
+      "auctionsTitle": "Latest auctions",
+      "movementsEmpty": "No movements in the last 3 months yet.",
+      "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
+      "seeMore": "See more",
+      "seeMoreMovements": "See all movements",
+      "seeMoreAuctions": "See all auctions"
     },
     "errors": {
       "session-expired": {
@@ -7099,7 +7112,7 @@
       "label": "Course backpack"
     },
     "panel": {
-      "title": "Inventory",
+      "title": "Equipment",
       "items": "{{ count }} items",
       "equipped": "Equipped",
       "nothingEquipped": "You have not equipped any item yet.",
