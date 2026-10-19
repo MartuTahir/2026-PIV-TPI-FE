@@ -15,7 +15,6 @@ import type {
 import type { CustomRangeProblem } from './data-access/accounting-movements';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
-import type { PurchaseKind } from './data-access/accounting.models';
 import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
 
 /** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.page.title`. */
@@ -57,7 +56,6 @@ const LIFE_TYPES: BackendLifeMovementType[] = [
   'LIFE_REVERSAL',
 ];
 
-const PURCHASE_KINDS: PurchaseKind[] = ['DIRECT_PURCHASE', 'AUCTION_BID'];
 const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid', 'future'];
 
 const keysBuiltInCode = (): string[] => [
@@ -69,7 +67,6 @@ const keysBuiltInCode = (): string[] => [
   ...ITEM_STATUSES.map(status => `accounting.itemStatus.${status}`),
   ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
   ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
-  ...PURCHASE_KINDS.map(kind => `accounting.purchases.kinds.${kind}`),
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
   'accounting.errors.busy.wait',
   'accounting.errors.general.title',
