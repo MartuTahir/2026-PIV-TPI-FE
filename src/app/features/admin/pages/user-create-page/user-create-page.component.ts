@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -18,7 +18,9 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { WhitelistableRole } from '../../data-access/admin-users.model';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import {
+  GenericBackLink,
   GenericButton,
+  GenericCallout,
   GenericCard,
   GenericInput,
   GenericRadioGroup,
@@ -37,8 +39,9 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
     NgTemplateOutlet,
     ReactiveFormsModule,
     SidePanelComponent,
-    RouterLink,
+    GenericBackLink,
     GenericButton,
+    GenericCallout,
     GenericCard,
     GenericInput,
     GenericRadioGroup,

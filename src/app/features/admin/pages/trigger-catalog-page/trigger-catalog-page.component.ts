@@ -32,7 +32,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
     TriggerStatusDialogComponent,
   ],
   template: `
-    <main class="catalog-page" aria-labelledby="catalog-heading">
+    <section class="catalog-page" aria-labelledby="catalog-heading">
       <header class="page-header">
         <div class="header-titles">
           <h1 id="catalog-heading" class="page-title">Catálogo de Disparadores</h1>
@@ -256,13 +256,12 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
           (cancelled)="onCloseStatusDialog()"
         />
       }
-    </main>
+    </section>
   `,
   styles: [
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .catalog-page {

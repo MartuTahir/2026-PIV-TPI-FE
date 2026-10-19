@@ -23,11 +23,9 @@
   </form>
 } @else {
   <div class="page">
-    <a routerLink="/admin/users" class="back-link">
-      &larr; {{ 'admin.userCreate.backToUsers' | t }}
-    </a>
+    <generic-back-link link="/admin/users" [label]="'admin.userCreate.backToUsers' | t" />
 
-    <generic-card tone="cyan" padding="md" class="card">
+    <generic-card padding="md" class="card">
       <generic-title [level]="2">{{ 'admin.userCreate.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="intro" />
 
@@ -78,6 +76,6 @@
   />
 
   @if (errorMessage()) {
-    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+    <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
   }
 </ng-template>

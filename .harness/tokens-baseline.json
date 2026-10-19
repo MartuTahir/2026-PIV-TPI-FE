@@ -12,15 +12,11 @@
     "font-size": 1
   },
   "src/app/features/admin/pages/user-create-page/user-create-page.component.css": {
-    "font-size": 2,
-    "color": 4
+    "font-size": 1,
+    "color": 2
   },
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.css": {
     "font-size": 2
-  },
-  "src/app/features/admin/pages/user-role-page/user-role-page.component.css": {
-    "font-size": 1,
-    "color": 2
   },
   "src/app/features/admin/pages/users-list-page/users-list-page.component.css": {
     "color": 6,

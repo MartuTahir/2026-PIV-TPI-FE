@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
@@ -18,7 +18,9 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
+  GenericBackLink,
   GenericButton,
+  GenericCallout,
   GenericCard,
   GenericRadioGroup,
   GenericRadioOption,
@@ -30,10 +32,11 @@ import {
   standalone: true,
   imports: [
     NgTemplateOutlet,
-    RouterLink,
     SidePanelComponent,
     GenericCard,
+    GenericBackLink,
     GenericButton,
+    GenericCallout,
     GenericRadioGroup,
     GenericTitle,
   ],

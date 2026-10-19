@@ -16,9 +16,9 @@
   </app-side-panel>
 } @else {
   <div class="page">
-    <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
+    <generic-back-link link="/admin/users" label="Volver a usuarios" />
 
-    <generic-card tone="magenta" padding="md" class="card">
+    <generic-card padding="md" class="card">
       <generic-title [level]="2">Cambiar rol</generic-title>
       <ng-container [ngTemplateOutlet]="picker" />
       <ng-container [ngTemplateOutlet]="saveButton" />
@@ -38,7 +38,7 @@
   />
 
   @if (errorMessage()) {
-    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+    <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
   }
 </ng-template>
 
