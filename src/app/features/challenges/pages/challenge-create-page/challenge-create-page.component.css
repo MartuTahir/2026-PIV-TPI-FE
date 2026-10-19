@@ -1,11 +1,14 @@
 :host {
-  display: block;
+  display: flex;
   min-width: 0;
+  min-height: 100%;
 }
 
 .create-page {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 100%;
   gap: var(--space-2);
   color: var(--tpi-text);
 }
@@ -54,6 +57,8 @@
 /* Basics, type/difficulty/retries and the dates across; then the two settings cards side by side. */
 .cards-grid {
   display: grid;
+  flex: 1;
+  align-content: stretch;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2) var(--space-3);
   min-width: 0;
