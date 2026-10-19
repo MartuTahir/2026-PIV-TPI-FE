@@ -44,6 +44,50 @@ const section = (over: Partial<Section> = {}): Section => ({
   ...over,
 });
 
+describe('world-gen: a unit without challenges', () => {
+  const contentOnly = (): Section =>
+    section({
+      modules: [
+        {
+          id: '__content_u1',
+          title: 'Contenido de la unidad',
+          description: '',
+          order: 0,
+          attachments: [
+            { id: 'x1', title: 'A1', type: 'document' },
+            { id: 'x2', title: 'A2', type: 'video' },
+          ],
+          iconKey: 'generic_book',
+        },
+      ],
+    });
+
+  it('draws its chests and its road but no tower', () => {
+    const w = genSectionWorld(contentOnly(), 'a1');
+
+    expect(w.attachments.map(x => x.attachmentId)).toEqual(['x1', 'x2']);
+    // Only the decorative flag and market remain: nothing that is a tower or a challenge.
+    expect(w.modules.every(m => m.moduleId.startsWith('__'))).toBe(true);
+    expect(w.modules.some(m => m.moduleId === '__content_u1')).toBe(false);
+    expect(w.roads.length).toBeGreaterThan(0);
+  });
+
+  it('keeps its chests on the stretch id the page reads them by', () => {
+    const w = genSectionWorld(contentOnly(), 'a1');
+
+    expect(new Set(w.attachments.map(x => x.moduleId))).toEqual(new Set(['__content_u1']));
+  });
+
+  it('still draws the tower of a unit with a real challenge', () => {
+    const w = genSectionWorld(section(), 'a1');
+
+    expect(w.modules.filter(m => !m.moduleId.startsWith('__')).map(m => m.moduleId)).toEqual([
+      'm1',
+      'm2',
+    ]);
+  });
+});
+
 describe('world-gen v2 (world per section)', () => {
   it("castle in the section's color, towers = modules, varied attachments", () => {
     const w = genSectionWorld(section(), 'a1');

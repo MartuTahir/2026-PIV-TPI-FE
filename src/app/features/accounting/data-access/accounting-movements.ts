@@ -9,19 +9,26 @@ export type MovementResource = 'coins' | 'lives';
 /** Resource filter of the movements list; `all` shows both. */
 export type MovementResourceFilter = 'all' | MovementResource;
 
-/** One row of the wallet movements list, normalized from either ledger. */
+/**
+ * One row of the wallet movements list, normalized from either ledger. The `id` only tells the
+ * rows apart for the view: it is never shown, and neither is the free text the backend sends.
+ */
 export interface WalletMovement {
   id: string;
   resource: MovementResource;
   /** Signed change: positive credits, negative debits. */
   amount: number;
+  /**
+   * What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". It already says
+   * where the movement comes from, so the detail does not repeat it.
+   */
   title: string;
-  /** Kind of movement, shown under the title. */
-  kindLabel: string;
   /** True for coins spent on an auction the student won. */
   auction: boolean;
   /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
   reversal: boolean;
+  /** True when a later reversal entry undid this movement. */
+  reversed: boolean;
   occurredAt: Date;
 }
 
@@ -130,13 +137,45 @@ export function customWindow(
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
-/** i18n key of the kind of each coins movement (`accounting.movements.kinds.coins.*`). */
-const coinKindKey = (type: BackendCoinsMovement['movementType']): string =>
-  `accounting.movements.kinds.coins.${type}`;
+/**
+ * i18n key of the name of each coins movement. Exhaustive over the known types, so a type added
+ * to the DTO does not compile until it has a name.
+ */
+export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'], string>> = {
+  CHALLENGE_CREDIT: 'accounting.movements.kinds.coins.CHALLENGE_CREDIT',
+  DIRECT_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.DIRECT_PURCHASE_DEBIT',
+  AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
+  COLLECTIVE_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_PURCHASE_DEBIT',
+  COLLECTIVE_FORFEIT_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_FORFEIT_DEBIT',
+  COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
+};
 
-/** i18n key of the kind of each lives movement (`accounting.movements.kinds.lives.*`). */
-const lifeKindKey = (type: BackendLivesMovement['movementType']): string =>
-  `accounting.movements.kinds.lives.${type}`;
+/** i18n key of the name of each lives movement; exhaustive like {@link COIN_KIND_KEYS}. */
+export const LIFE_KIND_KEYS: Readonly<Record<BackendLivesMovement['movementType'], string>> = {
+  INITIAL_CREDIT: 'accounting.movements.kinds.lives.INITIAL_CREDIT',
+  CHALLENGE_DEDUCT: 'accounting.movements.kinds.lives.CHALLENGE_DEDUCT',
+  CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.kinds.lives.CHALLENGE_RECOVERY_CREDIT',
+  LIFE_PURCHASE_CREDIT: 'accounting.movements.kinds.lives.LIFE_PURCHASE_CREDIT',
+  LIFE_REVERSAL: 'accounting.movements.kinds.lives.LIFE_REVERSAL',
+};
+
+/**
+ * Name of a movement whose type the front does not know yet. The types are a compile-time union
+ * only: Accounting can start sending a new one before this list learns it.
+ */
+export const UNKNOWN_KIND_KEYS: Readonly<Record<MovementResource, string>> = {
+  coins: 'accounting.movements.kinds.otherCoins',
+  lives: 'accounting.movements.kinds.otherLives',
+};
+
+/** The key of `type` in `keys`, or `fallback` for a type that is not there. */
+function kindKey(
+  keys: Readonly<Partial<Record<string, string>>>,
+  type: string,
+  fallback: string,
+): string {
+  return (Object.hasOwn(keys, type) ? keys[type] : undefined) ?? fallback;
+}
 
 /**
  * Start of the period `months` back from `now`, as ISO-8601 for the `from` query param. When the
@@ -157,40 +196,55 @@ export function periodStart(months: number, now: Date = new Date()): string {
 export type Translate = (key: string) => string;
 
 /**
- * Merges both ledgers into one list, newest first. `translate` names the kind of each
- * movement, which is also the title of a movement without a description.
+ * Merges both ledgers into one list, newest first. `translate` names each movement from its
+ * kind. The free text (`description`) the backend sends is never shown: it carries internal ids
+ * ("Coin hold 3cd62bbc-… confirmed"), so even an item name it may hold is left out until the
+ * backend sends the name of what was bought or solved.
  */
 export function toWalletMovements(
   coins: readonly BackendCoinsMovement[],
   lives: readonly BackendLivesMovement[],
   translate: Translate,
 ): WalletMovement[] {
+  // A handful of kinds for any number of entries: each name is translated once per call.
+  const names = new Map<string, string>();
+  const name = (key: string): string => {
+    let text = names.get(key);
+    if (text === undefined) {
+      text = translate(key);
+      names.set(key, text);
+    }
+    return text;
+  };
   const rows: WalletMovement[] = [
     ...coins.map(entry => ({
       id: `coins-${entry.id}`,
       resource: 'coins' as const,
       amount: entry.amount,
-      title: descriptionOr(entry.description, translate(coinKindKey(entry.movementType))),
-      kindLabel: translate(coinKindKey(entry.movementType)),
+      title: name(kindKey(COIN_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.coins)),
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
+      reversed: Boolean(entry.reversedByEntryId),
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
       id: `lives-${entry.id}`,
       resource: 'lives' as const,
       amount: entry.quantity,
-      title: descriptionOr(entry.description, translate(lifeKindKey(entry.movementType))),
-      kindLabel: translate(lifeKindKey(entry.movementType)),
+      title: name(kindKey(LIFE_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.lives)),
       auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
+      reversed: Boolean(entry.reversedByEntryId),
       occurredAt: new Date(entry.createdDatetime),
     })),
   ];
   return rows.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
 }
 
-/** Applies the resource filter and a case/accent-insensitive title search. */
+/**
+ * Applies the resource filter and a case/accent-insensitive title search. The title is the kind
+ * of movement, where it comes from included, since the backend sends no challenge or item names.
+ */
 export function filterMovements(
   movements: readonly WalletMovement[],
   resource: MovementResourceFilter,
@@ -200,7 +254,7 @@ export function filterMovements(
   return movements.filter(
     movement =>
       (resource === 'all' || movement.resource === resource) &&
-      (needle === '' || normalize(`${movement.title} ${movement.kindLabel}`).includes(needle)),
+      (needle === '' || normalize(movement.title).includes(needle)),
   );
 }
 
@@ -277,11 +331,6 @@ export function groupMovementsByDay(
     group.movements.push(movement);
   }
   return groups;
-}
-
-function descriptionOr(description: string | null, fallback: string): string {
-  const text = description?.trim();
-  return text === undefined || text === '' ? fallback : text;
 }
 
 /**

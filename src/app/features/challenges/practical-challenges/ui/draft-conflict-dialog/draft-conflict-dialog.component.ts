@@ -62,7 +62,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         <generic-button variant="ghost" size="sm" (click)="discard.emit()">
           {{ 'practicalUi.draftConflict.discard' | t }}
         </generic-button>
-        <generic-button variant="green" size="sm" (click)="keep.emit()">
+        <generic-button variant="primary" size="sm" (click)="keep.emit()">
           {{ 'practicalUi.draftConflict.keep' | t }}
         </generic-button>
       </div>

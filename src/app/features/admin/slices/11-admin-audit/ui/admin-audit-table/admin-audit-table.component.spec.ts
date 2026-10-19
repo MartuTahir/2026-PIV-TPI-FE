@@ -60,7 +60,7 @@ describe('AdminAuditTableComponent', () => {
     // WHEN
     fixture.detectChanges();
 
-    // THEN: the rows hold what the ADMIN reads, so sorting a column follows the visible text
+    // THEN: the rows hold what the ADMIN reads
     expect(component.rows()).toEqual([
       {
         occurredAt: formatDate(entry.occurredAt, AUDIT_TIMESTAMP_FORMAT, 'en-US'),
@@ -229,6 +229,14 @@ describe('AdminAuditTableComponent', () => {
       'Recurso y detalle',
       'Traza',
     ]);
+  });
+
+  it('columns_onePageOfTheServer_noColumnIsSortable', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // THEN: sorting in memory would only reorder the visible page
+    expect(component.columns().some(column => column.sortable)).toBe(false);
   });
 
   it('template_copyButton_isNamedWithTheTraceItCopies', () => {

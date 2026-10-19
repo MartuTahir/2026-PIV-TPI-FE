@@ -75,6 +75,31 @@ describe('ProfileStudentsPanelComponent', () => {
     expect(host().textContent).toContain('matias@frc.utn.edu.ar');
   });
 
+  it('picks the page size in the pager and asks for that many students from the first page', async () => {
+    await settle();
+    http.expectOne(req => req.url.includes('/course/course-cohorts/me')).flush(COHORTS);
+    await settle();
+    http.expectOne(req => req.url.includes('/course/course-cohorts/c1/students')).flush(ROSTER);
+    await settle();
+
+    expect(host().querySelector('generic-dropdown')).toBeNull();
+    const sizeSelect = host().querySelector<HTMLSelectElement>('generic-pagination select');
+    expect(Array.from(sizeSelect?.options ?? []).map(option => option.value)).toEqual([
+      '10',
+      '25',
+      '50',
+    ]);
+
+    sizeSelect!.value = '25';
+    sizeSelect!.dispatchEvent(new Event('change'));
+    await settle();
+
+    const next = http.expectOne(req => req.url.includes('/course/course-cohorts/c1/students'));
+    expect(next.request.urlWithParams).toContain('size=25');
+    expect(next.request.urlWithParams).toContain('page=0');
+    next.flush(ROSTER);
+  });
+
   it('shows an empty state when the professor has no courses', async () => {
     await settle();
     http

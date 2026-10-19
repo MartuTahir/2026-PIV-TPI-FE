@@ -234,14 +234,14 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   function actionsMenuOf(key: string): HTMLElement | null {
-    return rowOf(key)?.querySelector<HTMLElement>('app-row-actions-menu') ?? null;
+    return rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ?? null;
   }
 
   /** Opens the three-dots menu of a row and picks one of its actions. */
   function pickAction(key: string, label: string): void {
-    actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button.kebab')?.click();
+    actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button')?.click();
     fixture.detectChanges();
-    Array.from(element().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === label)
       ?.click();
   }
@@ -374,7 +374,7 @@ describe('ParameterCatalogPageComponent', () => {
   it('should give the three-dots menu an accessible name with the key', async () => {
     await createFixture();
 
-    expect(actionsMenuOf('PAR-01')?.querySelector('button.kebab')?.getAttribute('aria-label')).toBe(
+    expect(actionsMenuOf('PAR-01')?.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Acciones de PAR-01',
     );
   });
@@ -382,12 +382,10 @@ describe('ParameterCatalogPageComponent', () => {
   it('should list Editar and Historial in the menu of a row', async () => {
     await createFixture();
 
-    actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button.kebab')?.click();
+    actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button')?.click();
     fixture.detectChanges();
 
-    expect(
-      Array.from(element().querySelectorAll('[role="menuitem"]'), item => item.textContent?.trim()),
-    ).toEqual(['Editar', 'Historial']);
+    expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
   });
 
   it('should show an object value as labelled values instead of JSON', async () => {
@@ -457,11 +455,16 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()).toBeNull();
   });
 
-  it('should disable the edit button in the DOM for a read-only role (05-N3)', async () => {
+  it('should disable the row actions in the DOM for a read-only role (05-N3)', async () => {
     role.set('professor');
     await createFixture();
 
-    expect(actionsMenuOf('PAR-01')?.querySelector('button')?.disabled).toBe(true);
+    actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+
+    const entries = menuItems();
+    expect(entries.map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
+    expect(entries.every(item => item.disabled)).toBe(true);
   });
 
   it('should not be read-only for an ADMIN (05-N3)', async () => {
@@ -585,7 +588,7 @@ describe('ParameterCatalogPageComponent', () => {
 
   describe('focus when a drawer closes', () => {
     function kebabOf(key: string): HTMLButtonElement {
-      const kebab = actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button.kebab');
+      const kebab = actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button');
       if (!kebab) {
         throw new Error(`No kebab for ${key}`);
       }
@@ -598,12 +601,18 @@ describe('ParameterCatalogPageComponent', () => {
       kebab.focus();
       kebab.click();
       fixture.detectChanges();
-      const item = Array.from(
-        element().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-      ).find(candidate => candidate.textContent?.trim() === label);
+      const item = menuItems().find(candidate => candidate.textContent?.trim() === label);
       item?.focus();
       item?.click();
       fixture.detectChanges();
+    }
+
+    /**
+     * The kit menu gives the focus back to its trigger after a pick; dropping it isolates the
+     * page's own opener bookkeeping from that behavior.
+     */
+    function dropFocus(): void {
+      (document.activeElement as HTMLElement | null)?.blur();
     }
 
     async function settle(): Promise<void> {
@@ -646,6 +655,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.componentInstance.saving.set(true);
 
       pickLikeABrowser('PAR-01', 'Historial');
+      dropFocus();
       await settle();
       fixture.componentInstance.saving.set(false);
       fixture.componentInstance.openEditModal(apiParameters[1]);
@@ -659,7 +669,10 @@ describe('ParameterCatalogPageComponent', () => {
     it('should keep the opener of a drawer that opens before the focus is restored', async () => {
       await createFixture();
       document.body.appendChild(element());
-      pickLikeABrowser('PAR-01', 'Editar');
+      // Picked without the menu, so the drawer opens with the focus already gone.
+      kebabOf('PAR-01').focus();
+      fixture.componentInstance.runRowAction('PAR-01', 'edit');
+      dropFocus();
       await settle();
       modal()?.cancelled.emit();
       // The restore is scheduled while no drawer is open, and a new one opens before it runs.

@@ -178,9 +178,10 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       margin-top: 1rem;
     }
 
+    /* The app shell already pads the page, as on the ranking: only the gap under the cohort nav. */
     .cohort-main-body {
       flex-grow: 1;
-      padding: 1.5rem 2rem;
+      padding-block-start: 1.25rem;
     }
 
     .cohort-inner-content {

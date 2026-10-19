@@ -177,6 +177,40 @@ describe('TheoryQuestionAnswerComponent', () => {
 
       expect(groupName(fixture.nativeElement as HTMLElement)).toBe('¿Java es compilado?');
     });
+
+    it('names the radio group of a calculated multiple choice with the statement', () => {
+      const { fixture } = render({
+        statement: '¿Cuánto da a + b?',
+        type: 'CALCULATED_MULTIPLE_CHOICE',
+        payload: { values: { a: 1, b: 2 }, options: [3, 4] },
+      });
+
+      expect(groupName(fixture.nativeElement as HTMLElement)).toBe('¿Cuánto da a + b?');
+    });
+  });
+
+  describe('name of each select (a11y)', () => {
+    it('names the select of each gap of a missing word question', () => {
+      const { fixture } = render({
+        type: 'MISSING_WORD',
+        payload: { text: 'Java ___ y ___', gaps: [{ options: ['a', 'b'] }, { options: ['c'] }] },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('select[aria-label="Hueco 1"]')).not.toBeNull();
+      expect(el.querySelector('select[aria-label="Hueco 2"]')).not.toBeNull();
+    });
+
+    it('names the select of each matching row by its left item', () => {
+      const { fixture } = render({
+        type: 'MATCHING',
+        payload: { left: ['HTTP', 'SSH'], right: ['80', '22'] },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('select[aria-label="Pareja de HTTP"]')).not.toBeNull();
+      expect(el.querySelector('generic-select[aria-label]')).toBeNull();
+    });
   });
 
   describe('points in the scale of the content (HU71)', () => {
@@ -284,9 +318,10 @@ describe('TheoryQuestionAnswerComponent', () => {
       fixture: ComponentFixture<TheoryQuestionAnswerComponent>,
       number: number,
     ): HTMLElement => {
-      const element = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-        `[aria-label="Hueco ${number}"]`,
-      );
+      // Selects name their own `<select>`; inputs still carry the name on the kit host.
+      const element = (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLElement>(`[aria-label="Hueco ${number}"]`)
+        ?.closest<HTMLElement>('generic-select, generic-input');
       if (!element) {
         throw new Error(`Hueco ${number} not found`);
       }

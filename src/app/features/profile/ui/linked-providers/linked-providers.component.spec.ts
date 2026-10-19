@@ -7,6 +7,7 @@ import {
   ErrorTypeSlug,
   ProblemDetails,
 } from '../../../../core/models/problem-details.model';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   GitLinkService,
@@ -46,6 +47,7 @@ describe('LinkedProvidersComponent', () => {
     TestBed.configureTestingModule({
       imports: [LinkedProvidersComponent],
       providers: [
+        provideSpanishI18n(),
         {
           provide: GitLinkService,
           useValue: {
@@ -142,10 +144,10 @@ describe('LinkedProvidersComponent', () => {
     expect(host.textContent).toContain('¿Estás seguro de que querés desvincular GitHub?');
   });
 
-  // Keyboard-only pass over the real unlink-confirmation modal, per the
-  // accessibility skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc
-  // closes and returns focus to the trigger. jsdom has no layout, so CDK would
-  // treat every element as hidden and find nothing to focus.
+  // Keyboard-only pass over the real unlink confirmation (the kit GenericConfirmModal), per the
+  // accessibility skill's DoD: open, focus inside on the safe button, Tab cycles, Esc closes
+  // and returns focus to the trigger. jsdom has no layout, so the layout is mocked for the
+  // focusable-element checks.
   describe('keyboard navigation', () => {
     beforeEach(() => {
       mockOverlayLayout();
@@ -168,19 +170,20 @@ describe('LinkedProvidersComponent', () => {
       trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
       await settle(fixture);
 
-      const panel = host.querySelector('generic-modal [role="dialog"]');
+      const panel = host.querySelector('generic-confirm-modal [role="alertdialog"]');
       expect(panel).not.toBeNull();
-      expect(panel?.contains(document.activeElement)).toBe(true);
+      // Destructive: the focus starts on Cancelar, so Enter does not unlink by accident.
+      expect(document.activeElement?.textContent?.trim()).toBe('Cancelar');
 
-      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
-      expect(anchors.length).toBeGreaterThan(0);
-      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
-      expect(panel?.contains(document.activeElement)).toBe(true);
+      const buttons = Array.from(panel!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].focus();
+      press('Tab');
+      expect(document.activeElement).toBe(buttons[0]);
 
       press('Escape');
       await settle(fixture);
 
-      expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(host.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);
     });
   });

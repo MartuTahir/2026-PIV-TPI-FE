@@ -22,12 +22,14 @@
         [open]="chatPanel.isOpen()"
         (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <generic-icon popoverTrigger name="chat" [size]="18" />
-        @if (unreadTotal() > 0) {
-          <generic-badge popoverTrigger class="chat-badge" tone="danger" size="sm">
-            {{ unreadLabel() }}
-          </generic-badge>
-        }
+        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+          <generic-icon name="chat" [size]="18" />
+          @if (unreadTotal() > 0) {
+            <generic-badge tone="danger" size="sm" appCountBubble corner>
+              {{ unreadLabel() }}
+            </generic-badge>
+          }
+        </span>
         <div class="chat-panel-host">
           <app-chat-panel-page />
         </div>
@@ -37,8 +39,11 @@
     <app-notification-bell />
 
     <button
-      genericIconButton
+      genericButton
+      variant="ghost"
+      size="sm"
       type="button"
+      class="theme-toggle"
       [attr.aria-label]="
         (theme() === 'dark' ? 'navbar.account.themeToLight' : 'navbar.account.themeToDark') | t
       "
@@ -47,6 +52,10 @@
       <svg class="tpi-icon" aria-hidden="true" focusable="false">
         <use [attr.href]="theme() === 'dark' ? '#nav-sun' : '#nav-moon'" />
       </svg>
+      {{
+        (theme() === 'dark' ? 'navbar.account.themeLightShort' : 'navbar.account.themeDarkShort')
+          | t
+      }}
     </button>
 
     <div class="account" #account>
@@ -126,19 +135,11 @@
                 </a>
               </li>
               <li>
-                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
+                <a class="menu-item" routerLink="/accounting/inventory" (click)="closeMenu()">
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-backpack" />
                   </svg>
                   {{ 'navbar.account.inventory' | t }}
-                </a>
-              </li>
-              <li>
-                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
-                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                    <use href="#nav-coin" />
-                  </svg>
-                  {{ 'navbar.account.wallet' | t }}
                 </a>
               </li>
             }
@@ -159,3 +160,14 @@
     </div>
   </div>
 </header>
+
+<!-- Same confirmation as signing out from the profile, so an accidental click keeps the session. -->
+<generic-confirm-modal
+  [(open)]="signOutConfirmOpen"
+  [title]="'navbar.account.signOutConfirmTitle' | t"
+  [message]="'navbar.account.signOutConfirmText' | t"
+  [confirmLabel]="'navbar.account.signOut' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="signOut.emit()"
+/>

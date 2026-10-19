@@ -17,7 +17,7 @@ import {
   GenericModal,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -51,7 +51,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
     GenericModal,
     GenericBadge,
     GenericCallout,
-    GenericSpinner,
+    GenericPageLoading,
     TheoryItemFormComponent,
     TPipe,
   ],

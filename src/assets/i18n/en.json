@@ -374,6 +374,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Practical challenge settings",
+      "preparing": "Preparing content…",
+      "retry": "Continue to content",
+      "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
+      "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
+      "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
+    },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
     "editTitle": "Challenge editing",
@@ -2074,12 +2083,13 @@
     "home": "TUP, go home",
     "skipToContent": "Skip to content",
     "account": {
+      "themeLightShort": "Light theme",
+      "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
       "termsPending": "There is news in the Terms and Conditions",
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",
-      "wallet": "Wallet",
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
@@ -2088,7 +2098,9 @@
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "signOutConfirmTitle": "Sign out?",
+      "signOutConfirmText": "Are you sure you want to sign out?"
     },
     "roles": {
       "STUDENT": "Student",
@@ -2276,6 +2288,16 @@
   },
   "profile": {
     "loading": "Loading your profile…",
+    "busy": {
+      "verifying": "Verifying…",
+      "confirming": "Confirming…",
+      "disabling": "Turning off…",
+      "sending": "Sending…",
+      "saving": "Saving…",
+      "accepting": "Accepting…",
+      "withdrawing": "Withdrawing…",
+      "loadingProviders": "Loading linked providers…"
+    },
     "googleAccount": {
       "title": "Sign in with Google",
       "link": "Link Google",
@@ -2455,6 +2477,11 @@
         "unlinkFailed": "We couldn't unlink the account. Try again."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Unlink provider",
+      "unlinkText": "Are you sure you want to unlink {{ provider }}?",
+      "unlink": "Unlink"
+    },
     "appearance": {
       "title": "Personalization and appearance",
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
@@ -2582,6 +2609,8 @@
       "upcomingDismissFailed": "We couldn't mark it as seen. Try again in a few seconds.",
       "upcomingWithdraw": "Withdraw my acceptance",
       "upcomingWithdrawFailed": "We couldn't withdraw your acceptance. Try again in a few seconds.",
+      "upcomingWithdrawConfirmTitle": "Withdraw your early acceptance?",
+      "upcomingWithdrawConfirmText": "You will have to accept the new version again before it takes effect.",
       "revoke": "Withdraw my acceptance",
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
@@ -2598,7 +2627,9 @@
     },
     "error": {
       "title": "We couldn't load your profile",
-      "description": "Try reloading the page in a few seconds."
+      "description": "Try reloading the page in a few seconds.",
+      "notFoundTitle": "We couldn't find this profile.",
+      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
     },
     "breadcrumb": "Breadcrumb",
     "banner": {
@@ -2859,6 +2890,8 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fix",
+      "unlockShort": "Release",
       "settingsLabel": "Quiz settings",
       "presentation": "Presentation",
       "scaleLabel": "Grade scale",
@@ -2902,7 +2935,7 @@
       "keepChanges": "Save changes",
       "pendingBankWrite": "Saved to the bank",
       "lockPoints": "Fix the score of question {{ position }}",
-      "unlockPoints": "Return question {{ position }} to the automatic split",
+      "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
       "automatic": "Auto",
       "editQuestion": "Edit question {{ position }}",
@@ -3912,8 +3945,6 @@
       "items": "Items"
     },
     "header": {
-      "courseSelect": "Course",
-      "noOtherCourses": "You don't have other courses",
       "tabs": {
         "store": "Store",
         "chests": "Chests"
@@ -4098,6 +4129,7 @@
         "detail": {
           "titleFallback": "Goal detail",
           "noContributors": "No contributions recorded for this goal yet.",
+          "unnamedStudent": "Unnamed student",
           "contributorsTab": "Contributors ({{ count }})",
           "nonContributorsTab": "Non-contributors ({{ count }})",
           "nonContributorsUnavailable": "Courses service unavailable",
@@ -4111,7 +4143,6 @@
           "loadingContributors": "Loading contributions...",
           "table": {
             "student": "Student",
-            "id": "Student ID",
             "status": "Contribution status",
             "amount": "Contributed amount"
           },
@@ -4274,6 +4305,11 @@
       "statusFailed": "Delivery error",
       "actionAppeal": "Request an appeal",
       "actionReport": "Report",
+      "actionReply": "Reply",
+      "actionCopy": "Copy",
+      "menuLabel": "Actions for the message of {{ name }}",
+      "copied": "Message copied",
+      "copyFailed": "The message could not be copied",
       "statusPendingReview": "Under moderation review"
     },
     "appeal": {
@@ -4376,7 +4412,8 @@
       "course": {
         "label": "Course",
         "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others"
+        "otherUnread": "+{{ count }} in others",
+        "unread": "{{ count }} unread"
       },
       "tabs": {
         "aria": "Chat type",
@@ -4597,6 +4634,7 @@
         "saved": "Saved {{ time }}"
       },
       "timer": {
+        "show": "Show time",
         "label": "Time left",
         "noLimit": "No time limit",
         "aria": "Time left: {{ time }}",
@@ -4613,6 +4651,8 @@
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Hide",
+        "unfoldShort": "Show",
         "label": "Questions",
         "fold": "Hide the questions",
         "unfold": "Show the questions"
@@ -4891,6 +4931,11 @@
       "suspiciousHint": "This excerpt appears to contain embedded instructions. Review the question carefully.",
       "approve": "Approve",
       "discard": "Discard",
+      "discardConfirm": {
+        "title": "Discard question {{ number }}?",
+        "message": "The question is discarded and does not go to the bank. You can set it back to pending later.",
+        "confirm": "Discard"
+      },
       "pending": "Mark as pending",
       "edit": "Edit",
       "limit": "This question has used all 3 regenerations.",
@@ -5065,6 +5110,15 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "reportBuilder": {
+      "rowsNoun": "rows",
+      "resultsCaption": "Report results"
+    },
+    "parameterEditor": {
+      "removeAria": "Delete {{ name }}",
+      "newOption": "the new option"
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",
@@ -5078,6 +5132,10 @@
       "required": "required"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelling…",
+      "deleting": "Deleting…",
+      "scheduling": "Scheduling…",
+      "saving": "Saving…",
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
       "loading": "Loading versions…",
@@ -5173,7 +5231,14 @@
         "email": "Enter a valid email."
       }
     },
+    "userRole": {
+      "closeLabel": "Close role panel"
+    },
+    "usersList": {
+      "rowActionsAria": "Actions for {{ name }}"
+    },
     "whitelist": {
+      "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
       "invite": "Invite",
@@ -5441,6 +5506,7 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
         "tabLabel": "Choose which role to see",
@@ -5511,6 +5577,7 @@
         "setBudgetEmpty": "No course to edit"
       },
       "providers": {
+        "tableCaption": "Balance by provider",
         "title": "Balance by provider",
         "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
         "includeNonAi": "Include courses without AI",
@@ -5576,10 +5643,12 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
-        "location": "Location in the Backoffice"
+        "location": "Location in the Backoffice",
+        "sections": "Sections of the group"
       },
       "groups": {
         "accounts": "Accounts",
@@ -5724,6 +5793,8 @@
             "numericMinInvalid": "Minimum value is not a valid number.",
             "numericMaxInvalid": "Maximum value is not a valid number."
           }
+          "retry": "Retry",
+          "rowActionsAria": "Actions for {{ key }}"
         }
       },
       "home": {
@@ -5891,6 +5962,7 @@
           "system": "System"
         },
         "table": {
+          "caption": "Administrative audit history",
           "columns": {
             "occurredAt": "When",
             "event": "Event",
@@ -6231,6 +6303,7 @@
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "profile": {
+        "loading": "Loading the calibration profile…",
         "title": "Institutional calibration profile",
         "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
         "unavailableTitle": "Calibration unavailable",
@@ -6247,6 +6320,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Calibration runs",
         "title": "Calibration runs",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
@@ -6353,6 +6427,7 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "tableCaption": "Students of the course",
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",
@@ -6369,6 +6444,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Searching…",
       "link": "Audit, drafts and verification",
       "title": "Calibration governance",
       "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",
@@ -6464,8 +6540,13 @@
       },
       "fields": {
         "institutionalDomain": {
-          "label": "Institutional domain",
-          "hint": "Institutional email domain of the platform."
+          "label": "Institutional domains",
+          "hint": "You can configure one or more allowed domains (for example institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
+          "addInputLabel": "Add new domain",
+          "addPlaceholder": "e.g. frc.utn.edu.ar, gmail.com",
+          "addHint": "Enter a domain or multiple separated by commas.",
+          "add": "Add",
+          "remove": "Remove domain {{ domain }}"
         },
         "language": {
           "label": "Default language",
@@ -6522,7 +6603,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Preview",
-        "institutionalDomain": "Institutional domain",
+        "institutionalDomain": "Institutional domains",
         "language": "Default language",
         "timeZone": "Official time zone",
         "date": "Date and time",
@@ -6548,8 +6629,9 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
-        "domainRequired": "The institutional domain is required.",
-        "domainInvalid": "Enter a valid domain name (for example, institucion.edu).",
+        "domainRequired": "You must configure at least one institutional domain.",
+        "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",
+        "domainAlreadyAdded": "That domain is already in the list.",
         "days": "Enter a whole number of days between 1 and {{ max }}.",
         "minAboveDefault": "The minimum cannot be longer than the default period.",
         "defaultBelowMin": "The default period cannot be shorter than the minimum.",
@@ -7140,7 +7222,6 @@
       "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
       "wallet": "Wallet",
       "inventory": "Inventory",
-      "course": "Course",
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
@@ -7311,12 +7392,10 @@
       "clearFilters": "Clear filters",
       "more": "More info",
       "detail": {
-        "kind": "Type",
         "date": "Date and time",
-        "amount": "Change",
-        "origin": "Origin",
-        "reversal": "Reverts an earlier movement",
-        "id": "Operation ID"
+        "amount": "Amount",
+        "status": "Status",
+        "reversed": "Reverted"
       },
       "resource": "Resource",
       "resources": {
@@ -7324,8 +7403,8 @@
         "coins": "Coins",
         "lives": "Lives"
       },
-      "searchLabel": "Challenge or class",
-      "searchPlaceholder": "Search by name",
+      "searchLabel": "Movement type",
+      "searchPlaceholder": "Purchase, challenge, life…",
       "period": "Period",
       "periods": {
         "1": "Last month",
@@ -7367,18 +7446,22 @@
         "lifeOther": "lives"
       },
       "kinds": {
+        "otherCoins": "Other coins movement",
+        "otherLives": "Other lives movement",
         "coins": {
-          "CHALLENGE_CREDIT": "Challenge",
-          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
-          "AUCTION_WIN_DEBIT": "Market · Auction",
-          "COINS_REVERSAL": "Reversal"
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
+          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
+          "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
+          "COINS_REVERSAL": "Reversal of a movement"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
-          "CHALLENGE_DEDUCT": "Challenge",
-          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
-          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
-          "LIFE_REVERSAL": "Reversal"
+          "CHALLENGE_DEDUCT": "Life lost in a challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
+          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_REVERSAL": "Reversal of a movement"
         }
       }
     },
@@ -7645,6 +7728,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Course status: {{ status }}",
       "subject": "Subject: {{ name }}",
       "teachingTeam": "Teaching team",
@@ -7859,7 +7943,7 @@
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
       "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors below).",
-      "removeProfessor": "Remove professor",
+      "removeProfessor": "Delete the professor {{ name }}",
       "profPlaceholder": "Search and add professors by name or email...",
       "profToggle": "Show professor options",
       "profEmpty": "No available professors found.",
@@ -11258,12 +11342,12 @@
     "negativeSum": "Marking all the wrong ones subtracts {{ sum }} %",
     "splitEvenly": "Split evenly",
     "weightLabel": "Weight (%):",
-    "removeOption": "Remove option",
+    "removeOption": "Remove option {{ n }}",
     "addOption": "+ Add option",
     "addOptionLower": "+ Add option",
     "matchingColumns": "Matching columns",
     "leftColumn": "Left column (Concepts)",
-    "remove": "Remove",
+    "removeConcept": "Remove concept {{ n }}",
     "addConcept": "+ Add concept",
     "rightColumn": "Right column (Definitions / Options)",
     "pairsTitle": "Correct pair assignment",
@@ -11271,9 +11355,9 @@
     "selectMatch": "-- Select the matching answer --",
     "orderingTitle": "Items to order",
     "orderingHelp": "In the correct order: the student sees them shuffled.",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "removeItem": "Remove item",
+    "moveUp": "Move item {{ n }} up",
+    "moveDown": "Move item {{ n }} down",
+    "removeItem": "Remove item {{ n }}",
     "addItem": "+ Add item",
     "acceptedAnswers": "Accepted answers",
     "addVariant": "+ Add variant",
@@ -11310,7 +11394,7 @@
     "markCorrectOption": "Mark as the correct option",
     "blankCorrectAnswer": "Correct answer of the blank",
     "acceptedAny": "Any of these answers is accepted, ignoring case.",
-    "removeAnswer": "Remove answer",
+    "removeAnswer": "Remove answer {{ n }}",
     "addAcceptedAnswer": "+ Add accepted answer",
     "expectedValue": "Expected value",
     "variables": "Variables",
@@ -11319,7 +11403,7 @@
     "varMin": "Minimum",
     "varMax": "Maximum",
     "varType": "Type",
-    "removeVariable": "Remove variable",
+    "removeVariable": "Remove variable {{ n }}",
     "addVariable": "+ Add variable",
     "formulaDistractors": "Formula and distractors",
     "formulaTolerance": "Formula and tolerance",
@@ -12140,6 +12224,8 @@
     "previewNotice": "Teacher preview: you can see the details, but not solve them.",
     "reread": "Read again 🔁",
     "read": "Read 📖",
+    "viewContent": "View content 📖",
+    "closePreview": "Close",
     "alreadyRead": "✅ Already read",
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
@@ -12557,8 +12643,6 @@
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
     "link": "↗ link",
-    "moveUp": "Move node up",
-    "moveDown": "Move node down",
     "edit": "Edit",
     "rules": "Rules",
     "noNodes": "There are no nodes in this unit yet.",
@@ -12584,15 +12668,26 @@
     "newTab": "in a new tab",
     "editAria": "Edit the node {{ name }}",
     "rulesAria": "Rules of the node {{ name }}",
-    "removeAria": "Remove the node {{ name }}",
+    "removeAria": "Delete the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "removeResourceAria": "Remove the material {{ name }}",
+    "removeResourceAria": "Delete the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "newContentHeading": "New content",
     "biome": "Unit biome",
-    "dragHint": "Drag a node to change its order in the unit.",
+    "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
+    "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
+    "moveMenuAria": "Move the node {{ name }}",
+    "dependency": {
+      "title": "Depends on",
+      "modeAll": "all",
+      "modeAny": "any one",
+      "modeCombined": "combined rule",
+      "prerequisite": "Prerequisite",
+      "inUnit": "{{ name }} ({{ unit }})",
+      "otherUnits": "In other units: {{ list }}"
+    },
     "removeConfirmTitle": "Delete this node?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
@@ -12609,6 +12704,9 @@
     "docking": "⛵ DOCKING AT THE PORT...",
     "hoverCta": "⛵ Click to sail and dock",
     "towers": "{{ n }} {{ word }}",
+    "contents": "{{ n }} {{ word }}",
+    "contentOne": "content",
+    "contentMany": "contents",
     "locked": "🔒 Locked",
     "lockedTitle": "Complete the required units to enter"
   },
@@ -13151,6 +13249,7 @@
     "choose": "Choose",
     "number": "Number",
     "choosePair": "Choose the match",
+    "pairFor": "Match for {{ item }}",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "gap": "Gap {{ n }}",
@@ -13437,6 +13536,9 @@
     }
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "From template",
+    "collapseExplorerShort": "Hide explorer",
+    "expandExplorerShort": "Show explorer",
     "setupRequired": "Complete the challenge setup first.",
     "unsaved": "Unsaved changes",
     "pendingChange": "{{ count }} change pending save.",
@@ -13596,6 +13698,46 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "retry": "Retry",
+      "clearFilters": "Clear filters",
+      "clearFiltersCount": "Clear filters ({{ count }})",
+      "back": "Back",
+      "close": "Close",
+      "confirm": "Confirm",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "resetZoom": "Reset",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "states": {
+      "loading": "Loading…",
+      "filtered": {
+        "title": "No results match these filters",
+        "description": "Try other filters or clear them to see everything."
+      },
+      "loadError": {
+        "title": "We couldn't load the information",
+        "description": "Try again in a few seconds."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filters",
+      "search": "Search",
+      "all": "All",
+      "results": "{{ count }} results",
+      "resultsOne": "1 result",
+      "more": "More filters"
+    },
     "pagination": {
       "showing": "Showing",
       "of": "of",
@@ -13846,6 +13988,7 @@
     },
     "page": {
       "lead": "Notice history of your account.",
+      "searchRegion": "Search and filter notifications",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",
@@ -14159,6 +14302,9 @@
       "generic": "An error occurred while loading student attempts."
     }
   },
+  "courseSwitcher": {
+    "label": "Course"
+  },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
     "panel": "Mini profile of {{ name }}",
@@ -14167,5 +14313,69 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "homeSummary": {
+    "unavailable": "Unavailable for now",
+    "openCourse": "Open course",
+    "attendance": {
+      "mine": "My attendance",
+      "alerts": "Course attendance",
+      "noClasses": "No classes recorded",
+      "alert": "At risk",
+      "flaggedCount": "{{ count }} at risk"
+    },
+    "student": {
+      "subtitle": "Your courses, attendance and recent results in one place.",
+      "activeCourses": "Active courses",
+      "results": "Recent results",
+      "resultsHint": "Among your latest attempts",
+      "inProgress": "Started attempts",
+      "attendanceTitle": "Attendance by course",
+      "resultsTitle": "Results and attempts",
+      "viewAttempts": "View my attempts",
+      "noCourses": "You have no active courses yet.",
+      "noAttempts": "You have no attempts to show yet.",
+      "untitled": "Untitled challenge",
+      "completed": "Graded attempt",
+      "continue": "Continue attempt",
+      "scoreNote": "These are attempt scores, not your final course grade."
+    },
+    "professor": {
+      "subtitle": "Keep track of your courses and what needs attention.",
+      "activeCourses": "Active courses",
+      "flagged": "Students with alerts",
+      "pending": "Pending requests",
+      "visibleHint": "In the courses shown",
+      "coursesTitle": "My active courses",
+      "noCourses": "You have no active courses assigned yet.",
+      "attendance": "Students with attendance alerts",
+      "pendingRequests": "Pending enrollments",
+      "grades": "View grades and corrections",
+      "nextSteps": "Teaching shortcuts",
+      "nextStepsHint": "Open a course to review full attendance and its gradebook.",
+      "reviewAttendance": "View attendance",
+      "reviewGrades": "View grades"
+    },
+    "manager": {
+      "pendingAccess": "Access requests",
+      "pendingAccounts": "Pending accounts",
+      "activeCourses": "My active courses",
+      "accessTitle": "Whitelist requests",
+      "viewWhitelist": "Open whitelist",
+      "noRequests": "No pending requests.",
+      "accessRequest": "Access request",
+      "pending": "Pending",
+      "accountsTitle": "Accounts to complete",
+      "viewUsers": "View users",
+      "pendingEmail": "Pending email",
+      "pendingCourse": "Pending course",
+      "coursesTitle": "My active courses",
+      "noCourses": "You have no active courses in your list."
+    }
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alerts"
+    }
   }
 }
