@@ -804,6 +804,25 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(termsCheck).toHaveBeenCalledWith({ own: true });
   });
 
+  it('tells assistive technology about the news through the security tab itself', () => {
+    createFixture(me);
+    openSecurityTab();
+    fixture.detectChanges();
+
+    const tab = host.querySelector('[data-tab-id="security"]');
+    const hint = host.querySelector('#profile-terms-news');
+    expect(hint?.textContent).toContain('Hay novedades en los Términos y Condiciones');
+    expect(tab?.getAttribute('aria-describedby')).toBe('profile-terms-news');
+
+    termsNoticePending.set(false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('#profile-terms-news')).toBeNull();
+    expect(host.querySelector('[data-tab-id="security"]')?.hasAttribute('aria-describedby')).toBe(
+      false,
+    );
+  });
+
   it('flags the security tab and the terms card while a notice is pending, and only then', () => {
     createFixture(me);
     openSecurityTab();

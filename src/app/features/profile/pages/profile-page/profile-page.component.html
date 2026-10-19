@@ -48,7 +48,13 @@
       />
     }
 
+    @if (termsPending()) {
+      <span id="profile-terms-news" class="visually-hidden">
+        {{ 'navbar.account.termsPending' | t }}
+      </span>
+    }
     <generic-tabs
+      #tabsHost
       class="tabs"
       [class.terms-pending]="termsPending()"
       [tabs]="tabs()"

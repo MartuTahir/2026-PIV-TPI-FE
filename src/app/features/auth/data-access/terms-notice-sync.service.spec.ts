@@ -15,19 +15,36 @@ describe('TermsNoticeSyncService', () => {
   let me: ReturnType<typeof vi.fn<(options?: MeOptions) => Observable<Partial<MeResponse>>>>;
   let patchClaims: ReturnType<typeof vi.fn>;
   let claim: boolean;
+  let required: boolean;
+  let userId: string | null;
   let service: TermsNoticeSyncService;
 
   beforeEach(() => {
     claim = false;
     me = vi.fn(() => of({ newerTermsAvailable: false }));
-    patchClaims = vi.fn((partial: { newerTermsAvailable: boolean }): void => {
-      claim = partial.newerTermsAvailable;
-    });
+    required = false;
+    userId = 'user-a';
+    patchClaims = vi.fn(
+      (partial: { newerTermsAvailable?: boolean; termsReacceptanceRequired?: boolean }): void => {
+        if (partial.newerTermsAvailable !== undefined) claim = partial.newerTermsAvailable;
+        if (partial.termsReacceptanceRequired !== undefined) {
+          required = partial.termsReacceptanceRequired;
+        }
+      },
+    );
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthService, useValue: { me } },
-        { provide: TokenStoreService, useValue: { newerTermsAvailable: () => claim, patchClaims } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            newerTermsAvailable: () => claim,
+            termsReacceptanceRequired: () => required,
+            userId: () => userId,
+            patchClaims,
+          },
+        },
       ],
     });
     service = TestBed.inject(TermsNoticeSyncService);
@@ -59,6 +76,48 @@ describe('TermsNoticeSyncService', () => {
 
     expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: false });
     expect(service.serverChanges()).toBe(1);
+  });
+
+  it('takes the re-acceptance requirement from the server too', () => {
+    me.mockReturnValue(of({ termsReacceptanceRequired: true }));
+    service.check();
+    expect(patchClaims).toHaveBeenCalledWith({ termsReacceptanceRequired: true });
+
+    me.mockReturnValue(of({ termsReacceptanceRequired: false }));
+    service.check({ own: true });
+    expect(patchClaims).toHaveBeenCalledWith({ termsReacceptanceRequired: false });
+  });
+
+  describe('when the session changes hands', () => {
+    it('starts from scratch for the next account instead of comparing with the previous one', () => {
+      me.mockReturnValue(of({ scheduledTermsVersion: 'v2', scheduledTermsRevision: 'r1' }));
+      service.check();
+
+      userId = 'user-b';
+      claim = false;
+      me.mockReturnValue(of({ scheduledTermsVersion: 'v3', scheduledTermsRevision: 'r9' }));
+      service.check();
+
+      // Another account's first read is not a change behind anybody's back.
+      expect(service.serverChanges()).toBe(0);
+
+      me.mockReturnValue(of({ scheduledTermsVersion: 'v4', scheduledTermsRevision: 'r10' }));
+      service.check();
+      expect(service.serverChanges()).toBe(1);
+    });
+
+    it('drops an answer that came back after the account changed', () => {
+      const pending = new Subject<Partial<MeResponse>>();
+      me.mockReturnValueOnce(pending);
+      service.check();
+
+      userId = 'user-b';
+      pending.next({ newerTermsAvailable: true });
+      pending.complete();
+
+      expect(patchClaims).not.toHaveBeenCalled();
+      expect(service.serverChanges()).toBe(0);
+    });
   });
 
   it('does nothing when the server agrees with the local flag on the first read', () => {

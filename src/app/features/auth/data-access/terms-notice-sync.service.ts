@@ -37,6 +37,8 @@ export class TermsNoticeSyncService {
   readonly serverChanges = this.changes.asReadonly();
 
   private baseline: string | null = null;
+  /** Whose answers the baseline is made of: a different account starts from scratch. */
+  private baselineUser: string | null = null;
   private checking = false;
   /** A check asked for while another one ran; `own` stays true only if every request was own. */
   private queued: { own: boolean } | null = null;
@@ -56,9 +58,11 @@ export class TermsNoticeSyncService {
       return;
     }
     this.checking = true;
+    const requestedFor = this.tokenStore.userId();
     this.auth.me({ silent: true }).subscribe({
       next: me => {
-        this.apply(me, own);
+        // The session changed hands while the read was in flight: that answer is not for this one.
+        if (requestedFor === this.tokenStore.userId()) this.apply(me, own);
         this.finish();
       },
       error: () => this.finish(),
@@ -66,6 +70,16 @@ export class TermsNoticeSyncService {
   }
 
   private apply(me: MeResponse, own: boolean): void {
+    const user = this.tokenStore.userId();
+    if (user !== this.baselineUser) {
+      this.baseline = null;
+      this.baselineUser = user;
+    }
+    // The re-acceptance requirement also comes from the server, not from what a button assumed.
+    const required = me.termsReacceptanceRequired ?? false;
+    if (required !== this.tokenStore.termsReacceptanceRequired()) {
+      this.tokenStore.patchClaims({ termsReacceptanceRequired: required });
+    }
     const next = me.newerTermsAvailable ?? false;
     const flagChanged = next !== this.tokenStore.newerTermsAvailable();
     if (flagChanged) this.tokenStore.patchClaims({ newerTermsAvailable: next });

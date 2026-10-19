@@ -6,6 +6,7 @@ import {
   Injector,
   WritableSignal,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -317,6 +318,9 @@ export class ProfilePageComponent {
   protected readonly accessHistoryVisible = false;
   /** Bound to the access history panel's own `open` model; "View history" expands it. */
   protected readonly historyPanelOpen = signal(false);
+  private readonly tabsHost = viewChild<unknown, ElementRef<HTMLElement>>('tabsHost', {
+    read: ElementRef,
+  });
   private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {
     read: ElementRef,
   });
@@ -373,6 +377,17 @@ export class ProfilePageComponent {
     }
 
     this.loadNotificationPreferences();
+
+    // The dot on the security tab is drawn by CSS, which a screen reader does not announce: the
+    // tab points to a visually hidden sentence for as long as there is news.
+    afterRenderEffect(() => {
+      const pending = this.termsPending();
+      this.tabs();
+      const button = this.tabsHost()?.nativeElement.querySelector('[data-tab-id="security"]');
+      if (!button) return;
+      if (pending) button.setAttribute('aria-describedby', 'profile-terms-news');
+      else button.removeAttribute('aria-describedby');
+    });
 
     // The shell noticed the terms changed on the server (a version was scheduled or pulled back):
     // read the upcoming version and the caller's own flags again instead of asking for a reload.
@@ -795,7 +810,6 @@ export class ProfilePageComponent {
       this.currentGraceError,
       'profile.terms.graceAcceptFailed',
       () => {
-        this.tokenStore.patchClaims({ termsReacceptanceRequired: false });
         this.termsSync.check({ own: true });
         this.refreshMe();
       },

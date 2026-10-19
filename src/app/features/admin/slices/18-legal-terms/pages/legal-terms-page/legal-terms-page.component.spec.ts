@@ -236,6 +236,23 @@ describe('LegalTermsPageComponent', () => {
     ]);
   });
 
+  it('names the scrolling reading page after the version and the role being read', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    const label = elementOf(fixture).querySelector('.reading-page')?.getAttribute('aria-label');
+    expect(label).toContain('admin.legalTerms.readingRegion');
+  });
+
+  it('uses the same language picker in the reading dialog and in the editor', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelectorAll('app-locale-picker').length).toBe(1);
+  });
+
   it('reads the change summary and the role text as one scrolling page, not two sections', async () => {
     const { fixture } = await createFixture([ACTIVE]);
     findButton(fixture, 'admin.legalTerms.view')?.click();
