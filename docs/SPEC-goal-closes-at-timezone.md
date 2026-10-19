@@ -29,7 +29,7 @@ Ya existe la pieza para leer las fechas del back: `parseMarketDateTime` (`data-a
 
 ### Solapamiento con la issue #11155
 
-La #11155 (rama `fix/11155-goal-card-states`, en curso) ya corrige **cómo se muestra** la fecha de cierre en la card, la tabla del listado y la página de detalle, pasando a `parseMarketDateTime`. Esta issue **no toca esas tres pantallas**; se ocupa de lo que el profesor **escribe** (formulario, validaciones y errores). Si las dos se mergean, toda lectura y escritura de `closesAt` en metas queda en UTC.
+La #11155 (PR #825, ya en `develop`) corrige **cómo se muestra** la fecha de cierre en la card, la tabla del listado y la página de detalle, pasando a `parseMarketDateTime`. Esta issue **no toca esas tres pantallas**; se ocupa de lo que el profesor **escribe** (formulario, validaciones y errores). Con las dos en `develop`, toda lectura y escritura de `closesAt` en metas queda en UTC.
 
 ### Riesgos
 
@@ -267,30 +267,30 @@ Los tests que dependen de la zona horaria fijan `process.env.TZ = 'America/Argen
 
 ### T1 — Conversión local ↔ UTC · `feat(marketplace)`
 
-- [ ] `goal-closes-at.spec.ts`: R1.1, R1.2, R2.1, R2.2; vacío y mal formado; con segundos.
-- [ ] `goal-closes-at.ts`: `toMarketDateTime` y `toLocalDateTimeInput`, con JSDoc en inglés.
+- [x] `goal-closes-at.spec.ts`: R1.1, R1.2, R2.1, R2.2; vacío y mal formado; con segundos.
+- [x] `goal-closes-at.ts`: `toMarketDateTime` y `toLocalDateTimeInput`, con JSDoc en inglés.
 
 ### T2 — Reglas en UTC · `fix(marketplace)`
 
-- [ ] `course-goals-manage-rules.spec.ts`: R3.1, R3.2, R3.3, R3.4, R3.5, R3.6. Ajustar los casos existentes que hoy escriben `closesAt` como hora local.
-- [ ] `course-goals-manage-rules.ts`: `parseMarketDateTime` en las cinco lecturas y `addCalendarMonths` con métodos UTC.
+- [x] `course-goals-manage-rules.spec.ts`: R3.1, R3.2, R3.3, R3.4, R3.5, R3.6. Ajustar los casos existentes que hoy escriben `closesAt` como hora local.
+- [x] `course-goals-manage-rules.ts`: `parseMarketDateTime` en las cinco lecturas y `addCalendarMonths` con métodos UTC.
 
 ### T3 — Error de fecha del back en el campo · `fix(marketplace)`
 
-- [ ] `market-api-error.spec.ts`: se copia `code` cuando es string y se ignora cuando no.
-- [ ] `course-goals-manage.service.spec.ts`: R4.1, R4.2, R4.3, R4.4; sin `i18n` queda el `message`.
-- [ ] `market-api-error.ts`, `course-goals-manage.service.ts`.
-- [ ] `publish-goal-page` y `edit-goal-page` pasan `this.i18n`; un caso en cada spec de página para R4.1.
+- [x] `market-api-error.spec.ts`: se copia `code` cuando es string y se ignora cuando no.
+- [x] `course-goals-manage.service.spec.ts`: R4.1, R4.2, R4.3, R4.4; sin `i18n` queda el `message`.
+- [x] `market-api-error.ts`, `course-goals-manage.service.ts`.
+- [x] `publish-goal-page` y `edit-goal-page` pasan `this.i18n`; un caso en cada spec de página para R4.1.
 
 ### T4 — Formulario · `fix(marketplace)`
 
-- [ ] `goal-form.component.spec.ts`: R1.1 y R1.3 por `publishGoal`/`saveDraft`; R2.1, R2.3, R2.4, R2.5 por `saveUpdate`; R3.1 sin error en pantalla.
-- [ ] `goal-form.component.ts`: `initialClosesAtInput`, `closesAtForRequest` y la precarga.
+- [x] `goal-form.component.spec.ts`: R1.1 y R1.3 por `publishGoal`/`saveDraft`; R2.1, R2.3, R2.4, R2.5 por `saveUpdate`; R3.1 sin error en pantalla.
+- [x] `goal-form.component.ts`: `initialClosesAtInput`, `closesAtForRequest` y la precarga.
 
 ### T5 — Spec y verificación · `docs(marketplace)`
 
-- [ ] Este documento: el estado final de lo implementado y la sección de verificación.
-- [ ] `npm run verify` completo y prueba manual con `herramientas/mock-metas` (el request sale en UTC y la edición precarga en hora local).
+- [x] Este documento: el estado final de lo implementado y la sección de verificación.
+- [x] `npm run verify` completo y prueba manual con `herramientas/mock-metas` (el request sale en UTC y la edición precarga en hora local).
 
 Primero va el commit de la spec (`docs(marketplace): spec the goal closing time in UTC`) con lo escrito hasta ahora, como en la #11155.
 
@@ -298,3 +298,20 @@ Primero va el commit de la spec (`docs(marketplace): spec the goal closing time 
 
 - Taiga #11165: pasar a _In progress_ al empezar T1 y comentar el enfoque elegido y el aviso de metas viejas.
 - PR a `develop` como draft, con la plantilla completa y el alcance (qué entra, qué no y dónde va lo de afuera).
+
+## Verificación
+
+Rama rebaseada sobre `develop` con la #825 adentro.
+
+- **Tests:** la suite completa pasa (976 archivos, 13.279 tests). En esta máquina hay que correrla con `maxWorkers: 2`; con más workers se queda sin memoria y un worker muere a mitad de camino.
+- **Lint:** ESLint y Stylelint pasan sin errores. `prettier --check` falla solo en `admin/.../system-settings-page.component.ts`, que viene así de `develop` (PR #819) y esta rama no toca.
+- **Prueba manual** con `herramientas/mock-metas`, navegador en hora de Argentina:
+
+  | Caso                                     | Resultado                                                                                        |
+  | ---------------------------------------- | ------------------------------------------------------------------------------------------------ |
+  | Publicar con cierre el 25/10 a las 20:00 | Request con `closes_at: "2026-10-25T23:00:00"`; la card muestra "25 de oct de 2026, 08:00 p. m." |
+  | Editar esa meta                          | El campo precarga `2026-10-25T20:00`                                                             |
+  | Cambiar solo el título y guardar         | `closes_at` vuelve igual: `"2026-10-25T23:00:00"`                                                |
+  | Cierre a 4 minutos (19:35 local)         | Sin error en el formulario; sale `"2026-10-19T22:35:00"`                                         |
+
+- **No cubierto a mano:** el mock no valida fechas, así que el error del back en el campo (R4) queda cubierto por los tests de `course-goals-manage.service` y de las dos páginas, no por una respuesta real de tpi-market.
