@@ -6557,7 +6557,8 @@
           "addPlaceholder": "ej. frc.utn.edu.ar, gmail.com",
           "addHint": "Ingresá un dominio o varios separados por coma.",
           "add": "Agregar",
-          "remove": "Eliminar dominio {{ domain }}"
+          "remove": "Eliminar dominio {{ domain }}",
+          "configuredList": "Dominios institucionales configurados"
         },
         "language": {
           "label": "Idioma predeterminado",
