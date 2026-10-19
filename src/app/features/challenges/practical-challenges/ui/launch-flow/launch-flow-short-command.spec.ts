@@ -244,6 +244,9 @@ describe('LaunchFlowComponent short command', () => {
           ...withBoth,
           code: 'ZZZZ-9999',
           windowsLaunchCommand: 'irm https://x.test/run.ps1?code=ZZZZ-9999 | iex',
+          // The default system comes from the real navigator (Linux on a Linux host, Windows
+          // elsewhere), so both commands must carry the new code for this test to hold anywhere.
+          unixLaunchCommand: UNIX.replace('ABCD-EFGH', 'ZZZZ-9999'),
         };
 
         fixture.componentRef.setInput('code', replaced);

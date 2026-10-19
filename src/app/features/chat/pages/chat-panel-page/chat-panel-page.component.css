@@ -31,3 +31,14 @@
 .panel-search {
   display: block;
 }
+
+.role-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.role-filter-active,
+.appeals-link {
+  background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
+}

@@ -306,6 +306,38 @@ describe('ProfilePageComponent logout confirmation', () => {
       'No se pudo guardar la preferencia',
     );
   });
+
+  describe('dyslexia switch', () => {
+    // The mode writes to <html> and localStorage, which outlive the fixture.
+    afterEach(() => {
+      document.documentElement.removeAttribute('data-dyslexia');
+      localStorage.removeItem('tpi-dyslexia-mode');
+    });
+
+    it('turns the dyslexia font on and off from the appearance tab', () => {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(
+        item => item.textContent?.includes('Apariencia y color'),
+      );
+      if (!tab) throw new Error('Appearance tab not found');
+      tab.click();
+      fixture.detectChanges();
+
+      const dyslexiaSwitch = fixture.debugElement.query(
+        By.css('generic-switch[data-testid="dyslexia-switch"]'),
+      );
+      if (!dyslexiaSwitch) throw new Error('Dyslexia switch not found');
+      expect((dyslexiaSwitch.nativeElement as HTMLElement).textContent).toContain('Modo dislexia');
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', true);
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-dyslexia')).toBe('on');
+      expect((dyslexiaSwitch.componentInstance as GenericSwitch).checked()).toBe(true);
+
+      dyslexiaSwitch.triggerEventHandler('checkedChange', false);
+      fixture.detectChanges();
+      expect(document.documentElement.hasAttribute('data-dyslexia')).toBe(false);
+    });
+  });
 });
 
 /** The "Próxima versión" callout: read/accept/dismiss a SCHEDULED version ahead of its effective date. */
@@ -512,5 +544,179 @@ describe('ProfilePageComponent upcoming terms notice', () => {
 
     expect(withdrawPreAcceptance).toHaveBeenCalled();
     expect(profileMe.mock.calls.length).toBeGreaterThan(callsBeforeWithdrawing);
+  });
+});
+
+/** The cancelled-launch notice (DEC-T24): tells a user a scheduled version isn't coming after all. */
+describe('ProfilePageComponent cancelled launch notice', () => {
+  let fixture: ComponentFixture<ProfilePageComponent>;
+  let host: HTMLElement;
+  let dismissCancelledTermsNotice: Mock<(versionCode: string) => Observable<void>>;
+
+  function findButton(text: string): HTMLButtonElement | undefined {
+    return Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === text,
+    );
+  }
+
+  function createFixture(
+    meResponse: MeResponse,
+    options: { dismissFails?: boolean; current?: TermsOfServiceDocument } = {},
+  ): void {
+    dismissCancelledTermsNotice = vi.fn(() =>
+      options.dismissFails ? throwError(() => new Error('boom')) : of(undefined),
+    );
+    const termsStub = stubTermsService() as unknown as Record<string, unknown>;
+    if (options.current) {
+      const current = options.current;
+      termsStub['currentTermsResource'] = (): unknown => ({
+        value: (): TermsOfServiceDocument => current,
+        isLoading: (): boolean => false,
+        error: (): unknown => undefined,
+      });
+    }
+
+    TestBed.configureTestingModule({
+      imports: [ProfilePageComponent],
+      providers: [
+        provideRouter([{ path: 'login', component: LoginRouteStub }]),
+        provideSpanishI18n(),
+        {
+          provide: ProfileService,
+          useValue: {
+            me: (): Observable<MeResponse> => of(meResponse),
+            myEnrollments: (): Observable<never[]> => of([]),
+            notificationPreferences: (): Observable<{ preferences: [] }> => of({ preferences: [] }),
+            updateNotificationPreference: (): Observable<{ preferences: [] }> =>
+              of({ preferences: [] }),
+            profileDetailsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              set: (): void => undefined,
+            }),
+          },
+        },
+        {
+          provide: GitLinkService,
+          useValue: { list: (): Observable<never[]> => of([]), takeNotice: (): null => null },
+        },
+        {
+          provide: TermsService,
+          useValue: {
+            ...termsStub,
+            dismissCancelledTermsNotice: (versionCode: string): Observable<void> =>
+              dismissCancelledTermsNotice(versionCode),
+          } as unknown as TermsService,
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            logout: (): Observable<void> => of(undefined),
+            setAvatarUrl: (): void => undefined,
+          },
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(ProfilePageComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  function openSecurityTab(): void {
+    const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
+      item.textContent?.includes('Seguridad y sesión'),
+    );
+    tab?.click();
+    fixture.detectChanges();
+  }
+
+  it('shows no notice when nothing was cancelled', () => {
+    createFixture(me);
+    openSecurityTab();
+    expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('shows which launch was cancelled and what continues', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('v2');
+    expect(host.textContent).toContain('v1');
+  });
+
+  it('dismisses the cancelled-launch notice and stops showing it', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+
+    findButton('Entendido')?.click();
+    fixture.detectChanges();
+
+    expect(dismissCancelledTermsNotice).toHaveBeenCalledWith('v2');
+    expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('keeps the notice and shows an error when dismissing fails', () => {
+    createFixture(
+      { ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' },
+      { dismissFails: true },
+    );
+    openSecurityTab();
+
+    findButton('Entendido')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('No pudimos registrar que lo viste');
+    expect(findButton('Entendido')?.disabled).toBe(false);
+  });
+
+  it('omits the "staying on" clause when no current version is reported', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2' });
+    openSecurityTab();
+
+    expect(host.textContent).toContain('Lanzamiento cancelado');
+    expect(host.textContent).toContain('v2');
+    expect(host.textContent).not.toContain('Seguís con la versión actual');
+    expect(host.textContent).not.toContain('()');
+  });
+
+  describe('grace period callout', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const graceDoc = (enforcementDate: string): TermsOfServiceDocument => ({
+      versionCode: 'v2',
+      effectiveFrom: '2026-01-01T00:00:00Z',
+      enforcementDate,
+      changeSummary: 'Resumen del cambio.',
+      sections: { STUDENT: '', PROFESSOR: '', GESTOR: '', ADMIN: '' },
+      upcoming: null,
+    });
+
+    it('shows the callout while the deadline is still ahead', () => {
+      createFixture(
+        { ...me, termsVersion: 'v1' },
+        { current: graceDoc(new Date(Date.now() + 7 * DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).toContain('Nuevos términos vigentes');
+    });
+
+    it('hides the callout when the deadline already passed (stale /me or terms resource)', () => {
+      createFixture(
+        { ...me, termsVersion: 'v1' },
+        { current: graceDoc(new Date(Date.now() - DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nuevos términos vigentes');
+    });
+
+    it('hides the callout for an account with no accepted version', () => {
+      createFixture(
+        { ...me },
+        { current: graceDoc(new Date(Date.now() + 7 * DAY_MS).toISOString()) },
+      );
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nuevos términos vigentes');
+    });
   });
 });

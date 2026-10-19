@@ -181,6 +181,26 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
     expect(appealsService.reloadCallCount).toBe(1);
   });
 
+  it('keeps the course field in the compact inbox when no course is bound', async () => {
+    await createComponent(true, null);
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('courseIdInput', null);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('#course-id-input')).not.toBeNull();
+    expect(compiled.textContent).toContain('Seleccione una comisión');
+  });
+
+  it('hides the course field in the compact inbox when the panel already chose one', async () => {
+    await createComponent(true, null);
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('courseIdInput', 'course-101');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('#course-id-input')).toBeNull();
+  });
+
   it('resets selected state when modal cancellation is received', async () => {
     await createComponent(true);
     component.onRejectAppeal(sampleAppeal);

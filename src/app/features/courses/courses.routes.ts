@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
-import { courseChatGuard } from './data-access/course-chat.guard';
+import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
@@ -31,13 +31,8 @@ export const COURSES_ROUTES: Routes = [
   },
   {
     path: ':cohortId/chat',
-    canActivate: [courseChatGuard],
-    loadComponent: () =>
-      import('../chat/pages/chat-desk/chat-desk.component').then(m => m.ChatDeskComponent),
-    data: {
-      title: 'Chat del curso',
-      description: 'Personas del curso con las que se puede abrir una conversación.',
-    },
+    canActivate: [redirectChatGuard],
+    children: [],
   },
   {
     path: ':cohortId',
@@ -212,6 +207,66 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.calibrationAssignments.title',
           description: 'courses.routes.calibrationAssignments.description',
+        },
+      },
+      {
+        path: 'settings/calibration/skills',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/skill-catalog-page/skill-catalog-page.component').then(
+            m => m.SkillCatalogPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationSkills.title',
+          description: 'courses.routes.calibrationSkills.description',
+        },
+      },
+      {
+        path: 'settings/calibration/presets',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/presets-page/presets-page.component').then(
+            m => m.PresetsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationPresets.title',
+          description: 'courses.routes.calibrationPresets.description',
+        },
+      },
+      {
+        path: 'settings/calibration/rubric-packs',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/rubric-packs-page/rubric-packs-page.component').then(
+            m => m.RubricPacksPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationPacks.title',
+          description: 'courses.routes.calibrationPacks.description',
+        },
+      },
+      {
+        path: 'settings/calibration/rubric-packs/:versionId',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component').then(
+            m => m.RubricPackEditorPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationPack.title',
+          description: 'courses.routes.calibrationPack.description',
+        },
+      },
+      {
+        path: 'settings/calibration/shadow-runs',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/shadow-runs-page/shadow-runs-page.component').then(
+            m => m.ShadowRunsPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationShadow.title',
+          description: 'courses.routes.calibrationShadow.description',
         },
       },
       {
