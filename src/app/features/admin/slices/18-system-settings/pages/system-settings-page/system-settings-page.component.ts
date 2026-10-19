@@ -47,7 +47,7 @@ import {
   formatNumberPreview,
   rebaseDraft,
   toDraft,
-  validateInstitutionalDomain,
+  validateInstitutionalDomains,
   validateReportLimits,
   withCurrent,
   zoneOffset,
@@ -84,6 +84,7 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   dateTimeFormat: 'admin.settings.fields.dateTimeFormat.label',
   numberLocale: 'admin.settings.fields.numberLocale.label',
   reportLimits: 'admin.settings.groups.reports',
+  institutionalDomains: 'admin.settings.fields.institutionalDomain.label',
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
 };
 
@@ -191,7 +192,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly limitErrors = computed(() => validateReportLimits(this.draft().reportLimits));
   private readonly domainError = computed(() =>
-    validateInstitutionalDomain(this.draft().institutionalDomain),
+    validateInstitutionalDomains(this.draft().institutionalDomains),
   );
 
   protected readonly errors = computed<SystemSettingsErrors>(() => {
@@ -205,6 +206,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
     const domainError = this.domainError();
     if (domainError && this.domainTouched()) {
+      shown.institutionalDomains = domainError;
       shown.institutionalDomain = domainError;
     }
     return shown;
@@ -264,6 +266,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         Object.keys(this.limitErrors()).length === 0
           ? { days: defaultDays.trim(), min: minDays.trim(), max: maxDays.trim() }
           : null,
+      institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
     };
   });
@@ -359,6 +362,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
   }
 
+  /** The institutional domains list was updated (added or removed). */
+  protected onDomainsChange(domains: string[]): void {
+    this.draft.update(draft => ({
+      ...draft,
+      institutionalDomains: domains,
+      institutionalDomain: domains[0] ?? '',
+    }));
+    this.clearSaveError('institutionalDomains');
+    this.clearSaveError('institutionalDomain');
+  }
+
   /** The institutional domain field lost focus: its validation error shows from now on. */
   protected onDomainBlur(): void {
     this.domainTouched.set(true);
@@ -370,29 +384,30 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   /** Validates, then saves, asking first when the change reaches every user. */
-  protected save(): void {
-    if (this.saving()) return;
-    const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
-    const domainError = this.domainError();
-    if (hasLimitErrors || domainError) {
-      if (hasLimitErrors) {
-        this.showAllLimitErrors.set(true);
-      }
-      if (domainError) {
-        this.domainTouched.set(true);
-      }
-      this.form()?.focusFirstInvalid();
-      return;
-    }
-    if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
-    if (this.sensitiveChanges().length > 0) {
-      // The confirmation takes focus when it opens, so a keyboard or screen reader user meets
-      // the question right away.
-      this.confirmingSave.set(true);
-      return;
-    }
-    this.applyChanges();
-  }
+protected save(): void {
+       if (this.saving()) return;
+       this.form()?.commitPendingDomainInput();
+       const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
+       const domainError = this.domainError();
+       if (hasLimitErrors || domainError) {
+         if (hasLimitErrors) {
+           this.showAllLimitErrors.set(true);
+         }
+         if (domainError) {
+           this.domainTouched.set(true);
+         }
+         this.form()?.focusFirstInvalid();
+         return;
+       }
+       if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
+       if (this.sensitiveChanges().length > 0) {
+         // The confirmation takes focus when it opens, so a keyboard or screen reader user meets
+         // the question right away.
+         this.confirmingSave.set(true);
+         return;
+       }
+       this.applyChanges();
+     }
 
   /**
    * The confirmation leaves the page with the button that had focus, so focus moves to the
