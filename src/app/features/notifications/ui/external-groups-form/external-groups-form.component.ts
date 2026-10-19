@@ -16,6 +16,7 @@ import type {
     <form class="groups" (submit)="$event.preventDefault(); submit()">
       <h3 class="groups__title">Grupos externos</h3>
       <generic-input
+        type="url"
         label="Invitación de Telegram"
         placeholder="https://t.me/..."
         [value]="telegramInviteUrl()"
@@ -23,6 +24,7 @@ import type {
         [disabled]="saving()"
       />
       <generic-input
+        type="url"
         label="Invitación de Discord"
         placeholder="https://discord.gg/..."
         [value]="discordInviteUrl()"
@@ -30,6 +32,7 @@ import type {
         [disabled]="saving()"
       />
       <generic-input
+        type="url"
         label="Webhook de Discord"
         placeholder="https://discord.com/api/webhooks/..."
         [value]="discordWebhookUrl()"

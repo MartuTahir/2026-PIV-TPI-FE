@@ -54,9 +54,10 @@ describe('SystemSettingsPageComponent', () => {
     Array.from(element.querySelectorAll('.domain-badge-item'));
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
-  const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
+  const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+  /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
-    element.querySelector('generic-drawer [role="dialog"]');
+    element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -152,20 +153,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('asks in a drawer, not a modal, before a language or time zone change reaches every user', async () => {
+  it('asks for confirmation before a language or time zone change reaches every user', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[0], 'en');
 
     await submit();
 
     expect(update).not.toHaveBeenCalled();
-    expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
-    expect(confirmation()?.getAttribute('aria-label')).toBe(
+    expect(confirmation()?.querySelector('h2')?.textContent?.trim()).toBe(
       '¿Aplicar el cambio a toda la plataforma?',
     );
     expect(confirmation()?.textContent).toContain('Antes: Español');
     expect(confirmation()?.textContent).toContain('Después: English');
-    expect(confirmation()!.contains(document.activeElement)).toBe(true);
+    // A global change: the focus starts on the safe button, so Enter does not apply it.
+    expect(document.activeElement).toBe(button('Seguir editando'));
 
     button('Aplicar a toda la plataforma').click();
     await settle();
@@ -194,6 +195,20 @@ describe('SystemSettingsPageComponent', () => {
     await settle();
 
     expect(confirmation()).toBeNull();
+  });
+
+  it('never offers to apply the change again while a save is running', async () => {
+    const pending = new Subject<TypedSystemSetting<SystemSettingKey>>();
+    const update = vi.spyOn(settings, 'update').mockReturnValue(pending);
+    choose(selects()[0], 'en');
+    await submit();
+    button('Aplicar a toda la plataforma').click();
+    await settle();
+
+    await submit();
+
+    expect(confirmation()).toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
   });
 
   it('drops the confirmation when the language or time zone change is undone', async () => {

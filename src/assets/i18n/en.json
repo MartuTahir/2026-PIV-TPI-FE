@@ -2,8 +2,9 @@
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
-    "viewFull": "View full terms",
-    "viewFullWithVersion": "View full terms (version {{ version }})",
+    "viewFull": "View current terms",
+    "viewFullWithVersion": "View current terms ({{ version }})",
+    "viewFullSummary": "Full text of the Terms and Conditions in force on the platform today.",
     "acceptLabel": "I accept the Terms and Conditions"
   },
   "termsHistory": {
@@ -15,15 +16,9 @@
     "entryTitle": "Version {{ version }}",
     "noun": "versions"
   },
-  "termsNotice": {
-    "title": "There's a new version of the Terms and Conditions",
-    "simple": "We published a new version. Accepting it isn't mandatory yet.",
-    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
-    "acceptNow": "Accept now",
-    "dismiss": "Got it",
-    "actionFailed": "We couldn't process that action. Please try again."
-  },
   "myTermsHistory": {
+    "title": "Acceptance history",
+    "summary": "A log of when you accepted or revoked each version.",
     "loading": "Loading your history…",
     "loadError": "We couldn't load your history. Try again in a few seconds.",
     "empty": "You haven't accepted or revoked any terms yet.",
@@ -379,6 +374,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Practical challenge settings",
+      "preparing": "Preparing content…",
+      "retry": "Continue to content",
+      "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
+      "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
+      "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
+    },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
     "editTitle": "Challenge editing",
@@ -2079,7 +2083,10 @@
     "home": "TUP, go home",
     "skipToContent": "Skip to content",
     "account": {
+      "themeLightShort": "Light theme",
+      "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
+      "termsPending": "There is news in the Terms and Conditions",
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",
@@ -2092,7 +2099,9 @@
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "signOutConfirmTitle": "Sign out?",
+      "signOutConfirmText": "Are you sure you want to sign out?"
     },
     "roles": {
       "STUDENT": "Student",
@@ -2280,6 +2289,16 @@
   },
   "profile": {
     "loading": "Loading your profile…",
+    "busy": {
+      "verifying": "Verifying…",
+      "confirming": "Confirming…",
+      "disabling": "Turning off…",
+      "sending": "Sending…",
+      "saving": "Saving…",
+      "accepting": "Accepting…",
+      "withdrawing": "Withdrawing…",
+      "loadingProviders": "Loading linked providers…"
+    },
     "googleAccount": {
       "title": "Sign in with Google",
       "link": "Link Google",
@@ -2459,6 +2478,11 @@
         "unlinkFailed": "We couldn't unlink the account. Try again."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Unlink provider",
+      "unlinkText": "Are you sure you want to unlink {{ provider }}?",
+      "unlink": "Unlink"
+    },
     "appearance": {
       "title": "Personalization and appearance",
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
@@ -2554,7 +2578,6 @@
     "terms": {
       "title": "Terms and conditions",
       "lead": "Academic code of conduct and use of the virtual campus.",
-      "accepted": "Accepted (version {{ version }})",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
       "close": "Close terms",
@@ -2565,13 +2588,18 @@
       "graceBody": "From {{ date }} on, you'll need to accept the new terms to keep using the platform: {{ summary }}",
       "graceAccept": "Accept now",
       "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
+      "currentNoticeTitle": "New version in force ({{ version }})",
+      "currentNoticeBody": "This version is already in force and does not block your use. You can read it below, accept it or mark it as seen.",
+      "currentNoticeDismiss": "Got it",
+      "currentNoticeAccept": "Accept now",
+      "currentNoticeFailed": "We couldn't process that action. Try again in a few seconds.",
       "cancelledNoticeTitle": "Launch cancelled",
       "cancelledNoticeBody": "The launch of version {{ cancelled }} was cancelled. You're staying on the current version ({{ continuing }}).",
       "cancelledNoticeBodyNoContinuing": "The launch of version {{ cancelled }} was cancelled. Nothing changes in your terms.",
       "cancelledNoticeDismiss": "Got it",
       "cancelledNoticeDismissFailed": "We couldn't record that you saw it. Try again in a few seconds.",
-      "upcomingTitle": "Next version",
-      "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
+      "upcomingTitle": "Next version ({{ version }}): takes effect on {{ date }}",
+      "upcomingTitleDeadline": "Next version ({{ version }}): effective {{ date }} · accept it before {{ deadline }}",
       "upcomingRead": "Read",
       "upcomingHide": "Hide",
       "upcomingAccept": "Accept now",
@@ -2582,6 +2610,8 @@
       "upcomingDismissFailed": "We couldn't mark it as seen. Try again in a few seconds.",
       "upcomingWithdraw": "Withdraw my acceptance",
       "upcomingWithdrawFailed": "We couldn't withdraw your acceptance. Try again in a few seconds.",
+      "upcomingWithdrawConfirmTitle": "Withdraw your early acceptance?",
+      "upcomingWithdrawConfirmText": "You will have to accept the new version again before it takes effect.",
       "revoke": "Withdraw my acceptance",
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
@@ -2598,7 +2628,9 @@
     },
     "error": {
       "title": "We couldn't load your profile",
-      "description": "Try reloading the page in a few seconds."
+      "description": "Try reloading the page in a few seconds.",
+      "notFoundTitle": "We couldn't find this profile.",
+      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
     },
     "breadcrumb": "Breadcrumb",
     "banner": {
@@ -2859,6 +2891,8 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fix",
+      "unlockShort": "Release",
       "settingsLabel": "Quiz settings",
       "presentation": "Presentation",
       "scaleLabel": "Grade scale",
@@ -2902,7 +2936,7 @@
       "keepChanges": "Save changes",
       "pendingBankWrite": "Saved to the bank",
       "lockPoints": "Fix the score of question {{ position }}",
-      "unlockPoints": "Return question {{ position }} to the automatic split",
+      "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
       "automatic": "Auto",
       "editQuestion": "Edit question {{ position }}",
@@ -4098,6 +4132,7 @@
         "detail": {
           "titleFallback": "Goal detail",
           "noContributors": "No contributions recorded for this goal yet.",
+          "unnamedStudent": "Unnamed student",
           "contributorsTab": "Contributors ({{ count }})",
           "nonContributorsTab": "Non-contributors ({{ count }})",
           "nonContributorsUnavailable": "Courses service unavailable",
@@ -4111,7 +4146,6 @@
           "loadingContributors": "Loading contributions...",
           "table": {
             "student": "Student",
-            "id": "Student ID",
             "status": "Contribution status",
             "amount": "Contributed amount"
           },
@@ -4274,6 +4308,11 @@
       "statusFailed": "Delivery error",
       "actionAppeal": "Request an appeal",
       "actionReport": "Report",
+      "actionReply": "Reply",
+      "actionCopy": "Copy",
+      "menuLabel": "Actions for the message of {{ name }}",
+      "copied": "Message copied",
+      "copyFailed": "The message could not be copied",
       "statusPendingReview": "Under moderation review"
     },
     "appeal": {
@@ -4376,7 +4415,8 @@
       "course": {
         "label": "Course",
         "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others"
+        "otherUnread": "+{{ count }} in others",
+        "unread": "{{ count }} unread"
       },
       "tabs": {
         "aria": "Chat type",
@@ -4443,7 +4483,8 @@
       "mutedIndicator": "Muted"
     },
     "mute": {
-      "switchLabel": "Mute chat",
+      "actionMute": "Mute chat",
+      "actionUnmute": "Unmute chat",
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
@@ -4596,6 +4637,7 @@
         "saved": "Saved {{ time }}"
       },
       "timer": {
+        "show": "Show time",
         "label": "Time left",
         "noLimit": "No time limit",
         "aria": "Time left: {{ time }}",
@@ -4612,6 +4654,8 @@
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Hide",
+        "unfoldShort": "Show",
         "label": "Questions",
         "fold": "Hide the questions",
         "unfold": "Show the questions"
@@ -4890,6 +4934,11 @@
       "suspiciousHint": "This excerpt appears to contain embedded instructions. Review the question carefully.",
       "approve": "Approve",
       "discard": "Discard",
+      "discardConfirm": {
+        "title": "Discard question {{ number }}?",
+        "message": "The question is discarded and does not go to the bank. You can set it back to pending later.",
+        "confirm": "Discard"
+      },
       "pending": "Mark as pending",
       "edit": "Edit",
       "limit": "This question has used all 3 regenerations.",
@@ -5064,6 +5113,15 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "reportBuilder": {
+      "rowsNoun": "rows",
+      "resultsCaption": "Report results"
+    },
+    "parameterEditor": {
+      "removeAria": "Delete {{ name }}",
+      "newOption": "the new option"
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",
@@ -5077,6 +5135,10 @@
       "required": "required"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelling…",
+      "deleting": "Deleting…",
+      "scheduling": "Scheduling…",
+      "saving": "Saving…",
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
       "loading": "Loading versions…",
@@ -5105,6 +5167,7 @@
       "versionCodeHint": "Format X.Y.Z (e.g. 1.2.0). It has to be higher than the current version, and you can't skip a major number (e.g. from v1.x.x to v3.x.x) - but going straight to v2.x.x, or raising minor/patch freely, is fine. Can't be changed after the version is created.",
       "changeSummary": "Change summary",
       "locale": "Language",
+      "readingRegion": "Text of version {{ version }} for {{ role }}",
       "role": "Role",
       "close": "Close",
       "missingLocales": "Missing content in: {{ locales }}. The fallback language will show until you fill it in.",
@@ -5171,7 +5234,14 @@
         "email": "Enter a valid email."
       }
     },
+    "userRole": {
+      "closeLabel": "Close role panel"
+    },
+    "usersList": {
+      "rowActionsAria": "Actions for {{ name }}"
+    },
     "whitelist": {
+      "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
       "invite": "Invite",
@@ -5439,6 +5509,7 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
         "tabLabel": "Choose which role to see",
@@ -5509,6 +5580,7 @@
         "setBudgetEmpty": "No course to edit"
       },
       "providers": {
+        "tableCaption": "Balance by provider",
         "title": "Balance by provider",
         "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
         "includeNonAi": "Include courses without AI",
@@ -5574,10 +5646,12 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
-        "location": "Location in the Backoffice"
+        "location": "Location in the Backoffice",
+        "sections": "Sections of the group"
       },
       "groups": {
         "accounts": "Accounts",
@@ -5639,7 +5713,8 @@
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
-          "retry": "Retry"
+          "retry": "Retry",
+          "rowActionsAria": "Actions for {{ key }}"
         }
       },
       "home": {
@@ -5807,6 +5882,7 @@
           "system": "System"
         },
         "table": {
+          "caption": "Administrative audit history",
           "columns": {
             "occurredAt": "When",
             "event": "Event",
@@ -6147,6 +6223,7 @@
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "profile": {
+        "loading": "Loading the calibration profile…",
         "title": "Institutional calibration profile",
         "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
         "unavailableTitle": "Calibration unavailable",
@@ -6163,6 +6240,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Calibration runs",
         "title": "Calibration runs",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
@@ -6269,6 +6347,7 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "tableCaption": "Students of the course",
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",
@@ -6285,6 +6364,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Searching…",
       "link": "Audit, drafts and verification",
       "title": "Calibration governance",
       "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",
@@ -6770,6 +6850,7 @@
       "level": "Current level",
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
+      "levelXp": "Level {{ level }} · XP",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -6794,12 +6875,13 @@
       },
       "checklist": {
         "title": "Promotion conditions",
-        "zone": "Be in the promotion zone (P90)",
+        "zone": "Be in the top 10 % of the course (P90)",
         "zoneOff": "The zones turn on with 10 or more enrolled",
         "lostLives": "Lose no lives",
         "lostLivesValue": "{{ n }} lost",
         "mandatory": "Pass every mandatory item",
         "mandatoryValue": "{{ pct }} % passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
@@ -7231,12 +7313,10 @@
       "clearFilters": "Clear filters",
       "more": "More info",
       "detail": {
-        "kind": "Type",
         "date": "Date and time",
-        "amount": "Change",
-        "origin": "Origin",
-        "reversal": "Reverts an earlier movement",
-        "id": "Operation ID"
+        "amount": "Amount",
+        "status": "Status",
+        "reversed": "Reverted"
       },
       "resource": "Resource",
       "resources": {
@@ -7244,8 +7324,8 @@
         "coins": "Coins",
         "lives": "Lives"
       },
-      "searchLabel": "Challenge or class",
-      "searchPlaceholder": "Search by name",
+      "searchLabel": "Movement type",
+      "searchPlaceholder": "Purchase, challenge, life…",
       "period": "Period",
       "periods": {
         "1": "Last month",
@@ -7287,18 +7367,22 @@
         "lifeOther": "lives"
       },
       "kinds": {
+        "otherCoins": "Other coins movement",
+        "otherLives": "Other lives movement",
         "coins": {
-          "CHALLENGE_CREDIT": "Challenge",
-          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
-          "AUCTION_WIN_DEBIT": "Market · Auction",
-          "COINS_REVERSAL": "Reversal"
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
+          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
+          "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
+          "COINS_REVERSAL": "Reversal of a movement"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
-          "CHALLENGE_DEDUCT": "Challenge",
-          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
-          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
-          "LIFE_REVERSAL": "Reversal"
+          "CHALLENGE_DEDUCT": "Life lost in a challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
+          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_REVERSAL": "Reversal of a movement"
         }
       }
     },
@@ -7565,6 +7649,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Course status: {{ status }}",
       "subject": "Subject: {{ name }}",
       "teachingTeam": "Teaching team",
@@ -7779,7 +7864,7 @@
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
       "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors below).",
-      "removeProfessor": "Remove professor",
+      "removeProfessor": "Delete the professor {{ name }}",
       "profPlaceholder": "Search and add professors by name or email...",
       "profToggle": "Show professor options",
       "profEmpty": "No available professors found.",
@@ -8339,6 +8424,13 @@
       "lockedPrerequisites": "Complete these first: {{ titles }}.",
       "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
+      "activitiesOne": "1 activity",
+      "subsectionsOne": "1 subsection",
+      "subsectionsMany": "{{ count }} subsections",
+      "resourcesOne": "1 resource",
+      "resourcesMany": "{{ count }} resources",
+      "challengesOne": "1 challenge",
+      "challengesMany": "{{ count }} challenges",
       "format": "{{ style }} format",
       "styles": {
         "BANNER": "Banner",
@@ -11171,12 +11263,12 @@
     "negativeSum": "Marking all the wrong ones subtracts {{ sum }} %",
     "splitEvenly": "Split evenly",
     "weightLabel": "Weight (%):",
-    "removeOption": "Remove option",
+    "removeOption": "Remove option {{ n }}",
     "addOption": "+ Add option",
     "addOptionLower": "+ Add option",
     "matchingColumns": "Matching columns",
     "leftColumn": "Left column (Concepts)",
-    "remove": "Remove",
+    "removeConcept": "Remove concept {{ n }}",
     "addConcept": "+ Add concept",
     "rightColumn": "Right column (Definitions / Options)",
     "pairsTitle": "Correct pair assignment",
@@ -11184,9 +11276,9 @@
     "selectMatch": "-- Select the matching answer --",
     "orderingTitle": "Items to order",
     "orderingHelp": "In the correct order: the student sees them shuffled.",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "removeItem": "Remove item",
+    "moveUp": "Move item {{ n }} up",
+    "moveDown": "Move item {{ n }} down",
+    "removeItem": "Remove item {{ n }}",
     "addItem": "+ Add item",
     "acceptedAnswers": "Accepted answers",
     "addVariant": "+ Add variant",
@@ -11223,7 +11315,7 @@
     "markCorrectOption": "Mark as the correct option",
     "blankCorrectAnswer": "Correct answer of the blank",
     "acceptedAny": "Any of these answers is accepted, ignoring case.",
-    "removeAnswer": "Remove answer",
+    "removeAnswer": "Remove answer {{ n }}",
     "addAcceptedAnswer": "+ Add accepted answer",
     "expectedValue": "Expected value",
     "variables": "Variables",
@@ -11232,7 +11324,7 @@
     "varMin": "Minimum",
     "varMax": "Maximum",
     "varType": "Type",
-    "removeVariable": "Remove variable",
+    "removeVariable": "Remove variable {{ n }}",
     "addVariable": "+ Add variable",
     "formulaDistractors": "Formula and distractors",
     "formulaTolerance": "Formula and tolerance",
@@ -12053,6 +12145,8 @@
     "previewNotice": "Teacher preview: you can see the details, but not solve them.",
     "reread": "Read again 🔁",
     "read": "Read 📖",
+    "viewContent": "View content 📖",
+    "closePreview": "Close",
     "alreadyRead": "✅ Already read",
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
@@ -12470,8 +12564,6 @@
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
     "link": "↗ link",
-    "moveUp": "Move node up",
-    "moveDown": "Move node down",
     "edit": "Edit",
     "rules": "Rules",
     "noNodes": "There are no nodes in this unit yet.",
@@ -12497,15 +12589,26 @@
     "newTab": "in a new tab",
     "editAria": "Edit the node {{ name }}",
     "rulesAria": "Rules of the node {{ name }}",
-    "removeAria": "Remove the node {{ name }}",
+    "removeAria": "Delete the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "removeResourceAria": "Remove the material {{ name }}",
+    "removeResourceAria": "Delete the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "newContentHeading": "New content",
     "biome": "Unit biome",
-    "dragHint": "Drag a node to change its order in the unit.",
+    "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
+    "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
+    "moveMenuAria": "Move the node {{ name }}",
+    "dependency": {
+      "title": "Depends on",
+      "modeAll": "all",
+      "modeAny": "any one",
+      "modeCombined": "combined rule",
+      "prerequisite": "Prerequisite",
+      "inUnit": "{{ name }} ({{ unit }})",
+      "otherUnits": "In other units: {{ list }}"
+    },
     "removeConfirmTitle": "Delete this node?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
@@ -12522,6 +12625,9 @@
     "docking": "⛵ DOCKING AT THE PORT...",
     "hoverCta": "⛵ Click to sail and dock",
     "towers": "{{ n }} {{ word }}",
+    "contents": "{{ n }} {{ word }}",
+    "contentOne": "content",
+    "contentMany": "contents",
     "locked": "🔒 Locked",
     "lockedTitle": "Complete the required units to enter"
   },
@@ -13064,6 +13170,7 @@
     "choose": "Choose",
     "number": "Number",
     "choosePair": "Choose the match",
+    "pairFor": "Match for {{ item }}",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "gap": "Gap {{ n }}",
@@ -13350,6 +13457,9 @@
     }
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "From template",
+    "collapseExplorerShort": "Hide explorer",
+    "expandExplorerShort": "Show explorer",
     "setupRequired": "Complete the challenge setup first.",
     "unsaved": "Unsaved changes",
     "pendingChange": "{{ count }} change pending save.",
@@ -13509,6 +13619,46 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "retry": "Retry",
+      "clearFilters": "Clear filters",
+      "clearFiltersCount": "Clear filters ({{ count }})",
+      "back": "Back",
+      "close": "Close",
+      "confirm": "Confirm",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "resetZoom": "Reset",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "states": {
+      "loading": "Loading…",
+      "filtered": {
+        "title": "No results match these filters",
+        "description": "Try other filters or clear them to see everything."
+      },
+      "loadError": {
+        "title": "We couldn't load the information",
+        "description": "Try again in a few seconds."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filters",
+      "search": "Search",
+      "all": "All",
+      "results": "{{ count }} results",
+      "resultsOne": "1 result",
+      "more": "More filters"
+    },
     "pagination": {
       "showing": "Showing",
       "of": "of",
@@ -13759,6 +13909,7 @@
     },
     "page": {
       "lead": "Notice history of your account.",
+      "searchRegion": "Search and filter notifications",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",
@@ -14080,5 +14231,10 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alerts"
+    }
   }
 }

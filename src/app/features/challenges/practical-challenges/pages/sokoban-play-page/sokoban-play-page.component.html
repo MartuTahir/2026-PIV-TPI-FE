@@ -27,12 +27,14 @@
     @default {
       <div class="state">
         <h1 class="state-title">{{ 'sokoban.title' | t }}</h1>
+        <generic-page-loading
+          [title]="'sokoban.loading' | t"
+          [level]="2"
+          [loading]="store.phase() === 'loading'"
+        />
         @switch (store.phase()) {
           @case ('loading') {
-            <div class="loading" role="status">
-              <generic-spinner [label]="'sokoban.loading' | t" />
-              <p>{{ 'sokoban.loading' | t }}</p>
-            </div>
+            <!-- The page loading above covers the first load. -->
           }
           @case ('not-configured') {
             <generic-empty-state

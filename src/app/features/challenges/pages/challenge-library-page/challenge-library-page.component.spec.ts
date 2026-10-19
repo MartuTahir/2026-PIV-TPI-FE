@@ -156,6 +156,16 @@ describe('ChallengeLibraryPageComponent', () => {
     await respond();
   });
 
+  it('names each table row with the kit identity cell', async () => {
+    await respond([challenge], 0, 1);
+    component.setViewMode('list');
+    fixture.detectChanges();
+
+    const cell = root.querySelector('generic-table generic-cell-name');
+    expect(cell?.textContent).toContain('Recursion');
+    expect(cell?.textContent).toContain(component.difficultyLabel(challenge));
+  });
+
   it('keeps the table, pager and keyboard focus while requesting the next server page', async () => {
     await respond([challenge], 0, 17);
     component.setViewMode('list');

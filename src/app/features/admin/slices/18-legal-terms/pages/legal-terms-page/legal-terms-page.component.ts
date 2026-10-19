@@ -12,9 +12,8 @@ import {
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -29,6 +28,7 @@ import {
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
+import { LocalePickerComponent } from '../../ui/locale-picker/locale-picker.component';
 import {
   AdminTermsSections,
   AdminTermsVersion,
@@ -178,8 +178,9 @@ function formatSemVer(v: SemVer): string {
     GenericInput,
     GenericModal,
     GenericSegmented,
-    GenericSelect,
-    GenericSpinner,
+
+    GenericSkeleton,
+    LocalePickerComponent,
     GenericTextarea,
     TPipe,
   ],
@@ -431,9 +432,20 @@ export class LegalTermsPageComponent {
     return this.i18n.t(`navbar.roles.${role}`);
   }
 
-  /** One option per supported locale (DEC-T16: may grow beyond `es`/`en` without a UI change). */
+  /** The platform's names for some locales, joined for a sentence ("INGLÉS, ESPAÑOL"). */
+  protected localeNames(langs: readonly LangCode[]): string {
+    return langs.map(lang => this.i18n.t(`navbar.languages.${lang}`)).join(', ');
+  }
+
+  /**
+   * One option per supported locale (DEC-T16: may grow beyond `es`/`en` without a UI change),
+   * named like the platform's own language switcher ("ESPAÑOL" / "INGLÉS").
+   */
   protected localeSelectOptions(): GenericSelectOption[] {
-    return SUPPORTED_LANGS.map(lang => ({ value: lang, label: lang.toUpperCase() }));
+    return SUPPORTED_LANGS.map(lang => ({
+      value: lang,
+      label: this.i18n.t(`navbar.languages.${lang}`),
+    }));
   }
 
   /** One tab per role - a fixed, closed set, unlike locales, so a segmented control fits it. */
@@ -489,6 +501,16 @@ export class LegalTermsPageComponent {
 
   protected setReadingLocale(lang: string): void {
     this.readingLocale.set(lang as LangCode);
+  }
+
+  /** What the scrolling page holds, for the screen reader: the version and the role being read. */
+  protected readingRegionLabel(): string {
+    this.i18n.lang();
+    const version = this.readingVersion();
+    return this.i18n.t('admin.legalTerms.readingRegion', {
+      version: version?.versionCode ?? version?.id ?? '',
+      role: this.roleLabel(this.readingRole()),
+    });
   }
 
   /** The reading modal's change summary, falling back to the fallback locale when missing. */

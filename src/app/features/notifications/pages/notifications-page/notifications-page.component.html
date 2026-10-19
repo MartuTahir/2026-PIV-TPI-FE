@@ -15,8 +15,12 @@
     </generic-button>
   </header>
 
-  <div class="history-toolbar">
+  <app-list-filter-bar
+    [label]="'notifications.page.searchRegion' | t"
+    [total]="feed.isLoading() ? null : feed.total()"
+  >
     <app-notification-filters
+      ngProjectAs="[filters]"
       class="history-filters"
       variant="full"
       [filters]="filters()"
@@ -24,6 +28,7 @@
       (filtersChange)="applyFilters($event)"
     />
     <generic-view-toggle
+      end
       class="history-view-toggle"
       [mode]="viewMode()"
       (modeChange)="setViewMode($event)"
@@ -33,10 +38,9 @@
       [listLabel]="'notifications.page.view.list' | t"
       [listTitle]="'notifications.page.view.list' | t"
     />
-  </div>
+  </app-list-filter-bar>
 
   <h3 #listHeading class="tpi-sr-only" tabindex="-1">{{ 'notifications.page.listHeading' | t }}</h3>
-  <p class="tpi-sr-only" role="status" aria-live="polite">{{ resultsAnnouncement() }}</p>
 
   @if (feed.loadError(); as message) {
     <generic-empty-state
