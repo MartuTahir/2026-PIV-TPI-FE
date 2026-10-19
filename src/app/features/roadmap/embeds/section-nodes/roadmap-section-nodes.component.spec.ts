@@ -693,6 +693,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
     }
 
+    it('only reacts to the pointer when it moves to another row, not across one row', () => {
+      const { fixture, section, rows } = unitWithRule();
+      const [first, , third] = section.activities;
+      const component = fixture.componentInstance;
+
+      hover(fixture, rows[2]);
+      expect(component.focusedNodeId()).toBe(third.id);
+
+      // Crossing the children of the same row does no work at all.
+      component.focusedNodeId.set(null);
+      const child = rows[2].querySelector('.node-copy');
+      if (!child) throw new Error('the row has no content');
+      hover(fixture, child as HTMLElement);
+      expect(component.focusedNodeId()).toBeNull();
+
+      hover(fixture, rows[0]);
+      expect(component.focusedNodeId()).toBe(first.id);
+    });
+
     it('shows nothing extra at rest: no links, no panel, no highlight or fading', () => {
       const { fixture } = unitWithRule();
       const root = fixture.nativeElement as HTMLElement;

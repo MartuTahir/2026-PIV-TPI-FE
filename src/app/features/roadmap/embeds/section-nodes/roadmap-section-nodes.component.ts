@@ -142,6 +142,22 @@ interface Prerequisite {
   readonly mode: PrerequisiteMode;
 }
 
+/** Where a node of the course lives, for the prerequisite lookups. */
+interface ActivityEntry {
+  readonly activity: Activity;
+  readonly sectionId: string;
+  readonly sectionName: string;
+  /** Position in the whole course, so prerequisites keep the course order. */
+  readonly order: number;
+}
+
+/** Lookups built once per change of the roadmap, shared by every node of the list. */
+interface DependencyIndex {
+  readonly activities: ReadonlyMap<string, ActivityEntry>;
+  /** Origins of the edges that point to each node. */
+  readonly prerequisites: ReadonlyMap<string, readonly string[]>;
+}
+
 /** What a node needs before it opens, ready to show. */
 interface Dependencies {
   readonly nodeId: string;
@@ -196,10 +212,10 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
+  // `mouseover` is added by hand in the constructor (see `onPointerOver`).
   host: {
     '(keydown)': 'onKeydown($event)',
-    '(mouseover)': 'onPointerOver($event)',
-    '(mouseleave)': 'scheduleFocusClear()',
+    '(mouseleave)': 'onPointerLeave()',
     '(focusin)': 'onFocusIn($event)',
     '(focusout)': 'scheduleFocusClear()',
   },
@@ -345,7 +361,10 @@ export class RoadmapSectionNodesComponent {
       });
     });
     afterNextRender(() => this.observeListSize());
+    const hostElement = this.host.nativeElement;
+    hostElement.addEventListener('mouseover', this.onPointerOver);
     inject(DestroyRef).onDestroy(() => {
+      hostElement.removeEventListener('mouseover', this.onPointerOver);
       this.dialogOutlet?.dispose();
       this.resizeObserver?.disconnect();
       clearTimeout(this.focusClearTimer);
@@ -602,10 +621,27 @@ export class RoadmapSectionNodesComponent {
   private dismissedNodeId: string | null = null;
   private focusClearTimer: ReturnType<typeof setTimeout> | undefined;
 
-  onPointerOver(event: MouseEvent): void {
-    const row = this.rowFromEvent(event);
+  /** Key of the row under the pointer (null between rows), so only a change of row does work. */
+  private hoveredRowKey: string | null = null;
+
+  /**
+   * Pointer over the list. Registered with `addEventListener` and not as a host listener: a host
+   * listener runs change detection for every child the pointer crosses, while this one only
+   * writes state (and so only renders) when the pointer moves to another row.
+   */
+  private readonly onPointerOver = (event: MouseEvent): void => {
+    const target = event.target instanceof Element ? event.target : null;
+    const key = target?.closest<HTMLElement>('li[data-row-key]')?.dataset['rowKey'] ?? null;
+    if (key === this.hoveredRowKey) return;
+    this.hoveredRowKey = key;
+    const row = key === null ? undefined : this.rowOf(target);
     if (row?.kind === 'node') this.focusNode(row.node.id);
     else this.scheduleFocusClear();
+  };
+
+  onPointerLeave(): void {
+    this.hoveredRowKey = null;
+    this.scheduleFocusClear();
   }
 
   onFocusIn(event: FocusEvent): void {
@@ -635,17 +671,44 @@ export class RoadmapSectionNodesComponent {
     }, FOCUS_LEAVE_DELAY_MS);
   }
 
+  /**
+   * Every node of the course with its unit, and the prerequisites of each node, built in one pass
+   * over the sections and the edges, so describing every row stays linear in the course size.
+   */
+  private readonly dependencyIndex = computed<DependencyIndex>(() => {
+    const activities = new Map<string, ActivityEntry>();
+    let order = 0;
+    for (const section of this.store.sections()) {
+      for (const activity of section.activities) {
+        activities.set(activity.id, {
+          activity,
+          sectionId: section.id,
+          sectionName: section.name,
+          order: order++,
+        });
+      }
+    }
+    const prerequisites = new Map<string, string[]>();
+    for (const connection of this.store.connections()) {
+      const origins = prerequisites.get(connection.nodeDestinationId);
+      if (origins) origins.push(connection.nodeOriginId);
+      else prerequisites.set(connection.nodeDestinationId, [connection.nodeOriginId]);
+    }
+    return { activities, prerequisites };
+  });
+
   /** Prerequisites of the node in focus; null at rest, when nothing is highlighted. */
   readonly dependencyFocus = computed<Dependencies | null>(() => {
     const nodeId = this.focusedNodeId();
-    return nodeId ? this.dependenciesOf(nodeId) : null;
+    return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
   /** What each node of the list requires, in words, for screen readers (the panel is visual). */
   readonly dependencyTexts = computed(() => {
     const texts = new Map<string, string>();
+    const index = this.dependencyIndex();
     for (const node of this.unit()?.activities ?? []) {
-      const deps = this.dependenciesOf(node.id);
+      const deps = this.dependenciesOf(node.id, index);
       if (!deps) continue;
       const others = deps.prerequisites
         .filter(p => p.otherUnit !== null)
@@ -675,30 +738,31 @@ export class RoadmapSectionNodesComponent {
    * Prerequisites of a node from the edges of the roadmap and, for a combined rule, every node its
    * tree names, each with the mode of the group it is in.
    */
-  private dependenciesOf(nodeId: string): Dependencies | null {
+  private dependenciesOf(nodeId: string, index: DependencyIndex): Dependencies | null {
     this.i18n.lang();
-    const sections = this.store.sections();
-    const node = sections.flatMap(s => s.activities).find(a => a.id === nodeId);
+    const node = index.activities.get(nodeId)?.activity;
     if (!node) return null;
     const mode = prerequisiteModeOf(node);
     const combined = combinedRuleOf(node);
     const modes = new Map<string, PrerequisiteMode>(combined ? leafModes(combined) : []);
-    for (const id of prerequisitesOf(this.store.connections(), nodeId)) {
+    for (const id of index.prerequisites.get(nodeId) ?? []) {
       if (!modes.has(id)) modes.set(id, mode);
     }
     const unitId = this.unit()?.id;
     const prerequisites: Prerequisite[] = [];
-    for (const section of sections) {
-      for (const activity of section.activities) {
-        const prerequisiteMode = modes.get(activity.id);
-        if (!prerequisiteMode) continue;
-        prerequisites.push({
-          id: activity.id,
-          name: activity.name,
-          otherUnit: section.id === unitId ? null : section.name,
-          mode: prerequisiteMode,
-        });
-      }
+    const entries: ActivityEntry[] = [];
+    for (const id of modes.keys()) {
+      const entry = index.activities.get(id);
+      if (entry) entries.push(entry);
+    }
+    entries.sort((a, b) => a.order - b.order);
+    for (const { activity, sectionId, sectionName } of entries) {
+      prerequisites.push({
+        id: activity.id,
+        name: activity.name,
+        otherUnit: sectionId === unitId ? null : sectionName,
+        mode: modes.get(activity.id) ?? mode,
+      });
     }
     let rule: string;
     if (combined) {
