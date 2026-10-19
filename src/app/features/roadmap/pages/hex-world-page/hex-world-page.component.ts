@@ -997,20 +997,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.setView(camView);
       } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
         this.toggleEffects();
+      } else if (
+        (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+        !this.inShop() &&
+        this.nearMarket() &&
+        !this.reading() &&
+        !this.challenge()
+      ) {
+        e.preventDefault();
+        this.enterShop();
+      } else if (e.key === 'Escape' && this.inShop()) {
+        e.preventDefault();
+        this.closeShop();
       }
-    }
-    if (
-      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
-      !this.inShop() &&
-      this.nearMarket() &&
-      !this.reading() &&
-      !this.challenge()
-    ) {
-      e.preventDefault();
-      this.enterShop();
-    } else if (e.key === 'Escape' && this.inShop()) {
-      e.preventDefault();
-      this.closeShop();
     }
   }
 

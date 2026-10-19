@@ -2557,15 +2557,21 @@ describe('PlayComponent', () => {
       const toggle = toggleButton(fixture);
       toggle.focus();
 
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true }),
+      );
       fixture.detectChanges();
       expect(page.view()).toBe('first');
 
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '2', code: 'Digit2', bubbles: true }),
+      );
       fixture.detectChanges();
       expect(page.view()).toBe('third');
 
-      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '3', code: 'Digit3', bubbles: true }),
+      );
       fixture.detectChanges();
       expect(page.view()).toBe('free');
     });
@@ -2583,7 +2589,9 @@ describe('PlayComponent', () => {
         { shiftKey: true },
         { metaKey: true },
       ]) {
-        toggle.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, ...mod }));
+        toggle.dispatchEvent(
+          new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, ...mod }),
+        );
       }
       fixture.detectChanges();
       expect(page.view()).toBe(before);
