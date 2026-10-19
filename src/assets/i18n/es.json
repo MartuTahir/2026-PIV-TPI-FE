@@ -5005,7 +5005,10 @@
   },
   "admin": {
     "alerts": { "thresholdsCaption": "Umbrales de alerta configurados" },
-    "reportBuilder": { "resultsCaption": "Resultados del reporte" },
+    "reportBuilder": {
+      "rowsNoun": "filas",
+      "resultsCaption": "Resultados del reporte"
+    },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",

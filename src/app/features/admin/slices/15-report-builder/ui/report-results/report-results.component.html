@@ -23,27 +23,24 @@
       [caption]="'admin.reportBuilder.resultsCaption' | t"
     />
 
-    <nav class="pager" aria-label="Páginas del reporte">
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [disabled]="!hasPrevious() || loading()"
-        (click)="previous()"
-      >
-        Anterior
-      </generic-button>
-      <span class="page-status" aria-live="polite">
-        Página {{ response().page + 1 }} de {{ totalPages() }} ·
-        {{ totalRowsLabel() }}
-      </span>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [disabled]="!hasNext() || loading()"
-        (click)="next()"
-      >
-        Siguiente
-      </generic-button>
-    </nav>
+    @if (totalPages() > 1) {
+      <!-- The backend pages the run: the kit pager only asks for another page. -->
+      <generic-pagination
+        class="pager"
+        [page]="response().page"
+        [pageSize]="response().size"
+        [pageSizeOptions]="[]"
+        [total]="response().totalElements"
+        [noun]="'admin.reportBuilder.rowsNoun' | t"
+        [showingLabel]="'common.pagination.showing' | t"
+        [ofLabel]="'common.pagination.of' | t"
+        [navLabel]="'common.pagination.nav' | t"
+        [previousLabel]="'common.pagination.previous' | t"
+        [nextLabel]="'common.pagination.next' | t"
+        [pageLabel]="'common.pagination.page' | t"
+        [pageSizeLabel]="'common.pagination.pageSize' | t"
+        (pageChange)="requestPage($event)"
+      />
+    }
   }
 </section>

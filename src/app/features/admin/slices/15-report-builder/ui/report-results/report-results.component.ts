@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import {
-  GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericPagination,
   GenericTable,
   GenericTableColumn,
   GenericTableRow,
@@ -17,11 +17,7 @@ import {
 import { TPipe } from '../../../../../../core/i18n';
 
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
-import {
-  DIMENSION_LABELS,
-  METRIC_LABELS,
-  rowsLabel,
-} from '../../data-access/report-builder.models';
+import { DIMENSION_LABELS, METRIC_LABELS } from '../../data-access/report-builder.models';
 import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
@@ -37,7 +33,7 @@ const UNNAMED_COURSE = 'Curso sin nombre';
  */
 @Component({
   selector: 'app-report-results',
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericTable, TPipe],
+  imports: [GenericCallout, GenericEmptyState, GenericPagination, GenericTable, TPipe],
   templateUrl: './report-results.component.html',
   styleUrl: './report-results.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,22 +96,16 @@ export class ReportResultsComponent {
     Math.max(1, Math.ceil(this.response().totalElements / this.response().size)),
   );
 
-  readonly totalRowsLabel = computed(() => rowsLabel(this.response().totalElements));
-
-  readonly hasPrevious = computed(() => this.response().page > 0);
-
-  readonly hasNext = computed(() => this.response().page + 1 < this.totalPages());
-
-  previous(): void {
-    if (this.hasPrevious() && !this.loading()) {
-      this.pageRequested.emit(this.response().page - 1);
+  /**
+   * Asks the backend for another page; ignored while one is loading, for the page on screen
+   * and for a page out of range.
+   */
+  requestPage(page: number): void {
+    const current = this.response().page;
+    if (this.loading() || page === current || page < 0 || page >= this.totalPages()) {
+      return;
     }
-  }
-
-  next(): void {
-    if (this.hasNext() && !this.loading()) {
-      this.pageRequested.emit(this.response().page + 1);
-    }
+    this.pageRequested.emit(page);
   }
 }
 

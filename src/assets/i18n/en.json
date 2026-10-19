@@ -5004,7 +5004,10 @@
   },
   "admin": {
     "alerts": { "thresholdsCaption": "Configured alert thresholds" },
-    "reportBuilder": { "resultsCaption": "Report results" },
+    "reportBuilder": {
+      "rowsNoun": "rows",
+      "resultsCaption": "Report results"
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",

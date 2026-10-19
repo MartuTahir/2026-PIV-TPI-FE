@@ -747,7 +747,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 50 });
     nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
     await settle();
-    expect(text()).toContain('Página 2 de 3');
+    expect(text()).toContain('Mostrando 51–100 de 120 filas');
   });
 
   it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {
