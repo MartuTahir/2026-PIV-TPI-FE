@@ -5530,7 +5530,7 @@
       "sections": {
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
-        "parameters": "Parámetros",
+        "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
@@ -5546,7 +5546,7 @@
         "kpis": "KPIs de encuestas",
         "reportBuilder": "Constructor de reportes",
         "audit": "Auditoría",
-        "settings": "Sistema"
+        "settings": "Configuración del sistema"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
