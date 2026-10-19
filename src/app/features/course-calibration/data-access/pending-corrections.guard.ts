@@ -1,13 +1,15 @@
-import { CanDeactivateFn } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanDeactivateFn, Router } from '@angular/router';
 
 /** A page that can hold corrections not yet published and asks before losing them. */
 export interface CorrectionsLeaveConfirmable {
   /**
    * @param targetUrl the URL the router was heading to
+   * @param byHistory whether the browser's Back or Forward button started the navigation
    * @returns whether the page can be left right away; when it cannot, the page shows its own
    *   confirmation and resumes the navigation if the teacher accepts
    */
-  canLeave(targetUrl: string): boolean;
+  canLeave(targetUrl: string, byHistory?: boolean): boolean;
 }
 
 /**
@@ -19,4 +21,4 @@ export const pendingCorrectionsGuard: CanDeactivateFn<CorrectionsLeaveConfirmabl
   _currentRoute,
   _currentState,
   nextState,
-) => component.canLeave(nextState.url);
+) => component.canLeave(nextState.url, inject(Router).currentNavigation()?.trigger === 'popstate');

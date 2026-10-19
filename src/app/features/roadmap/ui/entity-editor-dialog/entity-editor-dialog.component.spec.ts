@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
@@ -76,11 +77,10 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     });
   });
 
-  it('offers no material plus the files of the unit, with the linked one selected', async () => {
+  it('offers the files of the unit, without a "no material" option, with the linked one selected', async () => {
     await open(READY, 'mat-2');
 
     expect(component.materialOptions().map(option => option.label)).toEqual([
-      'Sin material',
       'Guía de lectura',
       'Apunte teórico',
     ]);
@@ -96,12 +96,41 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBe('mat-1');
   });
 
-  it('saves null to unlink when the teacher picks no material', async () => {
+  it('does not save a reading left without material, and says why', async () => {
     await open(READY, 'mat-1');
 
     component.contentId.set('');
+    fixture.detectChanges();
 
-    expect(saved().contentId).toBeNull();
+    expect(component.canSave()).toBe(false);
+    expect(text()).toContain(es.entityEditor.materialRequired);
+  });
+
+  it('does not create a new reading while the unit files cannot be listed', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Lectura nueva');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', { status: 'unmatched', materials: [] });
+    await fixture.whenStable();
+
+    expect(component.canSave()).toBe(false);
+  });
+
+  it('accepts a new reading of a course link, which travels as its URL', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Video del tema');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialUrl', 'https://example.com/video');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+
+    expect(component.canSave()).toBe(true);
   });
 
   it('keeps a linked material Courses no longer lists, flagged as unavailable', async () => {
@@ -288,6 +317,18 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     }
   });
 
+  it('offers making a challenge optional, mandatory by default', async () => {
+    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+
+    expect(text()).toContain('Desafío obligatorio');
+    expect(text()).toContain(es.entityEditor.challengeMandatoryHint);
+    expect(component.isMandatory()).toBe(true);
+
+    component.isMandatory.set(false);
+    expect(saved().isMandatory).toBe(false);
+  });
+
   it('filters the challenge list as the teacher types in the kit search field', async () => {
     await openChallenge(CHALLENGE_POOL);
 
@@ -387,6 +428,70 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     retry?.click();
 
     expect(retries).toBe(1);
+  });
+});
+
+describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01 CA8, T-32.2)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Renders the editor of a saved practical node whose challenge the Motor archived. */
+  async function openArchived(challengeUnavailable = true): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Desafío de Funciones');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-archived');
+    fixture.componentRef.setInput('initialAvailable', false);
+    fixture.componentRef.setInput('challengeUnavailable', challengeUnavailable);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('says the Motor archived the challenge and how to fix the node', async () => {
+    await openArchived();
+
+    expect(text()).toContain('El Motor dio de baja este desafío');
+    expect(text()).toContain('Elegí otro desafío y marcá «Disponible»');
+    expect(component.challengeOptions()[0]).toEqual({
+      value: 'challenge-archived',
+      label: 'Desafío dado de baja por el Motor',
+    });
+  });
+
+  it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
+    await openArchived();
+
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('El Motor dio de baja este desafío');
+    expect(text()).toContain('Marcá «Disponible» para que los alumnos vuelvan a ver el nodo');
+
+    component.available.set(true);
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('Marcá «Disponible» para que los alumnos vuelvan a ver el nodo');
+  });
+
+  it('keeps the usual wording for a challenge that is only missing from the catalog', async () => {
+    await openArchived(false);
+
+    expect(text()).not.toContain('El Motor dio de baja este desafío');
+    expect(component.challengeOptions()[0].label).toBe('Desafío actual (no está en el catálogo)');
   });
 });
 
@@ -640,6 +745,9 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
     fixture.componentRef.setInput('isNew', true);
     fixture.componentRef.setInput('initialTitle', title);
     fixture.componentRef.setInput('initialNodeType', 'theory');
+    // A reading with its material, so only the name decides whether it can be saved
+    fixture.componentRef.setInput('materials', READY);
+    fixture.componentRef.setInput('initialContentId', 'mat-1');
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -651,14 +759,24 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
     });
   });
 
-  it('warns about a 2-letter node name and does not offer saving it', async () => {
-    await open('node', 'Ci');
+  it('warns about a 1-letter node name and does not offer saving it', async () => {
+    await open('node', 'C');
 
-    expect(component.titleError()).toBe('El nombre tiene que tener entre 3 y 80 caracteres.');
+    expect(component.titleError()).toBe('El nombre tiene que tener entre 2 y 80 caracteres.');
     expect(component.canSave()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'El nombre tiene que tener entre 3 y 80 caracteres.',
+      'El nombre tiene que tener entre 2 y 80 caracteres.',
     );
+  });
+
+  it('accepts a 2-letter node name, but not for a unit', async () => {
+    await open('node', 'Ci');
+    expect(component.titleError()).toBe('');
+    expect(component.canSave()).toBe(true);
+
+    await open('section', 'Ci');
+    expect(component.titleError()).toBe('El nombre tiene que tener entre 3 y 80 caracteres.');
+    expect(component.canSave()).toBe(false);
   });
 
   it('accepts a 3-letter name and rejects one longer than 80, also for a unit', async () => {

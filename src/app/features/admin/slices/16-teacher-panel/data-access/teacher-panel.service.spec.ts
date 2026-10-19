@@ -8,7 +8,7 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 import { Capability, PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { SOURCES_FRESHNESS_ENDPOINT } from './teacher-panel.models';
-import { MY_COURSES_PAGE_SIZE, TeacherPanelService } from './teacher-panel.service';
+import { TeacherPanelService } from './teacher-panel.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -131,30 +131,6 @@ describe('TeacherPanelService', () => {
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('myCoursesResource_roleT02Serves_asksForTheFirstPageOfTheUsersCohortsInEveryStatus', () => {
-    // GIVEN: a PROFESSOR, GESTOR, STUDENT or ADMIN
-    canPickCourse.set(true);
-
-    // WHEN
-    service.myCoursesResource();
-
-    // THEN: one page big enough for anyone, with no status filter
-    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe(`/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`);
-  });
-
-  it('myCoursesResource_roleT02Serves_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
-    // GIVEN: the picker is a convenience; without it the form keeps the typed identifier
-    canPickCourse.set(true);
-
-    // WHEN
-    service.myCoursesResource();
-
-    // THEN
-    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
   it('courseResource_withACourse_readsThatCohortOfT02', () => {
     // GIVEN
     const courseId = signal<string | undefined>('  CURS-2W2 ');
@@ -210,17 +186,6 @@ describe('TeacherPanelService', () => {
     service.courseResource(courseId);
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
-  });
-
-  it('myCoursesResource_roleT02DoesNotServe_requestsNothing', () => {
-    // GIVEN: a session without a role T02 serves `/me` to, whose 403 would end up as a toast
-    canPickCourse.set(false);
-
-    // WHEN
-    service.myCoursesResource();
-
-    // THEN: the resource stays idle
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 

@@ -2,6 +2,12 @@
 @import '@2026-p4-fe/ui/theme.css';
 @import '../node_modules/monaco-editor/min/vs/editor/editor.main.css';
 
+/* Only @font-face rules: the files download the first time dyslexia mode uses them. */
+@import '@fontsource/opendyslexic/400.css';
+@import '@fontsource/opendyslexic/400-italic.css';
+@import '@fontsource/opendyslexic/700.css';
+@import '@fontsource/opendyslexic/700-italic.css';
+
 *,
 *::before,
 *::after {
@@ -209,4 +215,36 @@ generic-tabs .tpi-tabs {
 .tpi-rail-item[data-tooltip]::after,
 .tpi-rail-toggle[data-tooltip]::after {
   font-family: var(--font-ui);
+}
+
+/* Dyslexia mode (DyslexiaModeService): OpenDyslexic everywhere. It is independent of the color
+   blind mode (`data-vision`): one swaps fonts, the other colors, so both can be on at once.
+   The tokens cover the kit and the components that use them; the universal rule also wins over
+   form controls, which do not inherit fonts, and over the components that still hardcode a
+   family. The Monaco editor is left out: it measures its own monospace glyphs, and a
+   proportional face misplaces the cursor. */
+:root[data-dyslexia='on'] {
+  --font-dyslexic: 'OpenDyslexic', sans-serif;
+
+  /* At the same font-size OpenDyslexic draws capitals 16% taller and runs 63% wider than Inter.
+     font-size-adjust scales only its glyphs (rem/em and the layout stay untouched) to a 0.48
+     x-height, which puts its capitals at Inter's height (0.73em) and its lowercase between
+     Inter's and Chakra Petch's. */
+  --font-dyslexic-adjust: 0.48;
+  --font-retro: var(--font-dyslexic);
+  --font-display: var(--font-dyslexic);
+  --font-ui: var(--font-dyslexic);
+  --font-body: var(--font-dyslexic);
+  --font-mono: var(--font-dyslexic);
+  --font-arcade: var(--font-dyslexic);
+  --tpi-font-family: var(--font-dyslexic);
+}
+
+/* `#dyslexia-boost` never exists: inside :is() it only lifts the specificity to an id's, so the
+   rule beats every component's class-based font-family without !important. */
+:root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *),
+:root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *)::before,
+:root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *)::after {
+  font-family: var(--font-dyslexic);
+  font-size-adjust: var(--font-dyslexic-adjust);
 }

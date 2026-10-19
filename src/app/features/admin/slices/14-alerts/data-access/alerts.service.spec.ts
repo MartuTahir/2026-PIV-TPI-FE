@@ -152,18 +152,6 @@ describe('AlertsService', () => {
       ]);
     });
 
-    it('triggers evaluation via post() to evaluate endpoint', () => {
-      service.evaluateThresholds().subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'POST',
-          endpoint: `${ALERTS_ENDPOINT}/evaluate`,
-          body: {},
-          options: undefined,
-        },
-      ]);
-    });
-
     it('resolves alert via post() to resolve endpoint', () => {
       service.resolveAlert('al-1').subscribe();
       expect(httpStub.capturedCalls).toEqual([

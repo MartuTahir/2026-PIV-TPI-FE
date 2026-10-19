@@ -9,6 +9,14 @@
 }
 
 .page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.head-titles {
   display: grid;
   gap: 0.25rem;
 }
@@ -17,6 +25,32 @@
   margin: 0;
   max-width: 64ch;
   color: var(--tpi-text-secondary);
+}
+
+.course-filter {
+  max-width: 28rem;
+}
+
+.export-toolbar {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 1rem;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+}
+
+.toolbar-field {
+  min-width: 10rem;
+  flex: 1 1 12rem;
+}
+
+.toolbar-action {
+  display: flex;
+  align-items: flex-end;
+  padding-top: 1.5rem;
 }
 
 .kpi-cards {

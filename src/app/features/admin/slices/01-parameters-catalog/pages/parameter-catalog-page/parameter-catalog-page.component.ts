@@ -16,14 +16,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
   GenericMenuItem,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -70,29 +67,20 @@ const COLUMNS: GenericTableColumn[] = [
   { key: 'actions', header: 'Acciones', align: 'right', width: '1%' },
 ];
 
-const STATUS_LABELS: Record<string, string> = {
-  CONFIRMED: 'Confirmado',
-  CANDIDATE: 'Candidato',
-};
-
-/** Tab filter of the catalog. */
-export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
-
 /**
- * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
- * with the external parameters, searchable and filterable by status. An ADMIN
- * edits a parameter through the Slice 02 drawer; this page owns the PUT call.
+ * Global parameters catalog (Slice 01, HU01): every parameter of the Backoffice registry merged
+ * with the external ones, searchable by key, name and description. It does not split them by
+ * status: a candidate parameter is listed like any other. An ADMIN edits a parameter through the
+ * Slice 02 drawer; this page owns the PUT call.
  */
 @Component({
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
     GenericSearchField,
-    GenericSegmented,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -143,12 +131,10 @@ export class ParameterCatalogPageComponent {
   readonly tableRef = viewChild(GenericTable);
 
   readonly searchQuery = signal('');
-  readonly selectedTab = signal<CatalogTab>('ALL');
 
-  /** Resets table pagination to page 1 whenever search query or tab filter changes. */
+  /** Resets table pagination to page 1 whenever the search query changes. */
   private readonly resetPageOnFilterChange = effect(() => {
     this.searchQuery();
-    this.selectedTab();
     this.tableRef()?.page.set(1);
   });
 
@@ -229,61 +215,27 @@ export class ParameterCatalogPageComponent {
         combined.push(external);
       }
     }
-    // All parameters are enabled in the unified catalog; normalize legacy external/suspended.
-    return combined
-      .map(param => ({
-        ...param,
-        status:
-          param.status === 'SUSPENDED' || param.status === 'EXTERNAL' ? 'CONFIRMED' : param.status,
-      }))
-      .sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
+    // Every parameter is listed, whatever its status: the catalog does not tell them apart.
+    return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
     const query = this.searchQuery().toLowerCase().trim();
-    const tab = this.selectedTab();
-    return this.allParameters().filter(
-      param => matchesTab(param, tab) && matchesQuery(param, query),
-    );
+    return this.allParameters().filter(param => matchesQuery(param, query));
   });
 
-  readonly totalCount = computed(() => this.allParameters().length);
-  readonly confirmedCount = computed(
-    () => this.allParameters().filter(param => param.status === 'CONFIRMED').length,
-  );
-  readonly candidateCount = computed(
-    () => this.allParameters().filter(param => param.status === 'CANDIDATE').length,
-  );
   /** Rows of the table: the filtered parameters flattened for `generic-table`. */
   readonly rows = computed<GenericTableRow[]>(() =>
     this.filteredParameters().map(param => ({
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
-      status: param.status,
     })),
   );
-
-  readonly stateOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'ALL', label: 'Todos', count: this.totalCount() },
-    { value: 'CONFIRMED', label: 'Confirmados', count: this.confirmedCount() },
-    { value: 'CANDIDATE', label: 'Candidatos', count: this.candidateCount() },
-  ]);
-
-  selectTab(value: string): void {
-    if (value === 'ALL' || value === 'CONFIRMED' || value === 'CANDIDATE') {
-      this.selectedTab.set(value);
-      this.tableRef()?.page.set(1);
-    }
-  }
 
   /** Current value of a parameter, looked up by key: table rows only carry simple values. */
   valueOf(key: unknown): unknown {
     return this.allParameters().find(param => param.key === key)?.value;
-  }
-
-  statusLabel(status: unknown): string {
-    return STATUS_LABELS[String(status)] ?? String(status);
   }
 
   runRowAction(key: string, action: string): void {
@@ -439,13 +391,6 @@ export class ParameterCatalogPageComponent {
 /** Numeric part of a key such as "PAR-07"; keys without digits sort first. */
 function keyNumber(key: string): number {
   return parseInt(key.replace(/\D/g, ''), 10) || 0;
-}
-
-function matchesTab(param: GlobalParameter, tab: CatalogTab): boolean {
-  if (tab === 'ALL') {
-    return true;
-  }
-  return param.status === tab;
 }
 
 /** Searches key, name and description; the metadata may be missing on backend rows. */

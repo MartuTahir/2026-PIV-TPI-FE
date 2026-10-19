@@ -139,6 +139,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...ruleOf(node.rule),
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
+    challengeUnavailable: node.challengeUnavailable,
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,

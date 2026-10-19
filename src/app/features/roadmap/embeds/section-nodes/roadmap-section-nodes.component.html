@@ -80,6 +80,11 @@
           } @else {
             <span class="node-title">{{ node?.name }}</span>
           }
+          @if (node?.challengeUnavailable) {
+            <generic-badge class="node-flag" tone="danger" size="sm">
+              {{ 'roadmapNodes.challengeUnavailable' | t }}
+            </generic-badge>
+          }
         </span>
         @if (canWrite()) {
           <span class="node-actions">
@@ -149,6 +154,7 @@
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
+      [challengeUnavailable]="e.challengeUnavailable ?? false"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
