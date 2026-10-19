@@ -23,7 +23,8 @@
       [(value)]="description"
     />
 
-    @if (kind() === 'node') {
+    <!-- From «Actividad o recurso» the menu already chose the type. -->
+    @if (kind() === 'node' && !contentFromMenu()) {
       <generic-select
         [label]="'entityEditor.nodeType' | t"
         [options]="nodeTypeOptions()"
@@ -75,6 +76,27 @@
     @if (nodeType() === 'theory') {
       <fieldset class="editor-section">
         <legend>{{ 'entityEditor.sections.theoryContent' | t }}</legend>
+        @if (linkNotice() === 'missing') {
+          <div class="field-full" aria-live="polite" role="status">
+            <generic-callout tone="warning" [title]="'entityEditor.missingResourceTitle' | t">
+              {{ 'entityEditor.missingResourceBody' | t }}
+              <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
+                {{ 'entityEditor.refreshList' | t }}
+              </generic-button>
+            </generic-callout>
+          </div>
+        }
+        @if (offerResourceChoice()) {
+          <div class="field-full">
+            <generic-option-cards
+              name="material-source"
+              [label]="'entityEditor.materialSourceLabel' | t"
+              [options]="materialSourceOptions()"
+              [value]="materialSource()"
+              (valueChange)="setMaterialSource($event)"
+            />
+          </div>
+        }
         <div class="field-full">
           @switch (materials().status) {
             @case ('loading') {
@@ -100,10 +122,18 @@
                 [options]="materialOptions()"
                 [hint]="materialHint()"
                 [error]="materialError()"
-                [(value)]="contentId"
+                [value]="contentId()"
+                (valueChange)="pickMaterial($event)"
               />
             }
           }
+          <!-- The resource linked on the way back stays marked while it is the chosen one. -->
+          <p class="linked-mark">
+            @if (showLinkedMark()) {
+              <generic-icon name="check" [size]="14" />
+              {{ 'entityEditor.linkedResourceMark' | t }}
+            }
+          </p>
         </div>
         <div class="field-full">
           <generic-checkbox
