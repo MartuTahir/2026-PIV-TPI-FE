@@ -1,8 +1,11 @@
 import { Routes } from '@angular/router';
 
+import { permissionGuard } from '../../core/guards/permission.guard';
+
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
-import { courseChatGuard } from './data-access/course-chat.guard';
+import { cohortStudentGuard } from './data-access/cohort-student.guard';
+import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
@@ -31,13 +34,8 @@ export const COURSES_ROUTES: Routes = [
   },
   {
     path: ':cohortId/chat',
-    canActivate: [courseChatGuard],
-    loadComponent: () =>
-      import('../chat/pages/chat-desk/chat-desk.component').then(m => m.ChatDeskComponent),
-    data: {
-      title: 'Chat del curso',
-      description: 'Personas del curso con las que se puede abrir una conversación.',
-    },
+    canActivate: [redirectChatGuard],
+    children: [],
   },
   {
     path: ':cohortId',
@@ -152,18 +150,70 @@ export const COURSES_ROUTES: Routes = [
                 m => m.AttendanceSettingsPageComponent,
               ),
           },
+          {
+            path: 'ranking',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
+                m => m.AttendanceRankingPageComponent,
+              ),
+          },
+        ],
+      },
+      {
+        path: 'my-attendance',
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('./pages/attendance/attendance-student-layout-page/attendance-student-layout-page.component').then(
+            m => m.AttendanceStudentLayoutPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.attendance.title',
+          description: 'courses.routes.attendance.description',
+        },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-student-page/attendance-student-page.component').then(
+                m => m.AttendanceStudentPageComponent,
+              ),
+          },
+          {
+            path: 'ranking',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
+                m => m.AttendanceRankingPageComponent,
+              ),
+          },
         ],
       },
       {
         path: 'grades',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
-            m => m.CohortSubmodulePageComponent,
+          import('./pages/cohort-grades-page/cohort-grades-page.component').then(
+            m => m.CohortGradesPageComponent,
           ),
         data: {
           title: 'courses.routes.grades.title',
           description: 'courses.routes.grades.description',
+        },
+      },
+      {
+        // TEMPORARY, while the challenges screen is retired: the professor's manual correction
+        // queue, reached from the gradebook and kept inside the course shell.
+        path: 'grades/corrections',
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
+            m => m.ManualCorrectionPageComponent,
+          ),
+        data: {
+          showTheoryNav: false,
+          title: 'courses.routes.gradesCorrections.title',
+          description: 'courses.routes.gradesCorrections.description',
         },
       },
       {

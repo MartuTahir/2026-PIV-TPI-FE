@@ -97,6 +97,8 @@ function normalizeBiome(value: string): Biome {
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
+type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
+
 export interface EditorResult {
   title: string;
   description: string;
@@ -186,6 +188,8 @@ export class EntityEditorDialogComponent {
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
+  /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
+  readonly hideNodeType = input(false);
 
   /**
    * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
@@ -220,6 +224,11 @@ export class EntityEditorDialogComponent {
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
+  /**
+   * The teacher asks to author a new challenge for this node, starting from what the dialog
+   * already holds (title, description and node type); the modality is still chosen in the form.
+   */
+  readonly createChallenge = output<EditorResult>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -242,9 +251,10 @@ export class EntityEditorDialogComponent {
 
   readonly difficulty = signal<Difficulty>('MEDIUM');
 
-  // Searchable combobox for challenge selection
+  // Filters of the challenge list: name, modality and difficulty.
   readonly challengeSearch = signal('');
-  readonly isChallengeDropdownOpen = signal(false);
+  readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
+  readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
 
   readonly materialSource = signal<MaterialSource>('unit');
   /** Title of the resource linked on the way back, for the notice. */
@@ -364,17 +374,74 @@ export class EntityEditorDialogComponent {
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
   });
 
-  /** Filtered challenges for the searchable combobox */
+  /**
+   * Both modalities of the catalog together: the list filters by type itself, and choosing a
+   * challenge sets the node type. It waits while either modality loads, and a failed modality is
+   * reported unless the other one still has challenges to offer.
+   */
+  readonly challengeCatalog = computed<ChallengePoolChoices>(() => {
+    const { PRACTICAL, THEORETICAL } = this.challengePool();
+    if (PRACTICAL.status === 'loading' || THEORETICAL.status === 'loading') {
+      return { status: 'loading', challenges: [] };
+    }
+    const challenges = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    if (challenges.length) return { status: 'ready', challenges };
+    const failed = PRACTICAL.status === 'error' || THEORETICAL.status === 'error';
+    return { status: failed ? 'error' : 'empty', challenges };
+  });
+
+  /** Challenges that pass the filters, ordered by type and then by name. */
   readonly filteredChallenges = computed(() => {
     const query = this.challengeSearch().trim().toLowerCase();
-    const list = this.challengePoolChoices().challenges;
-    if (!query) return list;
-    return list.filter(
-      c =>
-        c.title?.toLowerCase().includes(query) ||
-        c.challengeId.toLowerCase().includes(query) ||
-        c.difficulty?.toLowerCase().includes(query),
-    );
+    const type = this.challengeTypeFilter();
+    const difficulty = this.challengeDifficultyFilter();
+    return this.challengeCatalog()
+      .challenges.filter(
+        c =>
+          (type === 'ALL' || c.type === type) &&
+          (difficulty === 'ALL' || c.difficulty === difficulty) &&
+          (!query || (c.title || c.challengeId).toLowerCase().includes(query)),
+      )
+      .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title));
+  });
+
+  readonly challengeTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['ALL', 'THEORETICAL', 'PRACTICAL'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`entityEditor.challengeList.types.${value}`),
+    }));
+  });
+
+  readonly challengeDifficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('entityEditor.challengeList.allDifficulties') },
+      ...(['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
+        value,
+        label: this.i18n.t(`entityEditor.difficulties.${value}`),
+      })),
+    ];
+  });
+
+  setChallengeDifficultyFilter(value: string): void {
+    if (value === 'ALL' || value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+      this.challengeDifficultyFilter.set(value);
+    }
+  }
+
+  setChallengeTypeFilter(value: string): void {
+    if (value === 'ALL' || value === 'THEORETICAL' || value === 'PRACTICAL') {
+      this.challengeTypeFilter.set(value);
+    }
+  }
+
+  /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
+  readonly selectedChallengeLabel = computed(() => {
+    const id = this.challengeId();
+    const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+    if (match?.title) return match.title;
+    return this.challengeOptions().find(o => o.value === id)?.label ?? id;
   });
 
   /**
@@ -437,13 +504,14 @@ export class EntityEditorDialogComponent {
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
-
-      const initId = this.initialChallengeId();
-      if (initId) {
-        const match = this.challengePoolChoices().challenges.find(c => c.challengeId === initId);
-        this.challengeSearch.set(match?.title ?? initId);
-      }
       this.initialized.set(true);
+    });
+    // The difficulty is the chosen challenge's, as the Motor has it (also once a late catalog
+    // arrives); a challenge out of the catalog keeps the one the node was saved with.
+    effect(() => {
+      const id = this.challengeId();
+      const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+      if (match) untracked(() => this.difficulty.set(match.difficulty));
     });
 
     // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
@@ -496,27 +564,12 @@ export class EntityEditorDialogComponent {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
   }
 
-  /** Filters the challenge list as the teacher types, keeping it open. */
-  onChallengeSearch(query: string): void {
-    this.challengeSearch.set(query);
-    this.isChallengeDropdownOpen.set(true);
-  }
-
-  toggleChallengeDropdown(): void {
-    this.isChallengeDropdownOpen.update(v => !v);
-  }
-
-  selectChallenge(challenge: { challengeId: string; title?: string; difficulty?: string }): void {
+  /** Picks a challenge of the list; its modality becomes the node type. */
+  selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    this.nodeType.set(
+      challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+    );
     this.challengeId.set(challenge.challengeId);
-    this.challengeSearch.set(challenge.title ?? challenge.challengeId);
-    this.isChallengeDropdownOpen.set(false);
-    if (
-      challenge.difficulty === 'BASIC' ||
-      challenge.difficulty === 'MEDIUM' ||
-      challenge.difficulty === 'ADVANCED'
-    ) {
-      this.difficulty.set(challenge.difficulty);
-    }
   }
 
   /**
@@ -584,9 +637,6 @@ export class EntityEditorDialogComponent {
     this.nodeType.set(type);
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
-    const match = this.challengePoolChoices().challenges.find(c => c.challengeId === restoredId);
-    this.challengeSearch.set(match?.title ?? restoredId);
-    this.isChallengeDropdownOpen.set(false);
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */
@@ -721,26 +771,18 @@ export class EntityEditorDialogComponent {
     this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
   }
 
-  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'BASIC', label: this.i18n.t('entityEditor.difficulties.BASIC') },
-      { value: 'MEDIUM', label: this.i18n.t('entityEditor.difficulties.MEDIUM') },
-      { value: 'ADVANCED', label: this.i18n.t('entityEditor.difficulties.ADVANCED') },
-    ];
-  });
-
-  get difficultyValue(): string {
-    return this.difficulty();
-  }
-  set difficultyValue(value: string) {
-    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
-      this.difficulty.set(value);
-    }
-  }
-
-  /** XP the node gives by its difficulty (`XP_BY_DIFFICULTY`), shown under the selector. */
+  /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+
+  /** Hands the current choices to the challenge creation form; nothing is saved here. */
+  requestNewChallenge(): void {
+    if (!this.isChallengeType()) return;
+    this.createChallenge.emit({
+      title: this.title().trim(),
+      description: this.description().trim(),
+      nodeType: this.nodeType(),
+    });
+  }
 
   save(): void {
     if (!this.canSave()) return;

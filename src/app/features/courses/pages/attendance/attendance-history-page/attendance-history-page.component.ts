@@ -16,7 +16,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericInput,
+  GenericSearchField,
   GenericSkeleton,
   GenericStat,
   GenericTable,
@@ -27,6 +27,14 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import { resolveManualKey } from '../../../data-access/attendance/attendance-keyboard';
+import {
+  AttendanceMark,
+  markOfHistoryCell,
+  plainText,
+  sameAttendanceMark,
+  toggleAttendanceTag,
+} from '../../../data-access/attendance/attendance-marks';
+import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   AttendanceClass,
@@ -38,31 +46,13 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
+import { AttendanceInlineNoteComponent } from '../../../ui/attendance/attendance-inline-note/attendance-inline-note.component';
+import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
 
 /** Prefix of the matrix column that holds one class. */
 const CLASS_COLUMN_PREFIX = 'class-';
-
-/** Monday of the week of `date`. */
-function startOfWeek(date: Date): Date {
-  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return monday;
-}
-
-/** Sunday of the week of `date`. */
-function endOfWeek(date: Date): Date {
-  const sunday = startOfWeek(date);
-  sunday.setDate(sunday.getDate() + 6);
-  return sunday;
-}
-
-/** Local `yyyy-mm-dd`, the format of `classDate` and of the native date input. */
-function toIsoDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
 
 /** The cell of the matrix the keys change: one student in one class. */
 interface SelectedCell {
@@ -83,11 +73,14 @@ interface SelectedCell {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericInput,
+    GenericSearchField,
     GenericSkeleton,
     GenericStat,
     GenericTable,
     GenericTableCell,
+    AttendanceHelpComponent,
+    AttendanceInlineNoteComponent,
+    AttendanceObservationComponent,
     AttendanceStatusChipComponent,
     TPipe,
   ],
@@ -141,11 +134,15 @@ interface SelectedCell {
           </div>
         </div>
 
-        <p class="rule">{{ ruleText() }}</p>
-
         @if (showFlagged()) {
           <section id="alerts-section" class="block" aria-labelledby="alerts-title">
-            <h2 id="alerts-title">{{ 'courses.attendance.history.alerts.title' | t }}</h2>
+            <div class="title-row">
+              <h2 id="alerts-title">{{ 'courses.attendance.history.alerts.title' | t }}</h2>
+              <app-attendance-help
+                [text]="'courses.attendance.history.alerts.noteHelp' | t"
+                [label]="'courses.attendance.history.alerts.helpLabel' | t"
+              />
+            </div>
             @if (flaggedRows().length === 0) {
               <generic-empty-state
                 [title]="'courses.attendance.history.alerts.emptyTitle' | t"
@@ -158,14 +155,42 @@ interface SelectedCell {
                   [rows]="flaggedRows()"
                   [searchable]="false"
                   [pageSize]="flaggedRows().length"
-                />
+                >
+                  <ng-template genericTableCell="absences" let-row>
+                    {{ formatNumber(+row['absences']) }}
+                  </ng-template>
+                  <ng-template genericTableCell="percent" let-row>
+                    {{ percentText(row['percent']) }}
+                  </ng-template>
+                  <ng-template genericTableCell="observation" let-row>
+                    <app-attendance-inline-note
+                      [value]="'' + row['observation']"
+                      [label]="
+                        'courses.attendance.history.alerts.noteOf' | t: { student: row['name'] }
+                      "
+                      [editable]="canWrite()"
+                      (saved)="saveStudentObservation(row['id'], $event)"
+                    />
+                  </ng-template>
+                </generic-table>
               </div>
             }
           </section>
         }
 
         <section class="block" aria-labelledby="matrix-title">
-          <h2 id="matrix-title">{{ 'courses.attendance.history.matrix.title' | t }}</h2>
+          <div class="title-row">
+            <h2 id="matrix-title">{{ 'courses.attendance.history.matrix.title' | t }}</h2>
+            <app-attendance-help
+              [text]="
+                (canWrite()
+                  ? 'courses.attendance.history.matrix.hint'
+                  : 'courses.attendance.history.matrix.hintReadOnly'
+                ) | t
+              "
+              [label]="'courses.attendance.history.matrix.helpLabel' | t"
+            />
+          </div>
 
           @if (data.classes.length === 0 || data.students.length === 0) {
             <generic-empty-state
@@ -173,43 +198,24 @@ interface SelectedCell {
               [description]="'courses.attendance.history.matrix.emptyBody' | t"
             />
           } @else {
-            <p class="hint">
-              {{
-                (canWrite()
-                  ? 'courses.attendance.history.matrix.hint'
-                  : 'courses.attendance.history.matrix.hintReadOnly'
-                ) | t
-              }}
-            </p>
-            <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-              @for (status of store.activeStatuses(); track status.id) {
-                <li>
-                  <app-attendance-status-chip
-                    [letter]="status.letter"
-                    [color]="status.color"
-                    [name]="status.name"
-                  />
-                </li>
-              }
-              <li class="unmarked">{{ 'courses.attendance.manual.unmarked' | t }}: –</li>
-            </ul>
-
-            <div class="filter">
-              <generic-input
-                type="date"
-                [label]="'courses.attendance.history.matrix.filter.from' | t"
-                [value]="rangeFrom()"
-                (valueChange)="rangeFrom.set($event)"
+            <div class="toolbar">
+              <generic-search-field
+                [label]="'courses.attendance.history.matrix.search.label' | t"
+                [placeholder]="'courses.attendance.history.matrix.search.placeholder' | t"
+                [clearLabel]="'courses.attendance.history.matrix.search.clear' | t"
+                [(value)]="query"
               />
-              <generic-input
-                type="date"
-                [label]="'courses.attendance.history.matrix.filter.to' | t"
-                [value]="rangeTo()"
-                (valueChange)="rangeTo.set($event)"
-              />
-              <generic-button variant="secondary" size="md" (click)="resetToCurrentWeek()">
-                {{ 'courses.attendance.history.matrix.filter.thisWeek' | t }}
-              </generic-button>
+              <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+                @for (status of legend(); track status.id) {
+                  <li>
+                    <app-attendance-status-chip
+                      [letter]="status.letter"
+                      [color]="status.color"
+                      [name]="status.name"
+                    />
+                  </li>
+                }
+              </ul>
             </div>
 
             <div class="feedback" aria-live="polite">
@@ -220,49 +226,67 @@ interface SelectedCell {
               }
             </div>
 
-            @if (rangeInvalid()) {
-              <generic-callout tone="warning">
-                <p>{{ 'courses.attendance.history.matrix.filter.invalidRange' | t }}</p>
-              </generic-callout>
-            } @else if (visibleClasses().length === 0) {
+            @if (visibleStudents().length === 0) {
               <generic-empty-state
-                [title]="'courses.attendance.history.matrix.filter.emptyTitle' | t"
-                [description]="'courses.attendance.history.matrix.filter.emptyBody' | t"
+                [title]="'courses.attendance.history.matrix.search.emptyTitle' | t"
+                [description]="'courses.attendance.history.matrix.search.emptyBody' | t"
               />
             } @else {
-              <div class="matrix">
-                <generic-table
-                  [columns]="matrixColumns()"
-                  [rows]="matrixRows()"
-                  [searchable]="false"
-                  [pageSize]="matrixRows().length"
-                >
-                  @for (item of visibleClasses(); track item.id) {
-                    <ng-template [genericTableCell]="columnKey(item.id)" let-row>
-                      <button
-                        genericButton
-                        variant="quiet"
-                        type="button"
-                        class="cell-btn"
-                        [class.selected]="isSelected(row['id'], item.id)"
-                        [disabled]="!canWrite()"
-                        [attr.aria-pressed]="isSelected(row['id'], item.id)"
-                        [attr.aria-label]="cellLabel(row['name'], item, row[columnKey(item.id)])"
-                        (click)="selectCell(row['id'], item.id)"
-                      >
-                        @if (statusById().get(row[columnKey(item.id)] + ''); as status) {
-                          <app-attendance-status-chip
-                            [letter]="status.letter"
-                            [color]="status.color"
-                          />
-                        } @else {
-                          <span class="empty" aria-hidden="true">–</span>
-                        }
-                      </button>
-                    </ng-template>
-                  }
-                </generic-table>
-              </div>
+              <!-- The table is drawn again when the alerts open or close: its layout breaks otherwise. -->
+              @for (opened of [showFlagged()]; track opened) {
+                <div class="matrix">
+                  <generic-table
+                    [columns]="matrixColumns()"
+                    [rows]="matrixRows()"
+                    [searchable]="false"
+                    [pageSize]="matrixRows().length"
+                    (sortChange)="onSort($event.direction)"
+                  >
+                    @for (item of classes(); track item.id) {
+                      <ng-template [genericTableCell]="columnKey(item.id)" let-row>
+                        <span class="cell-wrap">
+                          <button
+                            genericButton
+                            variant="quiet"
+                            type="button"
+                            class="cell-btn"
+                            [class.selected]="isSelected(row['id'], item.id)"
+                            [attr.aria-pressed]="isSelected(row['id'], item.id)"
+                            [attr.aria-label]="cellLabel(row['name'], item, row['id'])"
+                            (click)="selectCell(row['id'], item.id)"
+                          >
+                            @if (baseOf(row['id'], item.id); as base) {
+                              <app-attendance-status-chip
+                                [letter]="base.letter"
+                                [color]="base.color"
+                              />
+                            }
+                            @for (tag of tagsOf(row['id'], item.id); track tag.id) {
+                              <app-attendance-status-chip
+                                [letter]="tag.letter"
+                                [color]="tag.color"
+                              />
+                            }
+                          </button>
+                          <!-- The note opens in its own window, like the student sees it; a cell without one offers it once it is chosen. -->
+                          @if (
+                            markAt(row['id'], item.id).observation ||
+                            (canWrite() && isChosen(row['id'], item.id))
+                          ) {
+                            <app-attendance-observation
+                              [value]="markAt(row['id'], item.id).observation"
+                              [label]="observationLabel(row['name'], item)"
+                              [editable]="canWrite()"
+                              [compact]="true"
+                              (saved)="saveObservation(row['id'], item.id, $event)"
+                            />
+                          }
+                        </span>
+                      </ng-template>
+                    }
+                  </generic-table>
+                </div>
+              }
             }
           }
         </section>
@@ -299,23 +323,23 @@ interface SelectedCell {
       bottom: 0.75rem;
     }
 
-    /* A long class label wraps inside its column instead of stretching the table. */
+    /* A long class label wraps inside its column, which grows a little before it does. */
     :host ::ng-deep table.tpi-data th {
-      max-width: 9rem;
+      max-width: 11rem;
       white-space: normal;
       overflow-wrap: anywhere;
     }
 
-    .filter {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 0.75rem;
+    /* A class label has at most 20 characters: this width keeps its header to two lines. */
+    :host ::ng-deep .matrix table.tpi-data th:not(:first-child):not(:last-child) {
+      min-width: 10rem;
     }
 
-    /* Lines the button up with the date boxes, below their labels. */
-    .filter generic-button {
-      margin-top: 1.65rem;
+    /* The headers of the alerts are short words: they never break letter by letter. */
+    :host ::ng-deep .alerts table.tpi-data th {
+      max-width: none;
+      white-space: nowrap;
+      overflow-wrap: normal;
     }
 
     /*
@@ -324,7 +348,7 @@ interface SelectedCell {
      * The matrix scrolls inside its box, with the header row and the first and last columns left in place.
      */
     :host ::ng-deep .matrix .tpi-table-wrap {
-      max-height: 95vh;
+      max-height: 35rem;
       overflow: auto;
     }
 
@@ -335,9 +359,17 @@ interface SelectedCell {
       z-index: 2;
     }
 
-    /* TODO(ui-kit#165): the alerts table has the same height as the matrix and scrolls inside its box. */
+    /* The name column of the alerts is as wide as the one of the matrix below it. */
+    :host ::ng-deep .alerts table.tpi-data th:first-child,
+    :host ::ng-deep .alerts table.tpi-data td:first-child {
+      min-width: 20rem;
+      max-width: 20rem;
+      overflow-wrap: anywhere;
+    }
+
+    /* The alerts table has the same height as the matrix and scrolls inside its box. */
     :host ::ng-deep .alerts .tpi-table-wrap {
-      max-height: 60vh;
+      max-height: 32rem;
       overflow: auto;
     }
 
@@ -357,7 +389,7 @@ interface SelectedCell {
 
     :host ::ng-deep .matrix table.tpi-data th:first-child,
     :host ::ng-deep .matrix table.tpi-data td:first-child {
-      min-width: 14rem;
+      min-width: 20rem;
     }
 
     :host ::ng-deep .matrix table.tpi-data th:last-child,
@@ -384,14 +416,8 @@ interface SelectedCell {
 
     h2 {
       margin: 0;
-      font-size: var(--fs-h3);
-      color: var(--text-primary);
-    }
-
-    .rule,
-    .hint {
-      margin: 0;
-      color: var(--text-secondary);
+      font-size: 1.05rem;
+      color: var(--tpi-text);
     }
 
     .legend {
@@ -403,15 +429,35 @@ interface SelectedCell {
       list-style: none;
     }
 
-    .unmarked,
-    .empty {
-      color: var(--text-secondary);
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* The live region takes no room while it has nothing to say. */
+    .feedback:empty {
+      margin-block: -0.5rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem 1.5rem;
+    }
+
+    .cell-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.125rem;
     }
 
     .cell-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 0.25rem;
       min-width: 2.5rem;
       min-height: 2.25rem;
       padding: 0.25rem 0.5rem;
@@ -461,6 +507,7 @@ export class AttendanceHistoryPageComponent {
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toasts = inject(AttendanceToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -469,6 +516,7 @@ export class AttendanceHistoryPageComponent {
   private readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   protected readonly history = this.service.history(() => this.activeCohortId());
   protected readonly canWrite = this.facade.canWrite;
+  protected readonly groups = this.store.groups;
 
   /** The alert list stays closed until the professor asks for it. */
   protected readonly showFlagged = signal(false);
@@ -476,22 +524,8 @@ export class AttendanceHistoryPageComponent {
   protected readonly feedbackIsError = signal(false);
   protected readonly announcement = signal('');
 
-  /** Date range of the matrix, a week by default so the table does not scroll sideways. */
-  protected readonly rangeFrom = signal(toIsoDate(startOfWeek(new Date())));
-  protected readonly rangeTo = signal(toIsoDate(endOfWeek(new Date())));
-
-  protected readonly rangeInvalid = computed(
-    () => !!this.rangeFrom() && !!this.rangeTo() && this.rangeFrom() > this.rangeTo(),
-  );
-
-  protected readonly visibleClasses = computed(() => {
-    if (this.rangeInvalid()) return [];
-    const from = this.rangeFrom();
-    const to = this.rangeTo();
-    return (this.history.value()?.classes ?? []).filter(
-      item => (!from || item.classDate >= from) && (!to || item.classDate <= to),
-    );
-  });
+  /** Every class of the cohort: the table scrolls sideways instead of being filtered. */
+  protected readonly classes = computed(() => this.history.value()?.classes ?? []);
 
   /** Cell the keys change, and whether the keyboard belongs to the matrix. */
   private readonly selected = signal<SelectedCell | undefined>(undefined);
@@ -504,15 +538,26 @@ export class AttendanceHistoryPageComponent {
    * Marks the professor just set, shown until the history is read again. A read that lands while
    * other saves are pending keeps the marks the server does not reflect yet.
    */
-  private readonly overrides = linkedSignal<AttendanceHistory | undefined, Record<string, string>>({
+  private readonly overrides = linkedSignal<
+    AttendanceHistory | undefined,
+    Record<string, AttendanceMark>
+  >({
     source: () => this.history.value(),
     computation: (value, previous) => {
       if (!previous || this.pendingSaves === 0) return {};
-      const kept: Record<string, string> = {};
-      for (const [key, statusId] of Object.entries(previous.value)) {
+      const kept: Record<string, AttendanceMark> = {};
+      for (const [key, mark] of Object.entries(previous.value)) {
         const [classId, studentId] = key.split('|');
-        const saved = value?.students.find(s => s.studentId === studentId)?.statusByClass[classId];
-        if (saved !== statusId) kept[key] = statusId;
+        const student = value?.students.find(s => s.studentId === studentId);
+        const saved = markOfHistoryCell(
+          {
+            statusId: student?.statusByClass[classId],
+            tagIds: student?.tagsByClass?.[classId],
+            observation: student?.observationByClass?.[classId],
+          },
+          this.groups().present?.id,
+        );
+        if (!sameAttendanceMark(saved, mark)) kept[key] = mark;
       }
       return kept;
     },
@@ -522,44 +567,72 @@ export class AttendanceHistoryPageComponent {
     () => new Map<string, AttendanceStatus>(this.store.statuses().map(s => [s.id, s])),
   );
 
+  private readonly studentById = computed(
+    () =>
+      new Map((this.history.value()?.students ?? []).map(student => [student.studentId, student])),
+  );
+
+  /** Present, absent and the complementary tags, as the legend shows them. */
+  protected readonly legend = computed(() => {
+    const { present, absent, tags } = this.groups();
+    return [present, absent, ...tags].filter((status): status is AttendanceStatus => !!status);
+  });
+
   protected readonly averageText = computed(() => {
     const average = this.history.value()?.summary.averageAttendancePercent;
     return average === null || average === undefined ? '–' : `${average}%`;
   });
 
-  protected readonly ruleText = computed(() => {
-    const settings = this.store.settings();
-    if (!settings) return '';
-    return settings.absenceThresholdType === 'COUNT'
-      ? this.i18n.t('courses.attendance.rule.count', { count: settings.absenceThresholdCount })
-      : this.i18n.t('courses.attendance.rule.percent', {
-          percent: settings.absenceThresholdPercent,
-        });
-  });
-
   protected readonly alertColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'name', header: this.i18n.t('courses.attendance.history.columns.student') },
-    { key: 'absences', header: this.i18n.t('courses.attendance.history.columns.absences') },
-    { key: 'percent', header: this.i18n.t('courses.attendance.history.columns.attendance') },
+    {
+      key: 'name',
+      header: this.i18n.t('courses.attendance.history.columns.student'),
+      sortable: true,
+    },
+    {
+      key: 'absences',
+      header: this.i18n.t('courses.attendance.history.columns.absences'),
+      sortable: true,
+      width: '6rem',
+    },
+    {
+      key: 'percent',
+      header: this.i18n.t('courses.attendance.history.columns.attendance'),
+      sortable: true,
+      width: '6rem',
+    },
+    {
+      key: 'observation',
+      header: this.i18n.t('courses.attendance.history.columns.observation'),
+      width: '100%',
+    },
   ]);
 
   protected readonly flaggedRows = computed(() =>
     (this.history.value()?.students ?? [])
       .filter(student => student.flagged)
+      .sort((first, second) =>
+        this.nameOf(first).localeCompare(this.nameOf(second), 'es', { sensitivity: 'base' }),
+      )
       .map(student => ({
         id: student.studentId,
         name: this.nameOf(student),
-        absences: this.formatNumber(student.absences),
-        percent: this.percentOf(student),
+        // Numbers, so the table sorts them as numbers; the cells write them as text.
+        absences: student.absences,
+        percent: student.attendancePercent ?? -1,
+        observation: student.observation ?? '',
       })),
   );
 
   protected readonly matrixColumns = computed<GenericTableColumn[]>(() => [
-    { key: 'name', header: this.i18n.t('courses.attendance.history.columns.student') },
-    ...this.visibleClasses().map(item => ({
+    {
+      key: 'name',
+      header: this.i18n.t('courses.attendance.history.columns.student'),
+      sortable: true,
+    },
+    ...this.classes().map(item => ({
       key: this.columnKey(item.id),
       header: this.classHeader(item),
-      align: 'center' as const,
     })),
     {
       key: 'absences',
@@ -568,26 +641,68 @@ export class AttendanceHistoryPageComponent {
     },
   ]);
 
+  /** What the professor typed to find a student. */
+  protected readonly query = signal('');
+
+  /** Direction the professor sorted the names in; unsorted keeps the order of the roster. */
+  private readonly sortDirection = signal<'asc' | 'desc' | undefined>('asc');
+
+  /** The students the table shows: the ones that match the search, in the order chosen. */
+  protected readonly visibleStudents = computed(() => {
+    const needle = plainText(this.query());
+    const matching = (this.history.value()?.students ?? []).filter(
+      student => !needle || plainText(this.nameOf(student)).includes(needle),
+    );
+    const direction = this.sortDirection();
+    if (!direction) return matching;
+    const sign = direction === 'asc' ? 1 : -1;
+    return [...matching].sort(
+      (first, second) =>
+        this.nameOf(first).localeCompare(this.nameOf(second), 'es', { sensitivity: 'base' }) * sign,
+    );
+  });
+
   protected readonly matrixRows = computed(() =>
-    (this.history.value()?.students ?? []).map(student => {
+    this.visibleStudents().map(student => {
       const row: Record<string, string | number | boolean | null> = {
         id: student.studentId,
         name: this.nameOf(student),
         absences: this.formatNumber(student.absences),
       };
-      for (const item of this.visibleClasses()) {
+      for (const item of this.classes()) {
+        // The cell is drawn from the mark; this text only makes the row change when the mark does.
+        const mark = this.markAt(student.studentId, item.id);
         row[this.columnKey(item.id)] =
-          this.overrides()[this.cellKey(student.studentId, item.id)] ??
-          student.statusByClass[item.id] ??
-          '';
+          `${mark.present ? 1 : 0}|${mark.tagIds.join(',')}|${mark.observation}`;
       }
       return row;
     }),
   );
 
-  protected resetToCurrentWeek(): void {
-    this.rangeFrom.set(toIsoDate(startOfWeek(new Date())));
-    this.rangeTo.set(toIsoDate(endOfWeek(new Date())));
+  /** Saves the general note about the absences of a student and reads the history again. */
+  protected saveStudentObservation(studentId: unknown, observation: string): void {
+    const cohortId = this.activeCohortId();
+    if (!cohortId) return;
+    this.service.saveStudentObservation(cohortId, String(studentId), observation).subscribe({
+      next: () => {
+        this.feedback.set('');
+        this.toasts.saved(this.i18n.t('courses.attendance.history.alerts.noteSaved'));
+        this.history.reload();
+      },
+      error: (error: unknown) => {
+        this.feedbackIsError.set(true);
+        this.feedback.set(attendanceErrorMessage(error, this.i18n));
+      },
+    });
+  }
+
+  /** The percentage of a row of the alerts table; a student with no counted classes has none. */
+  protected percentText(value: unknown): string {
+    return typeof value === 'number' && value >= 0 ? `${value}%` : '–';
+  }
+
+  protected onSort(direction: 'asc' | 'desc'): void {
+    this.sortDirection.set(direction);
   }
 
   protected columnKey(classId: string): string {
@@ -599,21 +714,70 @@ export class AttendanceHistoryPageComponent {
     return this.armed() && cell?.studentId === studentId && cell?.classId === classId;
   }
 
-  protected cellLabel(studentName: unknown, item: AttendanceClass, statusId: unknown): string {
-    const status = this.statusById().get(String(statusId));
-    return this.i18n.t('courses.attendance.history.matrix.cellAria', {
+  /** The mark of a student in a class: what the professor just set, else what the server has. */
+  protected markAt(studentId: unknown, classId: string): AttendanceMark {
+    const id = String(studentId);
+    const override = this.overrides()[this.cellKey(id, classId)];
+    if (override) return override;
+    const student = this.studentById().get(id);
+    return markOfHistoryCell(
+      {
+        statusId: student?.statusByClass[classId],
+        tagIds: student?.tagsByClass?.[classId],
+        observation: student?.observationByClass?.[classId],
+      },
+      this.groups().present?.id,
+    );
+  }
+
+  /** The present or absent status that tells how the student got the class. */
+  protected baseOf(studentId: unknown, classId: string): AttendanceStatus | undefined {
+    return this.markAt(studentId, classId).present ? this.groups().present : this.groups().absent;
+  }
+
+  protected tagsOf(studentId: unknown, classId: string): AttendanceStatus[] {
+    return this.markAt(studentId, classId)
+      .tagIds.map(id => this.statusById().get(id))
+      .filter((tag): tag is AttendanceStatus => !!tag);
+  }
+
+  protected cellLabel(studentName: unknown, item: AttendanceClass, studentId: unknown): string {
+    const mark = this.markAt(studentId, item.id);
+    const label = this.i18n.t('courses.attendance.history.matrix.cellAria', {
       student: String(studentName),
       date: this.classHeader(item),
-      status: status?.name ?? this.i18n.t('courses.attendance.manual.unmarked'),
+      status: this.describe(mark),
     });
+    return mark.observation
+      ? `${label}. ${this.i18n.t('courses.attendance.history.matrix.hasObservation')}`
+      : label;
   }
 
   protected selectCell(studentId: unknown, classId: string): void {
-    if (!this.canWrite()) return;
     this.feedback.set('');
-    this.armed.set(true);
+    this.armed.set(this.canWrite());
     this.selected.set({ studentId: String(studentId), classId });
     this.afterSelectionChange();
+  }
+
+  /** The professor saved the note of a cell in its window. */
+  protected saveObservation(studentId: unknown, classId: string, observation: string): void {
+    const cell = { studentId: String(studentId), classId };
+    this.changeMark(cell, { ...this.markAt(cell.studentId, classId), observation });
+  }
+
+  /** Name of the window that holds the note of one cell. */
+  protected observationLabel(studentName: unknown, item: AttendanceClass): string {
+    return this.i18n.t('courses.attendance.history.matrix.observationOf', {
+      student: String(studentName),
+      date: this.classHeader(item),
+    });
+  }
+
+  /** Whether the cell is the one the professor picked, even when the keys are not armed. */
+  protected isChosen(studentId: unknown, classId: string): boolean {
+    const cell = this.selected();
+    return cell?.studentId === studentId && cell?.classId === classId;
   }
 
   protected onDocumentClick(event: MouseEvent): void {
@@ -644,51 +808,77 @@ export class AttendanceHistoryPageComponent {
       return;
     }
 
-    const action = resolveManualKey(event, this.store.activeStatuses(), nextKey);
+    const { present, absent, tags } = this.groups();
+    const keyStatuses = [present, absent, ...tags].filter(
+      (status): status is AttendanceStatus => !!status,
+    );
+    const action = resolveManualKey(event, keyStatuses, nextKey);
     if (action.type === 'ignore' || action.type === 'clear') return;
     event.preventDefault();
-    if (action.type === 'mark') this.mark(cell, action.statusId);
+    if (action.type === 'mark') this.applyStatusKey(cell, action.statusId);
     else this.moveStudent(cell, action.type === 'next' ? 1 : -1);
   }
 
-  private mark(cell: SelectedCell, statusId: string): void {
-    const key = this.cellKey(cell.studentId, cell.classId);
-    const current = this.overrides()[key] ?? this.savedStatus(cell);
-    if (current !== statusId) {
-      this.overrides.update(all => ({ ...all, [key]: statusId }));
-      const student = this.history.value()?.students.find(s => s.studentId === cell.studentId);
-      this.announcement.set(
-        `${student ? this.nameOf(student) : ''}: ${this.statusById().get(statusId)?.name ?? ''}`,
-      );
-      this.save(cell, statusId);
+  /** The letter of present or absent marks the cell and moves down; a tag letter toggles it. */
+  private applyStatusKey(cell: SelectedCell, statusId: string): void {
+    const { present, absent } = this.groups();
+    const current = this.markAt(cell.studentId, cell.classId);
+    if (statusId === present?.id || statusId === absent?.id) {
+      this.changeMark(cell, { ...current, present: statusId === present?.id });
+      this.moveStudent(cell, 1);
+      return;
     }
-    this.moveStudent(cell, 1);
+    this.changeMark(
+      cell,
+      toggleAttendanceTag(current, statusId, !current.tagIds.includes(statusId)),
+    );
   }
 
-  private save(cell: SelectedCell, statusId: string): void {
+  private changeMark(cell: SelectedCell, mark: AttendanceMark): void {
+    const { present, absent } = this.groups();
+    if (!present || !absent || !this.canWrite()) return;
+    if (sameAttendanceMark(this.markAt(cell.studentId, cell.classId), mark)) return;
+
+    const key = this.cellKey(cell.studentId, cell.classId);
+    this.overrides.update(all => ({ ...all, [key]: mark }));
+    const student = this.studentById().get(cell.studentId);
+    this.announcement.set(`${student ? this.nameOf(student) : ''}: ${this.describe(mark)}`);
+    this.save(cell, mark, mark.present ? present.id : absent.id);
+  }
+
+  private save(cell: SelectedCell, mark: AttendanceMark, statusId: string): void {
     const key = this.cellKey(cell.studentId, cell.classId);
     this.pendingSaves++;
-    this.service.saveRecords(cell.classId, [{ studentId: cell.studentId, statusId }]).subscribe({
-      next: () => {
-        this.pendingSaves--;
-        this.feedbackIsError.set(false);
-        this.feedback.set(this.i18n.t('courses.attendance.history.matrix.saved'));
-        if (this.pendingSaves === 0) this.history.reload();
-      },
-      error: (error: unknown) => {
-        this.pendingSaves--;
-        this.overrides.update(all => {
-          const { [key]: _undone, ...rest } = all;
-          return rest;
-        });
-        this.feedbackIsError.set(true);
-        this.feedback.set(attendanceErrorMessage(error, this.i18n));
-      },
-    });
+    this.service
+      .saveRecords(cell.classId, [
+        {
+          studentId: cell.studentId,
+          statusId,
+          tagIds: mark.tagIds,
+          observation: mark.observation.trim() || null,
+        },
+      ])
+      .subscribe({
+        next: () => {
+          this.pendingSaves--;
+          this.feedback.set('');
+          this.toasts.saved(this.i18n.t('courses.attendance.history.matrix.saved'));
+          if (this.pendingSaves === 0) this.history.reload();
+        },
+        error: (error: unknown) => {
+          this.pendingSaves--;
+          this.overrides.update(all => {
+            const { [key]: _undone, ...rest } = all;
+            return rest;
+          });
+          this.feedbackIsError.set(true);
+          this.feedback.set(attendanceErrorMessage(error, this.i18n));
+        },
+      });
   }
 
   private moveStudent(cell: SelectedCell, step: 1 | -1): void {
-    const students = this.history.value()?.students ?? [];
+    const students = this.visibleStudents();
     const index = students.findIndex(student => student.studentId === cell.studentId);
     const target = students[index + step];
     if (!target) return;
@@ -697,7 +887,7 @@ export class AttendanceHistoryPageComponent {
   }
 
   private moveClass(cell: SelectedCell, step: 1 | -1): void {
-    const classes = this.visibleClasses();
+    const classes = this.classes();
     const index = classes.findIndex(item => item.id === cell.classId);
     const target = classes[index + step];
     if (!target) return;
@@ -732,9 +922,16 @@ export class AttendanceHistoryPageComponent {
     return activates && target.tagName === 'BUTTON' && !target.classList.contains('cell-btn');
   }
 
-  private savedStatus(cell: SelectedCell): string | undefined {
-    return this.history.value()?.students.find(student => student.studentId === cell.studentId)
-      ?.statusByClass[cell.classId];
+  /** Words that tell how a mark reads: present or absent, plus its tags. */
+  private describe(mark: AttendanceMark): string {
+    const { present, absent } = this.groups();
+    const base = mark.present
+      ? (present?.name ?? this.i18n.t('courses.attendance.manual.present'))
+      : (absent?.name ?? this.i18n.t('courses.attendance.manual.absent'));
+    const tags = mark.tagIds
+      .map(id => this.statusById().get(id)?.name)
+      .filter((name): name is string => !!name);
+    return tags.length > 0 ? `${base}, ${tags.join(', ')}` : base;
   }
 
   private cellKey(studentId: string, classId: string): string {
@@ -754,13 +951,7 @@ export class AttendanceHistoryPageComponent {
     return attendanceStudentName(student) || this.i18n.t('courses.attendance.manual.noName');
   }
 
-  private percentOf(student: AttendanceHistoryStudent): string {
-    return student.attendancePercent === null || student.attendancePercent === undefined
-      ? '–'
-      : `${student.attendancePercent}%`;
-  }
-
-  private formatNumber(value: number): string {
+  protected formatNumber(value: number): string {
     return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
   }
 }
