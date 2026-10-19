@@ -1199,4 +1199,134 @@ describe('GoalFormComponent', () => {
       );
     });
   });
+
+  // tpi-market reads closes_at as UTC without offset; the input holds local time (#11165).
+  describe('closing time in UTC', () => {
+    const UTC_NO_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
+
+    const editableGoal: GoalProfessorView = {
+      goalId: 30,
+      title: 'Meta editable',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-11-20T23:00:30.123456',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    };
+
+    function fillExternalGoal(): void {
+      component.title.set('Meta grupal');
+      component.targetAmountStr.set('500');
+      component.benefitType.set('EXTERNAL');
+      component.externalBenefitTitle.set('Puntos extra');
+      component.contributionMode.set('FREE');
+    }
+
+    function localInput(date: Date): string {
+      const pad = (value: number): string => String(value).padStart(2, '0');
+      return (
+        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+        `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+      );
+    }
+
+    function editGoal(goal: GoalProfessorView): () => Record<string, unknown> | null {
+      fixture.componentRef.setInput('initialGoal', goal);
+      fixture.detectChanges();
+      let emitted: Record<string, unknown> | null = null;
+      component.saveChanges.subscribe(patch => (emitted = patch as Record<string, unknown>));
+      return () => emitted;
+    }
+
+    it('publishes the local time picked in the input as the same instant in UTC', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.publishGoal.subscribe(request => (emitted = request));
+      fillExternalGoal();
+      component.closesAt.set('2026-11-20T20:00');
+
+      component.submitCreate(true);
+
+      const sent = (emitted as GoalCreateRequest | null)?.closesAt;
+      expect(sent).toMatch(UTC_NO_OFFSET);
+      expect(Date.parse(`${sent}Z`)).toBe(new Date(2026, 10, 20, 20, 0).getTime());
+    });
+
+    it('saves a draft with the closing time in UTC too', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      fillExternalGoal();
+      component.closesAt.set('2026-11-20T20:00');
+
+      component.submitCreate(false);
+
+      const sent = (emitted as GoalCreateRequest | null)?.closesAt;
+      expect(Date.parse(`${sent}Z`)).toBe(new Date(2026, 10, 20, 20, 0).getTime());
+    });
+
+    it('accepts a closing time a few minutes ahead', () => {
+      fillExternalGoal();
+      component.closesAt.set(localInput(new Date(Date.now() + 5 * 60_000)));
+
+      component.submitCreate(true);
+
+      expect(component.fieldError('closesAt')).toBe('');
+    });
+
+    it('shows the closing time of a goal in local time when editing', () => {
+      editGoal({ ...editableGoal, closesAt: '2026-11-20T23:00:00' });
+
+      expect(component.closesAt()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+      expect(new Date(component.closesAt()).getTime()).toBe(Date.UTC(2026, 10, 20, 23, 0));
+    });
+
+    it('sends the original closing time untouched when the field did not change', () => {
+      const emitted = editGoal(editableGoal);
+
+      component.title.set('Meta con nuevo título');
+      component.submitUpdate();
+
+      expect(emitted()?.['closesAt']).toBe('2026-11-20T23:00:30.123456');
+    });
+
+    it('sends a changed closing time in UTC', () => {
+      const emitted = editGoal(editableGoal);
+
+      component.closesAt.set('2026-11-21T18:00');
+      component.submitUpdate();
+
+      const sent = emitted()?.['closesAt'] as string | undefined;
+      expect(sent).toMatch(UTC_NO_OFFSET);
+      expect(Date.parse(`${sent}Z`)).toBe(new Date(2026, 10, 21, 18, 0).getTime());
+    });
+
+    it('does not send the closing time of a goal with contributions', () => {
+      const emitted = editGoal({
+        ...editableGoal,
+        confirmedAmount: 100,
+        committedAmount: 100,
+        contributorsCount: 1,
+        hasContributions: true,
+      });
+
+      component.title.set('Meta con nuevo título');
+      component.submitUpdate();
+
+      expect(emitted()).not.toBeNull();
+      expect(emitted()).not.toHaveProperty('closesAt');
+    });
+
+    it('limits the date picker to 2 months after publication, counted in UTC', () => {
+      editGoal({ ...editableGoal, publishedAt: '2026-10-19T02:00:00' });
+
+      expect(new Date(component.maxClosesAtValue()).getTime()).toBe(Date.UTC(2026, 11, 19, 2, 0));
+    });
+  });
 });
