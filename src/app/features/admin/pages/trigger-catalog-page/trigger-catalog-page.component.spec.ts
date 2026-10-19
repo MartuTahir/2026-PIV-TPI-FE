@@ -149,6 +149,19 @@ describe('TriggerCatalogPageComponent', () => {
     expect(compiled.textContent).toContain('No hay disparadores configurados');
   });
 
+  it('projects the create button into the empty state action slot', () => {
+    serviceStub.triggersSignal.set([]);
+    fixture.detectChanges();
+
+    const createButton = compiled.querySelector(
+      'generic-empty-state generic-button[aria-label="Crear el primer disparador del sistema"]',
+    );
+    expect(createButton).not.toBeNull();
+
+    createButton!.querySelector<HTMLButtonElement>('button')!.click();
+    expect(component.activeModal()).toBe('create');
+  });
+
   it('sets activeModal to create when onCreateTrigger is called', () => {
     component.onCreateTrigger();
     expect(component.activeModal()).toBe('create');

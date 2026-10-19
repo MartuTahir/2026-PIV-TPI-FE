@@ -91,10 +91,10 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
             title="No hay disparadores configurados"
             description="Aún no se han dado de alta disparadores de notificación en el catálogo del sistema."
           >
-            <div class="empty-actions">
+            <div action>
               <generic-button
                 variant="primary"
-                size="md"
+                size="sm"
                 (click)="onCreateTrigger()"
                 aria-label="Crear el primer disparador del sistema"
               >
@@ -300,10 +300,6 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 
       .callout-actions {
         margin-top: 0.75rem;
-      }
-
-      .empty-actions {
-        margin-top: 1rem;
       }
 
       .table-container:focus-visible {
