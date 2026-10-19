@@ -16,9 +16,8 @@ describe('HexNpcPromptComponent', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('shows the character emoji and name', () => {
+  it('shows the character name', () => {
     const { el } = render();
-    expect(el.querySelector('.npc-prompt-icon')?.textContent).toContain('👽');
     expect(el.querySelector('.npc-prompt-text')?.textContent).toContain('Zorg');
   });
 

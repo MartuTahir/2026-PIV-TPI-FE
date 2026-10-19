@@ -20,8 +20,7 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
   imports: [GenericBadge, GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <aside class="market-access" aria-live="polite" [class.reduced-motion]="reducedMotion">
-      <span class="market-access-icon" aria-hidden="true">🏪</span>
+    <aside class="market-access" aria-live="polite">
       <div>
         <div class="market-access-head">
           <h2 class="market-access-title title-font">{{ 'market.title' | t }}</h2>
@@ -48,38 +47,13 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       align-items: center;
       gap: 0.875rem;
       padding: 0.875rem 1.25rem;
-      border: 2px solid color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 80%, transparent);
-      border-radius: 1rem;
-      background: color-mix(in srgb, var(--tpi-surface, var(--color-base-100)) 95%, transparent);
-      backdrop-filter: blur(12px);
+      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
       box-shadow: var(--shadow-card);
       color: var(--tpi-text, var(--text-primary));
       transform: translateX(-50%);
-      animation: market-access-bounce 1s infinite;
     }
-    /* Bounces with a transform so it never triggers layout. Each step repeats the
-       horizontal centering of .market-access, which the animation would otherwise replace. */
-    @keyframes market-access-bounce {
-      0%,
-      100% {
-        transform: translate(-50%, -0.25rem);
-      }
-      50% {
-        transform: translate(-50%, 0);
-      }
-    }
-    /* The global reduced-motion baseline cannot override the animation shorthand above
-       (WCAG 2.2.2 / 2.3.3). The prompt stays centred through its base transform. */
-    @media (prefers-reduced-motion: reduce) {
-      .market-access {
-        animation: none;
-      }
-    }
-    .market-access.reduced-motion {
-      animation: none;
-    }
-    .market-access-icon {
-      font-size: 1.875rem;
     }
     .market-access-head {
       display: flex;
@@ -130,16 +104,5 @@ export class MarketAccessComponent {
   protected onActivate(): void {
     if (this.mode() === 'enter-shop') this.enterShop.emit();
     else this.openMarket.emit();
-  }
-
-  protected readonly reducedMotion = prefersReducedMotion();
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  } catch {
-    return false;
   }
 }

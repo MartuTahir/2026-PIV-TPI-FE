@@ -14,7 +14,6 @@ import { TPipe } from '../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="npc-prompt" aria-live="polite">
-      <span class="npc-prompt-icon" aria-hidden="true">{{ emoji() }}</span>
       <p class="npc-prompt-text">
         {{ 'hexWorld.promptPress' | t }}
         <kbd class="npc-prompt-key">E</kbd>
