@@ -315,12 +315,22 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(host(fixture).textContent).toContain('La solicitud falló (500).');
   });
 
-  it('links to the calibration runs', () => {
+  it('links to the calibration runs and to the governance, styled as kit buttons', () => {
     const { fixture } = setup();
 
-    const link = host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]');
+    const runs = host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]');
+    const governance = host(fixture).querySelector('a[href="/admin/llm/golden-set/governance"]');
 
-    expect(link).not.toBeNull();
+    expect(runs?.classList.contains('tpi-btn')).toBe(true);
+    expect(governance?.classList.contains('tpi-btn')).toBe(true);
+  });
+
+  it('shows the profile inside a kit card, without the loading or an empty state', () => {
+    const { fixture } = setup();
+
+    expect(host(fixture).querySelector('generic-card generic-data-list')).not.toBeNull();
+    expect(host(fixture).querySelector('generic-page-loading')?.textContent?.trim()).toBe('');
+    expect(host(fixture).querySelector('generic-empty-state')).toBeNull();
   });
 
   it('links to the institutional rubric templates', () => {

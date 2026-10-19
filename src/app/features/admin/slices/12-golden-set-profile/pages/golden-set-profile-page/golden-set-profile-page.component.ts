@@ -5,6 +5,9 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
+  GenericDataItem,
+  GenericDataList,
   GenericEmptyState,
   GenericPageLoading,
   GenericTitle,
@@ -37,6 +40,8 @@ import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericDataList,
     GenericEmptyState,
     GenericPageLoading,
     GenericTitle,
@@ -61,6 +66,11 @@ export class GoldenSetProfilePageComponent {
   /** Lines of the profile to show; empty while there is no profile. */
   readonly entries = computed<ProfileEntry[]>(() =>
     this.profile.error() ? [] : toProfileEntries(this.profile.value()),
+  );
+
+  /** The profile lines as label–value pairs, with each field named in the active language. */
+  readonly profileItems = computed<GenericDataItem[]>(() =>
+    this.entries().map(entry => ({ label: this.labelOf(entry.key), value: entry.value })),
   );
 
   /** What to tell the ADMIN when the profile query failed; null while it did not. */

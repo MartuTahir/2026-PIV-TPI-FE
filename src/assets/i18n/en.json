@@ -7939,12 +7939,14 @@
         "help": {
           "title": "How to read a run",
           "summary": "A lower MAE is better",
-          "mae": "MAE: average difference between the model's grade and the reference grade. The lower, the better.",
-          "PASSED": "Approved: the model grades within the accepted margin and can be used as evaluator.",
-          "FAILED": "Failed: the model strays too far from the reference grades. Try another model.",
-          "ERROR": "Errored: the run could not finish (the reason is in the detail). It says nothing about the model.",
-          "RUNNING": "Running: the calibration is still executing.",
-          "QUEUED": "Queued: waiting for its turn to run."
+          "mae": "Average difference between the model's grade and the reference grade. The lower, the better.",
+          "PASSED": "The model grades within the accepted margin and can be used as evaluator.",
+          "FAILED": "The model strays too far from the reference grades. Try another model.",
+          "ERROR": "The run could not finish (the reason is in the detail). It says nothing about the model.",
+          "RUNNING": "The calibration is still executing.",
+          "QUEUED": "Waiting for its turn to run.",
+          "CANCELLED": "The run stopped before finishing and has no verdict.",
+          "EXPIRED": "It had passed, but its evidence is out of date: there is a new rubric or golden set, or its term ran out. It does not mean the model got worse."
         },
         "close": "Close",
         "failureTitle": "Why it did not finish",
@@ -7964,7 +7966,8 @@
           "error": "Failed",
           "inProgress": "In progress",
           "queued": "Queued",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "expired": "Expired"
         }
       },
       "verdict": {

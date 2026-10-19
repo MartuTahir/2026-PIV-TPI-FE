@@ -168,9 +168,9 @@ describe('GoldenSetRunsPageComponent', () => {
     });
 
     expect(host(fixture).textContent).toContain('No se pudieron cargar las corridas');
-    const retry = Array.from(host(fixture).querySelectorAll('button')).find(button =>
-      button.textContent?.includes('Reintentar'),
-    );
+    const retry = Array.from(host(fixture).querySelectorAll('generic-callout button')).find(
+      button => button.textContent?.includes('Reintentar'),
+    ) as HTMLButtonElement | undefined;
     retry!.click();
 
     expect(runsResource.reloadCalls).toBe(1);
@@ -270,6 +270,35 @@ describe('GoldenSetRunsPageComponent', () => {
     component.closeDetail();
     fixture.detectChanges();
     expect(host(fixture).querySelector('generic-drawer')).toBeNull();
+  });
+
+  it('names the runs table with a caption for screen readers', () => {
+    const { fixture } = setup();
+
+    expect(host(fixture).querySelector('.runs-table caption')?.textContent?.trim()).toBe(
+      'Corridas de calibración',
+    );
+  });
+
+  it('explains the MAE and every run state in words in the legend', () => {
+    const { fixture } = setup();
+
+    const legend = host(fixture).querySelector('generic-disclosure .legend');
+    const terms = Array.from(legend?.querySelectorAll('dt') ?? []).map(dt =>
+      dt.textContent?.trim(),
+    );
+
+    expect(terms).toEqual([
+      'MAE',
+      'En cola',
+      'En proceso',
+      'Aprobado',
+      'Desaprobado',
+      'Con error',
+      'Cancelada',
+      'Vencida',
+    ]);
+    expect(legend?.querySelectorAll('dd').length).toBe(terms.length);
   });
 
   it('refuses to open the detail of a run without an id', () => {

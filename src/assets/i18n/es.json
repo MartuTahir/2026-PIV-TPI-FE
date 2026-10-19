@@ -7939,12 +7939,14 @@
         "help": {
           "title": "¿Cómo leer una corrida?",
           "summary": "MAE más bajo es mejor",
-          "mae": "MAE: diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
-          "PASSED": "Aprobado: el modelo califica dentro del margen aceptado y puede usarse como evaluador.",
-          "FAILED": "Desaprobado: el modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
-          "ERROR": "Con error: la corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
-          "RUNNING": "En proceso: la calibración todavía se está ejecutando.",
-          "QUEUED": "En cola: espera su turno para ejecutarse."
+          "mae": "Diferencia promedio entre la nota del modelo y la de referencia. Cuanto más bajo, mejor.",
+          "PASSED": "El modelo califica dentro del margen aceptado y puede usarse como evaluador.",
+          "FAILED": "El modelo se aleja demasiado de las notas de referencia. Probá con otro modelo.",
+          "ERROR": "La corrida no llegó a terminar (el motivo está en el detalle). No dice nada del modelo.",
+          "RUNNING": "La calibración todavía se está ejecutando.",
+          "QUEUED": "Espera su turno para ejecutarse.",
+          "CANCELLED": "La corrida se detuvo antes de terminar y no tiene veredicto.",
+          "EXPIRED": "Había aprobado, pero su evidencia quedó vieja: hay una rúbrica o un golden set nuevos, o venció su plazo. No dice que el modelo haya empeorado."
         },
         "close": "Cerrar",
         "failureTitle": "Por qué no terminó",
@@ -7964,7 +7966,8 @@
           "error": "Con error",
           "inProgress": "En proceso",
           "queued": "En cola",
-          "cancelled": "Cancelada"
+          "cancelled": "Cancelada",
+          "expired": "Vencida"
         }
       },
       "verdict": {
