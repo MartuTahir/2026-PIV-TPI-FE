@@ -55,7 +55,7 @@ import { AttendanceService } from '../../../courses/data-access/attendance/atten
         } @else {
           <a class="reading-link" [routerLink]="route()">
             <generic-badge [tone]="flaggedCount() > 0 ? 'gold' : 'success'" size="sm">
-              {{ 'homeSummary.attendance.flaggedCount' | t: { count: flaggedCount() } }}
+              {{ flaggedCount() }}
             </generic-badge>
           </a>
         }
@@ -83,7 +83,7 @@ export class HomeAttendanceRowComponent {
   protected readonly route = computed(() => [
     '/courses',
     this.cohortId(),
-    this.isStudent() ? 'my-attendance' : 'attendance/history',
+    ...(this.isStudent() ? ['my-attendance'] : ['attendance', 'history']),
   ]);
 
   constructor() {
