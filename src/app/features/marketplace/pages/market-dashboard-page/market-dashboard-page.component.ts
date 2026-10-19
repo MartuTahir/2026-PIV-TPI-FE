@@ -79,6 +79,8 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           icon="users"
           [heading]="'marketplace.dashboard.teasers.community' | t"
           [description]="'marketplace.dashboard.communityDescription' | t"
+          [link]="['/marketplace/course', courseId() ?? '', 'goals']"
+          [linkLabel]="'marketplace.dashboard.viewGoals' | t"
         />
         <app-market-section-card
           icon="key"
