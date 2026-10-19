@@ -152,6 +152,7 @@ describe('UnitNodeListComponent', () => {
     'node_unavailable',
     'course_archived',
     'not_enrolled',
+    'group_restricted',
   ];
   for (const reason of reasons) {
     it(`shows the text of the ${reason} reason on a locked node`, () => {
@@ -160,6 +161,12 @@ describe('UnitNodeListComponent', () => {
       expect(el.textContent).toContain(`Motivo: ${reasonText(reason)}`);
     });
   }
+
+  it('says in words that the unit is not open for the group of the student (HU-44 CA3, T-33.2)', () => {
+    const el = render([locked('n-3', 'group_restricted', 'practical-challenge')]);
+
+    expect(el.textContent).toContain('Motivo: Esta unidad no está habilitada para tu comisión');
+  });
 
   it('shows the generic reason for an unknown one', () => {
     const el = render([locked('n-3', 'unknown')]);

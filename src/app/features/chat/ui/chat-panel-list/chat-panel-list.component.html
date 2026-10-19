@@ -63,7 +63,7 @@
                 }
               </span>
               @if (person.unread > 0) {
-                <generic-badge tone="primary" size="sm">
+                <generic-badge tone="danger" size="sm" appCountBubble>
                   <span aria-hidden="true">{{ person.unread }}</span>
                   <span class="conv-unread-text">
                     {{ 'chat.panel.unreadAria' | t: { count: person.unread } }}
@@ -117,7 +117,7 @@
               }
             </span>
             @if (row.unread > 0) {
-              <generic-badge tone="primary" size="sm">
+              <generic-badge tone="danger" size="sm" appCountBubble>
                 <span aria-hidden="true">{{ row.unread }}</span>
                 <span class="conv-unread-text">
                   {{ 'chat.panel.unreadAria' | t: { count: row.unread } }}

@@ -28,8 +28,8 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericSwitch,
-  GenericTabs,
-  GenericTabItem,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericIcon,
   GenericTitle,
   GenericViewToggle,
@@ -99,7 +99,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
-    GenericTabs,
+    GenericSegmented,
     GenericIcon,
     GenericSearchField,
     GenericSelect,
@@ -408,13 +408,13 @@ export class ChallengeListPageComponent {
     });
   }
 
-  readonly statusOptions = computed<GenericTabItem[]>(() => {
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'ALL', label: this.i18n.t('teacherCatalog.all') },
-      { id: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
-      { id: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
-      { id: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.all') },
+      { value: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
+      { value: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
+      { value: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
     ];
   });
 
@@ -887,11 +887,6 @@ export class ChallengeListPageComponent {
 
   openCreatePage(): void {
     void this.router.navigate(['/challenges/new']);
-  }
-
-  /** Opens the theoretical challenges area (quizzes, question bank, AI generator). */
-  openTheoreticalPage(): void {
-    void this.router.navigate(['/challenges/theoretical']);
   }
 
   /** Opens the professors' shared challenge marketplace (G09-HU46). */

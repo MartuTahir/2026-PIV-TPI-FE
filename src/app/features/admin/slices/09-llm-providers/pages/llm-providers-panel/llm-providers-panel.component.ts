@@ -56,7 +56,7 @@ type Overlay =
 const VIEW_KEY = 'tpi.view.admin.llmProviders';
 /** Providers per page, so the screen fits without much scrolling: cards are taller than rows. */
 const CARDS_PAGE_SIZE = 6;
-const LIST_PAGE_SIZE = 8;
+const LIST_PAGE_SIZE = 10;
 
 function savedView(): ViewMode {
   try {

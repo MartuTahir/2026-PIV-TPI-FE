@@ -46,7 +46,7 @@ describe('walkway stations', () => {
     ).toBeNull();
   });
 
-  it('turns a missing word into its planks gap by gap, then the holes together', () => {
+  it('turns a missing word into one short bridge per gap: its planks, then its hole', () => {
     const station = stationOf(
       question('MISSING_WORD', {
         text: '___ y ___',
@@ -57,9 +57,9 @@ describe('walkway stations', () => {
     expect(station?.mechanic).toBe('BRIDGE');
     expect(station?.spots).toEqual([
       { kind: 'plank', gap: 0, option: 0, label: 'x' },
+      { kind: 'hole', gap: 0 },
       { kind: 'plank', gap: 1, option: 0, label: 'y' },
       { kind: 'plank', gap: 1, option: 1, label: 'z' },
-      { kind: 'hole', gap: 0 },
       { kind: 'hole', gap: 1 },
     ]);
   });

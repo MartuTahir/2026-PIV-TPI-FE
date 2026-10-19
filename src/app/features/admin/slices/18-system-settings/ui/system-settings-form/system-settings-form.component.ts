@@ -7,19 +7,24 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { normalizeDomainString } from '../../../../../../core/config/system-settings';
 import { TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -28,12 +33,14 @@ import {
   ReportLimitField,
   SystemSettingsDraft,
   SystemSettingsErrors,
+  parseDomainInputs,
+  validateNewDomainInput,
 } from '../../data-access/system-settings-form';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
-/** A change to one of the select-backed settings. */
+/** A change to one of the select-backed or text-backed settings. */
 export interface SettingFieldChange {
-  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale';
+  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale' | 'institutionalDomain';
   value: string;
 }
 
@@ -47,6 +54,8 @@ export interface SettingsPreview {
   date: string | null;
   number: string | null;
   period: { days: string; min: string; max: string } | null;
+  institutionalDomains: string[] | null;
+  institutionalDomain: string | null;
 }
 
 /** A change to one of the report limits. */
@@ -63,9 +72,12 @@ export interface ReportLimitChange {
   selector: 'app-system-settings-form',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     GenericSelect,
     GenericTitle,
@@ -99,10 +111,16 @@ export class SystemSettingsFormComponent {
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
 
+  /** Candidate domain typed into the add-domain input. */
+  readonly newDomain = signal('');
+  readonly newDomainError = signal<string | null>(null);
+
   readonly fieldChange = output<SettingFieldChange>();
   readonly limitChange = output<ReportLimitChange>();
   /** A limit lost focus: the page starts showing its problem from then on. */
   readonly limitBlur = output<ReportLimitField>();
+  readonly domainsChange = output<string[]>();
+  readonly domainBlur = output<void>();
   readonly save = output<void>();
   readonly discard = output<void>();
 
@@ -110,9 +128,75 @@ export class SystemSettingsFormComponent {
   /** Help of the concepts of this screen (language, time zone, report period). */
   readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
 
+  protected onNewDomainInput(value: string): void {
+    this.newDomain.set(value);
+    if (this.newDomainError()) {
+      this.newDomainError.set(null);
+    }
+  }
+
+  protected addDomain(): void {
+    const raw = this.newDomain().trim();
+    if (!raw) return;
+
+    const parsed = parseDomainInputs(raw);
+    if (parsed.length === 0) return;
+
+    const current = [...this.draft().institutionalDomains];
+    for (const item of parsed) {
+      const err = validateNewDomainInput(item, current);
+      if (err) {
+        this.newDomainError.set(err);
+        return;
+      }
+      current.push(item);
+    }
+
+    this.domainsChange.emit(current);
+    this.newDomain.set('');
+    this.newDomainError.set(null);
+  }
+
+  protected removeDomain(domainToRemove: string): void {
+    const updated = this.draft().institutionalDomains.filter(
+      d => normalizeDomainString(d) !== normalizeDomainString(domainToRemove),
+    );
+    this.domainsChange.emit(updated);
+  }
+
+  /**
+   * If the user typed a valid domain in the add-input but didn't click "Agregar" before saving,
+   * commits it. If candidate was invalid or duplicate, leaves it without blocking saving valid domains.
+   */
+  commitPendingDomainInput(): void {
+    const raw = this.newDomain().trim();
+    if (!raw) return;
+
+    const parsed = parseDomainInputs(raw);
+    if (parsed.length === 0) return;
+
+    const current = [...this.draft().institutionalDomains];
+    let allValid = true;
+    for (const item of parsed) {
+      const err = validateNewDomainInput(item, current);
+      if (err) {
+        allValid = false;
+        break;
+      }
+      current.push(item);
+    }
+
+    if (allValid) {
+      this.domainsChange.emit(current);
+      this.newDomain.set('');
+      this.newDomainError.set(null);
+    }
+  }
+
   protected onSubmit(event: Event): void {
     event.preventDefault();
-    if (this.dirty() && !this.saving()) {
+    this.commitPendingDomainInput();
+    if (!this.saving()) {
       this.save.emit();
     }
   }

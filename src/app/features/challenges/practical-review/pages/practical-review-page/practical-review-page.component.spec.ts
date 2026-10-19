@@ -6,7 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { PracticalReviewPageComponent } from './practical-review-page.component';
@@ -27,7 +27,12 @@ const motor = (patch: Record<string, unknown> = {}): Record<string, unknown> => 
   ...patch,
 });
 
-const listRow = (id: string, number: number, effective: number): unknown => ({
+const listRow = (
+  id: string,
+  number: number,
+  effective: number | null,
+  status = 'COMPLETED',
+): unknown => ({
   challenge_id: 'c1',
   course_id: 'course',
   title: 'Sorting',
@@ -35,10 +40,10 @@ const listRow = (id: string, number: number, effective: number): unknown => ({
   detail: {
     attempt_id: id,
     attempt_number: number,
-    status: 'COMPLETED',
+    status,
     score: effective,
     effective_score: effective,
-    verdict: 'PASSED',
+    verdict: status === 'COMPLETED' ? 'PASSED' : null,
     late: false,
   },
 });
@@ -91,7 +96,7 @@ describe('PracticalReviewPageComponent', () => {
     attemptParam = new BehaviorSubject(convertToParamMap({ attemptId: 'a1' }));
     TestBed.configureTestingModule({
       providers: [
-        provideFakeI18n(),
+        provideFakeI18n(spanishSubset('practicalReview.help', 'core.helpHint')),
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -142,6 +147,168 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  it('loads AI evaluation on disclosure, retries failures and resets it on another attempt', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: false });
+    http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    await tick();
+    expect(text()).toContain('practicalReview.aiEvaluation.failed');
+    expect(fixture.componentInstance.view()).toBe('ready');
+    fixture.componentInstance.aiEvaluation.reload();
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({
+      attempt_id: 'a1',
+      course_cohort_id: 'course',
+      score: 82,
+      dimensions: [
+        {
+          key: 'clarity',
+          label: 'Claridad',
+          weight: 100,
+          score: 82,
+          justification: 'Preguntas precisas',
+        },
+      ],
+    });
+    await tick();
+    expect(text()).toContain('Preguntas precisas');
+    expect(text()).toContain('82 / 100');
+    fixture.componentInstance.detailsOpen.set(false);
+    await tick();
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
+    attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
+    await tick();
+    expect(fixture.componentInstance.detailsOpen()).toBe(false);
+    expect(text()).not.toContain('Preguntas precisas');
+    http
+      .expectOne(MOTOR('a2'))
+      .flush(motor({ attempt_id: 'a2', status: 'IN_PROGRESS', score: null, verdict: null }));
+    await answerList();
+    http.expectNone(PRACTICAL('a2', 'ai-evaluation'));
+  });
+
+  it('does not present a missing or foreign-course evaluation as a zero grade', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: false });
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+      .flush({}, { status: 404, statusText: 'Not found' });
+    await tick();
+    expect(text()).toContain('practicalReview.aiEvaluation.unavailable');
+    expect(fixture.componentInstance.aiEvaluationData()).toBeNull();
+    fixture.componentInstance.aiEvaluation.reload();
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({
+      attempt_id: 'a1',
+      course_cohort_id: 'foreign-course',
+      score: 0,
+      dimensions: [],
+    });
+    await tick();
+    expect(fixture.componentInstance.aiEvaluationData()).toBeNull();
+  });
+
+  it('places the approved review and grade help beside, not inside, their headings', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const host = fixture.nativeElement as HTMLElement;
+    for (const label of ['Ayuda: Qué muestra esta revisión', 'Ayuda: Cómo interpretar tu nota']) {
+      const button = host.querySelector<HTMLButtonElement>(
+        `app-help-hint button[aria-label="${label}"]`,
+      );
+      expect(button).not.toBeNull();
+      expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
+      expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
+    }
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
+    expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
+      'practicalReview.title',
+    );
+    expect(host.querySelector('.head generic-subtitle')?.textContent).toContain(
+      'practicalReview.fallbackTitle',
+    );
+  });
+
+  it('places rubric and AI-use help beside the detail headings, including an unpublished evaluation', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush(null, {
+      status: 404,
+      statusText: 'Not Found',
+    });
+    await tick();
+    const host = fixture.nativeElement as HTMLElement;
+    for (const label of ['Ayuda: Rúbrica técnica', 'Ayuda: Evaluación del uso de IA']) {
+      const button = host.querySelector<HTMLButtonElement>(
+        `app-help-hint button[aria-label="${label}"]`,
+      );
+      expect(button).not.toBeNull();
+      expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
+      expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
+    }
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
+  });
+
+  it('keeps six attempts individually navigable and marks only the current one', async () => {
+    await openReady(
+      Array.from({ length: 6 }, (_, index) => listRow(`a${index + 1}`, index + 1, 75)),
+    );
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: false });
+    await tick();
+    const timeline = (fixture.nativeElement as HTMLElement).querySelector('app-attempt-timeline');
+    expect(timeline?.querySelectorAll('li.step')).toHaveLength(6);
+    expect(timeline?.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    expect(timeline?.querySelectorAll('a.entry')).toHaveLength(5);
+    expect(timeline?.querySelector<HTMLAnchorElement>('a.entry')?.getAttribute('href')).toBe(
+      '/attempts/a2/review?challengeId=c1',
+    );
+  });
+
+  it('returns to the same course and challenge when opened from its own history', async () => {
+    await open({ challengeId: 'c1', courseId: 'course' });
+    http.expectOne(MOTOR('a1')).flush(motor({ score: null, verdict: null }));
+    await answerList();
+    await tick();
+    expect(fixture.componentInstance.backUrl()).toBe('/courses/course/my-attempts');
+    expect(fixture.componentInstance.backQuery()).toEqual({ challengeId: 'c1' });
+  });
+
+  it('ignores a return course that does not own the reviewed attempt', async () => {
+    await open({ challengeId: 'c1', courseId: 'other-course' });
+    http.expectOne(MOTOR('a1')).flush(motor({ score: null, verdict: null }));
+    await answerList();
+    await tick();
+    expect(fixture.componentInstance.backUrl()).toBe('/attempts');
+    expect(fixture.componentInstance.backQuery()).toBeNull();
+  });
 
   it('shows "not available" and calls nothing when the challenge id is missing', async () => {
     await open({});
@@ -341,5 +508,79 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(text()).toContain('practicalReview.findings.title');
     http.expectNone(PRACTICAL('a1', 'correction'));
+
+    attemptParam.next(convertToParamMap({ attemptId: 'a1' }));
+    await tick();
+    expect(fixture.componentInstance.current()?.attemptId).toBe('a1');
+    expect(text()).toContain('practicalReview.findings.title');
+    http.expectNone(() => true);
+  });
+
+  it('prioritizes the selected grade and verdict while keeping secondary information collapsed', async () => {
+    await openReady([listRow('a1', 1, 75), listRow('a2', 2, 60)]);
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction('a1'));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const host = fixture.nativeElement as HTMLElement;
+    const summary = host.querySelector('app-review-metrics');
+    expect(
+      Array.from(summary?.querySelectorAll('[data-metric]') ?? []).map(node =>
+        node.getAttribute('data-metric'),
+      ),
+    ).toEqual(['attempt', 'verdict']);
+    const disclosures = Array.from(
+      host.querySelectorAll<HTMLDetailsElement>('generic-disclosure details'),
+    );
+    expect(disclosures).toHaveLength(3);
+    expect(disclosures.every(disclosure => !disclosure.open)).toBe(true);
+    expect(
+      host.querySelector('a[aria-label="practicalReview.timeline.previous"]')?.hasAttribute('href'),
+    ).toBe(false);
+    expect(
+      host.querySelector('a[aria-label="practicalReview.timeline.next"]')?.getAttribute('href'),
+    ).toBe('/attempts/a2/review?challengeId=c1');
+    http.expectNone(PRACTICAL('a1', 'submission/files'));
+  });
+
+  it('lets the student select a pending attempt without retaining the previous correction', async () => {
+    const rows = [listRow('a1', 1, 75), listRow('a2', 2, null, 'EVALUATING')];
+    await openReady(rows);
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction('a1'));
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: false });
+    await tick();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-attempt-timeline li:nth-child(2) a')?.getAttribute('href')).toBe(
+      '/attempts/a2/review?challengeId=c1',
+    );
+
+    attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
+    await tick();
+    expect(text()).not.toContain('practicalReview.findings.title');
+    expect(host.querySelector('app-review-metrics')).toBeNull();
+    http.expectOne(MOTOR('a2')).flush(
+      motor({
+        attempt_id: 'a2',
+        attempt_number: 2,
+        status: 'EVALUATING',
+        score: null,
+        verdict: null,
+      }),
+    );
+    await answerList(rows);
+    await tick();
+    expect(fixture.componentInstance.view()).toBe('notCorrected');
+    expect(text()).toContain('practicalReview.states.notCorrected.title');
+    expect(
+      host.querySelector('app-attempt-timeline li:nth-child(2) [aria-current="page"]'),
+    ).not.toBeNull();
+    expect(host.querySelector('app-attempt-timeline li:first-child a')?.getAttribute('href')).toBe(
+      '/attempts/a1/review?challengeId=c1',
+    );
+    http.expectNone(PRACTICAL('a2', 'correction'));
+    http.expectNone(PRACTICAL('a2', 'submission'));
   });
 });

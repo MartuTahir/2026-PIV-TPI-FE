@@ -5,7 +5,9 @@ import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
   BackendCourseMaterials,
   BackendNodeDetail,
@@ -125,10 +127,12 @@ class HttpGenericServiceStub {
   materialsHandler: (endpoint: string) => Observable<unknown> = () => of(wrap(MATERIALS));
   getHandler: ((endpoint: string) => Observable<unknown>) | undefined;
   readonly getEndpoints: string[] = [];
+  readonly getOptions: (RequestOptions | undefined)[] = [];
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
     this.getEndpoints.push(endpoint);
+    this.getOptions.push(options);
     if (this.getHandler) {
       return this.getHandler(endpoint) as Observable<T>;
     }
@@ -1007,5 +1011,88 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/stu-1/progress');
     expect(progress?.xpTotal).toBe(120);
+  });
+  describe('group of the student (HU-44, T-33.1)', () => {
+    const GROUPS = [
+      { id: 'g-1', name: '2W1' },
+      { id: 'g-2', name: '2W2' },
+    ];
+
+    it('asks the roadmap and the progress with the chosen group', () => {
+      adapter.getRoadmap('c-1', 'g-2').subscribe();
+      adapter.getProgress('stu-1', 'c-1', 'g-2').subscribe();
+
+      const [roadmapOptions, progressOptions] = httpService.getOptions;
+      expect(roadmapOptions).toEqual({ params: { group_id: 'g-2' } });
+      expect(progressOptions?.params).toEqual({ group_id: 'g-2' });
+    });
+
+    it('sends no group when none was chosen', () => {
+      adapter.getRoadmap('c-1').subscribe();
+
+      expect(httpService.getOptions).toEqual([undefined]);
+    });
+
+    it('skips the global error toast for quiet roadmap reads and for the progress', () => {
+      adapter.getRoadmap('c-1').subscribe();
+      adapter.getRoadmap('c-1', undefined, { quiet: true }).subscribe();
+      adapter.getProgress('stu-1', 'c-1').subscribe();
+
+      const [teacherRead, studentRead, progress] = httpService.getOptions;
+      // A student asked to pick a group already sees the picker: a red toast would contradict it.
+      expect(teacherRead).toBeUndefined();
+      expect(studentRead?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(progress?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps the groups of the student and the one the roadmap was read with', () => {
+      httpService.getHandler = (): Observable<unknown> =>
+        of(
+          wrap({ ...ROADMAP, groupSelection: { availableGroups: GROUPS, selectedGroupId: 'g-1' } }),
+        );
+      let selection: unknown;
+
+      adapter.getRoadmap('c-1').subscribe(roadmap => (selection = roadmap.groupSelection));
+
+      expect(selection).toEqual({ availableGroups: GROUPS, selectedGroupId: 'g-1' });
+    });
+
+    it('reads the groups also when the global interceptor already turned the 400 into ApiError', () => {
+      httpService.getHandler = (): Observable<unknown> =>
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Bad Request',
+                status: 400,
+                availableGroups: GROUPS,
+              } as unknown as ProblemDetails,
+              null,
+            ),
+        );
+      let error: unknown;
+
+      adapter.getRoadmap('c-1').subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toMatchObject({ status: 400, availableGroups: GROUPS });
+    });
+
+    it('reads the groups to pick from in the 400 that asks the student to choose', () => {
+      httpService.getHandler = (): Observable<unknown> =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { type: 'about:blank', title: 'Bad Request', available_groups: GROUPS },
+            }),
+        );
+      let error: unknown;
+
+      adapter.getRoadmap('c-1').subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toBeInstanceOf(RoadmapApiError);
+      expect(error).toMatchObject({ status: 400, availableGroups: GROUPS });
+    });
   });
 });

@@ -87,7 +87,12 @@ export class LlmProvidersService {
           ? `${LlmProvidersService.basePath(current)}/provider-credentials`
           : undefined;
       },
-      { defaultValue: [], parse: (raw: unknown) => (raw as Page<ProviderCard>).items ?? [] },
+      {
+        defaultValue: [],
+        // "Quitar proveedor" only disables it, and the list still returns it: hide it here.
+        parse: (raw: unknown) =>
+          ((raw as Page<ProviderCard>).items ?? []).filter(card => card.state !== 'DISABLED'),
+      },
     ) as HttpResourceRef<readonly ProviderCard[]>;
   }
 

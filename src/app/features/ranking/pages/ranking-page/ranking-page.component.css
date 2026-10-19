@@ -5,7 +5,7 @@
 
 .ranking-page {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--page-gap);
 }
 
 .page-head {

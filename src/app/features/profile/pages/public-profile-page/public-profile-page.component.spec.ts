@@ -123,6 +123,14 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.querySelector('.admin-fields')).toBeFalsy();
   });
 
+  it('keeps the page loading status mounted once the profile is shown', () => {
+    setUp(publicProfile);
+
+    expect(compiled.querySelector('generic-page-loading [role="status"]')).not.toBeNull();
+    expect(compiled.querySelector('generic-page-loading generic-spinner')).toBeNull();
+    expect(compiled.textContent).toContain('Ana');
+  });
+
   it('adds email, legajo and accountStatus for an ADMIN caller', () => {
     setUp(adminViewOfProfile);
 

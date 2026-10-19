@@ -446,6 +446,18 @@ const MENTOR_PROP_MODELS: Record<
 };
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/** Transform of the open spellbook so pages face upwards in the librarian's hand. */
+const LIBRARIAN_BOOK_SCALE = 0.7;
+const LIBRARIAN_BOOK_POS: [number, number, number] = [-0.08, 0.05, -0.08];
+const LIBRARIAN_BOOK_ROT: [number, number, number] = [Math.PI, 0, -Math.PI / 2];
+
+/** Left arm reading pose rotations (quaternion [x, y, z, w]) for the librarian holding the book forward. */
+const LIBRARIAN_ARM_LEFT_POSE: Record<string, [number, number, number, number]> = {
+  'upperarm.l': [0.7199, -0.0757, -0.0795, 0.6853],
+  'lowerarm.l': [0, 0, -0.1098, 0.994],
+  'wrist.l': [0, 0, 0.027, 0.9996],
+  'hand.l': [0, 0, 0, 1],
+};
 /** Animations of the student's avatar rig, shared by the librarian. */
 const ADVENTURER_CLIPS = [
   '/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb',
@@ -2926,15 +2938,15 @@ export class World3dService {
 
   /** Toggles first/third person / free camera (hides the body in first). */
   toggleView(): View {
-    const view = this.camController?.toggleView() ?? 'free';
-    this.charController?.setViewFirst(view === 'first');
-    return view;
+    const next = this.camController?.toggleView() ?? 'free';
+    return this.setView(next);
   }
 
-  /** Sets the camera view mode directly. */
-  setView(view: View): void {
-    this.camController?.setView(view);
-    this.charController?.setViewFirst(view === 'first');
+  /** Sets a specific camera view: first, third, or free (hides the body in first). */
+  setView(view: View): View {
+    const active = this.camController?.setView(view) ?? 'free';
+    this.charController?.setViewFirst(active === 'first');
+    return active;
   }
 
   /**
@@ -3315,12 +3327,47 @@ export class World3dService {
         : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
     const leftHand = this.findPart(g, n => n.includes('handslot') && n.endsWith('l'));
     if (book && leftHand) {
-      book.rotation.y = Math.PI;
+      book.scale.setScalar(LIBRARIAN_BOOK_SCALE);
+      book.position.set(...LIBRARIAN_BOOK_POS);
+      book.rotation.set(...LIBRARIAN_BOOK_ROT);
       leftHand.add(book);
     }
     await this.attachMentorProps(g, h, biomeAccessory(this.biome).props);
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    return [g, clipSets.flat()];
+    const preparedClips = this.prepareLibrarianClips(clipSets.flat());
+    return [g, preparedClips];
+  }
+
+  /**
+   * Adapts the general adventurer rig clips for the librarian: pins the left arm bones
+   * into a forward reading pose holding the spellbook while preserving locomotion, idle body
+   * breathing and head/torso movement.
+   */
+  private prepareLibrarianClips(clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
+    return clips.map(clip => {
+      const cloned = clip.clone();
+      cloned.tracks = cloned.tracks.map(track => {
+        const trackNameLower = track.name.toLowerCase();
+        const boneMatch = Object.entries(LIBRARIAN_ARM_LEFT_POSE).find(([bone]) => {
+          const dotless = bone.replace('.', '');
+          return (
+            (trackNameLower.startsWith(bone) || trackNameLower.startsWith(dotless)) &&
+            trackNameLower.endsWith('quaternion')
+          );
+        });
+        if (!boneMatch) return track;
+        const [, quat] = boneMatch;
+        const newTrack = track.clone();
+        for (let i = 0; i < newTrack.values.length; i += 4) {
+          newTrack.values[i] = quat[0];
+          newTrack.values[i + 1] = quat[1];
+          newTrack.values[i + 2] = quat[2];
+          newTrack.values[i + 3] = quat[3];
+        }
+        return newTrack;
+      });
+      return cloned;
+    });
   }
 
   /** First part of a model whose lower-cased name matches (bones, hand slots...). */

@@ -93,6 +93,7 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
   challenge_unavailable: 'roadmapLabels.blockReason.challenge_unavailable',
   date_restricted: 'roadmapLabels.blockReason.date_restricted',
   exam_date_restricted: 'roadmapLabels.blockReason.exam_date_restricted',
+  group_restricted: 'roadmapLabels.blockReason.group_restricted',
   unknown: 'roadmapLabels.blockReason.unknown',
 };
 

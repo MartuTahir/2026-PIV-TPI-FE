@@ -41,4 +41,15 @@ export abstract class RankingDataPort {
    * source has no value.
    */
   abstract getCurrentLives(courseCohortId: string, studentId: string): Observable<number | null>;
+
+  /**
+   * Most lives a student can have in the course (PAR-12), as Backoffice sets it for that course.
+   * Read from the student's account; `isOwn` picks the student's own account or, for staff, the
+   * student's. Null when the source has no value: the detail then shows the lives alone.
+   */
+  abstract getMaxLives(
+    courseCohortId: string,
+    studentId: string,
+    isOwn: boolean,
+  ): Observable<number | null>;
 }

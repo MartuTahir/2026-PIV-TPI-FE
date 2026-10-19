@@ -134,4 +134,34 @@ describe('UsersTableComponent', () => {
     // THEN
     expect(component.rows()[0]['course']).toBe('Programación IV');
   });
+
+  it('shows the resolved user name when userNames has it', async () => {
+    // GIVEN
+    await render('STUDENT');
+
+    // WHEN
+    fixture.componentRef.setInput('userNames', new Map([[STUDENT_UUID, 'Ana María Pérez']]));
+    fixture.detectChanges();
+
+    // THEN: the name replaces the fallback, the id stays as secondary data and in the title
+    const row = component.rows()[0];
+    expect(row['user']).toBe('Ana María Pérez');
+    expect(row['id']).toBe('09819779\u2026');
+    expect(row['fullId']).toBe(STUDENT_UUID);
+    expect(text()).toContain('Ana María Pérez');
+    expect(text()).not.toContain('Usuario 09819779');
+    expect(host().querySelector('.user-cell')?.getAttribute('title')).toBe(STUDENT_UUID);
+  });
+
+  it('keeps the fallback for a user whose name is not resolved', async () => {
+    // GIVEN
+    await render('STUDENT');
+
+    // WHEN: the map only has another user
+    fixture.componentRef.setInput('userNames', new Map([[PROFESSOR_UUID, 'Luis Gómez']]));
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.rows()[0]['user']).toBe('Usuario 09819779\u2026');
+  });
 });

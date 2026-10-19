@@ -81,12 +81,10 @@ let nextDialogueId = 0;
             genericButton
             variant="ghost"
             size="sm"
-            [iconOnly]="true"
             class="npc-dialogue-close"
-            [attr.aria-label]="'npcDialogue.close' | t"
             (click)="choose.emit('bye')"
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            {{ 'common.actions.close' | t }}
           </button>
         </header>
         <div class="npc-dialogue-content">
@@ -155,14 +153,6 @@ let nextDialogueId = 0;
       font-size: var(--fs-h3);
       line-height: 1.5;
       color: var(--tpi-text);
-    }
-
-    .npc-dialogue-close svg {
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
     }
 
     .npc-dialogue-body {

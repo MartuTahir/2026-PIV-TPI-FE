@@ -113,10 +113,32 @@
           [triggerLabel]="'hexWorld.controlsHelp' | t"
           placement="bottom"
           alignment="end"
-          [width]="280"
+          [width]="320"
+          [viewportMargin]="4"
         >
-          <span popoverTrigger aria-hidden="true">?</span>
-          <p class="hud-help">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
+          <span popoverTrigger class="hud-help-trigger" aria-hidden="true">?</span>
+          <div class="hud-help">
+            <p class="hud-help-line">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
+            <strong class="hud-help-title">{{ 'hexWorld.cameraHelpTitle' | t }}</strong>
+            <ul class="hud-help-list">
+              <li>
+                <kbd>1</kbd>
+                {{ 'hexWorld.camFirstFull' | t }}
+              </li>
+              <li>
+                <kbd>2</kbd>
+                {{ 'hexWorld.camThirdFull' | t }}
+              </li>
+              <li>
+                <kbd>3</kbd>
+                {{ 'hexWorld.camFreeFull' | t }}
+              </li>
+              <li>
+                <kbd>V</kbd>
+                {{ 'hexWorld.cameraCycle' | t }}
+              </li>
+            </ul>
+          </div>
         </generic-popover>
       </div>
     </div>
@@ -312,7 +334,7 @@
             [disabled]="!canFinishReading()"
             (click)="finishReading()"
           >
-            {{ 'hexWorld.finish' | t }}
+            {{ (isStudentSession() ? 'hexWorld.finish' : 'hexWorld.closePreview') | t }}
           </generic-button>
           @if (!canFinishReading() && !nodeDetail.isLoading()) {
             <p class="hud-text" role="status">{{ 'hexWorld.finishHint' | t }}</p>
@@ -366,16 +388,11 @@
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
-          <!-- A teacher preview reads nothing: it shows the roadmap data read-only. -->
-          @if (!isStudentSession()) {
-            @if (annexActivity(); as a) {
-              <generic-title [level]="2" class="hud-title">{{ a.name }}</generic-title>
-              <p class="hud-text">{{ a.description }}</p>
-            }
-            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
-          } @else if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
+          <!-- A teacher preview sees the same detail and material as the student, but reads nothing:
+             it never marks the content as read. -->
+          @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
             <generic-spinner size="sm" [label]="'hexWorld.contentLoading' | t" />
-          } @else if (nodeDetail.error()) {
+          } @else if (nodeDetail.error() && isStudentSession()) {
             <generic-callout tone="danger" [title]="'hexWorld.contentErrorTitle' | t">
               {{ nodeDetailErrorMessage() }}
             </generic-callout>
@@ -384,14 +401,28 @@
             @if (unlockedNodeDetail(); as d) {
               <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button
-                [variant]="d.readByMe ? 'gold' : 'primary'"
+                [variant]="isStudentSession() && d.readByMe ? 'gold' : 'primary'"
                 size="sm"
                 class="hud-btn"
                 (click)="startReading(annex)"
               >
-                {{ (d.readByMe ? 'hexWorld.reread' : 'hexWorld.read') | t }}
+                @if (isStudentSession()) {
+                  {{ (d.readByMe ? 'hexWorld.reread' : 'hexWorld.read') | t }}
+                } @else {
+                  {{ 'hexWorld.viewContent' | t }}
+                }
               </generic-button>
             }
+            @if (!isStudentSession()) {
+              <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+            }
+          } @else if (!isStudentSession()) {
+            <!-- Without the detail (an older backend, or none yet): what the roadmap knows. -->
+            @if (annexActivity(); as a) {
+              <generic-title [level]="2" class="hud-title">{{ a.name }}</generic-title>
+              <p class="hud-text">{{ a.description }}</p>
+            }
+            <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
           }
         } @else {
           <generic-title [level]="2" class="hud-title">{{ annex.title }}</generic-title>
