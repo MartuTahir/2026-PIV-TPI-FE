@@ -3,9 +3,9 @@
   <p class="section-desc">{{ 'theoryForm.orderingHelp' | t }}</p>
 
   @if (error('payload.items') || error('payload') || error('criterion.order')) {
-    <div class="field-error-banner">
-      {{ error('payload.items') || error('payload') || error('criterion.order') }}
-    </div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload.items') || error('payload') || error('criterion.order') }}</p>
+    </generic-callout>
   }
 
   <div class="ordering-list">

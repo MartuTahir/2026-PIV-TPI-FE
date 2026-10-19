@@ -20,6 +20,7 @@ import {
 } from '../../data-access/statement-code';
 import {
   GenericButton,
+  GenericCallout,
   GenericCheckbox,
   GenericIcon,
   GenericInput,
@@ -663,6 +664,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     TheoryMatchingEditorComponent,
     TheoryOrderingEditorComponent,
     GenericButton,
+    GenericCallout,
     GenericCheckbox,
     GenericIcon,
     GenericInput,

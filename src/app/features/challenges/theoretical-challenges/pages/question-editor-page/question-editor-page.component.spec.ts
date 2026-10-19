@@ -438,7 +438,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(query('generic-textarea .tpi-err').textContent?.trim()).toBe(
         'El enunciado no puede estar vacío',
       );
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'Debe ingresar al menos 2 opciones',
       );
     });
@@ -458,7 +458,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       const pairsSection = query('.pairs-definition-section');
-      expect(query('.field-error-banner', pairsSection).textContent?.trim()).toBe(
+      expect(query('.field-error-banner p', pairsSection).textContent?.trim()).toBe(
         'Todos los elementos izquierdos deben estar emparejados',
       );
       expect(navigateSpy).not.toHaveBeenCalled();
@@ -475,10 +475,10 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner', leftColumn).textContent?.trim()).toBe(
+      expect(query('.field-error-banner p', leftColumn).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna izquierda',
       );
-      expect(rightColumn.querySelector('.field-error-banner')).toBeNull();
+      expect(rightColumn.querySelector('.field-error-banner p')).toBeNull();
     });
 
     it('shows a repeated right element error in the right column', () => {
@@ -493,10 +493,10 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner', rightColumn).textContent?.trim()).toBe(
+      expect(query('.field-error-banner p', rightColumn).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna derecha',
       );
-      expect(leftColumn.querySelector('.field-error-banner')).toBeNull();
+      expect(leftColumn.querySelector('.field-error-banner p')).toBeNull();
     });
 
     it('shows a non-text matching element error in the matching section', () => {
@@ -508,7 +508,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'Todos los elementos deben ser texto',
       );
     });
@@ -522,7 +522,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'La configuración de verdadero o falso no es válida',
       );
     });
@@ -536,7 +536,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'Debe ingresar al menos 2 elementos para ordenar',
       );
     });
@@ -553,7 +553,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('.field-error-banner').textContent?.trim()).toBe(
+      expect(query('.field-error-banner p').textContent?.trim()).toBe(
         'La opción correcta seleccionada no es válida',
       );
       expect(pageText()).toContain('v1 de 1');

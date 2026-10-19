@@ -26,7 +26,9 @@
       </div>
 
       @if (getFieldError('payload')) {
-        <div class="field-error-banner">{{ getFieldError('payload') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ getFieldError('payload') }}</p>
+        </generic-callout>
       }
 
       <generic-checkbox
@@ -41,13 +43,15 @@
         getFieldError('criterion.scoring.floor') ||
         getFieldError('criterion')
       ) {
-        <div class="field-error-banner">
-          {{
-            getFieldError('criterion.correct_value') ||
-              getFieldError('criterion.scoring.floor') ||
-              getFieldError('criterion')
-          }}
-        </div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>
+            {{
+              getFieldError('criterion.correct_value') ||
+                getFieldError('criterion.scoring.floor') ||
+                getFieldError('criterion')
+            }}
+          </p>
+        </generic-callout>
       }
     </fieldset>
   } @else {
@@ -164,9 +168,9 @@
       <fieldset class="form-section">
         <legend class="section-legend">{{ 'theoryForm.acceptedAnswers' | t }}</legend>
         @if (getFieldError('criterion.answers') || getFieldError('criterion')) {
-          <div class="field-error-banner">
-            {{ getFieldError('criterion.answers') || getFieldError('criterion') }}
-          </div>
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>{{ getFieldError('criterion.answers') || getFieldError('criterion') }}</p>
+          </generic-callout>
         }
 
         <div class="col-items-list">
@@ -215,13 +219,15 @@
           getFieldError('criterion.tolerance') ||
           getFieldError('criterion')
         ) {
-          <div class="field-error-banner">
-            {{
-              getFieldError('criterion.expected_value') ||
-                getFieldError('criterion.tolerance') ||
-                getFieldError('criterion')
-            }}
-          </div>
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>
+              {{
+                getFieldError('criterion.expected_value') ||
+                  getFieldError('criterion.tolerance') ||
+                  getFieldError('criterion')
+              }}
+            </p>
+          </generic-callout>
         }
 
         <div class="numeric-fields-row">
@@ -264,15 +270,17 @@
           getFieldError('payload') ||
           getFieldError('criterion')
         ) {
-          <div class="field-error-banner">
-            {{
-              getFieldError('payload.text') ||
-                getFieldError('payload.gaps') ||
-                getFieldError('criterion.gaps') ||
-                getFieldError('payload') ||
-                getFieldError('criterion')
-            }}
-          </div>
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>
+              {{
+                getFieldError('payload.text') ||
+                  getFieldError('payload.gaps') ||
+                  getFieldError('criterion.gaps') ||
+                  getFieldError('payload') ||
+                  getFieldError('criterion')
+              }}
+            </p>
+          </generic-callout>
         }
 
         <div class="mw-toolbar">
@@ -428,9 +436,9 @@
       </p>
 
       @if (getFieldError('payload.variables') || getFieldError('payload')) {
-        <div class="field-error-banner">
-          {{ getFieldError('payload.variables') || getFieldError('payload') }}
-        </div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ getFieldError('payload.variables') || getFieldError('payload') }}</p>
+        </generic-callout>
       }
 
       @for (variable of calcVariables(); track $index; let v = $index) {
@@ -498,7 +506,9 @@
       </p>
 
       @if (getFieldError('criterion') && !getFieldError('criterion.formula')) {
-        <div class="field-error-banner">{{ getFieldError('criterion') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ getFieldError('criterion') }}</p>
+        </generic-callout>
       }
 
       <generic-input

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import {
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericIcon,
   GenericInput,
   GenericSegmented,
@@ -19,6 +20,7 @@ import { TPipe } from '../../../../../core/i18n';
   imports: [
     GenericBadge,
     GenericButton,
+    GenericCallout,
     GenericIcon,
     GenericInput,
     GenericSegmented,

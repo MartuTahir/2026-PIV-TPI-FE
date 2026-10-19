@@ -4,7 +4,9 @@
     {{ 'theoryForm.clozeHelp' | t: { total: totalPoints() } }}
   </p>
   @if (error('payload.text') || error('payload')) {
-    <div class="field-error-banner">{{ error('payload.text') || error('payload') }}</div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload.text') || error('payload') }}</p>
+    </generic-callout>
   }
   <generic-textarea
     [placeholder]="'theoryForm.clozePlaceholder' | t"
@@ -18,14 +20,16 @@
     error('criterion.total_points') ||
     error('criterion')
   ) {
-    <div class="field-error-banner">
-      {{
-        error('payload.blanks') ||
-          error('criterion.blanks') ||
-          error('criterion.total_points') ||
-          error('criterion')
-      }}
-    </div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>
+        {{
+          error('payload.blanks') ||
+            error('criterion.blanks') ||
+            error('criterion.total_points') ||
+            error('criterion')
+        }}
+      </p>
+    </generic-callout>
   }
   <div class="weights-summary">
     @if (pointsSum() === totalPoints()) {
@@ -66,7 +70,9 @@
         </div>
       </div>
       @if (blankError(b)) {
-        <div class="field-error-banner">{{ blankError(b) }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ blankError(b) }}</p>
+        </generic-callout>
       }
       @switch (blank.type) {
         @case ('MULTIPLE_CHOICE') {

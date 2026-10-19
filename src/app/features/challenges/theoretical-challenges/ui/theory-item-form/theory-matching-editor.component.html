@@ -1,13 +1,17 @@
 <fieldset class="form-section">
   <legend class="section-legend">{{ 'theoryForm.matchingColumns' | t }}</legend>
   @if (error('payload')) {
-    <div class="field-error-banner">{{ error('payload') }}</div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload') }}</p>
+    </generic-callout>
   }
   <div class="matching-columns-grid">
     <div class="matching-col">
       <h3 class="col-title">{{ 'theoryForm.leftColumn' | t }}</h3>
       @if (error('payload.left')) {
-        <div class="field-error-banner">{{ error('payload.left') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ error('payload.left') }}</p>
+        </generic-callout>
       }
       <div class="col-items-list">
         @for (item of left(); track $index) {
@@ -42,7 +46,9 @@
     <div class="matching-col">
       <h3 class="col-title">{{ 'theoryForm.rightColumn' | t }}</h3>
       @if (error('payload.right')) {
-        <div class="field-error-banner">{{ error('payload.right') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ error('payload.right') }}</p>
+        </generic-callout>
       }
       <div class="col-items-list">
         @for (item of right(); track $index) {
@@ -78,7 +84,9 @@
   <div class="pairs-definition-section">
     <h3 class="col-title">{{ 'theoryForm.pairsTitle' | t }}</h3>
     @if (error('criterion.pairs') || error('criterion')) {
-      <div class="field-error-banner">{{ error('criterion.pairs') || error('criterion') }}</div>
+      <generic-callout class="field-error-banner" tone="danger" density="compact">
+        <p>{{ error('criterion.pairs') || error('criterion') }}</p>
+      </generic-callout>
     }
     <div class="pairs-list">
       @for (leftItem of left(); track $index) {
