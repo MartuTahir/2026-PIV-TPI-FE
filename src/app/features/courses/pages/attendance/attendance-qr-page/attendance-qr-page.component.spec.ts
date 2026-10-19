@@ -1,7 +1,7 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -351,15 +351,18 @@ describe('AttendanceQrPageComponent', () => {
     ]);
   });
 
-  it('starts the next edit of a student from the one that has not been answered yet', async () => {
+  interface PageWithMarks {
+    onMarkChange(change: { studentId: string; mark: AttendanceMark }): void;
+    marks(): Record<string, AttendanceMark>;
+    feedback(): string;
+  }
+
+  it('sends the saves one at a time, the next one starting from the edit that is pending', async () => {
     create();
     await advance(0);
     const first = new Subject<AttendanceClassDetail>();
     saveRecords.mockReturnValueOnce(first).mockReturnValueOnce(of(detail('OPEN')));
-    const page = fixture.componentInstance as unknown as {
-      onMarkChange(change: { studentId: string; mark: AttendanceMark }): void;
-      marks(): Record<string, AttendanceMark>;
-    };
+    const page = fixture.componentInstance as unknown as PageWithMarks;
 
     page.onMarkChange({
       studentId: 's2',
@@ -371,9 +374,67 @@ describe('AttendanceQrPageComponent', () => {
       mark: { ...page.marks()['s2'], observation: 'Salió a las 21' },
     });
 
+    expect(saveRecords).toHaveBeenCalledTimes(1);
+
+    first.next(detail('OPEN'));
+    first.complete();
+    await advance(0);
+
+    expect(saveRecords).toHaveBeenCalledTimes(2);
     expect(saveRecords.mock.calls[1][1]).toEqual([
       { studentId: 's2', statusId: 'absent', tagIds: ['late'], observation: 'Salió a las 21' },
     ]);
+  });
+
+  it('keeps showing a newer edit when the answer of the previous one arrives', async () => {
+    create();
+    await advance(0);
+    const first = new Subject<AttendanceClassDetail>();
+    const second = new Subject<AttendanceClassDetail>();
+    saveRecords.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    const page = fixture.componentInstance as unknown as PageWithMarks;
+
+    page.onMarkChange({
+      studentId: 's2',
+      mark: { present: false, tagIds: ['late'], observation: '' },
+    });
+    page.onMarkChange({
+      studentId: 's2',
+      mark: { ...page.marks()['s2'], observation: 'Salió a las 21' },
+    });
+    // The first answer is the state before the note: it must not draw over the pending edit.
+    first.next(detail('OPEN'));
+    first.complete();
+    await advance(0);
+
+    expect(page.marks()['s2']).toEqual({
+      present: false,
+      tagIds: ['late'],
+      observation: 'Salió a las 21',
+    });
+  });
+
+  it('goes back to what the server has when a save fails, and the queue keeps working', async () => {
+    create();
+    await advance(0);
+    saveRecords
+      .mockReturnValueOnce(throwError(() => new Error('rejected')))
+      .mockReturnValueOnce(of(detail('OPEN')));
+    const page = fixture.componentInstance as unknown as PageWithMarks;
+
+    page.onMarkChange({
+      studentId: 's2',
+      mark: { present: false, tagIds: ['late'], observation: '' },
+    });
+    await advance(0);
+
+    expect(page.marks()['s2'].tagIds).toEqual([]);
+    expect(page.feedback()).not.toBe('');
+
+    page.onMarkChange({ studentId: 's2', mark: { present: true, tagIds: [], observation: '' } });
+    await advance(0);
+
+    expect(saveRecords).toHaveBeenCalledTimes(2);
   });
 
   it('tells the students to use the wifi of the university on the projector view', async () => {

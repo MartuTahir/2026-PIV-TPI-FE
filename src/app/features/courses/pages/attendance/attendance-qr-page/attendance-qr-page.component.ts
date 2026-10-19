@@ -10,7 +10,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { EMPTY, catchError, exhaustMap, map, switchMap, timer } from 'rxjs';
+import { EMPTY, Subject, catchError, concatMap, exhaustMap, map, of, switchMap, timer } from 'rxjs';
 
 import {
   GenericBadge,
@@ -40,6 +40,7 @@ import {
   ATTENDANCE_LIVE_POLL_SECONDS,
   AttendanceAlert,
   AttendanceAlertLevel,
+  AttendanceClassDetail,
   AttendanceClassStatus,
   AttendanceLive,
   AttendanceResolveAction,
@@ -486,8 +487,12 @@ export class AttendanceQrPageComponent {
   private readonly overrides = signal<Record<string, string>>({});
   /** Marks edited and not saved yet: the next edit of the same student starts from them. */
   private readonly pendingMarks = signal<Record<string, AttendanceMark>>({});
-  /** Saves sent and not answered yet. */
-  private pendingSaves = 0;
+  /** The saves of the roster, in the order the professor made them. */
+  private readonly saveQueue = new Subject<{
+    classId: string;
+    change: AttendanceMarkChange;
+    statusId: string;
+  }>();
   /** Alerts reviewed by the professor, hidden until the next poll agrees. */
   private readonly resolvedAlerts = signal<ReadonlySet<string>>(new Set());
   /** Counts the professor's confirmed actions, to tell which live responses are older than them. */
@@ -605,6 +610,29 @@ export class AttendanceQrPageComponent {
   );
 
   constructor() {
+    // The saves go one at a time: the server processes them in the order they were made and the
+    // answers arrive in that order, so an old answer can never draw over a newer edit.
+    this.saveQueue
+      .pipe(
+        concatMap(({ classId, change, statusId }) =>
+          this.service
+            .saveRecords(classId, [
+              {
+                studentId: change.studentId,
+                statusId,
+                tagIds: change.mark.tagIds,
+                observation: change.mark.observation.trim() || null,
+              },
+            ])
+            .pipe(
+              map(saved => ({ change, statusId, saved, error: undefined })),
+              catchError((error: unknown) => of({ change, statusId, saved: undefined, error })),
+            ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(outcome => this.onSaved(outcome));
+
     const pollKey = computed<PollKey | undefined>(() => {
       const classId = this.classId();
       return classId
@@ -703,34 +731,27 @@ export class AttendanceQrPageComponent {
     const statusId = change.mark.present ? present.id : absent.id;
     this.feedback.set('');
     this.pendingMarks.update(current => ({ ...current, [change.studentId]: change.mark }));
-    this.pendingSaves++;
-    this.service
-      .saveRecords(classId, [
-        {
-          studentId: change.studentId,
-          statusId,
-          tagIds: change.mark.tagIds,
-          observation: change.mark.observation.trim() || null,
-        },
-      ])
-      .subscribe({
-        next: saved => {
-          this.actionCount++;
-          this.pendingSaves--;
-          this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
-          this.overrides.update(current => ({ ...current, [change.studentId]: statusId }));
-          // Only the last answer shows the class: an earlier one would draw an old state.
-          if (this.pendingSaves === 0) {
-            this.detail.set(saved);
-            this.pendingMarks.set({});
-          }
-        },
-        error: (error: unknown) => {
-          this.pendingSaves--;
-          this.dropPendingMark(change);
-          this.showError(error);
-        },
-      });
+    this.saveQueue.next({ classId, change, statusId });
+  }
+
+  private onSaved(outcome: {
+    change: AttendanceMarkChange;
+    statusId: string;
+    saved: AttendanceClassDetail | undefined;
+    error: unknown;
+  }): void {
+    const { change, statusId, saved } = outcome;
+    if (saved) {
+      this.actionCount++;
+      this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
+      this.overrides.update(current => ({ ...current, [change.studentId]: statusId }));
+      this.detail.set(saved);
+    } else {
+      this.showError(outcome.error);
+    }
+    // What this save carried is now the server's (or was refused): a newer edit of the same
+    // student stays pending until its own answer.
+    this.dropPendingMark(change);
   }
 
   /** Forgets an edit that failed, unless a newer edit of the same student replaced it. */
