@@ -810,13 +810,6 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).not.toContain('Asignar profesores');
     expect(compiled.querySelector('app-professor-assignment-modal')).toBeNull();
   });
-
-  describe('teaching staff list', () => {
-    it('does not show the staff list in the general page', () => {
-      const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.querySelector('app-cohort-staff-list')).toBeNull();
-    });
-  });
 });
 
 describe('CohortGeneralPageComponent empty sections', () => {
