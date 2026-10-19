@@ -449,14 +449,14 @@ const LIBRARIAN_BOOK =
 /** Transform of the open spellbook so pages face upwards in the librarian's hand. */
 const LIBRARIAN_BOOK_SCALE = 0.7;
 const LIBRARIAN_BOOK_POS: [number, number, number] = [0, 0.05, 0.02];
-const LIBRARIAN_BOOK_ROT: [number, number, number] = [Math.PI / 2, 0, Math.PI / 2];
+const LIBRARIAN_BOOK_ROT: [number, number, number] = [0, 0, -Math.PI / 2];
 
 /** Left arm reading pose rotations (quaternion [x, y, z, w]) for the librarian holding the book forward. */
 const LIBRARIAN_ARM_LEFT_POSE: Record<string, [number, number, number, number]> = {
-  'upperarm.l': [-0.5052, -0.2081, -0.8165, 0.1865],
-  'lowerarm.l': [0, 0, -0.8373, 0.5468],
-  'wrist.l': [0, 0, 0.0267, 0.9996],
-  'hand.l': [-0.2542, -0.1616, 0.1372, 0.9436],
+  'upperarm.l': [0.6656, -0.0925, -0.0836, 0.7358],
+  'lowerarm.l': [0, 0, -0.055, 0.9985],
+  'wrist.l': [0, 0, 0.027, 0.9996],
+  'hand.l': [0, 0, 0, 1],
 };
 /** Animations of the student's avatar rig, shared by the librarian. */
 const ADVENTURER_CLIPS = [
@@ -3347,9 +3347,14 @@ export class World3dService {
     return clips.map(clip => {
       const cloned = clip.clone();
       cloned.tracks = cloned.tracks.map(track => {
-        const boneMatch = Object.entries(LIBRARIAN_ARM_LEFT_POSE).find(([bone]) =>
-          track.name.toLowerCase().startsWith(`${bone}.quaternion`),
-        );
+        const trackNameLower = track.name.toLowerCase();
+        const boneMatch = Object.entries(LIBRARIAN_ARM_LEFT_POSE).find(([bone]) => {
+          const dotless = bone.replace('.', '');
+          return (
+            (trackNameLower.startsWith(bone) || trackNameLower.startsWith(dotless)) &&
+            trackNameLower.endsWith('quaternion')
+          );
+        });
         if (!boneMatch) return track;
         const [, quat] = boneMatch;
         const newTrack = track.clone();
