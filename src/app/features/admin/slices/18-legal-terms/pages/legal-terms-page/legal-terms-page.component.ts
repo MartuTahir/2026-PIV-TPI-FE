@@ -238,11 +238,30 @@ export class LegalTermsPageComponent {
   protected readonly schedulingId = signal<string | null>(null);
   protected readonly effectiveFromInput = signal('');
   /**
-   * Whether this version needs an explicit accept before `effectiveFromInput` (blocking,
-   * `enforcementDate = effectiveFrom`) or is auto-accepted for everyone and only surfaces
-   * as a notification (`enforcementDate = null`).
+   * Whether this version ever requires an explicit accept (`enforcementDate` set, from
+   * `enforcementDateInput`) or is auto-accepted for everyone and only surfaces as a
+   * notification (`enforcementDate = null`).
    */
   protected readonly requiresApproval = signal(false);
+  /**
+   * When `requiresApproval` is on, the date acceptance becomes mandatory - independent of
+   * `effectiveFromInput` (DEC-T01's configurable grace period). Defaults to `effectiveFromInput`
+   * (immediate blocking) but the admin can push it later.
+   */
+  protected readonly enforcementDateInput = signal('');
+  /** The validated request, held while the admin confirms (or cancels) the warning. */
+  protected readonly pendingSchedule = signal<{
+    id: string;
+    effectiveFrom: string;
+    enforcementDate: string | null;
+  } | null>(null);
+  /** True once the form validated and the mass-notification warning is showing. */
+  protected readonly scheduleConfirmPending = computed(() => this.pendingSchedule() !== null);
+  /**
+   * Whether the admin picked `enforcementDateInput` by hand. While it's still untouched it
+   * follows `effectiveFromInput` (immediate blocking) instead of drifting out of range.
+   */
+  private readonly enforcementDateTouched = signal(false);
   protected readonly scheduling = signal(false);
   protected readonly scheduleError = signal<string | null>(null);
   protected readonly cancelScheduleCandidate = signal<AdminTermsVersion | null>(null);
@@ -267,6 +286,53 @@ export class LegalTermsPageComponent {
   /** Latest selectable `effectiveFrom`: 30 days from now. */
   protected effectiveFromMaxInput(): string {
     return dateInputDaysFromNow(30);
+  }
+
+  /** Earliest selectable `enforcementDate`: never before `effectiveFrom` (backend rejects it). */
+  protected enforcementDateMinInput(): string {
+    return this.effectiveFromInput() || this.effectiveFromMinInput();
+  }
+
+  /** Latest selectable `enforcementDate`: a generous 90-day grace window past `effectiveFrom`. */
+  protected enforcementDateMaxInput(): string {
+    const effectiveFrom = this.effectiveFromInput();
+    return effectiveFrom ? dateInputDaysAfterIso(effectiveFrom, 90) : this.effectiveFromMaxInput();
+  }
+
+  /**
+   * Toggling the checkbox on seeds `enforcementDateInput` with `effectiveFromInput` (immediate
+   * blocking) when it's still empty, so the date field never opens blank.
+   */
+  protected setRequiresApproval(checked: boolean): void {
+    this.requiresApproval.set(checked);
+    if (checked && !this.enforcementDateInput()) {
+      this.enforcementDateInput.set(this.effectiveFromInput());
+    }
+  }
+
+  /**
+   * Keeps the deadline coherent when `effectiveFrom` moves after the checkbox was ticked: an
+   * untouched (or now out-of-range) deadline follows the new date, so the admin never gets a
+   * "deadline earlier than the active date" error on a field they never edited, nor a grace
+   * period nobody chose.
+   */
+  protected setEffectiveFrom(value: string): void {
+    this.effectiveFromInput.set(value);
+    if (!this.requiresApproval()) return;
+    const current = this.enforcementDateInput();
+    const outOfRange =
+      !!current &&
+      !!value &&
+      (current < this.enforcementDateMinInput() || current > this.enforcementDateMaxInput());
+    if (!current || !this.enforcementDateTouched() || outOfRange) {
+      this.enforcementDateInput.set(value);
+      this.enforcementDateTouched.set(false);
+    }
+  }
+
+  protected setEnforcementDate(value: string): void {
+    this.enforcementDateInput.set(value);
+    this.enforcementDateTouched.set(true);
   }
 
   /** The configured cooldown (DEC-T05), to spell it out in the date field's hint. */
@@ -570,14 +636,27 @@ export class LegalTermsPageComponent {
     // `!= null`: a DRAFT may come back with `enforcementDate` omitted rather than `null`, and
     // that must not open the toggle on "requires approval" (it would block every user).
     this.requiresApproval.set(version.enforcementDate != null);
+    this.enforcementDateInput.set(
+      utcIsoToDateInput(version.enforcementDate) || this.effectiveFromInput(),
+    );
+    this.enforcementDateTouched.set(false);
   }
 
   protected cancelScheduleForm(): void {
     this.schedulingId.set(null);
     this.requiresApproval.set(false);
+    this.enforcementDateInput.set('');
+    this.enforcementDateTouched.set(false);
+    this.pendingSchedule.set(null);
   }
 
-  protected confirmSchedule(): void {
+  /**
+   * Validates the form and, once it's valid, holds off on the actual POST until
+   * {@link confirmScheduleNotify} - scheduling now fires `TERMS_VERSION_SCHEDULED`
+   * (DEC-T22 in tpi-users), which notifies every active user, so it needs its own
+   * explicit confirmation step instead of submitting the instant this form is valid.
+   */
+  protected requestSchedule(): void {
     const id = this.schedulingId();
     const effectiveFrom = dateInputToUtcIso(this.effectiveFromInput());
     // A second click while the first POST is in flight would get a 409 (only one SCHEDULED at
@@ -604,30 +683,76 @@ export class LegalTermsPageComponent {
       return;
     }
 
-    // Needs explicit accept by effectiveFrom, or auto-accepted for everyone with just a notice.
-    // enforcementDate is intentionally always effectiveFrom or null for now - there is no
-    // separate grace period, so an ACTIVE version requiring approval blocks immediately and
-    // the banner's "accept now" branch only ever fires for a still-SCHEDULED version. A
-    // configurable delay (e.g. "block N days after effectiveFrom") would need its own admin
-    // field and backend support; out of scope here.
-    const enforcementDate = this.requiresApproval() ? effectiveFrom : null;
+    // Needs explicit accept by enforcementDate, or auto-accepted for everyone with just a
+    // notice. enforcementDate is independent from effectiveFrom (DEC-T01's configurable
+    // grace period) - the admin picks it via enforcementDateInput, defaulting to
+    // effectiveFrom (immediate blocking) but freely pushable later.
+    let enforcementDate: string | null = null;
+    if (this.requiresApproval()) {
+      // Guards the picker's own min/max too, same as effectiveFromInput above: below the
+      // min (< effectiveFrom) gets the specific message, above the max (or unparseable)
+      // gets the generic one, same split effectiveFromInput's own check doesn't need
+      // because it only has one message either way. An empty field is an error of its own:
+      // falling back to effectiveFrom would silently turn a cleared deadline into immediate
+      // blocking (plus a mass notification).
+      const enforcementInput = this.enforcementDateInput();
+      if (!enforcementInput) {
+        this.scheduleError.set(this.i18n.t('admin.legalTerms.errors.enforcementDateRequired'));
+        return;
+      }
+      if (enforcementInput < this.enforcementDateMinInput()) {
+        this.scheduleError.set(
+          this.i18n.t('admin.legalTerms.errors.enforcementDateBeforeEffectiveFrom'),
+        );
+        return;
+      }
+      enforcementDate = dateInputToUtcIso(enforcementInput);
+      if (!enforcementDate || enforcementInput > this.enforcementDateMaxInput()) {
+        this.scheduleError.set(this.i18n.t('admin.legalTerms.errors.enforcementDateOutOfRange'));
+        return;
+      }
+    }
+    this.scheduleError.set(null);
+    this.pendingSchedule.set({ id, effectiveFrom, enforcementDate });
+  }
+
+  protected cancelScheduleConfirm(): void {
+    this.pendingSchedule.set(null);
+  }
+
+  /** Actually submits the schedule, once the admin confirmed the mass-notification warning. */
+  protected confirmScheduleNotify(): void {
+    const pending = this.pendingSchedule();
+    // A second click while the first POST is in flight would get a 409 (only one SCHEDULED at
+    // a time) and show it over a schedule that actually went through.
+    if (!pending || this.scheduling()) return;
     this.scheduleError.set(null);
     this.scheduling.set(true);
-    this.adminTerms.schedule(id, { effectiveFrom, enforcementDate }).subscribe({
-      next: () => {
-        this.scheduling.set(false);
-        this.schedulingId.set(null);
-        this.versionsResource.reload();
-      },
-      error: (error: unknown) => {
-        this.scheduling.set(false);
-        this.scheduleError.set(
-          error instanceof ApiError
-            ? error.message
-            : this.i18n.t('admin.legalTerms.errors.scheduleFailed'),
-        );
-      },
-    });
+    this.adminTerms
+      .schedule(pending.id, {
+        effectiveFrom: pending.effectiveFrom,
+        enforcementDate: pending.enforcementDate,
+      })
+      .subscribe({
+        next: () => {
+          this.scheduling.set(false);
+          this.pendingSchedule.set(null);
+          this.schedulingId.set(null);
+          this.versionsResource.reload();
+        },
+        error: (error: unknown) => {
+          this.scheduling.set(false);
+          // Goes back to the form (not the confirm step) so the error shows next to the
+          // fields it's about, same as every other validation error in this form. Dropping
+          // pendingSchedule also keeps a stray confirmScheduleNotify() from resubmitting it.
+          this.pendingSchedule.set(null);
+          this.scheduleError.set(
+            error instanceof ApiError
+              ? error.message
+              : this.i18n.t('admin.legalTerms.errors.scheduleFailed'),
+          );
+        },
+      });
   }
 
   protected requestCancelSchedule(version: AdminTermsVersion): void {

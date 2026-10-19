@@ -48,7 +48,8 @@
     }
 
     <div class="rule" role="status" aria-live="polite">
-      <p [class.rule-ok]="countOk()">
+      <p class="rule-count" [class.rule-ok]="countOk()">
+        <generic-icon [name]="countOk() ? 'check' : 'alert'" [size]="14" />
         {{
           'courses.calibration.goldenSetEditor.caseCount'
             | t: { count: cases().length, min: minCases, max: maxCases }

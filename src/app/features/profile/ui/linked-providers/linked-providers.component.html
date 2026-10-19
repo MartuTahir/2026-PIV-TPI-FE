@@ -15,8 +15,9 @@
           </p>
           @if (usernameOf(provider.id)) {
             <generic-button
+              [block]="true"
               variant="ghost"
-              size="sm"
+              size="md"
               [disabled]="busyProvider() !== null"
               (click)="askUnlink(provider.id)"
             >
@@ -24,8 +25,9 @@
             </generic-button>
           } @else {
             <generic-button
+              [block]="true"
               variant="primary"
-              size="sm"
+              size="md"
               [disabled]="busyProvider() !== null"
               (click)="link(provider.id)"
             >

@@ -80,6 +80,7 @@
               [value]="hexDraft()"
               [attr.aria-label]="'courses.colorPicker.hexAria' | t"
               [attr.aria-invalid]="!hexValid()"
+              [attr.aria-describedby]="hexValid() ? null : hexErrorId"
               (input)="onHexInput($event)"
             />
           </label>
@@ -93,6 +94,12 @@
             (input)="onNativePicker($event)"
           />
         </div>
+        @if (!hexValid()) {
+          <p class="hex-error" [id]="hexErrorId">
+            <generic-icon name="alert" [size]="14" />
+            {{ 'courses.colorPicker.hexInvalid' | t }}
+          </p>
+        }
 
         <generic-button
           variant="ghost"

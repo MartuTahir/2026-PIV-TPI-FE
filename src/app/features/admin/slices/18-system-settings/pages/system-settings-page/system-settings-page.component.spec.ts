@@ -1,0 +1,453 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { Observable, Subject, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  SystemSettingKey,
+  SystemSettingValueMap,
+  SystemSettingsService,
+  TypedSystemSetting,
+} from '../../../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../../../../core/config/system-settings/system-settings.testing';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../../core/services/toast.service';
+
+import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
+
+describe('SystemSettingsPageComponent', () => {
+  let fixture: ComponentFixture<SystemSettingsPageComponent>;
+  let settings: SystemSettingsStub;
+  let toast: {
+    success: ReturnType<typeof vi.fn>;
+    warning: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+  };
+  let element: HTMLElement;
+
+  beforeEach(() => {
+    settings = createSystemSettingsStub();
+    toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [SystemSettingsPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: settings },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    fixture = TestBed.createComponent(SystemSettingsPageComponent);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
+  const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
+  const button = (text: string): HTMLButtonElement =>
+    Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
+  const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
+  const confirmation = (): HTMLElement | null =>
+    element.querySelector('generic-drawer [role="dialog"]');
+
+  const choose = (select: HTMLSelectElement, value: string): void => {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  const type = (input: HTMLInputElement, value: string): void => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  const leave = (input: HTMLInputElement): void => {
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+  };
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const submit = async (): Promise<void> => {
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await settle();
+  };
+
+  it('shows a placeholder while the settings load', () => {
+    settings.isLoaded.set(false);
+    settings.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(element.querySelector('form')).toBeNull();
+    expect(element.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('offers to retry when the settings could not be loaded', () => {
+    const reload = vi.spyOn(settings, 'reload');
+    settings.isLoaded.set(false);
+    settings.hasLoadError.set(true);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('No se pudo cargar la configuración');
+    button('Reintentar').click();
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('shows the saved settings with readable choices and nothing to save', () => {
+    expect(selects().map(select => select.value)).toEqual([
+      'es',
+      'America/Argentina/Cordoba',
+      'dd/MM/yyyy HH:mm',
+      'es-AR',
+    ]);
+    expect(inputs().map(input => input.value)).toEqual(['7', '30', '180']);
+    expect(selects()[1].selectedOptions[0].textContent).toContain(
+      'GMT-03:00 · Córdoba (Argentina)',
+    );
+    expect(selects()[2].selectedOptions[0].textContent).toContain('25/10/2026 14:45');
+    expect(selects()[3].selectedOptions[0].textContent).toContain(
+      'Español (Argentina) · 1.234.567,89',
+    );
+    expect(element.textContent).toContain('No hay cambios sin guardar.');
+    expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('names what is pending as soon as a setting changes', () => {
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+    type(inputs()[1], '45');
+
+    expect(element.textContent).toContain(
+      'Sin guardar: Formato de fecha y hora y Período de los reportes.',
+    );
+    expect(button('Guardar cambios').disabled).toBe(false);
+  });
+
+  it('saves only the changed settings, confirms it and keeps a saved note', async () => {
+    const update = vi.spyOn(settings, 'update');
+    choose(selects()[3], 'en-US');
+    type(inputs()[1], '14');
+
+    await submit();
+
+    expect(update.mock.calls).toEqual([
+      ['SYS-04', 'en-US'],
+      ['SYS-05', { minDays: 7, defaultDays: 14, maxDays: 180 }],
+    ]);
+    expect(toast.success).toHaveBeenCalledWith(
+      'Configuración guardada',
+      'Los cambios ya se aplican en toda la plataforma.',
+    );
+    expect(element.textContent).toContain('Guardado a las');
+    expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('asks in a drawer, not a modal, before a language or time zone change reaches every user', async () => {
+    const update = vi.spyOn(settings, 'update');
+    choose(selects()[0], 'en');
+
+    await submit();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    expect(confirmation()?.getAttribute('aria-label')).toBe(
+      '¿Aplicar el cambio a toda la plataforma?',
+    );
+    expect(confirmation()?.textContent).toContain('Antes: Español');
+    expect(confirmation()?.textContent).toContain('Después: English');
+    expect(confirmation()!.contains(document.activeElement)).toBe(true);
+
+    button('Aplicar a toda la plataforma').click();
+    await settle();
+
+    expect(update.mock.calls).toEqual([['SYS-01', 'en']]);
+    expect(confirmation()).toBeNull();
+    // The confirmation left with the focused button: focus lands on the status line, not <body>.
+    expect(document.activeElement).toBe(element.querySelector('.actions-note'));
+  });
+
+  it('keeps editing when the confirmation is cancelled, with Esc as well', async () => {
+    const update = vi.spyOn(settings, 'update');
+    choose(selects()[1], 'UTC');
+    await submit();
+
+    button('Seguir editando').click();
+    await settle();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(confirmation()).toBeNull();
+    expect(selects()[1].value).toBe('UTC');
+    expect(document.activeElement).toBe(button('Guardar cambios'));
+
+    await submit();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+
+    expect(confirmation()).toBeNull();
+  });
+
+  it('drops the confirmation when the language or time zone change is undone', async () => {
+    choose(selects()[0], 'en');
+    await submit();
+
+    choose(selects()[0], 'es');
+
+    expect(confirmation()).toBeNull();
+  });
+
+  it('waits for the admin to leave a limit before pointing at its problem', () => {
+    type(inputs()[1], '3');
+
+    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+
+    leave(inputs()[1]);
+
+    expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(inputs()[0].getAttribute('aria-invalid')).toBeNull();
+    expect(element.textContent).toContain(
+      'El período por defecto no puede ser menor que el mínimo.',
+    );
+
+    type(inputs()[1], '30');
+
+    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('blocks the save and marks both fields of the broken rule', async () => {
+    const update = vi.spyOn(settings, 'update');
+    type(inputs()[1], '200');
+
+    await submit();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(element.textContent).toContain(
+      'El período por defecto no puede ser mayor que el máximo.',
+    );
+    expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(inputs()[2].getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('keeps a rejected value next to its error while applying the others', async () => {
+    const applied = settings.update.bind(settings);
+    settings.update = <K extends SystemSettingKey>(
+      key: K,
+      value: SystemSettingValueMap[K],
+    ): Observable<TypedSystemSetting<K>> =>
+      key === 'SYS-02'
+        ? throwError(() => new HttpErrorResponse({ status: 400 }))
+        : applied(key, value);
+    choose(selects()[0], 'en');
+    choose(selects()[1], 'UTC');
+
+    await submit();
+    button('Aplicar a toda la plataforma').click();
+    await settle();
+
+    expect(settings.settings().language).toBe('en');
+    expect(selects()[1].value).toBe('UTC');
+    expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(element.textContent).toContain('El servidor no aceptó este valor.');
+    expect(toast.warning).toHaveBeenCalled();
+  });
+
+  it('moves focus to the message of a period the server rejected, and says nothing was saved', async () => {
+    settings.update = (): Observable<never> =>
+      throwError(() => new HttpErrorResponse({ status: 400 }));
+    type(inputs()[2], '200');
+
+    await submit();
+
+    const callout = element.querySelector<HTMLElement>('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('El servidor no aceptó este valor.');
+    expect(document.activeElement).toBe(callout);
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se guardaron los cambios',
+      'La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo.',
+    );
+  });
+
+  it('discards the changes back to the saved settings', () => {
+    choose(selects()[0], 'en');
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+
+    expect(selects()[0].value).toBe('es');
+    expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('holds a navigation back while there are unsaved changes', async () => {
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    expect(page.canLeave('/admin/parameters')).toBe(true);
+
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+
+    expect(page.canLeave('/admin/parameters')).toBe(false);
+    fixture.detectChanges();
+    expect(dialog()?.textContent).toContain('¿Salir sin guardar la configuración?');
+
+    button('Salir sin guardar').click();
+    await settle();
+
+    expect(navigate).toHaveBeenCalledWith('/admin/parameters');
+  });
+
+  it('keeps unsaved edits when the saved settings reload', () => {
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+
+    settings.settings.update(saved => ({ ...saved, numberLocale: 'en-US' }));
+    fixture.detectChanges();
+
+    expect(selects()[2].value).toBe('yyyy-MM-dd HH:mm');
+  });
+
+  it('takes what another admin saved meanwhile for the fields this admin did not edit', async () => {
+    const update = vi.spyOn(settings, 'update');
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+
+    settings.settings.update(saved => ({ ...saved, numberLocale: 'en-US', language: 'en' }));
+    fixture.detectChanges();
+
+    expect(selects()[3].value).toBe('en-US');
+    expect(selects()[0].value).toBe('en');
+    expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
+
+    await submit();
+
+    expect(confirmation()).toBeNull();
+    expect(update.mock.calls).toEqual([['SYS-03', 'yyyy-MM-dd HH:mm']]);
+  });
+
+  it('lets the admin leave while saving, and the save still finishes and reports', async () => {
+    const page = fixture.componentInstance;
+    const answer = new Subject<TypedSystemSetting<'SYS-03'>>();
+    settings.update = <K extends SystemSettingKey>(): Observable<TypedSystemSetting<K>> =>
+      answer as unknown as Observable<TypedSystemSetting<K>>;
+    choose(selects()[2], 'yyyy-MM-dd HH:mm');
+    await submit();
+
+    expect(page.canLeave('/admin/parameters')).toBe(true);
+    expect(dialog()).toBeNull();
+
+    // A save cut by the page's destruction would never answer, and never toast.
+    fixture.destroy();
+    answer.next({ key: 'SYS-03', value: 'yyyy-MM-dd HH:mm', version: 2 });
+    answer.complete();
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'Configuración guardada',
+      'Los cambios ya se aplican en toda la plataforma.',
+    );
+  });
+
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        element.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('explains the screen and each group of settings, one help per heading', () => {
+      // GIVEN / WHEN
+      const labels = triggers().map(button => button.getAttribute('aria-label'));
+
+      // THEN
+      expect(labels).toEqual([
+        'Ayuda: Configuración del sistema',
+        'Ayuda: Idioma y región',
+        'Ayuda: Formatos',
+        'Ayuda: Período de los reportes',
+      ]);
+    });
+
+    it('keeps each help beside its heading, out of headings, labels and group names', () => {
+      // GIVEN
+      const buttons = triggers();
+      const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
+
+      // WHEN / THEN
+      for (const button of buttons) {
+        expect(button.closest('h1, h2, h3, legend, label')).toBeNull();
+      }
+
+      expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
+        'h-settings-region',
+        'h-settings-formats',
+        'h-settings-reports',
+      ]);
+
+      for (const group of groups) {
+        const heading = element.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+        expect(group.getAttribute('role')).toBe('group');
+        expect(group.querySelector('legend')).toBeNull();
+        expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+      }
+    });
+
+    it('drops the descriptions under the headings: the helps carry them now', () => {
+      // GIVEN / WHEN
+      const hints = element.querySelector('.page-subtitle, .group-hint');
+      const text = element.textContent;
+
+      // THEN
+      expect(hints).toBeNull();
+      expect(text).not.toContain('Los cambios se aplican apenas los guardás');
+    });
+  });
+
+  describe('preview', () => {
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('shows how the saved settings look, beside the form', () => {
+      expect(preview()).toContain('Español');
+      expect(preview()).toContain('GMT-03:00 · Córdoba (Argentina)');
+      expect(preview()).toContain('25/10/2026 14:45');
+      expect(preview()).toContain('1.234.567,89');
+      expect(preview()).toContain('30 días (entre 7 y 180)');
+    });
+
+    it('follows the draft as the admin changes it', () => {
+      choose(selects()[2], 'yyyy-MM-dd HH:mm');
+      choose(selects()[3], 'en-US');
+      type(inputs()[1], '45');
+
+      expect(preview()).toContain('2026-10-25 14:45');
+      expect(preview()).toContain('1,234,567.89');
+      expect(preview()).toContain('45 días (entre 7 y 180)');
+    });
+
+    it('hides the period while the limits are not valid', () => {
+      type(inputs()[1], '500');
+
+      expect(preview()).not.toContain('días (entre');
+    });
+
+    it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
+      choose(selects()[0], 'en');
+      await submit();
+
+      const summary = element.querySelector('.summary')!;
+      expect(summary.contains(button('Guardar cambios'))).toBe(true);
+      expect(confirmation()).not.toBeNull();
+      expect(summary.contains(confirmation())).toBe(false);
+    });
+  });
+
+  it('maps each failed save to the message the admin can act on', () => {
+    expect(saveErrorKey(new HttpErrorResponse({ status: 400 }))).toBe(
+      'admin.settings.errors.rejected',
+    );
+    expect(saveErrorKey(new HttpErrorResponse({ status: 403 }))).toBe(
+      'admin.settings.errors.forbidden',
+    );
+    expect(saveErrorKey(new HttpErrorResponse({ status: 0 }))).toBe(
+      'admin.settings.errors.network',
+    );
+    expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
+  });
+});

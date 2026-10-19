@@ -24,8 +24,6 @@ export const ACCOUNTING_ENDPOINTS = {
   myLivesMovements: (courseId: string): string => `${accounts(courseId)}/me/lives-movements`,
   /** STUDENT (PUT): replaces the whole set of own equipped item instances. */
   myEquippedItems: (courseId: string): string => `${accounts(courseId)}/me/items/equipped`,
-  /** STUDENT: own coins reserved by Market orders still in progress (PENDING holds). */
-  myCoinHolds: (courseId: string): string => `${accounts(courseId)}/me/coin-holds`,
 
   /** ADMIN, PROFESSOR: balance and lives of a student. */
   studentAccount: (courseId: string, studentId: string): string => student(courseId, studentId),
@@ -35,9 +33,6 @@ export const ACCOUNTING_ENDPOINTS = {
   /** ADMIN: item history of a student, paged. */
   studentItemsHistory: (courseId: string, studentId: string): string =>
     `${student(courseId, studentId)}/items-history`,
-  /** ADMIN, STUDENT (own only): lives and items as Roadmap reads them. */
-  studentEquipSummary: (courseId: string, studentId: string): string =>
-    `${student(courseId, studentId)}/equip-summary`,
   /** ADMIN: coins movements of a student, paged. */
   studentCoinsMovements: (courseId: string, studentId: string): string =>
     `${student(courseId, studentId)}/coins-movements`,

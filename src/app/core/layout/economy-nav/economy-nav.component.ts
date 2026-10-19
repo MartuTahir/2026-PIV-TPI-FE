@@ -4,12 +4,12 @@ import { RouterLink } from '@angular/router';
 import { TPipe } from '../../i18n';
 
 /** Section of the Economía hub. */
-export type EconomySection = 'wallet' | 'market' | 'inventory';
+export type EconomySection = 'wallet' | 'inventory';
 
 /**
- * Tab nav shared by every Economía screen (wallet, market, inventory), so the
- * three sections look and behave the same wherever the student lands. With a `course`, the wallet
- * and inventory links carry it, so switching section keeps the course the student was looking at.
+ * Tab nav shared by the Economía screens (wallet, inventory), so both sections look and behave
+ * the same wherever the student lands. With a `course`, the links carry it, so switching section
+ * keeps the course the student was looking at.
  */
 @Component({
   selector: 'app-economy-nav',
@@ -23,13 +23,6 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
         [attr.aria-current]="current() === 'wallet' ? 'page' : null"
       >
         {{ 'accounting.nav.wallet' | t }}
-      </a>
-      <a
-        class="tpi-tab"
-        routerLink="/marketplace"
-        [attr.aria-current]="current() === 'market' ? 'page' : null"
-      >
-        {{ 'accounting.nav.market' | t }}
       </a>
       <a
         class="tpi-tab"

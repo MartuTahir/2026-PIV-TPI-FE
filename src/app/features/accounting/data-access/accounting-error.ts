@@ -10,10 +10,13 @@ import {
  * How the economy page explains a failed call (agreed with Accounting for HU114, grouped by the
  * `code` of the common error contract, `docs/api_doc/error-catalog.md` of tpi-accounting):
  * - `session-expired`: there is no valid session; the student has to sign in again;
- * - `forbidden`: the signed-in role cannot read it;
+ * - `forbidden`: the signed-in role cannot read it, or Courses no longer counts the student as
+ *   a participant. The latter is how most unenrollments answer (tpi-accounting#228), so an
+ *   unenrollment does not always read as `inactive`;
  * - `no-account`: the student is not enrolled in that course, so Accounting has no account;
  * - `provisioning`: the student is enrolled but the account is still being created;
- * - `inactive`: the account exists but was closed (unenrolled);
+ * - `inactive`: Accounting already closed the account (unenrolled) while Courses still
+ *   authorizes the student, the window before Courses processes the unenrollment (#228);
  * - `busy`: another operation held the account; nothing was written;
  * - `unavailable`: the service, a service behind it or the gateway did not answer, or the
  *   gateway does not expose the route;

@@ -54,6 +54,13 @@
   color: var(--tpi-success);
 }
 
+/* Check or alert icon next to the count, so the rule state does not rely on its color. */
+.rule-count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .cases {
   display: grid;
   gap: var(--space-3);
