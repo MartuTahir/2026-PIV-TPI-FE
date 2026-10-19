@@ -24,6 +24,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -128,10 +129,81 @@ export class GeneralSectionCardComponent {
     return section.accessState === 'LOCKED';
   }
 
+  private readonly store = inject(RoadmapStore, { optional: true });
+
   /** Number of active activities of a unit, shown in its summary row. */
   activityCount(section: SectionResponse): number {
     return section.activeActivityCount ?? 0;
   }
+
+  /** Descriptive stats list for the section (subsections, resources, challenges). */
+  readonly statsList = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    const stats: string[] = [];
+
+    const subsectionsCount = this.subsections().length;
+    if (subsectionsCount > 0) {
+      stats.push(
+        this.i18n.t(
+          subsectionsCount === 1
+            ? 'courses.sectionCard.subsectionsOne'
+            : 'courses.sectionCard.subsectionsMany',
+          { count: subsectionsCount },
+        ),
+      );
+    }
+
+    const unit = this.store?.unitOfCourseSection(this.section().title);
+    if (unit) {
+      const theoryNodes = unit.activities.filter(a => a.type === 'theory');
+      const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
+      const materials = this.store?.materialChoicesOf(unit.id);
+      const unlinkedMaterials =
+        materials?.status === 'ready'
+          ? materials.materials.filter(m => !linkedContentIds.has(m.contentId))
+          : [];
+      const resourcesCount = theoryNodes.length + unlinkedMaterials.length;
+
+      const challengesCount = unit.activities.filter(
+        a =>
+          a.type === 'theoretical-challenge' ||
+          a.type === 'practical-challenge' ||
+          a.type === 'boss',
+      ).length;
+
+      if (resourcesCount > 0) {
+        stats.push(
+          this.i18n.t(
+            resourcesCount === 1
+              ? 'courses.sectionCard.resourcesOne'
+              : 'courses.sectionCard.resourcesMany',
+            { count: resourcesCount },
+          ),
+        );
+      }
+
+      if (challengesCount > 0) {
+        stats.push(
+          this.i18n.t(
+            challengesCount === 1
+              ? 'courses.sectionCard.challengesOne'
+              : 'courses.sectionCard.challengesMany',
+            { count: challengesCount },
+          ),
+        );
+      }
+    } else if (this.section().activeActivityCount > 0) {
+      const count = this.section().activeActivityCount;
+      stats.push(
+        this.i18n.t(
+          count === 1 ? 'courses.sectionCard.activitiesOne' : 'courses.sectionCard.activities',
+          { count },
+        ),
+      );
+    }
+
+    return stats;
+  });
 
   isCompletionPending(section: SectionResponse): boolean {
     return this.completingSectionId() === section.id;

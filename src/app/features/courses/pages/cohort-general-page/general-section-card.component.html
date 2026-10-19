@@ -51,6 +51,19 @@
             </section>
           }
         </div>
+        @if (statsList().length > 0) {
+          <span
+            class="section-stats"
+            [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
+          >
+            @for (stat of statsList(); track stat; let isLast = $last) {
+              <span class="stat">{{ stat }}</span>
+              @if (!isLast) {
+                <span class="stat-separator" aria-hidden="true">·</span>
+              }
+            }
+          </span>
+        }
         <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -160,20 +173,16 @@
           }
         </div>
 
-        @if (activityCount(section()) > 0 || subsections().length > 0) {
+        @if (statsList().length > 0) {
           <span
             class="section-stats"
             [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
           >
-            @if (activityCount(section()) > 0) {
-              <span class="stat">
-                {{ 'courses.sectionCard.activities' | t: { count: activityCount(section()) } }}
-              </span>
-            }
-            @if (subsections().length > 0) {
-              <span class="stat">
-                {{ 'courses.sectionCard.subsectionsCount' | t: { count: subsections().length } }}
-              </span>
+            @for (stat of statsList(); track stat; let isLast = $last) {
+              <span class="stat">{{ stat }}</span>
+              @if (!isLast) {
+                <span class="stat-separator" aria-hidden="true">·</span>
+              }
             }
           </span>
         }
