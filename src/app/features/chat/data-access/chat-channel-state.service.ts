@@ -9,6 +9,7 @@ import {
   SendStompChatMessagePayload,
 } from './chat.models';
 import { referenceTo } from './chat-reply.logic';
+import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatStompService } from './chat-stomp.service';
 
 /** Identifier the server gives a stored message; a local one cannot be answered yet. */
@@ -120,11 +121,13 @@ export class ChatChannelStateService {
       });
 
     const channelTopic = `/topic/channels/${channelId}`;
-    this.channelSubscription = this.stomp.subscribe<ChatLiveMessage>(channelTopic).subscribe({
-      next: broadcast => {
-        this.handlePublicMessageBroadcast(broadcast);
-      },
-    });
+    this.channelSubscription = this.stomp
+      .subscribe<ChatLiveMessage | ChatMessageModeratedEvent>(channelTopic)
+      .subscribe({
+        next: broadcast => {
+          this.handlePublicBroadcast(broadcast);
+        },
+      });
   }
 
   /**
@@ -420,6 +423,49 @@ export class ChatChannelStateService {
         return msg;
       }),
     );
+  }
+
+  /**
+   * Internal dispatcher for incoming public broadcast messages and moderation events from the channel topic.
+   */
+  handlePublicBroadcast(payload: ChatLiveMessage | ChatMessageModeratedEvent): void {
+    if (!payload) {
+      return;
+    }
+
+    if ('eventType' in payload && payload.eventType === 'MESSAGE_MODERATED') {
+      this.handleMessageModeratedEvent(payload);
+      return;
+    }
+
+    this.handlePublicMessageBroadcast(payload as ChatLiveMessage);
+  }
+
+  /**
+   * Updates state when a real-time moderation event arrives from /topic/channels/{channelId}.
+   */
+  handleMessageModeratedEvent(event: ChatMessageModeratedEvent): boolean {
+    if (!event?.messageId) {
+      return false;
+    }
+
+    let updated = false;
+    this.messages.update(list =>
+      list.map(msg => {
+        if (msg.id === event.messageId || msg.clientMessageId === event.messageId) {
+          updated = true;
+          return {
+            ...msg,
+            status: 'BLOCKED',
+            moderationStatus: 'BLOCKED',
+            displayMessage: event.displayMessage || 'Este mensaje fue eliminado por moderación.',
+            blockedAt: event.timestamp,
+          };
+        }
+        return msg;
+      }),
+    );
+    return updated;
   }
 
   /**

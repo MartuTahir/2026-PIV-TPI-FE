@@ -592,5 +592,42 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(blocked.displayMessage).toBe('El mensaje no fue enviado porque incumple las normas.');
       expect(service.pendingReviewCount()).toBe(0);
     });
+
+    it('mutates delivered message to BLOCKED upon receiving MESSAGE_MODERATED on channel topic', () => {
+      service.initializeChannel('channel-101');
+
+      // Seed a delivered message from another user in the room
+      service.seedDelivered(
+        [
+          {
+            id: 'msg-reported-123',
+            authorId: 'user-offender',
+            authorRole: 'STUDENT',
+            content: 'Mensaje que bypasseó el filtro',
+            createdAt: '2026-10-19T14:00:00Z',
+          },
+        ],
+        'viewer-1',
+      );
+
+      expect(service.messages()[0].status).toBe('DELIVERED');
+
+      // Real-time moderation broadcast arrives on /topic/channels/channel-101
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        eventType: 'MESSAGE_MODERATED',
+        messageId: 'msg-reported-123',
+        channelId: 'channel-101',
+        deliveryStatus: 'BLOCKED',
+        moderationStatus: 'BLOCKED',
+        displayMessage: 'Este mensaje fue eliminado por moderación.',
+        timestamp: '2026-10-19T14:30:00Z',
+      });
+
+      const updated = service.messages()[0];
+      expect(updated.status).toBe('BLOCKED');
+      expect(updated.moderationStatus).toBe('BLOCKED');
+      expect(updated.displayMessage).toBe('Este mensaje fue eliminado por moderación.');
+      expect(updated.blockedAt).toBe('2026-10-19T14:30:00Z');
+    });
   });
 });
