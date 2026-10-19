@@ -3851,8 +3851,6 @@
       "items": "Ítems"
     },
     "header": {
-      "courseSelect": "Curso",
-      "noOtherCourses": "No tenés otros cursos",
       "tabs": {
         "store": "Tienda",
         "chests": "Cofres"
@@ -6980,8 +6978,6 @@
       "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
       "wallet": "Billetera",
       "inventory": "Inventario",
-      "course": "Curso",
-      "noOtherCourses": "No tenés otros cursos",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
@@ -13859,6 +13855,9 @@
       "serviceUnavailable": "El servicio no está disponible en este momento. Intente más tarde.",
       "generic": "Ocurrió un error al cargar los intentos de los alumnos."
     }
+  },
+  "courseSwitcher": {
+    "label": "Curso"
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",

@@ -1,0 +1,20 @@
+@if (others().length > 0) {
+  <!-- TODO(ui-kit#174): the kit labels the menu with the trigger text (the current course);
+       the group name below does not reach it, since the menu renders in an overlay. -->
+  <div class="picker" role="group" [attr.aria-label]="'courseSwitcher.label' | t">
+    <generic-dropdown
+      [label]="currentName()"
+      [items]="others()"
+      align="right"
+      (itemSelect)="courseChange.emit($event.id)"
+    >
+      <generic-icon name="book" [size]="18" />
+    </generic-dropdown>
+  </div>
+} @else {
+  <p class="single">
+    <generic-icon name="book" [size]="18" />
+    <span class="tpi-sr-only">{{ 'courseSwitcher.label' | t }}:</span>
+    {{ currentName() }}
+  </p>
+}

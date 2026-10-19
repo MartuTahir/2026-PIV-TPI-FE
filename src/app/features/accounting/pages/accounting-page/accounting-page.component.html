@@ -10,22 +10,12 @@
     <div class="title-row">
       <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
       @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
-        <div
-          class="course-switch"
-          role="group"
-          [attr.aria-label]="'accounting.page.course' | t"
-          (click)="matchMenuWidth($event)"
-          (keydown)="matchMenuWidth($event)"
-        >
-          <generic-dropdown
-            [label]="current.courseName"
-            [items]="courseItems()"
-            align="right"
-            (itemSelect)="onCourseChange($event.id)"
-          >
-            <generic-icon name="book" [size]="18" />
-          </generic-dropdown>
-        </div>
+        <app-course-switcher
+          [courses]="switchableCourses()"
+          [courseId]="current.courseId"
+          [currentName]="current.courseName"
+          (courseChange)="onCourseChange($event)"
+        />
       }
     </div>
     <generic-subtitle class="subtitle">

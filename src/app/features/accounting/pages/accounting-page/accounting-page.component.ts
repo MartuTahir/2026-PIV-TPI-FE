@@ -2,26 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  Injector,
-  afterNextRender,
   computed,
   inject,
   linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { DOCUMENT } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import {
-  GenericDropdown,
-  GenericEmptyState,
-  GenericIcon,
-  GenericSpinner,
-  GenericSubtitle,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
-import type { GenericMenuItem } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSpinner, GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -53,6 +42,10 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  CourseSwitcherComponent,
+  SwitchableCourse,
+} from '../../../../shared/ui/course-switcher/course-switcher.component';
 
 /**
  * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
@@ -77,8 +70,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     TPipe,
     GenericEmptyState,
     AccountingLoadErrorComponent,
-    GenericDropdown,
-    GenericIcon,
+    CourseSwitcherComponent,
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
@@ -100,8 +92,6 @@ export class AccountingPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
-  private readonly document = inject(DOCUMENT);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -168,26 +158,10 @@ export class AccountingPageComponent {
     computation: () => 'all',
   });
 
-  /**
-   * Menu of the course picker, as in the market header: the trigger already names the
-   * current course, so it lists the other enrolled ones (or says there are none).
-   */
-  protected readonly courseItems = computed((): GenericMenuItem[] => {
-    this.i18n.lang();
-    const others = this.data
-      .courses()
-      .filter(c => c.courseId !== this.courseId())
-      .map(c => ({ id: c.courseId, label: c.courseName }));
-    return others.length > 0
-      ? others
-      : [
-          {
-            id: 'no-other-courses',
-            label: this.i18n.t('accounting.page.noOtherCourses'),
-            disabled: true,
-          },
-        ];
-  });
+  /** Courses of the picker, in the shape the shared course switcher takes. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
+    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
+  );
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {
@@ -272,32 +246,6 @@ export class AccountingPageComponent {
       queryParams: { course: courseId },
       queryParamsHandling: 'merge',
     });
-  }
-
-  /**
-   * Gives the open course menu the width of its trigger. The kit draws the menu in a CDK
-   * overlay outside this page, with a fixed minimum width and no input to match the trigger,
-   * so it is sized once rendered. Runs on every click or key inside the picker; it does
-   * nothing while the menu is closed (the trigger has no `aria-controls` then).
-   * TODO(ui-kit#174): replace with the dropdown's own trigger-width option.
-   */
-  protected matchMenuWidth(event: Event): void {
-    const trigger = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
-      '[aria-haspopup="menu"]',
-    );
-    afterNextRender(
-      () => {
-        const menuId = trigger?.getAttribute('aria-controls');
-        const menu = menuId ? this.document.getElementById(menuId) : null;
-        if (trigger && menu) {
-          const width = `${trigger.getBoundingClientRect().width}px`;
-          menu.style.boxSizing = 'border-box';
-          menu.style.minWidth = width;
-          menu.style.width = width;
-        }
-      },
-      { injector: this.injector },
-    );
   }
 
   protected reloadCourse(): void {

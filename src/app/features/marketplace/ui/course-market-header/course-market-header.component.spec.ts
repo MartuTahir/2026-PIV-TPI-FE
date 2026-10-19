@@ -62,7 +62,9 @@ describe('CourseMarketHeaderComponent', () => {
       'Programaci\u00f3n IV',
     );
     expect(element().querySelector('generic-breadcrumb')?.textContent).toContain('Vitrina');
-    expect(element().querySelector('generic-dropdown')).not.toBeNull();
+    expect(element().querySelector('app-course-switcher')?.textContent).toContain(
+      'Programación IV',
+    );
   });
 
   it('switches real courses while keeping the current market section', async () => {

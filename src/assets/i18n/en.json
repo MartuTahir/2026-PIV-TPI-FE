@@ -3850,8 +3850,6 @@
       "items": "Items"
     },
     "header": {
-      "courseSelect": "Course",
-      "noOtherCourses": "You don't have other courses",
       "tabs": {
         "store": "Store",
         "chests": "Chests"
@@ -6979,8 +6977,6 @@
       "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
       "wallet": "Wallet",
       "inventory": "Inventory",
-      "course": "Course",
-      "noOtherCourses": "You don't have other courses",
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
@@ -13840,6 +13836,9 @@
       "serviceUnavailable": "The service is currently unavailable. Please try again later.",
       "generic": "An error occurred while loading student attempts."
     }
+  },
+  "courseSwitcher": {
+    "label": "Course"
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
