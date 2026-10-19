@@ -2,8 +2,9 @@
   "termsAcceptance": {
     "loading": "Cargando los términos vigentes…",
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
-    "viewFull": "Ver términos completos",
-    "viewFullWithVersion": "Ver términos completos (versión {{ version }})",
+    "viewFull": "Ver términos vigentes",
+    "viewFullWithVersion": "Ver términos vigentes ({{ version }})",
+    "viewFullSummary": "Texto completo de los Términos y Condiciones que rigen hoy en la plataforma.",
     "acceptLabel": "Acepto los Términos y Condiciones"
   },
   "termsHistory": {
@@ -15,15 +16,9 @@
     "entryTitle": "Versión {{ version }}",
     "noun": "versiones"
   },
-  "termsNotice": {
-    "title": "Hay una nueva versión de los Términos y Condiciones",
-    "simple": "Publicamos una nueva versión. Todavía no es obligatorio aceptarla.",
-    "withDeadline": "A partir del {{ date }} vas a tener que aceptar los nuevos términos.",
-    "acceptNow": "Aceptar ya mismo",
-    "dismiss": "Entendido",
-    "actionFailed": "No pudimos procesar la acción. Probá de nuevo."
-  },
   "myTermsHistory": {
+    "title": "Historial de aceptaciones",
+    "summary": "Registro de cuándo aceptaste o retiraste cada versión.",
     "loading": "Cargando tu historial…",
     "loadError": "No pudimos cargar tu historial. Probá de nuevo en unos segundos.",
     "empty": "Todavía no aceptaste ni retiraste ningún término.",
@@ -2080,6 +2075,7 @@
     "skipToContent": "Saltar al contenido",
     "account": {
       "open": "Menú de cuenta de {{ name }}",
+      "termsPending": "Hay novedades en los Términos y Condiciones",
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
@@ -2554,7 +2550,6 @@
     "terms": {
       "title": "Términos y condiciones",
       "lead": "Reglamento de convivencia académica y uso del campus virtual.",
-      "accepted": "Aceptados (versión {{ version }})",
       "pending": "Todavía no los aceptaste.",
       "read": "Leer términos",
       "close": "Cerrar términos",
@@ -2565,13 +2560,18 @@
       "graceBody": "A partir del {{ date }} vas a tener que aceptar los nuevos términos para seguir usando la plataforma: {{ summary }}",
       "graceAccept": "Aceptar ahora",
       "graceAcceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos.",
+      "currentNoticeTitle": "Nueva versión vigente ({{ version }})",
+      "currentNoticeBody": "Esta versión ya rige y no bloquea tu uso. Podés leerla más abajo, aceptarla o marcarla como vista.",
+      "currentNoticeDismiss": "Entendido",
+      "currentNoticeAccept": "Aceptar ahora",
+      "currentNoticeFailed": "No pudimos procesar la acción. Probá de nuevo en unos segundos.",
       "cancelledNoticeTitle": "Lanzamiento cancelado",
       "cancelledNoticeBody": "Se canceló el lanzamiento de la versión {{ cancelled }}. Seguís con la versión actual ({{ continuing }}).",
       "cancelledNoticeBodyNoContinuing": "Se canceló el lanzamiento de la versión {{ cancelled }}. No hay cambios en tus términos.",
       "cancelledNoticeDismiss": "Entendido",
       "cancelledNoticeDismissFailed": "No pudimos registrar que lo viste. Probá de nuevo en unos segundos.",
-      "upcomingTitle": "Próxima versión",
-      "upcoming": "La versión {{ version }} ya está programada: {{ summary }}",
+      "upcomingTitle": "Próxima versión ({{ version }}): entra en vigencia el {{ date }}",
+      "upcomingTitleDeadline": "Próxima versión ({{ version }}): vigente desde el {{ date }} · aceptala antes del {{ deadline }}",
       "upcomingRead": "Leer",
       "upcomingHide": "Ocultar",
       "upcomingAccept": "Aceptar ahora",
@@ -5106,6 +5106,7 @@
       "versionCodeHint": "Formato X.Y.Z (ej. 1.2.0). Tiene que ser mayor a la versión actual, y no podés saltear un número mayor (ej. de v1.x.x a v3.x.x) - pero sí ir directo a v2.x.x o subir minor/patch libremente. No se puede cambiar después de crear la versión.",
       "changeSummary": "Resumen de cambios",
       "locale": "Idioma",
+      "readingRegion": "Texto de la versión {{ version }} para {{ role }}",
       "role": "Rol",
       "close": "Cerrar",
       "missingLocales": "Falta contenido en: {{ locales }}. Se va a mostrar el idioma de resguardo (fallback) hasta que lo completes.",

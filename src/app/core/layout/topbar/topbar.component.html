@@ -56,9 +56,15 @@
         class="me-chip"
         aria-controls="account-menu"
         [attr.aria-expanded]="menuOpen()"
-        [attr.aria-label]="'navbar.account.open' | t: { name: fullName() }"
+        [attr.aria-label]="
+          ('navbar.account.open' | t: { name: fullName() }) +
+          (termsPending() ? '. ' + ('navbar.account.termsPending' | t) : '')
+        "
         (click)="toggleMenu()"
       >
+        @if (termsPending()) {
+          <app-notice-dot class="chip-dot" />
+        }
         @if (photoUrl(); as url) {
           <img
             class="me-photo"
@@ -105,6 +111,9 @@
                   <use href="#nav-user" />
                 </svg>
                 {{ 'navbar.account.profile' | t }}
+                @if (termsPending()) {
+                  <app-notice-dot class="item-dot" [label]="'navbar.account.termsPending' | t" />
+                }
               </a>
             </li>
             @if (isStudent()) {

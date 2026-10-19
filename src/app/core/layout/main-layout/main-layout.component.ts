@@ -15,16 +15,19 @@ import { filter, fromEvent, skip } from 'rxjs';
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
-import { TermsService } from '../../../features/auth/data-access/terms.service';
-import { TermsNoticeBannerComponent } from '../../../features/auth/ui/terms-notice-banner/terms-notice-banner.component';
+import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
+import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
 import { backofficeNavigation, NAVIGATION_BY_ROLE, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
+
+/** How often the shell asks whether the terms have news; quiet, and paused while the tab is hidden. */
+const TERMS_SYNC_MS = 60_000;
 
 /**
  * Shell for every authenticated route, as in the redesign mock: full-height icon rail
@@ -45,7 +48,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
-    TermsNoticeBannerComponent,
   ],
   template: `
     <a class="skip-link" href="#main" (click)="skipToMain($event)">
@@ -60,17 +62,9 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           #topbar
           [user]="user()"
           [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
+          [termsPending]="termsPending()"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
-        />
-        <app-terms-notice-banner
-          [visible]="termsNoticeVisible()"
-          [doc]="termsNoticeDoc()"
-          [dismissing]="termsNoticeDismissing()"
-          [accepting]="termsNoticeAccepting()"
-          [error]="termsNoticeError()"
-          (dismiss)="dismissTermsNotice()"
-          (acceptNow)="acceptTermsNoticeNow()"
         />
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
@@ -254,30 +248,17 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 export class MainLayoutComponent {
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly termsService = inject(TermsService);
   private readonly permissions = inject(PermissionsService);
+  private readonly termsSync = inject(TermsNoticeSyncService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
+  /** A newer terms version is waiting: the account menu points the user to the profile. */
+  protected readonly termsPending = this.tokenStore.termsNoticePending;
   protected resizing = false;
-
-  /** Whether the session claims call for the terms notice at all (scenarios 4a/5a). */
-  private readonly termsNoticeWanted = computed(
-    () => this.tokenStore.newerTermsAvailable() && !this.tokenStore.termsReacceptanceRequired(),
-  );
-  private readonly currentTermsResource = this.termsService.currentTermsResource(
-    this.termsNoticeWanted,
-  );
-  protected readonly termsNoticeDoc = computed(() => this.currentTermsResource.value());
-  protected readonly termsNoticeVisible = computed(
-    () => this.termsNoticeWanted() && !!this.termsNoticeDoc(),
-  );
-  protected readonly termsNoticeDismissing = signal(false);
-  protected readonly termsNoticeAccepting = signal(false);
-  protected readonly termsNoticeError = signal(false);
 
   protected startPanelResize(event: PointerEvent): void {
     if (event.button !== 0) return;
@@ -336,6 +317,13 @@ export class MainLayoutComponent {
   });
 
   constructor() {
+    // An admin scheduling a version must reach people who are already inside: read the flag
+    // again, silently, so the dots show up without a reload.
+    this.termsSync.check();
+    pollEvery(() => this.termsSync.check(), {
+      intervalMs: TERMS_SYNC_MS,
+      isBusy: this.termsSync.isBusy,
+    });
     if (typeof globalThis.matchMedia === 'function') {
       const marketViewport = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);
       this.marketFixedViewport.set(marketViewport.matches);
@@ -377,44 +365,6 @@ export class MainLayoutComponent {
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),
-    });
-  }
-
-  /** "Entendido": marks the notice seen without formally accepting it (scenarios 4a/5a). */
-  protected dismissTermsNotice(): void {
-    if (this.termsNoticeDismissing()) return;
-    this.termsNoticeDismissing.set(true);
-    this.termsNoticeError.set(false);
-    this.termsService.dismissTermsNotice().subscribe({
-      next: () => {
-        this.termsNoticeDismissing.set(false);
-        this.tokenStore.patchClaims({ newerTermsAvailable: false });
-      },
-      error: () => {
-        this.termsNoticeDismissing.set(false);
-        this.termsNoticeError.set(true);
-      },
-    });
-  }
-
-  /** "Aceptar ya mismo": accepts ahead of the enforcementDate, while there's still time. */
-  protected acceptTermsNoticeNow(): void {
-    const versionCode = this.termsNoticeDoc()?.versionCode;
-    if (!versionCode || this.termsNoticeAccepting()) return;
-    this.termsNoticeAccepting.set(true);
-    this.termsNoticeError.set(false);
-    this.termsService.acceptTerms(versionCode).subscribe({
-      next: () => {
-        this.termsNoticeAccepting.set(false);
-        this.tokenStore.patchClaims({
-          newerTermsAvailable: false,
-          termsReacceptanceRequired: false,
-        });
-      },
-      error: () => {
-        this.termsNoticeAccepting.set(false);
-        this.termsNoticeError.set(true);
-      },
     });
   }
 }
