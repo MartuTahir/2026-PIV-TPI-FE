@@ -71,6 +71,54 @@ describe('GoalFormLeave', () => {
     expect(leave.canLeave('/other')).toBe(false);
   });
 
+  describe('resuming a held navigation', () => {
+    function navigationTriggeredBy(trigger: 'popstate' | 'imperative' | 'hashchange'): void {
+      Object.defineProperty(router, 'currentNavigation', { value: () => ({ trigger }) });
+    }
+
+    async function confirmHeld(): Promise<ReturnType<typeof vi.fn>> {
+      const navigate = vi.fn(() => Promise.resolve(true));
+      vi.spyOn(router, 'navigateByUrl').mockImplementation(navigate);
+      dirty.set(true);
+      leave.canLeave('/marketplace/manage/C1/goals');
+      leave.confirm();
+      await Promise.resolve();
+      return navigate;
+    }
+
+    it('replaces the history entry when the browser Back button was pressed', async () => {
+      navigationTriggeredBy('popstate');
+
+      const navigate = await confirmHeld();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', { replaceUrl: true });
+    });
+
+    it('pushes a new entry for links, Cancel and menu navigations', async () => {
+      navigationTriggeredBy('imperative');
+
+      const navigate = await confirmHeld();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', {
+        replaceUrl: false,
+      });
+    });
+
+    it('forgets a popstate once the user stays', async () => {
+      navigationTriggeredBy('popstate');
+      dirty.set(true);
+      leave.canLeave('/first');
+      leave.stay();
+
+      navigationTriggeredBy('imperative');
+      const navigate = await confirmHeld();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', {
+        replaceUrl: false,
+      });
+    });
+  });
+
   it('leaves without asking after a successful save, even though the form is still dirty', async () => {
     const navigate = vi.spyOn(router, 'navigate').mockImplementation(() => {
       expect(leave.canLeave('/marketplace/manage/C1/goals')).toBe(true);
