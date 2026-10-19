@@ -301,6 +301,7 @@ export class AccountingPageComponent {
    * overlay outside this page, with a fixed minimum width and no input to match the trigger,
    * so it is sized once rendered. Runs on every click or key inside the picker; it does
    * nothing while the menu is closed (the trigger has no `aria-controls` then).
+   * TODO(ui-kit#174): replace with the dropdown's own trigger-width option.
    */
   protected matchMenuWidth(event: Event): void {
     const trigger = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
