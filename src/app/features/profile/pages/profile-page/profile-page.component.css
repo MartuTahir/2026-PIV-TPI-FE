@@ -170,6 +170,11 @@ app-accent-picker {
   grid-column: 1 / -1;
 }
 
+/* Limit 0 hides the card: an empty host must not leave a blank row (and its gap) behind. */
+.security-row > app-trusted-devices-panel:empty {
+  display: none;
+}
+
 /* The stretched password card keeps its action at the bottom, like the others. */
 .security-row > generic-card .panel {
   display: flex;

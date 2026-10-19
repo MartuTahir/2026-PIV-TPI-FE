@@ -2102,6 +2102,12 @@
     }
   },
   "auth": {
+    "help": {
+      "rememberDevice": {
+        "title": "Recordar este dispositivo",
+        "step1": "No te vamos a pedir el código en este navegador durante 10 días. No lo uses en equipos compartidos."
+      }
+    },
     "acceptTerms": {
       "title": "Términos y condiciones",
       "lead": "Para continuar, tenés que aceptar o rechazar los términos y condiciones vigentes.",
@@ -2164,7 +2170,6 @@
       "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
       "sentToSecondary": "Enviamos el código al correo secundario.",
       "rememberDeviceLabel": "Recordar este dispositivo",
-      "rememberDeviceHint": "No te vamos a pedir el código en este navegador durante 10 días. No lo uses en equipos compartidos.",
       "rememberDeviceNotSaved": "No pudimos recordar este dispositivo. Entraste igual; la próxima vez te vamos a pedir el código.",
       "sendSecondary": "Enviar al secundario",
       "sendInstitutional": "Enviar al institucional",
@@ -2775,12 +2780,22 @@
       "trimmedOne": "Se quitó 1 dispositivo antiguo porque el máximo ahora es {{ max }}.",
       "confirmOneCurrent": "Es el dispositivo que estás usando ahora: la próxima vez que inicies sesión desde acá también te vamos a pedir el código.",
       "confirmAllTextOne": "Vas a quitar tu único dispositivo de confianza, que es este equipo. La próxima vez que inicies sesión te vamos a pedir el código de verificación.",
+      "addedOn": "Agregado el {{ date }}",
+      "rename": "Renombrar",
+      "renameLabel": "Nombre del dispositivo",
+      "renameHint": "Por ejemplo, \"Notebook de casa\". Dejalo vacío para quitar el nombre.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "renamed": "Nombre guardado",
+      "nameTooLong": "El nombre puede tener hasta 40 caracteres.",
+      "nameInvalid": "Ese nombre no es válido. Usá hasta 40 caracteres, sin caracteres de control.",
       "confirmAllText": "Vas a quitar {{ count }} dispositivos de confianza, incluido este equipo. La próxima vez que inicies sesión desde cualquiera te vamos a pedir el código de verificación.",
       "confirmAll": "Revocar todos",
       "revokedOne": "Dispositivo revocado",
       "revokedAll": "Dispositivos revocados",
       "errors": {
         "notFound": "Ese dispositivo ya no estaba en la lista. Actualizamos los datos.",
+        "renameFailed": "No pudimos guardar el nombre. Probá de nuevo.",
         "unknown": "No pudimos revocar el dispositivo. Probá de nuevo."
       }
     },
@@ -2890,9 +2905,7 @@
       },
       "trustedDevices": {
         "title": "Dispositivos de confianza",
-        "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión.",
-        "step2": "Siempre te pedimos la contraseña.",
-        "step3": "El administrador define cuántos dispositivos podés tener; si superás el máximo, se quitan los que hace más tiempo que no usás."
+        "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión."
       }
     }
   },

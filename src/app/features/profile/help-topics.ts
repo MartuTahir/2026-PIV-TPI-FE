@@ -66,11 +66,7 @@ export const PROFILE_HELP_TOPICS: Readonly<
   trustedDevices: {
     id: 'trustedDevices',
     titleKey: 'profile.help.trustedDevices.title',
-    stepKeys: [
-      'profile.help.trustedDevices.step1',
-      'profile.help.trustedDevices.step2',
-      'profile.help.trustedDevices.step3',
-    ],
+    stepKeys: ['profile.help.trustedDevices.step1'],
   },
   signOut: {
     id: 'signOut',

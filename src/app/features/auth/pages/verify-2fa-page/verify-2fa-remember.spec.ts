@@ -74,14 +74,15 @@ describe('Verify2faPageComponent remember device', () => {
     expect(checkbox()).toBeNull();
   });
 
-  it('shows the checkbox unchecked by default, before the code field', () => {
+  it('shows the checkbox unchecked by default, under the expiry counter, with its help', () => {
     create(true, { expiresIn: 900 });
 
     expect(checkbox()?.checked).toBe(false);
     const position = host
-      .querySelector('generic-checkbox')!
-      .compareDocumentPosition(host.querySelector('generic-input')!);
+      .querySelector('.countdown')!
+      .compareDocumentPosition(host.querySelector('generic-checkbox')!);
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector('.remember app-help-hint')).not.toBeNull();
   });
 
   it('does not ask to remember when the box stays unchecked', () => {

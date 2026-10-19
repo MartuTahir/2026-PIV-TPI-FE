@@ -25,6 +25,8 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { RECOVERY_CODE, tidyRecoveryCode } from '../../../../core/utils/recovery-code';
 import { ToastService } from '../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { AUTH_HELP_TOPICS } from '../../help-topics';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
@@ -51,6 +53,7 @@ const OOPS_MS = 700;
     GenericCheckbox,
     GenericInput,
     FormsModule,
+    HelpHintComponent,
     TPipe,
     AuthCardHead,
   ],
@@ -59,6 +62,7 @@ const OOPS_MS = 700;
   styleUrl: './verify-2fa-page.component.css',
 })
 export class Verify2faPageComponent implements OnInit, OnDestroy {
+  protected readonly help = AUTH_HELP_TOPICS;
   private readonly authService = inject(AuthService);
   private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);

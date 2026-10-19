@@ -24,15 +24,6 @@
   </app-auth-card-head>
 
   <form class="step" (ngSubmit)="submit()" aria-labelledby="verification-title" novalidate>
-    @if (rememberDeviceAllowed()) {
-      <generic-checkbox
-        [label]="'auth.verify.rememberDeviceLabel' | t"
-        [description]="'auth.verify.rememberDeviceHint' | t"
-        [disabled]="loading() || secondsLeft() === 0"
-        [(checked)]="rememberDevice"
-      />
-    }
-
     @if (recoveryMode()) {
       <generic-input
         type="text"
@@ -74,6 +65,17 @@
         {{ (usesApp() ? 'auth.verify.totp.stepExpiresIn' : 'auth.verify.expiresIn') | t }}
         <strong>{{ formattedCountdown() }}</strong>
       </p>
+    }
+
+    @if (rememberDeviceAllowed()) {
+      <div class="remember">
+        <generic-checkbox
+          [label]="'auth.verify.rememberDeviceLabel' | t"
+          [disabled]="loading() || secondsLeft() === 0"
+          [(checked)]="rememberDevice"
+        />
+        <app-help-hint [topic]="help.rememberDevice" />
+      </div>
     }
 
     @if (errorMessage(); as message) {

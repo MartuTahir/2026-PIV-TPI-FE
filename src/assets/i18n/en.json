@@ -2102,6 +2102,12 @@
     }
   },
   "auth": {
+    "help": {
+      "rememberDevice": {
+        "title": "Remember this device",
+        "step1": "We won't ask for the code on this browser for 10 days. Don't use it on shared computers."
+      }
+    },
     "acceptTerms": {
       "title": "Terms and conditions",
       "lead": "To continue, you have to accept or reject the current terms and conditions.",
@@ -2164,7 +2170,6 @@
       "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
       "sentToSecondary": "We sent the code to your backup email.",
       "rememberDeviceLabel": "Remember this device",
-      "rememberDeviceHint": "We won't ask for the code on this browser for 10 days. Don't use it on shared computers.",
       "rememberDeviceNotSaved": "We couldn't remember this device. You're signed in anyway; next time we'll ask for the code.",
       "sendSecondary": "Send to the backup address",
       "sendInstitutional": "Send to the institutional address",
@@ -2775,12 +2780,22 @@
       "trimmedOne": "1 older device was removed because the maximum is now {{ max }}.",
       "confirmOneCurrent": "This is the device you are using now: next time you sign in from here we'll ask for the code too.",
       "confirmAllTextOne": "You are about to remove your only trusted device, which is this one. Next time you sign in we'll ask for the verification code.",
+      "addedOn": "Added on {{ date }}",
+      "rename": "Rename",
+      "renameLabel": "Device name",
+      "renameHint": "For example, \"Home laptop\". Leave it empty to remove the name.",
+      "save": "Save",
+      "saving": "Saving…",
+      "renamed": "Name saved",
+      "nameTooLong": "The name can have up to 40 characters.",
+      "nameInvalid": "That name is not valid. Use up to 40 characters, with no control characters.",
       "confirmAllText": "You are about to remove {{ count }} trusted devices, including this one. Next time you sign in from any of them we'll ask for the verification code.",
       "confirmAll": "Revoke all",
       "revokedOne": "Device revoked",
       "revokedAll": "Devices revoked",
       "errors": {
         "notFound": "That device was no longer in the list. We refreshed the data.",
+        "renameFailed": "We couldn't save the name. Try again.",
         "unknown": "We couldn't revoke the device. Try again."
       }
     },
@@ -2890,9 +2905,7 @@
       },
       "trustedDevices": {
         "title": "Trusted devices",
-        "step1": "On these browsers we do not ask for the verification code when you sign in.",
-        "step2": "We always ask for your password.",
-        "step3": "The administrator sets how many devices you can have; if you go over the limit, the ones you used longest ago are removed."
+        "step1": "On these browsers we do not ask for the verification code when you sign in."
       }
     }
   },

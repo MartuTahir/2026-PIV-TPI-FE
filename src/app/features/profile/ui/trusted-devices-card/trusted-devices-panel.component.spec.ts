@@ -74,6 +74,17 @@ describe('TrustedDevicesPanelComponent', () => {
     toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
   });
 
+  it('shows the card while the limit is above zero', () => {
+    create();
+    expect(fixture.nativeElement.querySelector('app-trusted-devices-card')).not.toBeNull();
+  });
+
+  it('hides the whole section when the administrator sets the limit to zero', () => {
+    api.list.mockReturnValue(of({ maxDevices: 0, trimmed: 0, items: [] }));
+    create();
+    expect(fixture.nativeElement.querySelector('app-trusted-devices-card')).toBeNull();
+  });
+
   it('loads the list on start', () => {
     create();
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -21,14 +21,16 @@ const ERROR_KEYS: Record<string, string> = {
   imports: [TrustedDevicesCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-trusted-devices-card
-      [list]="list()"
-      [busy]="busy()"
-      [loadFailed]="loadFailed()"
-      (retry)="reload()"
-      (revokeOne)="revokeOne($event)"
-      (revokeAll)="revokeAll()"
-    />
+    @if (!disabledByAdmin()) {
+      <app-trusted-devices-card
+        [list]="list()"
+        [busy]="busy()"
+        [loadFailed]="loadFailed()"
+        (retry)="reload()"
+        (revokeOne)="revokeOne($event)"
+        (revokeAll)="revokeAll()"
+      />
+    }
   `,
 })
 export class TrustedDevicesPanelComponent {
@@ -37,6 +39,8 @@ export class TrustedDevicesPanelComponent {
   private readonly i18n = inject(I18nPort);
 
   protected readonly list = signal<TrustedDevicesList | null>(null);
+  /** The administrator turned the feature off (limit 0): the whole section is hidden. */
+  protected readonly disabledByAdmin = computed(() => this.list()?.maxDevices === 0);
   protected readonly busy = signal(false);
   /** The first read failed: nothing to show yet, so the card offers to retry. */
   protected readonly loadFailed = signal(false);
