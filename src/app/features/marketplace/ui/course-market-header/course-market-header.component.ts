@@ -49,12 +49,16 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
         (itemClick)="go($event.href)"
       />
       <div class="tools">
-        <app-course-switcher
-          [courses]="courses()"
-          [courseId]="courseId()"
-          [currentName]="displayName()"
-          (courseChange)="changeCourse($event)"
-        />
+        <!-- Only once the courses are known: an empty list while they load would show the
+             name as text and then jump to the dropdown. -->
+        @if (!coursesLoading()) {
+          <app-course-switcher
+            [courses]="courses()"
+            [courseId]="courseId()"
+            [currentName]="displayName()"
+            (courseChange)="changeCourse($event)"
+          />
+        }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
         @if (hasWallet()) {
@@ -106,6 +110,8 @@ export class CourseMarketHeaderComponent {
   readonly balance = input<number | null | undefined>(undefined);
   readonly reservedBalance = input<number | null | undefined>(undefined);
   readonly courses = input<readonly { readonly id: string; readonly name: string }[]>([]);
+  /** True while the student's courses load; the course switcher waits for them. */
+  readonly coursesLoading = input(false);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   readonly sections = COURSE_MARKET_SECTIONS;

@@ -1,6 +1,8 @@
 :host {
   display: block;
-  min-width: 0;
+
+  /* Shrinks inside a flex row, but never below a readable start of the course name. */
+  min-width: min(16ch, 100%);
   max-width: 100%;
 }
 

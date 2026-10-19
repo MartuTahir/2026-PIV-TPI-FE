@@ -4,10 +4,13 @@
   <!-- Focusable only while it scrolls, so a keyboard user can read the end of a long name. -->
   <div
     #scroller
+    cdkScrollable
     class="picker"
     role="group"
     [attr.aria-label]="'courseSwitcher.label' | t"
     [attr.tabindex]="scrollable() ? 0 : null"
+    (scroll)="onPickerScroll()"
+    (focusout)="updateScrollable()"
   >
     <generic-dropdown
       [label]="currentName()"

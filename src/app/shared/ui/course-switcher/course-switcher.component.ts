@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 
 import { GenericDropdown, GenericIcon } from '@2026-p4-fe/ui';
 import type { GenericMenuItem } from '@2026-p4-fe/ui';
@@ -30,12 +31,13 @@ const VIEWPORT_GUTTER_PX = 16;
 
 /**
  * Course picker of the economy and market screens: a dropdown whose trigger names the current
- * course and whose menu lists the other ones. When the student is known to have a single course
- * there is nothing to pick, so it shows the name as text instead of a menu with no enabled entry.
+ * course and whose menu lists the other ones. With no other course to pick (a single course, or
+ * a list that could not be read) it shows the name as text instead of a menu with no entry.
+ * Callers render it once the list is loaded, so it never jumps from text to a dropdown.
  */
 @Component({
   selector: 'app-course-switcher',
-  imports: [GenericDropdown, GenericIcon, TPipe],
+  imports: [CdkScrollable, GenericDropdown, GenericIcon, TPipe],
   templateUrl: './course-switcher.component.html',
   styleUrl: './course-switcher.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,25 +65,27 @@ export class CourseSwitcherComponent {
       .map(course => ({ id: course.id, label: course.name })),
   );
 
-  /**
-   * Text only once the list is known to hold just the current course. An empty list means the
-   * courses are still loading (or failed): the dropdown stays, so the picker does not jump.
-   */
-  protected readonly showMenu = computed(
-    () => this.others().length > 0 || this.courses().length === 0,
-  );
+  /** A menu only when there is another course to pick. */
+  protected readonly showMenu = computed(() => this.others().length > 0);
 
-  /** True while a long course name overflows the picker, which then scrolls (and takes focus). */
+  /**
+   * True while a long course name overflows the picker, which then scrolls and takes focus, so
+   * a keyboard user can read the end of it. It also stays true while the picker has the focus,
+   * so a resize never pulls the focus out of it.
+   */
   protected readonly scrollable = signal(false);
 
   private readonly picker = viewChild(GenericDropdown);
   private readonly pickerHost = viewChild(GenericDropdown, { read: ElementRef });
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
+  /** Whether a menu update is already waiting for the next frame. */
+  private sizePending = false;
+
   constructor() {
-    // TODO(ui-kit#174): replace with the dropdown's own trigger-width option.
-    // The kit draws the menu in a CDK overlay with a fixed minimum width and no input to match
-    // the trigger, so it is sized here once it renders after opening.
+    // TODO(ui-kit#174): replace with the overlay's own `matchWidth`, `push` and `viewportMargin`.
+    // The kit draws the menu in a CDK overlay with a fixed minimum width, anchored to the end of
+    // the trigger and with no input to keep it on screen, so it is sized here once it renders.
     effect(() => {
       if (this.picker()?.open()) {
         afterNextRender(() => this.sizeMenu(), { injector: this.injector });
@@ -97,7 +101,7 @@ export class CourseSwitcherComponent {
         return;
       }
       const observer = new ResizeObserver(() => {
-        this.scrollable.set(scroller.scrollWidth > scroller.clientWidth);
+        this.updateScrollable();
         if (this.picker()?.open()) {
           this.sizeMenu();
         }
@@ -109,8 +113,38 @@ export class CourseSwitcherComponent {
   }
 
   /**
-   * Gives the open menu the width of the trigger, capped to the viewport, and keeps it on screen:
-   * the kit anchors it to the end of the trigger, which a long name can push off the screen.
+   * The picker scrolled with the menu open: the overlay follows the trigger (the picker is a
+   * `cdkScrollable`), and the menu is kept on screen again, at most once per frame.
+   */
+  protected onPickerScroll(): void {
+    if (!this.picker()?.open() || this.sizePending) {
+      return;
+    }
+    this.sizePending = true;
+    requestAnimationFrame(() => {
+      this.sizePending = false;
+      if (this.picker()?.open()) {
+        this.sizeMenu();
+      }
+    });
+  }
+
+  /** Re-reads whether the picker overflows; called on resize and when it loses the focus. */
+  protected updateScrollable(): void {
+    const scroller = this.scroller()?.nativeElement;
+    if (!scroller) {
+      return;
+    }
+    // Both widths are rounded on their own, so at a fractional zoom an exact fit can read 1px over.
+    const overflows = scroller.scrollWidth - scroller.clientWidth > 1;
+    this.scrollable.set(overflows || this.document.activeElement === scroller);
+  }
+
+  /**
+   * Makes the open menu at least as wide as the trigger (and never narrower than the kit's own
+   * minimum), caps it to the viewport and keeps it on screen. The kit lines the end of the menu
+   * up with the end of the trigger, so where the menu lands follows from the trigger alone: it
+   * does not depend on whether the overlay has already placed it.
    */
   private sizeMenu(): void {
     const picker = this.picker();
@@ -121,17 +155,23 @@ export class CourseSwitcherComponent {
     }
     const viewport = this.document.documentElement.clientWidth;
     const room = viewport - 2 * VIEWPORT_GUTTER_PX;
-    const width = `${Math.min(trigger.getBoundingClientRect().width, room)}px`;
-    menu.style.boxSizing = 'border-box';
-    menu.style.minWidth = width;
-    menu.style.width = width;
+    const anchor = trigger.getBoundingClientRect();
 
-    menu.style.transform = '';
-    const { left, right } = menu.getBoundingClientRect();
-    const overflow = right - (viewport - VIEWPORT_GUTTER_PX);
-    const shift = overflow > 0 ? -overflow : Math.max(VIEWPORT_GUTTER_PX - left, 0);
-    if (shift !== 0) {
-      menu.style.transform = `translateX(${shift}px)`;
-    }
+    menu.style.minWidth = '';
+    const kitMinWidth = parseFloat(
+      this.document.defaultView?.getComputedStyle(menu).minWidth ?? '',
+    );
+    const minWidth = Math.min(Math.max(anchor.width, kitMinWidth || 0), room);
+    menu.style.boxSizing = 'border-box';
+    menu.style.minWidth = `${minWidth}px`;
+    menu.style.maxWidth = `${room}px`;
+
+    // An offset, not a transform: the kit's opening animation drives `transform`.
+    const width = menu.getBoundingClientRect().width;
+    const end = viewport - VIEWPORT_GUTTER_PX;
+    const start = anchor.right - width;
+    const shift = anchor.right > end ? end - anchor.right : Math.max(VIEWPORT_GUTTER_PX - start, 0);
+    menu.style.position = 'relative';
+    menu.style.left = shift === 0 ? '' : `${shift}px`;
   }
 }

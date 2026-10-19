@@ -104,6 +104,19 @@ describe('CourseMarketHeaderComponent', () => {
     expect(dropdown.items().map(item => item.id)).toEqual(['c-2']);
   });
 
+  it('waits for the courses before showing the course switcher', async () => {
+    await render('Curso uno', { coursesLoading: true });
+    expect(element().querySelector('app-course-switcher')).toBeNull();
+
+    fixture.componentRef.setInput('coursesLoading', false);
+    fixture.componentRef.setInput('courses', [
+      { id: 'c-1', name: 'Curso uno' },
+      { id: 'c-2', name: 'Curso dos' },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericDropdown))).not.toBeNull();
+  });
+
   it('falls back to a generic name while the course is unknown', async () => {
     await render(null);
 
