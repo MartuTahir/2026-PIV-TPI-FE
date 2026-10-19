@@ -560,6 +560,15 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: false });
   });
 
+  it('brings the dots back when an early acceptance is withdrawn', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+
+    findButton('Retirar mi aceptación')?.click();
+
+    expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: true });
+  });
+
   it('flags the security tab and the terms card while a notice is pending, and only then', () => {
     createFixture(me);
     openSecurityTab();

@@ -757,7 +757,11 @@ export class ProfilePageComponent {
       this.upcomingWithdrawing,
       this.upcomingActionError,
       'profile.terms.upcomingWithdrawFailed',
-      () => this.refreshMe(),
+      () => {
+        // Withdrawing makes the version news again unless the caller had also dismissed it.
+        this.tokenStore.patchClaims({ newerTermsAvailable: !this.upcomingDismissed() });
+        this.refreshMe();
+      },
     );
   }
 
