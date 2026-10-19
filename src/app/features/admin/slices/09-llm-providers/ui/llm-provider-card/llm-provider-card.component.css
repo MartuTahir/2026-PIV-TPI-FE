@@ -130,7 +130,8 @@
 
 /*
  * List view: one dense line (identity, key, status), with the usage right under it. The key
- * comes before the status here, the opposite of the card view.
+ * comes before the status here, the opposite of the card view; it is plain text, so the tab
+ * order (status menu, then usage) still follows the screen.
  */
 .row {
   grid-template:
@@ -145,8 +146,8 @@
   .row {
     grid-template:
       'identity' auto
-      'usage' auto
       'side' auto
+      'usage' auto
       'key' auto / minmax(0, 1fr);
     align-items: start;
   }

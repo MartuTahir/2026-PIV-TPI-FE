@@ -100,7 +100,7 @@ describe('LlmProviderCardComponent', () => {
     expect(text(host)).toContain('(en un curso)');
   });
 
-  // Every card shares one structure (identity and key on top, usage and status below) whether it
+  // Every card shares one structure (identity and status on top, usage and key below) whether it
   // has the "Usado por" disclosure or the "Ninguna función" line, so a row of cards lines up.
   it('placesEveryPieceInTheSameGridAreaWhetherOrNotAFunctionUsesIt', () => {
     const areaOf = (host: HTMLElement, selector: string): string | undefined => {
@@ -116,6 +116,20 @@ describe('LlmProviderCardComponent', () => {
       expect(areaOf(host, '.key')).toBe('key');
       expect(areaOf(host, '.usage')).toBe('usage');
       expect(areaOf(host, '.side')).toBe('side');
+    }
+  });
+
+  // The tab order follows the screen: the status menu sits on the top row, so it comes before the
+  // usage disclosure of the row below, in the DOM as on screen.
+  it('putsTheStatusMenuBeforeTheUsageInTheDomSoTheTabOrderFollowsTheScreen', () => {
+    const host = render(GROQ_CARD);
+    const inReadingOrder = ['.identity-row', '.side', '.usage', '.key'].map(selector =>
+      host.querySelector<HTMLElement>(selector)!,
+    );
+
+    for (let index = 1; index < inReadingOrder.length; index++) {
+      const follows = inReadingOrder[index - 1].compareDocumentPosition(inReadingOrder[index]);
+      expect(follows & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
 });

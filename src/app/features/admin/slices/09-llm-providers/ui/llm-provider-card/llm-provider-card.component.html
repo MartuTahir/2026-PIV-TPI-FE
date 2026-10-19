@@ -20,6 +20,26 @@
     </div>
   </div>
 
+  <div class="side">
+    <span class="status" aria-live="polite">
+      <!-- ui-review: @let declaration, not visible text -->
+      @let result = test();
+      @if (result?.status === 'running') {
+        <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
+        <span>{{ 'admin.llm.common.testing' | t }}</span>
+      } @else if (testBadge(); as badge) {
+        <generic-badge [tone]="badge.tone">{{ badge.text }}</generic-badge>
+      }
+    </span>
+    <generic-dropdown
+      align="right"
+      iconOnly
+      [label]="('admin.llm.providers.card.actions' | t) + ': ' + provider.displayName"
+      [items]="menuItems()"
+      (itemSelect)="pick($event)"
+    />
+  </div>
+
   @if (usages().length) {
     <generic-disclosure
       class="usage"
@@ -52,25 +72,5 @@
     } @else {
       <span>{{ 'admin.llm.providers.card.noKey' | t }}</span>
     }
-  </div>
-
-  <div class="side">
-    <span class="status" aria-live="polite">
-      <!-- ui-review: @let declaration, not visible text -->
-      @let result = test();
-      @if (result?.status === 'running') {
-        <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
-        <span>{{ 'admin.llm.common.testing' | t }}</span>
-      } @else if (testBadge(); as badge) {
-        <generic-badge [tone]="badge.tone">{{ badge.text }}</generic-badge>
-      }
-    </span>
-    <generic-dropdown
-      align="right"
-      iconOnly
-      [label]="('admin.llm.providers.card.actions' | t) + ': ' + provider.displayName"
-      [items]="menuItems()"
-      (itemSelect)="pick($event)"
-    />
   </div>
 </article>
