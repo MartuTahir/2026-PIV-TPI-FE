@@ -51,6 +51,21 @@ const presetKeyOf = (
   preset: Pick<EvaluationRubricResponse, 'presetName' | 'presetVersion'>,
 ): string => `${preset.presetName}@${preset.presetVersion}`;
 
+/** The draft that mirrors the stored rubric: where editing starts and what cancel goes back to. */
+const initialDraft = (rubric: EvaluationRubricResponse): RubricDraft => ({
+  presetKey: presetKeyOf(rubric),
+  mode: rubric.mode,
+  weights: rescaleRubricWeightsForDisplay(rubric.weights),
+  customWeights: null,
+  styleChecks: rubric.styleChecks,
+  customStyleChecks: null,
+});
+
+const sameChecks = (
+  left: readonly RubricStyleCheck[],
+  right: readonly RubricStyleCheck[],
+): boolean => left.length === right.length && left.every(check => right.includes(check));
+
 /**
  * Presentational editor of the evaluation rubric of a challenge. It receives
  * the preset catalog and the current rubric, and emits the request to save.
@@ -165,7 +180,7 @@ const presetKeyOf = (
             <p>{{ 'rubricAuthoring.split.allZero' | t }}</p>
           }
         </generic-callout>
-        <generic-button type="submit" variant="gold" size="md" [disabled]="!canSave()">
+        <generic-button type="submit" variant="primary" size="md" [disabled]="!canSave()">
           {{ (saving() ? 'rubricAuthoring.saving' : 'rubricAuthoring.save') | t }}
         </generic-button>
       </div>
@@ -213,15 +228,29 @@ export class RubricEditorComponent {
   /** Draft that starts over every time the stored rubric changes (save, conflict reload). */
   readonly draft = linkedSignal<EvaluationRubricResponse, RubricDraft>({
     source: this.rubric,
-    computation: rubric => ({
-      presetKey: presetKeyOf(rubric),
-      mode: rubric.mode,
-      weights: rescaleRubricWeightsForDisplay(rubric.weights),
-      customWeights: null,
-      styleChecks: rubric.styleChecks,
-      customStyleChecks: null,
-    }),
+    computation: initialDraft,
   });
+
+  /**
+   * How many things differ from the stored rubric: the scheme (preset or custom) counts as one,
+   * each slider that moved counts one and the style criteria count one. Zero means nothing to save.
+   */
+  readonly pendingChanges = computed(() => {
+    const stored = this.rubric();
+    const draft = this.draft();
+    // The base preset travels in the request in custom mode too, so it counts whatever the mode.
+    const profileChanged = draft.mode !== stored.mode || draft.presetKey !== presetKeyOf(stored);
+    if (draft.mode !== 'custom') return profileChanged ? 1 : 0;
+    const storedWeights = rescaleRubricWeightsForDisplay(stored.weights);
+    const moved = RUBRIC_DIMENSIONS.filter(
+      dimension => draft.weights[dimension] !== storedWeights[dimension],
+    ).length;
+    const styleChanged = sameChecks(draft.styleChecks, stored.styleChecks) ? 0 : 1;
+    return (profileChanged ? 1 : 0) + moved + styleChanged;
+  });
+
+  /** Whether the draft differs from the stored rubric. */
+  readonly isDirty = computed(() => this.pendingChanges() > 0);
 
   /** The criteria follow the weights: they can only be changed in custom mode. */
   readonly styleReadOnly = computed(() => this.draft().mode !== 'custom');
@@ -356,6 +385,16 @@ export class RubricEditorComponent {
 
   submit(event: Event): void {
     event.preventDefault();
+    this.save();
+  }
+
+  /** Goes back to the stored rubric, dropping every unsaved edit. */
+  reset(): void {
+    this.draft.set(initialDraft(this.rubric()));
+  }
+
+  /** Emits the rubric to save, the same way the form's own button does. */
+  save(): void {
     const preset = this.selectedPreset();
     if (!this.canSave() || !preset) return;
     const { mode, styleChecks } = this.draft();

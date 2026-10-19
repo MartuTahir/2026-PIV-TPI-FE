@@ -119,13 +119,13 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
           </generic-button>
           <a
             genericButton
-            iconOnly
             variant="secondary"
             size="sm"
             [routerLink]="['/ranking', course().id]"
             [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
           >
             <generic-icon name="trophy" [size]="16" />
+            {{ 'courses.card.ranking' | t }}
           </a>
         </div>
       </article>

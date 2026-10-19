@@ -3,9 +3,19 @@
 } @else if (termsResource.error()) {
   <generic-callout tone="danger">{{ 'termsAcceptance.loadError' | t }}</generic-callout>
 } @else if (termsResource.value(); as doc) {
-  <p class="change-summary">{{ doc.changeSummary }}</p>
-  <generic-disclosure [title]="disclosureTitle()" [(open)]="expanded">
+  @if (!summaryInside()) {
+    <p class="change-summary">{{ doc.changeSummary }}</p>
+  }
+  <generic-disclosure
+    [title]="disclosureTitle()"
+    [summary]="'termsAcceptance.viewFullSummary' | t"
+    [(open)]="expanded"
+  >
+    @if (summaryInside()) {
+      <p class="change-summary">{{ doc.changeSummary }}</p>
+    }
     <div class="terms-text">{{ sectionText() }}</div>
+    <ng-content />
   </generic-disclosure>
   @if (showCheckbox()) {
     <generic-checkbox

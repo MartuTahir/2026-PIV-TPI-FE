@@ -5,9 +5,7 @@
 
 .library {
   display: grid;
-  gap: var(--space-3);
-  max-width: 75rem;
-  margin-inline: auto;
+  gap: var(--page-gap);
   color: var(--tpi-text);
 }
 
@@ -102,12 +100,6 @@ generic-table {
   border-top: 1px solid var(--tpi-border);
   padding-top: var(--space-3);
   margin-top: auto;
-}
-
-.challenge-title {
-  font-weight: 600;
-  max-width: 24rem;
-  overflow-wrap: anywhere;
 }
 
 .challenge-meta {

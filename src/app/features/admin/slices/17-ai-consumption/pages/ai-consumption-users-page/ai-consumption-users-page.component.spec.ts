@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
 import { UsersConsumption } from '../../data-access/ai-consumption.models';
@@ -17,9 +18,12 @@ import {
   MOCK_STUDENT,
   MOCK_USERS_PAGE,
   COURSE_UUID,
+  PROFESSOR_UUID,
+  STUDENT_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AiConsumptionUsersPageComponent } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
@@ -54,10 +58,16 @@ describe('AiConsumptionUsersPageComponent', () => {
   let setBudget: ReturnType<typeof vi.fn>;
   let toast: ReturnType<typeof vi.fn>;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
+  let userRequest: ReturnType<typeof vi.fn>;
+  let userRetryFailed: ReturnType<typeof vi.fn>;
 
   async function render(
     data: UsersConsumption,
-    options?: { realCourseLookup?: boolean; catalogNames?: [string, string][] },
+    options?: {
+      realCourseLookup?: boolean;
+      realUserLookup?: boolean;
+      catalogNames?: [string, string][];
+    },
   ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
@@ -98,22 +108,34 @@ describe('AiConsumptionUsersPageComponent', () => {
         },
       ],
     });
-    if (!options?.realCourseLookup) {
-      moduleDef.overrideComponent(AiConsumptionUsersPageComponent, {
-        set: {
-          providers: [
-            {
-              provide: CourseLookupService,
-              useValue: {
-                names: signal(new Map<string, string>()),
-                request: vi.fn(),
-                label: vi.fn((id: string) => id),
+    userRequest = vi.fn();
+    userRetryFailed = vi.fn();
+    moduleDef.overrideComponent(AiConsumptionUsersPageComponent, {
+      set: {
+        providers: [
+          options?.realCourseLookup
+            ? CourseLookupService
+            : {
+                provide: CourseLookupService,
+                useValue: {
+                  names: signal(new Map<string, string>()),
+                  request: vi.fn(),
+                  label: vi.fn((id: string) => id),
+                },
               },
-            },
-          ],
-        },
-      });
-    }
+          options?.realUserLookup
+            ? UserLookupService
+            : {
+                provide: UserLookupService,
+                useValue: {
+                  users: signal(new Map<string, UserLookup>()),
+                  request: userRequest,
+                  retryFailed: userRetryFailed,
+                },
+              },
+        ],
+      },
+    });
     await moduleDef.compileComponents();
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
@@ -275,8 +297,9 @@ describe('AiConsumptionUsersPageComponent', () => {
     await render(answer());
     component.reload();
 
-    // THEN
+    // THEN: the page and the user names that failed are both asked again
     expect(reloaded).toBe(1);
+    expect(userRetryFailed).toHaveBeenCalledTimes(1);
   });
 
   it('shows loading while the request is in flight', async () => {
@@ -419,11 +442,12 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   it('renders the users table without fetching the whole directory', async () => {
-    // GIVEN / WHEN: the page never lists the whole users directory (the names are not worth
-    // the N+1); the table keeps the abbreviated ids.
+    // GIVEN / WHEN: the page never lists the whole users directory; it only asks users-service
+    // for the ids of the page, and the table keeps the abbreviated ids until a name arrives.
     await render(answer());
 
     // THEN
+    expect(userRequest).toHaveBeenCalledWith([STUDENT_UUID]);
     expect(text()).toContain('09819779\u2026');
     expect(component.problem()).toBeNull();
     expect(component.isEmpty()).toBe(false);
@@ -473,5 +497,74 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
       'Programación IV',
     );
+  });
+
+  describe('user names', () => {
+    const profileUrl = (id: string): string => `/api/users/profile/${id}`;
+
+    it('asks users-service once for each user of the page and shows the resolved name', async () => {
+      // GIVEN / WHEN: a page with a student and a professor
+      await render(answer({ items: [MOCK_STUDENT, MOCK_PROFESSOR] }), { realUserLookup: true });
+      http
+        .expectOne(profileUrl(STUDENT_UUID))
+        .flush({ id: STUDENT_UUID, firstNames: 'Ana María', lastNames: 'Pérez', email: null });
+      http
+        .expectOne(profileUrl(PROFESSOR_UUID))
+        .flush({ id: PROFESSOR_UUID, firstNames: 'Luis', lastNames: 'Gómez', email: null });
+      fixture.detectChanges();
+
+      // THEN: both rows show the person, the id stays as secondary data
+      expect(text()).toContain('Ana María Pérez');
+      expect(text()).toContain('Luis Gómez');
+      expect(text()).toContain('09819779\u2026');
+
+      // WHEN: the same page answers again
+      valueSignal.set(answer({ items: [MOCK_STUDENT, MOCK_PROFESSOR] }));
+      fixture.detectChanges();
+
+      // THEN: the ids already resolved are not asked again
+      http.expectNone(profileUrl(STUDENT_UUID));
+      http.expectNone(profileUrl(PROFESSOR_UUID));
+    });
+
+    it('keeps the fallback without breaking the page when the lookup fails, and retries on reload', async () => {
+      // GIVEN: users-service fails for the student
+      await render(answer(), { realUserLookup: true });
+      const lookup = http.expectOne(profileUrl(STUDENT_UUID));
+      lookup.flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      // THEN: the lookup opts out of the global error toast, the row keeps "Usuario <id>" and
+      // the page does not enter its error state
+      expect(lookup.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(text()).toContain('Usuario 09819779\u2026');
+      expect(component.problem()).toBeNull();
+
+      // WHEN: the ADMIN reloads the page
+      component.reload();
+
+      // THEN: the failed name is asked again and shows once it arrives
+      http
+        .expectOne(profileUrl(STUDENT_UUID))
+        .flush({ id: STUDENT_UUID, firstNames: 'Ana María', lastNames: 'Pérez', email: null });
+      fixture.detectChanges();
+      expect(text()).toContain('Ana María Pérez');
+    });
+
+    it('does not ask again for an account users-service does not know', async () => {
+      // GIVEN: users-service has no such account
+      await render(answer(), { realUserLookup: true });
+      http
+        .expectOne(profileUrl(STUDENT_UUID))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      fixture.detectChanges();
+
+      // WHEN
+      component.reload();
+
+      // THEN: a 404 is final, the fallback stays
+      http.expectNone(profileUrl(STUDENT_UUID));
+      expect(text()).toContain('Usuario 09819779\u2026');
+    });
   });
 });

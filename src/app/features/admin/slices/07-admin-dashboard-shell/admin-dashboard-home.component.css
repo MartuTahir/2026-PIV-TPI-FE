@@ -5,7 +5,7 @@
 .overview {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--page-gap);
 }
 
 /* On a desktop screen the overview fills the viewport: the panel grid takes the height left

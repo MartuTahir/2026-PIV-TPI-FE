@@ -48,7 +48,7 @@ const TRACE_PREVIEW_LENGTH = 8;
  *
  * Backend codes are shown by their name in the active language; a code that has no name yet is
  * shown as it came, so two different values never look alike on a screen meant to trace them.
- * The rows hold the visible text, so sorting a column follows what the ADMIN reads.
+ * The rows hold the visible text of every cell.
  */
 @Component({
   selector: 'app-admin-audit-table',
@@ -63,13 +63,12 @@ const TRACE_PREVIEW_LENGTH = 8;
         [description]="'admin.backoffice.audit.table.emptyDescription' | t"
       />
     } @else {
-      <!-- TODO(ui-kit): GenericTable takes no caption or aria-label and renders its headers
-           without scope (issue drafted, not opened yet); name the table once the kit accepts it. -->
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="entries().length"
+        [caption]="'admin.backoffice.audit.table.caption' | t"
       >
         <ng-template genericTableCell="action" let-row>
           <div class="cell-line">
@@ -228,9 +227,11 @@ export class AdminAuditTableComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      { key: 'occurredAt', header: header('occurredAt'), sortable: true },
-      { key: 'action', header: header('event'), sortable: true },
-      { key: 'resource', header: header('resource'), sortable: true },
+      // Not sortable: the table holds one server page, so a client sort would only reorder
+      // that page. TODO(ui-kit#K2): sort on the server once GenericTable has a server mode.
+      { key: 'occurredAt', header: header('occurredAt') },
+      { key: 'action', header: header('event') },
+      { key: 'resource', header: header('resource') },
       { key: 'trace', header: header('trace') },
     ];
   });

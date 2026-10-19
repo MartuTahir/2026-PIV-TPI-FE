@@ -123,9 +123,10 @@ describe('TopbarComponent', () => {
     const theme = TestBed.inject(ThemeService);
     theme.set('dark');
     fixture.detectChanges();
-    const toggle = host().querySelector<HTMLButtonElement>('button[genericIconButton]')!;
+    const toggle = host().querySelector<HTMLButtonElement>('button.theme-toggle')!;
 
     expect(toggle.getAttribute('aria-label')).toBe('navbar.account.themeToLight');
+    expect(toggle.textContent?.trim()).toBe('navbar.account.themeLightShort');
     toggle.click();
     fixture.detectChanges();
 
@@ -156,14 +157,14 @@ describe('TopbarComponent', () => {
     expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
   });
 
-  it('puts the chat panel trigger next to the notifications for students and professors', () => {
+  it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {
     const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
     expect(chatLink()).not.toBeNull();
 
     fixture.componentRef.setInput('user', {
       firstName: 'Ada',
       lastName: 'Lovelace',
-      role: 'ADMIN',
+      role: 'GESTOR',
     });
     fixture.detectChanges();
     expect(chatLink()).toBeNull();
@@ -183,7 +184,7 @@ describe('TopbarComponent', () => {
       fixture.componentRef.setInput('user', {
         firstName: 'Ada',
         lastName: 'Lovelace',
-        role: 'ADMIN',
+        role: 'GESTOR',
       });
       fixture.detectChanges();
 
@@ -197,7 +198,7 @@ describe('TopbarComponent', () => {
       fixture.componentRef.setInput('user', {
         firstName: 'Ada',
         lastName: 'Lovelace',
-        role: 'ADMIN',
+        role: 'GESTOR',
       });
       fixture.detectChanges();
 
@@ -209,6 +210,20 @@ describe('TopbarComponent', () => {
 
       expect(trigger.querySelector('generic-icon')).not.toBeNull();
       expect(trigger.querySelector('svg use[href="#nav-chat"]')).toBeNull();
+    });
+
+    it('frames the chat trigger like the bell: the kit ghost icon button', () => {
+      const frame = chatTrigger()?.querySelector('.tpi-btn.tpi-btn-ghost.tpi-btn-icon');
+
+      expect(frame).not.toBeNull();
+      expect(frame?.querySelector('generic-icon')).not.toBeNull();
+    });
+
+    it('keeps the unread badge inside the frame of the trigger', () => {
+      unreadTotal.set(4);
+      fixture.detectChanges();
+
+      expect(chatTrigger()?.querySelector('.tpi-btn-icon generic-badge')).not.toBeNull();
     });
 
     it('shows no badge when nothing is unread', () => {
@@ -350,14 +365,72 @@ describe('TopbarComponent', () => {
     expect(menu()).toBeNull();
   });
 
-  it('emits signOut from the menu', () => {
+  it('asks before signing out from the menu and emits signOut only on confirm', () => {
     let signedOut = 0;
     fixture.componentInstance.signOut.subscribe(() => signedOut++);
     trigger().click();
     fixture.detectChanges();
 
     host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    fixture.detectChanges();
+
+    const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(menu()).toBeNull();
+    expect(signedOut).toBe(0);
+
+    const buttons = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    fixture.detectChanges();
 
     expect(signedOut).toBe(1);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+  });
+
+  it('keeps the session when the sign-out confirmation is cancelled', () => {
+    let signedOut = 0;
+    fixture.componentInstance.signOut.subscribe(() => signedOut++);
+    trigger().click();
+    fixture.detectChanges();
+    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    fixture.detectChanges();
+
+    host().querySelector<HTMLButtonElement>('generic-confirm-modal button')!.click();
+    fixture.detectChanges();
+
+    expect(signedOut).toBe(0);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+  });
+
+  describe('terms notice dots', () => {
+    it('shows no dot when nothing is pending', () => {
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-notice-dot')).toBeNull();
+    });
+
+    it('puts a dot on the chip and on "My profile" while a terms notice is pending', () => {
+      fixture.componentRef.setInput('termsPending', true);
+      fixture.detectChanges();
+
+      expect(trigger().querySelector('app-notice-dot')).not.toBeNull();
+      expect(trigger().getAttribute('aria-label')).toContain('navbar.account.termsPending');
+
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(menu()?.querySelector('a[href="/profile"] app-notice-dot')).not.toBeNull();
+    });
+
+    it('drops both dots once the notice is no longer pending', () => {
+      fixture.componentRef.setInput('termsPending', true);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('termsPending', false);
+      trigger().click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-notice-dot')).toBeNull();
+    });
   });
 });

@@ -203,4 +203,90 @@ describe('RubricAuthoringTabComponent', () => {
 
     expect(api.save).toHaveBeenCalledWith(request);
   });
+
+  describe('state exposed to the page header', () => {
+    const editorOf = (): RubricEditorComponent =>
+      fixture.debugElement.query(By.directive(RubricEditorComponent))
+        .componentInstance as RubricEditorComponent;
+
+    it('has no changes until the editor changes', () => {
+      render();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(0);
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.canSaveChanges()).toBe(true);
+    });
+
+    it('reports the editor changes and lets the header save them', () => {
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+      expect(fixture.componentInstance.canSaveChanges()).toBe(true);
+    });
+
+    it('saves from the header with the same path as the editor button', () => {
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+
+      fixture.componentInstance.saveChanges();
+
+      expect(api.save).toHaveBeenCalledTimes(1);
+      expect((api.save.mock.calls[0][0] as { mode: string }).mode).toBe('custom');
+      expect(api.rubric.set).toHaveBeenCalledWith(stored);
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('reuses the conflict handling of the editor save', () => {
+      api.save.mockReturnValue(throwError(() => new RubricWriteError(409, 'conflict')));
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+
+      fixture.componentInstance.saveChanges();
+
+      expect(api.rubric.reload).toHaveBeenCalledTimes(1);
+      expect(toast.warning).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves the unchanged preset from the header and ignores a duplicate in flight', () => {
+      api.save.mockReturnValue(new Observable<EvaluationRubricResponse>(() => undefined));
+      render();
+
+      fixture.componentInstance.saveChanges();
+      expect(api.save).toHaveBeenCalledWith(request);
+      fixture.componentInstance.saveChanges();
+
+      expect(api.save).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.canSaveChanges()).toBe(false);
+    });
+
+    it('discards the edits and goes back to the saved rubric', () => {
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+
+      fixture.componentInstance.discardChanges();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(editorOf().draft().mode).toBe('preset');
+    });
+
+    it('keeps the edits when discarding while a save is in flight', () => {
+      api.save.mockReturnValue(new Observable<EvaluationRubricResponse>(() => undefined));
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+      fixture.componentInstance.saveChanges();
+
+      fixture.componentInstance.discardChanges();
+
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+  });
 });

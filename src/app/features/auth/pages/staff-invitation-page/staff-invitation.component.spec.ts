@@ -125,7 +125,7 @@ describe('StaffInvitationComponent', () => {
     continueFromLink();
     const text = (fixture.nativeElement as HTMLElement).textContent;
     expect(text).toContain('Resumen de cambios.');
-    expect(text).toContain('versión 2026-1');
+    expect(text).toContain('Ver términos vigentes (2026-1)');
   });
 
   it('shows an error instead of the terms when they cannot be loaded', () => {
@@ -329,5 +329,28 @@ describe('StaffInvitationComponent', () => {
     expect(text).toContain('Ingresá tu nombre.');
     expect(text).toContain('Ingresá tu apellido.');
     expect(text).toContain('Repetí la contraseña.');
+  });
+  it('matches and trims outer password spaces before staff registration', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void; hasError(error: string): boolean };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: '  StrongPassword42  ',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    expect(component.form.hasError('mismatch')).toBe(false);
+    component.submitRegistration();
+    expect(api.register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        password: 'StrongPassword42',
+        passwordConfirmation: 'StrongPassword42',
+      }),
+    );
   });
 });

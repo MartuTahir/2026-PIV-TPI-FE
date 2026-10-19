@@ -33,7 +33,14 @@ export function createSystemSettingsStub(
   overrides: Partial<SystemSettings> = {},
   initialEntries: readonly SystemSetting[] = [],
 ): SystemSettingsStub {
-  const settings = signal<SystemSettings>({ ...DEFAULT_SYSTEM_SETTINGS, ...overrides });
+  const merged: SystemSettings = { ...DEFAULT_SYSTEM_SETTINGS, ...overrides };
+  if (overrides.institutionalDomains && !overrides.institutionalDomain) {
+    merged.institutionalDomain =
+      overrides.institutionalDomains[0] ?? DEFAULT_SYSTEM_SETTINGS.institutionalDomain;
+  } else if (overrides.institutionalDomain && !overrides.institutionalDomains) {
+    merged.institutionalDomains = [overrides.institutionalDomain];
+  }
+  const settings = signal<SystemSettings>(merged);
   const entries = signal<readonly SystemSetting[]>(initialEntries);
   const fieldByKey = Object.fromEntries(
     Object.entries(SYSTEM_SETTING_KEYS).map(([field, key]) => [key, field]),
@@ -52,7 +59,14 @@ export function createSystemSettingsStub(
     ): Observable<TypedSystemSetting<K>> => {
       const held = entries().find(entry => entry.key === key);
       const updated: TypedSystemSetting<K> = { key, value, version: (held?.version ?? 0) + 1 };
-      settings.update(current => ({ ...current, [fieldByKey[key]]: value }));
+      settings.update(current => {
+        const next = { ...current, [fieldByKey[key]]: value };
+        if (key === SYSTEM_SETTING_KEYS.institutionalDomain && Array.isArray(value)) {
+          next.institutionalDomains = value;
+          next.institutionalDomain = value[0] ?? '';
+        }
+        return next;
+      });
       entries.update(current =>
         held ? current.map(entry => (entry.key === key ? updated : entry)) : [...current, updated],
       );

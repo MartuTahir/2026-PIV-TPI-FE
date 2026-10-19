@@ -11,13 +11,16 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericIcon,
+  GenericPageLoading,
   GenericText,
 } from '@2026-p4-fe/ui';
 
@@ -63,10 +66,13 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
   host: { '[attr.data-shell-panel]': "selectedItem() ? 'right' : null" },
   imports: [
     GenericButton,
+    GenericButtonStyle,
+    RouterLink,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericSpinner,
+    GenericIcon,
+    GenericPageLoading,
     GenericText,
     TPipe,
     EvidenceSummaryHeaderComponent,
@@ -74,9 +80,27 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     EvidenceTelemetryComponent,
   ],
   template: `
+    @if (cohortId() && studentId() && challengeId()) {
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        class="evidence-back"
+        [routerLink]="['/courses', cohortId(), 'grades']"
+        [queryParams]="{ studentId: studentId(), challengeId: challengeId() }"
+      >
+        <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
+        <span>{{ 'courses.grades.breakdown.backToStudent' | t }}</span>
+      </a>
+    }
+    <generic-page-loading
+      [title]="'evidencePanel.loading' | t"
+      [level]="2"
+      [loading]="state() === 'loading'"
+    />
     @switch (state()) {
       @case ('loading') {
-        <generic-spinner [label]="'evidencePanel.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       }
       @case ('forbidden') {
         <generic-callout tone="danger" [title]="'evidencePanel.states.forbidden.title' | t">
@@ -189,9 +213,15 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     .evidence-page {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: var(--page-gap);
       width: 100%;
-      margin-inline: auto;
+    }
+    .evidence-back {
+      gap: var(--space-2);
+      margin-block-end: var(--space-5);
+      max-width: 100%;
+      white-space: normal;
+      text-align: start;
     }
     .evidence-page__timeline {
       min-width: 0;
@@ -224,6 +254,9 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
 export class EvidencePanelPageComponent {
   /** The attempt id, from the route (`withComponentInputBinding`). */
   readonly intentoId = input<string | undefined>(undefined);
+  readonly cohortId = input<string>();
+  readonly studentId = input<string>();
+  readonly challengeId = input<string>();
 
   private readonly service = inject(EvidencePanelService);
   private readonly snapshot = inject(EvidenceTimelineSnapshot);

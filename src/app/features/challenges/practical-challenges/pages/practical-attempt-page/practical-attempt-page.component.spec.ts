@@ -13,8 +13,8 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
-import { ChallengeType } from '../../data-access/practical-challenges.models';
-import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
+import { ChallengeType, ResolutionMode } from '../../data-access/practical-challenges.models';
+import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 
 import {
   AUTOSAVE_DELAY_MS,
@@ -26,8 +26,8 @@ import {
 const ATTEMPT = 'attempt-1';
 const BASE = `/api/practical-challenge/attempts/${ATTEMPT}`;
 
-@Component({ selector: 'app-attempt-launch-page', template: 'launch page' })
-class LaunchPageStub {
+@Component({ selector: 'app-attempt-entry', template: 'launch page' })
+class EntryStub {
   readonly attemptId = input<string>();
 }
 
@@ -66,8 +66,8 @@ describe('PracticalAttemptPageComponent', () => {
       ],
     });
     TestBed.overrideComponent(PracticalAttemptPageComponent, {
-      remove: { imports: [AttemptLaunchPageComponent] },
-      add: { imports: [LaunchPageStub] },
+      remove: { imports: [AttemptEntryComponent] },
+      add: { imports: [EntryStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(PracticalAttemptPageComponent);
@@ -82,8 +82,30 @@ describe('PracticalAttemptPageComponent', () => {
 
   const load = async (view: InlineAttemptViewWire): Promise<void> => {
     fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail());
+    await settle();
     http.expectOne(`${BASE}/inline`).flush(view);
-    await Promise.resolve();
+    await settle();
+  };
+
+  const attemptDetail = (
+    mode: ResolutionMode = ResolutionMode.Inline,
+    attemptId = ATTEMPT,
+  ): Record<string, string> => ({
+    id: attemptId,
+    practical_challenge_id: 'challenge-1',
+    challenge_title: 'Encontrá el error',
+    statement: 'La suma no incluye el último elemento.',
+    status: 'IN_PROGRESS',
+    resolution_mode: mode,
+    creation_datetime: '2026-10-14T12:00:00Z',
+  });
+
+  const settle = async (): Promise<void> => {
+    for (let round = 0; round < 4; round++) {
+      fixture.detectChanges();
+      await Promise.resolve();
+    }
     fixture.detectChanges();
   };
 
@@ -100,16 +122,26 @@ describe('PracticalAttemptPageComponent', () => {
     return button;
   };
 
-  it('renders the launch page for an attempt solved in the desktop app', async () => {
+  it('opens the attempt entry for a workspace attempt, without probing the inline endpoint', async () => {
     fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail(ResolutionMode.Workspace));
+    await settle();
+
+    expect(textOf(fixture)).toContain('launch page');
+    http.expectNone(`${BASE}/inline`);
+  });
+
+  it('still opens the attempt entry if an inline attempt answers not-inline', async () => {
+    fixture.detectChanges();
+    http.expectOne(BASE).flush(attemptDetail());
+    await settle();
     http
       .expectOne(`${BASE}/inline`)
       .flush(
         { type: 'https://tpi.utn.frc/errors/not-inline-attempt', status: 409 },
         { status: 409, statusText: 'Conflict' },
       );
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
 
     expect(textOf(fixture)).toContain('launch page');
   });
@@ -362,6 +394,10 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.componentRef.setInput('attemptId', 'attempt-2');
     fixture.detectChanges();
     http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
     await fixture.whenStable();
@@ -383,6 +419,10 @@ describe('PracticalAttemptPageComponent', () => {
     const oldSave = http.expectOne(`${BASE}/answer`);
     fixture.componentRef.setInput('attemptId', 'attempt-2');
     fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2', revision: 7 }));
@@ -414,6 +454,10 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.componentRef.setInput('attemptId', 'attempt-2');
     fixture.detectChanges();
     http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
+    http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
     await fixture.whenStable();
@@ -428,6 +472,10 @@ describe('PracticalAttemptPageComponent', () => {
     const oldResult = http.expectOne(`${BASE}/inline/result`);
     fixture.componentRef.setInput('attemptId', 'attempt-2');
     fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
@@ -444,6 +492,10 @@ describe('PracticalAttemptPageComponent', () => {
     const oldSubmit = http.expectOne(`${BASE}/answer/submit`);
     fixture.componentRef.setInput('attemptId', 'attempt-2');
     fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
@@ -595,6 +647,10 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.detectChanges();
     fixture.componentRef.setInput('attemptId', 'attempt-2');
     fixture.detectChanges();
+    http
+      .expectOne('/api/practical-challenge/attempts/attempt-2')
+      .flush(attemptDetail(ResolutionMode.Inline, 'attempt-2'));
+    await settle();
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));

@@ -58,7 +58,7 @@ componente con los tokens de la librería (`--bg-surface`, `--accent-primary`, `
 modo claro/oscuro de la navbar aplica solo.
 
 - `pages/roadmap-shell/roadmap-shell.component.css` (sin encapsulación de vista) define los alias de tokens de la
-  feature (`--rk-*`, `--color-*`), las fuentes (`.title-font`, `.ui-font`), el bloque `.rm-page`/`.rm-bar` de las páginas
+  feature (`--rk-*`, `--color-*`), las fuentes (`.title-font`, `.ui-font`), el bloque `.rm-bar` de las páginas
   y `.rm-dark`, que aplica los tokens del tema oscuro a las escenas sobre fondos 3D.
 - Varios componentes pasan los 2 kB (aviso, no error, del build de producción); el límite duro es 4 kB.
 

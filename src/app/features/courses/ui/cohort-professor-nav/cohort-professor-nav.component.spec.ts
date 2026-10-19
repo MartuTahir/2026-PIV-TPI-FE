@@ -44,11 +44,11 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(6);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
-    expect(textContent).toContain('Chat');
+    expect(textContent).not.toContain('Chat');
     expect(textContent).toContain('Participantes');
     expect(textContent).not.toContain('Invitaciones');
     expect(textContent).not.toContain('Secciones');
@@ -93,6 +93,24 @@ describe('CohortProfessorNavComponent', () => {
     expect(generalLink.classList.contains('active')).toBe(false);
   });
 
+  it('shows a student content, their own attempts and their own attendance', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const hrefs = Array.from(compiled.querySelectorAll('a.nav-link')).map(l =>
+      l.getAttribute('href'),
+    );
+
+    expect(hrefs).toEqual([
+      '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/my-attempts',
+      '/courses/test-cohort-123/my-attendance',
+    ]);
+    expect(compiled.textContent).toContain('Asistencias');
+    expect(compiled.textContent).toContain('Mis intentos');
+  });
+
   it('supports accessible keyboard navigation attributes (CA-2)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link');
@@ -102,5 +120,25 @@ describe('CohortProfessorNavComponent', () => {
       expect(link.getAttribute('aria-label')).toBeTruthy();
       expect(link.tabIndex).toBeGreaterThanOrEqual(0);
     });
+  });
+
+  it('does not render course name when not sticky even if courseName is provided', () => {
+    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', false);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.nav-course-identity')).toBeNull();
+  });
+
+  it('renders the course name and separator in the navigation bar when sticky and courseName is provided', () => {
+    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const nameEl = compiled.querySelector('.nav-course-name');
+    expect(nameEl?.textContent?.trim()).toBe('Arquitectura de Sistemas Operativos');
+    expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
   });
 });

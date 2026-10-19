@@ -1,7 +1,6 @@
-import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
+import { EMPTY, Observable, expand, map, of, reduce, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
@@ -24,6 +23,8 @@ import { attemptsOfChallenge, toNumber } from './attempt-feedback.rules';
 const PAGE_SIZE = 48;
 /** Upper bound of pages read while looking for one challenge, so the loop always ends. */
 const MAX_PAGES = 20;
+const CACHE_TTL_MS = 30_000;
+const MAX_CACHED_READS = 48;
 
 const encode = (value: string): string => encodeURIComponent(value);
 
@@ -48,14 +49,46 @@ const encode = (value: string): string => encodeURIComponent(value);
 export class AttemptFeedbackService {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  /** Page-scoped, short-lived snapshots; never persisted or shared between signed-in people. */
+  private readonly cache = new Map<string, { value: unknown; expiresAt: number }>();
+
+  clearCache(): void {
+    this.cache.clear();
+  }
+
+  private remember<T>(
+    key: string,
+    load: () => Observable<T>,
+    cacheable: (value: T) => boolean = () => true,
+  ): Observable<T> {
+    const cached = this.cache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return of(cached.value as T);
+    this.cache.delete(key);
+    return load().pipe(
+      tap(value => {
+        if (!cacheable(value)) return;
+        if (this.cache.size >= MAX_CACHED_READS) {
+          const oldest = this.cache.keys().next().value;
+          if (oldest !== undefined) this.cache.delete(oldest);
+        }
+        this.cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+      }),
+    );
+  }
 
   /** Academic result of the attempt (Motor). 404/403 mean it is not available to this student. */
-  result(ref: () => ReviewRef | undefined): HttpResourceRef<MotorAttemptResult | undefined> {
-    return this.http.resource<MotorAttemptResult>(() => {
-      const value = ref();
-      return value
-        ? `/engine-challenge/challenges/${encode(value.challengeId)}/intentos/${encode(value.attemptId)}`
-        : undefined;
+  result(ref: () => ReviewRef | undefined): ResourceRef<MotorAttemptResult | undefined> {
+    return rxResource({
+      params: ref,
+      stream: ({ params }) =>
+        this.remember(
+          `result:${params.challengeId}:${params.attemptId}`,
+          () =>
+            this.http.get<MotorAttemptResult>(
+              `/engine-challenge/challenges/${encode(params.challengeId)}/intentos/${encode(params.attemptId)}`,
+            ),
+          value => value.status === 'COMPLETED',
+        ),
     });
   }
 
@@ -64,33 +97,48 @@ export class AttemptFeedbackService {
    * on this request only, and reads the language signal inside the request so a language
    * change reads the same stored correction again in the new language.
    */
-  correction(attemptId: () => string | undefined): HttpResourceRef<Correction | undefined> {
-    return this.http.resource<Correction>(() => {
-      const id = attemptId();
-      return id
-        ? {
-            url: `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/correction`,
-            headers: { 'Accept-Language': this.i18n.locale() },
-          }
-        : undefined;
+  correction(attemptId: () => string | undefined): ResourceRef<Correction | undefined> {
+    return rxResource({
+      params: () => {
+        const id = attemptId();
+        return id ? { id, locale: this.i18n.locale() } : undefined;
+      },
+      stream: ({ params }) =>
+        this.remember(
+          `correction:${params.id}:${params.locale}`,
+          () =>
+            this.http.get<Correction>(
+              `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params.id)}/correction`,
+              { headers: { 'Accept-Language': params.locale } },
+            ),
+          value => value.status === 'COMPLETED',
+        ),
     });
   }
 
   /** Metadata of the frozen submission (Practical). Independent of the correction and of Git. */
-  submission(attemptId: () => string | undefined): HttpResourceRef<SubmissionMetadata | undefined> {
-    return this.http.resource<SubmissionMetadata>(() => {
-      const id = attemptId();
-      return id ? `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/submission` : undefined;
+  submission(attemptId: () => string | undefined): ResourceRef<SubmissionMetadata | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.remember(`submission:${params}`, () =>
+          this.http.get<SubmissionMetadata>(
+            `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission`,
+          ),
+        ),
     });
   }
 
   /** Files of the frozen submission (Practical). Read-only text; loaded only on demand. */
-  files(attemptId: () => string | undefined): HttpResourceRef<SubmissionFiles | undefined> {
-    return this.http.resource<SubmissionFiles>(() => {
-      const id = attemptId();
-      return id
-        ? `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/submission/files`
-        : undefined;
+  files(attemptId: () => string | undefined): ResourceRef<SubmissionFiles | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.remember(`files:${params}`, () =>
+          this.http.get<SubmissionFiles>(
+            `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/files`,
+          ),
+        ),
     });
   }
 
@@ -104,8 +152,10 @@ export class AttemptFeedbackService {
     return rxResource({
       params: target,
       stream: ({ params }) =>
-        this.allOwnAttempts().pipe(
-          map(attempts => attemptsOfChallenge(attempts, params.challengeId, params.courseId)),
+        this.remember(`history:${params.courseId}:${params.challengeId}`, () =>
+          this.allOwnAttempts().pipe(
+            map(attempts => attemptsOfChallenge(attempts, params.challengeId, params.courseId)),
+          ),
         ),
     });
   }
@@ -120,17 +170,19 @@ export class AttemptFeedbackService {
     return rxResource({
       params: target,
       stream: ({ params }) =>
-        this.courseProgress(params.courseId).pipe(
-          map(rows => {
-            const row = rows.find(item => item.challengeId === params.challengeId);
-            return row
-              ? {
-                  attemptsUsed: toNumber(row.attemptsUsed),
-                  attemptsLeft: toNumber(row.attemptsLeft),
-                  countedScore: toNumber(row.countedScore),
-                }
-              : null;
-          }),
+        this.remember(`progress:${params.courseId}:${params.challengeId}`, () =>
+          this.courseProgress(params.courseId).pipe(
+            map(rows => {
+              const row = rows.find(item => item.challengeId === params.challengeId);
+              return row
+                ? {
+                    attemptsUsed: toNumber(row.attemptsUsed),
+                    attemptsLeft: toNumber(row.attemptsLeft),
+                    countedScore: toNumber(row.countedScore),
+                  }
+                : null;
+            }),
+          ),
         ),
     });
   }

@@ -17,6 +17,8 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
+
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
 import { eventLabel } from '../../data-access/ingestion-labels';
 
@@ -47,15 +49,21 @@ export const EVENTS_PAGE_SIZE = 8;
 @Component({
   selector: 'app-ingestion-events-table',
   standalone: true,
-  imports: [GenericEmptyState, GenericTable, GenericTableCell, GenericTooltip],
+  imports: [GenericEmptyState, GenericTable, GenericTableCell, GenericTooltip, TPipe],
   template: `
     @if (events().length === 0) {
       <generic-empty-state
-        title="Sin eventos de ingesta"
+        [title]="'Sin eventos de ingesta'"
         description="Todavía no se registró ningún evento para esta selección."
       />
     } @else {
-      <generic-table [columns]="columns" [rows]="rows()" [searchable]="false" [pageSize]="pageSize">
+      <generic-table
+        [columns]="columns"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="pageSize"
+        [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
+      >
         <!-- The backend code and the Kafka topic are technical detail: a tooltip, not a second
              line. A focusable name opens it with the keyboard too, not only on hover. -->
         <ng-template genericTableCell="eventType" let-row>

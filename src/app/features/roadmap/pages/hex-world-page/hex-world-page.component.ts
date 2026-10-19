@@ -32,12 +32,12 @@ import {
   type Roadmap,
   type UnlockedNodeDetail,
 } from '../../data-access/roadmap/roadmap.models';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   prerequisitesOf,
   sectionLockState,
@@ -264,11 +264,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const byNpc = !!this.layout?.annexesByNpc;
     // Moon: the librarian hands the annexes of stretches with no challenge (no keeper has them);
     // elsewhere those are chests too
-    const loose = new Set(
-      (this.layout?.modules ?? [])
+    const loose = new Set([
+      ...(this.layout?.modules ?? [])
         .filter(m => byNpc && !m.moduleId.startsWith('__') && !m.challenge)
         .map(m => m.moduleId),
-    );
+      // A unit without challenges has no tower, so no keeper: its chests are the librarian's too.
+      ...(this.layout?.attachments ?? [])
+        .filter(x => byNpc && isContentStretch(x.moduleId))
+        .map(x => x.moduleId),
+    ]);
     const all = this.annexesOf();
     const held = (this.layout?.attachments ?? []).filter(x => loose.has(x.moduleId));
     return {
@@ -349,9 +353,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly nodeDetail = rxResource({
     params: () => {
-      // Students only: the detail endpoint is gated by progress and 403s for a teacher preview.
+      // Staff read it too (backend #205): the teacher preview sees the same detail and material as
+      // the student, with no enrolment or unlock. An older backend answers 403: the panel then
+      // falls back to what the roadmap knows.
       const nodeId = this.detailNodeId();
-      return this.isStudentSession() && nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
+      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
@@ -382,6 +388,28 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.currentNodeDetail();
     return detail?.status === 'unlocked' ? detail : undefined;
+  });
+
+  /** The student opened the material of the reading on screen (viewer or new tab); per reading. */
+  protected readonly materialSeen = linkedSignal<string | undefined, boolean>({
+    source: () => this.reading()?.attachmentId,
+    computation: () => false,
+  });
+
+  /**
+   * «Finalizar» only once the content was really looked at: a reading with a material to open
+   * waits until the student opens it. One already read, one without an openable material (text,
+   * draft, unavailable) and the teacher preview finish as before. While the detail of a student's
+   * reading is loading it is not known yet whether there is a material, so it waits too.
+   */
+  protected readonly canFinishReading = computed(() => {
+    const m = this.reading();
+    if (!m) return false;
+    if (this.visitedIds().includes(m.attachmentId)) return true;
+    if (!this.isStudentSession() || !this.detailNodeId()) return true;
+    if (this.nodeDetail.isLoading()) return false;
+    const material = this.unlockedNodeDetail()?.material;
+    return !openableUrlOf(material) || this.materialSeen();
   });
 
   /** Whether the last attempt to open the material of the shown node failed; resets per node. */
@@ -465,9 +493,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly unitContent = rxResource({
     params: () =>
       this.aid() && this.activeUnitId()
-        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId() }
+        ? {
+            courseCohortId: this.aid(),
+            sectionId: this.activeUnitId(),
+            // The group the student chose, not the backend's default: that one only shows up once
+            // the roadmap arrives, and following it would read the unit twice (T-33.1).
+            groupId: this.store.chosenGroupId() ?? undefined,
+          }
         : undefined,
-    stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
+    stream: ({ params }) =>
+      loadUnitContent(this.port, params.courseCohortId, params.sectionId, params.groupId),
   });
 
   /**
@@ -805,6 +840,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       id = '';
     }
     const found = await this.findSection(id, sectionId);
+    // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
+    if (found === 'group-picker') return;
     if (!found) {
       this.missing.set(true);
       return;
@@ -928,6 +965,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       e.preventDefault();
       return;
     }
+    // Esc leaves the reading without finishing it; the material viewer, if open, closes first.
+    if (e.key === 'Escape' && this.reading()) {
+      const inDialog = !!(e.target as HTMLElement | null)?.closest('[role="dialog"]');
+      // The open viewer is the drawer panel (`role="dialog"`) inside the material access.
+      if (!inDialog && !document.querySelector('app-material-access [role="dialog"]')) {
+        e.preventDefault();
+        this.closeReading();
+      }
+      return;
+    }
     if (
       (e.key === 'e' || e.key === 'E') &&
       this.nearNpc() &&
@@ -1039,7 +1086,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   allComplete(): boolean {
-    return this.towerIds().every(id => this.moduleComplete(id));
+    // Every chest too: a unit without challenges has none to pass, only chests to read.
+    const read = new Set(this.visitedIds());
+    const chestsRead = (this.layout?.attachments ?? []).every(x => read.has(x.attachmentId));
+    return chestsRead && this.towerIds().every(id => this.moduleComplete(id));
   }
 
   /**
@@ -1068,7 +1118,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
     }
 
-    const unreadOpen = attachments.find(a => open.has(a.moduleId) && !visited.has(a.attachmentId));
+    const unreadOpen = attachments.find(
+      a => (open.has(a.moduleId) || isContentStretch(a.moduleId)) && !visited.has(a.attachmentId),
+    );
     return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
   });
 
@@ -1138,6 +1190,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   isOpenGroup(key: string): boolean {
     if (key === '__start') return true;
     if (key === '__end') return this.allComplete();
+    // Start stretch and the chests of a unit without challenges: nothing to unlock them.
+    if (key.startsWith('__')) return true;
     return this.worldUnlock().open.has(key);
   }
 
@@ -1194,8 +1248,28 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.world3d.startReading();
   }
 
+  /** Name of this course's librarian (the guide the teacher renamed, T-69.2), Hernán by default. */
+  private librarianName(): string {
+    const librarian = this.layout?.npcs.find(n => n.role === 'librarian')?.character;
+    return npcName(this.i18n, librarian ?? LIBRARIAN);
+  }
+
+  /** Leaves the reading without marking it as read: it stays pending to finish later. */
+  closeReading(): void {
+    this.reading.set(null);
+    this.world3d.finishReading();
+  }
+
   finishReading(): void {
     const m = this.reading();
+    // A teacher preview reads nothing: closing it must not register a reading in the backend, nor
+    // say it was saved. On the moon it still brings them back to the character that handed it.
+    if (!this.isStudentSession()) {
+      this.reading.set(null);
+      this.world3d.finishReading();
+      if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk();
+      return;
+    }
     if (m && !this.visitedIds().includes(m.attachmentId)) {
       this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
       // Chests keep the node id (worldSectionOf), so this registers the reading in the backend
@@ -1210,7 +1284,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
       if (!this.layout?.annexesByNpc) {
         this.showToast(
-          this.i18n.t('hexWorld.toast.librarianSaved', { name: this.i18n.t(LIBRARIAN.name) }),
+          this.i18n.t('hexWorld.toast.librarianSaved', { name: this.librarianName() }),
         );
       }
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
@@ -1433,18 +1507,42 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private async findSection(
     courseCohortId: string,
     sectionId: string,
-  ): Promise<{ courseCohortId: string; section: WorldSection } | null> {
+  ): Promise<{ courseCohortId: string; section: WorldSection } | 'group-picker' | null> {
     const courses = await firstValueFrom(this.port.listCourses()).catch(() => []);
     const ids = [
       ...(courseCohortId ? [courseCohortId] : []),
       ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
     ];
     const roadmaps: Roadmap[] = [];
+    // Courses whose backend asked the student to pick a group first (HU-44, T-33.1). Tracked by
+    // course, not compared with `courseCohortId`: on `student/play/:sectionId` that one is empty.
+    const groupNeededIn: string[] = [];
     for (const id of ids) {
-      const roadmap = await firstValueFrom(this.port.getRoadmap(id)).catch(() => null);
+      // The unit is read with the group the student chose in the archipelago (HU-44, T-33.1).
+      const groupId =
+        this.store.courseCohortId() === id
+          ? (this.store.selectedGroupId() ?? undefined)
+          : undefined;
+      // The page explains a failure itself (the group picker, "unit not found"): no global toast.
+      const roadmap = await firstValueFrom(
+        this.port.getRoadmap(id, groupId, { quiet: true }),
+      ).catch((err: unknown) => {
+        if (groupChoicesOf(err)) groupNeededIn.push(id);
+        return null;
+      });
       if (roadmap) roadmaps.push(roadmap);
     }
+    // The course of the route needs a group: pick it in the archipelago first (a link straight to
+    // the unit, before choosing one).
+    if (courseCohortId && groupNeededIn.includes(courseCohortId)) {
+      return this.toGroupPicker(courseCohortId);
+    }
     const exact = roadmaps.find(r => r.sections.some(s => s.id === sectionId));
+    // Without the course in the route, a unit that is in no readable roadmap may be in the course
+    // that asked for a group: send there instead of opening some other course's first unit.
+    if (!exact && groupNeededIn.length > 0) {
+      return this.toGroupPicker(groupNeededIn[0]);
+    }
     if (exact) {
       const section = exact.sections.find(s => s.id === sectionId)!;
       return { courseCohortId: exact.courseCohortId, section: worldSectionOf(section) };
@@ -1459,6 +1557,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         : (sections.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
           sections[0]);
     return { courseCohortId: fallback.courseCohortId, section: worldSectionOf(section) };
+  }
+
+  /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */
+  private toGroupPicker(courseCohortId: string): 'group-picker' {
+    void this.router.navigate(['/roadmap/play', courseCohortId], { replaceUrl: true });
+    return 'group-picker';
   }
 
   ngOnDestroy(): void {

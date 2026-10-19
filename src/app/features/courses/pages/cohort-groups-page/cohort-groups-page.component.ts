@@ -73,7 +73,7 @@ interface MembershipChangeResult {
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ 'courses.groups.eyebrow' | t }}</span>
-          <h1>{{ 'courses.groups.title' | t }}</h1>
+          <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
           <p>{{ 'courses.groups.subtitle' | t }}</p>
         </div>
         @if (canWrite()) {
@@ -138,13 +138,7 @@ interface MembershipChangeResult {
                 </div>
                 <div class="group-actions">
                   @if (canWrite()) {
-                    <generic-button
-                      variant="quiet"
-                      size="sm"
-                      iconOnly
-                      [ariaLabel]="'courses.groups.edit' | t"
-                      (click)="openEditModal(group)"
-                    >
+                    <generic-button variant="quiet" size="sm" (click)="openEditModal(group)">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         viewBox="0 0 24 24"
@@ -160,13 +154,12 @@ interface MembershipChangeResult {
                         <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                         <path d="m15 5 4 4" />
                       </svg>
+                      {{ 'courses.groups.edit' | t }}
                     </generic-button>
                     <generic-button
                       variant="quiet"
                       size="sm"
-                      iconOnly
                       destructive
-                      [ariaLabel]="'courses.groups.delete' | t"
                       (click)="openDeleteModal(group)"
                     >
                       <svg
@@ -187,6 +180,7 @@ interface MembershipChangeResult {
                         <line x1="10" x2="10" y1="11" y2="17" />
                         <line x1="14" x2="14" y1="11" y2="17" />
                       </svg>
+                      {{ 'courses.groups.delete' | t }}
                     </generic-button>
                   }
                   @if (groups().length === 1) {
@@ -307,7 +301,7 @@ interface MembershipChangeResult {
   styles: `
     .groups-page {
       display: grid;
-      gap: 1.5rem;
+      gap: var(--page-gap);
     }
 
     .page-header,
@@ -324,7 +318,15 @@ interface MembershipChangeResult {
       border-bottom: 1px solid var(--tpi-border);
     }
 
-    .page-header h1,
+    .page-header h2,
+    .page-title {
+      margin: 0;
+      font-size: var(--fs-h2);
+      font-weight: 700;
+      color: var(--tpi-text);
+      letter-spacing: -0.01em;
+    }
+
     .group-copy h2 {
       margin: 0;
       color: var(--tpi-text);

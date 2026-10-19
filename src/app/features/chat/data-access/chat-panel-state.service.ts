@@ -49,7 +49,7 @@ export class ChatPanelStateService {
   /**
    * Opens the panel on the conversation a notification url points at.
    * Returns false, touching nothing, when the url is not a direct conversation or a course room,
-   * or when the panel is not available, so the caller keeps navigating to the full chat.
+   * or when the panel is not available. A role without the panel does not follow that url.
    */
   openFromUrl(url: string | null): boolean {
     const target = this.availableState() ? chatTargetFromUrl(url) : null;

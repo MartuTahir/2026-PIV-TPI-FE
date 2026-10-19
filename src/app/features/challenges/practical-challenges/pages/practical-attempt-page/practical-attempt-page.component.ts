@@ -42,9 +42,14 @@ import {
 } from '../../data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
 import { writeHttpFailure } from '../../data-access/write-http-error';
-import { ChallengeType } from '../../data-access/practical-challenges.models';
+import {
+  AttemptDetail,
+  ChallengeType,
+  ResolutionMode,
+} from '../../data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
-import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
+import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 
 /** Delay between the last edit and its autosave, in milliseconds. */
 export const AUTOSAVE_DELAY_MS = 1500;
@@ -84,15 +89,16 @@ interface CodeSegment {
 
 /**
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
- * An inline attempt (bug hunting or code completion) is solved right here, in
- * the browser: the answer autosaves, the student submits it and sees the grade.
- * Any other attempt is paired with the desktop app by the launch page, which
- * this page renders when the backend says the attempt is not inline.
+ * It first reads the attempt to learn how it is solved. An inline attempt (bug
+ * hunting or code completion) is solved right here, in the browser: the answer
+ * autosaves, the student submits it and sees the grade. A workspace attempt
+ * goes through the attempt entry: it pairs the attempt with the desktop app,
+ * except the Sokoban minigame, which it sends to its browser screen.
  */
 @Component({
   selector: 'app-practical-attempt-page',
   imports: [
-    AttemptLaunchPageComponent,
+    AttemptEntryComponent,
     CodeLinePickerComponent,
     GenericButton,
     GenericCallout,
@@ -108,14 +114,21 @@ interface CodeSegment {
   template: `
     <generic-page-loading
       [title]="'inlineAttempt.loading' | t"
-      [loading]="!notInline() && viewResource.isLoading() && !view()"
+      [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
-    @if (notInline()) {
-      <app-attempt-launch-page [attemptId]="attemptId()" />
+    @if (attemptResource.error()) {
+      <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
+        <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="reload()">
+          {{ 'inlineAttempt.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (notInline() || (attemptDetail() && !inlineMode())) {
+      <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (viewResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
-        <generic-button variant="ghost" size="sm" (click)="viewResource.reload()">
+        <generic-button variant="ghost" size="sm" (click)="reload()">
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
@@ -284,7 +297,7 @@ interface CodeSegment {
                     {{ 'inlineAttempt.submit.cancel' | t }}
                   </generic-button>
                   <generic-button
-                    variant="gold"
+                    variant="primary"
                     size="md"
                     [disabled]="submitting()"
                     (click)="submit()"
@@ -299,7 +312,12 @@ interface CodeSegment {
                 </div>
               </div>
             } @else {
-              <generic-button variant="gold" size="lg" [disabled]="locked()" (click)="askSubmit()">
+              <generic-button
+                variant="primary"
+                size="md"
+                [disabled]="locked()"
+                (click)="askSubmit()"
+              >
                 {{ 'inlineAttempt.submit.action' | t }}
               </generic-button>
             }
@@ -315,10 +333,32 @@ export class PracticalAttemptPageComponent {
   readonly attemptId = input<string>();
 
   private readonly api = inject(InlineAttemptService);
+  private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
 
-  /** The inline attempt, as it travels. */
-  readonly viewResource = this.api.viewResource(() => this.attemptId());
+  /**
+   * Detail of the attempt, which says how it is solved. It replaces the old
+   * probe of the inline endpoint: asking it for a workspace attempt answered
+   * 409 not-inline-attempt, an expected conflict that still showed up as a
+   * failed request in the browser.
+   */
+  readonly attemptResource = this.challenges.attemptContextResource(() => this.attemptId());
+
+  /** Detail of the attempt, once the read matches the id on the screen. */
+  readonly attemptDetail = computed<AttemptDetail | undefined>(() => {
+    const value = this.attemptResource.hasValue() ? this.attemptResource.value() : undefined;
+    return value?.id === this.attemptId() ? value : undefined;
+  });
+
+  /** Whether the attempt is solved in the browser. */
+  readonly inlineMode = computed(
+    () => this.attemptDetail()?.resolutionMode === ResolutionMode.Inline,
+  );
+
+  /** The inline attempt, read only once the attempt says it is solved here. */
+  readonly viewResource = this.api.viewResource(() =>
+    this.inlineMode() ? this.attemptId() : undefined,
+  );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */
   readonly notInline = computed(() => {
@@ -646,6 +686,12 @@ export class PracticalAttemptPageComponent {
   retryResult(): void {
     this.resultPolls.set(0);
     this.resultResource.reload();
+  }
+
+  /** Retries the attempt and inline reads after a failure. */
+  reload(): void {
+    this.attemptResource.reload();
+    this.viewResource.reload();
   }
 
   reloadView(): void {

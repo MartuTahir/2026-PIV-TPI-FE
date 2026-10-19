@@ -241,6 +241,17 @@ export function backendRoadmapToRoadmap(
     sections,
     connections,
     archived: dto.archived,
+    ...(dto.groupSelection
+      ? {
+          groupSelection: {
+            availableGroups: dto.groupSelection.availableGroups.map(group => ({
+              id: group.id,
+              name: group.name,
+            })),
+            selectedGroupId: dto.groupSelection.selectedGroupId ?? null,
+          },
+        }
+      : {}),
   };
 }
 
@@ -431,6 +442,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',
+  'group_restricted',
 ]);
 
 /** Backend block reason -> front one: absent stays absent, an unrecognized value becomes `unknown`. */
