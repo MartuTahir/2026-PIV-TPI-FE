@@ -6,6 +6,8 @@ import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
+import { TestCard } from '../../data-access/cards/test-card.model';
+import { compileGradingYaml } from '../../data-access/compile/compile-grading-yaml';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
 
@@ -44,6 +46,8 @@ describe('AutoGradingPageComponent', () => {
   const timeoutOptionsSignal = signal<number[]>([]);
   const memoryOptionsSignal = signal<number[]>([]);
   const yamlInvalidSignal = signal<boolean>(false);
+  const cardsSignal = signal<TestCard[]>([]);
+  const suitesUnsupportedSignal = signal<boolean>(false);
 
   const loadProfilesMock = vi.fn();
   const applyGradingYamlMock = vi.fn();
@@ -62,6 +66,8 @@ describe('AutoGradingPageComponent', () => {
     timeoutOptions: timeoutOptionsSignal,
     memoryOptions: memoryOptionsSignal,
     yamlInvalid: yamlInvalidSignal,
+    cards: cardsSignal,
+    suitesUnsupported: suitesUnsupportedSignal,
     loadProfiles: loadProfilesMock,
     applyGradingYaml: applyGradingYamlMock,
     selectProfile: selectProfileMock,
@@ -81,6 +87,8 @@ describe('AutoGradingPageComponent', () => {
     timeoutOptionsSignal.set([]);
     memoryOptionsSignal.set([]);
     yamlInvalidSignal.set(false);
+    cardsSignal.set([]);
+    suitesUnsupportedSignal.set(false);
 
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],
@@ -487,6 +495,146 @@ suites:
       const host = fixture.nativeElement as HTMLElement;
       expect(host.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
       expect(host.querySelector('app-execution-limits-form')).toBeNull();
+    });
+  });
+
+  describe('test cards written to gradingYaml', () => {
+    const FILE_YAML = `schemaVersion: 1
+profile: java21-junit
+limits:
+  timeoutSec: 60
+  memoryMb: 512
+suites: []
+`;
+    const LOADED_CARD: TestCard = {
+      uid: 'uid-1',
+      typeId: 'methods',
+      name: 'Casos base',
+      id: 'base-tests',
+      idEdited: true,
+      points: 100,
+      scoring: 'proportional',
+      visibility: 'tests',
+      className: 'a.BaseTest',
+      methods: ['testOne'],
+      collapsed: false,
+    };
+    let emitted: string[];
+
+    /**
+     * Opens the page on `FILE_YAML` with the profile loaded, as the authoring page does.
+     * @param loadedCards cards the store reads from the file
+     */
+    function open(loadedCards: TestCard[] = []): void {
+      applyGradingYamlMock.mockImplementation(() => cardsSignal.set(loadedCards));
+      emitted = [];
+      component.gradingYamlChange.subscribe(yaml => emitted.push(yaml));
+      fixture.componentRef.setInput('gradingYaml', FILE_YAML);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(60);
+      memoryMbSignal.set(512);
+      fixture.detectChanges();
+    }
+
+    it('addingACardEmitsTheCompiledYaml', () => {
+      open();
+
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([
+        compileGradingYaml({
+          profileId: 'java21-junit',
+          timeoutSec: 60,
+          memoryMb: 512,
+          cards: [LOADED_CARD],
+        }),
+      ]);
+      expect(emitted[0]).toContain('id: base-tests');
+    });
+
+    it('openingWithSuitesDoesNotEmit', () => {
+      open([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(cardsSignal()).toEqual([LOADED_CARD]);
+      expect(emitted).toEqual([]);
+    });
+
+    it('doesNotReloadTheCardsFromItsOwnEmission', () => {
+      open();
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('gradingYaml', emitted[0]);
+      fixture.detectChanges();
+
+      expect(applyGradingYamlMock).toHaveBeenCalledTimes(1);
+      expect(cardsSignal()).toEqual([LOADED_CARD]);
+    });
+
+    it('aLimitsChangeKeepsTheSuitesOfTheCards', () => {
+      open();
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('gradingYaml', emitted[0]);
+      fixture.detectChanges();
+      setTimeoutSecMock.mockImplementation((value: number) => timeoutSecSignal.set(value));
+
+      component.onTimeoutChange(30);
+
+      expect(emitted.length).toBe(2);
+      expect(emitted[1]).toContain('timeoutSec: 30');
+      expect(emitted[1]).toContain('id: base-tests');
+    });
+
+    it('neverEmitsWhenTheYamlIsInvalid', () => {
+      open();
+      yamlInvalidSignal.set(true);
+
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([]);
+    });
+
+    it('neverEmitsWhenTheSuitesAreUnsupported', () => {
+      open();
+      suitesUnsupportedSignal.set(true);
+
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([]);
+    });
+
+    it('neverEmitsBeforeAProfileIsSelected', () => {
+      open();
+      selectedProfileIdSignal.set(null);
+
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([]);
+    });
+
+    it('doesNotEmitWhenTheCompiledTextEqualsTheFile', () => {
+      open([LOADED_CARD]);
+      const sameText = compileGradingYaml({
+        profileId: 'java21-junit',
+        timeoutSec: 60,
+        memoryMb: 512,
+        cards: [LOADED_CARD],
+      });
+      fixture.componentRef.setInput('gradingYaml', sameText);
+      fixture.detectChanges();
+
+      cardsSignal.set([{ ...LOADED_CARD }]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([]);
     });
   });
 

@@ -27,6 +27,8 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { TestCard } from '../../data-access/cards/test-card.model';
+import { compileGradingYaml } from '../../data-access/compile/compile-grading-yaml';
 import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
@@ -76,6 +78,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
 
   private lastEmittedYaml: string | null = null;
+  /** Cards as loaded from `gradingYaml`: they are not a change, so they are never written back. */
+  private loadedCards: readonly TestCard[] | null = null;
 
   constructor() {
     let previousId: string | null | undefined = undefined;
@@ -89,7 +93,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       untracked(() => {
         this.patchError.set(false);
         this.store.reset();
-        this.store.applyGradingYaml(this.gradingYaml());
+        this.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();
       });
     });
@@ -107,10 +111,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         if (yaml !== this.lastEmittedYaml) {
           this.lastEmittedYaml = null;
           untracked(() => {
-            this.store.applyGradingYaml(yaml);
+            this.applyGradingYaml(yaml);
           });
         }
       }
+    });
+
+    effect(() => {
+      const cards = this.store.cards();
+      untracked(() => this.emitCards(cards));
     });
   }
 
@@ -147,6 +156,40 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.store.setMemoryMb(previous);
       }
     });
+  }
+
+  private applyGradingYaml(yaml: string | null): void {
+    this.store.applyGradingYaml(yaml);
+    this.loadedCards = this.store.cards();
+  }
+
+  /**
+   * Writes the cards to `gradingYaml` through the single compile point. Skipped for the cards
+   * just loaded, before a profile is selected, and when the file is invalid or not editable as
+   * cards, so opening the tab never marks the template as modified.
+   * @param cards current cards of the store
+   */
+  private emitCards(cards: readonly TestCard[]): void {
+    const profileId = this.store.selectedProfileId();
+    if (
+      cards === this.loadedCards ||
+      !profileId ||
+      this.isYamlInvalid() ||
+      this.store.suitesUnsupported()
+    ) {
+      return;
+    }
+    const compiled = compileGradingYaml({
+      profileId,
+      timeoutSec: this.store.timeoutSec(),
+      memoryMb: this.store.memoryMb(),
+      cards,
+    });
+    if (compiled === this.gradingYaml()) {
+      return;
+    }
+    this.lastEmittedYaml = compiled;
+    this.gradingYamlChange.emit(compiled);
   }
 
   private emitPatch(revert: () => void): void {
