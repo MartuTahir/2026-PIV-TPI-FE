@@ -8,6 +8,9 @@ import {
   flatRule,
   formatRule,
   isNestedRule,
+  isValidMinXp,
+  needsRuleTree,
+  parseMinXp,
   replaceElement,
   ruleDepth,
   ruleGroup,
@@ -248,6 +251,68 @@ describe('describeRuleTree', () => {
 
     expect(describeRuleTree(rule, id => id.toUpperCase(), translate)).toBe(
       'Requires: A and (B or C)',
+    );
+  });
+});
+
+describe('minimum XP of a unit rule (HU-58)', () => {
+  /** B, plus 500 XP */
+  const WITH_XP = ruleGroup('AND', [ruleLeaf('b')], 500);
+
+  it('only adds minXp to the group when there is one', () => {
+    expect(ruleGroup('AND', [ruleLeaf('a')])).toEqual({
+      op: 'AND',
+      operands: [{ elementId: 'a' }],
+    });
+    expect('minXp' in ruleGroup('AND', [])).toBe(false);
+    expect(ruleGroup('AND', [], 0)).toEqual({ op: 'AND', operands: [], minXp: 0 });
+  });
+
+  it('needs the tree for groups or for a minimum XP, even a zero one, and for nothing else', () => {
+    expect(needsRuleTree(WITH_XP)).toBe(true);
+    expect(needsRuleTree(ruleGroup('AND', [], 0))).toBe(true);
+    expect(needsRuleTree(COMBINED)).toBe(true);
+    expect(needsRuleTree(flatRule('OR', ['a', 'b']))).toBe(false);
+    expect(needsRuleTree(flatRule('AND', []))).toBe(false);
+  });
+
+  it('refuses to flatten a rule that asks for XP', () => {
+    expect(asFlatRule(WITH_XP)).toBeNull();
+    expect(asFlatRule(flatRule('AND', ['b']))).not.toBeNull();
+  });
+
+  it('accepts whole numbers of zero or more and nothing else', () => {
+    expect([0, 1, 500].every(isValidMinXp)).toBe(true);
+    expect([-1, 1.5, Number.NaN, Infinity].some(isValidMinXp)).toBe(false);
+  });
+
+  it('reads what was typed: blank is none, digits are the number, the rest is invalid', () => {
+    expect(parseMinXp('')).toBeUndefined();
+    expect(parseMinXp('   ')).toBeUndefined();
+    expect(parseMinXp('0')).toBe(0);
+    expect(parseMinXp(' 500 ')).toBe(500);
+    for (const typed of ['-5', '2.5', '2,5', '1e3', 'mucho']) {
+      expect(isValidMinXp(parseMinXp(typed)!)).toBe(false);
+    }
+  });
+
+  it('flags a negative or fractional minimum XP like the backend would, and accepts zero', () => {
+    expect(validateRule(ruleGroup('AND', [ruleLeaf('a')], -1))).toEqual([
+      { code: 'invalid-min-xp', path: [] },
+    ]);
+    expect(validateRule(ruleGroup('AND', [], 2.5)).map(issue => issue.code)).toEqual([
+      'invalid-min-xp',
+    ]);
+    expect(validateRule(ruleGroup('AND', [], 0))).toEqual([]);
+    expect(validateRule(WITH_XP)).toEqual([]);
+  });
+
+  it('keeps the minimum XP when a unit is removed or replaced in the rule', () => {
+    const rule = ruleGroup('OR', [ruleLeaf('a'), ruleLeaf('b')], 300);
+
+    expect(withoutElement(rule, 'a')).toEqual(ruleGroup('OR', [ruleLeaf('b')], 300));
+    expect(replaceElement(rule, 'a', 'x')).toEqual(
+      ruleGroup('OR', [ruleLeaf('x'), ruleLeaf('b')], 300),
     );
   });
 });

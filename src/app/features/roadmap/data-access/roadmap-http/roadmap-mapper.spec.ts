@@ -742,3 +742,85 @@ describe('rule trees (HU-59)', () => {
     ).toBe(false);
   });
 });
+
+describe('unit rules with a minimum XP (HU-58)', () => {
+  const unit = { id: 's-4', name: 'Unidad 4', sortOrder: 4, nodes: [] };
+  const withXp = { op: 'AND' as const, operands: [{ elementId: 's-2' }], minXp: 500 };
+
+  it('sends min_xp on the group, and only when there is one', () => {
+    expect(toBackendRuleTreeBody(withXp)).toEqual({ rule: withXp });
+    expect(toBackendRuleTreeBody({ op: 'AND', operands: [], minXp: 0 }).rule).toEqual({
+      op: 'AND',
+      operands: [],
+      minXp: 0,
+    });
+    expect(
+      'minXp' in toBackendRuleTreeBody({ op: 'OR', operands: [{ elementId: 'a' }] }).rule,
+    ).toBe(false);
+  });
+
+  it('reads min_xp, even a zero one, and drops a rule whose minimum is not a whole number >= 0', () => {
+    expect(fromBackendRule(withXp)).toEqual(withXp);
+    expect(fromBackendRule({ op: 'AND', operands: [], minXp: 0 })).toEqual({
+      op: 'AND',
+      operands: [],
+      minXp: 0,
+    });
+    expect(fromBackendRule({ op: 'AND', operands: [], minXp: null } as never)).toEqual({
+      op: 'AND',
+      operands: [],
+    });
+    for (const minXp of [-1, 2.5, '500']) {
+      expect(fromBackendRule({ ...withXp, minXp } as never)).toBeUndefined();
+    }
+  });
+
+  it('keeps the rule on the unit and the units it names when the backend sends both', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      prerequisiteMode: 'AND',
+      prerequisiteSectionIds: ['s-2'],
+      rule: withXp,
+    });
+
+    expect(section.rule).toEqual(withXp);
+    expect(section.prerequisiteSectionIds).toEqual(['s-2']);
+    expect(section.prerequisiteMode).toBe('AND');
+  });
+
+  it('builds mode and units from the rule when the backend sends only the rule', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'OR', operands: [{ elementId: 's-1' }, { elementId: 's-2' }], minXp: 100 },
+    });
+
+    expect(section.prerequisiteMode).toBe('OR');
+    expect(section.prerequisiteSectionIds).toEqual(['s-1', 's-2']);
+    expect(section.rule?.minXp).toBe(100);
+  });
+
+  it('reads a XP-only rule: no units, but the rule is there', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'AND', operands: [], minXp: 300 },
+    });
+
+    expect(section.rule).toEqual({ op: 'AND', operands: [], minXp: 300 });
+    expect(section.prerequisiteSectionIds).toBeUndefined();
+  });
+
+  it('keeps a flat rule as mode + units only, without a tree', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'AND', operands: [{ elementId: 's-1' }, { elementId: 's-2' }] },
+    });
+
+    expect(section.rule).toBeUndefined();
+    expect(section.prerequisiteSectionIds).toEqual(['s-1', 's-2']);
+  });
+
+  it('leaves a unit with no rules, or an unreadable one, as it was', () => {
+    expect(backendSectionToSection({ ...unit, rule: null }).rule).toBeUndefined();
+    expect(backendSectionToSection({ ...unit, rule: { op: 'XOR' } as never }).rule).toBeUndefined();
+  });
+});

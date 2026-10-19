@@ -197,6 +197,8 @@ export interface RuleLeaf {
 export interface RuleGroup {
   op: PrerequisiteMode;
   operands: RuleNode[];
+  /** Experience the student also needs (HU-58), only in the root group of a unit rule. */
+  minXp?: number;
 }
 
 /** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
@@ -268,6 +270,9 @@ export interface Section {
   // before entering this one. Absent or empty means open; absent mode is 'AND'.
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteSectionIds?: string[];
+  // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
+  // Absent for no rule or a flat one, which is read from the two fields above.
+  rule?: RuleGroup;
 }
 
 export interface Roadmap {
