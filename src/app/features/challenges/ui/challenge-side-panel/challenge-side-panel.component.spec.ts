@@ -276,7 +276,7 @@ describe('ChallengeSidePanelComponent', () => {
     component.startEdit();
     await fixture.whenStable();
 
-    component.settings.update(current => ({ ...current, maxScore: 5000 }));
+    component.settings.update(current => ({ ...current, timeLimitMinutes: 99999 }));
     await fixture.whenStable();
     component.submitEdit();
     expect(payload).toBeUndefined();

@@ -15,9 +15,32 @@
   gap: var(--space-2);
 }
 
-.title-block {
-  display: grid;
+/* The top bar shows the breadcrumb from 820px up (TopbarSlotService). */
+@media (width > 820px) {
+  .crumbs-inline {
+    display: none;
+  }
+
+  /* Nothing visible is left in the header, so it must not add a gap above the cards. */
+  .page-header {
+    display: contents;
+  }
+}
+
+/*
+ * Rendered in the top bar. The breadcrumb keeps a bottom margin of its own: the row cancels it so
+ * the bar centers the text, and the help sits on the text line, not on the breadcrumb box.
+ */
+.crumb-row {
+  display: flex;
+  align-items: flex-start;
   gap: var(--space-1);
+  min-width: 0;
+  margin-bottom: calc(var(--space-3) * -1);
+}
+
+.crumb-row app-help-hint {
+  margin-top: calc(var(--space-1) / -2);
 }
 
 .title-row {
@@ -28,11 +51,6 @@
   min-width: 0;
 }
 
-.page-subtitle {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
 .create-challenge-form,
 .form-section {
   display: grid;
@@ -40,43 +58,48 @@
   min-width: 0;
 }
 
-.intro-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: stretch;
-}
-
-.intro-grid > * {
-  min-width: 0;
-  width: 100%;
-}
-
-.form-grid {
+/* Basics, type/difficulty/retries and the dates across; then the two settings cards side by side. */
+.cards-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.cards-grid > * {
+  min-width: 0;
+}
+
+.card-wide {
+  grid-column: 1 / -1;
+}
+
+.intro-grid,
+.card-fields {
+  display: grid;
   gap: var(--space-2) var(--space-3);
   align-items: start;
 }
 
-.form-grid > * {
-  min-width: 0;
+.intro-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.card-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dates-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+/* The date gets the room its hint needs to stay on one line; the time needs less. */
 .deadline-inputs {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--space-3);
-}
-
-.advanced-toggle-block {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.form-grid > .advanced-toggle-block {
-  grid-column: 1 / -1;
-  padding-top: var(--space-2);
 }
 
 .page-actions {
@@ -88,7 +111,7 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  padding-block: var(--space-3);
+  padding-block: var(--space-2);
   background: var(--tpi-bg);
 }
 
@@ -98,13 +121,11 @@
 }
 
 @media (width <= 40rem) {
-  .form-grid {
+  .cards-grid,
+  .dates-grid,
+  .intro-grid,
+  .card-fields {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .deadline-inputs,
-  .form-grid > .advanced-toggle-block {
-    grid-column: auto;
   }
 
   .page-actions {
@@ -122,46 +143,6 @@
   .deadline-inputs {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.standard-summary {
-  margin: 0;
-  padding-left: var(--space-4);
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.standard-summary-title {
-  margin-right: var(--space-2);
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-/* Advanced settings: every group below the basics, one disclosure each. */
-.advanced-settings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  scroll-margin-top: var(--space-4);
-}
-
-.advanced-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.advanced-note {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-body);
-}
-
-.advanced-note strong {
-  color: var(--tpi-text);
-  font-weight: 600;
 }
 
 /* The "?" sits on the label row, at the end of the field. */

@@ -208,88 +208,17 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.isFormInitialized()).toBe(true);
   });
 
-  it('starts with standard settings collapsed and keeps the basic fields visible', async () => {
-    await fixture.whenStable();
-    const root = fixture.nativeElement as HTMLElement;
-
-    expect(component.isAdvancedMode()).toBe(false);
-    expect(root.querySelector('#challenge-advanced-settings')).toBeNull();
-    expect(root.querySelector('#challenge-basic-title')).not.toBeNull();
-    expect(root.querySelector('.advanced-toggle-block generic-checkbox')).not.toBeNull();
-  });
-
-  it('reveals advanced settings with UI kit disclosures without changing the values', async () => {
+  it('shows the settings below the basic fields, without groups, keeping the loaded values', async () => {
     const loaded = component.settings();
-    component.toggleAdvancedMode(true);
-    fixture.detectChanges();
     await fixture.whenStable();
-
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('#challenge-advanced-settings generic-disclosure')).not.toBeNull();
+
+    expect(root.querySelector('#challenge-basic-title')).not.toBeNull();
+    expect(root.querySelector('app-challenge-settings-form')).not.toBeNull();
+    expect(root.querySelector('generic-disclosure app-challenge-settings-form')).toBeNull();
+    expect(root.querySelector('.advanced-toggle-block')).toBeNull();
     expect(component.settings()).toEqual(loaded);
     expect(component.hasUnsavedChanges()).toBe(false);
-  });
-
-  it('confirms before resetting customized advanced settings', async () => {
-    component.toggleAdvancedMode(true);
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 });
-    component.toggleAdvancedMode(false);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.showResetModal()).toBe(true);
-    expect(component.isAdvancedMode()).toBe(true);
-    expect(component.settings().timeLimitMinutes).toBe(30);
-
-    component.cancelResetModal();
-    expect(component.isAdvancedMode()).toBe(true);
-    component.toggleAdvancedMode(false);
-    component.confirmResetToStandard();
-    expect(component.isAdvancedMode()).toBe(false);
-    expect(component.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
-  });
-
-  it('closes the reset confirmation when leaving is requested, so dialogs never stack', () => {
-    component.toggleAdvancedMode(true);
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 });
-    component.toggleAdvancedMode(false);
-    expect(component.showResetModal()).toBe(true);
-
-    component.requestGoBack();
-
-    expect(component.showResetModal()).toBe(false);
-    expect(component.pendingNavigation()).toEqual({ cancel: true });
-  });
-
-  it('closes the reset confirmation when a navigation is held by the guard', () => {
-    component.toggleAdvancedMode(true);
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 });
-    component.toggleAdvancedMode(false);
-    expect(component.showResetModal()).toBe(true);
-
-    expect(component.canLeave('/courses')).toBe(false);
-
-    expect(component.showResetModal()).toBe(false);
-    expect(component.pendingNavigation()).toEqual({ url: '/courses' });
-  });
-
-  it('opens advanced settings when the loaded version customized them', async () => {
-    serviceStub.mockVersions.set([
-      {
-        ...serviceStub.mockVersions()![0],
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 30 },
-      },
-    ]);
-    fixture.destroy();
-    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
-    await fixture.whenStable();
-
-    expect(component.isAdvancedMode()).toBe(true);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('#challenge-advanced-settings'),
-    ).not.toBeNull();
   });
 
   describe('opening date', () => {
@@ -517,7 +446,6 @@ describe('ChallengeDetailPageComponent', () => {
   });
 
   it('blocks the save when the engine would reject a setting', async () => {
-    component.toggleAdvancedMode(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
     await fixture.whenStable();
 

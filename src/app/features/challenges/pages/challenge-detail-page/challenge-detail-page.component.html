@@ -161,66 +161,18 @@
             [disabled]="fieldsLocked()"
           />
         </div>
-        <div class="advanced-toggle-block">
-          <generic-checkbox
-            [label]="'challengeForm.advancedSettings.switchLabel' | t"
-            [checked]="isAdvancedMode() && !showResetModal()"
-            (checkedChange)="toggleAdvancedMode($event)"
-            [disabled]="fieldsLocked()"
-          />
-
-          @if (!isAdvancedMode()) {
-            <p class="standard-summary">
-              <span class="standard-summary-title">
-                {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
-              </span>
-              {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryResults' | t }}
-            </p>
-          }
-        </div>
       </section>
 
-      @if (isAdvancedMode()) {
-        <section
-          id="challenge-advanced-settings"
-          class="form-section advanced-settings"
-          [attr.aria-label]="'challengeForm.advancedSettings.sectionsTitle' | t"
-        >
-          <div class="advanced-header">
-            <generic-title [level]="2">
-              {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
-            </generic-title>
-            <generic-button variant="link" size="sm" type="button" (click)="toggleAllSections()">
-              {{
-                (allSectionsOpen()
-                  ? 'challengeForm.advancedSettings.collapseAll'
-                  : 'challengeForm.advancedSettings.expandAll'
-                ) | t
-              }}
-            </generic-button>
-          </div>
-          <p class="advanced-note" role="note">
-            {{ 'challengeForm.advancedSettings.optionalNote' | t }}
-            <strong>
-              @if (customizedCount() > 0) {
-                {{
-                  'challengeForm.advancedSettings.customizedCount' | t: { count: customizedCount() }
-                }}
-              } @else {
-                {{ 'challengeForm.advancedSettings.allStandard' | t }}
-              }
-            </strong>
-          </p>
-          <app-challenge-settings-form
-            [(settings)]="settings"
-            [context]="settingsContext()"
-            [disabled]="fieldsLocked()"
-          />
-        </section>
-      }
+      <section class="form-section" aria-labelledby="challenge-settings-title">
+        <generic-title [level]="2" id="challenge-settings-title">
+          {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
+        </generic-title>
+        <app-challenge-settings-form
+          [(settings)]="settings"
+          [context]="settingsContext()"
+          [disabled]="fieldsLocked()"
+        />
+      </section>
 
       @if (showPublishSection()) {
         <section
@@ -308,19 +260,6 @@
         }
       </footer>
     </form>
-
-    @if (showResetModal()) {
-      <generic-confirm-modal
-        destructive
-        [open]="true"
-        [title]="'challengeForm.advancedSettings.resetModalTitle' | t"
-        [message]="'challengeForm.advancedSettings.resetModalMessage' | t"
-        [confirmLabel]="'challengeForm.advancedSettings.resetModalConfirm' | t"
-        [cancelLabel]="'challengeForm.advancedSettings.resetModalCancel' | t"
-        (confirmed)="confirmResetToStandard()"
-        (cancelled)="cancelResetModal()"
-      />
-    }
 
     @if (pendingNavigation()) {
       <generic-confirm-modal

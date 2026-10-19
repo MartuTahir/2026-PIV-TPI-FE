@@ -1,6 +1,6 @@
 <generic-popover
-  [triggerLabel]="'core.helpHint.trigger' | t: { topic: (topic().titleKey | t) }"
-  [panelLabel]="topic().titleKey | t"
+  [triggerLabel]="triggerText()"
+  [panelLabel]="titleText()"
   [placement]="placement()"
   [closeOnOutsideClick]="false"
   [closeOnFocusOut]="false"
@@ -9,14 +9,18 @@
   (closed)="onClosed()"
 >
   <span popoverTrigger class="glyph">
-    <generic-status-icon tone="info" [size]="16" />
+    @if (glyph() === 'question') {
+      <span class="question" aria-hidden="true">?</span>
+    } @else {
+      <generic-status-icon tone="info" [size]="16" />
+    }
   </span>
 
   <!-- The content is only created while the help is open: with many hints on a page, nothing is built for the closed ones. -->
   @if (open()) {
     <div #root class="hint">
       <div class="head">
-        <generic-title class="title" [level]="2">{{ topic().titleKey | t }}</generic-title>
+        <generic-title class="title" [level]="2">{{ titleText() }}</generic-title>
         <generic-button
           variant="ghost"
           size="sm"
@@ -30,8 +34,8 @@
       <div class="step-box">
         <!-- Invisible copy of every step, stacked: the box keeps the height of the longest one, so the pop does not jump between steps. -->
         <div class="sizer" aria-hidden="true">
-          @for (key of stepKeys(); track key) {
-            <p class="step-size">{{ key | t }}</p>
+          @for (text of stepTexts(); track $index) {
+            <p class="step-size">{{ text }}</p>
           }
         </div>
         <!-- One live region with the number first, so a screen reader says "Paso 2 de 3" and then the text. -->
@@ -39,13 +43,13 @@
           <span class="tpi-sr-only">
             {{ 'core.helpHint.step' | t: { current: index() + 1, total: total() } }}
           </span>
-          <p class="step">{{ stepKey() | t }}</p>
+          <p class="step">{{ stepText() }}</p>
         </div>
       </div>
 
       <div class="foot">
         <ol class="dots" aria-hidden="true">
-          @for (key of stepKeys(); track key; let i = $index) {
+          @for (text of stepTexts(); track $index; let i = $index) {
             <li class="dot" [class.on]="i === index()"></li>
           }
         </ol>
