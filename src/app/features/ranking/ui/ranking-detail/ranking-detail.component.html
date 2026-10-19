@@ -38,7 +38,7 @@
     <generic-stat
       [label]="'ranking.detail.lives' | t"
       [value]="row().lives ?? '—'"
-      [of]="row().lives === null ? '' : '/ ' + maxLives"
+      [of]="row().lives === null || maxLives() === null ? '' : '/ ' + maxLives()"
     />
   </div>
 

@@ -66,8 +66,11 @@ export class RankingDetailComponent {
 
   readonly total = input<number>(0);
 
-  /** PAR-12: a student has at most 3 lives. */
-  protected readonly maxLives = 3;
+  /**
+   * Most lives in the course (PAR-12), which Backoffice sets per course. Null while unknown: the
+   * lives are then shown alone, never against a made-up maximum.
+   */
+  readonly maxLives = input<number | null>(null);
 
   /** Distance to the position above, measured by the page over the whole list. */
   readonly gap = input<PositionGap | null>(null);
