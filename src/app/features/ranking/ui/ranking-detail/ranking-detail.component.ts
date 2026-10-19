@@ -28,6 +28,8 @@ import {
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
@@ -55,6 +57,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericStat,
     GenericAvatar,
     GenericTitle,
+    StreakComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +82,7 @@ export class RankingDetailComponent {
   readonly gap = input<PositionGap | null>(null);
 
   private readonly badgesData = inject(BadgesDataPort);
+  private readonly roadmapData = inject(RoadmapDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
 
@@ -148,6 +152,33 @@ export class RankingDetailComponent {
   });
 
   protected readonly reloadCount = signal(0);
+
+  /** The streak only exists for the student's own row: the progress endpoint is theirs. */
+  private readonly streakQuery = computed(() => {
+    const courseId = this.courseCohortId();
+    const f = this.identified();
+    if (!courseId || !f || !this.isMe()) {
+      return null;
+    }
+    const studentId = this.auth.currentUser()?.id ?? f.studentId;
+    return { courseId, studentId };
+  });
+
+  protected readonly streakState = toSignal(
+    combineLatest([toObservable(this.streakQuery), toObservable(this.reloadCount)]).pipe(
+      switchMap(([query]) => {
+        if (!query) {
+          return of({ current: 0, max: 0 });
+        }
+        return this.roadmapData.getProgress(query.studentId, query.courseId).pipe(
+          map(progress => ({ current: progress.currentStreak, max: progress.maxStreak })),
+          catchError(() => of({ current: 0, max: 0 })),
+          startWith({ current: 0, max: 0 }),
+        );
+      }),
+    ),
+    { initialValue: { current: 0, max: 0 } },
+  );
 
   private readonly studentBadgesState = toSignal(
     combineLatest([toObservable(this.badgesQuery), toObservable(this.reloadCount)]).pipe(

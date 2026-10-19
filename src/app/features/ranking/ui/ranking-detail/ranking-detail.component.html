@@ -52,10 +52,14 @@
       [value]="row().lives ?? '—'"
       [of]="row().lives === null || maxLives() === null ? '' : '/ ' + maxLives()"
     />
+    <div class="rk-detail-streak">
+      <span class="rk-detail-streak-label">{{ 'ranking.detail.streak' | t }}</span>
+      <app-streak [current]="streakState().current" [max]="streakState().max" />
+    </div>
   </div>
 
   @if (identified(); as f) {
-    <!-- Course closing — only with an identified row (the student's own row or staff role) -->
+    <!-- Course closing â€” only with an identified row (the student's own row or staff role) -->
     <section class="rk-detail-closing" aria-labelledby="rk-detail-closing-title">
       <!-- The state goes next to the title: a single badge does not need a row of its own. -->
       <div class="rk-detail-closing-head">

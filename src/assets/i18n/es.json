@@ -7996,6 +7996,7 @@
       "openMine": "Ver mi detalle",
       "close": "Cerrar detalle",
       "nextPosition": "Próximo puesto",
+      "streak": "Racha",
       "gap": {
         "behind": "A {{ xp }} XP del puesto {{ position }}",
         "behindScore": "A {{ score }} puntos de nota del puesto {{ position }}",

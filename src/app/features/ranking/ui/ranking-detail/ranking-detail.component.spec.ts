@@ -11,6 +11,7 @@ import { RankingRow } from '../../data-access/ranking.models';
 import { avatarConfigMock, CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge, StudentBadges } from '../../../roadmap/data-access/badges/badges.models';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { RankingDetailComponent } from './ranking-detail.component';
 
 interface RankingDetailInternals {
@@ -21,6 +22,10 @@ interface BadgesDataPortMock {
   getCatalog: ReturnType<typeof vi.fn>;
   getStudentBadges: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
+}
+
+interface RoadmapDataPortMock {
+  getProgress: ReturnType<typeof vi.fn>;
 }
 
 interface MockUser {
@@ -35,6 +40,7 @@ describe('RankingDetailComponent', () => {
   let fixture: ComponentFixture<RankingDetailComponent>;
   let component: RankingDetailComponent;
   let badgesDataMock: BadgesDataPortMock;
+  let roadmapDataMock: RoadmapDataPortMock;
   let currentUserSignal: WritableSignal<MockUser | null>;
   let paramMap$: BehaviorSubject<ParamMap>;
 
@@ -89,11 +95,16 @@ describe('RankingDetailComponent', () => {
       create: vi.fn(),
     };
 
+    roadmapDataMock = {
+      getProgress: vi.fn(() => of({ currentStreak: 4, maxStreak: 9 })),
+    };
+
     await TestBed.configureTestingModule({
       imports: [RankingDetailComponent],
       providers: [
         provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: badgesDataMock },
+        { provide: RoadmapDataPort, useValue: roadmapDataMock },
         {
           provide: AuthService,
           useValue: {
@@ -130,6 +141,26 @@ describe('RankingDetailComponent', () => {
     const comp = component as unknown as RankingDetailInternals;
     expect(comp.earnedBadges().length).toBe(1);
     expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
+  });
+
+  it('fetches progress and passes current/max streak to the streak HUD for the logged-in student', () => {
+    expect(roadmapDataMock.getProgress).toHaveBeenCalledWith('student-1', COHORT_ID);
+
+    const streak = (
+      component as unknown as { streakState: () => { current: number; max: number } }
+    ).streakState();
+    expect(streak).toEqual({ current: 4, max: 9 });
+  });
+
+  it("does not fetch progress for another student row (the endpoint is the student's own)", () => {
+    roadmapDataMock.getProgress.mockClear();
+
+    const otherFixture = TestBed.createComponent(RankingDetailComponent);
+    otherFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-99' });
+    otherFixture.componentRef.setInput('total', 30);
+    otherFixture.detectChanges();
+
+    expect(roadmapDataMock.getProgress).not.toHaveBeenCalled();
   });
 
   it('identifies the logged-in student and fetches their badges, and not CURRENT_STUDENT_ID when they differ (T-14.3)', () => {

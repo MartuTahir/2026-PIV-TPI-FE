@@ -16,6 +16,7 @@ import {
   spanishSubset,
 } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
@@ -765,6 +766,13 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
           useValue: {
             getStudentBadges: (): Observable<{ earned: never[]; pending: never[] }> =>
               of({ earned: [], pending: [] }),
+          },
+        },
+        {
+          provide: RoadmapDataPort,
+          useValue: {
+            getProgress: (): Observable<{ currentStreak: number; maxStreak: number }> =>
+              of({ currentStreak: 0, maxStreak: 0 }),
           },
         },
       ],

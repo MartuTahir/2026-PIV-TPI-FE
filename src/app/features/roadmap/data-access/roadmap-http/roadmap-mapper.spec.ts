@@ -417,6 +417,8 @@ describe('roadmap-mapper', () => {
         courseId: 'c-1',
         xpTotal: 0,
         currentLives: 3,
+        currentStreak: 0,
+        maxStreak: 0,
         nodes: [node],
       });
 

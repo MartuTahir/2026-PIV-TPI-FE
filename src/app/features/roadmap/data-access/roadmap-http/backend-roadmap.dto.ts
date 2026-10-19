@@ -251,6 +251,10 @@ export interface BackendStudentProgress {
   courseId: string;
   xpTotal: number;
   currentLives: number;
+  /** Current streak of consecutive days with activity (HU-73, T-73.2). */
+  currentStreak: number;
+  /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */
+  maxStreak: number;
   nodes: BackendNodeProgressView[];
 }
 
