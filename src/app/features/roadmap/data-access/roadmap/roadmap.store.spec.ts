@@ -5,7 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore, groupChoicesOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { CONTENT_LINK_FAILED, NewActivity, Roadmap, RuleGroup } from './roadmap.models';
+import {
+  Activity,
+  CONTENT_LINK_FAILED,
+  NewActivity,
+  Roadmap,
+  RuleGroup,
+  Section,
+} from './roadmap.models';
+import { withoutElement } from '../../domain/rule-tree';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -1210,6 +1218,60 @@ describe('RoadmapStore', () => {
       expect(store.sectionById(sectionId)?.activities.length).toBe(before);
       expect(read).not.toHaveBeenCalled();
       expect(closed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('moveActivityTo() (rules only look backwards)', () => {
+    function openUnit(): { section: Section; first: Activity; second: Activity; third: Activity } {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const [first, second, third] = section.activities;
+      store.saveRules(second.id, { mode: 'AND', prerequisiteIds: [first.id] });
+      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [first.id, second.id] });
+      return { section, first, second, third };
+    }
+
+    it('unlinks the prerequisites left pointing forward, with a single reload', () => {
+      const { section, first, second, third } = openUnit();
+      const flat = vi.spyOn(port, 'updateRules');
+      const reload = vi.spyOn(store, 'reload');
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'AND', []);
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', [second.id]);
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(ok).toHaveBeenCalledOnce();
+      expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(false);
+    });
+
+    it('prunes a rule with groups through the tree', () => {
+      const { section, first, second, third } = openUnit();
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: second.id },
+          { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
+        ],
+      };
+      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [second.id, first.id], rule });
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, withoutElement(rule, first.id));
+    });
+
+    it('touches no rule when the move breaks nothing', () => {
+      const { section, first, second } = openUnit();
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, first.id, second.id, true);
+
+      expect(flat).not.toHaveBeenCalled();
+      expect(tree).not.toHaveBeenCalled();
     });
   });
 });
