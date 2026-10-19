@@ -83,6 +83,7 @@
       <p class="muted">
         {{ 'courses.calibration.start.thresholds' | t: { mae: maxMae, error: maxError } }}
       </p>
+      <app-calibration-context-panel [courseId]="courseId()" [goldenSetId]="goldenSetId()" />
       @if (startError(); as error) {
         <generic-callout tone="danger" [live]="true">{{ error }}</generic-callout>
       }
@@ -134,6 +135,22 @@
         [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'assignments']"
       >
         {{ 'courses.calibration.assignments.link' | t }}
+      </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'shadow-runs']"
+      >
+        {{ 'courses.calibration.shadow.link' | t }}
+      </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'skills']"
+      >
+        {{ 'courses.calibration.skillCatalog.link' | t }}
       </a>
     </div>
   </div>

@@ -112,6 +112,9 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
               <p class="subtitle">{{ subtitle() }}</p>
             </div>
             <div class="head-tools">
+              <generic-button variant="secondary" (click)="goToGoals()">
+                {{ 'marketplace.goals.manage.navButton' | t }}
+              </generic-button>
               <generic-button variant="secondary" (click)="goToSales()">
                 {{ 'salesSummary.open' | t }}
               </generic-button>
@@ -471,6 +474,10 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
+  }
+
+  goToGoals(): void {
+    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
   }
 
   goToSales(): void {

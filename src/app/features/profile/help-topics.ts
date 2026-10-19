@@ -1,7 +1,7 @@
 import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 
 /**
- * Help of each concept of the profile security cards. The texts live in the `profile.help.*`
+ * Help of each concept explained on the profile page. The texts live in the `profile.help.*`
  * dictionaries. The evidence behind each text is in `help-sources.ts`, which only the spec reads,
  * so it does not travel in the bundle.
  */
@@ -13,6 +13,7 @@ export const PROFILE_HELP_TOPICS: Readonly<
     | 'totp'
     | 'sessions'
     | 'colorblind'
+    | 'dyslexia'
     | 'notifications'
     | 'signOut',
     HelpTopic
@@ -50,6 +51,11 @@ export const PROFILE_HELP_TOPICS: Readonly<
     id: 'colorblind',
     titleKey: 'profile.help.colorblind.title',
     stepKeys: ['profile.help.colorblind.step1'],
+  },
+  dyslexia: {
+    id: 'dyslexia',
+    titleKey: 'profile.help.dyslexia.title',
+    stepKeys: ['profile.help.dyslexia.step1'],
   },
   notifications: {
     id: 'notifications',

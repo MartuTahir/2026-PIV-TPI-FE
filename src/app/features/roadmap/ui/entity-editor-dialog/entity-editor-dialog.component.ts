@@ -62,6 +62,8 @@ const NO_MATERIAL = '';
 /** Length a unit or node name must have, as the backend validates it (`GraphValidation`). */
 const NAME_MIN_LENGTH = 3;
 const NAME_MAX_LENGTH = 80;
+/** A node name can be shorter than a unit's (`GraphValidation.NODE_NAME_MIN_LENGTH`). */
+const NODE_NAME_MIN_LENGTH = 2;
 
 /** Biomes a section can be set to, in the editor's order (T-41.2). */
 const BIOME_VALUES: readonly Biome[] = [
@@ -148,6 +150,8 @@ export class EntityEditorDialogComponent {
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
+  /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
+  readonly challengeUnavailable = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
@@ -211,21 +215,38 @@ export class EntityEditorDialogComponent {
   readonly isChallengeDropdownOpen = signal(false);
 
   /**
-   * Options of the material selector: none, the files of the unit and, when the linked material
-   * is no longer listed by Courses, an entry for it so opening the dialog does not unlink it.
+   * Options of the material selector: the files of the unit and, when the linked material is no
+   * longer listed by Courses, an entry for it so opening the dialog does not unlink it. There is
+   * no "no material" option: a reading node always has its content.
    */
   readonly materialOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const options: GenericSelectOption[] = [
-      { value: NO_MATERIAL, label: this.i18n.t('entityEditor.noMaterial') },
-      ...this.materials().materials.map(m => ({ value: m.contentId, label: m.title })),
-    ];
+    const options: GenericSelectOption[] = this.materials().materials.map(m => ({
+      value: m.contentId,
+      label: m.title,
+    }));
     const current = this.contentId();
     if (current !== NO_MATERIAL && !options.some(option => option.value === current)) {
       options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
     }
     return options;
   });
+
+  /** The archived challenge is still the chosen one: the teacher has to pick another (T-32.2). */
+  readonly archivedChallengeChosen = computed(
+    () =>
+      this.challengeUnavailable() &&
+      !!this.initialChallengeId() &&
+      this.challengeId() === this.initialChallengeId(),
+  );
+
+  /**
+   * Another challenge was picked for an archived one but the node is still off: the backend does
+   * not turn it on by itself, so the dialog reminds it (T-32.2).
+   */
+  readonly reenableHint = computed(
+    () => this.challengeUnavailable() && !this.archivedChallengeChosen() && !this.available(),
+  );
 
   /** Explains where the options come from, or why there are none. */
   readonly materialHint = computed(() => {
@@ -281,7 +302,14 @@ export class EntityEditorDialogComponent {
       current === this.initialChallengeId() &&
       !options.some(option => option.value === current)
     ) {
-      options.unshift({ value: current, label: this.i18n.t('challengePool.currentMissing') });
+      options.unshift({
+        value: current,
+        label: this.i18n.t(
+          this.challengeUnavailable()
+            ? 'challengePool.currentArchived'
+            : 'challengePool.currentMissing',
+        ),
+      });
     }
     return options;
   });
@@ -354,11 +382,33 @@ export class EntityEditorDialogComponent {
   /**
    * Whether the form can be saved: it needs a title and, for a challenge node, a challenge of the
    * Motor. Without one the backend rejects the node (400), so saving is not offered; the pool
-   * callout already says why (no challenges of that type, or the catalog did not load).
+   * callout already says why (no challenges of that type, or the catalog did not load). A reading
+   * node needs its material too: there are no nodes without content.
    */
   readonly canSave = computed(() => {
     if (!this.title().trim() || this.titleError()) return false;
-    return this.kind() !== 'node' || !this.isChallengeType() || !!this.challengeId();
+    if (this.kind() !== 'node') return true;
+    if (this.isChallengeType()) return !!this.challengeId();
+    return this.nodeType() !== 'theory' || this.hasMaterial();
+  });
+
+  /**
+   * Whether the reading node has its content: a link of the course (its URL) or a file of the
+   * unit. A file has to be picked once the files are listed. While they cannot be (Courses down,
+   * or the unit has no section there) a new node cannot get one, and an existing node keeps what
+   * it had, since nothing was chosen.
+   */
+  readonly hasMaterial = computed(() => {
+    if (this.url().trim()) return true;
+    if (this.materials().status === 'ready') return this.contentId() !== NO_MATERIAL;
+    return !this.isNew();
+  });
+
+  /** Says the material is missing once the unit's files are listed and the node has none. */
+  readonly materialError = computed(() => {
+    this.i18n.lang();
+    if (this.materials().materials.length === 0 || this.hasMaterial()) return '';
+    return this.i18n.t('entityEditor.materialRequired');
   });
 
   /**
@@ -370,18 +420,19 @@ export class EntityEditorDialogComponent {
   );
 
   /**
-   * The backend accepts unit and node names of 3 to 80 characters (`GraphValidation`); the field
-   * says so before saving instead of letting the request fail with a 400. The kit input has no
-   * `minlength` (ui-kit#161), so the minimum is checked here and shown through its `error` (the
-   * maximum is already enforced by its `maxlength`). Empty is not flagged: saving is just not
-   * offered yet.
+   * The backend accepts unit names of 3 to 80 characters and node names of 2 to 80
+   * (`GraphValidation`); the field says so before saving instead of letting the request fail with
+   * a 400. The kit input has no `minlength` (ui-kit#161), so the minimum is checked here and shown
+   * through its `error` (the maximum is already enforced by its `maxlength`). Empty is not
+   * flagged: saving is just not offered yet.
    */
   readonly titleError = computed(() => {
     const kind = this.kind();
     const length = this.title().trim().length;
     if ((kind !== 'section' && kind !== 'node') || length === 0) return '';
-    return length < NAME_MIN_LENGTH || length > NAME_MAX_LENGTH
-      ? this.i18n.t('entityEditor.titleLength', { min: NAME_MIN_LENGTH, max: NAME_MAX_LENGTH })
+    const min = kind === 'node' ? NODE_NAME_MIN_LENGTH : NAME_MIN_LENGTH;
+    return length < min || length > NAME_MAX_LENGTH
+      ? this.i18n.t('entityEditor.titleLength', { min, max: NAME_MAX_LENGTH })
       : '';
   });
 

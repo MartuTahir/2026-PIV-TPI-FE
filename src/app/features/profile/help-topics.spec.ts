@@ -76,5 +76,21 @@ describe('PROFILE_HELP_TOPICS', () => {
     expect(lookup(en, 'profile.help.secondaryEmail.step1')).toBe(
       'Add a personal email as a backup.',
     );
+
+    expect(PROFILE_HELP_TOPICS.colorblind.stepKeys).toEqual(['profile.help.colorblind.step1']);
+    expect(lookup(es, 'profile.help.colorblind.step1')).toBe(
+      'Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.',
+    );
+    expect(lookup(en, 'profile.help.colorblind.step1')).toBe(
+      'Swaps the green and red of states for colors that stay distinct with any type of color blindness.',
+    );
+
+    expect(PROFILE_HELP_TOPICS.dyslexia.stepKeys).toEqual(['profile.help.dyslexia.step1']);
+    expect(lookup(es, 'profile.help.dyslexia.step1')).toBe(
+      'Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.',
+    );
+    expect(lookup(en, 'profile.help.dyslexia.step1')).toBe(
+      'Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.',
+    );
   });
 });

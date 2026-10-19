@@ -55,8 +55,16 @@
   white-space: nowrap;
 }
 
-.conv-item-unread {
-  background: var(--bg-surface-alt);
+.conv-item-professor {
+  box-shadow: inset 3px 0 0 var(--tpi-warning);
+}
+
+.conv-item-admin {
+  box-shadow: inset 3px 0 0 var(--tpi-secondary);
+}
+
+.conv-item-student {
+  box-shadow: inset 3px 0 0 var(--tpi-primary);
 }
 
 .conv-item-unread .conv-name {

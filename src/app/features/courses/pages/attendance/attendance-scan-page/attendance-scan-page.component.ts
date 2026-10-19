@@ -117,8 +117,8 @@ function readFragment(hash: string): { classId: string; token: string } | null {
 
     h1 {
       margin: 0 0 1rem;
-      font-size: var(--fs-h3);
-      color: var(--text-primary);
+      font-size: 1.05rem;
+      color: var(--tpi-text);
     }
 
     p {

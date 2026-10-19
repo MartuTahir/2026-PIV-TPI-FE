@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { GenericButtonStyle, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -29,6 +29,7 @@ interface AttendanceTab {
     GenericButtonStyle,
     GenericCallout,
     GenericSkeleton,
+    GenericTitle,
     TPipe,
   ],
   providers: [AttendanceSettingsStore],
@@ -36,7 +37,7 @@ interface AttendanceTab {
   template: `
     <section class="attendance">
       <header class="page-header">
-        <h1>{{ 'courses.attendance.title' | t }}</h1>
+        <generic-title [level]="1">{{ 'courses.attendance.title' | t }}</generic-title>
         <nav class="tabs" [attr.aria-label]="'courses.attendance.nav.aria' | t">
           @for (tab of tabs; track tab.path) {
             <a
@@ -98,12 +99,6 @@ interface AttendanceTab {
       gap: 1rem;
     }
 
-    h1 {
-      margin: 0;
-      font-size: var(--fs-h2);
-      color: var(--text-primary);
-    }
-
     .tabs {
       display: flex;
       flex-wrap: wrap;
@@ -131,6 +126,7 @@ export class AttendanceLayoutPageComponent {
   protected readonly tabs: readonly AttendanceTab[] = [
     { label: 'courses.attendance.nav.take', path: '', exact: true },
     { label: 'courses.attendance.nav.history', path: 'history', exact: false },
+    { label: 'courses.attendance.nav.ranking', path: 'ranking', exact: false },
     { label: 'courses.attendance.nav.settings', path: 'settings', exact: false },
   ];
 

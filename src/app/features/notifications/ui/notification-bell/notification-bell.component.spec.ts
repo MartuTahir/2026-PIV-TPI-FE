@@ -248,21 +248,22 @@ describe('NotificationBellComponent', () => {
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
-  it('follows a chat notification to the full chat when the role has no chat panel', async () => {
-    const chatUrl = '/chat/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
-    http.items = [{ ...notification('chat-1'), targetUrl: chatUrl }];
+  it('hides a chat notification when the role has no chat panel', async () => {
+    http.items = [
+      {
+        ...notification('chat-1'),
+        title: 'Mencion en el chat',
+        targetUrl: '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+      },
+      notification('other'),
+    ];
     await create();
     clickTrigger();
 
-    const item = host().querySelector('.bell-item');
-    if (!(item instanceof HTMLButtonElement)) {
-      throw new Error('Notification item was not rendered');
-    }
-    item.click();
-    fixture.detectChanges();
-
+    expect(host().textContent).not.toContain('Mencion en el chat');
+    expect(host().textContent).toContain('Nuevo desafio');
     expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
-    expect(navigated).toEqual([chatUrl]);
+    expect(navigated).toEqual([]);
   });
 
   it('follows the target url the backend stored for a market notification', async () => {

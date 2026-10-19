@@ -21,7 +21,8 @@ import {
 import type { GenericTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ChatPanelTab } from '../../data-access/chat-panel.models';
+import { ChatPanelTab, PanelPersonRow } from '../../data-access/chat-panel.models';
+import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { PanelRow } from '../../data-access/chat-panel.logic';
 import { statusFor } from '../../data-access/presence.logic';
 import type { PresenceStatus } from '../../data-access/presence.models';
@@ -63,6 +64,13 @@ export class ChatPanelListComponent {
   readonly groupUnread = input(0);
   readonly status = input.required<'loading' | 'ready' | 'error'>();
   /**
+   * People the actor may write to. When set, the individual tab lists them
+   * instead of only the rooms that already exist.
+   */
+  readonly directory = input<readonly PanelPersonRow[] | null>(null);
+  /** Admins have no course group room, so their panel hides that tab. */
+  readonly showGroup = input(true);
+  /**
    * Presence of the people listed, keyed by user id (HU3/18 T07). A person who
    * is not in the map is unknown, not offline, and gets no indicator.
    */
@@ -73,6 +81,7 @@ export class ChatPanelListComponent {
 
   readonly tabChange = output<ChatPanelTab>();
   readonly rowSelect = output<PanelRow>();
+  readonly personSelect = output<PanelPersonRow>();
   readonly retry = output<void>();
 
   private readonly i18n = inject(I18nPort);
@@ -96,22 +105,27 @@ export class ChatPanelListComponent {
     this.tab() === TAB_GROUP ? this.groupRows() : this.individualRows(),
   );
 
+  readonly showsDirectory = computed(() => this.tab() !== TAB_GROUP && this.directory() !== null);
+
   /** Tabs fed to the kit, with the unread count only when there is something to read. */
   readonly tabItems = computed<GenericTabItem[]>(() => {
     const individualCount = this.individualUnread();
     const groupCount = this.groupUnread();
-    return [
+    const items: GenericTabItem[] = [
       {
         id: TAB_INDIVIDUAL,
         label: this.individualTabLabel(),
         count: individualCount > 0 ? individualCount : undefined,
       },
-      {
+    ];
+    if (this.showGroup()) {
+      items.push({
         id: TAB_GROUP,
         label: this.groupTabLabel(),
         count: groupCount > 0 ? groupCount : undefined,
-      },
-    ];
+      });
+    }
+    return items;
   });
 
   readonly emptyTitle = computed(() =>
@@ -135,6 +149,13 @@ export class ChatPanelListComponent {
     return statusFor(this.presence(), row.peerId);
   }
 
+  presenceOfPerson(userId: string): PresenceStatus {
+    return statusFor(this.presence(), userId);
+  }
+
+  /** Screen-reader label of a role. The row keeps the colour cue and the name. */
+  protected readonly roleLabelKey = chatRoleLabelKey;
+
   /** Row label: the group room name, the counterpart name, or the unknown-person fallback. */
   displayName(row: PanelRow): string {
     if (row.isGroup) {
@@ -148,7 +169,6 @@ export class ChatPanelListComponent {
     return this.tabs()?.panelId(tabId) ?? `${ID_PREFIX}-panel-${tabId}`;
   }
 
-  /** Id of the tab that labels the panel, taken from the kit. */
   tabIdFor(tabId: string): string {
     return this.tabs()?.tabId(tabId) ?? `${ID_PREFIX}-tab-${tabId}`;
   }

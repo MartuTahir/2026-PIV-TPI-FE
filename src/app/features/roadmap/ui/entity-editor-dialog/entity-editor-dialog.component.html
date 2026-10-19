@@ -17,7 +17,7 @@
     />
 
     <generic-textarea
-      [label]="'entityEditor.description' | t"
+      [label]="'entityEditor.descriptionOptional' | t"
       [placeholder]="'entityEditor.descriptionPlaceholder' | t"
       [rows]="2"
       [(value)]="description"
@@ -96,8 +96,10 @@
             @default {
               <generic-select
                 [label]="'entityEditor.material' | t"
+                [placeholder]="'entityEditor.materialPlaceholder' | t"
                 [options]="materialOptions()"
                 [hint]="materialHint()"
+                [error]="materialError()"
                 [(value)]="contentId"
               />
             }
@@ -118,6 +120,15 @@
       <fieldset class="editor-section">
         <legend>{{ 'entityEditor.sections.challengeSelection' | t }}</legend>
         <div class="field-full">
+          @if (archivedChallengeChosen()) {
+            <generic-callout
+              class="archived-notice"
+              tone="danger"
+              [title]="'entityEditor.challengeArchivedTitle' | t"
+            >
+              {{ 'entityEditor.challengeArchivedBody' | t }}
+            </generic-callout>
+          }
           @switch (challengePoolChoices().status) {
             @case ('loading') {
               <div aria-live="polite" role="status">
@@ -235,6 +246,12 @@
           [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
           [(value)]="difficultyValue"
         />
+        <generic-checkbox
+          [label]="'entityEditor.challengeMandatory' | t"
+          [description]="'entityEditor.challengeMandatoryHint' | t"
+          [checked]="isMandatory()"
+          (checkedChange)="isMandatory.set($event)"
+        />
       </fieldset>
 
       <!-- APARIENCIA Y VIDAS -->
@@ -276,6 +293,11 @@
               [checked]="available()"
               (checkedChange)="available.set($event)"
             />
+            @if (reenableHint()) {
+              <p class="field-hint reenable-hint" role="status">
+                {{ 'entityEditor.reenableHint' | t }}
+              </p>
+            }
           </div>
         }
       </fieldset>

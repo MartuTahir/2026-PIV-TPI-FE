@@ -24,7 +24,7 @@ import { ChatChannelStateService } from '../../data-access/chat-channel-state.se
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
-import { CourseChannelStatus } from '../../data-access/chat.models';
+import { CourseChannelStatus, normalizeCourseChannel } from '../../data-access/chat.models';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import { MentionCandidate } from '../../data-access/chat-mentions.logic';
 import { PresenceService } from '../../data-access/presence.service';
@@ -132,7 +132,23 @@ export class CourseChannelPageComponent {
     () => this.aroundMessageId(),
   );
 
-  readonly channel = computed(() => this.courseChannelResource.value());
+  readonly channel = computed(() => {
+    const fetched = this.courseChannelResource.error() ? null : this.courseChannelResource.value();
+    if (fetched?.id) return fetched;
+    const courseId = this.courseId();
+    if (!courseId || this.chat.conversations.error()) return fetched ?? undefined;
+    const conversation = (this.chat.conversations.value() ?? []).find(
+      item => item.courseId === courseId && item.kind === 'GROUP',
+    );
+    if (!conversation) return fetched ?? undefined;
+    return normalizeCourseChannel({
+      id: conversation.id,
+      courseId: conversation.courseId,
+      status: conversation.canWrite ? 'ACTIVE' : 'READ_ONLY',
+      members: conversation.members,
+      memberIds: conversation.memberIds,
+    });
+  });
   readonly channelId = computed(() => this.channel()?.id);
 
   readonly authorId = computed<string | null>(() => this.auth.currentUser()?.id ?? null);
@@ -159,11 +175,15 @@ export class CourseChannelPageComponent {
     () => this.courseChannelResource.isLoading() || this.historyResource.isLoading(),
   );
 
-  readonly loadError = computed<string | null>(() =>
-    this.courseChannelResource.error() || this.historyResource.error()
-      ? this.i18n.t('chat.courseChannel.loadError')
-      : null,
-  );
+  readonly loadError = computed<string | null>(() => {
+    const channelMissing =
+      !this.channel()?.id &&
+      (this.courseChannelResource.error() ?? this.chat.conversations.error());
+    if (channelMissing || this.historyResource.error()) {
+      return this.i18n.t('chat.courseChannel.loadError');
+    }
+    return null;
+  });
 
   /** The course name is not part of the channel contract yet, so it stays generic. */
   readonly channelName = computed(() => this.i18n.t('chat.courseChannel.title'));
@@ -172,9 +192,7 @@ export class CourseChannelPageComponent {
    * Channel whose online count is read. Null while the channel resource is in
    * an error state, where reading its value would throw.
    */
-  readonly presenceChannelId = computed<string | null>(() =>
-    this.courseChannelResource.error() ? null : (this.channelId() ?? null),
-  );
+  readonly presenceChannelId = computed<string | null>(() => this.channel()?.id ?? null);
 
   /** People online in this channel; unavailable renders no line (HU3/18 T07). */
   readonly onlineCount = computed(() => this.presence.countOf(this.presenceChannelId()));
@@ -193,7 +211,8 @@ export class CourseChannelPageComponent {
     const viewerId = this.authorId();
     return channel.members.flatMap(member => {
       const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
-      return name ? [{ userId: member.userId, name, role: member.role }] : [];
+      const role = this.roleFor(member.userId);
+      return name && role ? [{ userId: member.userId, name, role }] : [];
     });
   });
 
@@ -204,6 +223,7 @@ export class CourseChannelPageComponent {
       from: message.from,
       authorRole: this.roleFor(message.authorId),
       authorName: this.people.nameOf(message.authorId),
+      authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
       status: message.status,
@@ -228,10 +248,10 @@ export class CourseChannelPageComponent {
     effect(() => {
       const id = this.channelId();
       const viewerId = this.authorId();
+      if (!id || !viewerId || this.historyResource.error()) return;
       const page = this.historyResource.value();
-      if (id && viewerId && page) {
-        this.channelState.seedDelivered(page.messages, viewerId);
-      }
+      const messages = page?.messages;
+      if (messages) this.channelState.seedDelivered(messages, viewerId);
     });
 
     effect(() => {
@@ -287,6 +307,12 @@ export class CourseChannelPageComponent {
   }
 
   private roleFor(authorId: string): string | null {
-    return this.channel()?.members.find(member => member.userId === authorId)?.role ?? null;
+    const listed = this.channel()
+      ?.members.find(member => member.userId === authorId)
+      ?.role.trim();
+    if (listed) {
+      return listed;
+    }
+    return this.people.roleOf(authorId);
   }
 }
