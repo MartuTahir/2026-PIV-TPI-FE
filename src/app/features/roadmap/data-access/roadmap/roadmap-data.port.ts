@@ -27,9 +27,22 @@ import {
  *     localStorage. Simulates the already consolidated JSON the BFF would return.
  *   - `HttpRoadmapAdapter` (Phase 3): hits the real BFF.
  */
+/** How a roadmap read reports a failure (T-33.1 review). */
+export interface RoadmapReadOptions {
+  /**
+   * The screen explains a failure itself (a student asked to pick a group sees the picker), so no
+   * global error toast is shown for this read.
+   */
+  quiet?: boolean;
+}
+
 export abstract class RoadmapDataPort {
   /** `groupId`: group the student chose, when the backend asks for one (HU-44, T-33.1). */
-  abstract getRoadmap(courseCohortId: string, groupId?: string): Observable<Roadmap>;
+  abstract getRoadmap(
+    courseCohortId: string,
+    groupId?: string,
+    options?: RoadmapReadOptions,
+  ): Observable<Roadmap>;
   /**
    * Builds the course's roadmap from the standard template (units with reading, practice and
    * final challenge) — mirrors POST /courses/{courseId}/init-mvp. Idempotent: a course that

@@ -52,9 +52,8 @@ export function loadUnitContent(
   // Group the student chose (HU-44, T-33.1): the units of the roadmap depend on it.
   groupId?: string,
 ): Observable<UnitContent> {
-  return (
-    groupId ? port.getRoadmap(courseCohortId, groupId) : port.getRoadmap(courseCohortId)
-  ).pipe(
+  // Read by the student's unit page, which explains a failure itself: no global toast.
+  return port.getRoadmap(courseCohortId, groupId, { quiet: true }).pipe(
     switchMap(roadmap => {
       const section = roadmap.sections.find(({ id }) => id === sectionId);
       if (!section) {

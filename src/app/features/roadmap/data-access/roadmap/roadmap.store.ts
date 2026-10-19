@@ -1,6 +1,15 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
+import {
+  catchError,
+  distinctUntilChanged,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  type Observable,
+  type Subscription,
+} from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { roadmapErrorMessage } from './roadmap-error-message';
 import {
@@ -57,11 +66,18 @@ function isNotFound(err: unknown): boolean {
  * 400 with a list of groups is what tells it apart. Null for any other error.
  */
 export function groupChoicesOf(err: unknown): GroupOption[] | null {
-  if (typeof err !== 'object' || err === null) return null;
+  if (typeof err !== 'object' || err === null || statusOf(err) !== 400) return null;
   const { availableGroups } = err as { availableGroups?: unknown };
-  return statusOf(err) === 400 && Array.isArray(availableGroups)
-    ? (availableGroups as GroupOption[])
-    : null;
+  if (!Array.isArray(availableGroups)) return null;
+  const groups = availableGroups.filter(
+    (group): group is GroupOption =>
+      typeof group === 'object' &&
+      group !== null &&
+      typeof (group as { id?: unknown }).id === 'string' &&
+      typeof (group as { name?: unknown }).name === 'string',
+  );
+  // No valid group to offer is not "pick a group": the student would be left with an empty picker.
+  return groups.length > 0 ? groups : null;
 }
 
 function statusOf(err: unknown): number | undefined {
@@ -199,6 +215,14 @@ export class RoadmapStore {
     return this.auth.currentUser()?.id;
   }
 
+  /**
+   * Whether a student reads the roadmap: their screens show the group picker or the error in
+   * place, so the read skips the global error toast (T-33.1). Teachers keep the toast.
+   */
+  private get studentReading(): boolean {
+    return this.auth.currentUser()?.role === 'student';
+  }
+
   // Course whose roadmap is open. Starts at null, and its roadmap/sections are not
   // loaded until something calls `open()` — see `_hasOpened` below.
   private readonly _courseCohortId = signal<string | null>(null);
@@ -221,6 +245,11 @@ export class RoadmapStore {
   readonly roadmapStatus = this._roadmapStatus.asReadonly();
   // Group the student chose (HU-44, T-33.1); null while the backend picks it or none applies.
   private readonly _chosenGroupId = signal<string | null>(null);
+  /** Group the student picked in the selector; null while the backend's default applies. */
+  readonly chosenGroupId = this._chosenGroupId.asReadonly();
+  // Latest roadmap request: a newer reload() cancels it and ignores its late answer (T-33.1).
+  private reloadRequest?: Subscription;
+  private reloadSeq = 0;
   private readonly _groupSelection = signal<GroupSelection | null>(null);
   /** Groups of the student in the open course; empty when the roadmap is not filtered by group. */
   readonly availableGroups = computed(() => this._groupSelection()?.availableGroups ?? []);
@@ -249,17 +278,27 @@ export class RoadmapStore {
     studentId: this.studentId,
     tick: this._progressTick(),
     opened: this._hasOpened(),
-    groupId: this._chosenGroupId(),
+    // The same group the roadmap is read with (the chosen one or the backend's), and only once the
+    // roadmap says which one it is: the progress never goes out with a different group (T-33.1).
+    groupId: this.selectedGroupId(),
+    // While the backend still asks for a group, the progress would only answer the same 400.
+    groupKnown: this._roadmapStatus() !== 'loading' && this._roadmapStatus() !== 'group-required',
   }));
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
-      switchMap(({ courseCohortId, studentId, opened, groupId }) =>
-        !opened || !studentId || !courseCohortId
+      distinctUntilChanged(
+        (a, b) =>
+          a.courseCohortId === b.courseCohortId &&
+          a.studentId === b.studentId &&
+          a.tick === b.tick &&
+          a.opened === b.opened &&
+          a.groupId === b.groupId &&
+          a.groupKnown === b.groupKnown,
+      ),
+      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) =>
+        !opened || !studentId || !courseCohortId || !groupKnown
           ? of(undefined)
-          : (groupId
-              ? this.port.getProgress(studentId, courseCohortId, groupId)
-              : this.port.getProgress(studentId, courseCohortId)
-            ).pipe(
+          : this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
@@ -273,8 +312,14 @@ export class RoadmapStore {
    * or when it is not available (teachers/admins get 403, so does a student not enrolled yet):
    * the level HUD simply stays hidden instead of crashing the screen.
    */
+  // The level is the cohort's, not the group's: switching groups must not refetch it (T-33.1).
+  private readonly levelQuery = computed(() => ({
+    courseCohortId: this._courseCohortId(),
+    tick: this._progressTick(),
+    opened: this._hasOpened(),
+  }));
   readonly level = toSignal(
-    toObservable(this.progressQuery).pipe(
+    toObservable(this.levelQuery).pipe(
       switchMap(({ courseCohortId, opened }) =>
         !opened || !courseCohortId
           ? of(undefined)
@@ -493,16 +538,22 @@ export class RoadmapStore {
   reload(): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port.getRoadmap(courseCohortId, this._chosenGroupId() ?? undefined).subscribe({
+    // Only the latest request counts: switching groups (or courses) quickly cancels the previous
+    // one, so an answer for group A arriving after B was chosen never paints A's units (T-33.1).
+    this.reloadRequest?.unsubscribe();
+    const request = ++this.reloadSeq;
+    const groupId = this._chosenGroupId() ?? undefined;
+    const options = this.studentReading ? { quiet: true } : undefined;
+    this.reloadRequest = this.port.getRoadmap(courseCohortId, groupId, options).subscribe({
       next: r => {
-        if (this.courseCohortId() !== courseCohortId) return;
+        if (request !== this.reloadSeq) return;
         this._groupSelection.set(r.groupSelection ?? null);
         this._roadmap.set(r);
         this._roadmapMissing.set(false);
         this._roadmapStatus.set('ready');
       },
       error: (err: unknown) => {
-        if (this.courseCohortId() !== courseCohortId) return;
+        if (request !== this.reloadSeq) return;
         this._roadmap.set(null);
         const choices = groupChoicesOf(err);
         if (choices) {

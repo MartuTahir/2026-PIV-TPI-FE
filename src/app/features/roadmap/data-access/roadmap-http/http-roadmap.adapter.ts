@@ -1,9 +1,13 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import {
+  HttpGenericService,
+  type RequestOptions,
+} from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
@@ -29,7 +33,7 @@ import {
   sortOrderOf,
 } from '../roadmap/roadmap.models';
 import { isNestedRule, ruleLeaves } from '../../domain/rule-tree';
-import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
+import { RoadmapDataPort, type RoadmapReadOptions } from '../roadmap/roadmap-data.port';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import {
   BackendAvailabilityRequest,
@@ -122,6 +126,21 @@ export class RoadmapApiError extends Error {
     this.traceId = extra.traceId;
     this.availableGroups = extra.availableGroups;
   }
+}
+
+/**
+ * Options of a read that can carry the student's group (T-33.1): the `group_id` when there is one,
+ * and `SKIP_ERROR_TOAST` when the screen explains a failure itself. Undefined when neither applies.
+ */
+function groupRequestOptions(
+  groupId: string | undefined,
+  quiet: boolean,
+): RequestOptions | undefined {
+  if (!groupId && !quiet) return undefined;
+  return {
+    ...(groupId ? { params: { group_id: groupId } } : {}),
+    ...(quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : {}),
+  };
 }
 
 /** Groups of a `group.selection-required` body, in either case the interceptor left them. */
@@ -271,11 +290,15 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
-  override getRoadmap(courseCohortId: string, groupId?: string): Observable<Roadmap> {
+  override getRoadmap(
+    courseCohortId: string,
+    groupId?: string,
+    options?: RoadmapReadOptions,
+  ): Observable<Roadmap> {
     return this.http
       .get<ApiResponse<BackendRoadmapResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}`,
-        groupId ? { params: { group_id: groupId } } : undefined,
+        groupRequestOptions(groupId, options?.quiet === true),
       )
       .pipe(
         map((response: ApiResponse<BackendRoadmapResponse>) =>
@@ -869,7 +892,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .get<ApiResponse<BackendStudentProgress>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/progress`,
-        groupId ? { params: { group_id: groupId } } : undefined,
+        // Only students read it, and their screens absorb a failure (the store keeps `undefined`):
+        // a 400 asking to pick a group must not also raise the global error toast (T-33.1).
+        groupRequestOptions(groupId, true),
       )
       .pipe(
         map((response: ApiResponse<BackendStudentProgress>) =>

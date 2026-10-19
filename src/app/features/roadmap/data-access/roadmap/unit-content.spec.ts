@@ -255,6 +255,6 @@ describe('unitNodeEntriesOf (HU-14)', () => {
 
     await firstValueFrom(loadUnitContent(adapter, COURSE_SEED_ID, section.id, 'g-2'));
 
-    expect(getRoadmap).toHaveBeenCalledWith(COURSE_SEED_ID, 'g-2');
+    expect(getRoadmap).toHaveBeenCalledWith(COURSE_SEED_ID, 'g-2', { quiet: true });
   });
 });

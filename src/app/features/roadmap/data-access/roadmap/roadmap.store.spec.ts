@@ -2,7 +2,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RoadmapStore } from './roadmap.store';
+import { RoadmapStore, groupChoicesOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import { CONTENT_LINK_FAILED, NewActivity, Roadmap, RuleGroup } from './roadmap.models';
@@ -872,7 +872,8 @@ describe('RoadmapStore', () => {
       store.selectGroup('g-2');
       TestBed.tick();
 
-      expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, 'g-2');
+      // A student read: the screen shows the picker or the error itself, without the global toast.
+      expect(getRoadmap).toHaveBeenLastCalledWith(OTHER_COURSE, 'g-2', { quiet: true });
       expect(getProgress).toHaveBeenLastCalledWith('student-g', OTHER_COURSE, 'g-2');
       expect(store.roadmapStatus()).toBe('ready');
       expect(store.selectedGroupId()).toBe('g-2');
@@ -902,6 +903,64 @@ describe('RoadmapStore', () => {
 
       expect(store.selectedGroupId()).toBeNull();
     });
+
+    it('keeps the units of the last group chosen when an earlier answer arrives late', () => {
+      const answers = new Map<string, Subject<Roadmap>>([
+        ['g-1', new Subject<Roadmap>()],
+        ['g-2', new Subject<Roadmap>()],
+      ]);
+      vi.spyOn(port, 'getRoadmap').mockImplementation((_course: string, groupId?: string) =>
+        groupId
+          ? answers.get(groupId)!
+          : throwError(() => ({ status: 400, availableGroups: GROUPS })),
+      );
+      const roadmapOf = (groupId: string): Roadmap => ({
+        courseCohortId: OTHER_COURSE,
+        name: 'Curso',
+        sections: [{ id: `unit-of-${groupId}`, name: groupId, activities: [] } as never],
+        connections: [],
+        groupSelection: { availableGroups: GROUPS, selectedGroupId: groupId },
+      });
+
+      store.open(OTHER_COURSE);
+      store.selectGroup('g-1');
+      store.selectGroup('g-2');
+      answers.get('g-2')!.next(roadmapOf('g-2'));
+      answers.get('g-1')!.next(roadmapOf('g-1'));
+
+      expect(store.sections().map(s => s.id)).toEqual(['unit-of-g-2']);
+      expect(store.selectedGroupId()).toBe('g-2');
+    });
+
+    it('does not ask to pick a group from an empty or malformed list of groups', () => {
+      expect(groupChoicesOf({ status: 400, availableGroups: [] })).toBeNull();
+      expect(groupChoicesOf({ status: 400, availableGroups: [{ id: 3 }, 'x'] })).toBeNull();
+      expect(groupChoicesOf({ status: 400, availableGroups: GROUPS })).toEqual(GROUPS);
+      expect(groupChoicesOf({ status: 404, availableGroups: GROUPS })).toBeNull();
+    });
+
+    it('does not refetch the level, which is the cohort one, when the group changes', () => {
+      vi.spyOn(port, 'getRoadmap').mockImplementation((courseCohortId: string, groupId?: string) =>
+        of({
+          courseCohortId,
+          name: 'Curso',
+          sections: [],
+          connections: [],
+          groupSelection: { availableGroups: GROUPS, selectedGroupId: groupId ?? 'g-1' },
+        }),
+      );
+      const getMyLevel = vi
+        .spyOn(port, 'getMyLevel')
+        .mockReturnValue(throwError(() => new Error('not under test')));
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+      const callsBefore = getMyLevel.mock.calls.length;
+
+      store.selectGroup('g-2');
+      TestBed.tick();
+
+      expect(getMyLevel.mock.calls.length).toBe(callsBefore);
+    });
   });
 
   it('refetches progress when the signed-in student changes', () => {
@@ -921,7 +980,7 @@ describe('RoadmapStore', () => {
     auth.currentUser.set({ ...user, id: 'student-b' });
     TestBed.tick();
 
-    expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE);
+    expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE, undefined);
     expect(store.progress()?.studentId).toBe('student-b');
   });
 

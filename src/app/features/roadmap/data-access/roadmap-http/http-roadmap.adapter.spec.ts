@@ -5,6 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
@@ -1021,16 +1022,27 @@ describe('HttpRoadmapAdapter', () => {
       adapter.getRoadmap('c-1', 'g-2').subscribe();
       adapter.getProgress('stu-1', 'c-1', 'g-2').subscribe();
 
-      expect(httpService.getOptions).toEqual([
-        { params: { group_id: 'g-2' } },
-        { params: { group_id: 'g-2' } },
-      ]);
+      const [roadmapOptions, progressOptions] = httpService.getOptions;
+      expect(roadmapOptions).toEqual({ params: { group_id: 'g-2' } });
+      expect(progressOptions?.params).toEqual({ group_id: 'g-2' });
     });
 
     it('sends no group when none was chosen', () => {
       adapter.getRoadmap('c-1').subscribe();
 
       expect(httpService.getOptions).toEqual([undefined]);
+    });
+
+    it('skips the global error toast for quiet roadmap reads and for the progress', () => {
+      adapter.getRoadmap('c-1').subscribe();
+      adapter.getRoadmap('c-1', undefined, { quiet: true }).subscribe();
+      adapter.getProgress('stu-1', 'c-1').subscribe();
+
+      const [teacherRead, studentRead, progress] = httpService.getOptions;
+      // A student asked to pick a group already sees the picker: a red toast would contradict it.
+      expect(teacherRead).toBeUndefined();
+      expect(studentRead?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(progress?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('keeps the groups of the student and the one the roadmap was read with', () => {

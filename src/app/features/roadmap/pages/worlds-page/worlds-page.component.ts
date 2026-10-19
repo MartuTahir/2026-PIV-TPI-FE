@@ -517,6 +517,9 @@ export class WorldsPageComponent implements OnDestroy {
     effect(() => {
       this.store.completedNodeIds();
       this.i18n.lang();
+      // Switching groups brings another roadmap: when it lands after the progress, the islands of
+      // the previous group must not stay on screen (T-33.1).
+      this.course();
       if (!this.engineStarted) return;
       untracked(() => {
         const sections = this.sections3d();

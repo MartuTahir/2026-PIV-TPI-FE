@@ -459,7 +459,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         ? {
             courseCohortId: this.aid(),
             sectionId: this.activeUnitId(),
-            groupId: this.store.selectedGroupId() ?? undefined,
+            // The group the student chose, not the backend's default: that one only shows up once
+            // the roadmap arrives, and following it would read the unit twice (T-33.1).
+            groupId: this.store.chosenGroupId() ?? undefined,
           }
         : undefined,
     stream: ({ params }) =>
@@ -792,6 +794,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       id = '';
     }
     const found = await this.findSection(id, sectionId);
+    // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
+    if (found === 'group-picker') return;
     if (!found) {
       this.missing.set(true);
       return;
@@ -1402,34 +1406,42 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private async findSection(
     courseCohortId: string,
     sectionId: string,
-  ): Promise<{ courseCohortId: string; section: WorldSection } | null> {
+  ): Promise<{ courseCohortId: string; section: WorldSection } | 'group-picker' | null> {
     const courses = await firstValueFrom(this.port.listCourses()).catch(() => []);
     const ids = [
       ...(courseCohortId ? [courseCohortId] : []),
       ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
     ];
     const roadmaps: Roadmap[] = [];
-    let groupNeeded = false;
+    // Courses whose backend asked the student to pick a group first (HU-44, T-33.1). Tracked by
+    // course, not compared with `courseCohortId`: on `student/play/:sectionId` that one is empty.
+    const groupNeededIn: string[] = [];
     for (const id of ids) {
       // The unit is read with the group the student chose in the archipelago (HU-44, T-33.1).
       const groupId =
         this.store.courseCohortId() === id
           ? (this.store.selectedGroupId() ?? undefined)
           : undefined;
-      const roadmap = await firstValueFrom(this.port.getRoadmap(id, groupId)).catch(
-        (err: unknown) => {
-          groupNeeded ||= id === courseCohortId && groupChoicesOf(err) !== null;
-          return null;
-        },
-      );
+      // The page explains a failure itself (the group picker, "unit not found"): no global toast.
+      const roadmap = await firstValueFrom(
+        this.port.getRoadmap(id, groupId, { quiet: true }),
+      ).catch((err: unknown) => {
+        if (groupChoicesOf(err)) groupNeededIn.push(id);
+        return null;
+      });
       if (roadmap) roadmaps.push(roadmap);
     }
-    if (groupNeeded) {
-      // No group chosen yet (e.g. a link straight to the unit): pick it in the archipelago first.
-      void this.router.navigate(['/roadmap/play', courseCohortId], { replaceUrl: true });
-      return null;
+    // The course of the route needs a group: pick it in the archipelago first (a link straight to
+    // the unit, before choosing one).
+    if (courseCohortId && groupNeededIn.includes(courseCohortId)) {
+      return this.toGroupPicker(courseCohortId);
     }
     const exact = roadmaps.find(r => r.sections.some(s => s.id === sectionId));
+    // Without the course in the route, a unit that is in no readable roadmap may be in the course
+    // that asked for a group: send there instead of opening some other course's first unit.
+    if (!exact && groupNeededIn.length > 0) {
+      return this.toGroupPicker(groupNeededIn[0]);
+    }
     if (exact) {
       const section = exact.sections.find(s => s.id === sectionId)!;
       return { courseCohortId: exact.courseCohortId, section: worldSectionOf(section) };
@@ -1444,6 +1456,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         : (sections.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
           sections[0]);
     return { courseCohortId: fallback.courseCohortId, section: worldSectionOf(section) };
+  }
+
+  /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */
+  private toGroupPicker(courseCohortId: string): 'group-picker' {
+    void this.router.navigate(['/roadmap/play', courseCohortId], { replaceUrl: true });
+    return 'group-picker';
   }
 
   ngOnDestroy(): void {
