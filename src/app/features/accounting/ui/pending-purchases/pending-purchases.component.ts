@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericItemIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import type { AccountingLoadError } from '../../data-access/accounting-error';
 import type { PendingPurchase } from '../../data-access/accounting.models';
@@ -15,7 +15,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-pending-purchases',
-  imports: [TPipe, GenericItemIcon, GenericSpinner, AccountingLoadErrorComponent],
+  imports: [TPipe, GenericItemIcon, GenericSkeleton, AccountingLoadErrorComponent],
   template: `
     <section class="purchases" aria-labelledby="pending-purchases-title">
       <header class="head">
@@ -29,6 +29,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         }
       </header>
 
+      <!-- Always mounted, so the first load is announced once without a spinner. -->
+      <p class="tpi-sr-only" role="status">
+        @if (firstLoad()) {
+          {{ 'accounting.purchases.loading' | t }}
+        }
+      </p>
       @if (error(); as failure) {
         <app-accounting-load-error [error]="failure" (retry)="retry.emit()" />
       } @else if (purchases(); as list) {
@@ -56,7 +62,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           <p class="hint">{{ 'accounting.purchases.hint' | t }}</p>
         }
       } @else if (loading()) {
-        <generic-spinner [label]="'accounting.purchases.loading' | t" />
+        <div class="loading" aria-busy="true">
+          <generic-skeleton variant="text" [lines]="3" />
+        </div>
       }
     </section>
   `,
@@ -64,6 +72,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PendingPurchasesComponent {
+  /** Loading with nothing to show yet: the skeleton is up and the status says so. */
+  protected readonly firstLoad = computed(
+    () => this.loading() && !this.error() && !this.purchases(),
+  );
+
   readonly purchases = input<PendingPurchase[] | undefined>(undefined);
   readonly loading = input(false);
   readonly error = input<AccountingLoadError | undefined>(undefined);

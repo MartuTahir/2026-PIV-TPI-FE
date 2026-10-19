@@ -80,7 +80,8 @@ describe('EquipSummaryComponent', () => {
   it('shows a spinner while it loads', () => {
     set('loading', true);
 
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('.loading[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent?.trim()).not.toBe('');
   });
 
   it('explains its own failure and asks to retry', () => {

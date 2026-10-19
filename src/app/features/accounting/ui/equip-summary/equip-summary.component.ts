@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericItemIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericItemIcon, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import type { AccountingLoadError } from '../../data-access/accounting-error';
 import { countUnits, groupByScope } from '../../data-access/accounting-stock';
@@ -15,10 +15,16 @@ import { TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-equip-summary',
-  imports: [TPipe, GenericBadge, GenericItemIcon, GenericSpinner, AccountingLoadErrorComponent],
+  imports: [TPipe, GenericBadge, GenericItemIcon, GenericSkeleton, AccountingLoadErrorComponent],
   template: `
     <section class="summary" aria-labelledby="equip-summary-title">
       <h2 id="equip-summary-title" class="title">{{ 'accounting.summary.title' | t }}</h2>
+      <!-- Always mounted, so the first load is announced once without a spinner. -->
+      <p class="tpi-sr-only" role="status">
+        @if (firstLoad()) {
+          {{ 'accounting.summary.loading' | t }}
+        }
+      </p>
       @if (error(); as failure) {
         <app-accounting-load-error [error]="failure" (retry)="retry.emit()" />
       } @else if (summary(); as current) {
@@ -62,7 +68,9 @@ import { TPipe } from '../../../../core/i18n';
           </ul>
         }
       } @else if (loading()) {
-        <generic-spinner [label]="'accounting.summary.loading' | t" />
+        <div class="loading" aria-busy="true">
+          <generic-skeleton variant="text" [lines]="3" />
+        </div>
       }
     </section>
   `,
@@ -70,6 +78,9 @@ import { TPipe } from '../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EquipSummaryComponent {
+  /** Loading with nothing to show yet: the skeleton is up and the status says so. */
+  protected readonly firstLoad = computed(() => this.loading() && !this.error() && !this.summary());
+
   readonly summary = input<EquipSummary | undefined>(undefined);
   readonly loading = input(false);
   readonly error = input<AccountingLoadError | undefined>(undefined);
