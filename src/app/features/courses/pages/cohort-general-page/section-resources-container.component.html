@@ -10,6 +10,9 @@
   <app-roadmap-section-nodes
     [sectionTitle]="sectionTitle()"
     [resources]="resources()"
+    [canLeaveToCreate]="true"
+    [courseSectionId]="courseSectionId()"
+    (addResource)="openSectionResources()"
     (openResource)="openFileById($event)"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="removeResource($event)"

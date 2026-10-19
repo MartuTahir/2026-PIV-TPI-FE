@@ -399,7 +399,7 @@
     "fields": {
       "retriesHint": "Sugerido: 2. Con 0 hay un solo intento.",
       "retriesSingleHint": "Un solo intento: no se configuran espera ni penalización.",
-      "thresholdHint": "Sugerido: 70.",
+      "thresholdHint": "Sugerido: 60.",
       "title": "Título del desafío",
       "titlePlaceholder": "Ej. Introducción a algoritmos",
       "titleHint": "Máximo 100 caracteres.",
@@ -409,7 +409,7 @@
       "typeLockedHint": "Modalidad fijada desde la sección del curso",
       "difficulty": "Dificultad",
       "retries": "Reintentos permitidos",
-      "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
+      "threshold": "Puntaje mínimo de aprobación",
       "mandatory": "Desafío obligatorio",
       "mandatoryHint": "Los alumnos deben completarlo para avanzar. También define las monedas estándar.",
       "deadline": "Fecha límite de entrega",
@@ -490,7 +490,7 @@
       "optionalNote": "Todo es opcional: si no tocás nada, se usan los valores estándar.",
       "customizedCount": "Valores personalizados: {{ count }}",
       "allStandard": "Todo en valores estándar",
-      "sectionsTitle": "Configuración avanzada",
+      "sectionsTitle": "Configuración",
       "expandAll": "Expandir todo",
       "collapseAll": "Contraer todo",
       "switchLabel": "Configuración avanzada",
@@ -1781,18 +1781,18 @@
   "challengeHelp": {
     "ariaLabel": "Ayuda sobre: {{ field }}",
     "names": {
-      "approvalThreshold": "Puntaje de aprobación"
+      "approvalThreshold": "Puntaje mínimo de aprobación"
     },
     "live": {
-      "retries": "Hoy en Backoffice (PAR-13): máximo {{ max }} reintentos.",
-      "xp": "Hoy en Backoffice (PAR-01), XP base: fácil {{ easy }} · medio {{ medium }} · difícil {{ hard }}.",
+      "retries": "Podés permitir hasta {{ max }} reintentos.",
+      "xp": "Hoy, al aprobar se ganan {{ easy }} puntos en Fácil, {{ medium }} en Medio y {{ hard }} en Difícil.",
       "quality": "Hoy en Backoffice (PAR-04): variación de hasta {{ percent }} %.",
       "ai": "Hoy en Backoffice (PAR-05): bono o penalización de {{ percent }} %.",
       "llm": "Hoy en Backoffice (PAR-02), XP por complejidad: baja {{ low }} · media {{ medium }} · alta {{ high }}."
     },
-    "retries": "Qué hace: cuántas veces más puede intentarlo el alumno después del primer intento (intentos totales = 1 + reintentos). Cuándo: 0 para una única oportunidad. Ojo: con 0 no se piden espera ni penalización; el tope lo fija Backoffice.",
-    "approvalThreshold": "Qué hace: puntaje mínimo para aprobar, dentro de la escala que definís en Calificación. Ojo: por defecto hay que superarlo: con umbral 70, un 70 reprueba, salvo que marques \"Umbral inclusivo\".",
-    "difficulty": "Qué hace: etiqueta la dificultad y define la experiencia base que recibe el alumno al aprobar. Ojo: cambiarla cambia el XP base del desafío.",
+    "retries": "Cuántas veces más puede volver a intentarlo el alumno si no aprueba en el primer intento.\nCon 0, el alumno tiene una sola oportunidad.",
+    "approvalThreshold": "Puntaje que el alumno tiene que superar para aprobar, de 0 a 100.\nPor ejemplo, con 60 aprueba desde 61: un 60 justo no alcanza.",
+    "difficulty": "Indica qué tan difícil es el desafío.\nDe la dificultad depende cuánta experiencia gana el alumno al aprobarlo: si la cambiás, cambia también la experiencia de abajo.",
     "mandatory": "Qué hace: indica si los alumnos deben completarlo para avanzar. Ojo: también define las monedas estándar, más altas si es obligatorio.",
     "timeLimitMinutes": "Qué hace: limita cuánto puede durar cada intento una vez abierto (1 a 10080 min, hasta 7 días). Cuándo: pruebas cronometradas. Vacío = sin límite. Ojo: un tiempo corto corta al alumno a mitad de la resolución y se aplica la acción de abajo.",
     "onTimeLimit": "Qué hace: decide qué pasa al agotarse el tiempo: Entregar (se envía lo que haya), Cerrar (el intento se cierra como vencido) o Marcar como tardío (queda abierto, señalado). Cuándo: solo con límite de tiempo. Ojo: Cerrar impide seguir; Marcar como tardío no corta al alumno.",
@@ -1806,7 +1806,7 @@
     "countedAttempt": "Qué hace: qué intento define el resultado cuando hay varios: Mejor (el de mayor puntaje), Último (el más reciente) o Primer aprobado. Cuándo: Último para evaluar el estado final. Ojo: con Último, un intento peor baja la nota. No aplica con un solo intento.",
     "retryPenaltyPercent": "Qué hace: descuento (0 a 100 %) que se aplica al puntaje por cada reintento. Cuándo: para desalentar el ensayo y error. Ojo: no tiene efecto con un solo intento.",
     "coins": "Qué hace: monedas que recibe el alumno al aprobar (0 a 100000). Cuándo: para premiar desafíos más exigentes. Vacío = monto estándar, que depende de si el desafío es obligatorio u opcional. Ojo: montos altos desbalancean la economía del curso.",
-    "xpMultiplier": "Qué hace: multiplica la experiencia base del desafío, de 0,00 a 10,00. Cuándo: por ejemplo 1,5 para uno especialmente exigente. Vacío = XP base sin cambios. Ojo: valores altos aceleran el nivel de los alumnos; con 0 el desafío no da experiencia.",
+    "xpMultiplier": "Puntos de experiencia que otorgará el desafío al alumno; con 0 puntos no otorgará experiencia.\nPor defecto trae los puntos que Backoffice define para la dificultad elegida.",
     "qualityVariationEnabled": "Qué hace: aplica la variación por calidad y tiempo de resolución sobre la recompensa. Cuándo: activo para premiar el trabajo bueno y rápido. Ojo: desactivarlo da a todos la recompensa base, sin diferenciar calidad ni tiempo.",
     "aiAdjustmentEnabled": "Qué hace: aplica el bono o la penalización por el uso de IA sobre la recompensa. Cuándo: activalo si querés que el uso de IA tenga consecuencias. Ojo: desactivarlo ignora cómo se usó la IA en la resolución.",
     "itemsAllowed": "Qué hace: permite que los alumnos usen ítems de su inventario en este desafío. Cuándo: desactivalo en evaluaciones donde no querés ayudas. Ojo: al desactivarlo se limpian los efectos permitidos y el máximo por intento.",
@@ -1835,7 +1835,7 @@
       "retryPenaltyPercent": "0 (sin penalización)",
       "coinsMandatory": "Estándar de desafío obligatorio",
       "coinsOptional": "Estándar de desafío opcional",
-      "xpMultiplier": "Ej.: 1.5 agrega un 50 % de experiencia",
+      "xpMultiplier": "Elegí la dificultad",
       "maxItemsPerAttempt": "Sin límite",
       "coinsStandard": "Estándar del motor"
     },
@@ -1866,6 +1866,7 @@
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
       "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
+      "xpPoints": "Ingresá entre 0 y {{ maximum }} puntos.",
       "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
       "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
@@ -1882,13 +1883,13 @@
     "rewards": {
       "title": "Premios",
       "coins": "Monedas al aprobar",
-      "xpMultiplier": "Multiplicador de experiencia",
+      "xpMultiplier": "Experiencia",
       "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
       "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
     },
     "items": {
       "title": "Items",
-      "itemsAllowed": "Permitir items",
+      "itemsAllowed": "Permitir uso de items",
       "allowedItemEffects": "Efectos permitidos",
       "effectsHint": "Si no marcás ninguno, se permiten todos.",
       "unknownEffects": "Este desafío limitaba los items a efectos que ya no existen ({{ effects }}). Marcá los efectos que querés permitir para poder guardar.",
@@ -2251,8 +2252,6 @@
     "loading": "Cargando tu perfil…",
     "googleAccount": {
       "title": "Entrar con Google",
-      "emptyTitle": "Sin cuenta de Google vinculada",
-      "emptyDescription": "Vinculá tu cuenta de Google para entrar sin contraseña.",
       "link": "Vincular Google",
       "linked": "Vinculada",
       "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
@@ -2289,8 +2288,6 @@
       "resend": "Reenviar verificación",
       "pending": "Pendiente",
       "verified": "Verificado",
-      "emptyTitle": "Sin correo secundario",
-      "emptyDescription": "Agregá un correo personal de respaldo.",
       "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
       "modalTitle": "Correo secundario",
       "emailLabel": "Correo personal",
@@ -2439,7 +2436,6 @@
       "theme": "Tema visual",
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
-      "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
       "dyslexia": "Modo dislexia",
       "dyslexiaHint": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.",
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
@@ -2456,12 +2452,11 @@
       "eyedropper": "Selector de color del sistema",
       "reset": "Restablecer",
       "save": "Guardar",
-      "saved": "Color guardado: {{ hex }}",
+      "saved": "Color guardado",
       "resetDone": "Color restablecido al del tema"
     },
     "security": {
       "title": "Seguridad de la cuenta",
-      "lead": "Gestioná la contraseña de tu cuenta institucional.",
       "password": "Contraseña",
       "changePassword": "Cambiar contraseña",
       "sessionsTitle": "Sesiones activas",
@@ -2603,7 +2598,8 @@
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
-      }
+      },
+      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre."
     },
     "photo": {
       "change": "Cambiar foto",
@@ -2619,7 +2615,8 @@
         "failed": "No pudimos subir la foto. Probá de nuevo.",
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
       },
-      "add": "Agregar foto"
+      "add": "Agregar foto",
+      "hint": "JPG, PNG o WebP · hasta 5 MB"
     },
     "bio": {
       "label": "Tu descripción",
@@ -2719,12 +2716,11 @@
       }
     },
     "totp": {
-      "title": "Aplicación de autenticación",
+      "title": "Authenticator",
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
       "onHint": "Al iniciar sesión te pedimos el código de 6 dígitos de tu app, en lugar de enviarlo por correo.",
-      "offHint": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
       "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
       "lowTitle": "Te quedan pocos códigos de recuperación",
       "lowText": "Generá códigos nuevos antes de quedarte sin ninguno.",
@@ -2775,6 +2771,53 @@
         "setupRequired": "Primero tenés que iniciar la activación.",
         "setupConflict": "Hubo un cambio al mismo tiempo. Probá de nuevo.",
         "unknown": "No pudimos completar la acción. Probá de nuevo."
+      }
+    },
+    "help": {
+      "password": {
+        "title": "Contraseña",
+        "step1": "Gestioná la contraseña de tu cuenta institucional.",
+        "step2": "Es la clave con la que entrás a la plataforma con tu mail institucional.",
+        "step3": "Cambiala si sospechás que alguien más la conoce."
+      },
+      "google": {
+        "title": "Cuenta de Google",
+        "step1": "Vinculá tu cuenta de Google para entrar sin contraseña.",
+        "step2": "Para vincularla confirmás un código que enviamos a tu mail institucional."
+      },
+      "secondaryEmail": {
+        "title": "Email secundario",
+        "step1": "Agregá un correo personal de respaldo.",
+        "step2": "Es un mail alternativo donde también podés recibir avisos de la plataforma.",
+        "step3": "Tenés que verificarlo con un código antes de que cuente."
+      },
+      "totp": {
+        "title": "Verificación en dos pasos",
+        "step1": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
+        "step2": "Pide un código de tu app de autenticación además de la contraseña al iniciar sesión.",
+        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app."
+      },
+      "sessions": {
+        "title": "Sesiones activas",
+        "step1": "Son los dispositivos donde tu cuenta tiene la sesión abierta ahora.",
+        "step2": "Cerrá los que no reconozcas."
+      },
+      "colorblind": {
+        "title": "Modo daltonismo",
+        "step1": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo."
+      },
+      "dyslexia": {
+        "title": "Modo dislexia",
+        "step1": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás."
+      },
+      "notifications": {
+        "title": "Notificaciones de solicitudes de acceso",
+        "step1": "Elegí qué avisos de solicitudes querés recibir."
+      },
+      "signOut": {
+        "title": "Cerrar sesión",
+        "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
+        "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta."
       }
     }
   },
@@ -6985,7 +7028,21 @@
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
-      "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
+      "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
+      "movements": "Movimientos",
+      "auctions": "Subastas",
+      "movementsSubtitle": "Todos los movimientos de vidas y monedas del curso, con su detalle.",
+      "auctionsSubtitle": "Las subastas que ganaste en el curso y las monedas que pagaste por cada una.",
+      "backToWallet": "Volver a la billetera"
+    },
+    "recent": {
+      "movementsTitle": "Últimos movimientos",
+      "auctionsTitle": "Últimas subastas",
+      "movementsEmpty": "Todavía no hay movimientos en los últimos 3 meses.",
+      "auctionsEmpty": "Todavía no ganaste subastas en los últimos 3 meses.",
+      "seeMore": "Ver más",
+      "seeMoreMovements": "Ver todos los movimientos",
+      "seeMoreAuctions": "Ver todas las subastas"
     },
     "errors": {
       "session-expired": {
@@ -7066,9 +7123,10 @@
       "xp": "XP",
       "filterMovements": "Ver movimientos",
       "clearFilter": "Quitar filtro",
-      "coinsHint": "Disponibles para gastar en el Mercado",
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
+      "xpRecentTitle": "Últimos movimientos",
+      "xpRecentUnavailable": "Por ahora Roadmap solo informa tu XP total del curso, no cada movimiento que la sumó.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
       "levelMax": "Nivel {{ level }} · nivel máximo"
     },
@@ -7115,7 +7173,7 @@
       "label": "Mochila del curso"
     },
     "panel": {
-      "title": "Inventario",
+      "title": "Equipamiento",
       "items": "{{ count }} ítems",
       "equipped": "Equipados",
       "nothingEquipped": "Todavía no equipaste ítems.",
@@ -8393,6 +8451,9 @@
     },
     "sectionSettings": {
       "title": "Configuración de la sección",
+      "nodeDraftTitle": "Estás creando un contenido nuevo",
+      "nodeDraftBody": "Subí el recurso acá. Al volver, el contenido se abre de nuevo con lo que cargaste y el recurso nuevo ya elegido.",
+      "nodeDraftBack": "Volver al nuevo contenido",
       "back": "← Volver a General",
       "savedTitle": "Configuración guardada",
       "loading": "Cargando configuración de la sección...",
@@ -12326,6 +12387,16 @@
     "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
     "materialPlaceholder": "Elegí el material…",
     "materialRequired": "Elegí el material: una lectura no puede quedar sin contenido.",
+    "materialSourceLabel": "¿De dónde sale el contenido?",
+    "materialSourceUnit": "Elegir un material de la unidad",
+    "materialSourceUnitHint": "Un archivo que ya está en la sección.",
+    "materialSourceNew": "Subir un recurso nuevo",
+    "materialSourceNewHint": "Lo subís ahora y, al volver, queda enlazado al nodo.",
+    "linkedResourceMark": "Recurso enlazado",
+    "linkedResourceToast": "Recurso enlazado con éxito",
+    "missingResourceTitle": "No encontramos el recurso nuevo",
+    "missingResourceBody": "Si todavía se está procesando, esperá un momento y tocá «Actualizar lista»; también podés elegir otro material de la unidad.",
+    "refreshList": "Actualizar lista",
     "challengeMandatory": "Desafío obligatorio",
     "challengeMandatoryHint": "Cuenta para completar la unidad y para promocionar en el ranking.",
     "sections": {
@@ -12402,6 +12473,7 @@
     "removeResourceAria": "Quitar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
+    "newContentHeading": "Nuevo contenido",
     "biome": "Bioma de la unidad",
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad.",
     "removeConfirmTitle": "¿Eliminar este nodo?",

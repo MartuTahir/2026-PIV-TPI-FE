@@ -18,6 +18,8 @@ export interface WalletMovement {
   title: string;
   /** Kind of movement, shown under the title. */
   kindLabel: string;
+  /** True for coins spent on an auction the student won. */
+  auction: boolean;
   /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
   reversal: boolean;
   occurredAt: Date;
@@ -35,6 +37,27 @@ export interface MovementSummary {
   coinsGained: number;
   coinsSpent: number;
   livesNet: number;
+}
+
+/** Movements the wallet lists can show: every movement, or only the auctions won. */
+export type MovementScope = 'all' | 'auctions';
+
+/** True when `value` names a `MovementScope`. */
+export function isMovementScope(value: string | null): value is MovementScope {
+  return value === 'all' || value === 'auctions';
+}
+
+/** True when `value` is a `MovementResourceFilter`. */
+export function isMovementResourceFilter(value: string | null): value is MovementResourceFilter {
+  return value === 'all' || value === 'coins' || value === 'lives';
+}
+
+/** Movements of a scope, in the order given. */
+export function scopeMovements(
+  movements: readonly WalletMovement[],
+  scope: MovementScope,
+): WalletMovement[] {
+  return scope === 'auctions' ? movements.filter(movement => movement.auction) : [...movements];
 }
 
 /** Periods offered by the list, in months back from today. */
@@ -149,6 +172,7 @@ export function toWalletMovements(
       amount: entry.amount,
       title: descriptionOr(entry.description, translate(coinKindKey(entry.movementType))),
       kindLabel: translate(coinKindKey(entry.movementType)),
+      auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
       occurredAt: new Date(entry.createdDatetime),
     })),
@@ -158,6 +182,7 @@ export function toWalletMovements(
       amount: entry.quantity,
       title: descriptionOr(entry.description, translate(lifeKindKey(entry.movementType))),
       kindLabel: translate(lifeKindKey(entry.movementType)),
+      auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
       occurredAt: new Date(entry.createdDatetime),
     })),
