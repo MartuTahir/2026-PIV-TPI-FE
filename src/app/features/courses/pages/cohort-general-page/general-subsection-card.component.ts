@@ -364,6 +364,8 @@ export class GeneralSubsectionCardComponent {
       resources.addChallenge();
       return;
     }
+    // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
+    if (item.id === 'add-resource' && resources.addContent()) return;
     this.action.emit({ section, item });
   }
 
