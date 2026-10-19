@@ -1,6 +1,6 @@
 <section class="band" [attr.aria-label]="'practicalReview.metrics.label' | t">
-  <ul class="metrics">
-    @for (metric of metrics(); track metric.id) {
+  <ul class="metrics" [class.summary]="mode() === 'summary'">
+    @for (metric of visibleMetrics(); track metric.id) {
       <li class="metric" [attr.data-metric]="metric.id">
         <generic-stat
           [label]="metric.label"

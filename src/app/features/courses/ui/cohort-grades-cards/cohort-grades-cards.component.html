@@ -65,6 +65,8 @@
           @if (card.open) {
             <div class="detail" [id]="'breakdown-' + card.row.student.userId">
               <app-cohort-grade-breakdown
+                [cohortId]="cohortId()"
+                [expandedChallengeId]="expandedChallengeId()"
                 [state]="breakdownState()"
                 [breakdown]="breakdown()"
                 [columns]="columns()"

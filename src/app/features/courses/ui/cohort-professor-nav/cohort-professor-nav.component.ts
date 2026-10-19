@@ -168,9 +168,15 @@ export class CohortProfessorNavComponent {
     { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
   ];
 
-  /** Tabs a student sees: the content and their own attendance. */
+  /** Tabs a student sees: course content, their attempts and their attendance. */
   private readonly studentNavTabs: NavTab[] = [
     this.allNavTabs[0],
+    {
+      id: 'my-attempts',
+      label: 'courses.nav.myAttempts',
+      path: 'my-attempts',
+      icon: 'clock',
+    },
     {
       id: 'my-attendance',
       label: 'courses.nav.attendance',

@@ -4,6 +4,8 @@ import { GenericBadge, GenericPopover, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { EVIDENCE_HELP_TOPICS } from '../../help-topics';
 import { EvidenceFlag, EvidenceSummary } from '../../evidence-panel.models';
 import { evidenceValueText } from '../../evidence-catalog';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
@@ -18,6 +20,7 @@ import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-bl
     GenericBadge,
     GenericPopover,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
     EvidenceFlagsPanelComponent,
     EvidenceGapBlockComponent,
@@ -26,7 +29,10 @@ import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-bl
     <section class="summary" [attr.aria-label]="'evidencePanel.summary.ariaLabel' | t">
       <header class="summary__header">
         <div>
-          <generic-title [level]="1">{{ 'evidencePanel.summary.title' | t }}</generic-title>
+          <div class="summary__title-row">
+            <generic-title [level]="1">{{ 'evidencePanel.summary.title' | t }}</generic-title>
+            <app-help-hint [topic]="help.capture" />
+          </div>
           <p class="summary__student">
             {{ studentName() || ('evidencePanel.summary.studentUnavailable' | t) }}
           </p>
@@ -131,6 +137,20 @@ import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-bl
       font-size: var(--fs-body);
       color: var(--tpi-text);
     }
+    .summary__title-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+      flex-shrink: 0;
+    }
+    .summary__title-row generic-title {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .summary__title-row app-help-hint {
+      flex-shrink: 0;
+    }
     .summary__integrity {
       display: flex;
       flex-wrap: wrap;
@@ -181,6 +201,7 @@ import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-bl
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceSummaryHeaderComponent {
+  protected readonly help = EVIDENCE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   readonly summary = input.required<EvidenceSummary>();
   readonly timeRange = input<EvidenceTelemetryRange | null>(null);

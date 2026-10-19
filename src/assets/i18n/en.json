@@ -175,10 +175,29 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "How to interpret your grade",
+        "step1": "The attempt grade shows the result after the retry penalty when available; if only the original grade is known, it is labeled accordingly.",
+        "step2": "The grade that counts toward the challenge appears under “More details” and may differ from the selected attempt’s grade.",
+        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution."
+      },
+      "review": {
+        "title": "What this review shows",
+        "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
+        "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
+        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade."
+      }
+    },
     "title": "Attempt review",
     "fallbackTitle": "Practical challenge",
     "back": "Back to my attempts",
     "retry": "Try again",
+    "refresh": "Refresh result",
+    "details": {
+      "title": "More details",
+      "summary": "Technical quality, timing and grading"
+    },
     "header": {
       "attemptOf": "Attempt {{ number }} of {{ total }}",
       "attempt": "Attempt {{ number }}",
@@ -190,7 +209,10 @@
       "unnumbered": "Attempt",
       "score": "Score",
       "noScore": "No score",
-      "current": "You are viewing this attempt"
+      "current": "You are viewing this attempt",
+      "previous": "Previous attempt",
+      "next": "Next attempt",
+      "all": "View all attempts"
     },
     "states": {
       "loading": "Loading the attempt review",
@@ -506,6 +528,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "What evidence records",
+        "step1": "Evidence brings together the available activity records for this attempt.",
+        "step2": "Depending on the source, it may include file changes, editor and terminal activity, runs, submissions and tutor interactions reported by the agent, editor and platform services.",
+        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct."
+      }
+    },
     "telemetry": {
       "statesTitle": "Projected session states",
       "statesHelp": "These intervals come from the server projection. An offline or unknown interval is not proof of inactivity or misconduct. Capture states remain client reports.",
@@ -7870,6 +7900,7 @@
     },
     "nav": {
       "aria": "Course navigation",
+      "myAttempts": "My attempts",
       "general": "General",
       "chat": "Chat",
       "participants": "Participants",
@@ -7877,6 +7908,13 @@
       "grades": "Grades",
       "groups": "Groups",
       "settings": "Settings"
+    },
+    "attempts": {
+      "description": "Review your attempts in this course and open the feedback for each graded challenge.",
+      "count": "{{ count }} challenges with attempts",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
     },
     "accessDenied": {
       "title": "Access denied",
@@ -9809,6 +9847,9 @@
         "optional": "Optional",
         "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "No attempts yet.",
+        "telemetry": "View telemetry",
+        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "backToStudent": "Back to the student's breakdown",
         "empty": "This student has no graded challenges yet.",
         "counted": "Counts toward the grade",
         "attempt": "Attempt {{ number }}",
@@ -9826,6 +9867,7 @@
           "STARTED": "In progress",
           "SUBMITTED": "Submitted",
           "EVALUATING": "Being graded",
+          "PENDING_MANUAL": "Awaiting teacher correction",
           "COMPLETED": "Graded",
           "FAILED": "Closed without a grade"
         },
