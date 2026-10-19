@@ -162,8 +162,9 @@ export class TotpCardComponent {
   }
 
   protected submitPassword(): void {
-    if (!this.password() || this.busy()) return;
-    this.setupSubmit.emit(this.password());
+    const password = this.password();
+    if (!password.trim() || this.busy()) return;
+    this.setupSubmit.emit(password);
   }
 
   protected submitCode(code: string = this.code()): void {
@@ -175,7 +176,9 @@ export class TotpCardComponent {
 
   protected submitDisable(): void {
     if (!this.canDisable() || this.busy()) return;
-    this.disableSubmit.emit({ password: this.password(), code: this.code() });
+    const password = this.password();
+    if (!password.trim()) return;
+    this.disableSubmit.emit({ password, code: this.code() });
   }
 
   /** Switches between the code of the app and a recovery code in the confirmation. */

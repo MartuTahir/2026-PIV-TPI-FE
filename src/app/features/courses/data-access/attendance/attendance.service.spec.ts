@@ -78,14 +78,16 @@ describe('AttendanceService', () => {
   });
 
   it('manages statuses under the cohort', () => {
-    service.createStatus('cohort-1', { name: 'Tarde', letter: 'T', color: 'AMBER', value: 0.5 });
+    service.createStatus('cohort-1', { name: 'Tarde', letter: 'T', color: 'AMBER' });
     service.updateStatus('cohort-1', 's 1', { active: false });
     service.deleteStatus('cohort-1', 's 1');
+    service.deleteStatus('cohort-1', 's 1', true);
 
     expect(http.captured.map(call => `${call.method} ${call.endpoint}`)).toEqual([
       `POST ${base}/statuses`,
       `PATCH ${base}/statuses/s%201`,
       `DELETE ${base}/statuses/s%201`,
+      `DELETE ${base}/statuses/s%201?force=true`,
     ]);
   });
 
@@ -115,6 +117,14 @@ describe('AttendanceService', () => {
       endpoint: '/course/attendance/classes/class-1/records',
       body: { records: [{ studentId: 'st-1', statusId: 'present' }] },
     });
+  });
+
+  it('reads the history of the student and the ranking of the cohort', () => {
+    service.myHistory(() => 'cohort-1');
+    service.ranking(() => 'cohort-1');
+    service.ranking(() => undefined);
+
+    expect(http.resourceUrls).toEqual([`${base}/me`, `${base}/ranking`, undefined]);
   });
 
   it('closes and reopens a QR class and asks for its code', () => {

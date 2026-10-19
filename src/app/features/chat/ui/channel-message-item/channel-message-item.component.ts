@@ -8,6 +8,7 @@ import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,6 +22,8 @@ export interface CourseChannelMessage {
   readonly authorRole: string | null;
   /** Person's name. When present it replaces the generic "Alumno" label. */
   readonly authorName?: string | null;
+  /** Account of the author; with it, another person's name opens their profile card. */
+  readonly authorId?: string | null;
   /** Accent of the course, applied to a teacher's bubble. */
   readonly courseAccent?: string | null;
   readonly status: LocalMessageDeliveryStatus;
@@ -50,6 +53,7 @@ export interface CourseChannelMessage {
     GenericButton,
     InstitutionalMessageBadgeComponent,
     VisionColorPipe,
+    UserMiniProfileComponent,
   ],
   template: `
     <article
@@ -65,7 +69,13 @@ export interface CourseChannelMessage {
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">
-        <span class="message__name">{{ heading() }}</span>
+        @if (miniProfileUserId(); as userId) {
+          <app-user-mini-profile [userId]="userId" [name]="heading()">
+            <span class="message__name">{{ heading() }}</span>
+          </app-user-mini-profile>
+        } @else {
+          <span class="message__name">{{ heading() }}</span>
+        }
         @if (roleLabelKey(); as key) {
           <span class="message__sr-only">{{ key | t }}</span>
         }
@@ -281,6 +291,11 @@ export class ChannelMessageItemComponent {
     const role = this.message().authorRole;
     return role === 'PROFESSOR' || role === 'TEACHER';
   });
+
+  /** Author whose card the name opens: someone else's, never the viewer's own line. */
+  readonly miniProfileUserId = computed(() =>
+    this.message().from === 'me' ? null : (this.message().authorId ?? null),
+  );
 
   readonly isBlocked = computed(
     () => this.message().status === 'BLOCKED' && this.message().from === 'me',
