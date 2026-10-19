@@ -7153,7 +7153,6 @@
       "clearFilters": "Limpiar filtros",
       "more": "Más info",
       "detail": {
-        "kind": "Tipo",
         "date": "Fecha y hora",
         "amount": "Monto",
         "origin": "Origen",
@@ -7167,8 +7166,8 @@
         "coins": "Monedas",
         "lives": "Vidas"
       },
-      "searchLabel": "Desafío o clase",
-      "searchPlaceholder": "Buscá por nombre",
+      "searchLabel": "Tipo de movimiento",
+      "searchPlaceholder": "Compra, desafío, vida…",
       "period": "Período",
       "periods": {
         "1": "Último mes",
@@ -7212,21 +7211,6 @@
       "origins": {
         "market": "Mercado",
         "challenge": "Desafío"
-      },
-      "types": {
-        "coins": {
-          "CHALLENGE_CREDIT": "Desafío resuelto",
-          "DIRECT_PURCHASE_DEBIT": "Compra",
-          "AUCTION_WIN_DEBIT": "Subasta ganada",
-          "COINS_REVERSAL": "Reversión"
-        },
-        "lives": {
-          "INITIAL_CREDIT": "Vidas iniciales",
-          "CHALLENGE_DEDUCT": "Vida perdida",
-          "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada",
-          "LIFE_PURCHASE_CREDIT": "Compra",
-          "LIFE_REVERSAL": "Reversión"
-        }
       },
       "kinds": {
         "coins": {

@@ -67,8 +67,6 @@ const keysBuiltInCode = (): string[] => [
   ...ITEM_STATUSES.map(status => `accounting.itemStatus.${status}`),
   ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
   ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
-  ...COIN_TYPES.map(type => `accounting.movements.types.coins.${type}`),
-  ...LIFE_TYPES.map(type => `accounting.movements.types.lives.${type}`),
   'accounting.movements.origins.market',
   'accounting.movements.origins.challenge',
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),

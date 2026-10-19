@@ -323,13 +323,14 @@ describe('WalletMovementsComponent', () => {
         ?.nextElementSibling?.textContent?.replace(/\s+/g, ' ')
         .trim();
 
-    it('opens the detail of a movement with its type, origin, date and amount', () => {
+    it('opens the detail of a movement with its origin, date and amount', () => {
       show([coin('mov-1', -150, 'Quiz')]);
 
       open();
 
       expect(more()?.getAttribute('aria-expanded')).toBe('true');
-      expect(field('Tipo')).toBe('Compra');
+      // The title already names the kind ("Compra en Mercado"): the detail does not repeat it.
+      expect(field('Tipo')).toBeUndefined();
       expect(field('Origen')).toBe('Mercado');
       expect(field('Fecha y hora')).toContain('2026');
       expect(field('Monto')).toContain('−150');
@@ -390,8 +391,16 @@ describe('WalletMovementsComponent', () => {
       show([], [{ ...life('l', 3), movementType: 'INITIAL_CREDIT' }]);
       open();
 
-      expect(field('Tipo')).toBe('Vidas iniciales');
       expect(field('Origen')).toBeUndefined();
+      expect(field('Fecha y hora')).toContain('2026');
+    });
+
+    it('shows only the time under the title, since the day heads its group', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+
+      const meta = host.querySelector('li.row .meta')?.textContent?.trim() ?? '';
+      expect(meta).not.toContain('·');
+      expect(meta).toMatch(/\d{1,2}:\d{2}/);
     });
 
     it('offers to clear the filters only while a filter narrows the list', () => {

@@ -20,8 +20,6 @@ export interface WalletMovement {
   amount: number;
   /** What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". */
   title: string;
-  /** Short name of the kind for the detail: "Compra", "Subasta ganada". */
-  typeLabel: string;
   /** Where it comes from ("Mercado", "Desafío"); null when the kind already says it all. */
   originLabel: string | null;
   /** True for coins spent on an auction the student won. */
@@ -149,14 +147,6 @@ const coinKindKey = (type: BackendCoinsMovement['movementType']): string =>
 const lifeKindKey = (type: BackendLivesMovement['movementType']): string =>
   `accounting.movements.kinds.lives.${type}`;
 
-/** i18n key of the short type of each coins movement (`accounting.movements.types.coins.*`). */
-const coinTypeKey = (type: BackendCoinsMovement['movementType']): string =>
-  `accounting.movements.types.coins.${type}`;
-
-/** i18n key of the short type of each lives movement (`accounting.movements.types.lives.*`). */
-const lifeTypeKey = (type: BackendLivesMovement['movementType']): string =>
-  `accounting.movements.types.lives.${type}`;
-
 /** Origin of each coins movement; a reversal has none, it points at the movement it undoes. */
 const COIN_ORIGINS: Record<BackendCoinsMovement['movementType'], MovementOrigin | null> = {
   CHALLENGE_CREDIT: 'challenge',
@@ -211,7 +201,6 @@ export function toWalletMovements(
       resource: 'coins' as const,
       amount: entry.amount,
       title: translate(coinKindKey(entry.movementType)),
-      typeLabel: translate(coinTypeKey(entry.movementType)),
       originLabel: originLabel(COIN_ORIGINS[entry.movementType], translate),
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
@@ -223,7 +212,6 @@ export function toWalletMovements(
       resource: 'lives' as const,
       amount: entry.quantity,
       title: translate(lifeKindKey(entry.movementType)),
-      typeLabel: translate(lifeTypeKey(entry.movementType)),
       originLabel: originLabel(LIFE_ORIGINS[entry.movementType], translate),
       auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
@@ -234,7 +222,10 @@ export function toWalletMovements(
   return rows.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
 }
 
-/** Applies the resource filter and a case/accent-insensitive title search. */
+/**
+ * Applies the resource filter and a case/accent-insensitive title search. The title is the kind
+ * of movement (its origin included), since the backend sends no challenge or item names yet.
+ */
 export function filterMovements(
   movements: readonly WalletMovement[],
   resource: MovementResourceFilter,
@@ -286,27 +277,6 @@ export interface DayLabels {
   locale: string;
   today: string;
   yesterday: string;
-}
-
-/**
- * Short day of one movement for its row: today and yesterday by name, older days as day and
- * month (`18 oct`) in `labels.locale`.
- */
-export function movementDayLabel(
-  occurredAt: Date,
-  labels: DayLabels,
-  now: Date = new Date(),
-): string {
-  const key = dayKey(occurredAt);
-  if (key === dayKey(now)) {
-    return labels.today;
-  }
-  if (key === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) {
-    return labels.yesterday;
-  }
-  return new Intl.DateTimeFormat(labels.locale, { day: 'numeric', month: 'short' })
-    .format(occurredAt)
-    .replace('.', '');
 }
 
 /**

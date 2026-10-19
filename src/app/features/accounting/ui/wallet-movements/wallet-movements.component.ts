@@ -30,7 +30,6 @@ import {
   filterMovements,
   groupMovementsByDay,
   isMovementPeriod,
-  movementDayLabel,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
 import type {
@@ -228,15 +227,6 @@ export class WalletMovementsComponent {
 
   protected time(movement: WalletMovement): string {
     return this.clock().format(movement.occurredAt);
-  }
-
-  /** Short day of the row: "Hoy", "Ayer" or "18 oct". */
-  protected day(movement: WalletMovement): string {
-    return movementDayLabel(movement.occurredAt, {
-      locale: this.i18n.locale(),
-      today: this.text('accounting.movements.today'),
-      yesterday: this.text('accounting.movements.yesterday'),
-    });
   }
 
   protected when(movement: WalletMovement): string {

@@ -9,7 +9,6 @@ import {
   filterMovements,
   groupMovementsByDay,
   isMovementPeriod,
-  movementDayLabel,
   periodMonths,
   periodStart,
   summarizeMovements,
@@ -101,14 +100,6 @@ describe('movement origin and state', () => {
     lives: BackendLivesMovement[] = [],
   ): ReturnType<typeof toWalletMovements> => toWalletMovements(coins, lives, translateEs);
 
-  it('gives a short type apart from the title', () => {
-    const [purchase, credit] = rowOf([coin('a', -150, at), coin('b', 20, at)]);
-
-    expect(purchase.title).toBe('Compra en Mercado');
-    expect(purchase.typeLabel).toBe('Compra');
-    expect(credit.typeLabel).toBe('Desafío resuelto');
-  });
-
   it('says where a movement comes from', () => {
     const [market, challenge] = rowOf([coin('a', -150, at), coin('b', 20, at)]);
 
@@ -133,20 +124,6 @@ describe('movement origin and state', () => {
 
     expect(reverted.reversed).toBe(true);
     expect(plain.reversed).toBe(false);
-  });
-});
-
-describe('movementDayLabel', () => {
-  const labels = { locale: 'es-AR', today: 'Hoy', yesterday: 'Ayer' };
-  const now = new Date(2026, 9, 8, 12);
-
-  it('names today and yesterday', () => {
-    expect(movementDayLabel(new Date(2026, 9, 8, 9), labels, now)).toBe('Hoy');
-    expect(movementDayLabel(new Date(2026, 9, 7, 23), labels, now)).toBe('Ayer');
-  });
-
-  it('writes older days as day and month', () => {
-    expect(movementDayLabel(new Date(2026, 9, 2, 9), labels, now)).toBe('2 oct');
   });
 });
 

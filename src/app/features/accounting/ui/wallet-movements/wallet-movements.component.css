@@ -167,7 +167,9 @@
 
 .line {
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto var(--more-width);
+
+  /* The button column grows if a translation of its label does not fit, so it never covers the amount. */
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto minmax(var(--more-width), max-content);
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-2) var(--row-pad);
@@ -235,6 +237,8 @@
 }
 
 .amount-field {
+  /* Pushed to the end, also when the fields wrap and it lands alone on a new line. */
+  margin-left: auto;
   text-align: right;
 }
 
@@ -269,13 +273,11 @@
 
 /*
  * Detail under the line: its first field starts where the title starts (side padding + icon +
- * gap of the line) and its last one, the amount, ends where the amounts of the list end. The
- * space left is shared evenly between the fields.
+ * gap of the line) and its last one, the amount, ends where the amounts of the list end.
  */
 .detail {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   gap: var(--space-3) var(--space-5);
   margin: 0;
   padding: var(--space-3) calc(var(--row-pad) + var(--more-space)) var(--space-4)
@@ -338,6 +340,11 @@
   .more {
     grid-column: 2 / -1;
     justify-self: start;
+  }
+
+  /* No icon column to line up with on a phone: the detail takes the whole width. */
+  .detail {
+    padding: var(--space-1) var(--space-3) var(--space-4);
   }
 }
 

@@ -135,7 +135,7 @@
                 </span>
                 <div class="main">
                   <p class="name">{{ movement.title }}</p>
-                  <p class="meta">{{ day(movement) }} · {{ time(movement) }}</p>
+                  <p class="meta">{{ time(movement) }}</p>
                 </div>
                 <p
                   class="amount"
@@ -161,10 +161,6 @@
               </div>
               @if (openId() === movement.id) {
                 <dl class="detail" [id]="'movement-' + movement.id">
-                  <div>
-                    <dt>{{ 'accounting.movements.detail.kind' | t }}</dt>
-                    <dd>{{ movement.typeLabel }}</dd>
-                  </div>
                   @if (movement.originLabel) {
                     <div>
                       <dt>{{ 'accounting.movements.detail.origin' | t }}</dt>

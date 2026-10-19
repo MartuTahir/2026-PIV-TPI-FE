@@ -7152,7 +7152,6 @@
       "clearFilters": "Clear filters",
       "more": "More info",
       "detail": {
-        "kind": "Type",
         "date": "Date and time",
         "amount": "Amount",
         "origin": "Origin",
@@ -7166,8 +7165,8 @@
         "coins": "Coins",
         "lives": "Lives"
       },
-      "searchLabel": "Challenge or class",
-      "searchPlaceholder": "Search by name",
+      "searchLabel": "Movement type",
+      "searchPlaceholder": "Purchase, challenge, life…",
       "period": "Period",
       "periods": {
         "1": "Last month",
@@ -7211,21 +7210,6 @@
       "origins": {
         "market": "Market",
         "challenge": "Challenge"
-      },
-      "types": {
-        "coins": {
-          "CHALLENGE_CREDIT": "Challenge completed",
-          "DIRECT_PURCHASE_DEBIT": "Purchase",
-          "AUCTION_WIN_DEBIT": "Auction won",
-          "COINS_REVERSAL": "Reversal"
-        },
-        "lives": {
-          "INITIAL_CREDIT": "Starting lives",
-          "CHALLENGE_DEDUCT": "Life lost",
-          "CHALLENGE_RECOVERY_CREDIT": "Life recovered",
-          "LIFE_PURCHASE_CREDIT": "Purchase",
-          "LIFE_REVERSAL": "Reversal"
-        }
       },
       "kinds": {
         "coins": {
