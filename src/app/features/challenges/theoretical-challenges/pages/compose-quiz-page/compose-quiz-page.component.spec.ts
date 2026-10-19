@@ -212,6 +212,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -723,6 +724,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -744,6 +746,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -776,6 +779,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
       expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
@@ -802,6 +806,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -846,6 +851,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -1017,6 +1023,45 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FORWARD_ONLY',
         'WALKWAY',
+        false,
+      );
+    });
+  });
+
+  describe('random question order (HU100)', () => {
+    it('composes with the random order when the professor turns it on (CA1)', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.onRandomOrderChange(true);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+      );
+    });
+
+    it('turns the random order on from the switch in the footer', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      const toggle = element.querySelector<HTMLInputElement>(
+        'app-quiz-score-footer generic-switch input[role="switch"]',
+      );
+      expect(toggle?.checked).toBe(false);
+      toggle?.click();
+      fixture.detectChanges();
+
+      expect(page.randomOrder()).toBe(true);
+      expect(element.querySelector('app-quiz-score-footer generic-switch')?.textContent).toContain(
+        'Cada intento ve las preguntas en un orden propio',
       );
     });
   });

@@ -85,6 +85,12 @@
   width: 11rem;
 }
 
+/* The random order switch, with its hint wrapping under it instead of stretching the footer. */
+.random-order-field {
+  flex: 0 1 16rem;
+  align-self: center;
+}
+
 .submit-error {
   flex-basis: 100%;
   order: 3;

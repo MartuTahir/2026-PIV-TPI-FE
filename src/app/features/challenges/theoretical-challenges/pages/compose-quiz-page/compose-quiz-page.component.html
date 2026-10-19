@@ -136,12 +136,15 @@
       [navigationOptions]="navigationOptions()"
       [navigation]="navigation()"
       [navigationHint]="navigationHint()"
+      [randomOrder]="randomOrder()"
+      [randomOrderHint]="randomOrderHint()"
       [canSave]="canSave()"
       [blockedReason]="problem()?.text ?? null"
       [blockedPosition]="problem()?.position ?? null"
       [submitError]="submitError()"
       (split)="splitPointsEvenly()"
       (navigationChange)="onNavigationChange($event)"
+      (randomOrderChange)="onRandomOrderChange($event)"
       (review)="goToStep(1)"
       (jump)="jumpToQuestion($event)"
     />
@@ -150,6 +153,7 @@
     <app-quiz-review-step
       [rows]="questionRows()"
       [navigationLabel]="navigationLabel()"
+      [randomOrderLabel]="randomOrderLabel()"
       [scoreLabel]="
         'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
       "

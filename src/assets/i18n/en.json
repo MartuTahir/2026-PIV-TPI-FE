@@ -2981,7 +2981,7 @@
         "listTitle": "Show one question per line"
       },
       "shuffle": "Shuffle questions",
-      "shuffleTitle": "Put the questions in a random order; each keeps its points",
+      "shuffleTitle": "Put your list in a random order once; each question keeps its points",
       "gameMode": {
         "STANDARD": {
           "title": "Classic"
@@ -3170,6 +3170,12 @@
       "navigationForward": "Forward only",
       "navigationFreeHint": "They can go back to earlier questions and change their answers.",
       "navigationForwardHint": "Each answer is locked when they move to the next question.",
+      "randomOrder": "Random order",
+      "randomOrderOnHint": "Each attempt sees the questions in its own order, which is saved.",
+      "randomOrderOffHint": "Everyone sees the questions in the order you set.",
+      "randomOrderReview": "Question order",
+      "randomOrderOn": "Random, one per attempt",
+      "randomOrderOff": "The one you set",
       "level": "Level shape",
       "walkway": "Walkway",
       "towerSoon": "Tower (coming soon)",

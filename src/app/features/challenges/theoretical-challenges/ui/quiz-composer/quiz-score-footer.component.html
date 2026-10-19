@@ -40,6 +40,14 @@
     [title]="navigationHint()"
     (valueChange)="navigationChange.emit($event)"
   />
+  <!-- HU100: the hint sits inside the switch's label, so it is read with its name. -->
+  <generic-switch
+    class="random-order-field"
+    [label]="'myQuiz.mode.randomOrder' | t"
+    [hint]="randomOrderHint()"
+    [checked]="randomOrder()"
+    (checkedChange)="randomOrderChange.emit($event)"
+  />
   @if (submitError(); as message) {
     <p class="submit-error" role="alert">{{ message }}</p>
   }
