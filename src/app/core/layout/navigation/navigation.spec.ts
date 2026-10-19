@@ -23,16 +23,8 @@ describe('shell navigation', () => {
   });
 
   it('gives students the main destinations of the mock', () => {
-    expect(primaryPaths('STUDENT')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/attempts',
-      '/ranking',
-      '/accounting',
-    ]);
-    // The student entry is labeled like the section: `/challenges` is the authoring catalog.
-    const challenges = NAVIGATION_BY_ROLE.STUDENT.primary.find(item => item.path === '/attempts');
-    expect(challenges?.labelKey).toBe('navbar.items.challenges');
+    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses', '/ranking', '/accounting']);
+    // Challenges are no longer entered from the rail: students reach them from the roadmap.
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
@@ -40,7 +32,6 @@ describe('shell navigation', () => {
     expect(primaryPaths('PROFESSOR')).toEqual([
       '/dashboard',
       '/courses',
-      '/challenges',
       '/ranking',
       '/marketplace',
     ]);
