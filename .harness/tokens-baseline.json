@@ -42,18 +42,18 @@
     "font-size": 5
   },
   "src/app/features/admin/slices/07-admin-dashboard-shell/admin-dashboard-home.component.css": {
-    "font-size": 9
+    "font-size": 8
   },
   "src/app/features/admin/slices/07-admin-dashboard-shell/ui/attention-queue/attention-queue.component.css": {
     "font-size": 4
   },
   "src/app/features/admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component.css": {
-    "color": 2,
-    "font-size": 2
+    "color": 1,
+    "font-size": 1
   },
   "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.css": {
-    "color": 24,
-    "font-size": 9
+    "color": 15,
+    "font-size": 3
   },
   "src/app/features/admin/slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component.css": {
     "font-size": 1
@@ -82,8 +82,8 @@
     "font-size": 1
   },
   "src/app/features/admin/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
-    "font-size": 6,
-    "color": 16
+    "color": 12,
+    "font-size": 4
   },
   "src/app/features/admin/ui/otp-input/otp-input.css": {
     "font-size": 1,
@@ -200,7 +200,7 @@
     "color": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-ordering-editor.component.css": {
-    "font-size": 5,
+    "font-size": 4,
     "color": 1
   },
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.css": {
