@@ -2,8 +2,8 @@
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
-    "viewFull": "View full terms",
-    "viewFullWithVersion": "View full terms (version {{ version }})",
+    "viewFull": "View current terms",
+    "viewFullWithVersion": "View current terms ({{ version }})",
     "acceptLabel": "I accept the Terms and Conditions"
   },
   "termsHistory": {
@@ -24,6 +24,8 @@
     "actionFailed": "We couldn't process that action. Please try again."
   },
   "myTermsHistory": {
+    "title": "Acceptance history",
+    "summary": "A log of when you accepted or revoked each version.",
     "loading": "Loading your history…",
     "loadError": "We couldn't load your history. Try again in a few seconds.",
     "empty": "You haven't accepted or revoked any terms yet.",
@@ -2529,7 +2531,6 @@
     "terms": {
       "title": "Terms and conditions",
       "lead": "Academic code of conduct and use of the virtual campus.",
-      "accepted": "Accepted (version {{ version }})",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
       "close": "Close terms",

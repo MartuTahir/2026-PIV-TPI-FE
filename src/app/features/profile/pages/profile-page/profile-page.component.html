@@ -311,16 +311,11 @@
               <section class="panel" aria-labelledby="profile-terms-title">
                 <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
                 <p class="lead">{{ 'profile.terms.lead' | t }}</p>
-                <div class="row">
-                  <span class="who">
-                    @if (me.termsVersion) {
-                      <generic-icon name="check" [size]="12" />
-                      {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
-                    } @else {
-                      {{ 'profile.terms.pending' | t }}
-                    }
-                  </span>
-                </div>
+                @if (!me.termsVersion) {
+                  <div class="row">
+                    <span class="who">{{ 'profile.terms.pending' | t }}</span>
+                  </div>
+                }
                 @if (cancelledNotice(); as cancelled) {
                   <generic-callout tone="info" [title]="'profile.terms.cancelledNoticeTitle' | t">
                     <p>
@@ -455,12 +450,17 @@
                     }
                   </generic-callout>
                 }
-                <app-terms-acceptance [role]="me.role" [showCheckbox]="false" />
-                <div class="row end">
-                  <generic-button variant="ghost" size="sm" (click)="requestRevoke()">
-                    {{ 'profile.terms.revoke' | t }}
-                  </generic-button>
-                </div>
+                <app-terms-acceptance
+                  [role]="me.role"
+                  [showCheckbox]="false"
+                  [summaryInside]="true"
+                >
+                  <div class="row end">
+                    <generic-button variant="ghost" size="sm" (click)="requestRevoke()">
+                      {{ 'profile.terms.revoke' | t }}
+                    </generic-button>
+                  </div>
+                </app-terms-acceptance>
                 <app-terms-history [role]="me.role" />
                 <app-my-terms-history />
               </section>

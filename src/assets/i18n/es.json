@@ -2,8 +2,8 @@
   "termsAcceptance": {
     "loading": "Cargando los términos vigentes…",
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
-    "viewFull": "Ver términos completos",
-    "viewFullWithVersion": "Ver términos completos (versión {{ version }})",
+    "viewFull": "Ver términos vigentes",
+    "viewFullWithVersion": "Ver términos vigentes ({{ version }})",
     "acceptLabel": "Acepto los Términos y Condiciones"
   },
   "termsHistory": {
@@ -24,6 +24,8 @@
     "actionFailed": "No pudimos procesar la acción. Probá de nuevo."
   },
   "myTermsHistory": {
+    "title": "Historial de aceptaciones",
+    "summary": "Registro de cuándo aceptaste o retiraste cada versión.",
     "loading": "Cargando tu historial…",
     "loadError": "No pudimos cargar tu historial. Probá de nuevo en unos segundos.",
     "empty": "Todavía no aceptaste ni retiraste ningún término.",
@@ -2529,7 +2531,6 @@
     "terms": {
       "title": "Términos y condiciones",
       "lead": "Reglamento de convivencia académica y uso del campus virtual.",
-      "accepted": "Aceptados (versión {{ version }})",
       "pending": "Todavía no los aceptaste.",
       "read": "Leer términos",
       "close": "Cerrar términos",
