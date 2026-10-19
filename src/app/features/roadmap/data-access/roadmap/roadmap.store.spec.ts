@@ -1273,5 +1273,38 @@ describe('RoadmapStore', () => {
       expect(flat).not.toHaveBeenCalled();
       expect(tree).not.toHaveBeenCalled();
     });
+
+    it('clears a rule with groups that loses every leaf through the flat body', () => {
+      const { section, first, second, third } = openUnit();
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
+        ],
+      };
+      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [first.id, second.id], rule });
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, third.id, first.id, true);
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', []);
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('keeps the order, reloads once and warns when the unlink fails', () => {
+      const { section, first, third } = openUnit();
+      vi.spyOn(port, 'updateRules').mockReturnValue(throwError(() => new Error('down')));
+      const reload = vi.spyOn(store, 'reload');
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onOk = vi.fn();
+
+      store.moveActivityTo(section.id, first.id, third.id, false, onOk);
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('no se pudieron quitar'));
+      expect(onOk).toHaveBeenCalledOnce();
+    });
   });
 });

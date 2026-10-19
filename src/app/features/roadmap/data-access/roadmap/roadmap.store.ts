@@ -33,7 +33,13 @@ import {
   SectionSyncState,
   sortOrderOf,
 } from './roadmap.models';
-import { combinedRuleOf, replaceElement, ruleLeaves, withoutElement } from '../../domain/rule-tree';
+import {
+  asFlatRule,
+  combinedRuleOf,
+  replaceElement,
+  ruleLeaves,
+  withoutElement,
+} from '../../domain/rule-tree';
 import { prerequisitesBrokenByMove, prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -924,11 +930,18 @@ export class RoadmapStore {
         switchMap(() => {
           const unlinks: Observable<unknown>[] = [];
           for (const [nodeId, origins] of broken) {
-            const node = activities.find(activity => activity.id === nodeId)!;
+            const node = activities.find(activity => activity.id === nodeId);
+            if (!node) continue;
             const grouped = combinedRuleOf(node);
             if (grouped) {
-              const rule = origins.reduce(withoutElement, grouped);
-              unlinks.push(this.port.updateRuleTree(courseCohortId, nodeId, rule));
+              const rule = origins.reduce((pruned, id) => withoutElement(pruned, id), grouped);
+              // A tree left flat (or empty) goes back to the flat body, as `saveRules` does.
+              const flat = asFlatRule(rule);
+              unlinks.push(
+                flat
+                  ? this.port.updateRules(courseCohortId, nodeId, flat.mode, flat.prerequisiteIds)
+                  : this.port.updateRuleTree(courseCohortId, nodeId, rule),
+              );
             } else {
               const remaining = prerequisitesOf(this.connections(), nodeId).filter(
                 id => !origins.includes(id),

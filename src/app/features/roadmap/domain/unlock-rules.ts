@@ -106,8 +106,10 @@ export function prerequisitesOf(connections: readonly Connection[], nodeId: stri
  * Prerequisites a move leaves pointing forward: moving `movedId` before/after `targetId` (as
  * `reorderActivity` does) breaks every edge of the moved node whose origin no longer sits above its
  * destination. Edges between other nodes keep their direction, and edges to another unit are not
- * judged. Maps each destination node to the origins to unlink; empty when nothing breaks. A grouped
- * rule (HU-59) keeps its prerequisites in `node.rule`, so they are read from there.
+ * judged. An edge of the moved node that already pointed forward before the move goes too, on
+ * purpose: it can never unlock, and the teacher just touched that node. Maps each destination node
+ * to the origins to unlink; empty when nothing breaks. A grouped rule (HU-59) keeps its
+ * prerequisites in `node.rule`, so they are read from there.
  */
 export function prerequisitesBrokenByMove(
   activities: readonly Activity[],
