@@ -384,7 +384,18 @@
                   </generic-callout>
                 }
                 @if (upcomingTerms(); as upcoming) {
-                  <generic-callout tone="info" [title]="'profile.terms.upcomingTitle' | t">
+                  <!-- Dates in UTC, like every other terms date on this screen. -->
+                  @let effective = upcoming.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC';
+                  @let deadline = upcoming.enforcementDate | date: 'dd/MM/yyyy' : 'UTC';
+                  <generic-callout
+                    tone="info"
+                    [title]="
+                      (deadline && deadline !== effective
+                        ? 'profile.terms.upcomingTitleDeadline'
+                        : 'profile.terms.upcomingTitle'
+                      ) | t: { date: effective ?? '', deadline: deadline ?? '' }
+                    "
+                  >
                     <p>
                       {{
                         'profile.terms.upcoming'

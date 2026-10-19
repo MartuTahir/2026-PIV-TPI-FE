@@ -479,6 +479,42 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     );
   }
 
+  it('says in the title when the upcoming version takes effect', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    const title = host.querySelector('generic-callout[tone="info"]')?.textContent ?? '';
+    expect(title).toContain('Próxima versión, entra en vigencia el 01/06/2026');
+    expect(title).not.toContain('debés aceptarla');
+  });
+
+  it('also names the acceptance deadline when it differs from the effective date', () => {
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-07-15T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+
+      expect(host.textContent).toContain(
+        'Próxima versión, entra en vigencia el 01/06/2026 (debés aceptarla antes del 15/07/2026)',
+      );
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
+  it('keeps the plain title when the deadline falls on the effective date', () => {
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-06-01T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+
+      expect(host.textContent).toContain('Próxima versión, entra en vigencia el 01/06/2026');
+      expect(host.textContent).not.toContain('debés aceptarla');
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
   it('shows read/accept/dismiss actions for the upcoming version', () => {
     createFixture(me);
     openSecurityTab();
