@@ -602,16 +602,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    const camera = this.i18n.t(
-      this.view() === 'third'
-        ? 'hexWorld.camThirdFull'
-        : this.view() === 'first'
-          ? 'hexWorld.camFirstFull'
-          : 'hexWorld.camFreeFull',
-    );
+    const view = this.view();
     const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
     const items: GenericMenuItem[] = [
-      { id: 'camera', label: this.i18n.t('hexWorld.settingsCamera', { mode: camera }) },
+      {
+        id: 'camera:first',
+        label: `${view === 'first' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam1Title')}`,
+      },
+      {
+        id: 'camera:third',
+        label: `${view === 'third' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam2Title')}`,
+      },
+      {
+        id: 'camera:free',
+        label: `${view === 'free' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam3Title')}`,
+      },
       { id: 'effects', label: `✨ ${effects}` },
     ];
     if (this.avatarName()) {
@@ -625,7 +630,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   protected onSetting(item: GenericMenuItem): void {
-    if (item.id === 'camera') this.toggleView();
+    if (item.id.startsWith('camera:')) {
+      const view = item.id.slice('camera:'.length) as 'first' | 'third' | 'free';
+      this.setView(view);
+    }
     if (item.id === 'effects') this.toggleEffects();
   }
 
@@ -892,8 +900,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable)
+      return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
     // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here.
@@ -918,14 +928,30 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     ) {
       e.preventDefault();
       this.openTalk();
-    } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
+    } else if (
+      (e.key === 'v' || e.key === 'V') &&
+      !this.inShop() &&
+      !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
+    ) {
       this.toggleView();
-    } else if ((e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1') && !this.inShop()) {
-      this.setView('first');
-    } else if ((e.key === '2' || e.code === 'Digit2' || e.code === 'Numpad2') && !this.inShop()) {
-      this.setView('third');
-    } else if ((e.key === '3' || e.code === 'Digit3' || e.code === 'Numpad3') && !this.inShop()) {
-      this.setView('free');
+    } else if (
+      !this.inShop() &&
+      !this.reading() &&
+      !this.challenge() &&
+      !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
+    ) {
+      const viewByCode: Record<string, 'first' | 'third' | 'free'> = {
+        Digit1: 'first',
+        Numpad1: 'first',
+        Digit2: 'third',
+        Numpad2: 'third',
+        Digit3: 'free',
+        Numpad3: 'free',
+      };
+      const view =
+        viewByCode[e.code] ??
+        (e.key === '1' ? 'first' : e.key === '2' ? 'third' : e.key === '3' ? 'free' : null);
+      if (view) this.setView(view);
     } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
       this.toggleEffects();
     } else if (

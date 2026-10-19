@@ -2933,7 +2933,7 @@ export class World3dService {
 
   /** Sets a specific camera view: first, third, or free (hides the body in first). */
   setView(view: View): View {
-    const active = this.camController?.setView(view) ?? view;
+    const active = this.camController?.setView(view) ?? 'free';
     this.charController?.setViewFirst(active === 'first');
     return active;
   }

@@ -2484,9 +2484,9 @@ describe('PlayComponent', () => {
       const comp = fixture.componentInstance as unknown as {
         settingsItems(): { id: string; label: string }[];
       };
-      const cameraItem = comp.settingsItems().find(item => item.id === 'camera');
-      expect(cameraItem).toBeDefined();
-      expect(cameraItem?.label).toContain('Cámara');
+      const cameraItems = comp.settingsItems().filter(item => item.id.startsWith('camera:'));
+      expect(cameraItems.length).toBe(3);
+      expect(cameraItems.some(item => item.id === 'camera:first')).toBe(true);
     });
 
     it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {
