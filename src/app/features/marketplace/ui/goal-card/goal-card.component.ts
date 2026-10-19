@@ -44,120 +44,122 @@ export const GOAL_STATUS_TONE: Record<
     TPipe,
   ],
   template: `
-    <generic-card class="goal-card" [attr.data-status]="goal().status">
-      <div class="card-header">
-        <div class="badges">
-          <generic-badge [tone]="statusTone()">
-            {{ 'marketplace.goals.manage.status.' + goal().status | t }}
-          </generic-badge>
-          <generic-badge appearance="outline" tone="neutral">
-            {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }}
-          </generic-badge>
-          <generic-badge appearance="outline" tone="neutral">
-            {{
-              'marketplace.goals.manage.goalDetails.mode' +
-                (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
-            }}
-          </generic-badge>
+    <generic-card [attr.data-status]="goal().status">
+      <div class="goal-card">
+        <div class="card-header">
+          <div class="badges">
+            <generic-badge [tone]="statusTone()">
+              {{ 'marketplace.goals.manage.status.' + goal().status | t }}
+            </generic-badge>
+            <generic-badge appearance="outline" tone="neutral">
+              {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }}
+            </generic-badge>
+            <generic-badge appearance="outline" tone="neutral">
+              {{
+                'marketplace.goals.manage.goalDetails.mode' +
+                  (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
+              }}
+            </generic-badge>
+          </div>
+
+          <a
+            class="goal-title-link"
+            [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+          >
+            <h2 class="goal-title">{{ goal().title }}</h2>
+          </a>
         </div>
 
-        <a
-          class="goal-title-link"
-          [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
-        >
-          <h2 class="goal-title">{{ goal().title }}</h2>
-        </a>
-      </div>
+        <div class="progress-block">
+          <div class="progress-labels">
+            <span class="coins-progress">
+              <generic-icon name="coin" [size]="14" />
+              <strong>{{ goal().confirmedAmount }}</strong>
+              / {{ goal().targetAmount }}
+            </span>
+            <span class="percent">{{ goal().progressPercent }}%</span>
+          </div>
+          <generic-progress
+            [value]="goal().progressPercent"
+            [max]="100"
+            [label]="'marketplace.goals.progress.label' | t"
+            [valueText]="goal().progressPercent + '%'"
+          />
+        </div>
 
-      <div class="progress-block">
-        <div class="progress-labels">
-          <span class="coins-progress">
-            <generic-icon name="coin" [size]="14" />
-            <strong>{{ goal().confirmedAmount }}</strong>
-            / {{ goal().targetAmount }}
+        <div class="meta-row">
+          <span class="contributors">
+            <generic-icon name="users" [size]="14" />
+            {{ 'marketplace.goals.manage.detail.stats.contributors' | t }}:
+            <strong>{{ goal().contributorsCount }}</strong>
           </span>
-          <span class="percent">{{ goal().progressPercent }}%</span>
+
+          <span class="deadline">
+            <generic-icon name="clock" [size]="14" />
+            {{ deadlineLabel() }}
+          </span>
         </div>
-        <generic-progress
-          [value]="goal().progressPercent"
-          [max]="100"
-          [label]="'marketplace.goals.progress.label' | t"
-          [valueText]="goal().progressPercent + '%'"
-        />
-      </div>
 
-      <div class="meta-row">
-        <span class="contributors">
-          <generic-icon name="users" [size]="14" />
-          {{ 'marketplace.goals.manage.detail.stats.contributors' | t }}:
-          <strong>{{ goal().contributorsCount }}</strong>
-        </span>
+        <div class="card-actions">
+          <a
+            class="detail-link"
+            genericButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+          >
+            {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
+          </a>
 
-        <span class="deadline">
-          <generic-icon name="clock" [size]="14" />
-          {{ deadlineLabel() }}
-        </span>
-      </div>
+          @if (!readOnly()) {
+            @if (goal().status === 'DRAFT') {
+              <generic-button
+                variant="primary"
+                size="sm"
+                [disabled]="busy()"
+                (click)="publish.emit(goal().goalId)"
+              >
+                {{ 'marketplace.goals.manage.actions.publish' | t }}
+              </generic-button>
 
-      <div class="card-actions">
-        <a
-          class="detail-link"
-          genericButton
-          variant="secondary"
-          size="sm"
-          [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
-        >
-          {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
-        </a>
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+              >
+                {{ 'marketplace.goals.manage.actions.edit' | t }}
+              </a>
 
-        @if (!readOnly()) {
-          @if (goal().status === 'DRAFT') {
-            <generic-button
-              variant="primary"
-              size="sm"
-              [disabled]="busy()"
-              (click)="publish.emit(goal().goalId)"
-            >
-              {{ 'marketplace.goals.manage.actions.publish' | t }}
-            </generic-button>
+              <generic-button
+                variant="danger"
+                size="sm"
+                [disabled]="busy()"
+                (click)="discard.emit(goal().goalId)"
+              >
+                {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
+              </generic-button>
+            } @else if (goal().status === 'OPEN') {
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+              >
+                {{ 'marketplace.goals.manage.actions.edit' | t }}
+              </a>
 
-            <a
-              genericButton
-              variant="ghost"
-              size="sm"
-              [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
-            >
-              {{ 'marketplace.goals.manage.actions.edit' | t }}
-            </a>
-
-            <generic-button
-              variant="danger"
-              size="sm"
-              [disabled]="busy()"
-              (click)="discard.emit(goal().goalId)"
-            >
-              {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
-            </generic-button>
-          } @else if (goal().status === 'OPEN') {
-            <a
-              genericButton
-              variant="ghost"
-              size="sm"
-              [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
-            >
-              {{ 'marketplace.goals.manage.actions.edit' | t }}
-            </a>
-
-            <generic-button
-              variant="danger"
-              size="sm"
-              [disabled]="busy()"
-              (click)="cancelGoal.emit(goal().goalId)"
-            >
-              {{ 'marketplace.goals.manage.actions.cancel' | t }}
-            </generic-button>
+              <generic-button
+                variant="danger"
+                size="sm"
+                [disabled]="busy()"
+                (click)="cancelGoal.emit(goal().goalId)"
+              >
+                {{ 'marketplace.goals.manage.actions.cancel' | t }}
+              </generic-button>
+            }
           }
-        }
+        </div>
       </div>
     </generic-card>
   `,
