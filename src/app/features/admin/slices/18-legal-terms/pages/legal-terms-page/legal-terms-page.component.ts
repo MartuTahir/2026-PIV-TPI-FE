@@ -431,9 +431,20 @@ export class LegalTermsPageComponent {
     return this.i18n.t(`navbar.roles.${role}`);
   }
 
-  /** One option per supported locale (DEC-T16: may grow beyond `es`/`en` without a UI change). */
+  /** The platform's names for some locales, joined for a sentence ("INGLÉS, ESPAÑOL"). */
+  protected localeNames(langs: readonly LangCode[]): string {
+    return langs.map(lang => this.i18n.t(`navbar.languages.${lang}`)).join(', ');
+  }
+
+  /**
+   * One option per supported locale (DEC-T16: may grow beyond `es`/`en` without a UI change),
+   * named like the platform's own language switcher ("ESPAÑOL" / "INGLÉS").
+   */
   protected localeSelectOptions(): GenericSelectOption[] {
-    return SUPPORTED_LANGS.map(lang => ({ value: lang, label: lang.toUpperCase() }));
+    return SUPPORTED_LANGS.map(lang => ({
+      value: lang,
+      label: this.i18n.t(`navbar.languages.${lang}`),
+    }));
   }
 
   /** One tab per role - a fixed, closed set, unlike locales, so a segmented control fits it. */

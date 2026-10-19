@@ -709,6 +709,8 @@ export class ProfilePageComponent {
       'profile.terms.upcomingAcceptFailed',
       () => {
         this.tokenStore.patchClaims({ newerTermsAvailable: false });
+        // Done reading: fold the text away so the page does not stay stretched.
+        this.readingUpcoming.set(false);
         this.refreshMe();
       },
     );
@@ -779,6 +781,7 @@ export class ProfilePageComponent {
       () => {
         // Withdrawing makes the version news again unless the caller had also dismissed it.
         this.tokenStore.patchClaims({ newerTermsAvailable: !this.upcomingDismissed() });
+        this.readingUpcoming.set(false);
         this.refreshMe();
       },
     );

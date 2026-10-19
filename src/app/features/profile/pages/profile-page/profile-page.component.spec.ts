@@ -583,6 +583,31 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Texto completo de la próxima versión.');
   });
 
+  it('folds the text away after accepting, like tapping "Ocultar"', () => {
+    createFixture(me);
+    openSecurityTab();
+    readUpcoming();
+    expect(host.querySelector('.upcoming-text')).not.toBeNull();
+
+    findButton('Aceptar ahora')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.upcoming-text')).toBeNull();
+    expect(host.querySelector('.upcoming-summary')).toBeNull();
+  });
+
+  it('folds the text away after withdrawing an early acceptance', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+    readUpcoming();
+    expect(host.querySelector('.upcoming-text')).not.toBeNull();
+
+    findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.upcoming-text')).toBeNull();
+  });
+
   it('accepts the upcoming version ahead of time and refreshes /me', () => {
     createFixture(me);
     openSecurityTab();

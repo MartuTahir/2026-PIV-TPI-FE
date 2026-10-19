@@ -155,16 +155,69 @@
   gap: var(--space-2);
 }
 
-.reading-summary {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-3);
+/* Role on the left, language on the right, both controls on the same baseline. */
+.reading-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+/* The label sits to the left of the picker: one line instead of two. */
+.locale-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.locale-inline-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Same width as the platform's language switcher in the account menu. */
+.locale-select {
+  width: 8.5rem;
+}
+
+/*
+ * The whole document scrolls as one page, so the text gets all the height the dialog allows
+ * instead of what is left once a separate summary box has taken its share.
+ */
+.reading-page {
+  max-height: min(65vh, 36rem);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
+  line-height: 1.55;
+}
+
+.reading-summary-block {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.reading-summary-title {
+  margin: 0 0 var(--space-1);
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reading-summary {
+  margin: 0;
 }
 
 .reading-text {
-  max-height: 60vh;
-  overflow-y: auto;
   white-space: pre-wrap;
 }
