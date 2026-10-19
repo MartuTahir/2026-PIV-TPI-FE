@@ -40,13 +40,7 @@ import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
 /** A change to one of the select-backed or text-backed settings. */
 export interface SettingFieldChange {
-  field:
-    | 'language'
-    | 'timeZone'
-    | 'dateTimeFormat'
-    | 'numberLocale'
-    | 'institutionalDomains'
-    | 'institutionalDomain';
+  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale' | 'institutionalDomain';
   value: string;
 }
 

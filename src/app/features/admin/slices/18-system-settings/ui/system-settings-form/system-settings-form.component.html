@@ -13,7 +13,10 @@
       </p>
 
       <div class="domains-wrapper">
-        <ul class="domain-badges" aria-label="Dominios institucionales configurados">
+        <ul
+          class="domain-badges"
+          [attr.aria-label]="'admin.settings.fields.institutionalDomain.configuredList' | t"
+        >
           @for (domain of draft().institutionalDomains; track domain) {
             <li class="domain-badge-item">
               <generic-badge tone="neutral" size="md">
