@@ -13768,5 +13768,10 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alerts"
+    }
   }
 }

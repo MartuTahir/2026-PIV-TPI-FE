@@ -13787,5 +13787,10 @@
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar"
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alertas"
+    }
   }
 }

@@ -11,9 +11,9 @@ const SEVERITY_LABELS: Record<GovernanceSeverity, string> = {
 };
 
 /** Badge tone per severity: a critical alert must read as such at a glance. */
-const SEVERITY_TONES: Record<GovernanceSeverity, 'red' | 'gold'> = {
+const SEVERITY_TONES: Record<GovernanceSeverity, 'danger' | 'gold'> = {
   ADVERTENCIA: 'gold',
-  CRITICA: 'red',
+  CRITICA: 'danger',
 };
 
 /**
@@ -29,7 +29,7 @@ const SEVERITY_TONES: Record<GovernanceSeverity, 'red' | 'gold'> = {
   template: `
     <generic-badge
       [tone]="tone()"
-      appearance="solid"
+      appearance="soft"
       size="sm"
       [attr.aria-label]="'Severidad: ' + label()"
     >

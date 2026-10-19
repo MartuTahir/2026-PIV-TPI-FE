@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import {
@@ -86,6 +87,7 @@ describe('GovernanceAlertsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [GovernanceAlertsPageComponent],
       providers: [
+        provideSpanishI18n(),
         { provide: IaGovernanceService, useValue: serviceStub },
         { provide: TokenStoreService, useValue: { isAdmin } },
         {
@@ -184,6 +186,20 @@ describe('GovernanceAlertsPageComponent', () => {
     fixture.detectChanges();
 
     fixture.componentInstance.onNextPage();
+
+    expect(fixture.componentInstance.page()).toBe(1);
+  });
+
+  it('pages with the kit pager, shown only when the alerts do not fit in one page', () => {
+    expect(elementOf(fixture).querySelector('generic-pagination')).toBeNull();
+
+    serviceStub.valueSignal.set({ ...page([alert()]), total: 25, totalPages: 3, hasNext: true });
+    fixture.detectChanges();
+
+    const pager = elementOf(fixture).querySelector('generic-pagination');
+    expect(pager).not.toBeNull();
+    pager!.querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')!.click();
+    fixture.detectChanges();
 
     expect(fixture.componentInstance.page()).toBe(1);
   });
