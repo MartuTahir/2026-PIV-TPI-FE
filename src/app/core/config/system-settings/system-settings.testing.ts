@@ -1,8 +1,9 @@
-import { Provider, WritableSignal, computed, signal } from '@angular/core';
+import { Provider, WritableSignal, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  SYSTEM_SETTING_KEYS,
   SystemSetting,
   SystemSettingKey,
   SystemSettingValueMap,
@@ -12,14 +13,15 @@ import {
 import { SystemSettingsService } from './system-settings.service';
 
 /** Stand-in for `SystemSettingsService` in specs: no HTTP, settings set by hand. */
-export interface SystemSettingsStub extends Pick<
-  SystemSettingsService,
-  'isLoaded' | 'reload' | 'update'
-> {
+export interface SystemSettingsStub extends Pick<SystemSettingsService, 'reload' | 'update'> {
   /** Writable so a spec can change the settings and check that its subject reacts. */
   settings: WritableSignal<SystemSettings>;
   /** Writable so a spec can set the versions a settings screen shows. */
   entries: WritableSignal<readonly SystemSetting[]>;
+  /** Writable so a spec can show the loading and error states. */
+  isLoaded: WritableSignal<boolean>;
+  isLoading: WritableSignal<boolean>;
+  hasLoadError: WritableSignal<boolean>;
 }
 
 /**
@@ -33,18 +35,16 @@ export function createSystemSettingsStub(
 ): SystemSettingsStub {
   const settings = signal<SystemSettings>({ ...DEFAULT_SYSTEM_SETTINGS, ...overrides });
   const entries = signal<readonly SystemSetting[]>(initialEntries);
-  const fieldByKey: Record<SystemSettingKey, keyof SystemSettings> = {
-    'SYS-01': 'language',
-    'SYS-02': 'timeZone',
-    'SYS-03': 'dateTimeFormat',
-    'SYS-04': 'numberLocale',
-    'SYS-05': 'reportLimits',
-  };
+  const fieldByKey = Object.fromEntries(
+    Object.entries(SYSTEM_SETTING_KEYS).map(([field, key]) => [key, field]),
+  ) as Record<SystemSettingKey, keyof SystemSettings>;
 
   return {
     settings,
     entries,
-    isLoaded: computed(() => true),
+    isLoaded: signal(true),
+    isLoading: signal(false),
+    hasLoadError: signal(false),
     reload: () => undefined,
     update: <K extends SystemSettingKey>(
       key: K,

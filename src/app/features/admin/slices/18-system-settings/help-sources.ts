@@ -1,0 +1,39 @@
+import type { HelpSources } from '../../../../core/ui/help-hint/help-hint.models';
+import type { SYSTEM_SETTINGS_HELP_TOPICS } from './help-topics';
+
+/** Catalog migration of SYS-01..05, whose descriptions the definitions rest on. */
+const CATALOG =
+  'tpi-backoffice@5484a130:src/main/resources/db/migration/V36__system_parameters_catalog.sql';
+
+/** Rules the backend applies to SYS-05 (min ≤ default ≤ max, each from 1 to 366 days). */
+const RULES =
+  'tpi-backoffice@5484a130:src/main/java/ar/edu/utn/frc/tup/p4/administration/services/impl/SystemSettingRules.java';
+
+/** Endpoint of the settings: anyone signed in reads them, only an ADMIN changes them. */
+const CONTROLLER =
+  'tpi-backoffice@5484a130:src/main/java/ar/edu/utn/frc/tup/p4/administration/controllers/SystemSettingController.java';
+
+/** Where each person's language choice is kept: their browser, not a profile. */
+const LANG_PREFERENCE = '2026-PIV-TPI-FE@00103851:src/app/core/i18n/lang-preference.ts';
+
+/** Where the format options are built, each one labelled with how it looks. */
+const FORMAT_OPTIONS =
+  '2026-PIV-TPI-FE:src/app/features/admin/slices/18-system-settings/pages/system-settings-page/system-settings-page.component.ts (dateTimeFormatOptions, numberLocaleOptions)';
+
+/** The definitions were written and approved by the owner of the screen. */
+const OWNER = 'defined by Valentina Maldonado (Group 06, Backoffice), 2026-10-17';
+
+/**
+ * Evidence behind the text of each help. Only the spec and the documentation read this file, so
+ * nothing here travels in the bundle. The type asks for one entry per topic of
+ * `SYSTEM_SETTINGS_HELP_TOPICS` and each entry for at least one source: a help without evidence
+ * does not compile.
+ */
+export const SYSTEM_SETTINGS_HELP_SOURCES: Readonly<
+  Record<keyof typeof SYSTEM_SETTINGS_HELP_TOPICS, HelpSources>
+> = {
+  overview: [`${CATALOG} (L2-4)`, `${CONTROLLER} (L106-107)`, OWNER],
+  region: [`${CATALOG} (L33-34)`, `${LANG_PREFERENCE} (L6-18)`, OWNER],
+  formats: [`${CATALOG} (L35-36)`, FORMAT_OPTIONS, OWNER],
+  reportPeriod: [`${CATALOG} (L37)`, `${RULES} (L164, L186)`, OWNER],
+};
