@@ -1,11 +1,10 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
 .golden-set-profile-page {
   display: grid;
-  gap: 1rem;
+  gap: 1.25rem;
 }
 
 .page-head {

@@ -262,12 +262,11 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .catalog-page {
         display: grid;
-        gap: 1.5rem;
+        gap: 1.25rem;
       }
 
       .page-header {

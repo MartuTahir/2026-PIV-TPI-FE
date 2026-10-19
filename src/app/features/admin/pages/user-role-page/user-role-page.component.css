@@ -4,12 +4,6 @@
   flex-direction: column;
 }
 
-.page {
-  width: 100%;
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
 .back-link {
   font-size: 0.875rem;
   font-weight: 600;
@@ -21,7 +15,7 @@
 }
 
 .card {
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 
 .lead {
@@ -65,8 +59,10 @@
   color: var(--tpi-danger, #b42318);
 }
 
+/* Full-width page: keep the save button at a readable width. */
 .submit {
   width: 100%;
+  max-width: 32rem;
 }
 
 /* Embedded: the side panel body already pads the top. */

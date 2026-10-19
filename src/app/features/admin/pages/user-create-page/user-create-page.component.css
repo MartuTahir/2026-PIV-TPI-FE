@@ -4,12 +4,6 @@
   flex-direction: column;
 }
 
-.page {
-  width: 100%;
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
 .back-link {
   font-size: 0.875rem;
   font-weight: 600;
@@ -21,7 +15,7 @@
 }
 
 .card {
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 
 .lead {
@@ -41,6 +35,11 @@
 .form {
   display: grid;
   gap: 1rem;
+}
+
+/* Full-width page: keep the standalone form at a readable width. */
+.page .form {
+  max-width: 32rem;
 }
 
 .alert {

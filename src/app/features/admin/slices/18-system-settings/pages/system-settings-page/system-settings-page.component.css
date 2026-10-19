@@ -1,7 +1,7 @@
 .settings-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: 1.25rem;
 }
 
 /* The page heading and its help, side by side: the button is beside the heading, never in it. */
