@@ -135,7 +135,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(action => emitted.push(action));
-    const resources = { addChallenge: vi.fn<() => void>() };
+    const resources = { addChallenge: vi.fn<() => void>(), addContent: vi.fn(() => false) };
 
     fixture.componentInstance.onContentAction(
       SECTION,
@@ -150,6 +150,23 @@ describe('GeneralSectionCardComponent', () => {
 
     expect(resources.addChallenge).toHaveBeenCalledTimes(1);
     expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
+  });
+
+  it('opens the node dialog on a new reading from «Actividad o recurso» when the section is a roadmap unit', () => {
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+    const emitted: SectionCardAction[] = [];
+    fixture.componentInstance.action.subscribe(action => emitted.push(action));
+    const resources = { addChallenge: vi.fn<() => void>(), addContent: vi.fn(() => true) };
+
+    fixture.componentInstance.onContentAction(
+      SECTION,
+      { id: 'add-resource', label: 'Actividad o recurso' },
+      resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
+    );
+
+    expect(resources.addContent).toHaveBeenCalledTimes(1);
+    expect(emitted).toEqual([]);
   });
 
   it('keeps the native drag of a node row away from the cdkDrag of the section card', () => {
