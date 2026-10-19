@@ -199,7 +199,7 @@ describe('IngestionMonitorPageComponent', () => {
     await createFixture({ isLoading: true }, { value: [] });
 
     // THEN
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
   });
 
@@ -218,7 +218,7 @@ describe('IngestionMonitorPageComponent', () => {
 
     // THEN
     expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('bothViews_dataLoaded_haveNoManualRefreshButton', async () => {
@@ -263,7 +263,7 @@ describe('IngestionMonitorPageComponent', () => {
 
     // THEN
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('eventsReloadFails_afterGoodData_keepsTheTableWithANoticeAndRetry', async () => {
@@ -304,7 +304,7 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN: T03 events are not shown as if they were T02's
     expect(fixture.componentInstance.events()).toEqual([]);
     expect(element().querySelector('app-ingestion-events-table')).toBeNull();
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
   });
 
   it('sourceOpened_midPeriod_restartsTheReloadPaceInsteadOfReloadingAgain', async () => {
@@ -487,7 +487,7 @@ describe('IngestionMonitorPageComponent', () => {
     openSource();
 
     // THEN
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     expect(element().querySelector('app-ingestion-events-table')).toBeNull();
   });
 

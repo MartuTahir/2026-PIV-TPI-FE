@@ -15,8 +15,11 @@
 
   <div [hidden]="activeView() !== 'builder'" class="builder-view">
     <generic-card padding="md">
-      @if (metricsResource.isLoading()) {
-        <generic-spinner label="Cargando el catálogo de métricas..." />
+      @if (metricsResource.isLoading() && !metricsResource.hasValue()) {
+        <div role="status" aria-busy="true">
+          <span class="tpi-sr-only">Cargando el catálogo de métricas...</span>
+          <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+        </div>
       } @else if (metricsResource.error()) {
         <generic-callout tone="danger" [title]="''">
           <p><strong>No se pudo cargar el catálogo de métricas.</strong></p>
@@ -78,7 +81,7 @@
     <p class="visually-hidden" aria-live="polite">{{ runStatus() }}</p>
 
     @if (running()) {
-      <generic-spinner label="Generando el reporte..." />
+      <generic-spinner size="sm" label="Generando el reporte..." />
     } @else if (result(); as result) {
       <generic-card padding="md">
         <app-report-results

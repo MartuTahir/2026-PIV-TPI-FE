@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TPipe } from '../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
@@ -100,6 +101,7 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
     GenericTextarea,
     GenericTitle,
     OverlayFocusDirective,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-admin-page.component.html',

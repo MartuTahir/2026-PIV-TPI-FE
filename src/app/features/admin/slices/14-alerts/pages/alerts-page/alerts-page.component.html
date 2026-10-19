@@ -42,8 +42,9 @@
     [attr.aria-busy]="isLoading()"
   >
     @if (isLoading()) {
-      <div class="loading-state">
-        <generic-spinner size="lg" label="Cargando datos de alertas…" />
+      <div class="loading-state" role="status">
+        <span class="tpi-sr-only">Cargando datos de alertas…</span>
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else {
       @if (activeTab() === 'thresholds') {

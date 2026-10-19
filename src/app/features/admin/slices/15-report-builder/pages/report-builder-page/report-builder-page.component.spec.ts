@@ -232,18 +232,33 @@ describe('ReportBuilderPageComponent', () => {
     expect(text()).toContain('Reportes dinámicos');
   });
 
-  it('render_catalogLoading_showsTheSpinner', async () => {
+  it('render_catalogFirstLoad_showsTheSkeleton', async () => {
     // GIVEN
     await render(true);
 
-    // WHEN
+    // WHEN: the catalog has not arrived yet
+    service.metrics.value.set(undefined);
     service.metrics.isLoading.set(true);
     fixture.detectChanges();
 
-    // THEN: the spinner replaces the form until the catalog arrives
+    // THEN: a skeleton replaces the form until the catalog arrives
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('generic-spinner')).not.toBeNull();
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
     expect(element.querySelector('app-report-config-form')).toBeNull();
+  });
+
+  it('render_catalogReload_keepsTheForm', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN: the catalog loads again while the previous one is on screen
+    service.metrics.isLoading.set(true);
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.querySelector('app-report-config-form')).not.toBeNull();
   });
 
   it('render_catalogFailed_offersARetry', async () => {

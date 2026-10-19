@@ -5016,6 +5016,10 @@
       "required": "required"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelling…",
+      "deleting": "Deleting…",
+      "scheduling": "Scheduling…",
+      "saving": "Saving…",
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
       "loading": "Loading versions…",
@@ -5111,6 +5115,7 @@
       }
     },
     "whitelist": {
+      "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
       "invite": "Invite",
@@ -6087,6 +6092,7 @@
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "profile": {
+        "loading": "Loading the calibration profile…",
         "title": "Institutional calibration profile",
         "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
         "unavailableTitle": "Calibration unavailable",
@@ -6225,6 +6231,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Searching…",
       "link": "Audit, drafts and verification",
       "title": "Calibration governance",
       "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",

@@ -9,9 +9,10 @@
     <p class="context">{{ subtitle() }}</p>
   </header>
 
-  @if (historyResource.isLoading()) {
-    <div class="loading-state">
-      <generic-spinner size="lg" label="Cargando historial de versiones..." />
+  @if (historyResource.isLoading() && !historyResource.hasValue()) {
+    <div class="loading-state" role="status" aria-busy="true">
+      <span class="tpi-sr-only">Cargando historial de versiones...</span>
+      <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
     </div>
   } @else if (errorMessage()) {
     <generic-callout tone="danger" [title]="'Error'">

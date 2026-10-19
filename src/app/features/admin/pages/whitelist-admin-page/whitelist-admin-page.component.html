@@ -393,7 +393,11 @@
         [disabled]="processingId() !== null"
         (click)="confirmReject()"
       >
-        Rechazar
+        @if (processingId() !== null) {
+          {{ 'admin.whitelist.rejecting' | t }}
+        } @else {
+          Rechazar
+        }
       </generic-button>
     </div>
   </generic-modal>

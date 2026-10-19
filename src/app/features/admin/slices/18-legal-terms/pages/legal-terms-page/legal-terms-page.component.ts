@@ -14,7 +14,7 @@ import {
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -179,7 +179,7 @@ function formatSemVer(v: SemVer): string {
     GenericModal,
     GenericSegmented,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTextarea,
     TPipe,
   ],

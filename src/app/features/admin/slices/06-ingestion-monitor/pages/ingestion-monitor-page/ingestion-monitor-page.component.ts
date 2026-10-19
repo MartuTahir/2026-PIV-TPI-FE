@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -47,7 +47,7 @@ function readFine(resource: {
   imports: [
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
@@ -92,7 +92,10 @@ function readFine(resource: {
 
         <!-- A background reload keeps the table: spinner and error only without events to show. -->
         @if (!hasEvents() && eventsResource.isLoading()) {
-          <generic-spinner label="Cargando eventos de ingesta..." />
+          <div role="status" aria-busy="true">
+            <span class="tpi-sr-only">Cargando eventos de ingesta...</span>
+            <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+          </div>
         } @else if (!hasEvents() && eventsResource.error()) {
           <generic-callout tone="danger" [title]="'Error'">
             <p>No se pudieron cargar los eventos de ingesta.</p>
@@ -118,7 +121,10 @@ function readFine(resource: {
             (sourceSelect)="openSource($event)"
           />
         } @else if (freshnessResource.isLoading()) {
-          <generic-spinner label="Cargando frescura por tema..." />
+          <div role="status" aria-busy="true">
+            <span class="tpi-sr-only">Cargando frescura por tema...</span>
+            <generic-skeleton variant="card" aria-hidden="true" />
+          </div>
         } @else if (freshnessResource.error()) {
           <generic-callout tone="danger" [title]="'Error'">
             <p>No se pudo cargar la frescura por tema.</p>

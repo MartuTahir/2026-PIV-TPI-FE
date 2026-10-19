@@ -5017,6 +5017,10 @@
       "required": "obligatorio"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelando…",
+      "deleting": "Eliminando…",
+      "scheduling": "Programando…",
+      "saving": "Guardando…",
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",
       "loading": "Cargando versiones…",
@@ -5112,6 +5116,7 @@
       }
     },
     "whitelist": {
+      "rejecting": "Rechazando…",
       "inviteLabel": "Invitar por email",
       "inviteHint": "La persona recibirá un enlace para completar el alta.",
       "invite": "Invitar",
@@ -6088,6 +6093,7 @@
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
       },
       "profile": {
+        "loading": "Cargando el perfil de calibración…",
         "title": "Perfil de calibración institucional",
         "subtitle": "Golden set y rúbrica de la calibración base: con ellos se calibran los modelos de la plataforma antes de usarlos como evaluador.",
         "unavailableTitle": "Calibración no disponible",
@@ -6226,6 +6232,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Consultando…",
       "link": "Auditoría, borradores y verificación",
       "title": "Gobierno de la calibración",
       "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",

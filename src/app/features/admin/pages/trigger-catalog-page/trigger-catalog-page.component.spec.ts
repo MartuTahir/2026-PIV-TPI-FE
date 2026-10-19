@@ -36,6 +36,7 @@ class NotificationTriggerServiceStub {
 
   readonly triggersResource = {
     value: this.triggersSignal,
+    hasValue: () => this.triggersSignal() !== undefined,
     isLoading: this.isLoadingSignal,
     error: this.errorSignal,
     status: signal('resolved'),
@@ -121,12 +122,23 @@ describe('TriggerCatalogPageComponent', () => {
     expect(secondRowText).toContain('Protegido');
   });
 
-  it('renders loading spinner when resource is loading', () => {
+  it('renders a loading skeleton on the first load', () => {
+    serviceStub.triggersSignal.set(undefined);
     serviceStub.isLoadingSignal.set(true);
     fixture.detectChanges();
 
-    const spinner = compiled.querySelector('.loading-state');
-    expect(spinner).not.toBeNull();
+    const loading = compiled.querySelector('.loading-state');
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(loading?.textContent).toContain('Cargando catálogo de disparadores...');
+  });
+
+  it('keeps the table while the catalog reloads', () => {
+    serviceStub.isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.loading-state')).toBeNull();
+    expect(compiled.querySelector('tbody tr')).not.toBeNull();
   });
 
   it('renders error callout and calls reload() on retry', () => {

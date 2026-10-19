@@ -5,7 +5,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { NotificationTrigger } from '../../data-access/notification-trigger.models';
@@ -25,7 +25,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
   imports: [
     GenericButton,
     GenericBadge,
-    GenericSpinner,
+    GenericSkeleton,
     GenericEmptyState,
     GenericCallout,
     TriggerFormModalComponent,
@@ -60,14 +60,10 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
       }
 
-      @if (triggersResource.isLoading()) {
-        <div
-          class="state-container loading-state"
-          role="status"
-          aria-live="polite"
-          aria-label="Cargando catálogo de disparadores..."
-        >
-          <generic-spinner label="Cargando catálogo de disparadores..." />
+      @if (triggersResource.isLoading() && !triggersResource.hasValue()) {
+        <div class="state-container loading-state" role="status" aria-busy="true">
+          <span class="tpi-sr-only">Cargando catálogo de disparadores...</span>
+          <generic-skeleton variant="text" [lines]="5" aria-hidden="true" />
         </div>
       } @else if (triggersResource.error()) {
         <div class="state-container error-state" role="alert" aria-live="assertive">

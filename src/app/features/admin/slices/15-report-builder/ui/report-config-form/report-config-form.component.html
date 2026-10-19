@@ -241,7 +241,7 @@
         [disabled]="saving()"
         (click)="saveAsTemplate()"
       >
-        Guardar plantilla
+        {{ saving() ? 'Guardando...' : 'Guardar plantilla' }}
       </generic-button>
     </div>
   </generic-drawer>

@@ -228,7 +228,7 @@ describe('AlertsPageComponent', () => {
       expect(service.alertReloads).toBe(before.alerts + 1);
       expect(service.thresholdReloads).toBe(before.thresholds + 1);
       const root = polled.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.textContent).not.toMatch(/Actualizad|segundos|Evaluando/);
     });
 
@@ -239,7 +239,7 @@ describe('AlertsPageComponent', () => {
 
       expect(component.isLoading()).toBe(false);
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.querySelector('app-alert-threshold-table')).not.toBeNull();
     });
 
