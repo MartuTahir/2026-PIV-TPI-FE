@@ -40,3 +40,12 @@ export interface PanelSearchResult extends PanelDirectoryPerson {
   /** Direct room of this course with the person, or null when there is none yet. */
   readonly existingConversationId: string | null;
 }
+
+/** One person the panel lists so the caller can open or continue a direct chat. */
+export interface PanelPersonRow extends PanelSearchResult {
+  readonly unread: number;
+  readonly muted: boolean;
+}
+
+/** Roles the directory filter can show. `ALL` keeps every person the actor may talk to. */
+export type ChatRoleFilter = 'ALL' | ParticipantRole;

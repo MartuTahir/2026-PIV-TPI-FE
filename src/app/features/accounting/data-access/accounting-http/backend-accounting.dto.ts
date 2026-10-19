@@ -14,6 +14,10 @@ export interface BackendAccountState {
   maxLives: number;
   reservedLives: number;
   totalLivesLost: number;
+  /**
+   * Always `true` on `GET .../accounts/me`: a closed account answers 409
+   * `ACCOUNTING_ACCOUNT_INACTIVE` there instead (tpi-accounting#228).
+   */
   isActive: boolean;
 }
 
@@ -56,18 +60,6 @@ export interface BackendInventory {
  * inventory, without the creation date.
  */
 export type BackendEquipSummaryItem = Omit<BackendInventoryItem, 'createdDatetime'>;
-
-/**
- * Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). It stays in
- * camelCase on the wire until Roadmap accepts snake_case. The response also carries the
- * balance, which the screen reads from `/me` instead.
- */
-export interface BackendEquipSummary {
-  currentLives: number;
-  reservedLives: number;
-  /** Every item instance of the account, in any state. */
-  items: BackendEquipSummaryItem[];
-}
 
 /** Page envelope shared by every Accounting history endpoint (zero-based `page`). */
 export interface BackendHistoryPage<T> {
@@ -128,25 +120,6 @@ export interface BackendItemHistoryEntry {
   consumedChallengeId: string | null;
   consumedDatetime: string | null;
   createdDatetime: string;
-}
-
-/** Kind of Market order a coin hold backs (`HoldOrderType`). */
-export type BackendHoldOrderType = 'DIRECT_PURCHASE' | 'AUCTION_BID';
-
-/** One PENDING coin hold of the student (`ActiveCoinHoldView`). */
-export interface BackendActiveCoinHold {
-  holdId: string;
-  orderId: string;
-  orderType: BackendHoldOrderType;
-  /** Coins held. */
-  amount: number;
-  /** When the reservation expires, ISO-8601 UTC. */
-  expiresAt: string;
-}
-
-/** PENDING coin holds of the student, soonest expiration first (`ActiveCoinHoldsResponse`). */
-export interface BackendActiveCoinHolds {
-  activeHolds: BackendActiveCoinHold[];
 }
 
 /**

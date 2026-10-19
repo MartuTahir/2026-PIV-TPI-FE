@@ -11,9 +11,6 @@
   "src/app/core/ui/side-panel/side-panel.component.ts": {
     "button": 1
   },
-  "src/app/features/admin/pages/global-config-page/global-config-page.component.html": {
-    "table": 2
-  },
   "src/app/features/admin/pages/trigger-catalog-page/trigger-catalog-page.component.ts": {
     "table": 1
   },
@@ -140,7 +137,6 @@
   "src/app/features/challenges/theoretical-challenges/ui/toggle-switch/toggle-switch.component.ts": {
     "button": 1
   },
-
   "src/app/features/chat/pages/admin-support-page/admin-support-page.component.ts": {
     "button": 1
   },
@@ -174,9 +170,6 @@
   "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
     "input": 1
   },
-  "src/app/features/notifications/ui/notification-bell/notification-bell.component.html": {
-    "button": 3
-  },
   "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {
     "button": 1
   },
@@ -191,9 +184,7 @@
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 2
   },
-
   "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
-    "input": 1,
     "button": 1
   },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {

@@ -40,4 +40,11 @@ describe('provideSystemSettingsTesting', () => {
 
     expect(stub.entries()).toEqual([{ key: 'SYS-01', value: 'en', version: 1 }]);
   });
+
+  it('lets a spec switch isLoaded off to show the defaults path', () => {
+    const stub = createSystemSettingsStub();
+    expect(stub.isLoaded()).toBe(true);
+    stub.isLoaded.set(false);
+    expect(stub.isLoaded()).toBe(false);
+  });
 });

@@ -147,17 +147,13 @@
 
 /* Each fact as wide as its text, with the same gap between all of them; wraps when it runs out of room. */
 .details-rows,
-.social-list,
-.activity .details-grid {
+.social-list {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-6);
   margin: 0;
-}
 
-/* The profile facts and the networks spread across the whole row, lined up the same way. */
-.details-rows,
-.social-list {
+  /* The profile facts and the networks spread across the whole row, lined up the same way. */
   justify-content: space-between;
 }
 
@@ -258,7 +254,8 @@
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-flow: column nowrap;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: var(--space-3);
 }
@@ -268,8 +265,11 @@
   color: var(--tpi-text-secondary);
 }
 
-.activity {
-  display: flex;
-  flex-direction: column;
-  margin-top: var(--space-6);
+/* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
+.card-header > generic-button,
+.form > .actions > generic-button {
+  display: block;
+  width: var(--profile-action-width, 16rem);
+  max-width: 100%;
+  margin-left: auto;
 }

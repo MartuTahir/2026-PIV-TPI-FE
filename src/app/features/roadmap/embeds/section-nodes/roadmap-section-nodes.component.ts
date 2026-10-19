@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   ApplicationRef,
@@ -17,6 +17,7 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
+import { Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -32,8 +33,24 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { Challenge } from '../../../challenges/types/challenge-response';
+import {
+  CREATED_CHALLENGE_STATE_KEY,
+  type CreatedChallengeForNode,
+  NODE_EDITOR_DRAFT_STATE_KEY,
+  type NodeEditorDraft,
+} from '../../../challenges/utils/challenge-authoring-context.util';
+import {
+  type ChallengePoolCatalog,
+  type ChallengePoolChoices,
+  type ChallengePoolItem,
+  emptyChallengePoolCatalog,
+} from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
+import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import type {
   Activity,
   Difficulty,
@@ -61,6 +78,7 @@ import {
 import {
   EntityEditorDialogComponent,
   type EditorResult,
+  type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -90,9 +108,12 @@ interface Editing {
   isMandatory?: boolean;
   livesPolicy?: LivesPolicy;
   available?: boolean;
+  challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  /** Coming back from creating the challenge or resource: the dialog links it once listed. */
+  pendingLink?: PendingLink;
 }
 
 /**
@@ -146,8 +167,23 @@ export class RoadmapSectionNodesComponent {
   readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
-  /** Motor challenge pool (HU-47) read for the node dialog and the assistant. */
+  private readonly feedback = inject(SaveFeedbackService);
+  /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
+  private readonly drafts = inject(NodeDraftStorage);
+  private readonly toast = inject(ToastService);
+
+  /**
+   * Whether the page can take the teacher to upload the resource of a new reading and bring them
+   * back: only then does the dialog offer it.
+   */
+  readonly canLeaveToCreate = input(false);
+  /** Courses section these nodes belong to, so the page reopens it on the way back. */
+  readonly courseSectionId = input('');
+  /** The teacher leaves to upload the resource of a new reading; the draft waits for them. */
+  readonly addResource = output<void>();
+  /** The teacher's own published challenges, listed by the node dialog. */
+  readonly ownChallenges = signal<ChallengePoolCatalog>(emptyChallengePoolCatalog());
 
   /** Whether the user can edit nodes: false for students (read-only without actions or drag). */
   readonly canWrite = input(true);
@@ -242,6 +278,8 @@ export class RoadmapSectionNodesComponent {
   private readonly document = inject(DOCUMENT);
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private dialogOutlet: DomPortalOutlet | null = null;
 
   constructor() {
@@ -249,7 +287,25 @@ export class RoadmapSectionNodesComponent {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));
     });
+    // The challenge creation opened from this unit's node editor comes back here: a created
+    // challenge becomes its node, a cancelled one reopens the editor as it was.
+    effect(() => {
+      const unit = this.unit();
+      if (unit) {
+        untracked(() => {
+          this.assignCreatedChallenge(unit.id);
+          this.reopenNodeEditor(unit.id);
+        });
+      }
+    });
     inject(DestroyRef).onDestroy(() => this.dialogOutlet?.dispose());
+    // Back from uploading the resource of a new reading of this unit: the
+    // dialog opens again with what was typed. Taking the draft forgets it, so it opens only once.
+    effect(() => {
+      const unit = this.unit();
+      if (!unit || !this.canLeaveToCreate()) return;
+      untracked(() => this.resumeDraft(unit.id));
+    });
   }
 
   /**
@@ -456,7 +512,11 @@ export class RoadmapSectionNodesComponent {
     }
     parts.push(
       this.i18n.t(
-        node.available === false ? 'courseBuilder.unavailable' : 'courseBuilder.available',
+        node.challengeUnavailable
+          ? 'courseBuilder.challengeUnavailable'
+          : node.available === false
+            ? 'courseBuilder.unavailable'
+            : 'courseBuilder.available',
       ),
     );
     return parts.join(' · ');
@@ -584,12 +644,76 @@ export class RoadmapSectionNodesComponent {
     if (unit) this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
   }
 
+  /**
+   * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
+   * the unit. False until the section is a unit of the roadmap, so the page can do what it did
+   * before (its resources page).
+   */
+  addContent(): boolean {
+    const unit = this.unit();
+    if (!unit) return false;
+    this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+    return true;
+  }
+
+  /**
+   * The dialog sends the teacher to upload the resource of a new reading: keep what was typed,
+   * with the files listed now so the uploaded one can be told apart, and let the page go.
+   */
+  leaveToAddResource(r: EditorResult): void {
+    const e = this.editing();
+    if (!e?.isNew) return;
+    this.drafts.save({
+      unitId: e.sectionId,
+      courseSectionId: this.courseSectionId(),
+      knownIds: this.store.materialChoicesOf(e.sectionId).materials.map(m => m.contentId),
+      savedAt: Date.now(),
+      form: {
+        title: r.title,
+        description: r.description,
+        url: r.url ?? '',
+        isMandatory: r.isMandatory ?? true,
+      },
+    });
+    this.cancelEditing();
+    this.addResource.emit();
+  }
+
+  /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */
+  confirmMaterialLinked(): void {
+    this.toast.show('success', this.i18n.t('entityEditor.linkedResourceToast'), undefined, 3000);
+  }
+
+  /**
+   * Opens the dialog again on the reading waiting for this unit, if any, and reads the unit's files
+   * again so the resource uploaded meanwhile shows up and gets linked.
+   */
+  private resumeDraft(unitId: string): void {
+    const draft: NodeDraft | null = this.drafts.take(unitId);
+    if (!draft) return;
+    this.store.loadMaterials();
+    this.retriesFromMotor.set(null);
+    this.editing.set({
+      isNew: true,
+      sectionId: unitId,
+      heading: 'roadmapNodes.newContentHeading',
+      title: draft.form.title,
+      description: draft.form.description,
+      biome: 'meadow',
+      nodeType: 'theory',
+      url: draft.form.url,
+      isMandatory: draft.form.isMandatory,
+      pendingLink: { knownIds: draft.knownIds },
+    });
+  }
+
   newNode(
     sectionId: string,
     nodeType: NodeType = 'theory',
     heading = 'courseBuilder.newNodeHeading',
   ): void {
     this.retriesFromMotor.set(null);
+    this.loadOwnChallenges();
     this.editing.set({
       isNew: true,
       sectionId,
@@ -603,6 +727,7 @@ export class RoadmapSectionNodesComponent {
   }
 
   editNode(sectionId: string, node: Activity): void {
+    this.loadOwnChallenges();
     this.editing.set({
       isNew: false,
       sectionId,
@@ -617,6 +742,7 @@ export class RoadmapSectionNodesComponent {
       isMandatory: node.isMandatory,
       livesPolicy: node.livesPolicy,
       available: node.available,
+      challengeUnavailable: node.challengeUnavailable,
       iconKey: node.iconKey,
       contentId: node.contentId,
       difficulty: node.difficulty,
@@ -650,6 +776,101 @@ export class RoadmapSectionNodesComponent {
         ),
       error: () => this.retriesFromMotor.set(null),
     });
+  }
+
+  /**
+   * Opens the challenge creation form filled with what the node editor holds. Once the challenge
+   * is created, the form comes back to this page and the node is created with it.
+   */
+  onCreateChallenge(sectionId: string, r: EditorResult): void {
+    const returnUrl = this.router.url;
+    this.cancelEditing();
+    void this.router.navigate(['/challenges', 'new'], {
+      queryParams: {
+        title: r.title || null,
+        description: r.description || null,
+        difficulty: r.difficulty ?? null,
+        origin: 'course',
+        courseCohortId: this.store.courseCohortId(),
+        nodeUnitId: sectionId,
+        // Only to reopen the editor as it was on cancel; it does not fix the form's modality.
+        nodeChallengeType: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+        returnUrl,
+      },
+    });
+  }
+
+  /**
+   * Creates the node of a challenge authored from this unit's editor: its id travels in the history
+   * state when the author leaves the authoring flow, and the rest is read from the Motor. The state
+   * is cleared first, so a reload never creates it twice, and a node that already has that
+   * challenge is not added again. A draft gives an unavailable node: students cannot start it
+   * until the professor turns it on from the node editor.
+   */
+  private assignCreatedChallenge(unitId: string): void {
+    const state = this.location.getState() as Record<string, unknown> | null;
+    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
+    if (!state || created?.nodeUnitId !== unitId) return;
+    const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state;
+    this.location.replaceState(this.location.path(true), '', rest);
+    const activities = this.store.sectionById(unitId)?.activities ?? [];
+    if (activities.some(node => node.challengeId === created.challengeId)) return;
+    const missing = (): void =>
+      this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
+    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
+      next: page => {
+        const challenge = page.content.find(c => c.id === created.challengeId);
+        if (!challenge || challenge.status === 'ARCHIVED') {
+          missing();
+          return;
+        }
+        this.challengePoolStore.reload();
+        const description = challenge.description?.trim();
+        this.store.addActivityAfterPrevious(unitId, {
+          name: challenge.title.trim(),
+          type: challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+          isMandatory: true,
+          allowedRetries: 1,
+          description: description === '' ? undefined : description,
+          difficulty: challenge.difficulty,
+          challengeId: challenge.id,
+          available: challenge.status === 'PUBLISHED',
+        });
+      },
+      error: missing,
+    });
+  }
+
+  /**
+   * Reads the teacher's own published challenges of the Motor: the only ones the list offers.
+   * ponytail: one page of 100, paginate if a teacher ever has more.
+   */
+  loadOwnChallenges(): void {
+    this.ownChallenges.set(emptyChallengePoolCatalog());
+    this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).subscribe({
+      next: page => this.ownChallenges.set(catalogOf(page.content)),
+      error: () => {
+        const failed: ChallengePoolChoices = { status: 'error', challenges: [] };
+        this.ownChallenges.set({ PRACTICAL: failed, THEORETICAL: failed });
+      },
+    });
+  }
+
+  /** Reopens the node editor the teacher left to create a challenge and then cancelled. */
+  private reopenNodeEditor(unitId: string): void {
+    const state = this.location.getState() as Record<string, unknown> | null;
+    const draft = state?.[NODE_EDITOR_DRAFT_STATE_KEY] as NodeEditorDraft | undefined;
+    if (!state || draft?.nodeUnitId !== unitId) return;
+    const { [NODE_EDITOR_DRAFT_STATE_KEY]: _consumed, ...rest } = state;
+    this.location.replaceState(this.location.path(true), '', rest);
+    this.newNode(
+      unitId,
+      draft.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+      'roadmapNodes.newChallengeHeading',
+    );
+    this.editing.update(e =>
+      e ? { ...e, title: draft.title, description: draft.description } : e,
+    );
   }
 
   /** Closes the editor discarding the Motor retries preview. */
@@ -816,6 +1037,23 @@ export class RoadmapSectionNodesComponent {
       this.store.editActivity(e.sectionId, nodeId, dto, saveAvailability);
     }
   }
+}
+
+/** The teacher's published challenges by modality (drafts and archived ones are left out). */
+function catalogOf(challenges: readonly Challenge[]): ChallengePoolCatalog {
+  const choices = (type: Challenge['type']): ChallengePoolChoices => {
+    const items: ChallengePoolItem[] = challenges
+      .filter(c => c.type === type && c.status === 'PUBLISHED')
+      .map(c => ({
+        challengeId: c.id,
+        type: c.type,
+        title: c.title,
+        difficulty: c.difficulty,
+        authorId: c.authorId,
+      }));
+    return { status: items.length ? 'ready' : 'empty', challenges: items };
+  };
+  return { PRACTICAL: choices('PRACTICAL'), THEORETICAL: choices('THEORETICAL') };
 }
 
 /** Whether a node is the reading node of a resource: a file by its content id, a link by its URL. */

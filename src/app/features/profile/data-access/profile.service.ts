@@ -29,11 +29,6 @@ export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 export const BANNER_CONTENT_TYPES = AVATAR_CONTENT_TYPES;
 export const BANNER_MAX_BYTES = AVATAR_MAX_BYTES;
 
-/** Banner projection read from the public mini-profile endpoint. */
-export interface PublicProfileBanner {
-  readonly bannerUrl: string | null;
-}
-
 /**
  * Course (Tema 02) path with the enrollments of the signed-in student. Also read by
  * Accounting; duplicated on purpose so each feature keeps its own data-access.
@@ -108,11 +103,6 @@ export class ProfileService {
   /** Another user's public profile: first name, last name, GitHub handle, avatar. */
   getPublicProfile(id: string): Observable<PublicProfile> {
     return this.httpService.get<PublicProfile>(API.profile(id));
-  }
-
-  /** Public banner only; the rest of the mini-profile response is intentionally ignored. */
-  getPublicProfileBanner(id: string): Observable<PublicProfileBanner> {
-    return this.httpService.get<PublicProfileBanner>(API.publicProfileBanner(id));
   }
 
   /**
