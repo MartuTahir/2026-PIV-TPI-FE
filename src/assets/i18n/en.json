@@ -4132,6 +4132,7 @@
         "detail": {
           "titleFallback": "Goal detail",
           "noContributors": "No contributions recorded for this goal yet.",
+          "unnamedStudent": "Unnamed student",
           "contributorsTab": "Contributors ({{ count }})",
           "nonContributorsTab": "Non-contributors ({{ count }})",
           "nonContributorsUnavailable": "Courses service unavailable",
@@ -4145,7 +4146,6 @@
           "loadingContributors": "Loading contributions...",
           "table": {
             "student": "Student",
-            "id": "Student ID",
             "status": "Contribution status",
             "amount": "Contributed amount"
           },

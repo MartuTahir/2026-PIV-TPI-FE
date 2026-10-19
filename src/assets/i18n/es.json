@@ -4133,6 +4133,7 @@
         "detail": {
           "titleFallback": "Detalle de la meta",
           "noContributors": "Todavía no hay aportes registrados en esta meta.",
+          "unnamedStudent": "Alumno sin nombre",
           "contributorsTab": "Aportantes ({{ count }})",
           "nonContributorsTab": "Sin aportar ({{ count }})",
           "nonContributorsUnavailable": "Servicio de cursos no disponible",
@@ -4146,7 +4147,6 @@
           "loadingContributors": "Cargando aportes...",
           "table": {
             "student": "Alumno",
-            "id": "Legajo / ID",
             "status": "Estado del aporte",
             "amount": "Monto aportado"
           },
