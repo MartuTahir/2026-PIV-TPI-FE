@@ -296,10 +296,10 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).toBeNull();
-    expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
+    expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
-  it('offers the character, inventory and wallet shortcuts to students', () => {
+  it('offers the character and inventory shortcuts to students', () => {
     fixture.componentRef.setInput('user', {
       firstName: 'Matías',
       lastName: 'Peralta',
@@ -310,7 +310,8 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).not.toBeNull();
-    expect(menu()?.querySelectorAll('a[href="/accounting"]')).toHaveLength(2);
+    expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
+    expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/profile?tab=appearance"]')).not.toBeNull();
   });
