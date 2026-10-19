@@ -13,7 +13,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericInput,
   GenericModal,
   GenericSelect,
@@ -27,6 +27,7 @@ import {
   attendanceErrorCode,
   attendanceErrorMessage,
 } from '../../../data-access/attendance/attendance-errors';
+import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   ATTENDANCE_ALERT_LEVELS,
@@ -57,13 +58,12 @@ type HideConfirmation = 'HIGH' | 'ALL' | null;
 /** Wait after the last keystroke before a number is sent. */
 const NUMBER_SAVE_DELAY_MS = 600;
 const MIN_COUNT = 1;
-const MAX_COUNT = 30;
 const MIN_PERCENT = 1;
 const MAX_PERCENT = 100;
 
 /** Settings the cohort starts with, used by "Restablecer valores". */
 const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
-  entryMode: 'KEYS',
+  entryMode: 'CHECKS',
   nextStudentKey: DEFAULT_NEXT_STUDENT_KEY,
   absenceThresholdType: 'COUNT',
   absenceThresholdCount: 3,
@@ -82,7 +82,7 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
   imports: [
     GenericButton,
     GenericCallout,
-    GenericCard,
+    GenericDisclosure,
     GenericInput,
     GenericModal,
     GenericSelect,
@@ -102,126 +102,165 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
         }
       </div>
 
-      <generic-card padding="md">
-        <h2>{{ 'courses.attendance.settings.statuses.title' | t }}</h2>
-        <p class="help">{{ 'courses.attendance.settings.statuses.help' | t }}</p>
-        <app-attendance-statuses-editor
-          [statuses]="store.statuses()"
-          [readOnly]="!canWrite()"
-          [serverErrors]="statusErrors()"
-          (edit)="editStatus($event)"
-          (remove)="removeStatus($event)"
-        />
-        @if (canWrite()) {
-          <div class="row">
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="!canAddStatus() || isAddingStatus()"
-              (click)="addStatus()"
-            >
-              {{ 'courses.attendance.settings.statuses.add' | t }}
-            </generic-button>
-            @if (!canAddStatus()) {
-              <span class="help">
-                {{ 'courses.attendance.settings.statuses.max' | t: { max: maxStatuses } }}
-              </span>
+      <generic-disclosure
+        [title]="'courses.attendance.settings.groups.manual.title' | t"
+        [summary]="'courses.attendance.settings.groups.manual.summary' | t"
+      >
+        <div class="group">
+          <section class="part">
+            <h3>{{ 'courses.attendance.settings.statuses.title' | t }}</h3>
+            <p class="help">{{ 'courses.attendance.settings.statuses.help' | t }}</p>
+            <app-attendance-statuses-editor
+              [statuses]="store.statuses()"
+              [readOnly]="!canWrite()"
+              [serverErrors]="statusErrors()"
+              (edit)="editStatus($event)"
+              (remove)="removeStatus($event)"
+            />
+            @if (canWrite()) {
+              <div class="row">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="!canAddStatus() || isAddingStatus()"
+                  (click)="addStatus()"
+                >
+                  {{ 'courses.attendance.settings.statuses.add' | t }}
+                </generic-button>
+                @if (!canAddStatus()) {
+                  <span class="help">
+                    {{ 'courses.attendance.settings.statuses.max' | t: { max: maxStatuses } }}
+                  </span>
+                }
+              </div>
             }
-          </div>
-        }
-      </generic-card>
-
-      <generic-card padding="md">
-        <h2>{{ 'courses.attendance.settings.qr.title' | t }}</h2>
-        <p class="help">{{ 'courses.attendance.settings.qr.help' | t }}</p>
-        <div class="threshold">
-          <generic-input
-            type="number"
-            inputmode="numeric"
-            [label]="'courses.attendance.settings.qr.seconds' | t"
-            [disabled]="!canWrite()"
-            [error]="qrError()"
-            [value]="qrText()"
-            (valueChange)="onQrStep($event)"
-          />
+          </section>
         </div>
-      </generic-card>
+      </generic-disclosure>
 
-      <generic-card padding="md">
-        <h2>{{ 'courses.attendance.settings.alerts.title' | t }}</h2>
-        <p class="help">{{ 'courses.attendance.settings.alerts.help' | t }}</p>
-        <ul class="rules">
-          @for (type of alertTypes; track type) {
-            <li class="rule">
-              <span class="rule-copy">
-                <span class="rule-name">
-                  {{ 'courses.attendance.qr.alerts.types.' + type | t }}
-                </span>
-                <span class="rule-help">
-                  {{ 'courses.attendance.qr.alerts.typeHelp.' + type | t }}
-                </span>
-              </span>
+      <generic-disclosure
+        [title]="'courses.attendance.settings.groups.qr.title' | t"
+        [summary]="'courses.attendance.settings.groups.qr.summary' | t"
+      >
+        <div class="group">
+          <section class="part">
+            <h3>{{ 'courses.attendance.settings.qr.title' | t }}</h3>
+            <p class="help">{{ 'courses.attendance.settings.qr.help' | t }}</p>
+            <div class="threshold qr-seconds">
+              <generic-input
+                type="number"
+                inputmode="numeric"
+                [label]="'courses.attendance.settings.qr.seconds' | t"
+                [disabled]="!canWrite()"
+                [error]="qrError()"
+                [value]="qrText()"
+                (valueChange)="onQrStep($event)"
+              />
+            </div>
+          </section>
+
+          <section class="part">
+            <h3>{{ 'courses.attendance.settings.alerts.title' | t }}</h3>
+            <p class="help">{{ 'courses.attendance.settings.alerts.help' | t }}</p>
+            <ul class="rules">
+              @for (type of alertTypes; track type) {
+                <li class="rule">
+                  <span class="rule-copy">
+                    <span class="rule-name">
+                      {{ 'courses.attendance.qr.alerts.types.' + type | t }}
+                    </span>
+                    <span class="rule-help">
+                      {{ 'courses.attendance.qr.alerts.typeHelp.' + type | t }}
+                    </span>
+                  </span>
+                  <generic-select
+                    [label]="'courses.attendance.settings.alerts.level' | t"
+                    [options]="levelOptions()"
+                    [disabled]="!canWrite()"
+                    [value]="ruleOf(type).level"
+                    (valueChange)="onRuleLevel(type, $event)"
+                  />
+                  <generic-switch
+                    [label]="'courses.attendance.settings.alerts.show' | t"
+                    [disabled]="!canWrite()"
+                    [checked]="visibleOf(type)"
+                    (checkedChange)="onRuleVisible(type, $event)"
+                  />
+                </li>
+              }
+            </ul>
+          </section>
+        </div>
+      </generic-disclosure>
+
+      <generic-disclosure
+        [title]="'courses.attendance.settings.threshold.title' | t"
+        [summary]="'courses.attendance.settings.groups.absences.summary' | t"
+      >
+        <div class="group">
+          <section class="part">
+            <p class="help">{{ 'courses.attendance.settings.threshold.help' | t }}</p>
+            <div class="threshold">
               <generic-select
-                [label]="'courses.attendance.settings.alerts.level' | t"
-                [options]="levelOptions()"
+                [label]="'courses.attendance.settings.threshold.type' | t"
+                [options]="thresholdTypeOptions()"
                 [disabled]="!canWrite()"
-                [value]="ruleOf(type).level"
-                (valueChange)="onRuleLevel(type, $event)"
+                [value]="draft().absenceThresholdType"
+                (valueChange)="onThresholdType($event)"
               />
-              <generic-switch
-                [label]="'courses.attendance.settings.alerts.show' | t"
-                [disabled]="!canWrite()"
-                [checked]="visibleOf(type)"
-                (checkedChange)="onRuleVisible(type, $event)"
-              />
-            </li>
-          }
-        </ul>
-      </generic-card>
-
-      <generic-card padding="md">
-        <h2>{{ 'courses.attendance.settings.threshold.title' | t }}</h2>
-        <p class="help">{{ 'courses.attendance.settings.threshold.help' | t }}</p>
-        <div class="threshold">
-          <generic-select
-            [label]="'courses.attendance.settings.threshold.type' | t"
-            [options]="thresholdTypeOptions()"
-            [disabled]="!canWrite()"
-            [value]="draft().absenceThresholdType"
-            (valueChange)="onThresholdType($event)"
-          />
-          @if (draft().absenceThresholdType === 'COUNT') {
-            <generic-input
-              type="number"
-              inputmode="numeric"
-              [label]="'courses.attendance.settings.threshold.count' | t"
-              [disabled]="!canWrite()"
-              [error]="thresholdError()"
-              [value]="countText()"
-              (valueChange)="onThresholdValue('COUNT', $event)"
-            />
-          } @else {
-            <generic-input
-              type="number"
-              inputmode="numeric"
-              [label]="'courses.attendance.settings.threshold.percent' | t"
-              [disabled]="!canWrite()"
-              [error]="thresholdError()"
-              [value]="percentText()"
-              (valueChange)="onThresholdValue('PERCENT', $event)"
-            />
-          }
+              @if (draft().absenceThresholdType === 'COUNT') {
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'courses.attendance.settings.threshold.count' | t"
+                  [disabled]="!canWrite()"
+                  [error]="thresholdError()"
+                  [value]="countText()"
+                  (valueChange)="onThresholdValue('COUNT', $event)"
+                />
+              } @else {
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'courses.attendance.settings.threshold.percent' | t"
+                  [disabled]="!canWrite()"
+                  [error]="thresholdError()"
+                  [value]="percentText()"
+                  (valueChange)="onThresholdValue('PERCENT', $event)"
+                />
+              }
+            </div>
+          </section>
         </div>
-      </generic-card>
+      </generic-disclosure>
 
       @if (canWrite()) {
-        <div class="row">
+        <div class="row reset-row">
           <generic-button variant="ghost" size="sm" (click)="reset()">
             {{ 'courses.attendance.settings.reset' | t }}
           </generic-button>
         </div>
       }
     </div>
+
+    <generic-modal
+      appOverlayFocus
+      size="sm"
+      [open]="statusToRemove() !== null"
+      [title]="'courses.attendance.settings.confirmRemove.title' | t"
+      [closeLabel]="'courses.common.close' | t"
+      (closed)="cancelRemoveStatus()"
+    >
+      <p>{{ 'courses.attendance.settings.confirmRemove.body' | t }}</p>
+      <div class="modal-actions">
+        <generic-button variant="secondary" cdkFocusInitial (click)="cancelRemoveStatus()">
+          {{ 'courses.common.cancel' | t }}
+        </generic-button>
+        <generic-button variant="danger" (click)="confirmRemoveStatus()">
+          {{ 'courses.attendance.settings.confirmRemove.confirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
 
     <generic-modal
       appOverlayFocus
@@ -268,10 +307,18 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       gap: 1rem;
     }
 
-    h2 {
+    h3 {
       margin: 0 0 0.5rem;
-      font-size: var(--fs-h3);
-      color: var(--text-primary);
+      font-size: 1.05rem;
+      color: var(--tpi-text);
+    }
+
+    /* What a folded group holds: its parts one under the other. */
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      padding-top: 0.75rem;
     }
 
     .help {
@@ -287,6 +334,26 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       margin-top: 0.75rem;
     }
 
+    /* Its text sits on the line of the button, not above it. */
+    .row .help {
+      margin: 0;
+    }
+
+    /* The title and the help above already say what the number is: the label stays for screen readers. */
+    /* TODO(ui-kit): GenericInput cannot hide its label, so it is hidden from here. */
+    :host ::ng-deep .qr-seconds .tpi-field label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .reset-row {
+      margin-top: 0;
+    }
+
     .threshold {
       display: flex;
       flex-wrap: wrap;
@@ -294,12 +361,18 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
     }
 
     .rules {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.5rem;
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    @media (max-width: 48rem) {
+      .rules {
+        grid-template-columns: 1fr;
+      }
     }
 
     .rule {
@@ -343,6 +416,7 @@ export class AttendanceSettingsPageComponent {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toasts = inject(AttendanceToastService);
   /** Settings held when a failed save asked for a reload; the number texts follow the next ones. */
   private resyncFrom: { settings: unknown } | undefined;
   private thresholdTimer: ReturnType<typeof setTimeout> | undefined;
@@ -377,6 +451,8 @@ export class AttendanceSettingsPageComponent {
   protected readonly statusErrors = signal<Record<string, AttendanceStatusFieldErrors>>({});
   protected readonly isAddingStatus = signal(false);
   protected readonly confirmation = signal<HideConfirmation>(null);
+  /** Status whose removal waits for the professor to confirm it, because records carry it. */
+  protected readonly statusToRemove = signal<string | null>(null);
   protected readonly thresholdError = signal('');
   protected readonly qrError = signal('');
 
@@ -435,8 +511,7 @@ export class AttendanceSettingsPageComponent {
           ? this.i18n.t(suggestion.nameKey)
           : this.i18n.t('courses.attendance.settings.statuses.newName'),
         letter,
-        color: suggestion?.color ?? 'GRAY',
-        value: suggestion?.value ?? 0.5,
+        color: 'GRAY',
       })
       .subscribe({
         next: () => {
@@ -469,11 +544,28 @@ export class AttendanceSettingsPageComponent {
     });
   }
 
-  protected removeStatus(statusId: string): void {
-    this.store.deleteStatus(statusId).subscribe({
+  protected removeStatus(statusId: string, force = false): void {
+    this.store.deleteStatus(statusId, force).subscribe({
       next: () => this.saved(),
-      error: (error: unknown) => this.fail(error),
+      error: (error: unknown) => {
+        // Records carry the status: ask before removing it from all of them.
+        if (!force && attendanceErrorCode(error) === 'STATUS_HAS_RECORDS') {
+          this.statusToRemove.set(statusId);
+        } else {
+          this.fail(error);
+        }
+      },
     });
+  }
+
+  protected confirmRemoveStatus(): void {
+    const statusId = this.statusToRemove();
+    this.statusToRemove.set(null);
+    if (statusId) this.removeStatus(statusId, true);
+  }
+
+  protected cancelRemoveStatus(): void {
+    this.statusToRemove.set(null);
   }
 
   // ------------------------------------------------------------------ alerts
@@ -586,10 +678,18 @@ export class AttendanceSettingsPageComponent {
 
   private commitThreshold(type: AbsenceThresholdType, raw: string): void {
     const value = Number(raw);
-    const [min, max] = type === 'COUNT' ? [MIN_COUNT, MAX_COUNT] : [MIN_PERCENT, MAX_PERCENT];
-    if (raw.trim() === '' || !Number.isInteger(value) || value < min || value > max) {
+    const valid =
+      raw.trim() !== '' &&
+      Number.isInteger(value) &&
+      (type === 'COUNT' ? value >= MIN_COUNT : value >= MIN_PERCENT && value <= MAX_PERCENT);
+    if (!valid) {
       this.thresholdError.set(
-        this.i18n.t('courses.attendance.settings.threshold.range', { min, max }),
+        type === 'COUNT'
+          ? this.i18n.t('courses.attendance.settings.threshold.countRange')
+          : this.i18n.t('courses.attendance.settings.threshold.range', {
+              min: MIN_PERCENT,
+              max: MAX_PERCENT,
+            }),
       );
       return;
     }
@@ -652,7 +752,6 @@ export class AttendanceSettingsPageComponent {
       return 'letter';
     }
     if (['EMPTY_NAME', 'NAME_TOO_LONG'].includes(code)) return 'name';
-    if (['INVALID_VALUE', 'SYSTEM_STATUS_PROTECTED'].includes(code)) return 'value';
     return undefined;
   }
 
@@ -661,8 +760,8 @@ export class AttendanceSettingsPageComponent {
   }
 
   private saved(): void {
-    this.feedbackIsError.set(false);
-    this.feedback.set(this.i18n.t('courses.attendance.settings.saved'));
+    this.feedback.set('');
+    this.toasts.saved(this.i18n.t('courses.attendance.settings.saved'));
   }
 
   private fail(error: unknown): void {

@@ -236,6 +236,7 @@
           <app-material-access
             [material]="d.material"
             [failed]="materialOpenFailed()"
+            (opened)="materialSeen.set(true)"
             (renewalRequested)="renewMaterial()"
           />
         } @else if (materialOpenFailed()) {
@@ -244,9 +245,18 @@
           </p>
         }
         <div class="hud-reading-footer">
-          <generic-button variant="success" size="sm" class="hud-btn" (click)="finishReading()">
+          <generic-button
+            variant="success"
+            size="sm"
+            class="hud-btn"
+            [disabled]="!canFinishReading()"
+            (click)="finishReading()"
+          >
             {{ 'hexWorld.finish' | t }}
           </generic-button>
+          @if (!canFinishReading() && !nodeDetail.isLoading()) {
+            <p class="hud-text" role="status">{{ 'hexWorld.finishHint' | t }}</p>
+          }
         </div>
       </aside>
     } @else if (challenge()) {

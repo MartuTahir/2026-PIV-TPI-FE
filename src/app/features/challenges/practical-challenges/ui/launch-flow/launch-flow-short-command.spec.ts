@@ -59,6 +59,30 @@ describe('LaunchFlowComponent short command', () => {
       `[role="group"][aria-label="${i18n.t('attemptLaunch.shortCommand.osLabel')}"]`,
     );
 
+  /**
+   * Time-independent description of the plain long flow. Countdown text and any attribute derived
+   * from the wall clock are deliberately left out so the signature stays stable across runs.
+   * @param host root element of a rendered flow
+   * @returns the presence and ordered structure the long flow is expected to keep
+   */
+  function longFlowSignature(host: HTMLElement): unknown {
+    return {
+      shortCommand: short(host) !== null,
+      osSelector: osGroup(host) !== null,
+      fullCommandDisclosure: disclosure(host) !== null,
+      terminalSelectorInHeader:
+        host.querySelector('.flow-head')?.contains(terminalGroup(host)) ?? false,
+      stepIds: Array.from(host.querySelectorAll('ol.steps > li')).map(step =>
+        step.getAttribute('data-step'),
+      ),
+      pullCommands: host.querySelectorAll('[data-testid="pull-command"]').length,
+      runCommands: host.querySelectorAll('[data-testid="run-command"]').length,
+      waitingLines: host.querySelectorAll('[data-testid="waiting"]').length,
+      pairCodeDisclosures: host.querySelectorAll('[data-testid="pair-code"]').length,
+      countdownTimers: host.querySelectorAll('generic-countdown-timer').length,
+    };
+  }
+
   describe('without a short command', () => {
     it('shows the long flow: terminal selector in the header, steps visible, no wrapper', () => {
       const host = render('live', BASE_CODE);
@@ -94,15 +118,18 @@ describe('LaunchFlowComponent short command', () => {
     });
 
     it('renders the same markup for absent, null and empty commands', () => {
-      const absent = render('live', BASE_CODE).innerHTML;
+      const absent = longFlowSignature(render('live', BASE_CODE));
 
       expect(
-        render('live', { ...BASE_CODE, windowsLaunchCommand: null, unixLaunchCommand: null })
-          .innerHTML,
-      ).toBe(absent);
+        longFlowSignature(
+          render('live', { ...BASE_CODE, windowsLaunchCommand: null, unixLaunchCommand: null }),
+        ),
+      ).toEqual(absent);
       expect(
-        render('live', { ...BASE_CODE, windowsLaunchCommand: '', unixLaunchCommand: '' }).innerHTML,
-      ).toBe(absent);
+        longFlowSignature(
+          render('live', { ...BASE_CODE, windowsLaunchCommand: '', unixLaunchCommand: '' }),
+        ),
+      ).toEqual(absent);
     });
   });
 

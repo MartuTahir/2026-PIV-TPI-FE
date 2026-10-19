@@ -984,19 +984,15 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('lists the types without a flow as coming soon and not selectable', () => {
+  it('only lists algorithms with automatic tests in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
     );
     const refactoring = options.find(option => option.value === 'REFACTORING');
-    const bugHunting = options.find(option => option.value === 'BUG_HUNTING');
-    expect(refactoring?.disabled).toBe(true);
-    expect(refactoring?.textContent).toContain('próximamente');
-    expect(bugHunting?.disabled).toBe(false);
-    expect(options.find(option => option.value === 'SOKOBAN_CODE_GATES')?.disabled).toBe(false);
-    expect(bugHunting?.textContent).toContain('Encontrar el bug');
+    expect(refactoring).toBeUndefined();
+    expect(options.map(option => option.value)).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
   });
 
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
@@ -1180,7 +1176,27 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveAndReturnToCatalog();
 
     expect(serviceStub.syncTemplate).toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, { state: undefined });
+  });
+
+  it('hands the challenge back to the roadmap node editor that opened the flow', () => {
+    params.next(
+      convertToParamMap({ origin: 'course', returnUrl: RETURN_URL, nodeUnitId: 'unit-7' }),
+    );
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.saveAndReturnToCatalog();
+
+    const [url, extras] = navigateByUrl.mock.calls[0] as [string, { state: unknown }];
+    expect(url).toBe(RETURN_URL);
+    expect(extras.state).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'unit-7',
+        challengeId: fixture.componentInstance.challengeId(),
+      },
+    });
   });
 
   it('does not return on a failed save', () => {
