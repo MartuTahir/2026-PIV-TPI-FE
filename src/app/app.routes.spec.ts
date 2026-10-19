@@ -44,14 +44,7 @@ async function navigateAs(
   return router.url;
 }
 
-const AUTH_SCREENS = [
-  '/login',
-  '/register',
-  '/register/confirmation',
-  '/verify-code',
-  '/forgot-password',
-  '/resend-activation',
-];
+const AUTH_SCREENS = ['/login', '/verify-code', '/forgot-password', '/resend-activation'];
 const EMAIL_LINKS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
 const GATE_SCREENS = ['/account-pending', '/change-password', '/accept-terms'];
 const GITHUB_RETURNS = [
@@ -86,6 +79,12 @@ describe('app routes', () => {
         `/login?returnUrl=${encodeURIComponent('/attempts')}`,
       );
     });
+
+    for (const url of ['/register', '/register/confirmation']) {
+      it(`has no self-registration: ${url} is an unknown path`, async () => {
+        expect(await navigateAs(false, url)).toBe('/login');
+      });
+    }
 
     it('lands on login for an unknown path', async () => {
       expect(await navigateAs(false, '/does-not-exist')).toBe('/login');
