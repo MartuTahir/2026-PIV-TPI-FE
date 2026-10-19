@@ -54,9 +54,9 @@
         ({{ activeFilterCount() }})
       }
     </button>
-    <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search and buttons. -->
     <generic-view-toggle
       class="view-toggle"
+      size="control"
       [mode]="viewMode()"
       (modeChange)="setViewMode($event)"
       [groupLabel]="'teacherCatalog.view.label' | t"
