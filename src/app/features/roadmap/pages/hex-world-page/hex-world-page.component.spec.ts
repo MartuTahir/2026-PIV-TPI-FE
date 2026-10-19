@@ -2479,11 +2479,11 @@ describe('PlayComponent', () => {
       expect(page.view()).toBe('free');
     });
 
-    it('renders camera selection buttons in the HUD', async () => {
+    it('renders camera selection dock in the bottom-right corner', async () => {
       const fixture = await openAtMarket(new SpyInventoryPort());
-      const group = html(fixture).querySelector('.hud-camera-group');
-      expect(group).toBeTruthy();
-      const buttons = group?.querySelectorAll('generic-button') ?? [];
+      const dock = html(fixture).querySelector('.camera-dock');
+      expect(dock).toBeTruthy();
+      const buttons = dock?.querySelectorAll('.camera-dock-buttons generic-button') ?? [];
       expect(buttons.length).toBe(3);
     });
 

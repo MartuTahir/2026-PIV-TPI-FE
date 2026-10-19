@@ -52,39 +52,6 @@
       </div>
 
       <div class="hud-actions">
-        <div
-          class="hud-camera-group"
-          role="group"
-          [attr.aria-label]="'hexWorld.cameraGroupAria' | t"
-        >
-          <generic-button
-            [variant]="view() === 'first' ? 'primary' : 'ghost'"
-            size="sm"
-            (click)="setView('first')"
-            [title]="'hexWorld.cam1Title' | t"
-            [attr.aria-pressed]="view() === 'first'"
-          >
-            1: {{ 'hexWorld.camFirst' | t }}
-          </generic-button>
-          <generic-button
-            [variant]="view() === 'third' ? 'primary' : 'ghost'"
-            size="sm"
-            (click)="setView('third')"
-            [title]="'hexWorld.cam2Title' | t"
-            [attr.aria-pressed]="view() === 'third'"
-          >
-            2: {{ 'hexWorld.camThird' | t }}
-          </generic-button>
-          <generic-button
-            [variant]="view() === 'free' ? 'primary' : 'ghost'"
-            size="sm"
-            (click)="setView('free')"
-            [title]="'hexWorld.cam3Title' | t"
-            [attr.aria-pressed]="view() === 'free'"
-          >
-            3: {{ 'hexWorld.camFree' | t }}
-          </generic-button>
-        </div>
         <generic-button
           variant="ghost"
           size="sm"
@@ -461,6 +428,81 @@
         (openMarket)="goToMarket()"
         (closed)="closeShop()"
       />
+    }
+
+    @if (!inShop() && !loading() && !error()) {
+      <div class="camera-dock">
+        <generic-popover
+          [triggerLabel]="'hexWorld.cameraHelpTrigger' | t"
+          placement="top"
+          alignment="end"
+          [width]="260"
+        >
+          <span popoverTrigger class="camera-dock-help-btn" aria-hidden="true">?</span>
+          <div class="camera-dock-help-content">
+            <strong class="camera-dock-help-title">{{ 'hexWorld.cameraHelpTitle' | t }}</strong>
+            <p class="camera-dock-help-desc">{{ 'hexWorld.cameraHelpDesc' | t }}</p>
+            <ul class="camera-dock-help-list">
+              <li>
+                <kbd>1</kbd>
+                {{ 'hexWorld.camFirstFull' | t }}
+              </li>
+              <li>
+                <kbd>2</kbd>
+                {{ 'hexWorld.camThirdFull' | t }}
+              </li>
+              <li>
+                <kbd>3</kbd>
+                {{ 'hexWorld.camFreeFull' | t }}
+              </li>
+              <li>
+                <kbd>V</kbd>
+                {{ 'hexWorld.cameraCycle' | t }}
+              </li>
+            </ul>
+          </div>
+        </generic-popover>
+
+        <div class="camera-dock-card">
+          <span class="camera-dock-label">
+            🎥 {{ 'hexWorld.cameraLabel' | t }}:
+            <strong>{{ currentCameraName() }}</strong>
+          </span>
+          <div
+            class="camera-dock-buttons"
+            role="group"
+            [attr.aria-label]="'hexWorld.cameraGroupAria' | t"
+          >
+            <generic-button
+              [variant]="view() === 'first' ? 'primary' : 'ghost'"
+              size="sm"
+              (click)="setView('first')"
+              [title]="'hexWorld.cam1Title' | t"
+              [attr.aria-pressed]="view() === 'first'"
+            >
+              1
+            </generic-button>
+            <generic-button
+              [variant]="view() === 'third' ? 'primary' : 'ghost'"
+              size="sm"
+              (click)="setView('third')"
+              [title]="'hexWorld.cam2Title' | t"
+              [attr.aria-pressed]="view() === 'third'"
+            >
+              2
+            </generic-button>
+            <generic-button
+              [variant]="view() === 'free' ? 'primary' : 'ghost'"
+              size="sm"
+              (click)="setView('free')"
+              [title]="'hexWorld.cam3Title' | t"
+              [attr.aria-pressed]="view() === 'free'"
+            >
+              3
+            </generic-button>
+          </div>
+        </div>
+      </div>
     }
 
     @if (loading()) {
