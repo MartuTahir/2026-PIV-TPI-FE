@@ -20,6 +20,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   ConsumptionRole,
@@ -29,6 +30,7 @@ import {
   UsersQuery,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { userNamesOf } from '../../data-access/ai-consumption-users-format';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import { CoursePoolsComponent } from '../../ui/course-pools/course-pools.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
@@ -115,6 +117,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           [role]="role()"
           [pageSize]="pageSize"
           [courseNames]="courses.names()"
+          [userNames]="userNames()"
         />
 
         <div class="pager-row">
@@ -205,13 +208,17 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CourseLookupService],
+  providers: [CourseLookupService, UserLookupService],
 })
 export class AiConsumptionUsersPageComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
   private readonly toasts = inject(ToastService);
   protected readonly courses = inject(CourseLookupService);
+  private readonly userLookup = inject(UserLookupService);
+
+  /** Names of the users of the page that users-service (T01) resolved, keyed by their id. */
+  readonly userNames = computed(() => userNamesOf(this.userLookup.users()));
 
   /** Role of the tab on display; the query always sends it. */
   readonly role = signal<ConsumptionRole>('STUDENT');
@@ -288,6 +295,11 @@ export class AiConsumptionUsersPageComponent {
       }
       if (ids.size > 0) {
         untracked(() => this.courses.request(ids));
+      }
+      // llm-service only sends the id of each user; the name comes from users-service.
+      const userIds = (data?.items ?? []).map(item => item.userId).filter(id => !!id);
+      if (userIds.length > 0) {
+        untracked(() => this.userLookup.request(userIds));
       }
     });
   }
@@ -433,9 +445,11 @@ export class AiConsumptionUsersPageComponent {
     this.page.set(page);
   }
 
-  /** Reads the current page again; the shared state component offers this after a failure. */
+  /** Reads the current page again; the shared state component offers this after a failure. It
+   * also asks again for the user names whose lookup failed (a 404 is final and is not repeated). */
   reload(): void {
     this.usersResource.reload();
+    this.userLookup.retryFailed();
     this.reloadTick.update(tick => tick + 1);
   }
 }
