@@ -4024,6 +4024,15 @@
         "contributorsCount": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
         "remainingSeconds": "{{ seconds }}s remaining",
+        "deadline": {
+          "closingSoon": "Closing soon",
+          "closing": "Closing in progress",
+          "closingHint": "The closing date has passed. The goal is being closed and will show within seconds whether it was funded or failed."
+        },
+        "overTarget": {
+          "label": "Target exceeded",
+          "hint": "More coins were confirmed than the goal target."
+        },
         "status": {
           "ALL": "All",
           "OPEN": "Open",
