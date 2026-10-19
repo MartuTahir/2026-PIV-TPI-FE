@@ -2887,6 +2887,12 @@
         "title": "Sign out",
         "step1": "Sign out on this device when you use public or shared computers.",
         "step2": "Your progress and coins stay saved in your account."
+      },
+      "trustedDevices": {
+        "title": "Trusted devices",
+        "step1": "On these browsers we do not ask for the verification code when you sign in.",
+        "step2": "We always ask for your password.",
+        "step3": "The administrator sets how many devices you can have; if you go over the limit, the ones you used longest ago are removed."
       }
     }
   },

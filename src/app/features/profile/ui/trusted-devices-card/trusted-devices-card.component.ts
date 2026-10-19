@@ -22,6 +22,8 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import { formatRelative } from '../../data-access/relative-time';
 import { TrustedDevice, TrustedDevicesList } from '../../data-access/trusted-devices.api';
 
@@ -52,6 +54,7 @@ interface DeviceRow {
     GenericSpinner,
     GenericText,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,6 +75,7 @@ export class TrustedDevicesCardComponent {
   readonly revokeOne = output<TrustedDevice>();
   readonly revokeAll = output<void>();
 
+  protected readonly help = PROFILE_HELP_TOPICS;
   protected readonly pending = signal<Revocation | null>(null);
   protected readonly modalOpen = computed(() => this.pending() !== null);
 
