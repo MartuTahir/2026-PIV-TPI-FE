@@ -20,6 +20,8 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 
 let nextExecutionLimitsFormId = 0;
@@ -41,13 +43,22 @@ export interface ExecutionLimitsFormModel {
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
-  imports: [FormField, GenericCodeBlock, GenericSelect, GenericSegmented, GenericText, TPipe],
+  imports: [
+    FormField,
+    GenericCodeBlock,
+    GenericSelect,
+    GenericSegmented,
+    GenericText,
+    HelpHintComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './execution-limits-form.component.html',
   styleUrl: './execution-limits-form.component.css',
 })
 export class ExecutionLimitsFormComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
   private readonly instanceId = nextExecutionLimitsFormId++;
 
   readonly imageLabelId = `execution-limits-image-label-${this.instanceId}`;
