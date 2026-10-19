@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
@@ -87,10 +88,30 @@ export class RubricAuthoringTabComponent {
   );
   readonly isLoading = computed(() => !this.isReady() && !this.hasError());
 
+  private readonly editor = viewChild(RubricEditorComponent);
+  /** How many things differ from the saved rubric; the page shows it in its header. */
+  readonly pendingChanges = computed(() => this.editor()?.pendingChanges() ?? 0);
+  /** Whether there is something to save or discard. */
+  readonly isDirty = computed(() => this.pendingChanges() > 0);
+  /** Shares the editor button's validation, including confirmation of an unchanged preset. */
+  readonly canSaveChanges = computed(() => !this.saving() && (this.editor()?.canSave() ?? false));
+
   constructor() {
     effect(() => this.service.select(this.challengeId()));
     // Leaving the tab disables both reads, so opening it again fetches fresh data.
     inject(DestroyRef).onDestroy(() => this.service.select(undefined));
+  }
+
+  /** Saves from outside the editor with the same path as its own button. */
+  saveChanges(): void {
+    if (!this.canSaveChanges()) return;
+    this.editor()?.save();
+  }
+
+  /** Goes back to the last saved rubric. */
+  discardChanges(): void {
+    if (this.saving()) return;
+    this.editor()?.reset();
   }
 
   save(request: EvaluationRubricRequest): void {

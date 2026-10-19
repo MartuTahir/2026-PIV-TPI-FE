@@ -67,9 +67,12 @@ interface NavTab {
       padding: 0 2rem;
     }
 
+    /* The row scrolls sideways, which clips what hangs out of it: the room below keeps the whole
+       underline of the active tab (it overlaps the line of the bar by 2px). */
     .nav-container {
       display: flex;
       align-items: center;
+      padding-bottom: 2px;
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -162,13 +165,29 @@ export class CohortProfessorNavComponent {
     },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
-    { id: 'chat', label: 'courses.nav.chat', path: 'chat', icon: 'chat' },
     { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
+  ];
+
+  /** Tabs a student sees: course content, their attempts and their attendance. */
+  private readonly studentNavTabs: NavTab[] = [
+    this.allNavTabs[0],
+    {
+      id: 'my-attempts',
+      label: 'courses.nav.myAttempts',
+      path: 'my-attempts',
+      icon: 'clock',
+    },
+    {
+      id: 'my-attendance',
+      label: 'courses.nav.attendance',
+      path: 'my-attendance',
+      icon: 'check',
+    },
   ];
 
   readonly navTabs = computed(() => {
     if (this.isStudent()) {
-      return this.allNavTabs.filter(tab => tab.id === 'general');
+      return this.studentNavTabs;
     }
     return this.allNavTabs;
   });

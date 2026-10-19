@@ -59,7 +59,11 @@ export interface MyAttemptAction {
 }
 
 /** Only offer actions backed by an existing student route. */
-export function myAttemptAction(attempt: MyAttempt): MyAttemptAction | null {
+export function myAttemptAction(
+  attempt: Pick<MyAttempt, 'type' | 'challengeId'> & {
+    detail: Pick<MyAttempt['detail'], 'attemptId' | 'status'>;
+  },
+): MyAttemptAction | null {
   const id = encodeURIComponent(attempt.detail.attemptId);
   const slice = attempt.type === 'THEORETICAL' ? 'theoretical' : 'practical';
   if (!attempt.type) return null;

@@ -10,15 +10,17 @@ import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-hi
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
 import { AttendanceManualPageComponent } from './pages/attendance/attendance-manual-page/attendance-manual-page.component';
 import { AttendanceQrPageComponent } from './pages/attendance/attendance-qr-page/attendance-qr-page.component';
+import { AttendanceRankingPageComponent } from './pages/attendance/attendance-ranking-page/attendance-ranking-page.component';
 import { AttendanceSettingsPageComponent } from './pages/attendance/attendance-settings-page/attendance-settings-page.component';
 import { AttendanceStartPageComponent } from './pages/attendance/attendance-start-page/attendance-start-page.component';
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
-import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
+import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
+import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
 
 const es = spanishI18n();
 
@@ -129,7 +131,7 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
-  it('lazy loads the attendance shell with its five screens', async () => {
+  it('lazy loads the attendance shell with its six screens', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const attendance = children.find(child => child.path === 'attendance');
     if (!attendance?.loadComponent) {
@@ -138,7 +140,14 @@ describe('COURSES_ROUTES', () => {
 
     expect((await attendance.loadComponent()) as Type<unknown>).toBe(AttendanceLayoutPageComponent);
     const screens = new Map((attendance.children ?? []).map(child => [child.path, child]));
-    expect([...screens.keys()]).toEqual(['', 'manual', 'qr/:classId', 'history', 'settings']);
+    expect([...screens.keys()]).toEqual([
+      '',
+      'manual',
+      'qr/:classId',
+      'history',
+      'settings',
+      'ranking',
+    ]);
     expect(screens.get('')?.pathMatch).toBe('full');
     expect((await screens.get('')?.loadComponent?.()) as Type<unknown>).toBe(
       AttendanceStartPageComponent,
@@ -155,19 +164,33 @@ describe('COURSES_ROUTES', () => {
     expect((await screens.get('settings')?.loadComponent?.()) as Type<unknown>).toBe(
       AttendanceSettingsPageComponent,
     );
+    expect((await screens.get('ranking')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceRankingPageComponent,
+    );
   });
 
-  it('lazy loads the submodule page for the generic cohort sections', async () => {
+  it('lazy loads the gradebook for the grades section', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const byPath = new Map(children.map(child => [child.path, child]));
-
-    for (const section of ['grades']) {
-      const loadComponent = byPath.get(section)?.loadComponent;
-      if (!loadComponent) {
-        throw new Error(`${section} is not lazy loaded`);
-      }
-      expect((await loadComponent()) as Type<unknown>).toBe(CohortSubmodulePageComponent);
+    const grades = children.find(child => child.path === 'grades');
+    if (!grades?.loadComponent) {
+      throw new Error('grades is not lazy loaded');
     }
+    expect((await grades.loadComponent()) as Type<unknown>).toBe(CohortGradesPageComponent);
+  });
+
+  it('mounts the professor correction queue under the grades section, inside the course', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const corrections = children.find(child => child.path === 'grades/corrections');
+    if (!corrections?.loadComponent) {
+      throw new Error('grades/corrections is not lazy loaded');
+    }
+    expect(corrections.canActivate).toEqual([cohortProfessorGuard]);
+    expect(corrections.canMatch?.length).toBe(1);
+    expect((await corrections.loadComponent()) as Type<unknown>).toBe(
+      ManualCorrectionPageComponent,
+    );
+    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección pendiente');
+    expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {

@@ -2,6 +2,8 @@
 
 Task: Taiga #6123. Criteria come from [`wcag-2.2-aa-checklist.md`](./wcag-2.2-aa-checklist.md).
 
+> Remeasured on 2026-10-18: see [`remeasurement-2026-10-18.md`](./remeasurement-2026-10-18.md) and [`color-blindness-review.md`](./color-blindness-review.md).
+
 ## Method and limits
 
 - **Static code review** of `src/app` (templates, component CSS, routes, layout shell) on branch `feature/ui-skills-nielsen-a11y-lists`, 2026-10-09. Nothing was executed in a browser.

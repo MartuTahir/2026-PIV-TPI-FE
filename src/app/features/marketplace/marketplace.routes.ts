@@ -21,6 +21,10 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
+import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
+import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
+import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -103,4 +107,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   { path: 'manage/:courseId/publish', component: PublishOfferPageComponent },
   { path: 'manage/:courseId/edit/:offerId', component: EditOfferPageComponent },
   { path: 'manage/:courseId/sales', component: SalesSummaryPageComponent },
+  { path: 'manage/:courseId/goals', component: CourseGoalsManagePageComponent },
+  { path: 'manage/:courseId/goals/publish', component: PublishGoalPageComponent },
+  { path: 'manage/:courseId/goals/:goalId', component: GoalDetailManagePageComponent },
+  { path: 'manage/:courseId/goals/:goalId/edit', component: EditGoalPageComponent },
 ];

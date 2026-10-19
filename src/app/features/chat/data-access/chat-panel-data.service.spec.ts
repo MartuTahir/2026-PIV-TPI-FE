@@ -548,6 +548,59 @@ describe('ChatPanelDataService', () => {
     expect(result.existingConversationId).toBe('conv-1');
   });
 
+  it('searches staff for an admin even when no course is selected', () => {
+    tokenStub.roles.set(['ADMIN']);
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint === '/users'
+        ? of([
+            {
+              id: 'ada',
+              firstNames: 'Ada',
+              lastNames: 'Lovelace',
+              email: 'ada@utn.edu.ar',
+              role: 'ADMIN',
+            },
+            {
+              id: 'luis',
+              firstNames: 'Luis',
+              lastNames: 'Gómez',
+              email: 'luis@utn.edu.ar',
+              role: 'PROFESSOR',
+            },
+          ])
+        : of({ content: [] });
+
+    service.load();
+    coursesStub.cohorts$.next([]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.searchPeople(null, 'lui').map(result => result.userId)).toEqual(['luis']);
+    expect(service.peopleFor(null).map(person => person.userId)).toEqual(['ada', 'luis']);
+  });
+
+  it('still loads staff when the cohorts call fails for an admin', () => {
+    tokenStub.roles.set(['ADMIN']);
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint === '/users'
+        ? of([
+            {
+              id: 'ada',
+              firstNames: 'Ada',
+              lastNames: 'Lovelace',
+              email: 'ada@utn.edu.ar',
+              role: 'ADMIN',
+            },
+          ])
+        : of({ content: [] });
+
+    service.load();
+    coursesStub.cohorts$.error(new Error('cohorts down'));
+
+    expect(service.status()).toBe('ready');
+    expect(httpStub.calls).toContain('/users');
+    expect(service.searchPeople(null, 'ada').map(result => result.userId)).toEqual(['ada']);
+  });
+
   it('never calls the admin users service during a student search', () => {
     loadOneCourse();
 

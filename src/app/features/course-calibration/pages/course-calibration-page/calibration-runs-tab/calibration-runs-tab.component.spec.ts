@@ -26,6 +26,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
 } from '../../../data-access/course-calibration-api';
+import { CourseEvaluatorSkillsService } from '../../../data-access/evaluator-skills-api';
 import { CalibrationRunsTabComponent } from './calibration-runs-tab.component';
 
 const COURSE = 'c1';
@@ -147,6 +148,12 @@ describe('CalibrationRunsTabComponent', () => {
           },
         },
         { provide: ToastService, useValue: toast },
+        {
+          provide: CourseEvaluatorSkillsService,
+          useValue: {
+            courseSkillsResource: (): FakeResource<undefined> => fakeResource(undefined),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(CalibrationRunsTabComponent);

@@ -1,0 +1,554 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { catchError, forkJoin, map, of } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericDrawer,
+  GenericEmptyState,
+  GenericModal,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import {
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ToastService } from '../../../../../../core/services/toast.service';
+
+import {
+  DATE_TIME_FORMATS,
+  NUMBER_LOCALES,
+  NUMBER_LOCALE_NAME_KEYS,
+  REPORT_LIMIT_FIELDS,
+  ReportLimitField,
+  SettingChange,
+  SystemSettingsDraft,
+  SystemSettingsErrors,
+  TIME_ZONES,
+  TIME_ZONE_NAME_KEYS,
+  changedSettings,
+  dirtyFields,
+  formatDatePreview,
+  formatNumberPreview,
+  rebaseDraft,
+  toDraft,
+  validateInstitutionalDomain,
+  validateReportLimits,
+  withCurrent,
+  zoneOffset,
+} from '../../data-access/system-settings-form';
+import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
+import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
+import {
+  ReportLimitChange,
+  SettingFieldChange,
+  SettingsPreview,
+  SystemSettingsFormComponent,
+} from '../../ui/system-settings-form/system-settings-form.component';
+
+/** Outcome of one PUT of a save: the change and, when it failed, why. */
+interface SaveResult {
+  change: SettingChange;
+  error: unknown;
+}
+
+/** A change the admin confirms before it reaches every user: the setting, from and to. */
+export interface SensitiveChange {
+  label: string;
+  from: string;
+  to: string;
+}
+
+/** Settings that change what every user reads, so saving them asks for a confirmation first. */
+const SENSITIVE_FIELDS: readonly (keyof SystemSettingsDraft)[] = ['language', 'timeZone'];
+
+/** Translation key of the name of each setting, as the pending-changes summary lists it. */
+const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
+  language: 'admin.settings.fields.language.label',
+  timeZone: 'admin.settings.fields.timeZone.label',
+  dateTimeFormat: 'admin.settings.fields.dateTimeFormat.label',
+  numberLocale: 'admin.settings.fields.numberLocale.label',
+  reportLimits: 'admin.settings.groups.reports',
+  institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
+};
+
+/** Locale of the date previews: month and am/pm names follow the drafted language. */
+const previewLocale = (language: string): string => (language === 'en' ? 'en-US' : 'es-AR');
+
+/** Translation key of the message shown next to a setting the backend did not save. */
+export function saveErrorKey(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 400) return 'admin.settings.errors.rejected';
+    if (error.status === 403) return 'admin.settings.errors.forbidden';
+    if (error.status === 0) return 'admin.settings.errors.network';
+  }
+  return 'admin.settings.errors.unexpected';
+}
+
+/**
+ * ADMIN screen of the system settings (HU19, S3-11): language, time zone, date and number
+ * formats and the report limits of the whole platform. Replaces the visual mockup that lived
+ * in `pages/global-config-page`. Each changed setting is saved with its own PUT, so a value the
+ * backend rejects keeps its error next to the field while the others are applied.
+ */
+@Component({
+  selector: 'app-system-settings-page',
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericDrawer,
+    GenericEmptyState,
+    GenericModal,
+    GenericSkeleton,
+    GenericTitle,
+    HelpHintComponent,
+    OverlayFocusDirective,
+    SystemSettingsFormComponent,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './system-settings-page.component.html',
+  styleUrl: './system-settings-page.component.css',
+})
+export class SystemSettingsPageComponent implements LeaveConfirmable {
+  private readonly settingsService = inject(SystemSettingsService);
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly form = viewChild(SystemSettingsFormComponent);
+
+  /** One placeholder per group of the form while the settings load. */
+  protected readonly skeletonGroups = ['organization', 'region', 'formats', 'reports'] as const;
+
+  /** Help of the screen, beside its heading; the groups' helps live in the form. */
+  protected readonly help = SYSTEM_SETTINGS_HELP_TOPICS;
+
+  protected readonly isLoaded = this.settingsService.isLoaded;
+  protected readonly hasLoadError = this.settingsService.hasLoadError;
+
+  /**
+   * What the admin is editing. When the saved settings change, the fields the admin edited keep
+   * the edit and the rest follow the new values: a reload must neither wipe an edit nor bring
+   * back a value someone else replaced.
+   */
+  protected readonly draft = linkedSignal<SystemSettings, SystemSettingsDraft>({
+    source: this.settingsService.settings,
+    computation: (settings, previous) =>
+      previous ? rebaseDraft(previous.value, previous.source, settings) : toDraft(settings),
+  });
+
+  /** Errors the backend answered on the last save, by field. */
+  private readonly saveErrors = signal<SystemSettingsErrors>({});
+
+  /** Limits the admin already left: their problems show; the one being typed waits for blur. */
+  private readonly touchedLimits = signal<ReadonlySet<ReportLimitField>>(new Set());
+
+  /** Set by a save attempt: from then on every limit shows its problem. */
+  private readonly showAllLimitErrors = signal(false);
+
+  /** Set on blur and on a save attempt, so the domain error shows from then on. */
+  private readonly domainTouched = signal(false);
+
+  protected readonly saving = signal(false);
+
+  /**
+   * Asks, in a drawer, before a change that reaches every user (language, time zone). A drawer
+   * and not a modal: the decision can be undone, so it must not block like one.
+   */
+  private readonly confirmingSave = signal(false);
+
+  /** The confirmation shows while there is still a language or time zone change to confirm. */
+  protected readonly showConfirmation = computed(
+    () => this.confirmingSave() && this.sensitiveChanges().length > 0,
+  );
+
+  /** A navigation held back by unsaved changes, waiting for the admin's answer. */
+  protected readonly pendingLeave = signal<string | null>(null);
+  private leaveConfirmed = false;
+
+  /** When this session last saved, in the platform's time zone; null before the first save. */
+  private readonly lastSavedAt = signal<Date | null>(null);
+
+  /** Set when the page goes away: a save still in flight then reports by toast only. */
+  private destroyed = false;
+
+  private readonly limitErrors = computed(() => validateReportLimits(this.draft().reportLimits));
+  private readonly domainError = computed(() =>
+    validateInstitutionalDomain(this.draft().institutionalDomain),
+  );
+
+  protected readonly errors = computed<SystemSettingsErrors>(() => {
+    const shown: SystemSettingsErrors = { ...this.saveErrors() };
+    const limitErrors = this.limitErrors();
+    const touched = this.touchedLimits();
+    for (const field of REPORT_LIMIT_FIELDS) {
+      if (limitErrors[field] && (this.showAllLimitErrors() || touched.has(field))) {
+        shown[field] = limitErrors[field];
+      }
+    }
+    const domainError = this.domainError();
+    if (domainError && this.domainTouched()) {
+      shown.institutionalDomain = domainError;
+    }
+    return shown;
+  });
+
+  private readonly pendingFields = computed(() =>
+    dirtyFields(this.draft(), this.settingsService.settings()),
+  );
+
+  protected readonly dirty = computed(() => this.pendingFields().length > 0);
+
+  /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
+  protected readonly pendingSummary = computed(() => {
+    const names = this.pendingFields().map(field => this.i18n.t(FIELD_LABEL_KEYS[field]));
+    if (names.length === 0) return '';
+    const list =
+      names.length === 1
+        ? names[0]
+        : this.i18n.t('admin.settings.actions.listJoin', {
+            first: names.slice(0, -1).join(', '),
+            last: names[names.length - 1],
+          });
+    return this.i18n.t('admin.settings.actions.pending', { list });
+  });
+
+  /** "Guardado a las 14:52" once this session saved, so the result outlives the toast. */
+  protected readonly savedNote = computed(() => {
+    const savedAt = this.lastSavedAt();
+    if (!savedAt) return '';
+    const { language, timeZone } = this.settingsService.settings();
+    let time: string;
+    try {
+      time = new Intl.DateTimeFormat(previewLocale(language), {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone,
+      }).format(savedAt);
+    } catch {
+      time = new Intl.DateTimeFormat(previewLocale(language), {
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(savedAt);
+    }
+    return this.i18n.t('admin.settings.actions.savedAt', { time });
+  });
+
+  /** How the drafted settings look, beside the form; the period only while the limits are valid. */
+  protected readonly preview = computed<SettingsPreview>(() => {
+    const draft = this.draft();
+    const { minDays, defaultDays, maxDays } = draft.reportLimits;
+    return {
+      language: this.optionLabel('language', draft.language),
+      timeZone: this.optionLabel('timeZone', draft.timeZone),
+      date: formatDatePreview(draft.dateTimeFormat, draft.timeZone, previewLocale(draft.language)),
+      number: formatNumberPreview(draft.numberLocale),
+      period:
+        Object.keys(this.limitErrors()).length === 0
+          ? { days: defaultDays.trim(), min: minDays.trim(), max: maxDays.trim() }
+          : null,
+      institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
+    };
+  });
+
+  protected readonly languageOptions = computed<GenericSelectOption[]>(() =>
+    withCurrent(['es', 'en'], this.draft().language).map(language => ({
+      value: language,
+      label: this.labelOr(`admin.settings.languages.${language}`, language),
+    })),
+  );
+
+  protected readonly timeZoneOptions = computed<GenericSelectOption[]>(() => {
+    // Offsets of today: a zone with daylight saving time shows the one in force now.
+    const now = new Date();
+    return withCurrent(TIME_ZONES, this.settingsService.settings().timeZone).map(zone => ({
+      value: zone,
+      label: this.i18n.t('admin.settings.timeZoneOption', {
+        offset: this.formatOffset(zoneOffset(zone, now)),
+        name: this.timeZoneName(zone),
+      }),
+    }));
+  });
+
+  protected readonly dateTimeFormatOptions = computed<GenericSelectOption[]>(() => {
+    const { timeZone, language } = this.draft();
+    return withCurrent(DATE_TIME_FORMATS, this.settingsService.settings().dateTimeFormat).map(
+      pattern => ({
+        value: pattern,
+        // The admin picks how a date looks; the pattern only shows when it cannot be previewed.
+        label: formatDatePreview(pattern, timeZone, previewLocale(language)) ?? pattern,
+      }),
+    );
+  });
+
+  protected readonly numberLocaleOptions = computed<GenericSelectOption[]>(() =>
+    withCurrent(NUMBER_LOCALES, this.settingsService.settings().numberLocale).map(locale => {
+      const name = this.numberLocaleName(locale);
+      const sample = formatNumberPreview(locale);
+      return {
+        value: locale,
+        label: sample ? this.i18n.t('admin.settings.numberLocaleOption', { name, sample }) : name,
+      };
+    }),
+  );
+
+  /** Language and time zone changes, as the confirmation lists them. */
+  protected readonly sensitiveChanges = computed<SensitiveChange[]>(() => {
+    const saved = toDraft(this.settingsService.settings());
+    const draft = this.draft();
+    return SENSITIVE_FIELDS.filter(field => draft[field] !== saved[field]).map(field => ({
+      label: this.i18n.t(FIELD_LABEL_KEYS[field]),
+      from: this.optionLabel(field, saved[field] as string),
+      to: this.optionLabel(field, draft[field] as string),
+    }));
+  });
+
+  constructor() {
+    // Warns before the tab is closed or reloaded with unsaved changes. In-app navigation is
+    // covered by the leave guard; the browser shows its own text for this event.
+    effect(onCleanup => {
+      if (!this.dirty() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
+  }
+
+  protected retry(): void {
+    this.settingsService.reload();
+  }
+
+  protected onFieldChange({ field, value }: SettingFieldChange): void {
+    this.draft.update(draft => ({ ...draft, [field]: value }));
+    this.clearSaveError(field);
+  }
+
+  protected onLimitChange({ field, value }: ReportLimitChange): void {
+    this.draft.update(draft => ({
+      ...draft,
+      reportLimits: { ...draft.reportLimits, [field]: value },
+    }));
+    this.clearSaveError('reportLimits');
+  }
+
+  /** A limit was left: from now on its problem shows, and clears as soon as it is fixed. */
+  protected onLimitBlur(field: ReportLimitField): void {
+    if (!this.touchedLimits().has(field)) {
+      this.touchedLimits.update(touched => new Set([...touched, field]));
+    }
+  }
+
+  /** The institutional domain field lost focus: its validation error shows from now on. */
+  protected onDomainBlur(): void {
+    this.domainTouched.set(true);
+  }
+
+  protected discard(): void {
+    this.draft.set(toDraft(this.settingsService.settings()));
+    this.resetFeedback();
+  }
+
+  /** Validates, then saves, asking first when the change reaches every user. */
+  protected save(): void {
+    const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
+    const domainError = this.domainError();
+    if (hasLimitErrors || domainError) {
+      if (hasLimitErrors) {
+        this.showAllLimitErrors.set(true);
+      }
+      if (domainError) {
+        this.domainTouched.set(true);
+      }
+      this.form()?.focusFirstInvalid();
+      return;
+    }
+    if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
+    if (this.sensitiveChanges().length > 0) {
+      // The drawer takes focus when it opens (OverlayFocusDirective), so a keyboard or screen
+      // reader user meets the question right away.
+      this.confirmingSave.set(true);
+      return;
+    }
+    this.applyChanges();
+  }
+
+  /**
+   * The confirmation leaves the page with the button that had focus, so focus moves to the
+   * status line, which stays on screen and says what is pending while the save runs.
+   */
+  protected confirmSave(): void {
+    this.confirmingSave.set(false);
+    this.form()?.focusStatus();
+    this.applyChanges();
+  }
+
+  /** Hides the question and puts focus back on the save button, where the admin was. */
+  protected cancelSave(): void {
+    this.confirmingSave.set(false);
+    this.form()?.focusSave();
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. Unsaved changes hold the
+   * navigation back and open a confirmation; confirming resumes it. Changes being saved are not
+   * unsaved: the save goes on after the page leaves and its toast reports the result.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || this.saving() || !this.dirty()) return true;
+    if (!this.pendingLeave()) {
+      this.confirmingSave.set(false);
+      this.pendingLeave.set(targetUrl);
+    }
+    return false;
+  }
+
+  /** Leaves through the held navigation; the changes are dropped only if it succeeds. */
+  protected confirmLeave(): void {
+    const url = this.pendingLeave();
+    this.pendingLeave.set(null);
+    if (url === null) return;
+    // The flag clears once the resumed navigation settles, so a second guard run inside the
+    // same navigation still sees it, without leaving the page unguarded afterwards.
+    this.leaveConfirmed = true;
+    void this.router.navigateByUrl(url).finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+
+  protected cancelLeave(): void {
+    this.pendingLeave.set(null);
+  }
+
+  private applyChanges(): void {
+    const changes = changedSettings(this.draft(), this.settingsService.settings());
+    if (changes.length === 0) return;
+
+    const attempted = this.draft();
+    this.saving.set(true);
+    this.saveErrors.set({});
+    // Not cut when the page goes away: an aborted PUT may already be applied on the server, and
+    // only a finished one lets the service record the new value for the rest of the front.
+    forkJoin(
+      changes.map(change =>
+        this.settingsService.update(change.key, change.value).pipe(
+          map((): SaveResult => ({ change, error: null })),
+          catchError((error: unknown) => of<SaveResult>({ change, error })),
+        ),
+      ),
+    ).subscribe(results => this.applyResults(results, attempted));
+  }
+
+  private applyResults(results: SaveResult[], attempted: SystemSettingsDraft): void {
+    this.saving.set(false);
+    const failed = results.filter(result => result.error !== null);
+
+    // The rejected values stay in their fields, so the admin can fix them instead of typing
+    // them again.
+    this.draft.update(draft => {
+      const next = { ...draft };
+      for (const { change } of failed) {
+        Object.assign(next, { [change.field]: attempted[change.field] });
+      }
+      return next;
+    });
+    this.saveErrors.set(
+      Object.fromEntries(failed.map(({ change, error }) => [change.field, saveErrorKey(error)])),
+    );
+
+    if (failed.length === 0) {
+      this.touchedLimits.set(new Set());
+      this.showAllLimitErrors.set(false);
+      this.domainTouched.set(false);
+      this.lastSavedAt.set(new Date());
+      this.toast.success(
+        this.i18n.t('admin.settings.messages.saved'),
+        this.i18n.t('admin.settings.messages.savedDetail'),
+      );
+      // The save button turns disabled under the focus: move it to the note that says it saved.
+      if (!this.destroyed) this.form()?.focusStatus();
+      return;
+    }
+    if (failed.length < results.length) {
+      this.lastSavedAt.set(new Date());
+      this.toast.warning(
+        this.i18n.t('admin.settings.messages.partial'),
+        this.i18n.t('admin.settings.messages.partialDetail'),
+      );
+    } else {
+      this.toast.error(
+        this.i18n.t('admin.settings.messages.failed'),
+        this.i18n.t('admin.settings.messages.failedDetail'),
+      );
+    }
+    if (!this.destroyed) this.form()?.focusFirstInvalid();
+  }
+
+  private resetFeedback(): void {
+    this.saveErrors.set({});
+    this.touchedLimits.set(new Set());
+    this.showAllLimitErrors.set(false);
+    this.domainTouched.set(false);
+  }
+
+  private clearSaveError(field: keyof SystemSettingsDraft): void {
+    if (this.saveErrors()[field]) {
+      this.saveErrors.update(({ [field]: _cleared, ...rest }) => rest);
+    }
+  }
+
+  /** The label a select shows for a value, for the confirmation's from and to. */
+  private optionLabel(field: keyof SystemSettingsDraft, value: string): string {
+    if (field === 'language') return this.labelOr(`admin.settings.languages.${value}`, value);
+    if (field === 'timeZone') {
+      return this.i18n.t('admin.settings.timeZoneOption', {
+        offset: this.formatOffset(zoneOffset(value, new Date())),
+        name: this.timeZoneName(value),
+      });
+    }
+    return value;
+  }
+
+  private timeZoneName(zone: string): string {
+    const key = TIME_ZONE_NAME_KEYS[zone];
+    return key ? this.labelOr(`admin.settings.timeZones.${key}`, zone) : zone;
+  }
+
+  private numberLocaleName(locale: string): string {
+    const key = NUMBER_LOCALE_NAME_KEYS[locale];
+    return key ? this.labelOr(`admin.settings.numberLocales.${key}`, locale) : locale;
+  }
+
+  private labelOr(key: string, fallback: string): string {
+    return this.i18n.has(key) ? this.i18n.t(key) : fallback;
+  }
+
+  /** "-0300" → "-03:00". */
+  private formatOffset(offset: string): string {
+    return `${offset.slice(0, 3)}:${offset.slice(3)}`;
+  }
+}

@@ -6,6 +6,7 @@ import type { MockInstance } from 'vitest';
 
 import { GenericBreadcrumb } from '@2026-p4-fe/ui';
 
+import { provideEnglishI18n, provideSpanishI18n } from '../../i18n/i18n-testing';
 import { EconomyBreadcrumbComponent } from './economy-breadcrumb.component';
 
 describe('EconomyBreadcrumbComponent', () => {
@@ -19,7 +20,7 @@ describe('EconomyBreadcrumbComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EconomyBreadcrumbComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(EconomyBreadcrumbComponent);
@@ -37,6 +38,26 @@ describe('EconomyBreadcrumbComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('Angular Avanzado');
+  });
+
+  it('names the trail, its home and Economía in the language the student picked', () => {
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Ruta de Economía');
+    expect(host.textContent).toContain('Inicio');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [EconomyBreadcrumbComponent],
+      providers: [provideRouter([]), provideEnglishI18n()],
+    });
+    fixture = TestBed.createComponent(EconomyBreadcrumbComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('section', { label: 'Wallet', href: '/accounting' });
+    fixture.detectChanges();
+
+    expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Economy breadcrumb');
+    expect(host.textContent).toContain('Home');
+    expect(host.textContent).toContain('Economy');
+    expect(host.textContent).not.toContain('Inicio');
   });
 
   it('navigates to the clicked ancestor and to the dashboard from the home icon', () => {

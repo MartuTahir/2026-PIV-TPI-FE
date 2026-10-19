@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { EMPTY, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 try {
@@ -10,6 +11,7 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
   ChannelMessageItemComponent,
@@ -23,7 +25,10 @@ describe('ChannelMessageItemComponent', () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ChannelMessageItemComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: MiniProfileService, useValue: { get: (): Observable<never> => EMPTY } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChannelMessageItemComponent);
@@ -81,7 +86,9 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Docente');
+    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Docente');
+    expect(element.querySelector('.message--professor')).not.toBeNull();
   });
 
   it('labels a student message', () => {
@@ -94,7 +101,9 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Alumno');
+    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Alumno');
+    expect(element.querySelector('.message--role-student')).not.toBeNull();
   });
 
   it('omits the role chip when the role cannot be resolved', () => {
@@ -107,6 +116,7 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__meta .message__sr-only')).toBeNull();
   });
 
   it('shows the moderation notice instead of the sending label when the message was blocked', () => {
@@ -137,7 +147,7 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Ana Paz');
-    expect(element.textContent).not.toContain('Alumno');
+    expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Alumno');
   });
 
   it('marks each mention as a focusable mark announced as a mention (HU3/16)', () => {
@@ -196,5 +206,34 @@ describe('ChannelMessageItemComponent', () => {
 
     const icon = statusElement?.querySelector('[aria-hidden="true"]');
     expect(icon?.textContent?.trim()).toBe('🕒');
+  });
+
+  describe('profile card of the author', () => {
+    const base: CourseChannelMessage = {
+      id: '1',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      authorName: 'Ana Torres',
+      status: 'DELIVERED',
+    };
+
+    it("opens the card from someone else's name", () => {
+      const element = render({ ...base, authorId: 'u-1' });
+      expect(element.querySelector('app-user-mini-profile .message__name')?.textContent).toContain(
+        'Ana Torres',
+      );
+    });
+
+    it('leaves the name alone when the message carries no author', () => {
+      const element = render(base);
+      expect(element.querySelector('app-user-mini-profile')).toBeNull();
+      expect(element.querySelector('.message__name')?.textContent).toContain('Ana Torres');
+    });
+
+    it("does not offer the viewer's own line", () => {
+      const element = render({ ...base, from: 'me', authorId: 'u-1' });
+      expect(element.querySelector('app-user-mini-profile')).toBeNull();
+    });
   });
 });

@@ -21,13 +21,20 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
+import {
+  AttendanceMark,
+  EMPTY_ATTENDANCE_MARK,
+  markOfRosterStudent,
+  sameAttendanceMark,
+} from '../../../data-access/attendance/attendance-marks';
+import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   AttendanceClassDetail,
   AttendanceEntryMode,
   AttendanceRecordInput,
+  AttendanceStatus,
   DEFAULT_NEXT_STUDENT_KEY,
-  UpdateAttendanceSettingsRequest,
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
@@ -35,13 +42,17 @@ import {
   AttendanceManualTableComponent,
   AttendanceMarkChange,
 } from '../../../ui/attendance/attendance-manual-table/attendance-manual-table.component';
+import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
 
-/** Marks of a class as the backend has them: status id per student id. */
-function savedMarks(detail: AttendanceClassDetail | undefined): Record<string, string | null> {
-  const marks: Record<string, string | null> = {};
+/** Marks of a class as the backend has them: a student nobody saved is absent. */
+function savedMarks(
+  detail: AttendanceClassDetail | undefined,
+  presentId: string | undefined,
+): Record<string, AttendanceMark> {
+  const marks: Record<string, AttendanceMark> = {};
   for (const student of detail?.students ?? []) {
-    marks[student.studentId] = student.statusId ?? null;
+    marks[student.studentId] = markOfRosterStudent(student, presentId);
   }
   return marks;
 }
@@ -69,6 +80,7 @@ function todayIso(): string {
     GenericEmptyState,
     GenericSegmented,
     GenericSkeleton,
+    AttendanceHelpComponent,
     AttendanceManualTableComponent,
     AttendanceStatusChipComponent,
     TPipe,
@@ -95,46 +107,33 @@ function todayIso(): string {
     } @else if (detail.value(); as current) {
       <div class="manual">
         <header class="toolbar">
-          <div>
+          <div class="title-row">
             <h2>{{ classTitle() }}</h2>
-            <p class="counters" aria-live="polite">
-              {{
-                'courses.attendance.manual.counter'
-                  | t: { marked: markedCount(), total: current.students.length }
-              }}
-            </p>
+            <app-attendance-help
+              [text]="
+                (entryMode() === 'KEYS'
+                  ? 'courses.attendance.manual.hintKeys'
+                  : 'courses.attendance.manual.hintChecks'
+                ) | t
+              "
+              [label]="'courses.attendance.manual.helpLabel' | t"
+            />
           </div>
         </header>
 
-        <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-          @for (status of store.activeStatuses(); track status.id) {
-            <li>
-              <app-attendance-status-chip
-                [letter]="status.letter"
-                [color]="status.color"
-                [name]="status.name"
-              />
-              <span class="count">{{ countOf(status.id) }}</span>
-            </li>
-          }
-        </ul>
-
-        <p class="hint">
-          {{
-            (entryMode() === 'KEYS'
-              ? 'courses.attendance.manual.hintKeys'
-              : 'courses.attendance.manual.hintChecks'
-            ) | t
-          }}
-        </p>
-
-        @if (isPastClass()) {
-          <generic-callout tone="info">
-            <p>{{ 'courses.attendance.manual.pastClass' | t }}</p>
-          </generic-callout>
-        }
-
-        <div class="mode">
+        <div class="method-row">
+          <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+            @for (status of legend(); track status.id) {
+              <li>
+                <app-attendance-status-chip
+                  [letter]="status.letter"
+                  [color]="status.color"
+                  [name]="status.name"
+                />
+                <span class="count">{{ countOf(status.id) }}</span>
+              </li>
+            }
+          </ul>
           <generic-segmented
             [label]="'courses.attendance.manual.modeLabel' | t"
             [options]="modeOptions()"
@@ -143,14 +142,21 @@ function todayIso(): string {
           />
         </div>
 
+        @if (isPastClass()) {
+          <generic-callout tone="info">
+            <p>{{ 'courses.attendance.manual.pastClass' | t }}</p>
+          </generic-callout>
+        }
+
         <app-attendance-manual-table
           [students]="current.students"
-          [statuses]="store.activeStatuses()"
+          [present]="groups().present"
+          [absent]="groups().absent"
+          [tags]="groups().tags"
           [entryMode]="entryMode()"
           [nextStudentKey]="nextStudentKey()"
           [marks]="draft()"
           [readOnly]="!canWrite()"
-          [canUnmark]="canUnmark"
           (markChange)="onMarkChange($event)"
         />
 
@@ -186,7 +192,7 @@ function todayIso(): string {
     .manual {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.75rem;
     }
 
     .toolbar {
@@ -199,15 +205,15 @@ function todayIso(): string {
 
     h2 {
       margin: 0;
-      font-size: var(--fs-h3);
-      color: var(--text-primary);
+      font-size: 1.05rem;
+      color: var(--tpi-text);
       overflow-wrap: anywhere;
     }
 
-    .counters,
-    .hint {
-      margin: 0;
-      color: var(--text-secondary);
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
     }
 
     .legend {
@@ -229,13 +235,18 @@ function todayIso(): string {
       color: var(--text-secondary);
     }
 
-    /* Sits right above the table, on its right edge. */
-    .mode {
+    /* The explanation and the way to take attendance share the line. */
+    .method-row {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: flex-end;
+      align-items: center;
+      justify-content: space-between;
       gap: 0.75rem;
+    }
+
+    /* The live region takes no room while it has nothing to say. */
+    .feedback:empty {
+      margin-block: -0.5rem;
     }
 
     .actions {
@@ -252,6 +263,7 @@ export class AttendanceManualPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly toasts = inject(AttendanceToastService);
 
   /** Class to mark, bound from the `classId` query parameter. */
   readonly classId = input<string | undefined>(undefined);
@@ -260,20 +272,20 @@ export class AttendanceManualPageComponent {
   protected readonly detail = this.service.classDetail(() => this.classId());
   protected readonly canWrite = this.facade.canWrite;
 
+  protected readonly groups = this.store.groups;
+
   /** Marks the professor has set; it starts as a copy of what the backend has. */
-  protected readonly draft = linkedSignal<Record<string, string | null>>(() =>
-    savedMarks(this.detail.value()),
+  protected readonly draft = linkedSignal<Record<string, AttendanceMark>>(() =>
+    savedMarks(this.detail.value(), this.groups().present?.id),
   );
 
   protected readonly isSaving = signal(false);
   protected readonly feedback = signal('');
   protected readonly feedbackIsError = signal(false);
 
-  // The mode and the key follow the saved settings, but change at once when the professor picks
-  // another one, so the buttons and the table never disagree while the change is being saved.
-  protected readonly entryMode = linkedSignal<AttendanceEntryMode>(
-    () => this.store.settings()?.entryMode ?? 'KEYS',
-  );
+  // The list always opens with the checkboxes; the professor can switch to the keyboard for the time
+  // the page is open, and the next time it opens with the checkboxes again.
+  protected readonly entryMode = signal<AttendanceEntryMode>('CHECKS');
   protected readonly nextStudentKey = linkedSignal(
     () => this.store.settings()?.nextStudentKey ?? DEFAULT_NEXT_STUDENT_KEY,
   );
@@ -293,9 +305,11 @@ export class AttendanceManualPageComponent {
     'attendance',
   ]);
 
-  protected readonly markedCount = computed(
-    () => Object.values(this.draft()).filter(statusId => statusId !== null).length,
-  );
+  /** Present, absent and the complementary tags, the way the table marks them. */
+  protected readonly legend = computed(() => {
+    const { present, absent, tags } = this.groups();
+    return [present, absent, ...tags].filter((status): status is AttendanceStatus => !!status);
+  });
 
   protected readonly classTitle = computed(() => {
     const current = this.detail.value();
@@ -308,37 +322,47 @@ export class AttendanceManualPageComponent {
     return current !== undefined && current.classDate < todayIso();
   });
 
-  /** Marks that differ from what is saved and can be sent: a cleared mark cannot be sent. */
+  /** Marks that differ from what is saved. */
   protected readonly pendingChanges = computed<AttendanceRecordInput[]>(() => {
-    const saved = savedMarks(this.detail.value());
-    return Object.entries(this.draft()).flatMap(([studentId, statusId]) =>
-      statusId !== null && statusId !== saved[studentId] ? [{ studentId, statusId }] : [],
+    const { present, absent } = this.groups();
+    if (!present || !absent) return [];
+    const saved = savedMarks(this.detail.value(), present.id);
+    return Object.entries(this.draft()).flatMap(([studentId, mark]) =>
+      sameAttendanceMark(mark, saved[studentId] ?? EMPTY_ATTENDANCE_MARK)
+        ? []
+        : [
+            {
+              studentId,
+              statusId: mark.present ? present.id : absent.id,
+              tagIds: mark.tagIds,
+              observation: mark.observation.trim() || null,
+            },
+          ],
     );
   });
 
-  /** A saved mark cannot be removed (there is no way to delete it), only an unsaved one. */
-  protected readonly canUnmark = (studentId: string): boolean =>
-    !savedMarks(this.detail.value())[studentId];
-
+  /** How many students carry a status: present and absent count the mark, a tag counts the tag. */
   protected countOf(statusId: string): number {
-    return Object.values(this.draft()).filter(id => id === statusId).length;
+    const { present, absent } = this.groups();
+    const marks = Object.values(this.draft());
+    if (statusId === present?.id) return marks.filter(mark => mark.present).length;
+    if (statusId === absent?.id) return marks.filter(mark => !mark.present).length;
+    return marks.filter(mark => mark.tagIds.includes(statusId)).length;
   }
 
   protected onMarkChange(change: AttendanceMarkChange): void {
     this.feedback.set('');
-    this.draft.update(marks => ({ ...marks, [change.studentId]: change.statusId }));
+    this.draft.update(marks => ({ ...marks, [change.studentId]: change.mark }));
   }
 
-  /** Persists the entry mode in the cohort settings, so every professor of it sees the same. */
   protected changeMode(mode: string): void {
     if ((mode !== 'KEYS' && mode !== 'CHECKS') || mode === this.entryMode()) return;
     this.entryMode.set(mode);
-    this.persist({ entryMode: mode });
   }
 
   /** Drops the unsaved marks and goes back to the start of the attendance module. */
   protected discard(): void {
-    this.draft.set(savedMarks(this.detail.value()));
+    this.draft.set(savedMarks(this.detail.value(), this.groups().present?.id));
     void this.router.navigate(this.startLink());
   }
 
@@ -352,25 +376,11 @@ export class AttendanceManualPageComponent {
       next: saved => {
         this.detail.set(saved);
         this.isSaving.set(false);
-        this.feedbackIsError.set(false);
-        this.feedback.set(this.i18n.t('courses.attendance.manual.saved'));
+        this.feedback.set('');
+        this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
       },
       error: (error: unknown) => {
         this.isSaving.set(false);
-        this.showError(error);
-      },
-    });
-  }
-
-  private persist(patch: Partial<UpdateAttendanceSettingsRequest>): void {
-    const settings = this.store.settings();
-    if (!settings || !this.canWrite()) return;
-    const { statuses: _statuses, ...rest } = settings;
-    this.store.saveSettings({ ...rest, ...patch }).subscribe({
-      error: (error: unknown) => {
-        // Put the screen back on what is saved.
-        this.entryMode.set(settings.entryMode);
-        this.nextStudentKey.set(settings.nextStudentKey);
         this.showError(error);
       },
     });

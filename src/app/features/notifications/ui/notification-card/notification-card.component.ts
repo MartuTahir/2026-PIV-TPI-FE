@@ -139,22 +139,22 @@ import {
       }
 
       .notification-card.urgent {
-        border: 2px solid var(--tpi-red-neon, #ef4444);
+        border: 2px solid var(--tpi-danger);
         background: linear-gradient(
           180deg,
-          rgba(239, 68, 68, 0.08) 0%,
+          color-mix(in srgb, var(--tpi-danger) 8%, transparent) 0%,
           var(--tpi-surface, #111827) 100%
         );
-        box-shadow: 0 0 12px rgba(239, 68, 68, 0.15);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--tpi-danger) 15%, transparent);
       }
 
       .notification-card.urgent:hover {
-        border-color: #f87171;
-        box-shadow: 0 0 16px rgba(239, 68, 68, 0.25);
+        border-color: color-mix(in srgb, var(--tpi-danger) 75%, white);
+        box-shadow: 0 0 16px color-mix(in srgb, var(--tpi-danger) 25%, transparent);
       }
 
       .notification-card.urgent:focus-visible {
-        outline: 2px solid #ef4444;
+        outline: 2px solid var(--tpi-danger);
         outline-offset: 2px;
       }
 
@@ -163,7 +163,7 @@ import {
       }
 
       .notification-card.urgent.unread {
-        border-left: 4px solid var(--tpi-red-neon, #ef4444);
+        border-left: 4px solid var(--tpi-danger);
       }
 
       .card-header {
@@ -182,7 +182,7 @@ import {
       }
 
       .urgent-icon-wrapper {
-        color: var(--tpi-red-neon, #ef4444);
+        color: var(--tpi-danger);
         display: flex;
         align-items: center;
       }

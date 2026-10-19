@@ -1,6 +1,8 @@
+import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -521,6 +523,55 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(availability).not.toHaveBeenCalled();
   });
 
+  describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
+    /** Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED. */
+    function archiveFirstChallengeNode(): { fixture: Fixture; section: Section; node: Activity } {
+      const target = store()
+        .sections()
+        .flatMap(s => s.activities)
+        .find(a => a.type === 'practical-challenge');
+      if (!target) throw new Error('the seed has no practical node');
+      const port = TestBed.inject(RoadmapDataPort);
+      const original = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        original(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(s => ({
+              ...s,
+              activities: s.activities.map(a =>
+                a.id === target.id ? { ...a, available: false, challengeUnavailable: true } : a,
+              ),
+            })),
+          })),
+        ),
+      );
+      store().reload();
+      return firstNodeWhere(a => a.id === target.id);
+    }
+
+    it('flags the node so the teacher tells it apart from one turned off by hand', () => {
+      const { fixture, node } = archiveFirstChallengeNode();
+
+      expect(text(fixture)).toContain('Desafío dado de baja');
+      expect(fixture.componentInstance.detailsOf({ kind: 'node', node })).toContain(
+        'Desafío dado de baja: elegí otro',
+      );
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('.node-flag')).toHaveLength(1);
+    });
+
+    it('opens the editor knowing the challenge was archived', () => {
+      const { fixture, section, node } = archiveFirstChallengeNode();
+      const component = fixture.componentInstance;
+
+      component.editNode(section.id, node);
+
+      expect(component.editing()?.challengeUnavailable).toBe(true);
+      expect(component.editing()?.available).toBe(false);
+    });
+  });
+
   it('shows the Motor retries read-only, and falls back to the catalogue if not the author', () => {
     const { fixture, section, node } = firstNodeWhere(a => !!a.challengeId);
     const component = fixture.componentInstance;
@@ -794,5 +845,150 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       // GenericIcon hides decorative names (trophy, medal…) in the sober appearance.
       expect(DECORATIVE_ICON_NAMES.has(icon)).toBe(false);
     }
+  });
+
+  it('opens the challenge creation filled with the node editor choices', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    component.addChallenge();
+    component.onCreateChallenge(section.id, {
+      title: 'Bucles',
+      description: 'Practicar for',
+      nodeType: 'practical-challenge',
+      difficulty: 'ADVANCED',
+    });
+
+    expect(component.editing()).toBeNull();
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);
+    const queryParams = navigate.mock.calls[0]?.[1]?.queryParams;
+    // The modality is chosen in the creation form, not fixed by the node editor.
+    expect(queryParams).not.toHaveProperty('type');
+    expect(queryParams).toMatchObject({
+      nodeChallengeType: 'PRACTICAL',
+      title: 'Bucles',
+      description: 'Practicar for',
+      difficulty: 'ADVANCED',
+      origin: 'course',
+      nodeUnitId: section.id,
+    });
+  });
+
+  /**
+   * Leaves the id of a challenge authored from the first unit's editor in the history state, and
+   * has the Motor answer it with that status.
+   */
+  function handBack(status: 'DRAFT' | 'PUBLISHED'): Section {
+    const section = store().sections()[0];
+    vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+      of({
+        content: [
+          {
+            id: 'motor-new-1',
+            title: 'Bucles',
+            description: 'Practicar for',
+            type: 'THEORETICAL',
+            difficulty: 'BASIC',
+            status,
+          },
+        ],
+      }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+    );
+    TestBed.inject(Location).replaceState('/courses/x', '', {
+      createdChallengeForNode: { nodeUnitId: section.id, challengeId: 'motor-new-1' },
+    });
+    return section;
+  }
+
+  it('creates the node of a challenge authored from its editor, only once', () => {
+    const location = TestBed.inject(Location);
+    const section = handBack('PUBLISHED');
+    const add = vi.spyOn(store(), 'addActivityAfterPrevious');
+
+    const fixture = mount(section.name);
+    mount(section.name);
+    fixture.detectChanges();
+
+    // The in-memory roadmap invents its own challenge ids, so the request is what is checked.
+    expect(add).toHaveBeenCalledTimes(1);
+    expect(add).toHaveBeenCalledWith(
+      section.id,
+      expect.objectContaining({
+        name: 'Bucles',
+        type: 'theoretical-challenge',
+        difficulty: 'BASIC',
+        challengeId: 'motor-new-1',
+        description: 'Practicar for',
+        available: true,
+      }),
+    );
+    expect(location.getState()).not.toHaveProperty('createdChallengeForNode');
+  });
+
+  it('creates the node of a draft challenge unavailable, for the professor to turn on', () => {
+    const section = handBack('DRAFT');
+    const add = vi.spyOn(store(), 'addActivityAfterPrevious');
+
+    mount(section.name);
+
+    expect(add).toHaveBeenCalledWith(
+      section.id,
+      expect.objectContaining({ challengeId: 'motor-new-1', available: false }),
+    );
+  });
+
+  it('reopens the node editor as it was when the challenge creation is cancelled', () => {
+    const section = store().sections()[0];
+    TestBed.inject(Location).replaceState('/courses/x', '', {
+      reopenNodeEditor: {
+        nodeUnitId: section.id,
+        title: 'Bucles',
+        description: 'Practicar for',
+        type: 'PRACTICAL',
+      },
+    });
+
+    const fixture = mount(section.name);
+
+    expect(fixture.componentInstance.editing()).toEqual(
+      expect.objectContaining({
+        isNew: true,
+        sectionId: section.id,
+        title: 'Bucles',
+        description: 'Practicar for',
+        nodeType: 'practical-challenge',
+      }),
+    );
+    expect(TestBed.inject(Location).getState()).not.toHaveProperty('reopenNodeEditor');
+  });
+
+  it("offers only the teacher's own published challenges in the node editor", () => {
+    const own = (id: string, status: string, type: string): Record<string, string> => ({
+      id,
+      status,
+      type,
+      title: id,
+      difficulty: 'BASIC',
+      authorId: 'me',
+    });
+    const service = TestBed.inject(ChallengesService);
+    const read = vi.spyOn(service, 'getOwnChallenges').mockReturnValue(
+      of({
+        content: [
+          own('pub', 'PUBLISHED', 'THEORETICAL'),
+          own('draft', 'DRAFT', 'PRACTICAL'),
+          own('old', 'ARCHIVED', 'PRACTICAL'),
+        ],
+      }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+    );
+    const { fixture } = unitWhere(() => true);
+
+    fixture.componentInstance.addChallenge();
+    const catalog = fixture.componentInstance.ownChallenges();
+
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ status: 'PUBLISHED' }));
+    expect(catalog.THEORETICAL.challenges.map(c => c.challengeId)).toEqual(['pub']);
+    expect(catalog.PRACTICAL.status).toBe('empty');
   });
 });

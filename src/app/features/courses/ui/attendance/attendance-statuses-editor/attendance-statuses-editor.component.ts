@@ -13,8 +13,6 @@ import {
   GenericButton,
   GenericCheckbox,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -22,7 +20,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  ATTENDANCE_STATUS_COLORS,
   AttendanceStatus,
   AttendanceStatusColor,
   UpdateAttendanceStatusRequest,
@@ -39,14 +36,13 @@ export interface AttendanceStatusEdit {
 export interface AttendanceStatusFieldErrors {
   name?: string;
   letter?: string;
-  value?: string;
 }
 
 /** Wait after the last keystroke before a change is sent. */
 const SAVE_DELAY_MS = 600;
 
 /** Text fields of a status that are typed, so they wait for the professor to stop. */
-type TextField = 'name' | 'letter' | 'value';
+type TextField = 'name' | 'letter';
 
 /**
  * Table of the statuses of a cohort. Every cell edits its status in place; the editor validates
@@ -59,7 +55,6 @@ type TextField = 'name' | 'letter' | 'value';
     GenericButton,
     GenericCheckbox,
     GenericInput,
-    GenericSelect,
     GenericTable,
     GenericTableCell,
     AttendanceStatusChipComponent,
@@ -75,23 +70,14 @@ type TextField = 'name' | 'letter' | 'value';
       [emptyMessage]="'courses.attendance.settings.statuses.empty' | t"
     >
       <ng-template genericTableCell="color" let-row>
-        <span class="color-cell">
-          <span class="color-chip">
-            <app-attendance-status-chip [letter]="row['letter']" [color]="colorOf(row['id'])" />
-          </span>
-          <generic-select
-            [label]="'courses.attendance.settings.statuses.color' | t"
-            [options]="colorOptions()"
-            [disabled]="readOnly()"
-            [value]="colorOf(row['id'])"
-            (valueChange)="onColor(row['id'], $event)"
-          />
+        <span class="color-chip">
+          <app-attendance-status-chip [letter]="row['letter']" [color]="colorOf(row['id'])" />
         </span>
       </ng-template>
       <ng-template genericTableCell="name" let-row>
         <generic-input
           [label]="'courses.attendance.settings.statuses.name' | t"
-          [disabled]="readOnly()"
+          [disabled]="readOnly() || isSystem(row['id'])"
           [value]="fieldValue(row['id'], 'name')"
           [error]="errorOf(row['id'], 'name')"
           [maxlength]="24"
@@ -107,22 +93,6 @@ type TextField = 'name' | 'letter' | 'value';
           [maxlength]="1"
           (valueChange)="onText(row['id'], 'letter', $event)"
         />
-      </ng-template>
-      <ng-template genericTableCell="value" let-row>
-        <span class="value-cell" [class.no-hint]="!isSystem(row['id'])">
-          <generic-input
-            type="number"
-            inputmode="decimal"
-            [label]="'courses.attendance.settings.statuses.value' | t"
-            [disabled]="readOnly() || isSystem(row['id'])"
-            [value]="fieldValue(row['id'], 'value')"
-            [error]="errorOf(row['id'], 'value')"
-            [hint]="
-              isSystem(row['id']) ? ('courses.attendance.settings.statuses.valueFixed' | t) : ''
-            "
-            (valueChange)="onText(row['id'], 'value', $event)"
-          />
-        </span>
       </ng-template>
       <ng-template genericTableCell="active" let-row>
         <generic-checkbox
@@ -152,20 +122,21 @@ type TextField = 'name' | 'letter' | 'value';
       display: block;
     }
 
-    .color-cell {
-      display: flex;
-      align-items: flex-end;
-      gap: 0.5rem;
-      min-width: 11rem;
+    /* Every cell of a row sits on the same line: the labels stay for screen readers only. */
+    /* TODO(ui-kit): GenericInput cannot hide its label, so it is hidden from here. */
+    :host ::ng-deep .tpi-field label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
-    /* Keeps the room of the "Fijo" hint, so a custom row is as tall as the system ones. */
-    .value-cell.no-hint {
-      display: block;
-      padding-bottom: 1.9rem;
+    :host ::ng-deep table.tpi-data td {
+      vertical-align: middle;
     }
 
-    /* The chip sits level with the control of the select, not with its label. */
     .color-chip {
       display: flex;
       align-items: center;
@@ -193,18 +164,10 @@ export class AttendanceStatusesEditorComponent {
 
   protected readonly pageSize = computed(() => Math.max(this.statuses().length, 1));
 
-  protected readonly colorOptions = computed<GenericSelectOption[]>(() =>
-    ATTENDANCE_STATUS_COLORS.map(color => ({
-      value: color,
-      label: this.i18n.t(`courses.attendance.colors.${color}`),
-    })),
-  );
-
   protected readonly columns = computed<GenericTableColumn[]>(() => [
-    { key: 'color', header: this.i18n.t('courses.attendance.settings.statuses.color') },
+    { key: 'color', header: this.i18n.t('courses.attendance.settings.statuses.preview') },
     { key: 'name', header: this.i18n.t('courses.attendance.settings.statuses.name') },
     { key: 'letter', header: this.i18n.t('courses.attendance.settings.statuses.letter') },
-    { key: 'value', header: this.i18n.t('courses.attendance.settings.statuses.value') },
     { key: 'active', header: this.i18n.t('courses.attendance.settings.statuses.active') },
     { key: 'remove', header: this.i18n.t('courses.attendance.settings.statuses.removeHeader') },
   ]);
@@ -215,7 +178,6 @@ export class AttendanceStatusesEditorComponent {
       color: status.color,
       name: status.name,
       letter: this.fieldValue(status.id, 'letter'),
-      value: status.value,
       active: status.active,
       remove: '',
     })),
@@ -239,19 +201,12 @@ export class AttendanceStatusesEditorComponent {
     if (draft !== undefined) return draft;
     const status = this.find(id);
     if (!status) return '';
-    return field === 'value' ? String(status.value) : status[field];
+    return status[field];
   }
 
   protected errorOf(statusId: unknown, field: TextField): string {
     const id = String(statusId);
     return this.localErrors()[id]?.[field] ?? this.serverErrors()[id]?.[field] ?? '';
-  }
-
-  protected onColor(statusId: unknown, color: string): void {
-    const id = String(statusId);
-    if (color !== this.find(id)?.color) {
-      this.edit.emit({ statusId: id, changes: { color: color as AttendanceStatusColor } });
-    }
   }
 
   protected onActive(statusId: unknown, active: boolean): void {
@@ -284,13 +239,8 @@ export class AttendanceStatusesEditorComponent {
     if (error) return;
 
     const changes: UpdateAttendanceStatusRequest =
-      field === 'value'
-        ? { value: Number(text) }
-        : field === 'letter'
-          ? { letter: text.trim() }
-          : { name: text.trim() };
-    const unchanged =
-      field === 'value' ? Number(text) === status.value : changes[field] === status[field];
+      field === 'letter' ? { letter: text.trim() } : { name: text.trim() };
+    const unchanged = changes[field] === status[field];
     this.clearDraft(statusId, field);
     if (!unchanged) {
       this.edit.emit({ statusId, changes });
@@ -316,10 +266,7 @@ export class AttendanceStatusesEditorComponent {
           })
         : '';
     }
-    const value = Number(text);
-    return text.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= 1
-      ? ''
-      : this.i18n.t('courses.attendance.settings.errors.invalidValue');
+    return '';
   }
 
   private setLocalError(statusId: string, field: TextField, message: string): void {

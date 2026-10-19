@@ -28,6 +28,7 @@ import {
   Difficulty,
   PracticalChallengeDetail,
   ProgrammingLanguage,
+  ResolutionMode,
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
@@ -74,6 +75,7 @@ const attemptDetail = (overrides: Partial<AttemptDetail> = {}): AttemptDetail =>
   challengeRepositoryUrl: null,
   challengeVersionCommitSha: null,
   status: AttemptStatus.Started,
+  resolutionMode: ResolutionMode.Workspace,
   creationDatetime: '2026-10-01T10:00:00Z',
   ...overrides,
 });

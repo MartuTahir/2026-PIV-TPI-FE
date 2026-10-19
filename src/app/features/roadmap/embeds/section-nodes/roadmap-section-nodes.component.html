@@ -80,6 +80,11 @@
           } @else {
             <span class="node-title">{{ node?.name }}</span>
           }
+          @if (node?.challengeUnavailable) {
+            <generic-badge class="node-flag" tone="danger" size="sm">
+              {{ 'roadmapNodes.challengeUnavailable' | t }}
+            </generic-badge>
+          }
         </span>
         @if (canWrite()) {
           <span class="node-actions">
@@ -149,21 +154,30 @@
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
+      [challengeUnavailable]="e.challengeUnavailable ?? false"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
       [materials]="store.materialChoicesOf(e.sectionId)"
-      [challengePool]="challengePoolStore.catalog()"
+      [challengePool]="ownChallenges()"
       [isNew]="e.isNew"
+      [hideNodeType]="
+        e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
+      "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
+      [canAddResource]="canLeaveToCreate()"
+      [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
-      (retryChallengePool)="challengePoolStore.reload()"
+      (retryChallengePool)="loadOwnChallenges()"
       (saveResult)="onSave($event)"
+      (addResource)="leaveToAddResource($event)"
+      (materialLinked)="confirmMaterialLinked()"
+      (createChallenge)="onCreateChallenge(e.sectionId, $event)"
     />
   }
 
