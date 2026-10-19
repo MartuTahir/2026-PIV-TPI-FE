@@ -17,11 +17,16 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericInput,
   GenericModal,
+  GenericPagination,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -90,10 +95,13 @@ interface InvitationRow {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericInput,
     GenericModal,
+    GenericPagination,
+    GenericSearchField,
     GenericSelect,
     GenericSpinner,
+    GenericTable,
+    GenericTableCell,
     TPipe,
     OverlayFocusDirective,
   ],
@@ -218,6 +226,38 @@ export class CohortInvitationsPageComponent {
     }));
   });
 
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`cohort.invitations.columns.${key}`);
+    return [
+      { key: 'studentNumber', header: header('studentNumber') },
+      { key: 'name', header: header('name') },
+      { key: 'email', header: header('email') },
+      { key: 'sent', header: header('sent') },
+      { key: 'status', header: header('status') },
+      { key: 'kind', header: header('kind') },
+      { key: 'reason', header: header('reason') },
+      { key: 'attempts', header: header('attempts'), align: 'right' },
+      { key: 'actions', header: header('actions'), align: 'right' },
+    ];
+  });
+
+  /** Flat rows for the table; the full row is looked up by `id` for tones and resend. */
+  readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.rows().map(row => ({
+      id: row.entry.id,
+      studentNumber: row.studentNumber,
+      name: row.name,
+      email: row.email,
+      sent: row.sentLabel,
+      status: row.statusLabel,
+      kind: row.kindLabel,
+      reason: row.reason,
+      attempts: row.attempts,
+      actions: '',
+    })),
+  );
+
   readonly isLoadingActions = signal(false);
   readonly isExporting = signal(false);
   readonly confirmSendOpen = signal(false);
@@ -252,12 +292,22 @@ export class CohortInvitationsPageComponent {
     this.page.set(0);
   }
 
-  prevPage(): void {
-    if (this.page() > 0) this.page.update(page => page - 1);
+  /** Tone of the status badge of the row with this entry id. */
+  toneOf(entryId: unknown): ArcadeTone {
+    return this.rowById(entryId)?.statusTone ?? INVITATION_STATUS_TONES.NOT_INVITED;
   }
 
-  nextPage(): void {
-    if (this.page() < this.totalPages() - 1) this.page.update(page => page + 1);
+  canResendRow(entryId: unknown): boolean {
+    return this.rowById(entryId)?.canResend ?? false;
+  }
+
+  resendById(entryId: unknown): void {
+    const row = this.rowById(entryId);
+    if (row) this.resend(row);
+  }
+
+  private rowById(entryId: unknown): InvitationRow | undefined {
+    return this.rows().find(row => row.entry.id === entryId);
   }
 
   reload(): void {

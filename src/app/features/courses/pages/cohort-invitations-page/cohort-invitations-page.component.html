@@ -80,9 +80,10 @@
   }
 
   <div class="toolbar">
-    <generic-input
+    <generic-search-field
       [label]="'cohort.invitations.search' | t"
       [placeholder]="'cohort.invitations.searchPlaceholder' | t"
+      [clearLabel]="'courses.list.searchClear' | t"
       [value]="search()"
       (valueChange)="onSearchChange($event)"
     />
@@ -134,88 +135,51 @@
         </div>
       }
     } @else {
-      <div class="table-card">
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>{{ 'cohort.invitations.columns.studentNumber' | t }}</th>
-                <th>{{ 'cohort.invitations.columns.name' | t }}</th>
-                <th>{{ 'cohort.invitations.columns.email' | t }}</th>
-                <th>{{ 'cohort.invitations.columns.sent' | t }}</th>
-                <th>{{ 'cohort.invitations.columns.status' | t }}</th>
-                <th>{{ 'cohort.invitations.columns.kind' | t }}</th>
-                <th>{{ 'cohort.invitations.columns.reason' | t }}</th>
-                <th class="attempts-col">{{ 'cohort.invitations.columns.attempts' | t }}</th>
-                <th class="actions-col">{{ 'cohort.invitations.columns.actions' | t }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of rows(); track row.entry.id) {
-                <tr>
-                  <td>{{ row.studentNumber }}</td>
-                  <td class="primary">{{ row.name }}</td>
-                  <td class="muted">{{ row.email }}</td>
-                  <td>{{ row.sentLabel }}</td>
-                  <td>
-                    <generic-badge [tone]="row.statusTone" appearance="solid" size="sm">
-                      {{ row.statusLabel }}
-                    </generic-badge>
-                  </td>
-                  <td class="muted">{{ row.kindLabel }}</td>
-                  <td class="muted">{{ row.reason }}</td>
-                  <td class="attempts-col">{{ row.attempts }}</td>
-                  <td class="actions-col">
-                    @if (canWrite() && row.canResend) {
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [disabled]="isLoadingActions()"
-                        [attr.aria-label]="'cohort.invitations.resendFor' | t: { email: row.email }"
-                        (click)="resend(row)"
-                      >
-                        {{ 'cohort.invitations.resend' | t }}
-                      </generic-button>
-                    } @else {
-                      <span class="muted">—</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <generic-table
+        [columns]="columns()"
+        [rows]="tableRows()"
+        [caption]="'cohort.invitations.title' | t"
+        [searchable]="false"
+        [pageSize]="pageSize()"
+        rowKey="id"
+      >
+        <ng-template genericTableCell="status" let-row>
+          <generic-badge [tone]="toneOf(row['id'])" appearance="solid" size="sm">
+            {{ row['status'] }}
+          </generic-badge>
+        </ng-template>
+        <ng-template genericTableCell="actions" let-row>
+          @if (canWrite() && canResendRow(row['id'])) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="isLoadingActions()"
+              [attr.aria-label]="'cohort.invitations.resendFor' | t: { email: row['email'] }"
+              (click)="resendById(row['id'])"
+            >
+              {{ 'cohort.invitations.resend' | t }}
+            </generic-button>
+          } @else {
+            <span class="muted">—</span>
+          }
+        </ng-template>
+      </generic-table>
 
       @if (totalPages() > 1) {
-        <nav class="pagination-bar" [attr.aria-label]="'cohort.invitations.pagination.label' | t">
-          <span class="pagination-info">
-            {{
-              'cohort.invitations.pagination.info'
-                | t: { page: page() + 1, totalPages: totalPages(), count: totalElements() }
-            }}
-          </span>
-          <div class="pagination-buttons">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="page() === 0"
-              [attr.aria-label]="'cohort.invitations.pagination.previous' | t"
-              (click)="prevPage()"
-            >
-              {{ 'cohort.invitations.pagination.previous' | t }}
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="page() >= totalPages() - 1"
-              [attr.aria-label]="'cohort.invitations.pagination.next' | t"
-              (click)="nextPage()"
-            >
-              {{ 'cohort.invitations.pagination.next' | t }}
-            </generic-button>
-          </div>
-        </nav>
+        <generic-pagination
+          class="pager"
+          [noun]="'cohort.invitations.pagination.noun' | t"
+          [showingLabel]="'cohort.invitations.pagination.showing' | t"
+          [ofLabel]="'cohort.invitations.pagination.of' | t"
+          [navLabel]="'cohort.invitations.pagination.label' | t"
+          [previousLabel]="'cohort.invitations.pagination.previous' | t"
+          [nextLabel]="'cohort.invitations.pagination.next' | t"
+          [pageLabel]="'cohort.invitations.pagination.page' | t"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [total]="totalElements()"
+          (pageChange)="page.set($event)"
+        />
       }
     }
   </main>

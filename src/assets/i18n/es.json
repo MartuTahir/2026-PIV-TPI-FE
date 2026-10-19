@@ -7871,7 +7871,10 @@
       "resend": "Reenviar",
       "pagination": {
         "label": "Paginación de invitaciones",
-        "info": "Página {{ page }} de {{ totalPages }} ({{ count }} registros)",
+        "noun": "invitaciones",
+        "showing": "Mostrando",
+        "of": "de",
+        "page": "Página",
         "previous": "Página anterior",
         "next": "Página siguiente"
       },
