@@ -76,6 +76,21 @@ h6 {
   --tpi-radius-sm: 4px;
   --tpi-radius-md: 6px;
   --tpi-radius-lg: 12px;
+
+  /* Padding of the shell content area. Pages that run edge to edge (the arcade attempt) cancel it
+     with these variables instead of repeating the numbers. The mobile values below follow the
+     shell breakpoint of `main-layout`. */
+  --shell-pad-top: 22px;
+  --shell-pad-inline: 32px;
+  --shell-pad-bottom: 32px;
+}
+
+@media (width <= 820px) {
+  :root {
+    --shell-pad-top: 18px;
+    --shell-pad-inline: 16px;
+    --shell-pad-bottom: 84px; /* leaves room for the bottom navigation */
+  }
 }
 
 input,

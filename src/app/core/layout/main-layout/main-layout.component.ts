@@ -99,11 +99,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     `
       :host {
         --shell-header-height: 3.5rem;
-        /* Pages that run edge to edge (the arcade attempt) cancel these instead of repeating them. */
         --shell-rail-width: 64px;
-        --shell-pad-top: 22px;
-        --shell-pad-inline: 32px;
-        --shell-pad-bottom: 32px;
         /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
         --page-gap: 1.25rem;
         display: block;
@@ -236,9 +232,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
         :host {
           --shell-rail-width: 0px;
-          --shell-pad-top: 18px;
-          --shell-pad-inline: 16px;
-          --shell-pad-bottom: 84px;
         }
 
         .shell:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) .content {
