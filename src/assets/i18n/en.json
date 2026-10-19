@@ -7085,7 +7085,6 @@
         "pageTitle": "Data monitor",
         "pageDescription": "Real-time monitoring of event freshness and ingestion across different topics and services.",
         "topics": "Topics",
-        "topicsDescription": "Event producer sources and services monitored by the administrator.",
         "notUpdatedTitle": "Not updated",
         "freshnessFailed": "Could not update freshness; displaying the latest received data.",
         "eventsFailed": "Could not update events; displaying the latest received.",
@@ -8572,6 +8571,28 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      }
+    },
+    "ingestion": {
+      "help": {
+        "sources": {
+          "title": "Topics",
+          "step1": "Each card, or row in the table view, is a topic that sends events to the Backoffice; the ones that need attention come first.",
+          "step2": "“Processed” are the accepted events; “Duplicates”, the discarded redeliveries; “with error” (“Errors” in the table), the ones that could not be processed.",
+          "step3": "“in the last hour” counts the processed events of the last 60 minutes; the error rate (“Error ratio” in the table) is all-time and leaves duplicates out."
+        },
+        "health": {
+          "title": "Topic states",
+          "step1": "The state tells whether a topic sends events on time and without failures: “Al día”, “Atrasado”, “Sin eventos” or “Con errores”.",
+          "step2": "“Atrasado” means more minutes than the threshold (PAR-23, 15 by default) without receiving events; “Sin eventos”, that no valid one has arrived yet.",
+          "step3": "“Con errores” means on time but with more than 5 % of its events failed; if it is also late, “Atrasado” is shown."
+        },
+        "events": {
+          "title": "Topic events",
+          "step1": "These are the latest events the Backoffice accepted from this topic, up to 50.",
+          "step2": "“Registration Date” is the date and time each event reached the Backoffice; “Event” says what happened, with a readable name.",
+          "step3": "Duplicates and failed events are not listed: they only add to the topic's counters, on its card or in the table."
+        }
       }
     }
   },
