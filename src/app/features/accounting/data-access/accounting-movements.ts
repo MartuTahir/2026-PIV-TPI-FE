@@ -9,19 +9,30 @@ export type MovementResource = 'coins' | 'lives';
 /** Resource filter of the movements list; `all` shows both. */
 export type MovementResourceFilter = 'all' | MovementResource;
 
-/** One row of the wallet movements list, normalized from either ledger. */
+/**
+ * One row of the wallet movements list, normalized from either ledger. The `id` only tells the
+ * rows apart for the view: it is never shown, and neither is the free text the backend sends.
+ */
 export interface WalletMovement {
   id: string;
   resource: MovementResource;
   /** Signed change: positive credits, negative debits. */
   amount: number;
+  /** What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". */
   title: string;
-  /** Kind of movement, shown under the title. */
-  kindLabel: string;
+  /** Short name of the kind for the detail: "Compra", "Subasta ganada". */
+  typeLabel: string;
+  /** Where it comes from ("Mercado", "Desafío"); null when the kind already says it all. */
+  originLabel: string | null;
   /** True for a reversal entry: it undoes an earlier movement instead of being a new one. */
   reversal: boolean;
+  /** True when a later reversal entry undid this movement. */
+  reversed: boolean;
   occurredAt: Date;
 }
+
+/** Where a movement comes from; labels are `accounting.movements.origins.*`. */
+type MovementOrigin = 'market' | 'challenge';
 
 /** Movements of one calendar day, newest first. */
 export interface MovementDayGroup {
@@ -115,6 +126,34 @@ const coinKindKey = (type: BackendCoinsMovement['movementType']): string =>
 const lifeKindKey = (type: BackendLivesMovement['movementType']): string =>
   `accounting.movements.kinds.lives.${type}`;
 
+/** i18n key of the short type of each coins movement (`accounting.movements.types.coins.*`). */
+const coinTypeKey = (type: BackendCoinsMovement['movementType']): string =>
+  `accounting.movements.types.coins.${type}`;
+
+/** i18n key of the short type of each lives movement (`accounting.movements.types.lives.*`). */
+const lifeTypeKey = (type: BackendLivesMovement['movementType']): string =>
+  `accounting.movements.types.lives.${type}`;
+
+/** Origin of each coins movement; a reversal has none, it points at the movement it undoes. */
+const COIN_ORIGINS: Record<BackendCoinsMovement['movementType'], MovementOrigin | null> = {
+  CHALLENGE_CREDIT: 'challenge',
+  DIRECT_PURCHASE_DEBIT: 'market',
+  AUCTION_WIN_DEBIT: 'market',
+  COINS_REVERSAL: null,
+};
+
+/** Origin of each lives movement; the starting lives and a reversal have none. */
+const LIFE_ORIGINS: Record<BackendLivesMovement['movementType'], MovementOrigin | null> = {
+  INITIAL_CREDIT: null,
+  CHALLENGE_DEDUCT: 'challenge',
+  CHALLENGE_RECOVERY_CREDIT: 'challenge',
+  LIFE_PURCHASE_CREDIT: 'market',
+  LIFE_REVERSAL: null,
+};
+
+const originLabel = (origin: MovementOrigin | null, translate: Translate): string | null =>
+  origin === null ? null : translate(`accounting.movements.origins.${origin}`);
+
 /**
  * Start of the period `months` back from `now`, as ISO-8601 for the `from` query param. When the
  * day does not exist in the target month (31 Mar minus 1 month) it clamps to that month's last day
@@ -134,8 +173,9 @@ export function periodStart(months: number, now: Date = new Date()): string {
 export type Translate = (key: string) => string;
 
 /**
- * Merges both ledgers into one list, newest first. `translate` names the kind of each
- * movement, which is also the title of a movement without a description.
+ * Merges both ledgers into one list, newest first. `translate` names each movement from its
+ * kind; the free text (`description`) the backend sends is never used, because it carries
+ * internal ids.
  */
 export function toWalletMovements(
   coins: readonly BackendCoinsMovement[],
@@ -147,18 +187,22 @@ export function toWalletMovements(
       id: `coins-${entry.id}`,
       resource: 'coins' as const,
       amount: entry.amount,
-      title: descriptionOr(entry.description, translate(coinKindKey(entry.movementType))),
-      kindLabel: translate(coinKindKey(entry.movementType)),
+      title: translate(coinKindKey(entry.movementType)),
+      typeLabel: translate(coinTypeKey(entry.movementType)),
+      originLabel: originLabel(COIN_ORIGINS[entry.movementType], translate),
       reversal: entry.movementType === 'COINS_REVERSAL',
+      reversed: Boolean(entry.reversedByEntryId),
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
       id: `lives-${entry.id}`,
       resource: 'lives' as const,
       amount: entry.quantity,
-      title: descriptionOr(entry.description, translate(lifeKindKey(entry.movementType))),
-      kindLabel: translate(lifeKindKey(entry.movementType)),
+      title: translate(lifeKindKey(entry.movementType)),
+      typeLabel: translate(lifeTypeKey(entry.movementType)),
+      originLabel: originLabel(LIFE_ORIGINS[entry.movementType], translate),
       reversal: entry.movementType === 'LIFE_REVERSAL',
+      reversed: Boolean(entry.reversedByEntryId),
       occurredAt: new Date(entry.createdDatetime),
     })),
   ];
@@ -175,7 +219,7 @@ export function filterMovements(
   return movements.filter(
     movement =>
       (resource === 'all' || movement.resource === resource) &&
-      (needle === '' || normalize(`${movement.title} ${movement.kindLabel}`).includes(needle)),
+      (needle === '' || normalize(movement.title).includes(needle)),
   );
 }
 
@@ -220,6 +264,27 @@ export interface DayLabels {
 }
 
 /**
+ * Short day of one movement for its row: today and yesterday by name, older days as day and
+ * month (`18 oct`) in `labels.locale`.
+ */
+export function movementDayLabel(
+  occurredAt: Date,
+  labels: DayLabels,
+  now: Date = new Date(),
+): string {
+  const key = dayKey(occurredAt);
+  if (key === dayKey(now)) {
+    return labels.today;
+  }
+  if (key === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) {
+    return labels.yesterday;
+  }
+  return new Intl.DateTimeFormat(labels.locale, { day: 'numeric', month: 'short' })
+    .format(occurredAt)
+    .replace('.', '');
+}
+
+/**
  * Groups already-sorted movements by calendar day. Today and yesterday are named;
  * older days use the long date of `labels.locale`.
  */
@@ -252,11 +317,6 @@ export function groupMovementsByDay(
     group.movements.push(movement);
   }
   return groups;
-}
-
-function descriptionOr(description: string | null, fallback: string): string {
-  const text = description?.trim();
-  return text === undefined || text === '' ? fallback : text;
 }
 
 /**

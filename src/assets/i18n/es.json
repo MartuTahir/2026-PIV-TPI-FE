@@ -7117,10 +7117,11 @@
       "detail": {
         "kind": "Tipo",
         "date": "Fecha y hora",
-        "amount": "Movimiento",
+        "amount": "Monto",
         "origin": "Origen",
         "reversal": "Revierte un movimiento anterior",
-        "id": "ID de operación"
+        "status": "Estado",
+        "reversed": "Revertido"
       },
       "resource": "Recurso",
       "resources": {
@@ -7170,19 +7171,38 @@
         "lifeOne": "vida",
         "lifeOther": "vidas"
       },
-      "kinds": {
+      "origins": {
+        "market": "Mercado",
+        "challenge": "Desafío"
+      },
+      "types": {
         "coins": {
-          "CHALLENGE_CREDIT": "Desafío",
-          "DIRECT_PURCHASE_DEBIT": "Mercado · Compra",
-          "AUCTION_WIN_DEBIT": "Mercado · Subasta",
+          "CHALLENGE_CREDIT": "Desafío resuelto",
+          "DIRECT_PURCHASE_DEBIT": "Compra",
+          "AUCTION_WIN_DEBIT": "Subasta ganada",
           "COINS_REVERSAL": "Reversión"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
-          "CHALLENGE_DEDUCT": "Desafío",
-          "CHALLENGE_RECOVERY_CREDIT": "Recuperación",
-          "LIFE_PURCHASE_CREDIT": "Mercado · Compra",
+          "CHALLENGE_DEDUCT": "Vida perdida",
+          "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada",
+          "LIFE_PURCHASE_CREDIT": "Compra",
           "LIFE_REVERSAL": "Reversión"
+        }
+      },
+      "kinds": {
+        "coins": {
+          "CHALLENGE_CREDIT": "Desafío resuelto",
+          "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",
+          "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
+          "COINS_REVERSAL": "Reversión de un movimiento"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Vidas iniciales",
+          "CHALLENGE_DEDUCT": "Vida perdida en un desafío",
+          "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
+          "LIFE_REVERSAL": "Reversión de un movimiento"
         }
       }
     },

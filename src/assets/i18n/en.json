@@ -7116,10 +7116,11 @@
       "detail": {
         "kind": "Type",
         "date": "Date and time",
-        "amount": "Change",
+        "amount": "Amount",
         "origin": "Origin",
         "reversal": "Reverts an earlier movement",
-        "id": "Operation ID"
+        "status": "Status",
+        "reversed": "Reverted"
       },
       "resource": "Resource",
       "resources": {
@@ -7169,19 +7170,38 @@
         "lifeOne": "life",
         "lifeOther": "lives"
       },
-      "kinds": {
+      "origins": {
+        "market": "Market",
+        "challenge": "Challenge"
+      },
+      "types": {
         "coins": {
-          "CHALLENGE_CREDIT": "Challenge",
-          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
-          "AUCTION_WIN_DEBIT": "Market · Auction",
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase",
+          "AUCTION_WIN_DEBIT": "Auction won",
           "COINS_REVERSAL": "Reversal"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
-          "CHALLENGE_DEDUCT": "Challenge",
-          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
-          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
+          "CHALLENGE_DEDUCT": "Life lost",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered",
+          "LIFE_PURCHASE_CREDIT": "Purchase",
           "LIFE_REVERSAL": "Reversal"
+        }
+      },
+      "kinds": {
+        "coins": {
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
+          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "COINS_REVERSAL": "Reversal of a movement"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Starting lives",
+          "CHALLENGE_DEDUCT": "Life lost in a challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
+          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_REVERSAL": "Reversal of a movement"
         }
       }
     },

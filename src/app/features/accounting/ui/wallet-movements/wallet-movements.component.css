@@ -144,6 +144,16 @@
 }
 
 .row {
+  /* Side padding of the line; the detail uses it to start where the title starts. */
+  --row-pad: var(--space-4);
+
+  /*
+   * The "more" button has a fixed column, so every amount of the list ends at the same place
+   * and the detail can end its last field right under them.
+   */
+  --more-width: 7rem;
+  --more-space: calc(var(--more-width) + var(--space-3));
+
   border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
 }
 
@@ -157,10 +167,10 @@
 
 .line {
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto auto;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto var(--more-width);
   gap: var(--space-3);
   align-items: center;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--row-pad);
 }
 
 .ico {
@@ -215,6 +225,27 @@
   white-space: nowrap;
 }
 
+/* While the detail is open the amount is shown there, so the line only keeps its place. */
+.row.open .amount {
+  visibility: hidden;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.amount-field {
+  text-align: right;
+}
+
+/*
+ * A negative amount takes a soft red, mixed with the text color so it is lighter than the
+ * urgent red and stays readable in both themes. The sign still says debit, not only the color.
+ */
+.loss {
+  color: color-mix(in srgb, var(--urgent) 65%, var(--text-primary));
+}
+
 .amount small {
   margin-left: var(--space-1);
   color: var(--text-muted);
@@ -223,6 +254,7 @@
 }
 
 .more {
+  justify-self: end;
   gap: var(--space-1);
   white-space: nowrap;
 }
@@ -235,12 +267,20 @@
   transform: rotate(180deg);
 }
 
+/*
+ * Detail under the line: its first field starts where the title starts (side padding + icon +
+ * gap of the line) and its last one, the amount, ends where the amounts of the list end. The
+ * space left is shared evenly between the fields.
+ */
 .detail {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-  gap: var(--space-3) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
   margin: 0;
-  padding: var(--space-1) var(--space-4) var(--space-4) var(--space-7);
+  padding: var(--space-3) calc(var(--row-pad) + var(--more-space)) var(--space-4)
+    calc(var(--row-pad) + 2.25rem + var(--space-3));
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
 }
 
 .detail div {
@@ -260,22 +300,6 @@
   color: var(--text-primary);
   font-size: var(--fs-ui);
   overflow-wrap: anywhere;
-}
-
-.detail .id {
-  grid-column: 1 / -1;
-  padding-top: var(--space-2);
-  border-top: 1px dashed var(--border-subtle);
-}
-
-.detail code {
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  user-select: all;
-}
-
-.num {
-  font-variant-numeric: tabular-nums;
 }
 
 .pager {
@@ -302,18 +326,18 @@
 }
 
 @media (width < 560px) {
+  .row {
+    --row-pad: var(--space-3);
+    --more-space: 0rem;
+  }
+
   .line {
     grid-template-columns: 2.25rem minmax(0, 1fr) auto;
-    padding: var(--space-2) var(--space-3);
   }
 
   .more {
     grid-column: 2 / -1;
     justify-self: start;
-  }
-
-  .detail {
-    padding: var(--space-1) var(--space-3) var(--space-4);
   }
 }
 

@@ -30,6 +30,7 @@ import {
   filterMovements,
   groupMovementsByDay,
   isMovementPeriod,
+  movementDayLabel,
   summarizeMovements,
 } from '../../data-access/accounting-movements';
 import type {
@@ -61,7 +62,8 @@ interface DayView extends MovementDayGroup {
 /**
  * Wallet movements of one course: filters (name, resource, period or a from/to range), the totals
  * of the whole period and the filtered movements grouped by day, one numbered page at a time. Each
- * movement opens a detail with its date, amount and operation id. The resource, period and range
+ * movement opens a detail with its type, origin, date and amount, and whether it was reverted;
+ * no id is ever shown. The resource, period and range
  * are models so the page can drive them (shortcuts of the stats strip, fetch window).
  */
 @Component({
@@ -226,6 +228,15 @@ export class WalletMovementsComponent {
 
   protected time(movement: WalletMovement): string {
     return this.clock().format(movement.occurredAt);
+  }
+
+  /** Short day of the row: "Hoy", "Ayer" or "18 oct". */
+  protected day(movement: WalletMovement): string {
+    return movementDayLabel(movement.occurredAt, {
+      locale: this.i18n.locale(),
+      today: this.text('accounting.movements.today'),
+      yesterday: this.text('accounting.movements.yesterday'),
+    });
   }
 
   protected when(movement: WalletMovement): string {
