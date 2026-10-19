@@ -4829,6 +4829,11 @@
       "suspiciousHint": "This excerpt appears to contain embedded instructions. Review the question carefully.",
       "approve": "Approve",
       "discard": "Discard",
+      "discardConfirm": {
+        "title": "Discard question {{ number }}?",
+        "message": "The question is discarded and does not go to the bank. You can set it back to pending later.",
+        "confirm": "Discard"
+      },
       "pending": "Mark as pending",
       "edit": "Edit",
       "limit": "This question has used all 3 regenerations.",

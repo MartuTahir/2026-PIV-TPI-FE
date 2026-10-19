@@ -4830,6 +4830,11 @@
       "suspiciousHint": "Este fragmento parece traer instrucciones incrustadas. Revisá la pregunta con más cuidado.",
       "approve": "Aprobar",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "¿Descartar la pregunta {{ number }}?",
+        "message": "La pregunta queda descartada y no pasa al banco. Después podés volver a ponerla en pendiente.",
+        "confirm": "Descartar"
+      },
       "pending": "Volver a pendiente",
       "edit": "Editar",
       "limit": "Ya se usaron las 3 regeneraciones de esta pregunta.",
