@@ -17,7 +17,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
   GenericText,
 } from '@2026-p4-fe/ui';
 
@@ -66,7 +66,7 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     GenericText,
     TPipe,
     EvidenceSummaryHeaderComponent,
@@ -74,9 +74,14 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     EvidenceTelemetryComponent,
   ],
   template: `
+    <generic-page-loading
+      [title]="'evidencePanel.loading' | t"
+      [level]="2"
+      [loading]="state() === 'loading'"
+    />
     @switch (state()) {
       @case ('loading') {
-        <generic-spinner [label]="'evidencePanel.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       }
       @case ('forbidden') {
         <generic-callout tone="danger" [title]="'evidencePanel.states.forbidden.title' | t">

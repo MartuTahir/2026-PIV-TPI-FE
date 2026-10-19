@@ -20,6 +20,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericPageLoading,
   GenericIconButton,
   GenericInput,
   GenericMenuItem,
@@ -87,6 +88,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericPageLoading,
     GenericSpinner,
     GenericIconButton,
     GenericInput,
@@ -192,11 +194,13 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <p>{{ error }}</p>
             </generic-callout>
           }
+          <generic-page-loading
+            [title]="'practicalAuthoringV2.loading' | t"
+            [level]="2"
+            [loading]="service.challenge.isLoading() || filesResource.isLoading()"
+          />
           @if (service.challenge.isLoading() || filesResource.isLoading()) {
-            <section class="state state-loading" aria-live="polite">
-              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
-              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
-            </section>
+            <!-- The page loading above covers the first load. -->
           } @else if (service.challenge.error() || filesResource.error()) {
             <generic-callout
               class="state"

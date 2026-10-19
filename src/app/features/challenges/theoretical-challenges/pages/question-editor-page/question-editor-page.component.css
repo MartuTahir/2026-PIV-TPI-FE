@@ -48,13 +48,6 @@
   margin-left: auto;
 }
 
-/* Loading & Alerts */
-.loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 3rem;
-}
-
 /* Form: the two columns fill the space between the header and the actions */
 .editor-form {
   display: flex;

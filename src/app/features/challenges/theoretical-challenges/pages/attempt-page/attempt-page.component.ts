@@ -38,7 +38,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
   GenericTitle,
@@ -200,7 +200,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericCallout,
     GenericIcon,
     GenericSegmented,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
     GenericTooltip,
     GenericViewToggle,
@@ -323,8 +323,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         </header>
       }
 
+      <generic-page-loading
+        [title]="'theoretical.attempt.loading' | t"
+        [level]="2"
+        [loading]="loading()"
+      />
       @if (loading()) {
-        <generic-spinner [label]="'theoretical.attempt.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       } @else if (loadError(); as message) {
         <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>

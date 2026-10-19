@@ -31,11 +31,12 @@
     }
   </header>
 
-  @if (isLoading()) {
-    <div class="loading-state">
-      <generic-spinner [label]="'theoryBankUi.editor.loading' | t" />
-    </div>
-  } @else {
+  <generic-page-loading
+    [title]="'theoryBankUi.editor.loading' | t"
+    [level]="2"
+    [loading]="isLoading()"
+  />
+  @if (!isLoading()) {
     <!-- Feedback Alerts -->
     @if (generalError()) {
       <div class="alert-container">

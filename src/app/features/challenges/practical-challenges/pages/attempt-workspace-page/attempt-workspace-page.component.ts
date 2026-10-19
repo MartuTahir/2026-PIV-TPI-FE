@@ -17,7 +17,7 @@ import {
   GenericEmptyState,
   GenericDrawer,
   GenericModal,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -102,7 +102,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
     GenericEmptyState,
     GenericDrawer,
     GenericModal,
-    GenericSpinner,
+    GenericPageLoading,
     AttemptContextPanelComponent,
     AttemptStatusBadgeComponent,
     AttemptTutorPanelComponent,
@@ -114,6 +114,10 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
     WorkspaceDiffViewerComponent,
   ],
   template: `
+    <generic-page-loading
+      [title]="'attemptWorkspace.loading' | t"
+      [loading]="state() === 'loading'"
+    />
     @switch (state()) {
       @case ('invalid-notice') {
         <generic-callout tone="danger" [title]="'attemptWorkspace.invalidNoticeTitle' | t">
@@ -126,7 +130,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       }
 
       @case ('loading') {
-        <generic-spinner [label]="'attemptWorkspace.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       }
 
       @case ('attempt-not-found') {

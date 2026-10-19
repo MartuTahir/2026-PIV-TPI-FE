@@ -17,7 +17,7 @@ import {
   GenericBadge,
   GenericCallout,
   GenericCard,
-  GenericSkeleton,
+  GenericPageLoading,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -105,7 +105,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     GenericBadge,
     GenericCallout,
     GenericCard,
-    GenericSkeleton,
+    GenericPageLoading,
     GenericSubtitle,
     GenericTitle,
     TPipe,
@@ -118,10 +118,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
         <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
       </header>
 
+      <generic-page-loading
+        [title]="'theoretical.attempt.review.loading' | t"
+        [level]="2"
+        [loading]="loading()"
+      />
       @if (loading()) {
-        <div role="status" [attr.aria-label]="'theoretical.attempt.review.loading' | t">
-          <generic-skeleton />
-        </div>
+        <!-- The page loading above covers the first load. -->
       } @else if (errorKey(); as key) {
         <generic-callout tone="danger" [title]="'theoretical.attempt.review.loadErrorTitle' | t">
           <p>{{ key | t }}</p>

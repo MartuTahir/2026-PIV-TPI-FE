@@ -160,7 +160,6 @@
 }
 
 .group-note,
-.state-loading,
 .state p {
   color: var(--tpi-text-secondary);
 }
