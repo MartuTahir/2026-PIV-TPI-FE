@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
@@ -53,6 +54,7 @@ const HISTORY_ROUTE = '/notifications';
     GenericEmptyState,
     GenericPopover,
     GenericSpinner,
+    CountBubbleDirective,
     NotificationFiltersComponent,
     TPipe,
   ],
