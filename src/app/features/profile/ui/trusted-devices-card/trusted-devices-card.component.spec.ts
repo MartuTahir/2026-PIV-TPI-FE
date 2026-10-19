@@ -7,6 +7,7 @@ import { TrustedDevicesCardComponent } from './trusted-devices-card.component';
 
 const device = (id: string, overrides: Partial<TrustedDevice> = {}): TrustedDevice => ({
   id,
+  name: null,
   device: 'Windows',
   browser: 'Chrome',
   ipAddress: '10.0.0.1',
@@ -49,10 +50,28 @@ describe('TrustedDevicesCardComponent', () => {
   };
 
   const deviceButton = (index: number): HTMLButtonElement =>
-    host.querySelectorAll<HTMLButtonElement>('.device button')[index];
+    host.querySelectorAll<HTMLButtonElement>(
+      '.device .row-actions generic-button:last-child button',
+    )[index];
 
   const confirmButton = (): HTMLButtonElement =>
     Array.from(host.querySelectorAll<HTMLButtonElement>('.confirm-actions button')).at(-1)!;
+
+  const renameButton = (id: string): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>(`[data-rename="${id}"] button`)!;
+
+  const field = (): HTMLInputElement => host.querySelector<HTMLInputElement>('form.edit input')!;
+
+  const typeName = (value: string): void => {
+    field().value = value;
+    field().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  const submitName = (): void => {
+    host.querySelector('form.edit')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+  };
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -173,5 +192,149 @@ describe('TrustedDevicesCardComponent', () => {
 
     expect(button('Revocar todos')?.disabled).toBe(true);
     expect(deviceButton(0).disabled).toBe(true);
+  });
+
+  it('shows when each device was added', () => {
+    create(LIST);
+
+    expect(host.textContent).toContain('Agregado el');
+    expect(host.querySelectorAll('.device')).toHaveLength(2);
+  });
+
+  it('uses the custom name as the title with the automatic label under it', () => {
+    create({
+      maxDevices: 5,
+      trimmed: 0,
+      items: [
+        device('d1', { name: 'Notebook de casa' }),
+        device('d2', { device: 'Android', browser: 'Firefox' }),
+      ],
+    });
+    const rows = host.querySelectorAll('.device');
+
+    expect(rows[0].querySelector('strong')?.textContent).toBe('Notebook de casa');
+    expect(rows[0].textContent).toContain('Windows · Chrome');
+    expect(rows[1].querySelector('strong')?.textContent).toBe('Android · Firefox');
+    expect(rows[1].querySelectorAll('generic-text')).toHaveLength(2);
+  });
+
+  it('opens the editor in the same row, prefilled, without a modal', () => {
+    create({ maxDevices: 5, trimmed: 0, items: [device('d1', { name: 'Notebook de casa' })] });
+
+    renameButton('d1').click();
+    fixture.detectChanges();
+
+    expect(field().value).toBe('Notebook de casa');
+    expect(host.textContent).toContain('Nombre del dispositivo');
+    expect(host.querySelector('.device form.edit')).not.toBeNull();
+    expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    expect(field().getAttribute('maxlength')).toBe('40');
+  });
+
+  it('gives the rename button an accessible name with the device', () => {
+    create({ maxDevices: 5, trimmed: 0, items: [device('d1', { name: 'Notebook de casa' })] });
+
+    expect(renameButton('d1').textContent).toContain('Renombrar');
+    expect(renameButton('d1').textContent).toContain('Notebook de casa');
+  });
+
+  it('emits the trimmed name when saving', () => {
+    create(LIST);
+    const renamed = vi.fn();
+    fixture.componentInstance.rename.subscribe(renamed);
+    renameButton('d2').click();
+    fixture.detectChanges();
+
+    typeName('  Notebook de casa  ');
+    submitName();
+
+    expect(renamed).toHaveBeenCalledWith({
+      device: LIST.items[1],
+      name: 'Notebook de casa',
+    });
+  });
+
+  it('emits a null name when saving an empty or blank field', () => {
+    const OLD = device('d1', { name: 'Viejo' });
+    create({ maxDevices: 5, trimmed: 0, items: [OLD] });
+    const renamed = vi.fn();
+    fixture.componentInstance.rename.subscribe(renamed);
+    renameButton('d1').click();
+    fixture.detectChanges();
+
+    typeName('   ');
+    submitName();
+
+    expect(renamed).toHaveBeenCalledWith({
+      device: OLD,
+      name: null,
+    });
+  });
+
+  it('does not emit a name longer than 40 characters and says why', () => {
+    create(LIST);
+    const renamed = vi.fn();
+    fixture.componentInstance.rename.subscribe(renamed);
+    renameButton('d2').click();
+    fixture.detectChanges();
+
+    typeName('a'.repeat(41));
+    submitName();
+
+    expect(renamed).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('hasta 40 caracteres');
+  });
+
+  it('shows the validation error the backend returned next to the field', () => {
+    create(LIST, { renameError: 'profile.trustedDevices.nameInvalid' });
+    renameButton('d2').click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Ese nombre no es válido');
+  });
+
+  it('cancels with the button and with Escape, emitting nothing', () => {
+    create(LIST);
+    const renamed = vi.fn();
+    fixture.componentInstance.rename.subscribe(renamed);
+
+    renameButton('d2').click();
+    fixture.detectChanges();
+    click('Cancelar');
+    expect(host.querySelector('form.edit')).toBeNull();
+
+    renameButton('d2').click();
+    fixture.detectChanges();
+    field().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(host.querySelector('form.edit')).toBeNull();
+    expect(renamed).not.toHaveBeenCalled();
+  });
+
+  it('disables the editor and swaps the button text while saving', () => {
+    create(LIST, { renameBusy: true });
+    fixture.componentRef.setInput('editingId', 'd2');
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Guardando…');
+    const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('form.edit button'));
+    expect(buttons.every(item => item.disabled)).toBe(true);
+    expect(deviceButton(0).disabled).toBe(true);
+  });
+
+  it('puts the focus on the field when the editor opens and back on the button when it closes', async () => {
+    create(LIST);
+    document.body.appendChild(host);
+
+    renameButton('d2').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(field());
+
+    click('Cancelar');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(renameButton('d2'));
+
+    host.remove();
   });
 });

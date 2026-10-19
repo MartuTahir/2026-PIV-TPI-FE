@@ -29,6 +29,10 @@ const ERROR_KEYS: Record<string, string> = {
         (retry)="reload()"
         (revokeOne)="revokeOne($event)"
         (revokeAll)="revokeAll()"
+        [(editingId)]="editingId"
+        [renameBusy]="renameBusy()"
+        [renameError]="renameError()"
+        (rename)="rename($event.device, $event.name)"
       />
     }
   `,
@@ -42,6 +46,11 @@ export class TrustedDevicesPanelComponent {
   /** The administrator turned the feature off (limit 0): the whole section is hidden. */
   protected readonly disabledByAdmin = computed(() => this.list()?.maxDevices === 0);
   protected readonly busy = signal(false);
+  /** Id of the device being renamed in its row, null when no editor is open. */
+  protected readonly editingId = signal<string | null>(null);
+  protected readonly renameBusy = signal(false);
+  /** i18n key of the validation error the backend returned for the name. */
+  protected readonly renameError = signal<string | null>(null);
   /** The first read failed: nothing to show yet, so the card offers to retry. */
   protected readonly loadFailed = signal(false);
 
@@ -62,6 +71,40 @@ export class TrustedDevicesPanelComponent {
 
   protected revokeOne(device: TrustedDevice): void {
     this.run(this.api.revoke(device.id), 'profile.trustedDevices.revokedOne');
+  }
+
+  protected rename(device: TrustedDevice, name: string | null): void {
+    if (this.renameBusy()) return;
+    this.renameBusy.set(true);
+    this.renameError.set(null);
+    this.api.rename(device.id, name).subscribe({
+      next: updated => {
+        this.renameBusy.set(false);
+        this.list.update(list =>
+          list
+            ? { ...list, items: list.items.map(item => (item.id === updated.id ? updated : item)) }
+            : list,
+        );
+        this.editingId.set(null);
+        this.toast.success(this.i18n.t('profile.trustedDevices.renamed'));
+      },
+      error: (error: unknown) => {
+        this.renameBusy.set(false);
+        const slug = error instanceof ApiError ? error.slug : null;
+        if (slug === 'validation') {
+          // Stays in the editor, with the message next to the field.
+          this.renameError.set('profile.trustedDevices.nameInvalid');
+          return;
+        }
+        this.editingId.set(null);
+        if (slug === 'trusted-device-not-found') {
+          this.toast.warning(this.i18n.t(ERROR_KEYS[slug]));
+          this.reload();
+          return;
+        }
+        this.toast.error(this.i18n.t('profile.trustedDevices.errors.renameFailed'));
+      },
+    });
   }
 
   protected revokeAll(): void {

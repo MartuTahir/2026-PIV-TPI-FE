@@ -49,37 +49,101 @@
         <ul class="devices" [attr.aria-label]="'profile.trustedDevices.listLabel' | t">
           @for (row of rows(); track row.device.id) {
             <li class="device">
-              <div class="info">
-                <div class="name">
-                  <strong>{{ row.name }}</strong>
-                  @if (row.device.current) {
-                    <generic-badge tone="success" size="sm">
-                      {{ 'profile.trustedDevices.current' | t }}
-                    </generic-badge>
+              @if (editingId() === row.device.id) {
+                <form
+                  class="edit"
+                  [attr.data-edit]="row.device.id"
+                  novalidate
+                  (ngSubmit)="saveRename(row.device)"
+                  (keydown.escape)="cancelRename()"
+                >
+                  <generic-input
+                    [label]="'profile.trustedDevices.renameLabel' | t"
+                    [hint]="'profile.trustedDevices.renameHint' | t"
+                    [error]="fieldErrorKey() ? (fieldErrorKey() ?? '' | t) : ''"
+                    [maxlength]="maxNameLength"
+                    [value]="draft()"
+                    [disabled]="renameBusy()"
+                    (valueChange)="draft.set($event)"
+                  />
+                  <div class="edit-actions">
+                    <generic-button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      [disabled]="renameBusy()"
+                    >
+                      {{
+                        (renameBusy()
+                          ? 'profile.trustedDevices.saving'
+                          : 'profile.trustedDevices.save'
+                        ) | t
+                      }}
+                    </generic-button>
+                    <generic-button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="renameBusy()"
+                      (click)="cancelRename()"
+                    >
+                      {{ 'profile.trustedDevices.cancel' | t }}
+                    </generic-button>
+                  </div>
+                </form>
+              } @else {
+                <div class="info">
+                  <div class="name">
+                    <strong translate="no">{{ row.title }}</strong>
+                    @if (row.device.current) {
+                      <generic-badge tone="success" size="sm">
+                        {{ 'profile.trustedDevices.current' | t }}
+                      </generic-badge>
+                    }
+                  </div>
+                  @if (row.subtitle) {
+                    <generic-text size="sm">
+                      <span translate="no">{{ row.subtitle }}</span>
+                    </generic-text>
                   }
+                  <generic-text size="sm">
+                    {{ 'profile.trustedDevices.addedOn' | t: { date: row.createdExact } }}
+                  </generic-text>
+                  <generic-text size="sm">
+                    {{ 'profile.trustedDevices.lastUsed' | t }}
+                    <time [attr.datetime]="row.device.lastUsedAt" [title]="row.lastUsedExact">
+                      {{ row.lastUsedRelative }}
+                    </time>
+                    @if (row.location) {
+                      · {{ row.location }}
+                    }
+                    @if (row.device.ipAddress) {
+                      · {{ row.device.ipAddress }}
+                    }
+                  </generic-text>
                 </div>
-                <generic-text size="sm">
-                  {{ 'profile.trustedDevices.lastUsed' | t }}
-                  <time [attr.datetime]="row.device.lastUsedAt" [title]="row.lastUsedExact">
-                    {{ row.lastUsedRelative }}
-                  </time>
-                  @if (row.location) {
-                    · {{ row.location }}
-                  }
-                  @if (row.device.ipAddress) {
-                    · {{ row.device.ipAddress }}
-                  }
-                </generic-text>
-              </div>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="busy()"
-                (click)="askOne(row.device)"
-              >
-                {{ 'profile.trustedDevices.revoke' | t }}
-                <span class="tpi-sr-only">{{ row.name }}</span>
-              </generic-button>
+                <div class="row-actions">
+                  <generic-button
+                    variant="quiet"
+                    size="sm"
+                    [attr.data-rename]="row.device.id"
+                    [disabled]="busy() || renameBusy()"
+                    (click)="startRename(row.device)"
+                  >
+                    {{ 'profile.trustedDevices.rename' | t }}
+                    <span class="tpi-sr-only">{{ row.title }}</span>
+                  </generic-button>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="busy() || renameBusy()"
+                    (click)="askOne(row.device)"
+                  >
+                    {{ 'profile.trustedDevices.revoke' | t }}
+                    <span class="tpi-sr-only">{{ row.title }}</span>
+                  </generic-button>
+                </div>
+              }
             </li>
           }
         </ul>
