@@ -19,7 +19,9 @@ export const SYSTEM_SETTING_KEYS = {
 export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
 
 /** Languages the platform ships dictionaries for (SYS-01). */
-export type SystemLanguage = 'es' | 'en';
+export const SUPPORTED_LANGUAGES = ['es', 'en'] as const;
+
+export type SystemLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 /**
  * Locales the front can format numbers and dates with (SYS-04). Angular pipes and
@@ -112,7 +114,21 @@ const isTimeZone = (value: unknown): value is string => {
 const isNumberLocale = (value: unknown): value is SystemNumberLocale =>
   (SUPPORTED_NUMBER_LOCALES as readonly unknown[]).includes(value);
 
-const isLanguage = (value: unknown): value is SystemLanguage => value === 'es' || value === 'en';
+const isLanguage = (value: unknown): value is SystemLanguage =>
+  (SUPPORTED_LANGUAGES as readonly unknown[]).includes(value);
+
+/**
+ * The date and time patterns the backend accepts for SYS-03 (`SystemSettingRules`): day, month
+ * and year, optional hour, minute, second and am/pm letters, and plain separators, up to 40
+ * characters. Any value it stores is kept; anything else (other letters, quoted text) falls back.
+ */
+const DATE_TIME_PATTERN = /^(?=.*d)(?=.*M)(?=.*y)[dMyHhmsa /.:,-]+$/;
+const MAX_DATE_TIME_PATTERN_LENGTH = 40;
+
+const isDateTimeFormat = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= MAX_DATE_TIME_PATTERN_LENGTH &&
+  DATE_TIME_PATTERN.test(value);
 
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0;
@@ -134,9 +150,12 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
  * so one bad value never hides the others.
  */
 export function toSystemSettings(entries: readonly SystemSetting[] | undefined): SystemSettings {
-  // A body that is not a list (e.g. wrapped in an object) counts as nothing arrived.
-  const list: readonly SystemSetting[] = Array.isArray(entries)
-    ? (entries as readonly SystemSetting[])
+  // A body that is not a list (e.g. wrapped in an object) counts as nothing arrived,
+  // and an item that is not an object is skipped instead of breaking every key.
+  const list = Array.isArray(entries)
+    ? (entries as readonly unknown[]).filter(
+        (entry): entry is SystemSetting => typeof entry === 'object' && entry !== null,
+      )
     : [];
   const byKey = new Map(list.map(entry => [entry.key, entry.value]));
   const pick = <T>(
@@ -153,7 +172,7 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
     timeZone: pick(SYSTEM_SETTING_KEYS.timeZone, isTimeZone, DEFAULT_SYSTEM_SETTINGS.timeZone),
     dateTimeFormat: pick(
       SYSTEM_SETTING_KEYS.dateTimeFormat,
-      isNonBlankString,
+      isDateTimeFormat,
       DEFAULT_SYSTEM_SETTINGS.dateTimeFormat,
     ),
     numberLocale: pick(

@@ -103,7 +103,7 @@ describe('CourseCsvButtonComponent', () => {
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
 
-    component.download();
+    component.requestDownload();
 
     expect(downloadSpy).not.toHaveBeenCalled();
   });

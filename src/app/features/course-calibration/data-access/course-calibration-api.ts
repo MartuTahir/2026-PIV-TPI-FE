@@ -70,11 +70,17 @@ export const QUIET_WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, 
 export const coursePath = (courseId: string): string =>
   `/llm/courses/${encodeURIComponent(courseId)}`;
 
-/** The Idempotency-Key the start endpoints require: fresh unless a retry passes its own. */
-const idempotent = (
+/**
+ * The Idempotency-Key the start endpoints require: fresh unless a retry passes its own.
+ *
+ * @param options the wire options to send it with (`QUIET_WIRE` for screens that explain their
+ *   own failures)
+ */
+export const idempotent = (
   key: string = crypto.randomUUID(),
+  options: typeof WIRE = WIRE,
 ): { headers: HttpHeaders; context: typeof WIRE.context } => ({
-  ...WIRE,
+  ...options,
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
 });
 
