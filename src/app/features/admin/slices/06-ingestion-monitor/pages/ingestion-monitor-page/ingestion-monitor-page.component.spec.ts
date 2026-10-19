@@ -4,6 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import {
@@ -98,7 +100,10 @@ describe('IngestionMonitorPageComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [IngestionMonitorPageComponent],
-      providers: [{ provide: IngestionMonitorService, useValue: serviceStub }],
+      providers: [
+        { provide: IngestionMonitorService, useValue: serviceStub },
+        provideSpanishI18n(),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionMonitorPageComponent);
     fixture.detectChanges();

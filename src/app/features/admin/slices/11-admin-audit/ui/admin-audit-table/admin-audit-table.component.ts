@@ -63,13 +63,12 @@ const TRACE_PREVIEW_LENGTH = 8;
         [description]="'admin.backoffice.audit.table.emptyDescription' | t"
       />
     } @else {
-      <!-- TODO(ui-kit): GenericTable takes no caption or aria-label and renders its headers
-           without scope (issue drafted, not opened yet); name the table once the kit accepts it. -->
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="entries().length"
+        [caption]="'admin.backoffice.audit.table.caption' | t"
       >
         <ng-template genericTableCell="action" let-row>
           <div class="cell-line">

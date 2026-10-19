@@ -10,6 +10,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import {
   ALERT_INDICATOR_LABELS,
   ALERT_INDICATOR_UNITS,
@@ -31,7 +32,7 @@ const ROW_ACTIONS: GenericTableAction[] = [
 @Component({
   selector: 'app-alert-threshold-table',
   standalone: true,
-  imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell],
+  imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
   templateUrl: './alert-threshold-table.component.html',
   styleUrl: './alert-threshold-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

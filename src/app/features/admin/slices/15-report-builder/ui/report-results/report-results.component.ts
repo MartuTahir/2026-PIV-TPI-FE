@@ -14,6 +14,8 @@ import {
   ReportRunResponse,
   RiskLevel,
 } from '../../../../data-access/reports.models';
+import { TPipe } from '../../../../../../core/i18n';
+
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
 import {
   DIMENSION_LABELS,
@@ -35,7 +37,7 @@ const UNNAMED_COURSE = 'Curso sin nombre';
  */
 @Component({
   selector: 'app-report-results',
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericTable],
+  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericTable, TPipe],
   templateUrl: './report-results.component.html',
   styleUrl: './report-results.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -5003,6 +5003,8 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "reportBuilder": { "resultsCaption": "Report results" },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",
@@ -5383,6 +5385,7 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
         "tabLabel": "Choose which role to see",
@@ -5453,6 +5456,7 @@
         "setBudgetEmpty": "No course to edit"
       },
       "providers": {
+        "tableCaption": "Balance by provider",
         "title": "Balance by provider",
         "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
         "includeNonAi": "Include courses without AI",
@@ -5518,6 +5522,7 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
@@ -5752,6 +5757,7 @@
           "system": "System"
         },
         "table": {
+          "caption": "Administrative audit history",
           "columns": {
             "occurredAt": "When",
             "event": "Event",
@@ -6109,6 +6115,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Calibration runs",
         "title": "Calibration runs",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
@@ -6215,6 +6222,7 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "tableCaption": "Students of the course",
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",

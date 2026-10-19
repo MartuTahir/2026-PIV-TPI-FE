@@ -5004,6 +5004,8 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Umbrales de alerta configurados" },
+    "reportBuilder": { "resultsCaption": "Resultados del reporte" },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",
@@ -5384,6 +5386,7 @@
         "noModels": "No hay modelos registrados para este dominio en el período."
       },
       "users": {
+        "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
         "tabLabel": "Elegí qué rol ver",
@@ -5454,6 +5457,7 @@
         "setBudgetEmpty": "Sin curso para editar"
       },
       "providers": {
+        "tableCaption": "Saldo por proveedor",
         "title": "Saldo por proveedor",
         "subtitle": "Estado financiero, consumo acumulado y fondos aportados a cada proveedor de IA.",
         "includeNonAi": "Incluir cursos sin IA",
@@ -5519,6 +5523,7 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Últimos eventos de ingesta del tema" },
       "title": "Backoffice",
       "nav": {
         "home": "Resumen",
@@ -5753,6 +5758,7 @@
           "system": "Sistema"
         },
         "table": {
+          "caption": "Historial de auditoría administrativa",
           "columns": {
             "occurredAt": "Cuándo",
             "event": "Evento",
@@ -6110,6 +6116,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Corridas de calibración",
         "title": "Corridas de calibración",
         "operationFailed": "No se pudo completar la operación",
         "successTitle": "Calibración",
@@ -6216,6 +6223,7 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "tableCaption": "Alumnos del curso",
       "notice": {
         "open": "Enviar recordatorio",
         "title": "Recordatorio pedagógico",
