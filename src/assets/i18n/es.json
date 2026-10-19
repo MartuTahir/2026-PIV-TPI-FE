@@ -187,6 +187,17 @@
         "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
         "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
         "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+      },
+      "technicalRubric": {
+        "title": "Rúbrica técnica",
+        "step1": "Es el conjunto de criterios usado para evaluar la calidad técnica de tu código.",
+        "step2": "Muestra los pesos y las comprobaciones disponibles para este intento."
+      },
+      "aiEvaluation": {
+        "title": "Evaluación del uso de IA",
+        "step1": "Es la valoración del uso del tutor de IA durante este intento.",
+        "step2": "Muestra el puntaje original y las explicaciones por criterio; si hubo una revisión docente, su puntaje aparece por separado.",
+        "step3": "No es la calidad técnica del código."
       }
     },
     "title": "Revisión del intento",
@@ -343,8 +354,23 @@
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms."
     },
+    "aiEvaluation": {
+      "title": "Evaluación del uso de IA",
+      "scope": "Este resultado corresponde al uso del tutor de IA en este intento; no es la calidad técnica del código.",
+      "originalScore": "Puntaje original del evaluador",
+      "currentScore": "Puntaje vigente tras revisión docente",
+      "originalCriteria": "Los criterios y sus explicaciones corresponden a la evaluación original, no a la revisión docente.",
+      "evaluatedAt": "Evaluación original: {{ date }}",
+      "weight": "Peso en el resultado: {{ weight }} %",
+      "noJustification": "El evaluador no publicó una explicación para este criterio.",
+      "noCriteria": "No hay un desglose de criterios disponible.",
+      "loading": "Cargando la evaluación del uso de IA…",
+      "unavailable": "No hay una evaluación del uso de IA publicada para este intento. Esto no indica un puntaje de cero.",
+      "failed": "No se pudo consultar la evaluación del uso de IA",
+      "failedBody": "La revisión técnica sigue disponible. Intentá consultar esta evaluación nuevamente."
+    },
     "rubric": {
-      "title": "Cómo se evaluó este intento",
+      "title": "Rúbrica de la evaluación técnica",
       "mode": {
         "preset": "Esquema predefinido",
         "custom": "Rúbrica personalizada"
