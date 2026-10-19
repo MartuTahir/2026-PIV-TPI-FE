@@ -39,7 +39,7 @@ import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.comp
           (saved)="save($event)"
         />
       } @else if (hasError()) {
-        <generic-callout tone="red" [title]="'rubricAuthoring.loadError' | t">
+        <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
           <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>
           <generic-button variant="secondary" size="sm" (click)="service.reload()">
             {{ 'rubricAuthoring.retry' | t }}

@@ -103,6 +103,15 @@ describe('MainLayoutComponent', () => {
     expect(document.activeElement).toBe(main());
   });
 
+  it('describes the panel separator with its keyboard help instead of a native title', () => {
+    create();
+    const separator = host.querySelector<HTMLElement>('[role="separator"]');
+    const helpId = separator?.getAttribute('aria-describedby') ?? '';
+
+    expect(separator?.hasAttribute('title')).toBe(false);
+    expect(host.querySelector(`#${helpId}`)?.textContent).toContain('flechas izquierda y derecha');
+  });
+
   it('makes the main content programmatically focusable only', () => {
     create();
 

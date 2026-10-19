@@ -1,5 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import {
   CreateNotificationTriggerRequest,
@@ -65,7 +69,10 @@ describe('TriggerFormModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [TriggerFormModalComponent],
-      providers: [{ provide: NotificationTriggerService, useValue: serviceStub }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: NotificationTriggerService, useValue: serviceStub },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerFormModalComponent);
@@ -84,6 +91,19 @@ describe('TriggerFormModalComponent', () => {
       expect(component.form.controls.triggerId.enabled).toBe(true);
       expect(component.form.controls.status.value).toBe('ACTIVO');
       expect(component.form.controls.channel.value).toBe('IN_APP');
+    });
+
+    it('ties the save button to the form as its submit button, so Enter submits', () => {
+      const form = compiled.querySelector<HTMLFormElement>('form#trigger-form');
+      const save = compiled.querySelector<HTMLButtonElement>('button[type="submit"]');
+
+      expect(form).not.toBeNull();
+      expect(save?.getAttribute('form')).toBe('trigger-form');
+      expect(save?.form).toBe(form);
+
+      const submitted = vi.spyOn(component, 'onSubmit');
+      form!.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(submitted).toHaveBeenCalled();
     });
 
     it('blocks submission when mandatory fields are missing and marks them as touched', () => {
@@ -219,7 +239,7 @@ describe('TriggerFormModalComponent', () => {
     });
 
     it('displays template reassignment label and current template indicator', () => {
-      const templateLabel = compiled.querySelector('label[for="templateId"]')?.textContent;
+      const templateLabel = compiled.querySelector('.field-template-id label')?.textContent;
       expect(templateLabel).toContain('Reasignar Plantilla (Template ID)');
 
       const currentTemplateBox = compiled.querySelector('.current-template-box');
@@ -235,9 +255,12 @@ describe('TriggerFormModalComponent', () => {
       });
       fixture.detectChanges();
 
-      const warningText = compiled.querySelector('.system-warning');
-      expect(warningText).not.toBeNull();
-      expect(warningText?.textContent).toContain('Disparador obligatorio del sistema');
+      const statusField = compiled.querySelector('.field-status');
+      expect(statusField?.textContent).toContain('Disparador obligatorio del sistema');
+      const paused = Array.from(statusField?.querySelectorAll('option') ?? []).find(
+        option => option.value === 'INACTIVO',
+      );
+      expect(paused?.disabled).toBe(true);
 
       // Attempt to force INACTIVO and submit
       component.form.controls.status.setValue('INACTIVO');
@@ -277,54 +300,59 @@ describe('TriggerFormModalComponent', () => {
       compiled = fixture.nativeElement as HTMLElement;
     });
 
-    it('exposes dialog semantics and aria-labelledby', () => {
-      const dialog = compiled.querySelector('[role="dialog"]');
+    it('exposes dialog semantics named by its title', () => {
+      const dialog = compiled.querySelector('generic-modal [role="dialog"]');
       expect(dialog).not.toBeNull();
       expect(dialog?.getAttribute('aria-modal')).toBe('true');
-      expect(dialog?.getAttribute('aria-labelledby')).toBe('form-dialog-title');
+      expect(dialog?.getAttribute('aria-label')).toBe('Nuevo Disparador de Notificación');
     });
 
-    it('sets aria-required="true" on all mandatory form controls', () => {
-      expect(compiled.querySelector('#triggerId')?.getAttribute('aria-required')).toBe('true');
-      expect(compiled.querySelector('#triggerName')?.getAttribute('aria-required')).toBe('true');
-      expect(compiled.querySelector('#templateId')?.getAttribute('aria-required')).toBe('true');
-      expect(compiled.querySelector('#status')?.getAttribute('aria-required')).toBe('true');
-      expect(compiled.querySelector('#channel')?.getAttribute('aria-required')).toBe('true');
-      expect(compiled.querySelector('#modificationReason')?.getAttribute('aria-required')).toBe(
-        'true',
+    it('marks every mandatory kit field as required', () => {
+      const controls = Array.from(
+        compiled.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+          '.trigger-form input, .trigger-form select, .trigger-form textarea',
+        ),
       );
+      expect(controls.length).toBe(6);
+      expect(controls.every(control => control.required)).toBe(true);
     });
 
-    it('associates invalid field with aria-invalid="true" and aria-describedby error message', () => {
-      const input = compiled.querySelector<HTMLInputElement>('#triggerName')!;
-      component.form.controls.triggerName.markAsTouched();
-      component.form.controls.triggerName.setValue('');
+    it('associates invalid field with aria-invalid="true" and its error message', () => {
+      const input = compiled.querySelector<HTMLInputElement>('.field-trigger-name input')!;
+      fixture.debugElement
+        .query(By.css('.field-trigger-name'))
+        .triggerEventHandler('valueChange', '   ');
       fixture.detectChanges();
 
       expect(input.getAttribute('aria-invalid')).toBe('true');
-      expect(input.getAttribute('aria-describedby')).toBe('triggerName-error');
-
-      const errorMsg = compiled.querySelector('#triggerName-error');
-      expect(errorMsg?.getAttribute('role')).toBe('alert');
-      expect(errorMsg?.getAttribute('aria-live')).toBe('polite');
+      const errorId = input.getAttribute('aria-describedby');
+      expect(compiled.querySelector(`#${errorId}`)?.textContent).toContain(
+        'El nombre del disparador es obligatorio.',
+      );
     });
 
-    it('exposes backend error banner with role="alert" and aria-live="assertive"', () => {
+    it('writes what is typed in a kit field into the form', () => {
+      fixture.debugElement
+        .query(By.css('.field-trigger-id'))
+        .triggerEventHandler('valueChange', 'NUEVO_DESAFIO');
+
+      expect(component.form.controls.triggerId.value).toBe('NUEVO_DESAFIO');
+      expect(component.form.controls.triggerId.dirty).toBe(true);
+    });
+
+    it('shows the backend error in a danger callout', () => {
       component.errorMessage.set('Error en el servidor');
       fixture.detectChanges();
 
-      const banner = compiled.querySelector('#form-server-error');
-      expect(banner).not.toBeNull();
-      expect(banner?.getAttribute('role')).toBe('alert');
-      expect(banner?.getAttribute('aria-live')).toBe('assertive');
+      const banner = compiled.querySelector('generic-callout#form-server-error');
+      expect(banner?.textContent).toContain('Error en el servidor');
     });
 
-    it('closes modal when Escape key is pressed', () => {
+    it('closes modal when the kit modal closes (Escape, close button or backdrop)', () => {
       let cancelledEmitted = false;
       component.cancelled.subscribe(() => (cancelledEmitted = true));
 
-      const event = new KeyboardEvent('keydown', { key: 'Escape' });
-      component.onEscape(event);
+      fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
 
       expect(cancelledEmitted).toBe(true);
     });

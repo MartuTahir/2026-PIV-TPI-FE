@@ -306,22 +306,12 @@
 
       <!-- Zoom, Reset, and Export controls -->
       <div class="map-zoom">
-        <button
-          genericIconButton
-          size="sm"
-          (click)="zoomIn()"
-          [attr.aria-label]="'courseMap.zoomIn' | t"
-        >
-          +
-        </button>
-        <button
-          genericIconButton
-          size="sm"
-          (click)="zoomOut()"
-          [attr.aria-label]="'courseMap.zoomOut' | t"
-        >
-          −
-        </button>
+        <generic-button variant="ghost" size="sm" (click)="zoomIn()">
+          {{ 'courseMap.zoomIn' | t }}
+        </generic-button>
+        <generic-button variant="ghost" size="sm" (click)="zoomOut()">
+          {{ 'courseMap.zoomOut' | t }}
+        </generic-button>
         <generic-button variant="ghost" size="sm" (click)="reset()">
           {{ 'courseMap.reset' | t }}
         </generic-button>
@@ -372,7 +362,9 @@
           <generic-badge tone="neutral" appearance="outline" size="sm">
             {{ kindLabel[s.kind] | t }}
           </generic-badge>
-          <generic-button variant="ghost" size="sm" (click)="select('')">✕</generic-button>
+          <generic-button variant="ghost" size="sm" (click)="select('')">
+            {{ 'common.actions.close' | t }}
+          </generic-button>
         </div>
 
         <generic-title [level]="2" class="side-title">

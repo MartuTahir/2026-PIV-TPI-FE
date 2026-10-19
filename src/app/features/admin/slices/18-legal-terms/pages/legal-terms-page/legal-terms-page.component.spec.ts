@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -671,5 +672,24 @@ describe('LegalTermsPageComponent', () => {
     fixture.detectChanges();
 
     expect(service.cancel).toHaveBeenCalledWith('s1');
+  });
+
+  it('closes the delete and cancel-schedule confirmations when the modal is dismissed', async () => {
+    const { fixture, service } = await createFixture([DRAFT, SCHEDULED]);
+
+    findButton(fixture, 'admin.legalTerms.delete')?.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-modal')).toBeNull();
+
+    findButton(fixture, 'admin.legalTerms.cancelSchedule')?.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-modal')).toBeNull();
+
+    expect(service.deleteDraft).not.toHaveBeenCalled();
+    expect(service.cancel).not.toHaveBeenCalled();
   });
 });

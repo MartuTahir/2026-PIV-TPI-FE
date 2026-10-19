@@ -2083,12 +2083,13 @@
     "home": "TUP, ir al inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
+      "themeLightShort": "Tema claro",
+      "themeDarkShort": "Tema oscuro",
       "open": "Menú de cuenta de {{ name }}",
       "termsPending": "Hay novedades en los Términos y Condiciones",
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
-      "wallet": "Billetera",
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
@@ -2097,7 +2098,9 @@
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
-      "signOut": "Cerrar sesión"
+      "signOut": "Cerrar sesión",
+      "signOutConfirmTitle": "¿Cerrar sesión?",
+      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -2111,6 +2114,12 @@
     }
   },
   "auth": {
+    "help": {
+      "rememberDevice": {
+        "title": "Recordar este dispositivo",
+        "step1": "No te vamos a pedir el código en este navegador durante 10 días. No lo uses en equipos compartidos."
+      }
+    },
     "acceptTerms": {
       "title": "Términos y condiciones",
       "lead": "Para continuar, tenés que aceptar o rechazar los términos y condiciones vigentes.",
@@ -2172,6 +2181,8 @@
       "back": "Volver a ingresar",
       "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
       "sentToSecondary": "Enviamos el código al correo secundario.",
+      "rememberDeviceLabel": "Recordar este dispositivo",
+      "rememberDeviceNotSaved": "No pudimos recordar este dispositivo. Entraste igual; la próxima vez te vamos a pedir el código.",
       "sendSecondary": "Enviar al secundario",
       "sendInstitutional": "Enviar al institucional",
       "errors": {
@@ -2285,6 +2296,16 @@
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "busy": {
+      "verifying": "Verificando…",
+      "confirming": "Confirmando…",
+      "disabling": "Desactivando…",
+      "sending": "Enviando…",
+      "saving": "Guardando…",
+      "accepting": "Aceptando…",
+      "withdrawing": "Retirando…",
+      "loadingProviders": "Cargando los proveedores vinculados…"
+    },
     "googleAccount": {
       "title": "Entrar con Google",
       "link": "Vincular Google",
@@ -2464,6 +2485,11 @@
         "unlinkFailed": "No pudimos desvincular la cuenta. Probá de nuevo."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Desvincular proveedor",
+      "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
+      "unlink": "Desvincular"
+    },
     "appearance": {
       "title": "Personalización y apariencia",
       "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
@@ -2591,6 +2617,8 @@
       "upcomingDismissFailed": "No pudimos marcarla como vista. Probá de nuevo en unos segundos.",
       "upcomingWithdraw": "Retirar mi aceptación",
       "upcomingWithdrawFailed": "No pudimos quitar tu aceptación. Probá de nuevo en unos segundos.",
+      "upcomingWithdrawConfirmTitle": "¿Retirar tu aceptación anticipada?",
+      "upcomingWithdrawConfirmText": "Vas a tener que aceptar la nueva versión otra vez antes de que entre en vigencia.",
       "revoke": "Retirar mi aceptación",
       "revokeConfirmTitle": "¿Retirar tu aceptación?",
       "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",
@@ -2607,7 +2635,9 @@
     },
     "error": {
       "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos."
+      "description": "Probá recargando la página en unos segundos.",
+      "notFoundTitle": "No encontramos este perfil.",
+      "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
     "breadcrumb": "Miga de pan",
     "banner": {
@@ -2754,6 +2784,52 @@
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
     },
+    "trustedDevices": {
+      "title": "Dispositivos de confianza",
+      "lead": "En estos navegadores no te pedimos el código de verificación al iniciar sesión. Siempre te pedimos la contraseña.",
+      "maxHint": "Máximo {{ max }} dispositivos.",
+      "disabledByAdmin": "Esta función está desactivada por el administrador: no se pueden recordar dispositivos.",
+      "trimmed": "Se quitaron {{ count }} dispositivos antiguos porque el máximo ahora es {{ max }}.",
+      "loading": "Cargando dispositivos de confianza",
+      "loadErrorTitle": "No pudimos cargar tus dispositivos",
+      "loadErrorText": "Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "emptyTitle": "No tenés dispositivos de confianza",
+      "emptyText": "Podés recordar un dispositivo al verificar tu código cuando iniciás sesión.",
+      "listLabel": "Dispositivos de confianza",
+      "current": "Este dispositivo",
+      "lastUsed": "Último ingreso",
+      "revoke": "Revocar",
+      "revokeAll": "Revocar todos",
+      "cancel": "Cancelar",
+      "confirmOneTitle": "¿Revocar este dispositivo?",
+      "confirmOnePrefix": "Vas a quitar",
+      "confirmOneSuffix": "de tus dispositivos de confianza. La próxima vez que inicies sesión desde ahí te vamos a pedir el código de verificación.",
+      "confirmOne": "Revocar",
+      "confirmAllTitle": "¿Revocar todos los dispositivos?",
+      "trimmedOne": "Se quitó 1 dispositivo antiguo porque el máximo ahora es {{ max }}.",
+      "confirmAllTextOne": "Vas a quitar tu único dispositivo de confianza, que es este equipo. La próxima vez que inicies sesión te vamos a pedir el código de verificación.",
+      "details": "Detalles de {{ name }}",
+      "ipLabel": "IP: {{ ip }}",
+      "addedOn": "Agregado el {{ date }}",
+      "rename": "Renombrar",
+      "renameLabel": "Nombre del dispositivo",
+      "renameHint": "Por ejemplo, \"Notebook de casa\". Dejalo vacío para quitar el nombre.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "renamed": "Nombre guardado",
+      "nameTooLong": "El nombre puede tener hasta 40 caracteres.",
+      "nameInvalid": "Ese nombre no es válido. Usá hasta 40 caracteres, sin caracteres de control.",
+      "confirmAllText": "Vas a quitar {{ count }} dispositivos de confianza, incluido este equipo. La próxima vez que inicies sesión desde cualquiera te vamos a pedir el código de verificación.",
+      "confirmAll": "Revocar todos",
+      "revokedOne": "Dispositivo revocado",
+      "revokedAll": "Dispositivos revocados",
+      "errors": {
+        "notFound": "Ese dispositivo ya no estaba en la lista. Actualizamos los datos.",
+        "renameFailed": "No pudimos guardar el nombre. Probá de nuevo.",
+        "unknown": "No pudimos revocar el dispositivo. Probá de nuevo."
+      }
+    },
     "totp": {
       "title": "Authenticator",
       "loading": "Cargando…",
@@ -2857,6 +2933,10 @@
         "title": "Cerrar sesión",
         "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
         "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta."
+      },
+      "trustedDevices": {
+        "title": "Dispositivos de confianza",
+        "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión."
       }
     }
   },
@@ -2868,6 +2948,8 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fijar",
+      "unlockShort": "Liberar",
       "settingsLabel": "Configuración del cuestionario",
       "presentation": "Presentación",
       "scaleLabel": "Escala de la nota",
@@ -2911,7 +2993,7 @@
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
-      "unlockPoints": "Devolver la pregunta {{ position }} al reparto automático",
+      "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
       "automatic": "Auto",
       "editQuestion": "Editar la pregunta {{ position }}",
@@ -3922,8 +4004,6 @@
       "items": "Ítems"
     },
     "header": {
-      "courseSelect": "Curso",
-      "noOtherCourses": "No tenés otros cursos",
       "tabs": {
         "store": "Tienda",
         "chests": "Cofres"
@@ -4034,6 +4114,15 @@
         "contributorsCount": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
         "remainingSeconds": "{{ seconds }}s restantes",
+        "deadline": {
+          "closingSoon": "Cierra pronto",
+          "closing": "Cierre en proceso",
+          "closingHint": "La fecha de cierre ya pasó. La meta se está cerrando y en unos segundos va a mostrar si se financió o falló."
+        },
+        "overTarget": {
+          "label": "Objetivo superado",
+          "hint": "Se confirmaron más monedas que el objetivo de la meta."
+        },
         "status": {
           "ALL": "Todas",
           "OPEN": "Abierta",
@@ -4108,6 +4197,7 @@
         "detail": {
           "titleFallback": "Detalle de la meta",
           "noContributors": "Todavía no hay aportes registrados en esta meta.",
+          "unnamedStudent": "Alumno sin nombre",
           "contributorsTab": "Aportantes ({{ count }})",
           "nonContributorsTab": "Sin aportar ({{ count }})",
           "nonContributorsUnavailable": "Servicio de cursos no disponible",
@@ -4121,7 +4211,6 @@
           "loadingContributors": "Cargando aportes...",
           "table": {
             "student": "Alumno",
-            "id": "Legajo / ID",
             "status": "Estado del aporte",
             "amount": "Monto aportado"
           },
@@ -4391,7 +4480,8 @@
       "course": {
         "label": "Curso",
         "aria": "Elegir curso",
-        "otherUnread": "+{{ count }} en otros"
+        "otherUnread": "+{{ count }} en otros",
+        "unread": "{{ count }} sin leer"
       },
       "tabs": {
         "aria": "Tipo de chat",
@@ -4612,6 +4702,7 @@
         "saved": "Guardado {{ time }}"
       },
       "timer": {
+        "show": "Ver tiempo",
         "label": "Tiempo restante",
         "noLimit": "Sin límite de tiempo",
         "aria": "Tiempo restante: {{ time }}",
@@ -4628,6 +4719,8 @@
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Ocultar",
+        "unfoldShort": "Mostrar",
         "label": "Preguntas",
         "fold": "Ocultar las preguntas",
         "unfold": "Mostrar las preguntas"
@@ -4906,6 +4999,11 @@
       "suspiciousHint": "Este fragmento parece traer instrucciones incrustadas. Revisá la pregunta con más cuidado.",
       "approve": "Aprobar",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "¿Descartar la pregunta {{ number }}?",
+        "message": "La pregunta queda descartada y no pasa al banco. Después podés volver a ponerla en pendiente.",
+        "confirm": "Descartar"
+      },
       "pending": "Volver a pendiente",
       "edit": "Editar",
       "limit": "Ya se usaron las 3 regeneraciones de esta pregunta.",
@@ -5080,6 +5178,15 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Umbrales de alerta configurados" },
+    "reportBuilder": {
+      "rowsNoun": "filas",
+      "resultsCaption": "Resultados del reporte"
+    },
+    "parameterEditor": {
+      "removeAria": "Eliminar {{ name }}",
+      "newOption": "la opción nueva"
+    },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",
@@ -5093,6 +5200,10 @@
       "required": "obligatorio"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelando…",
+      "deleting": "Eliminando…",
+      "scheduling": "Programando…",
+      "saving": "Guardando…",
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",
       "loading": "Cargando versiones…",
@@ -5188,7 +5299,14 @@
         "email": "Ingresá un email válido."
       }
     },
+    "userRole": {
+      "closeLabel": "Cerrar panel de rol"
+    },
+    "usersList": {
+      "rowActionsAria": "Acciones para {{ name }}"
+    },
     "whitelist": {
+      "rejecting": "Rechazando…",
       "inviteLabel": "Invitar por email",
       "inviteHint": "La persona recibirá un enlace para completar el alta.",
       "invite": "Invitar",
@@ -5456,6 +5574,7 @@
         "noModels": "No hay modelos registrados para este dominio en el período."
       },
       "users": {
+        "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
         "tabLabel": "Elegí qué rol ver",
@@ -5526,6 +5645,7 @@
         "setBudgetEmpty": "Sin curso para editar"
       },
       "providers": {
+        "tableCaption": "Saldo por proveedor",
         "title": "Saldo por proveedor",
         "subtitle": "Estado financiero, consumo acumulado y fondos aportados a cada proveedor de IA.",
         "includeNonAi": "Incluir cursos sin IA",
@@ -5591,10 +5711,12 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Últimos eventos de ingesta del tema" },
       "title": "Backoffice",
       "nav": {
         "home": "Resumen",
-        "location": "Ubicación en el Backoffice"
+        "location": "Ubicación en el Backoffice",
+        "sections": "Secciones del grupo"
       },
       "groups": {
         "accounts": "Cuentas",
@@ -5656,7 +5778,8 @@
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "rowActionsAria": "Acciones de {{ key }}"
         }
       },
       "home": {
@@ -5824,6 +5947,7 @@
           "system": "Sistema"
         },
         "table": {
+          "caption": "Historial de auditoría administrativa",
           "columns": {
             "occurredAt": "Cuándo",
             "event": "Evento",
@@ -6164,6 +6288,7 @@
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
       },
       "profile": {
+        "loading": "Cargando el perfil de calibración…",
         "title": "Perfil de calibración institucional",
         "subtitle": "Golden set y rúbrica de la calibración base: con ellos se calibran los modelos de la plataforma antes de usarlos como evaluador.",
         "unavailableTitle": "Calibración no disponible",
@@ -6180,6 +6305,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Corridas de calibración",
         "title": "Corridas de calibración",
         "operationFailed": "No se pudo completar la operación",
         "successTitle": "Calibración",
@@ -6286,6 +6412,7 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "tableCaption": "Alumnos del curso",
       "notice": {
         "open": "Enviar recordatorio",
         "title": "Recordatorio pedagógico",
@@ -6302,6 +6429,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Consultando…",
       "link": "Auditoría, borradores y verificación",
       "title": "Gobierno de la calibración",
       "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",
@@ -6397,8 +6525,13 @@
       },
       "fields": {
         "institutionalDomain": {
-          "label": "Dominio institucional",
-          "hint": "Dominio de correo electrónico institucional de la plataforma."
+          "label": "Dominios institucionales",
+          "hint": "Podés configurar uno o varios dominios permitidos (por ejemplo institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
+          "addInputLabel": "Agregar nuevo dominio",
+          "addPlaceholder": "ej. frc.utn.edu.ar, gmail.com",
+          "addHint": "Ingresá un dominio o varios separados por coma.",
+          "add": "Agregar",
+          "remove": "Eliminar dominio {{ domain }}"
         },
         "language": {
           "label": "Idioma predeterminado",
@@ -6455,7 +6588,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Vista previa",
-        "institutionalDomain": "Dominio institucional",
+        "institutionalDomain": "Dominios institucionales",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "date": "Fecha y hora",
@@ -6481,8 +6614,9 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
-        "domainRequired": "El dominio institucional es obligatorio.",
-        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu).",
+        "domainRequired": "Tenés que configurar al menos un dominio institucional.",
+        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",
+        "domainAlreadyAdded": "Ese dominio ya está en la lista.",
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",
         "minAboveDefault": "El mínimo no puede ser mayor que el período por defecto.",
         "defaultBelowMin": "El período por defecto no puede ser menor que el mínimo.",
@@ -7073,7 +7207,6 @@
       "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
       "wallet": "Billetera",
       "inventory": "Inventario",
-      "course": "Curso",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
@@ -7598,6 +7731,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Estado del curso: {{ status }}",
       "subject": "Materia: {{ name }}",
       "teachingTeam": "Equipo docente",
@@ -7812,7 +7946,7 @@
       "addSelf": "+ Añadirme como docente",
       "assignedAria": "Docentes asignados",
       "autoAssignHint": "Asignación automática al docente logueado (o seleccioná docentes abajo).",
-      "removeProfessor": "Quitar profesor",
+      "removeProfessor": "Eliminar al profesor {{ name }}",
       "profPlaceholder": "Buscar y añadir profesores por nombre o email...",
       "profToggle": "Desplegar opciones de profesores",
       "profEmpty": "No se encontraron profesores disponibles.",
@@ -11211,12 +11345,12 @@
     "negativeSum": "Marcar todas las incorrectas resta {{ sum }} %",
     "splitEvenly": "Repartir equitativamente",
     "weightLabel": "Peso (%):",
-    "removeOption": "Eliminar opción",
+    "removeOption": "Eliminar la opción {{ n }}",
     "addOption": "+ Agregar Opción",
     "addOptionLower": "+ Agregar opción",
     "matchingColumns": "Columnas de emparejamiento",
     "leftColumn": "Columna Izquierda (Conceptos)",
-    "remove": "Eliminar",
+    "removeConcept": "Eliminar el concepto {{ n }}",
     "addConcept": "+ Agregar Concepto",
     "rightColumn": "Columna Derecha (Definiciones / Opciones)",
     "pairsTitle": "Asignación de Pares Correctos",
@@ -11224,9 +11358,9 @@
     "selectMatch": "-- Seleccionar respuesta correspondiente --",
     "orderingTitle": "Elementos a ordenar",
     "orderingHelp": "En el orden correcto: el alumno los ve desordenados.",
-    "moveUp": "Subir posición",
-    "moveDown": "Bajar posición",
-    "removeItem": "Eliminar elemento",
+    "moveUp": "Subir el elemento {{ n }}",
+    "moveDown": "Bajar el elemento {{ n }}",
+    "removeItem": "Eliminar el elemento {{ n }}",
     "addItem": "+ Agregar Elemento",
     "acceptedAnswers": "Respuestas aceptadas",
     "addVariant": "+ Agregar Variante",
@@ -11263,7 +11397,7 @@
     "markCorrectOption": "Marcar como opción correcta",
     "blankCorrectAnswer": "Respuesta correcta del hueco",
     "acceptedAny": "Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.",
-    "removeAnswer": "Eliminar respuesta",
+    "removeAnswer": "Eliminar la respuesta {{ n }}",
     "addAcceptedAnswer": "+ Agregar respuesta aceptada",
     "expectedValue": "Valor esperado",
     "variables": "Variables",
@@ -11272,7 +11406,7 @@
     "varMin": "Mínimo",
     "varMax": "Máximo",
     "varType": "Tipo",
-    "removeVariable": "Eliminar variable",
+    "removeVariable": "Eliminar la variable {{ n }}",
     "addVariable": "+ Agregar variable",
     "formulaDistractors": "Fórmula y distractores",
     "formulaTolerance": "Fórmula y tolerancia",
@@ -12093,6 +12227,8 @@
     "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
+    "viewContent": "Ver contenido 📖",
+    "closePreview": "Cerrar",
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
@@ -12535,8 +12671,6 @@
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
     "link": "↗ enlace",
-    "moveUp": "Subir nodo",
-    "moveDown": "Bajar nodo",
     "edit": "Editar",
     "rules": "Reglas",
     "noNodes": "Todavía no hay nodos en esta unidad.",
@@ -12562,15 +12696,26 @@
     "newTab": "en una pestaña nueva",
     "editAria": "Editar el nodo {{ name }}",
     "rulesAria": "Reglas del nodo {{ name }}",
-    "removeAria": "Quitar el nodo {{ name }}",
+    "removeAria": "Eliminar el nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
-    "removeResourceAria": "Quitar el material {{ name }}",
+    "removeResourceAria": "Eliminar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "newContentHeading": "Nuevo contenido",
     "biome": "Bioma de la unidad",
-    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad.",
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Subir y Bajar en su menú de acciones (o Alt + ↑ / Alt + ↓ desde el nodo).",
+    "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
+    "moveMenuAria": "Mover el nodo {{ name }}",
+    "dependency": {
+      "title": "Depende de",
+      "modeAll": "todos",
+      "modeAny": "alguno",
+      "modeCombined": "regla combinada",
+      "prerequisite": "Requisito",
+      "inUnit": "{{ name }} ({{ unit }})",
+      "otherUnits": "En otras unidades: {{ list }}"
+    },
     "removeConfirmTitle": "¿Eliminar este nodo?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
@@ -12587,6 +12732,9 @@
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
     "hoverCta": "⛵ Clic para navegar y atracar",
     "towers": "{{ n }} {{ word }}",
+    "contents": "{{ n }} {{ word }}",
+    "contentOne": "contenido",
+    "contentMany": "contenidos",
     "locked": "🔒 Bloqueada",
     "lockedTitle": "Completá las unidades requisito para entrar"
   },
@@ -13129,6 +13277,7 @@
     "choose": "Elegí",
     "number": "Número",
     "choosePair": "Elegí el par",
+    "pairFor": "Pareja de {{ item }}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "gap": "Hueco {{ n }}",
@@ -13415,6 +13564,9 @@
     }
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "Desde template",
+    "collapseExplorerShort": "Ocultar explorador",
+    "expandExplorerShort": "Mostrar explorador",
     "setupRequired": "Primero debés completar la configuración del desafío.",
     "unsaved": "Cambios sin guardar",
     "pendingChange": "{{ count }} cambio pendiente de guardar.",
@@ -13574,6 +13726,46 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "retry": "Reintentar",
+      "clearFilters": "Limpiar filtros",
+      "clearFiltersCount": "Limpiar filtros ({{ count }})",
+      "back": "Volver",
+      "close": "Cerrar",
+      "confirm": "Confirmar",
+      "delete": "Eliminar",
+      "deleting": "Eliminando…",
+      "edit": "Editar",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "resetZoom": "Restablecer",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
+    "states": {
+      "loading": "Cargando…",
+      "filtered": {
+        "title": "No hay resultados con estos filtros",
+        "description": "Probá con otros filtros o limpialos para ver todo."
+      },
+      "loadError": {
+        "title": "No pudimos cargar la información",
+        "description": "Probá de nuevo en unos segundos."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filtros",
+      "search": "Buscar",
+      "all": "Todos",
+      "results": "{{ count }} resultados",
+      "resultsOne": "1 resultado",
+      "more": "Más filtros"
+    },
     "pagination": {
       "showing": "Mostrando",
       "of": "de",
@@ -13824,6 +14016,7 @@
     },
     "page": {
       "lead": "Historial de avisos de tu cuenta.",
+      "searchRegion": "Buscar y filtrar notificaciones",
       "results": "{{ count }} notificaciones",
       "listHeading": "Lista de notificaciones",
       "errorDescription": "Revisá tu conexión e intentá de nuevo.",
@@ -14137,6 +14330,9 @@
       "generic": "Ocurrió un error al cargar los intentos de los alumnos."
     }
   },
+  "courseSwitcher": {
+    "label": "Curso"
+  },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",
     "panel": "Mini perfil de {{ name }}",
@@ -14145,5 +14341,69 @@
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar"
+  },
+  "homeSummary": {
+    "unavailable": "No disponible por ahora",
+    "openCourse": "Abrir curso",
+    "attendance": {
+      "mine": "Mi asistencia",
+      "alerts": "Asistencias del curso",
+      "noClasses": "Sin clases registradas",
+      "alert": "En alerta",
+      "flaggedCount": "{{ count }} en alerta"
+    },
+    "student": {
+      "subtitle": "Tus cursos, asistencias y resultados recientes en un solo lugar.",
+      "activeCourses": "Cursos activos",
+      "results": "Resultados recientes",
+      "resultsHint": "Entre los últimos intentos",
+      "inProgress": "Intentos iniciados",
+      "attendanceTitle": "Asistencia por curso",
+      "resultsTitle": "Resultados e intentos",
+      "viewAttempts": "Ver mis intentos",
+      "noCourses": "Todavía no tenés cursos activos.",
+      "noAttempts": "Todavía no tenés intentos para mostrar.",
+      "untitled": "Desafío sin título",
+      "completed": "Intento corregido",
+      "continue": "Continuar intento",
+      "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
+    },
+    "professor": {
+      "subtitle": "Seguí tus cursos y detectá lo que requiere atención.",
+      "activeCourses": "Cursos activos",
+      "flagged": "Alumnos con alerta",
+      "pending": "Solicitudes pendientes",
+      "visibleHint": "En los cursos mostrados",
+      "coursesTitle": "Mis cursos activos",
+      "noCourses": "Todavía no tenés cursos activos asignados.",
+      "attendance": "Alumnos con alerta de asistencia",
+      "pendingRequests": "Inscripciones pendientes",
+      "grades": "Ver calificaciones y correcciones",
+      "nextSteps": "Accesos docentes",
+      "nextStepsHint": "Abrí un curso para revisar la asistencia completa y su planilla de calificaciones.",
+      "reviewAttendance": "Ver asistencias",
+      "reviewGrades": "Ver calificaciones"
+    },
+    "manager": {
+      "pendingAccess": "Solicitudes de acceso",
+      "pendingAccounts": "Cuentas pendientes",
+      "activeCourses": "Mis cursos activos",
+      "accessTitle": "Solicitudes de whitelist",
+      "viewWhitelist": "Abrir whitelist",
+      "noRequests": "No hay solicitudes pendientes.",
+      "accessRequest": "Solicitud de acceso",
+      "pending": "Pendiente",
+      "accountsTitle": "Cuentas por completar",
+      "viewUsers": "Ver usuarios",
+      "pendingEmail": "Pendiente de email",
+      "pendingCourse": "Pendiente de curso",
+      "coursesTitle": "Mis cursos activos",
+      "noCourses": "No tenés cursos activos en tu listado."
+    }
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alertas"
+    }
   }
 }

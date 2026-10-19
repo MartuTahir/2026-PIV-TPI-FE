@@ -82,13 +82,12 @@ interface AttendanceTab {
   styles: `
     :host {
       display: block;
-      padding: 1rem 0;
     }
 
     .attendance {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
 
     .page-header {

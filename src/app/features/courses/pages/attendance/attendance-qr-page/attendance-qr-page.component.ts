@@ -313,7 +313,7 @@ interface PollKey {
     .qr {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
 
     .header {

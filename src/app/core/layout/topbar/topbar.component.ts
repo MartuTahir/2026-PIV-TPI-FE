@@ -17,14 +17,16 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
+  GenericConfirmModal,
   GenericIcon,
-  GenericIconButton,
   GenericPopover,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
@@ -55,9 +57,11 @@ export interface TopbarUser {
     NgTemplateOutlet,
     RouterLink,
     ChatPanelPageComponent,
+    CountBubbleDirective,
     GenericBadge,
+    GenericButtonStyle,
+    GenericConfirmModal,
     GenericIcon,
-    GenericIconButton,
     GenericPopover,
     AccountPreferencesComponent,
     NotificationBellComponent,
@@ -132,6 +136,8 @@ export class TopbarComponent {
   }
 
   protected readonly menuOpen = signal(false);
+  /** Open while the user confirms signing out from the account menu. */
+  protected readonly signOutConfirmOpen = signal(false);
   protected readonly theme = this.themeService.theme;
 
   protected readonly fullName = computed(() => {
@@ -199,8 +205,9 @@ export class TopbarComponent {
     this.photoRetried = false;
   }
 
+  /** Closes the menu and asks before ending the session; `signOut` goes out on confirm. */
   protected onSignOut(): void {
     this.closeMenu();
-    this.signOut.emit();
+    this.signOutConfirmOpen.set(true);
   }
 }

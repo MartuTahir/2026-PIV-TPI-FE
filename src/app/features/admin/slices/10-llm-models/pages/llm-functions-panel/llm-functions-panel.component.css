@@ -5,9 +5,7 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  max-width: 75rem;
-  margin-inline: auto;
+  gap: var(--page-gap);
 }
 
 .intro {

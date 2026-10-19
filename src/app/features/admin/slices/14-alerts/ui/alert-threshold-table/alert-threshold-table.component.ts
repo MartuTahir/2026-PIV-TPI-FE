@@ -3,25 +3,25 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import {
   GenericBadge,
   GenericEmptyState,
-  GenericMenuItem,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import {
   ALERT_INDICATOR_LABELS,
   ALERT_INDICATOR_UNITS,
   AlertThreshold,
 } from '../../data-access/alerts.models';
-import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
 
 /** Said of a course whose name nobody could read, instead of showing a piece of its id. */
 const UNNAMED_COURSE = 'Curso sin nombre';
 
-/** Actions of every row, in the three-dots menu; a constant so the menu is not rebuilt each pass. */
-const ROW_ACTIONS: GenericMenuItem[] = [
+/** Actions of every row, in the table's three-dots menu; a constant so it is not rebuilt each pass. */
+const ROW_ACTIONS: GenericTableAction[] = [
   { id: 'edit', label: 'Editar' },
   { id: 'delete', label: 'Eliminar', danger: true },
 ];
@@ -32,13 +32,7 @@ const ROW_ACTIONS: GenericMenuItem[] = [
 @Component({
   selector: 'app-alert-threshold-table',
   standalone: true,
-  imports: [
-    GenericBadge,
-    GenericEmptyState,
-    GenericTable,
-    GenericTableCell,
-    RowActionsMenuComponent,
-  ],
+  imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
   templateUrl: './alert-threshold-table.component.html',
   styleUrl: './alert-threshold-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,7 +56,6 @@ export class AlertThresholdTableComponent {
     { key: 'scope', header: 'Alcance (curso)' },
     { key: 'range', header: 'Rango aceptable' },
     { key: 'status', header: 'Estado' },
-    { key: 'actions', header: 'Acciones', align: 'right', width: '6rem' },
   ];
 
   readonly rowActions = ROW_ACTIONS;
@@ -71,9 +64,9 @@ export class AlertThresholdTableComponent {
    * Runs the action picked in a row's menu.
    *
    * @param index position of the threshold in the input list.
-   * @param item the picked menu item.
+   * @param item the picked menu action.
    */
-  onAction(index: number, item: GenericMenuItem): void {
+  onAction(index: unknown, item: GenericTableAction): void {
     if (item.id === 'edit') {
       this.onEdit(index);
     } else if (item.id === 'delete') {

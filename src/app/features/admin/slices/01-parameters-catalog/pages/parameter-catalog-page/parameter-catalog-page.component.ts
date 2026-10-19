@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -29,7 +30,6 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
@@ -58,7 +58,7 @@ import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
 /** Rows per page of the catalog table. */
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 const COLUMNS: GenericTableColumn[] = [
   { key: 'key', header: 'Clave', width: '6rem' },
@@ -88,7 +88,6 @@ const COLUMNS: GenericTableColumn[] = [
     ParameterEditModalComponent,
     ParameterHistoryPanelComponent,
     ParameterValueComponent,
-    RowActionsMenuComponent,
     TPipe,
   ],
   providers: [UserLookupService],
@@ -105,6 +104,7 @@ export class ParameterCatalogPageComponent {
   private readonly userLookup = inject(UserLookupService);
   private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -121,6 +121,16 @@ export class ParameterCatalogPageComponent {
     { id: 'edit', label: 'Editar' },
     { id: 'history', label: 'Historial' },
   ];
+
+  /**
+   * Row menu entries: a read-only session sees them disabled.
+   * TODO(ui-kit#K3): disable the whole row trigger once the kit supports it.
+   */
+  readonly rowMenuItems = computed<GenericMenuItem[]>(() =>
+    this.isReadOnly()
+      ? this.rowActions.map(item => ({ ...item, disabled: true }))
+      : this.rowActions,
+  );
 
   /** What a download contains: the registry the backend returned, without the static references. */
   readonly exportableRows = computed(() => toExportRows(this.parametersResource.value() ?? []));
@@ -240,7 +250,7 @@ export class ParameterCatalogPageComponent {
 
   runRowAction(key: string, action: string): void {
     // Read before the action runs: opening a drawer moves the focus.
-    const opener = this.findRowActionOpener();
+    const opener = this.findRowActionOpener(key);
     let opened = false;
     if (action === 'edit') {
       opened = this.openEditByKey(key);
@@ -253,12 +263,10 @@ export class ParameterCatalogPageComponent {
     }
   }
 
-  /** The menu emits while its item is still the focused element; its button is next to it. */
-  private findRowActionOpener(): HTMLElement | null {
-    return (
-      this.document.activeElement
-        ?.closest('app-row-actions-menu')
-        ?.querySelector<HTMLElement>('button.kebab') ?? null
+  /** The kit menu renders in an overlay, so its trigger is found by the row key it carries. */
+  private findRowActionOpener(key: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `generic-dropdown[data-row-key="${CSS.escape(key)}"] button`,
     );
   }
 
