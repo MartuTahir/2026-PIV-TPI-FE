@@ -449,7 +449,7 @@ const LIBRARIAN_BOOK =
 /** Transform of the open spellbook so pages face upwards in the librarian's hand. */
 const LIBRARIAN_BOOK_SCALE = 0.7;
 const LIBRARIAN_BOOK_POS: [number, number, number] = [0, 0.05, 0.02];
-const LIBRARIAN_BOOK_ROT: [number, number, number] = [0, 0, -Math.PI / 2];
+const LIBRARIAN_BOOK_ROT: [number, number, number] = [Math.PI, 0, -Math.PI / 2];
 
 /** Left arm reading pose rotations (quaternion [x, y, z, w]) for the librarian holding the book forward. */
 const LIBRARIAN_ARM_LEFT_POSE: Record<string, [number, number, number, number]> = {
