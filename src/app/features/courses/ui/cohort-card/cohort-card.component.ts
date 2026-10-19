@@ -24,6 +24,8 @@ import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-a
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 import { InvitationCodeChipComponent } from '../invitation-code-chip/invitation-code-chip.component';
 
+export type CohortCardView = ViewMode | 'summary';
+
 interface StatusConfig {
   /** i18n key of the status label. */
   label: string;
@@ -78,7 +80,7 @@ export class CohortCardComponent {
 
   readonly cohort = input.required<CourseCohortItem>();
   readonly currentUser = input<CurrentUserIdentity | null>(null);
-  readonly view = input<ViewMode>('cards');
+  readonly view = input<CohortCardView>('cards');
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();

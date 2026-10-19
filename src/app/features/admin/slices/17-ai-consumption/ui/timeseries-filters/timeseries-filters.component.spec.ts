@@ -50,10 +50,9 @@ describe('TimeseriesFiltersComponent', () => {
     const picked: string[] = [];
     fixture.componentInstance.granularityChange.subscribe(value => picked.push(value));
 
-    const day = Array.from(
-      host().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
-    ).find(button => button.textContent?.trim() === 'Día');
-    day!.click();
+    const select = host().querySelector<HTMLSelectElement>('generic-select.granularity select')!;
+    select.value = 'day';
+    select.dispatchEvent(new Event('change'));
 
     expect(picked).toEqual(['day']);
   });
@@ -62,7 +61,7 @@ describe('TimeseriesFiltersComponent', () => {
     const picked: string[] = [];
     fixture.componentInstance.domainChange.subscribe(value => picked.push(value));
 
-    const select = host().querySelector<HTMLSelectElement>('select');
+    const select = host().querySelector<HTMLSelectElement>('generic-select.domain select');
     select!.value = 'tutor';
     select!.dispatchEvent(new Event('change'));
 

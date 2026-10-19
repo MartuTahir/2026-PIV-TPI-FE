@@ -82,4 +82,78 @@ describe('GoalContributorsTableComponent', () => {
 
     expect(textOf(fixture)).toContain('Servicio de cursos no disponible');
   });
+
+  describe('without student UUIDs (Issue-11156)', () => {
+    const unnamedContributorId = 'a1b2c3d4-0000-4000-8000-00000000000a';
+    const unnamedNonContributorId = 'a1b2c3d4-0000-4000-8000-00000000000b';
+    const namedContributorId = 'a1b2c3d4-0000-4000-8000-00000000000c';
+    const namedNonContributorId = 'a1b2c3d4-0000-4000-8000-00000000000d';
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('contributors', [
+        { studentId: unnamedContributorId, displayName: null, status: 'HELD', confirmedAmount: 5 },
+        { studentId: namedContributorId, displayName: 'Ana Pérez', status: 'CHARGED' },
+      ] satisfies GoalContributor[]);
+      fixture.componentRef.setInput('nonContributors', [
+        { studentId: unnamedNonContributorId },
+        { studentId: namedNonContributorId, displayName: 'Carlos Gómez' },
+      ] satisfies GoalNonContributor[]);
+      fixture.detectChanges();
+    });
+
+    const showNonContributors = (): void => {
+      component.activeTab.set('nonContributors');
+      fixture.detectChanges();
+    };
+
+    it('has no id column for contributors', () => {
+      expect(component.contributorColumns().map(c => c.key)).not.toContain('id');
+    });
+
+    it('has no id column for non-contributors', () => {
+      expect(component.nonContributorColumns().map(c => c.key)).not.toContain('id');
+    });
+
+    it('shows a readable fallback for a contributor without name, never the UUID', () => {
+      const rows = component.contributorRows();
+      expect(rows[0]['name']).toBe('Alumno sin nombre');
+      expect(Object.values(rows[0])).not.toContain(unnamedContributorId);
+    });
+
+    it('shows a readable fallback for a non-contributor without name, never the UUID', () => {
+      const rows = component.nonContributorRows();
+      expect(rows[0]['name']).toBe('Alumno sin nombre');
+      expect(Object.values(rows[0])).not.toContain(unnamedNonContributorId);
+    });
+
+    it('shows the display name when there is one', () => {
+      expect(component.contributorRows()[1]['name']).toBe('Ana Pérez');
+      expect(component.nonContributorRows()[1]['name']).toBe('Carlos Gómez');
+    });
+
+    it('never renders a student UUID in the DOM of either table', () => {
+      const contributorsText = textOf(fixture);
+      expect(contributorsText).toContain('Alumno sin nombre');
+      expect(contributorsText).not.toContain(unnamedContributorId);
+      expect(contributorsText).not.toContain(namedContributorId);
+
+      showNonContributors();
+      const nonContributorsText = textOf(fixture);
+      expect(nonContributorsText).toContain('Alumno sin nombre');
+      expect(nonContributorsText).not.toContain(unnamedNonContributorId);
+      expect(nonContributorsText).not.toContain(namedNonContributorId);
+    });
+
+    it('keeps each table accessible name as a visually hidden caption', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const contributorsCaption = root.querySelector('table caption');
+      expect(contributorsCaption?.textContent?.trim()).toBe('Aportantes (2)');
+      expect(contributorsCaption?.classList.contains('tpi-sr-only')).toBe(true);
+
+      showNonContributors();
+      const nonContributorsCaption = root.querySelector('table caption');
+      expect(nonContributorsCaption?.textContent?.trim()).toBe('Sin aportar (2)');
+      expect(nonContributorsCaption?.classList.contains('tpi-sr-only')).toBe(true);
+    });
+  });
 });

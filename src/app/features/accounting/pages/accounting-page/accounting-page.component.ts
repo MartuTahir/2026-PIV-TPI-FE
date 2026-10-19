@@ -19,13 +19,11 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
-  GenericSegmented,
   GenericSkeleton,
   GenericSpinner,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericSegmentedOption } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -62,6 +60,10 @@ import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.comp
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  CourseSwitcherComponent,
+  SwitchableCourse,
+} from '../../../../shared/ui/course-switcher/course-switcher.component';
 
 /**
  * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
@@ -101,7 +103,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
-    GenericSegmented,
+    CourseSwitcherComponent,
     GenericSkeleton,
     GenericSpinner,
     GenericSubtitle,
@@ -228,8 +230,9 @@ export class AccountingPageComponent {
     computation: ({ resource }) => resource,
   });
 
-  protected readonly courseOptions = computed<GenericSegmentedOption[]>(() =>
-    this.data.courses().map(c => ({ value: c.courseId, label: c.courseName })),
+  /** Courses of the picker, in the shape the shared course switcher takes. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
+    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
   );
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */

@@ -24,6 +24,7 @@ import { GoalProfessorView } from '../../data-access/course-goals-manage.models'
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
@@ -453,20 +454,17 @@ export class GoalDetailManagePageComponent {
     this.i18n.lang();
     const closesAt = this.goal()?.closesAt;
     if (!closesAt) return '';
-    try {
-      const date = new Date(closesAt);
-      return isNaN(date.getTime())
-        ? closesAt
-        : date.toLocaleDateString(this.i18n.locale(), {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-          });
-    } catch {
-      return closesAt;
-    }
+    // tpi-market sends a LocalDateTime in UTC: read without offset it would shift by the browser's.
+    const date = parseMarketDateTime(closesAt);
+    return date
+      ? date.toLocaleDateString(this.i18n.locale(), {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : closesAt;
   });
 
   readonly cancelModalOpen = signal(false);

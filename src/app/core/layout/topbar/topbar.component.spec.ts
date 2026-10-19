@@ -123,9 +123,10 @@ describe('TopbarComponent', () => {
     const theme = TestBed.inject(ThemeService);
     theme.set('dark');
     fixture.detectChanges();
-    const toggle = host().querySelector<HTMLButtonElement>('button[genericIconButton]')!;
+    const toggle = host().querySelector<HTMLButtonElement>('button.theme-toggle')!;
 
     expect(toggle.getAttribute('aria-label')).toBe('navbar.account.themeToLight');
+    expect(toggle.textContent?.trim()).toBe('navbar.account.themeLightShort');
     toggle.click();
     fixture.detectChanges();
 
@@ -310,10 +311,10 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).toBeNull();
-    expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
+    expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
-  it('offers the character, inventory and wallet shortcuts to students', () => {
+  it('offers the character and inventory shortcuts to students', () => {
     fixture.componentRef.setInput('user', {
       firstName: 'Matías',
       lastName: 'Peralta',
@@ -324,7 +325,8 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).not.toBeNull();
-    expect(menu()?.querySelectorAll('a[href="/accounting"]')).toHaveLength(2);
+    expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
+    expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/profile?tab=appearance"]')).not.toBeNull();
   });
@@ -364,15 +366,41 @@ describe('TopbarComponent', () => {
     expect(menu()).toBeNull();
   });
 
-  it('emits signOut from the menu', () => {
+  it('asks before signing out from the menu and emits signOut only on confirm', () => {
     let signedOut = 0;
     fixture.componentInstance.signOut.subscribe(() => signedOut++);
     trigger().click();
     fixture.detectChanges();
 
     host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    fixture.detectChanges();
+
+    const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(menu()).toBeNull();
+    expect(signedOut).toBe(0);
+
+    const buttons = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    fixture.detectChanges();
 
     expect(signedOut).toBe(1);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+  });
+
+  it('keeps the session when the sign-out confirmation is cancelled', () => {
+    let signedOut = 0;
+    fixture.componentInstance.signOut.subscribe(() => signedOut++);
+    trigger().click();
+    fixture.detectChanges();
+    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    fixture.detectChanges();
+
+    host().querySelector<HTMLButtonElement>('generic-confirm-modal button')!.click();
+    fixture.detectChanges();
+
+    expect(signedOut).toBe(0);
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
   });
 
   describe('terms notice dots', () => {

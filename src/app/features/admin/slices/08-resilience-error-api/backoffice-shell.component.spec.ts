@@ -66,8 +66,9 @@ async function renderAt(
   return { shell, host: shell.nativeElement as HTMLElement };
 }
 
-const tabButtons = (host: HTMLElement): HTMLButtonElement[] =>
-  Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+/** The section links of the navigation tabs. */
+const tabButtons = (host: HTMLElement): HTMLAnchorElement[] =>
+  Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a.tpi-tab'));
 
 /** Visible name of a tab, without its counter. */
 function tabName(tab: HTMLElement): string {
@@ -118,22 +119,21 @@ describe('BackofficeShellComponent', () => {
 
       expect(host.querySelector('.group-label')).toBeNull();
       expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Solicitudes de acceso']);
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Usuarios']);
     });
 
     it('shows no tabs on the overview, where no group is active', async () => {
       const { host } = await renderAt('/admin', [allowing('all')]);
 
-      expect(host.querySelector('generic-tabs')).toBeNull();
-      expect(host.querySelector('[role="tabpanel"]')).toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
     it('keeps the group of a screen that hangs from one of its sections', async () => {
       const { host } = await renderAt('/admin/llm/golden-set/runs', [allowing('all')]);
 
       expect(trail(host)).toContain('IA');
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Calibración']);
     });
 
@@ -147,7 +147,7 @@ describe('BackofficeShellComponent', () => {
         'Evolución del costo',
         'Usuarios y cursos',
       ]);
-      expect(host.querySelectorAll('generic-tabs').length).toBe(1);
+      expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
 
     it('keeps the AI group tabs as they were, without AI usage', async () => {
@@ -163,14 +163,14 @@ describe('BackofficeShellComponent', () => {
     it('keeps Dominios selected on the detail of a domain', async () => {
       const { host } = await renderAt('/admin/ai-consumption/domains/rag', [allowing('all')]);
 
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Dominios']);
     });
 
     it('selects the summary only on its own route, not on the screens below it', async () => {
       const { host } = await renderAt('/admin/ai-consumption/providers', [allowing('all')]);
 
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Saldo por proveedor']);
     });
 
@@ -213,8 +213,7 @@ describe('BackofficeShellComponent', () => {
       const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
 
       expect(tabButtons(host)).toEqual([]);
-      expect(host.querySelector('generic-tabs')).toBeNull();
-      expect(host.querySelector('[role="tabpanel"]')).toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
       expect(trail(host)).toBe('Backoffice / Configuración / Términos y Condiciones');
     });
 
@@ -222,16 +221,17 @@ describe('BackofficeShellComponent', () => {
       const { host } = await renderAt('/admin/users', [allowing('all')]);
 
       expect(tabButtons(host).length).toBeGreaterThan(1);
-      expect(host.querySelector('[role="tabpanel"]')).not.toBeNull();
     });
 
-    it('links the routed screen to the selected tab', async () => {
+    it('draws the sections as named page navigation with real links, not as panel tabs', async () => {
       const { host } = await renderAt('/admin/alerts', [allowing('all')]);
-      const selected = tabButtons(host).find(tab => tab.getAttribute('aria-selected') === 'true');
-      const panel = host.querySelector('[role="tabpanel"]');
+      const nav = host.querySelector('generic-nav-tabs nav');
 
-      expect(panel?.getAttribute('aria-labelledby')).toBe(selected?.id);
-      expect(selected?.getAttribute('aria-controls')).toBe(panel?.id);
+      expect(nav?.getAttribute('aria-label')).toBe('Secciones del grupo');
+      expect(host.querySelector('[role="tab"], [role="tabpanel"]')).toBeNull();
+      expect(tabButtons(host).every(tab => tab.getAttribute('href')?.startsWith('/admin'))).toBe(
+        true,
+      );
     });
 
     it('goes to a section when its tab is clicked', async () => {
@@ -256,7 +256,7 @@ describe('BackofficeShellComponent', () => {
       await shell.whenStable();
       shell.detectChanges();
 
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Auditoría']);
     });
   });

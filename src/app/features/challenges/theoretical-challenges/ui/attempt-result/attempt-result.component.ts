@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericCallout, GenericCalloutTone, GenericCard } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericCard, GenericStatusTone } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_GRADE_SCALE,
@@ -42,13 +42,13 @@ const OUTCOME_ICONS: Readonly<Record<QuestionOutcome, string>> = {
 };
 
 /** Tone of the notice of each state without a grade (CA3). `OPEN` and `GRADED` show none. */
-const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericCalloutTone>>> = {
-  DEADLINE_PASSED: 'gold',
-  UNDER_REVIEW: 'cyan',
-  NO_ANSWERS: 'neutral',
-  CORRECTION_EXPIRED: 'gold',
-  CLOSED_BY_ENGINE: 'gold',
-  LATE_REJECTED: 'red',
+const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTone>>> = {
+  DEADLINE_PASSED: 'warning',
+  UNDER_REVIEW: 'info',
+  NO_ANSWERS: 'info',
+  CORRECTION_EXPIRED: 'warning',
+  CLOSED_BY_ENGINE: 'warning',
+  LATE_REJECTED: 'danger',
 };
 
 /**

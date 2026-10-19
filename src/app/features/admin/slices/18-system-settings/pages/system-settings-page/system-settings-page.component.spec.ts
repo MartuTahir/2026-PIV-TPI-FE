@@ -50,11 +50,14 @@ describe('SystemSettingsPageComponent', () => {
   const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
   const domainInput = (): HTMLInputElement => inputs()[0];
   const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
+  const domainBadges = (): HTMLElement[] =>
+    Array.from(element.querySelectorAll('.domain-badge-item'));
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
-  const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
+  const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+  /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
-    element.querySelector('generic-drawer [role="dialog"]');
+    element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -107,8 +110,8 @@ describe('SystemSettingsPageComponent', () => {
       'dd/MM/yyyy HH:mm',
       'es-AR',
     ]);
-    expect(domainInput().value).toBe('institucion.edu');
-    expect(domainInput().placeholder).toBe('institucion.edu');
+    expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
+    expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
     expect(limitInputs().map(input => input.value)).toEqual(['7', '30', '180']);
     expect(selects()[1].selectedOptions[0].textContent).toContain(
       'GMT-03:00 · Córdoba (Argentina)',
@@ -150,20 +153,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('asks in a drawer, not a modal, before a language or time zone change reaches every user', async () => {
+  it('asks for confirmation before a language or time zone change reaches every user', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[0], 'en');
 
     await submit();
 
     expect(update).not.toHaveBeenCalled();
-    expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
-    expect(confirmation()?.getAttribute('aria-label')).toBe(
+    expect(confirmation()?.querySelector('h2')?.textContent?.trim()).toBe(
       '¿Aplicar el cambio a toda la plataforma?',
     );
     expect(confirmation()?.textContent).toContain('Antes: Español');
     expect(confirmation()?.textContent).toContain('Después: English');
-    expect(confirmation()!.contains(document.activeElement)).toBe(true);
+    // A global change: the focus starts on the safe button, so Enter does not apply it.
+    expect(document.activeElement).toBe(button('Seguir editando'));
 
     button('Aplicar a toda la plataforma').click();
     await settle();
@@ -194,6 +197,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(confirmation()).toBeNull();
   });
 
+  it('never offers to apply the change again while a save is running', async () => {
+    const pending = new Subject<TypedSystemSetting<SystemSettingKey>>();
+    const update = vi.spyOn(settings, 'update').mockReturnValue(pending);
+    choose(selects()[0], 'en');
+    await submit();
+    button('Aplicar a toda la plataforma').click();
+    await settle();
+
+    await submit();
+
+    expect(confirmation()).toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
   it('drops the confirmation when the language or time zone change is undone', async () => {
     choose(selects()[0], 'en');
     await submit();
@@ -221,26 +238,59 @@ describe('SystemSettingsPageComponent', () => {
     expect(limitInputs()[1].getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('validates institutional domain, shows error on blur and saves SYS-06', async () => {
+  it('validates institutional domains, allows adding and removing multiple domains, and saves SYS-06', async () => {
     const update = vi.spyOn(settings, 'update');
-    type(domainInput(), '');
-    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
 
-    leave(domainInput());
-    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
-    expect(element.textContent).toContain('El dominio institucional es obligatorio.');
+    // Add a second domain with leading @ and comma separated
+    type(domainInput(), '  @frc.utn.edu.ar, @gmail.com  ');
+    button('Agregar').click();
+    await settle();
 
-    type(domainInput(), 'invalid-domain');
-    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
-    expect(element.textContent).toContain(
-      'Ingresá un dominio válido (por ejemplo, institucion.edu).',
+    expect(domainBadges().map(b => b.textContent?.trim())).toEqual([
+      'institucion.edu',
+      'frc.utn.edu.ar',
+      'gmail.com',
+    ]);
+
+    // Try adding duplicate domain
+    type(domainInput(), 'GMAIL.COM');
+    button('Agregar').click();
+    await settle();
+    expect(element.textContent).toContain('Ese dominio ya está en la lista.');
+
+    // Remove the original domain
+    const removeButtons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
     );
+    removeButtons[0].click();
+    await settle();
 
-    type(domainInput(), '  MI-UNIVERSIDAD.EDU.AR  ');
-    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
+    expect(domainBadges().map(b => b.textContent?.trim())).toEqual(['frc.utn.edu.ar', 'gmail.com']);
 
     await submit();
-    expect(update.mock.calls).toEqual([['SYS-06', 'mi-universidad.edu.ar']]);
+    expect(update.mock.calls).toEqual([['SYS-06', ['frc.utn.edu.ar', 'gmail.com']]]);
+  });
+
+  it('auto-commits pending valid domain typed in the input when submitting', async () => {
+    const update = vi.spyOn(settings, 'update');
+    type(domainInput(), '  @custom.edu.ar  ');
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', ['institucion.edu', 'custom.edu.ar']]]);
+  });
+
+  it('shows error when all institutional domains are removed', async () => {
+    const removeButtons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
+    );
+    removeButtons[0].click();
+    await settle();
+
+    await submit();
+    expect(element.textContent).toContain(
+      'Tenés que configurar al menos un dominio institucional.',
+    );
+    expect(button('Guardar cambios').disabled).toBe(false);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {
@@ -456,10 +506,14 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('shows a dash for the domain preview while the domain is invalid', () => {
-      type(domainInput(), 'invalid domain');
+    it('shows a dash for the domain preview while the domain is invalid or empty', async () => {
+      const removeButtons = Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
+      );
+      removeButtons[0].click();
+      await settle();
 
-      expect(preview()).toContain('Dominio institucional—');
+      expect(preview()).toMatch(/Dominios institucionales\s*—/);
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
