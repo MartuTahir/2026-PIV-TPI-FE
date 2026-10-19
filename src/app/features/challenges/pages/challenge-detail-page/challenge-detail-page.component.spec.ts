@@ -673,9 +673,9 @@ describe('ChallengeDetailPageComponent', () => {
       await fixture.whenStable();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(
-        root.querySelector('input[type="datetime-local"]')?.getAttribute('aria-invalid'),
-      ).toBeNull();
+      // Each date and time field draws its own date and time inputs; none is marked invalid.
+      expect(root.querySelectorAll('generic-date-time-field').length).toBeGreaterThan(0);
+      expect(root.querySelector('generic-date-time-field [aria-invalid="true"]')).toBeNull();
     });
   });
 

@@ -142,17 +142,19 @@
             />
             <app-field-help class="field-help-slot" field="approvalThreshold" />
           </div>
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'challengeForm.fields.opensAt' | t"
+            [dateLabel]="'challengeForm.fields.opensDate' | t"
+            [minuteStep]="1"
             [hint]="'challengeForm.fields.opensAtHint' | t"
             [(value)]="opensAt"
             [error]="isArchived() ? '' : opensAtError()"
             [disabled]="fieldsLocked() || openingUnknown()"
           />
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'challengeForm.fields.deadline' | t"
+            [dateLabel]="'challengeForm.fields.deadlineDate' | t"
+            [minuteStep]="1"
             [hint]="'challengeForm.fields.deadlineHint' | t"
             [(value)]="deadline"
             [error]="isArchived() ? '' : deadlineError()"
