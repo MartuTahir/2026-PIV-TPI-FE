@@ -89,6 +89,15 @@ describe('CommunityMarkdownComponent', () => {
     expect(Array.from(host.querySelectorAll('a')).map(a => a.getAttribute('href'))).toEqual([null]);
   });
 
+  it('shows a body too deep to render as the text the author typed, line breaks included', () => {
+    const source = '>'.repeat(5000) + ' hondo\n<b>segunda</b>';
+    const host = hostOf(render(source));
+    const plain = host.querySelector('.markdown-plain');
+
+    expect(host.querySelector('blockquote, b, .markdown-html')).toBeNull();
+    expect(plain?.textContent).toBe(source);
+  });
+
   it.each([null, undefined, '', '   '])('shows nothing for %j', source => {
     expect(hostOf(render(source)).children).toHaveLength(0);
   });

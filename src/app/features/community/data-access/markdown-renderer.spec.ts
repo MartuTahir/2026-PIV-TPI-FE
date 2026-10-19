@@ -274,6 +274,84 @@ describe('renderMarkdown', () => {
     });
   });
 
+  describe('input that would hang or crash marked', () => {
+    /** Renders and returns how long it took, so a slow parse fails the test instead of hiding. */
+    function timed(source: string): { segments: MarkdownSegment[]; ms: number } {
+      const started = performance.now();
+      const segments = renderMarkdown(source);
+      return { segments, ms: performance.now() - started };
+    }
+
+    it('shows thousands of nested quotes as plain text instead of overflowing the stack', () => {
+      const source = '>'.repeat(5000) + ' hondo';
+
+      expect(renderMarkdown(source)).toEqual([{ kind: 'text', text: source }]);
+    });
+
+    it('counts quotes and list markers opened on the same line as nesting', () => {
+      const source = '> - '.repeat(2000) + 'x';
+
+      expect(renderMarkdown(source)).toEqual([{ kind: 'text', text: source }]);
+    });
+
+    it('shows a list nested too deep as plain text', () => {
+      const source = Array.from({ length: 500 }, (_, i) => ' '.repeat(i * 2) + '- x').join('\n');
+
+      const { segments, ms } = timed(source);
+
+      expect(segments).toEqual([{ kind: 'text', text: source }]);
+      expect(ms).toBeLessThan(200);
+    });
+
+    it.each([
+      ['asterisks', '*a **b '],
+      ['underscores', '_a __b '],
+    ])('shows a body full of unmatched %s as plain text, fast', (_name, unit) => {
+      const source = unit.repeat(4285);
+
+      const { segments, ms } = timed(source);
+
+      expect(segments).toEqual([{ kind: 'text', text: source }]);
+      expect(ms).toBeLessThan(200);
+    });
+
+    it('does not let a line that only looks like a fence hide the emphasis from the guard', () => {
+      // A backtick fence cannot have a backtick in its info string, so marked reads this line as
+      // text and parses everything after it.
+      const source = '``` `\n' + '*a **b '.repeat(4285);
+
+      const { segments, ms } = timed(source);
+
+      expect(segments).toEqual([{ kind: 'text', text: source }]);
+      expect(ms).toBeLessThan(200);
+    });
+
+    it('does not let a fence that a list closes hide the emphasis from the guard', () => {
+      // The fence belongs to the list item; the unindented line ends the item and its code block.
+      const source = '- a\n  ```\n' + '*a **b '.repeat(4285);
+
+      const { segments, ms } = timed(source);
+
+      expect(segments).toEqual([{ kind: 'text', text: source }]);
+      expect(ms).toBeLessThan(200);
+    });
+
+    it('still renders a normal post with a few nested quotes', () => {
+      const doc = renderHtml('>>> tres niveles');
+
+      expect(doc.querySelectorAll('blockquote')).toHaveLength(3);
+    });
+
+    it('does not count the asterisks inside a code block', () => {
+      const code = 'int **matrix = NULL; // ' + '*'.repeat(2000);
+
+      expect(renderMarkdown('Mirá:\n\n```c\n' + code + '\n```')).toEqual([
+        { kind: 'html', html: '<p>Mirá:</p>' },
+        { kind: 'code', code, language: 'c' },
+      ]);
+    });
+  });
+
   it('shows a GFM table as the text the author typed, not as a native table', () => {
     const doc = renderHtml('| A | B |\n|---|---|\n| 1 | 2 |');
 

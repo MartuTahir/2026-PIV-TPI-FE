@@ -13,7 +13,7 @@ app-community-markdown > * {
   min-width: 0;
 }
 
-app-community-markdown .markdown-html {
+app-community-markdown :is(.markdown-html, .markdown-plain) {
   font-family: var(--font-body);
   font-size: var(--fs-body);
   line-height: 1.6;
@@ -76,4 +76,10 @@ app-community-markdown .markdown-html blockquote {
 app-community-markdown .markdown-html hr {
   border: 0;
   border-top: var(--border-width) solid var(--border-subtle);
+}
+
+/* A body too costly to parse: the text as typed, with its line breaks. */
+app-community-markdown .markdown-plain {
+  margin: 0;
+  white-space: pre-wrap;
 }

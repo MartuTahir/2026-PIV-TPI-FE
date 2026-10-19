@@ -1,7 +1,7 @@
 // marked and dompurify are not declared in package.json: they are the copies monaco-editor already
 // installs (marked@14.0.0, dompurify@3.4.8), so the feature adds no dependency. If monaco stops
 // shipping them, the build fails here and they have to be declared.
-import { Marked, Token, Tokens } from 'marked';
+import { Lexer, Marked, Token, Tokens } from 'marked';
 import DOMPurify, { Config } from 'dompurify';
 
 /**
@@ -25,8 +25,17 @@ export interface MarkdownCodeSegment {
   readonly language: string;
 }
 
-/** A post body in reading order: HTML parts and code blocks. */
-export type MarkdownSegment = MarkdownHtmlSegment | MarkdownCodeSegment;
+/**
+ * A body shown as the text the author typed, never parsed: marked would take seconds or overflow
+ * the stack on it (see `isTooCostlyToParse`).
+ */
+export interface MarkdownTextSegment {
+  readonly kind: 'text';
+  readonly text: string;
+}
+
+/** A post body in reading order: HTML parts and code blocks, or the whole body as plain text. */
+export type MarkdownSegment = MarkdownHtmlSegment | MarkdownCodeSegment | MarkdownTextSegment;
 
 export interface MarkdownRenderOptions {
   /** Level of a Markdown `#`. Deeper headings follow it and stop at `h6`. Defaults to 2. */
@@ -35,6 +44,23 @@ export interface MarkdownRenderOptions {
 
 const DEFAULT_TOP_HEADING_LEVEL: MarkdownHeadingLevel = 2;
 const DEEPEST_HEADING_LEVEL = 6;
+
+/*
+ * Guard that keeps marked off bodies it cannot handle, on the main thread of every reader. marked
+ * nests a call per quote level (5,000 `>` overflow the stack) and its emphasis parsing grows with
+ * the square of the unmatched `*`/`_` (30,000 characters of them take about 9 s). Each limit is far
+ * above what a real post needs and keeps those cases under ~100 ms. Other dense input (30,000
+ * characters of links or `~~`) still takes up to ~0.5 s: bounded by the backend's length limit.
+ */
+/** Quotes and list items opened on one line, as in `>>>` or `> - > -`. */
+const MAX_NESTING_DEPTH = 20;
+/** Columns of indentation before the text of a line: about 100 list levels. */
+const MAX_INDENT_COLUMNS = 200;
+/** `*` and `_` outside code blocks. */
+const MAX_EMPHASIS_DELIMITERS = 1000;
+/** What opens a level at the start of a line: spaces, `>` and list markers (`-`, `*`, `+`, `1.`, `1)`). */
+const NESTING_PREFIX = /^(?:[ \t>]|[-*+](?=[ \t])|\d{1,9}[.)](?=[ \t]))*/;
+const LIST_MARKER = /[-*+]|\d{1,9}[.)]/g;
 
 /**
  * Own instance, so a `marked.use()` elsewhere in the app (the code editor ships marked too) never
@@ -133,6 +159,16 @@ export function renderMarkdown(
 ): MarkdownSegment[] {
   if (!source?.trim()) return [];
 
+  try {
+    if (isTooCostlyToParse(source)) return [{ kind: 'text', text: source }];
+    return toSegments(source, options);
+  } catch {
+    // Last resort for an input the guard does not foresee: the post stays readable as text.
+    return [{ kind: 'text', text: source }];
+  }
+}
+
+function toSegments(source: string, options: MarkdownRenderOptions): MarkdownSegment[] {
   const tokens = markdown.lexer(source);
   shiftHeadings(tokens, options.topHeadingLevel ?? DEFAULT_TOP_HEADING_LEVEL);
 
@@ -154,6 +190,69 @@ export function renderMarkdown(
   }
   flushPending();
   return segments;
+}
+
+/**
+ * Tells whether marked would hang or crash on the body, in two cheap steps:
+ * 1. A line scan for nesting, since marked's block pass itself recurses once per level. Deep
+ *    lists across lines show up as indentation.
+ * 2. marked's own block pass (linear, no inline parsing yet) to count `*` and `_` outside code.
+ *    Using marked's blocks instead of guessing where code starts keeps the guard and the parser in
+ *    agreement: a fence that a list closes, or a line that only looks like a fence, cannot hide
+ *    emphasis from it.
+ */
+function isTooCostlyToParse(source: string): boolean {
+  const text = source.replace(/\r\n?/g, '\n');
+  for (const line of text.split('\n')) {
+    const prefix = NESTING_PREFIX.exec(line)?.[0] ?? '';
+    if (nestingLevels(prefix) > MAX_NESTING_DEPTH) return true;
+    if (indentColumns(prefix) > MAX_INDENT_COLUMNS) return true;
+  }
+  const blocks = new Lexer(markdown.defaults).blockTokens(text, []);
+  return emphasisDelimiters(blocks) > MAX_EMPHASIS_DELIMITERS;
+}
+
+/** `*` and `_` in the block tokens, leaving code blocks out. */
+function emphasisDelimiters(tokens: Token[]): number {
+  let count = 0;
+  for (const token of tokens) {
+    switch (token.type) {
+      case 'code':
+        break;
+      case 'blockquote':
+        count += emphasisDelimiters((token as Tokens.Blockquote).tokens);
+        break;
+      case 'list':
+        count += emphasisDelimiters((token as Tokens.List).items);
+        break;
+      case 'list_item':
+        count += emphasisDelimiters((token as Tokens.ListItem).tokens);
+        break;
+      default:
+        count += countOf(token.raw, '*') + countOf(token.raw, '_');
+    }
+  }
+  return count;
+}
+
+function countOf(text: string, char: string): number {
+  let count = 0;
+  for (const c of text) if (c === char) count++;
+  return count;
+}
+
+/** Quotes and list items a line opens; `> - > -` nests as deep as `>>>>`. */
+function nestingLevels(prefix: string): number {
+  return countOf(prefix, '>') + (prefix.match(LIST_MARKER)?.length ?? 0);
+}
+
+function indentColumns(prefix: string): number {
+  let columns = 0;
+  for (const c of prefix) {
+    if (c === ' ') columns += 1;
+    else if (c === '\t') columns += 4;
+  }
+  return columns;
 }
 
 function shiftHeadings(tokens: Token[], topLevel: MarkdownHeadingLevel): void {

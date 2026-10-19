@@ -5,6 +5,8 @@
       [language]="segment.language"
       [showCopyButton]="true"
     />
+  } @else if (segment.kind === 'text') {
+    <p class="markdown-plain">{{ segment.text }}</p>
   } @else {
     <div class="markdown-html" [innerHTML]="segment.html"></div>
   }
