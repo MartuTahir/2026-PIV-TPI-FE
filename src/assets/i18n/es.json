@@ -175,10 +175,29 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "Cómo interpretar tu nota",
+        "step1": "La nota del intento muestra el resultado después de la penalización por reintentos, cuando está disponible; si solo se conoce la nota original, se identifica como tal.",
+        "step2": "La nota que cuenta para el desafío aparece en «Más detalles» y puede ser distinta de la del intento seleccionado.",
+        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada."
+      },
+      "review": {
+        "title": "Qué muestra esta revisión",
+        "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
+        "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
+        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+      }
+    },
     "title": "Revisión del intento",
     "fallbackTitle": "Desafío práctico",
     "back": "Volver a mis intentos",
     "retry": "Reintentar",
+    "refresh": "Actualizar resultado",
+    "details": {
+      "title": "Más detalles",
+      "summary": "Calidad técnica, tiempos y corrección"
+    },
     "header": {
       "attemptOf": "Intento {{ number }} de {{ total }}",
       "attempt": "Intento {{ number }}",
@@ -190,7 +209,10 @@
       "unnumbered": "Intento",
       "score": "Nota",
       "noScore": "Sin nota",
-      "current": "Estás viendo este intento"
+      "current": "Estás viendo este intento",
+      "previous": "Intento anterior",
+      "next": "Intento siguiente",
+      "all": "Ver todos los intentos"
     },
     "states": {
       "loading": "Cargando la revisión del intento",
@@ -506,6 +528,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "Qué registra la evidencia",
+        "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
+        "step2": "Según la fuente, puede incluir cambios en archivos, actividad del editor y la terminal, ejecuciones, entregas e interacciones con el tutor, informados por el agente, el editor y los servicios de la plataforma.",
+        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida."
+      }
+    },
     "telemetry": {
       "statesTitle": "Estados proyectados de las sesiones",
       "statesHelp": "Estos intervalos provienen de la proyección del servidor. Un intervalo sin conexión o desconocido no demuestra inactividad ni conducta indebida. Los estados de captura siguen siendo reportes del cliente.",
@@ -2860,7 +2890,6 @@
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Arrastrá para ordenar. Los puntajes se reparten solos; si escribís uno, queda fijo.",
       "splitEvenly": "Repartir parejo",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
@@ -2892,7 +2921,6 @@
         "DRAG_AND_DROP_MARKERS": "Arrastra marcadores a su lugar.",
         "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
       },
-      "typeSoon": "Próximamente",
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
       "addToQuiz": "Agregar al cuestionario",
@@ -2946,17 +2974,8 @@
       "shuffle": "Mezclar preguntas",
       "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
       "gameMode": {
-        "title": "Modo de juego",
-        "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
-        "continue": "Continuar",
-        "soon": "Próximamente",
         "STANDARD": {
-          "title": "Clásico",
-          "description": "Las preguntas una tras otra, con su puntaje. El alumno responde y recibe su nota."
-        },
-        "WIZARD": {
-          "title": "Mago",
-          "description": "Un duelo contra el mago: cada respuesta es un hechizo."
+          "title": "Clásico"
         }
       },
       "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
@@ -2965,7 +2984,6 @@
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
         "label": "Pasos para crear el cuestionario",
-        "mode": "Modo de juego",
         "compose": "Preguntas",
         "review": "Revisión y guardado"
       },
@@ -8009,6 +8027,7 @@
     },
     "nav": {
       "aria": "Navegación del curso",
+      "myAttempts": "Mis intentos",
       "general": "General",
       "chat": "Chat",
       "participants": "Participantes",
@@ -8016,6 +8035,13 @@
       "grades": "Calificaciones",
       "groups": "Grupos",
       "settings": "Configuración"
+    },
+    "attempts": {
+      "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
+      "count": "{{ count }} desafíos con intentos",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío."
     },
     "accessDenied": {
       "title": "Acceso denegado",
@@ -9951,6 +9977,9 @@
         "optional": "Optativo",
         "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "Todavía no hay intentos.",
+        "telemetry": "Ver telemetría",
+        "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "backToStudent": "Volver al desglose del alumno",
         "empty": "Este alumno todavía no tiene desafíos con nota.",
         "counted": "Cuenta para la nota",
         "attempt": "Intento {{ number }}",
@@ -9968,6 +9997,7 @@
           "STARTED": "En curso",
           "SUBMITTED": "Entregado",
           "EVALUATING": "En corrección",
+          "PENDING_MANUAL": "Pendiente de corrección docente",
           "COMPLETED": "Corregido",
           "FAILED": "Cerrado sin nota"
         },
@@ -11602,7 +11632,7 @@
       "CHICKEN": "Gallina",
       "FOX": "Zorro",
       "DEMON": "Demonio volador",
-      "FLYING_DEMON": "Demonio volador",
+      "OVNI": "OVNI",
       "PENGUIN": "Pingüino",
       "SNOWMAN": "Hombre de nieve",
       "YETI": "Yeti",
@@ -11621,7 +11651,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demonio",
-      "UFO": "OVNI",
       "ALPAKING": "Alien volador",
       "CACTORO": "Hombre cactus"
     },
@@ -13949,12 +13978,118 @@
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
     "image": "Imagen base",
+    "configure": "Configurar",
+    "drawerSubtitle": "Elegí el perfil de ejecución y sus límites.",
+    "done": "Listo",
+    "notConfigured": "Sin configurar",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
+    "help": {
+      "profile": {
+        "title": "Perfil de ejecución",
+        "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
+        "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+      },
+      "image": {
+        "title": "Imagen base",
+        "step1": "Es la imagen del entorno en el que se ejecuta el código.",
+        "step2": "La define el perfil que elegiste, por eso no se puede cambiar acá."
+      }
+    },
     "timeout": "Límite de tiempo",
     "timeoutUnit": "{{ n }} s",
     "memory": "Límite de memoria",
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "Debe seleccionar un perfil"
+    },
+    "totals": {
+      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · Puntaje: {{ p }} de 100 ({{ status }})",
+      "complete": "completo",
+      "missing": "faltan {{ n }}",
+      "over": "se pasa por {{ n }}",
+      "overlaps": "Solapamientos: {{ value }}",
+      "overlapsNotValidated": "sin validar",
+      "overlapsNotValidatedTitle": "Solapamientos sin validar",
+      "overlapsNotValidatedDescription": "Todavía no se comprobó si una misma prueba está en más de una tarjeta. Se verifica al validar la configuración contra el Sandbox.",
+      "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
+      "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
+      "splitEvenly": "Repartir puntos en partes iguales",
+      "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
+      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)"
+    },
+    "testTree": {
+      "classLabel": "Clase de prueba",
+      "classPlaceholder": "Elegí una clase",
+      "foundInRepo": "Encontrada en el repo de tests.",
+      "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
+      "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
+      "methodsLabel": "Métodos",
+      "methodsManualHint": "Separados por coma, por ejemplo testUno, testDos",
+      "methodGone": "{{ name }} (ya no está en la clase)",
+      "methodsChosen": "{{ n }} de {{ total }} elegidos",
+      "errors": {
+        "classRequired": "Indicá la clase de prueba.",
+        "classInvalid": "El nombre de la clase no es válido: usá identificadores Java separados por punto.",
+        "classNotInTree": "La clase ya no está en el repo de tests",
+        "methodsRequired": "Elegí al menos un método",
+        "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
+        "duplicate": "\"{{ name }}\" está repetido.",
+        "tooMany": "Máximo 100 métodos por prueba."
+      }
+    },
+    "cards": {
+      "sectionTitle": "2. Pruebas",
+      "defaultName": "Prueba {{ n }}",
+      "copySuffix": " (copia)",
+      "add": "Agregar prueba",
+      "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "addNeedsProfile": "Elegí un perfil de ejecución para agregar pruebas.",
+      "empty": "Todavía no hay pruebas. Agregá la primera con \"Agregar prueba\".",
+      "header": "Prueba {{ i }} de {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "sin puntaje",
+      "errorCount": "{{ n }} errores",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "tipo no disponible",
+      "moved": "Prueba {{ n }} movida a la posición {{ m }} de {{ total }}",
+      "actions": {
+        "collapse": "Contraer {{ name }}",
+        "expand": "Expandir {{ name }}",
+        "moveUp": "Subir {{ name }}",
+        "moveDown": "Bajar {{ name }}",
+        "more": "Más acciones de {{ name }}",
+        "duplicate": "Duplicar",
+        "remove": "Eliminar"
+      },
+      "fields": {
+        "name": "Nombre",
+        "id": "ID",
+        "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
+        "points": "Puntaje",
+        "scoring": "Modo de puntaje"
+      },
+      "scoring": {
+        "proportional": "Proporcional",
+        "all_or_nothing": "Todo o nada"
+      },
+      "errors": {
+        "nameRequired": "Escribí un nombre.",
+        "idRequired": "Escribí un ID.",
+        "idTooLong": "El ID admite hasta 64 caracteres.",
+        "idFormat": "El ID empieza con letra o número y solo admite letras, números, punto, guion y guion bajo.",
+        "idTrailingDot": "El ID no puede terminar en punto.",
+        "idDuplicate": "Ya hay otra prueba con este ID.",
+        "pointsRequired": "Indicá el puntaje.",
+        "pointsNotInteger": "El puntaje tiene que ser un número entero.",
+        "pointsMin": "El puntaje mínimo es 1.",
+        "scoringRequired": "Elegí un modo de puntaje.",
+        "scoringInvalid": "Elegí un modo de puntaje válido.",
+        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
+      }
     }
   },
   "studentAttempts": {

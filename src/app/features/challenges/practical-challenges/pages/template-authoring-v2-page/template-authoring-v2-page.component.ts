@@ -29,6 +29,7 @@ import {
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -92,6 +93,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericCallout,
     GenericPageLoading,
     GenericSpinner,
+    GenericTitle,
     GenericInput,
     GenericConfirmModal,
     GenericSelect,
@@ -125,7 +127,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
               {{ backLabelKey() | t }}
             </a>
-            <h1>{{ challengeTitle() }}</h1>
+            <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
           </div>
           <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
             <span class="status" [class.status-dirty]="headerDirty()">
@@ -407,6 +409,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <app-auto-grading-page
                 [challengeId]="challengeId()"
                 [gradingYaml]="file.content"
+                [testFiles]="draftFiles()"
                 (gradingYamlChange)="editContent($event, file.path)"
               />
             } @else {

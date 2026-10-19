@@ -1,6 +1,8 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -54,6 +56,15 @@ export const COURSES_ROUTES: Routes = [
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       { path: 'general', component: CohortGeneralPageComponent, providers: provideRoadmapEditor() },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
+      {
+        path: 'my-attempts',
+        title: () => inject(I18nPort).t('courses.nav.myAttempts'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('./pages/cohort-attempts-page/cohort-attempts-page.component').then(
+            m => m.CohortAttemptsPageComponent,
+          ),
+      },
       {
         path: 'sections/:sectionId',
         loadComponent: () =>

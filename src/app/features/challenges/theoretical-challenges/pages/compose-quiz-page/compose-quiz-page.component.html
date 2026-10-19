@@ -31,15 +31,7 @@
     />
   </nav>
 
-  @if (step() === 'mode') {
-    <!-- Step 1: the game mode of the quiz. Classic for now; the wizard comes later. -->
-    <app-quiz-mode-step
-      [cards]="gameModeCards()"
-      [value]="quizMode()"
-      (valueChange)="onQuizModeChange($event)"
-      (continued)="step.set('compose')"
-    />
-  } @else if (step() === 'compose') {
+  @if (step() === 'compose') {
     <div class="workspace">
       <section class="quiz-panel" aria-labelledby="quiz-questions-title">
         <header class="quiz-head">
@@ -48,46 +40,39 @@
               {{ 'myQuiz.questions.title' | t }}
               <span class="question-count">({{ selected().length }})</span>
             </h2>
-            <p>{{ 'myQuiz.composer.quizHint' | t }}</p>
           </div>
-          <div class="quiz-head-actions">
-            <div class="head-buttons">
-              <generic-button
-                variant="secondary"
-                [attr.aria-expanded]="bankOpen()"
-                (click)="bankOpen.set(true)"
-              >
-                {{ 'myQuiz.composer.bankToggle' | t }}
-              </generic-button>
-              <generic-button variant="primary" (click)="openNewQuestion()">
-                {{ 'myQuiz.composer.newQuestion' | t }}
-              </generic-button>
-            </div>
-            <div
-              class="list-tools"
-              role="group"
-              [attr.aria-label]="'myQuiz.composer.toolsLabel' | t"
+          <div class="head-buttons">
+            <generic-button
+              variant="secondary"
+              [attr.aria-expanded]="bankOpen()"
+              (click)="bankOpen.set(true)"
             >
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="selected().length < 2"
-                [title]="'myQuiz.composer.shuffleTitle' | t"
-                (click)="shuffleQuestions()"
-              >
-                {{ 'myQuiz.composer.shuffle' | t }}
-              </generic-button>
-              <generic-view-toggle
-                [(mode)]="listView"
-                [groupLabel]="'myQuiz.composer.view.label' | t"
-                [cardsLabel]="'myQuiz.composer.view.cards' | t"
-                [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
-                [listLabel]="'myQuiz.composer.view.list' | t"
-                [listTitle]="'myQuiz.composer.view.listTitle' | t"
-              />
-            </div>
+              {{ 'myQuiz.composer.bankToggle' | t }}
+            </generic-button>
+            <generic-button variant="primary" (click)="openNewQuestion()">
+              {{ 'myQuiz.composer.newQuestion' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="selected().length < 2"
+              [title]="'myQuiz.composer.shuffleTitle' | t"
+              (click)="shuffleQuestions()"
+            >
+              {{ 'myQuiz.composer.shuffle' | t }}
+            </generic-button>
           </div>
         </header>
+        <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
+          <generic-view-toggle
+            [(mode)]="listView"
+            [groupLabel]="'myQuiz.composer.view.label' | t"
+            [cardsLabel]="'myQuiz.composer.view.cards' | t"
+            [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+            [listLabel]="'myQuiz.composer.view.list' | t"
+            [listTitle]="'myQuiz.composer.view.listTitle' | t"
+          />
+        </div>
         <div class="quiz-list-frame">
           @if (selected().length === 0) {
             <generic-empty-state [title]="'myQuiz.empty.title' | t">
@@ -157,11 +142,11 @@
       [submitError]="submitError()"
       (split)="splitPointsEvenly()"
       (navigationChange)="onNavigationChange($event)"
-      (review)="goToStep(2)"
+      (review)="goToStep(1)"
       (jump)="jumpToQuestion($event)"
     />
   } @else {
-    <!-- Step 3: everything the student gets, at a glance, and the only save. -->
+    <!-- Step 2: everything the student gets, at a glance, and the only save. -->
     <app-quiz-review-step
       [rows]="questionRows()"
       [navigationLabel]="navigationLabel()"
@@ -176,7 +161,7 @@
       [submitError]="submitError()"
       (toggleDetail)="toggleDetail($event)"
       (retryDetail)="retryPreview($event)"
-      (back)="goToStep(1)"
+      (back)="goToStep(0)"
       (save)="save()"
     />
   }

@@ -25,8 +25,10 @@ const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
  * Presentational table of the users consumption screen: one row per user of a page, ordered by the
  * service (highest consumption first). Amounts print from exact strings, so no decimal is lost; a
  * professor's allocated and remaining fields come in the "not applicable" sentinel and show "No
- * aplica" instead of a zero balance. User ids are UUIDs: when the directory resolved a name it
- * shows it, otherwise the id is abbreviated and the whole value stays in its accessible title.
+ * aplica" instead of a zero balance. User ids are UUIDs: the row shows the name the caller resolved
+ * in `userNames`, or "Usuario <abbreviated id>" while it is on its way or when it cannot be read.
+ * The abbreviated id always stays under the name, so two people with the same name are told apart,
+ * and the whole id stays in the accessible title of the cell.
  */
 @Component({
   selector: 'app-users-table',
@@ -98,14 +100,18 @@ export class UsersTableComponent {
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
+  /** Resolved user names by id, when the caller has them. */
+  readonly userNames = input<ReadonlyMap<string, string>>(new Map());
+
   /** Rows the generic table renders, with the phrases already translated. */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
     const isProfessor = this.role() === 'PROFESSOR';
     const courseNames = this.courseNames();
+    const userNames = this.userNames();
     return this.users().map(user => ({
-      user: this.userLabel(user.userId),
+      user: this.userLabel(user.userId, userNames),
       fullId: user.userId,
       id: abbreviateUuid(user.userId, CONSUMPTION_UUID_VISIBLE),
       course: courseLabelOf(user.courseCohortId, courseNames),
@@ -133,8 +139,12 @@ export class UsersTableComponent {
     ];
   });
 
-  /** Label of a user: an abbreviated id, with the full one kept accessible by the caller. */
-  private userLabel(userId: string): string {
+  /** Label of a user: its resolved name, or an abbreviated id with the full one in the title. */
+  private userLabel(userId: string, userNames: ReadonlyMap<string, string>): string {
+    const name = userNames.get(userId);
+    if (name) {
+      return name;
+    }
     return this.i18n.t('admin.aiConsumption.users.userNameless', {
       id: abbreviateUuid(userId, CONSUMPTION_UUID_VISIBLE),
     });

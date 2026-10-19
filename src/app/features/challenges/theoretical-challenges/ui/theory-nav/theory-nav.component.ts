@@ -8,6 +8,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { GENERATOR_ENABLED } from '../../generator-flag';
 
 /**
  * The professor's entry points of the theoretical slice, shown on top of
@@ -63,21 +64,23 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 export class TheoryNavComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** The four entry points, in the order the professor walks them. */
+  /** Whether the AI generator tab shows, like its route (HU85: hidden until it works). */
+  readonly generatorEnabled = GENERATOR_ENABLED;
+
+  /** The entry points, in the order the professor walks them. */
   readonly items = computed<GenericNavTabItem[]>(() => {
     this.i18n.lang();
+    const generator: GenericNavTabItem[] = this.generatorEnabled
+      ? [
+          {
+            id: 'generate',
+            label: this.i18n.t('theoryNav.generate'),
+            href: '/challenges/theoretical/generator',
+          },
+        ]
+      : [];
     return [
-      {
-        id: 'quizzes',
-        label: this.i18n.t('theoryNav.quizzes'),
-        href: '/challenges/theoretical/quizzes',
-      },
-      { id: 'bank', label: this.i18n.t('theoryNav.bank'), href: '/challenges/theoretical/bank' },
-      {
-        id: 'generate',
-        label: this.i18n.t('theoryNav.generate'),
-        href: '/challenges/theoretical/generator',
-      },
+      ...generator,
       {
         id: 'corrections',
         label: this.i18n.t('theoryNav.corrections'),

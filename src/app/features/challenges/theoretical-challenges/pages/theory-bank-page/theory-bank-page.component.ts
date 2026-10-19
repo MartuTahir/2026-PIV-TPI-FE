@@ -40,6 +40,7 @@ import {
 } from '../../data-access/theory-bank.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { GENERATOR_ENABLED } from '../../generator-flag';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { toBankRows } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
@@ -126,9 +127,11 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           }
         </div>
         <div class="bank-header-actions">
-          <generic-button variant="secondary" (click)="goToGenerator()">
-            {{ 'theoryBankUi.generate' | t }}
-          </generic-button>
+          @if (generatorEnabled) {
+            <generic-button variant="secondary" (click)="goToGenerator()">
+              {{ 'theoryBankUi.generate' | t }}
+            </generic-button>
+          }
           <generic-button variant="primary" (click)="goToCreateQuestion()">
             {{ 'theoryBankUi.newQuestion' | t }}
           </generic-button>
@@ -368,6 +371,8 @@ export class TheoryBankPageComponent implements OnInit {
   protected readonly service = inject(TheoryBankService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  /** HU85: the generator button shows only when the generator is enabled, like its route. */
+  protected readonly generatorEnabled = GENERATOR_ENABLED;
 
   /** Optional item ID when arriving from question-editor-page upon creation. */
   readonly created = input<string | undefined>();
