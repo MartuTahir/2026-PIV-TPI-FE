@@ -199,24 +199,17 @@
     }
   }
 
-  @if (leaveTarget()) {
-    <generic-modal
-      [open]="true"
-      [title]="'courses.calibration.runDetail.leave.title' | t"
-      [closeLabel]="'courses.calibration.runDetail.leave.stay' | t"
-      (closed)="stay()"
-    >
-      <p>{{ 'courses.calibration.runDetail.leave.body' | t: { count: pending().length } }}</p>
-      <div footer class="actions">
-        <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="stay()">
-          {{ 'courses.calibration.runDetail.leave.stay' | t }}
-        </generic-button>
-        <generic-button variant="danger" size="sm" (click)="leave()">
-          {{ 'courses.calibration.runDetail.leave.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
-  }
+  <!-- stay() clears the held navigation that leave() resumes, so only (cancelled) calls it. -->
+  <generic-confirm-modal
+    [open]="!!leaveTarget()"
+    [title]="'courses.calibration.runDetail.leave.title' | t"
+    [message]="'courses.calibration.runDetail.leave.body' | t: { count: pending().length }"
+    [confirmLabel]="'courses.calibration.runDetail.leave.confirm' | t"
+    [cancelLabel]="'courses.calibration.runDetail.leave.stay' | t"
+    destructive
+    (confirmed)="leave()"
+    (cancelled)="stay()"
+  />
 
   @if (reviewing(); as target) {
     <app-score-review-modal

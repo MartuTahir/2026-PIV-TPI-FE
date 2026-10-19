@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -418,6 +421,37 @@ describe('CalibrationRunPageComponent', () => {
 
     page.canLeave('/courses');
     page.leave();
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses', { replaceUrl: false });
+    await Promise.resolve();
+  });
+
+  it('leaves through the confirm modal, and staying keeps the held navigation out', async () => {
+    render(FINISHED);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+    const modal = (): GenericConfirmModal =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+
+    page.canLeave('/courses');
+    fixture.detectChanges();
+    modal().cancel();
+    fixture.detectChanges();
+    expect(page.leaveTarget()).toBeNull();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    page.canLeave('/courses');
+    fixture.detectChanges();
+    modal().confirm();
+
+    // Closing the modal must not clear the navigation that confirming resumes.
     expect(navigateByUrl).toHaveBeenCalledWith('/courses', { replaceUrl: false });
     await Promise.resolve();
   });

@@ -17,11 +17,10 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
-  GenericModal,
+  GenericConfirmModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -64,11 +63,10 @@ const EXCERPT_LENGTH = 120;
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
-    GenericModal,
+    GenericConfirmModal,
     GenericSkeleton,
     GoldenSetImportModalComponent,
     GoldenSetRunsPanelComponent,
-    OverlayFocusDirective,
     PublishConfirmComponent,
     RouterLink,
     TPipe,

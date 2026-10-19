@@ -18,7 +18,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericModal,
+  GenericConfirmModal,
   GenericProgress,
   GenericSkeleton,
   GenericStep,
@@ -30,7 +30,6 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -93,13 +92,12 @@ export interface PendingCorrection extends ScoreCorrection {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericModal,
+    GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
     GenericStepper,
     GenericTable,
     GenericTableCell,
-    OverlayFocusDirective,
     RouterLink,
     ScoreReviewModalComponent,
     TPipe,

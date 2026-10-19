@@ -18,7 +18,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -28,7 +28,6 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -64,12 +63,11 @@ interface PendingDelete {
     GenericCallout,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
-    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './golden-set-versions-tab.component.html',

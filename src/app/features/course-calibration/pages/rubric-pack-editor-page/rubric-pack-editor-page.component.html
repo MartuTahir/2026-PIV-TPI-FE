@@ -267,20 +267,12 @@
   }
 </section>
 
-<generic-modal
-  [open]="removeOpen()"
-  (openChange)="removeOpen.set($event)"
-  size="sm"
+<generic-confirm-modal
+  [(open)]="removeOpen"
   [title]="'courses.calibration.packs.editor.removeTitle' | t"
-  [closeLabel]="'courses.calibration.cancel' | t"
->
-  <p>{{ 'courses.calibration.packs.editor.removeBody' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="removeOpen.set(false)">
-      {{ 'courses.calibration.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" size="sm" [disabled]="removing()" (click)="confirmRemove()">
-      {{ 'courses.calibration.packs.editor.removeConfirm' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'courses.calibration.packs.editor.removeBody' | t"
+  [confirmLabel]="'courses.calibration.packs.editor.removeConfirm' | t"
+  [cancelLabel]="'courses.calibration.cancel' | t"
+  destructive
+  (confirmed)="confirmRemove()"
+/>

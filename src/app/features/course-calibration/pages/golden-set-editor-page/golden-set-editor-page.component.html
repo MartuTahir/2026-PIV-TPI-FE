@@ -201,30 +201,23 @@
     </div>
   }
 
-  <generic-modal
+  <!-- Cancelling clears the case that confirmRemove() needs: only (cancelled) clears it. -->
+  <generic-confirm-modal
     [open]="removeOpen()"
-    (openChange)="setRemoveOpen($event)"
     [title]="
       'courses.calibration.goldenSetEditor.removeTitle' | t: { order: (removing()?.order ?? 0) + 1 }
     "
-    size="sm"
-    [closeLabel]="'courses.calibration.goldenSetEditor.cancel' | t"
-  >
-    <p>{{ 'courses.calibration.goldenSetEditor.removeBody' | t }}</p>
-    <div footer class="modal-actions">
-      <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="cancelRemove()">
-        {{ 'courses.calibration.goldenSetEditor.cancel' | t }}
-      </generic-button>
-      <generic-button variant="danger" size="sm" [disabled]="busy()" (click)="confirmRemove()">
-        {{ 'courses.calibration.goldenSetEditor.removeConfirm' | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
+    [message]="'courses.calibration.goldenSetEditor.removeBody' | t"
+    [confirmLabel]="'courses.calibration.goldenSetEditor.removeConfirm' | t"
+    [cancelLabel]="'courses.calibration.goldenSetEditor.cancel' | t"
+    destructive
+    (confirmed)="confirmRemove()"
+    (cancelled)="cancelRemove()"
+  />
 
   <app-publish-confirm
     [(open)]="confirmOpen"
     [subject]="'courses.calibration.goldenSetEditor.subject' | t"
-    [busy]="busy()"
     (confirmed)="publish()"
   />
 

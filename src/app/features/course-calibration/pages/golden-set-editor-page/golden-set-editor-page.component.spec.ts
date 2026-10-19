@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -241,6 +244,27 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(resource.reload).toHaveBeenCalled();
     expect(page.removeOpen()).toBe(false);
     expect(host).toBeTruthy();
+  });
+
+  it('removes the case when the confirm modal is confirmed, not when it is cancelled', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1)]));
+    const modal = (): GenericConfirmModal =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))
+        .componentInstance as GenericConfirmModal;
+
+    page.askRemove(goldenCase(1));
+    fixture.detectChanges();
+    modal().cancel();
+    fixture.detectChanges();
+    expect(goldenSets.deleteCase).not.toHaveBeenCalled();
+    expect(page.removeOpen()).toBe(false);
+
+    page.askRemove(goldenCase(1));
+    fixture.detectChanges();
+    modal().confirm();
+
+    // Closing the modal must not clear the case that confirming removes.
+    expect(goldenSets.deleteCase).toHaveBeenCalledWith('c1', 'gs1', 'case-1');
   });
 
   it('cancelling the removal keeps the case', () => {

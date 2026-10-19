@@ -156,23 +156,17 @@
   </section>
 }
 
-<generic-modal
+<!-- cancelDelete() clears the pending delete that confirmDelete() needs: only (cancelled) calls it. -->
+<generic-confirm-modal
   [(open)]="deleteOpen"
-  size="sm"
   [title]="
     'courses.calibration.goldenSet.deleteTitle'
       | t: { name: pendingDelete()?.name ?? '', version: pendingDelete()?.version ?? '' }
   "
-  [closeLabel]="'courses.calibration.cancel' | t"
-  (closed)="cancelDelete()"
->
-  <p>{{ 'courses.calibration.goldenSet.deleteBody' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="cancelDelete()">
-      {{ 'courses.calibration.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" size="sm" [disabled]="busy()" (click)="confirmDelete()">
-      {{ 'courses.calibration.goldenSet.deleteConfirm' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'courses.calibration.goldenSet.deleteBody' | t"
+  [confirmLabel]="'courses.calibration.goldenSet.deleteConfirm' | t"
+  [cancelLabel]="'courses.calibration.cancel' | t"
+  destructive
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>
