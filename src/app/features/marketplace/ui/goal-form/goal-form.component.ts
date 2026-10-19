@@ -200,7 +200,7 @@ function parseAmount(raw: string): number | undefined {
               </div>
 
               @if (rewardItemSource() === 'offer') {
-                @if (eligibleOffers().length === 0) {
+                @if (offerSelectOptions().length === 0) {
                   <generic-callout
                     tone="warning"
                     [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"

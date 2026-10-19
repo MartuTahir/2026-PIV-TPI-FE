@@ -910,6 +910,15 @@ describe('GoalFormComponent', () => {
       expect(component.offerSelectHint()).toContain('ya no está en la vitrina');
     });
 
+    it('renders the stored offer instead of the empty warning when the catalog is empty', () => {
+      fixture.componentRef.setInput('courseOffers', []);
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).not.toContain('No hay ofertas de escudos');
+      expect(text).toContain('Copia guardada');
+    });
+
     it('keeps the stored offer pickable after choosing another one', () => {
       fixture.componentRef.setInput('initialGoal', draftGoal(99));
       fixture.detectChanges();
