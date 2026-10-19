@@ -762,7 +762,9 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     expect(detail?.textContent).toContain('Ana N1');
     expect(detail?.textContent).toContain('Legajo 4321');
     expect(detail?.textContent).toContain('Cierre del curso');
-    expect(detail?.querySelectorAll('generic-stat').length).toBeGreaterThan(4);
+    // Level and XP share one card, and the badge count gives way to the list of earned badges.
+    expect(detail?.querySelectorAll('generic-stat').length).toBeGreaterThanOrEqual(3);
+    expect(detail?.textContent).toContain('Nivel');
     expect(detail?.textContent).toContain('Primer puesto');
     // Lives come from the student's progress, out of the course's PAR-12 (5 here, not a fixed 3).
     const lives = [...(detail?.querySelectorAll('generic-stat') ?? [])].find(s =>
