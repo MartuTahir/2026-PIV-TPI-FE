@@ -2479,12 +2479,14 @@ describe('PlayComponent', () => {
       expect(page.view()).toBe('free');
     });
 
-    it('renders camera selection dock in the bottom-right corner', async () => {
+    it('includes camera option in settings dropdown', async () => {
       const fixture = await openAtMarket(new SpyInventoryPort());
-      const dock = html(fixture).querySelector('.camera-dock');
-      expect(dock).toBeTruthy();
-      const label = dock?.querySelector('.camera-dock-label');
-      expect(label?.textContent).toContain('Cámara');
+      const comp = fixture.componentInstance as unknown as {
+        settingsItems(): { id: string; label: string }[];
+      };
+      const cameraItem = comp.settingsItems().find(item => item.id === 'camera');
+      expect(cameraItem).toBeDefined();
+      expect(cameraItem?.label).toContain('Cámara');
     });
 
     it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {

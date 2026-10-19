@@ -87,9 +87,9 @@
           [triggerLabel]="'hexWorld.controlsHelp' | t"
           placement="bottom"
           alignment="end"
-          [width]="280"
+          [width]="340"
         >
-          <span popoverTrigger aria-hidden="true">?</span>
+          <span popoverTrigger class="hud-help-trigger" aria-hidden="true">?</span>
           <p class="hud-help">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
         </generic-popover>
       </div>
@@ -428,48 +428,6 @@
         (openMarket)="goToMarket()"
         (closed)="closeShop()"
       />
-    }
-
-    @if (!inShop() && !loading() && !error()) {
-      <div class="camera-dock">
-        <generic-popover
-          [triggerLabel]="'hexWorld.cameraHelpTrigger' | t"
-          placement="top"
-          alignment="end"
-          [width]="260"
-        >
-          <span popoverTrigger class="camera-dock-help-btn" aria-hidden="true">?</span>
-          <div class="camera-dock-help-content">
-            <strong class="camera-dock-help-title">{{ 'hexWorld.cameraHelpTitle' | t }}</strong>
-            <p class="camera-dock-help-desc">{{ 'hexWorld.cameraHelpDesc' | t }}</p>
-            <ul class="camera-dock-help-list">
-              <li>
-                <kbd>1</kbd>
-                {{ 'hexWorld.camFirstFull' | t }}
-              </li>
-              <li>
-                <kbd>2</kbd>
-                {{ 'hexWorld.camThirdFull' | t }}
-              </li>
-              <li>
-                <kbd>3</kbd>
-                {{ 'hexWorld.camFreeFull' | t }}
-              </li>
-              <li>
-                <kbd>V</kbd>
-                {{ 'hexWorld.cameraCycle' | t }}
-              </li>
-            </ul>
-          </div>
-        </generic-popover>
-
-        <div class="camera-dock-card">
-          <span class="camera-dock-label">
-            🎥 {{ 'hexWorld.cameraLabel' | t }}:
-            <strong>{{ currentCameraName() }}</strong>
-          </span>
-        </div>
-      </div>
     }
 
     @if (loading()) {

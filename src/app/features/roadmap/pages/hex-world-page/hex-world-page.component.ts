@@ -599,20 +599,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>('free');
 
-  /** Full name of the active camera view shown in the bottom-right corner. */
-  protected readonly currentCameraName = computed(() => {
-    this.i18n.lang();
-    const v = this.view();
-    if (v === 'first') return this.i18n.t('hexWorld.camFirstFull');
-    if (v === 'third') return this.i18n.t('hexWorld.camThirdFull');
-    return this.i18n.t('hexWorld.camFreeFull');
-  });
-
-  /** Settings that are set once and need no room in the bar: effects, the character. */
+  /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
+    const camera = this.i18n.t(
+      this.view() === 'third'
+        ? 'hexWorld.camThird'
+        : this.view() === 'first'
+          ? 'hexWorld.camFirst'
+          : 'hexWorld.camFree',
+    );
     const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
-    const items: GenericMenuItem[] = [{ id: 'effects', label: `✨ ${effects}` }];
+    const items: GenericMenuItem[] = [
+      { id: 'camera', label: this.i18n.t('hexWorld.settingsCamera', { mode: camera }) },
+      { id: 'effects', label: `✨ ${effects}` },
+    ];
     if (this.avatarName()) {
       items.push({
         id: 'avatar',
@@ -624,6 +625,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   protected onSetting(item: GenericMenuItem): void {
+    if (item.id === 'camera') this.toggleView();
     if (item.id === 'effects') this.toggleEffects();
   }
 
