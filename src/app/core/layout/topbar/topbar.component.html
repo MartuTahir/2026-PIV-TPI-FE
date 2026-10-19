@@ -1,6 +1,12 @@
 <header class="tpi-topbar topbar">
   <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
 
+  @if (slot.content(); as pageContent) {
+    <div class="page-slot">
+      <ng-container [ngTemplateOutlet]="pageContent" />
+    </div>
+  }
+
   <div class="actions">
     @if (hasChat()) {
       <generic-popover

@@ -20,6 +20,30 @@
   }
 }
 
+/*
+ * Page content (e.g. its breadcrumb) placed by the current page through TopbarSlotService.
+ * Only on desktop: narrower bars have no room for it, and the page shows it itself.
+ */
+.page-slot {
+  display: none;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* With page content in the bar, the hidden brand gives up its space so the content lines up with the page. */
+@media (width > 820px) {
+  .brand:has(+ .page-slot) {
+    display: none;
+  }
+
+  /* The page content area is indented a bit more than the bar. */
+  .page-slot {
+    display: flex;
+    margin-left: var(--space-3);
+  }
+}
+
 .actions {
   display: flex;
   align-items: center;

@@ -1,5 +1,8 @@
 :host {
   display: block;
+
+  /* Width every card action shares: the widest label of the profile cards fits in it. */
+  --profile-action-width: 16rem;
 }
 
 .loading {
@@ -99,7 +102,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: var(--space-3) var(--space-4);
-  max-width: 920px;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
@@ -111,12 +113,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-1);
-}
-
-/* The color blind and dyslexia switches carry hints, so they take the whole row of the box. */
-.mode.vision {
-  grid-column: 1 / -1;
-  gap: var(--space-2);
 }
 
 .mode-label {
@@ -143,8 +139,14 @@ app-accent-picker {
   gap: var(--space-3);
 }
 
+.security-row.compact {
+  --profile-action-width: 13.5rem;
+}
+
 /* Cards in a row end at the same height: a grid host lets the surface inside fill it. */
 .security-row > generic-card,
+.security-row > app-profile-activity-card,
+.security-row > app-linked-providers,
 .security-row > app-google-account-panel,
 .security-row > app-secondary-email-panel,
 .security-row > app-totp-panel {
@@ -162,12 +164,25 @@ app-accent-picker {
   margin-top: auto;
 }
 
-.panel.danger h2 {
-  color: var(--urgent);
+/* Multiple actions in a security card stack against its right edge. */
+.security-row .panel .row.end {
+  flex-flow: column nowrap;
+  align-items: flex-end;
 }
 
-.note {
-  font-size: var(--fs-small);
+/* The colour blind switch and its help button, side by side. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Heading with its help button beside it, never inside it. */
+.title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 .terms-version {
@@ -183,4 +198,39 @@ app-accent-picker {
   white-space: pre-line;
   font-size: var(--fs-ui);
   line-height: 1.6;
+}
+
+/* A wide card keeps the help right next to its title instead of at the far edge. */
+.title-row.start {
+  justify-content: flex-start;
+}
+
+/* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
+.panel.inline > generic-button,
+.security-row .panel .row > generic-button,
+.pane > generic-card .panel .row > generic-button {
+  display: block;
+  width: var(--profile-action-width, 16rem);
+  max-width: 100%;
+  margin-left: auto;
+}
+
+/*
+ * Inside the terms notices the actions stay compact and on the left. This outranks the profile
+ * rule that gives every card action the same fixed width, pinned to the right edge.
+ */
+.security-row .panel .row.start > generic-button {
+  display: inline-block;
+  width: auto;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+/* Title, help and action on a single line: title (?) ........ [action]. */
+.security-row > generic-card .panel.inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: auto;
 }

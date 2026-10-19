@@ -106,30 +106,9 @@ const isChallengeType = (value: string | undefined): value is ChallengeType =>
 const TEST_EXTENSION = '.java';
 
 /**
- * Practical challenge types the professor can choose in the Motor hand-off; the
- * label comes from `contentPage.type.<value>`. The language stays Java.
+ * Practical challenge types with a working preparation flow.
  */
-const PRACTICAL_TYPES: readonly ChallengeType[] = [
-  ChallengeType.AlgorithmsWithAutomaticTests,
-  ChallengeType.Refactoring,
-  ChallengeType.TimedHackathon,
-  ChallengeType.ArchitectureAndMicroservicesModeling,
-  ChallengeType.CodeCompletion,
-  ChallengeType.BugHunting,
-  ChallengeType.VirtualPeerCodeReview,
-  ChallengeType.SokobanCodeGates,
-];
-
-/**
- * Types with a working flow. The rest are listed as coming soon: the backend
- * rejects them before creating any repository.
- */
-const SUPPORTED_TYPES: readonly ChallengeType[] = [
-  ChallengeType.AlgorithmsWithAutomaticTests,
-  ChallengeType.BugHunting,
-  ChallengeType.CodeCompletion,
-  ChallengeType.SokobanCodeGates,
-];
+const SUPPORTED_TYPES: readonly ChallengeType[] = [ChallengeType.AlgorithmsWithAutomaticTests];
 
 /**
  * Tells whether a kind is a test case.
@@ -454,11 +433,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <label for="type">{{ 'contentPage.challengeType' | t }}</label>
                 <select id="type" formControlName="type">
                   @for (option of typeOptions; track option) {
-                    <option [value]="option" [disabled]="!isSupportedType(option)">
+                    <option [value]="option">
                       {{ 'contentPage.type.' + option | t }}
-                      @if (!isSupportedType(option)) {
-                        {{ 'contentPage.comingSoon' | t }}
-                      }
                     </option>
                   }
                 </select>
@@ -1064,19 +1040,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
   readonly templatePaths = TEMPLATE_PATHS;
 
   /**
-   * Type options shown in the hand-off selector.
+   * Supported type options shown in the hand-off selector.
    */
-  readonly typeOptions = PRACTICAL_TYPES;
-
-  /**
-   * Tells whether a type has a working flow; the others are listed as coming
-   * soon and cannot be prepared.
-   * @param type challenge type
-   * @returns whether the type can be prepared
-   */
-  isSupportedType(type: ChallengeType): boolean {
-    return SUPPORTED_TYPES.includes(type);
-  }
+  readonly typeOptions = SUPPORTED_TYPES;
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));

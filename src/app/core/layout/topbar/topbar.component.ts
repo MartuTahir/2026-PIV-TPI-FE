@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -31,6 +32,7 @@ import { ChatUnreadPollingService } from '../../../features/chat/data-access/cha
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { TopbarSlotService } from './topbar-slot.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -50,6 +52,7 @@ export interface TopbarUser {
   selector: 'app-topbar',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     ChatPanelPageComponent,
     GenericBadge,
@@ -71,6 +74,8 @@ export interface TopbarUser {
 })
 export class TopbarComponent {
   private readonly themeService = inject(ThemeService);
+  /** Content the current page placed at the start of the bar. */
+  protected readonly slot = inject(TopbarSlotService);
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
