@@ -1,16 +1,29 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { MeResponse } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
+/** Options of {@link TermsNoticeSyncService.check}. */
+export interface TermsCheckOptions {
+  /**
+   * The caller itself just changed the terms state (dismissed, accepted, withdrew) and already
+   * updated its own screen: align the dots with the server, but do not tell screens to reload.
+   */
+  own?: boolean;
+}
+
 /**
- * Keeps the "there is news in the terms" flag fresh while the app stays open.
+ * Keeps the "there is news in the terms" notice fresh while the app stays open.
  *
  * The flag lives in the session claims, which are only read at login / refresh, so an admin
  * scheduling a version would otherwise reach nobody until they reload. The shell calls
- * {@link check} on a timer; when the server's answer differs from the claim the claim is
- * patched (the dots follow) and {@link serverChanges} ticks, so a screen showing the terms can
- * read its own data again.
+ * {@link check} on a timer. Each answer is reduced to a snapshot of what the notice is about
+ * (the announced version, a pending cancellation, what the account dismissed or pre-accepted):
+ * the flag alone is not enough, because a cancelled launch that is relaunched under the same
+ * code leaves it at `true` while everything behind it changed. When the snapshot changes, the
+ * claim is aligned (the dots follow) and {@link serverChanges} ticks, so a screen showing the
+ * terms can read its own data again.
  */
 @Injectable({ providedIn: 'root' })
 export class TermsNoticeSyncService {
@@ -18,29 +31,64 @@ export class TermsNoticeSyncService {
   private readonly tokenStore = inject(TokenStoreService);
 
   private readonly changes = signal(0);
-  /** Counts the times the server disagreed with the local flag; screens react to it, never reset it. */
+  /** Counts the times the server's terms state changed behind the user; screens react, never reset. */
   readonly serverChanges = this.changes.asReadonly();
 
+  private baseline: string | null = null;
   private checking = false;
+  /** A check asked for while another one ran; `own` stays true only if every request was own. */
+  private queued: { own: boolean } | null = null;
 
-  /** Whether a read is running; used by the timer to skip overlapping ticks. */
+  /** Whether a read is running; the timer uses it to skip overlapping ticks. */
   readonly isBusy = (): boolean => this.checking;
 
-  /** Reads `/me` and aligns the terms flag with it. A failed read changes nothing. */
-  check(): void {
-    if (this.checking) return;
+  /**
+   * Reads `/me` and aligns the terms notice with it. A failed read changes nothing (and shows no
+   * error toast: it runs every few seconds). A request that arrives while a read is running is
+   * served right after it, so an answer that predates the caller's own change is never the last.
+   */
+  check(options: TermsCheckOptions = {}): void {
+    const own = options.own ?? false;
+    if (this.checking) {
+      this.queued = { own: this.queued ? this.queued.own && own : own };
+      return;
+    }
     this.checking = true;
-    this.auth.me().subscribe({
+    this.auth.me({ silent: true }).subscribe({
       next: me => {
-        this.checking = false;
-        const next = me.newerTermsAvailable ?? false;
-        if (next === this.tokenStore.newerTermsAvailable()) return;
-        this.tokenStore.patchClaims({ newerTermsAvailable: next });
-        this.changes.update(count => count + 1);
+        this.apply(me, own);
+        this.finish();
       },
-      error: () => {
-        this.checking = false;
-      },
+      error: () => this.finish(),
     });
+  }
+
+  private apply(me: MeResponse, own: boolean): void {
+    const next = me.newerTermsAvailable ?? false;
+    const flagChanged = next !== this.tokenStore.newerTermsAvailable();
+    if (flagChanged) this.tokenStore.patchClaims({ newerTermsAvailable: next });
+
+    const snapshot = JSON.stringify([
+      next,
+      me.scheduledTermsVersion ?? null,
+      me.cancelledTermsVersion ?? null,
+      me.termsLastSeenVersion ?? null,
+      me.preAcceptedTermsVersion ?? null,
+      me.currentTermsVersion ?? null,
+    ]);
+    const known = this.baseline !== null;
+    const changed = snapshot !== this.baseline;
+    this.baseline = snapshot;
+    // The first read only records where things stand; the claim may still need aligning.
+    if (!own && ((known && changed) || (!known && flagChanged))) {
+      this.changes.update(count => count + 1);
+    }
+  }
+
+  private finish(): void {
+    this.checking = false;
+    const next = this.queued;
+    this.queued = null;
+    if (next) this.check(next);
   }
 }

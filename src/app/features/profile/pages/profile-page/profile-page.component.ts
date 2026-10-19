@@ -724,7 +724,8 @@ export class ProfilePageComponent {
       this.upcomingActionError,
       'profile.terms.upcomingAcceptFailed',
       () => {
-        this.tokenStore.patchClaims({ newerTermsAvailable: false });
+        // Other notices may still be waiting: the server decides whether the dots go out.
+        this.termsSync.check({ own: true });
         // Done reading: fold the text away so the page does not stay stretched.
         this.readingUpcoming.set(false);
         this.refreshMe();
@@ -742,10 +743,8 @@ export class ProfilePageComponent {
       this.currentGraceError,
       'profile.terms.graceAcceptFailed',
       () => {
-        this.tokenStore.patchClaims({
-          newerTermsAvailable: false,
-          termsReacceptanceRequired: false,
-        });
+        this.tokenStore.patchClaims({ termsReacceptanceRequired: false });
+        this.termsSync.check({ own: true });
         this.refreshMe();
       },
     );
@@ -763,7 +762,7 @@ export class ProfilePageComponent {
       () => {
         this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me));
         // The dots follow the server's flag: it drops now, unless other news is still waiting.
-        this.termsSync.check();
+        this.termsSync.check({ own: true });
       },
     );
   }
@@ -780,7 +779,7 @@ export class ProfilePageComponent {
       () => {
         // Same value the backend just stored, without waiting for another GET /me.
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: upcoming.versionCode } : me));
-        this.tokenStore.patchClaims({ newerTermsAvailable: false });
+        this.termsSync.check({ own: true });
         this.readingUpcoming.set(false);
       },
     );
@@ -796,7 +795,7 @@ export class ProfilePageComponent {
       'profile.terms.upcomingWithdrawFailed',
       () => {
         // Withdrawing makes the version news again unless the caller had also dismissed it.
-        this.tokenStore.patchClaims({ newerTermsAvailable: !this.upcomingDismissed() });
+        this.termsSync.check({ own: true });
         this.readingUpcoming.set(false);
         this.refreshMe();
       },

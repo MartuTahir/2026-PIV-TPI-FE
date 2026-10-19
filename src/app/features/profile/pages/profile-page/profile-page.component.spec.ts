@@ -392,6 +392,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   let withdrawPreAcceptance: Mock<() => Observable<void>>;
   let profileMe: Mock<() => Observable<MeResponse>>;
   let patchClaims: Mock<(claims: unknown) => void>;
+  let termsCheck: Mock<(options?: { own?: boolean }) => void>;
   let termsNoticePending: WritableSignal<boolean>;
   let serverChanges: WritableSignal<number>;
   let reloadCurrentTerms: Mock<() => void>;
@@ -433,6 +434,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     withdrawPreAcceptance = vi.fn(() => of(undefined));
     profileMe = vi.fn(() => of(meResponse));
     patchClaims = vi.fn();
+    termsCheck = vi.fn();
     termsNoticePending = signal(true);
     serverChanges = signal(0);
     reloadCurrentTerms = vi.fn();
@@ -489,7 +491,11 @@ describe('ProfilePageComponent upcoming terms notice', () => {
         },
         {
           provide: TermsNoticeSyncService,
-          useValue: { serverChanges, isBusy: (): boolean => false, check: (): void => undefined },
+          useValue: {
+            serverChanges,
+            isBusy: (): boolean => false,
+            check: (options?: { own?: boolean }): void => termsCheck(options),
+          },
         },
         {
           provide: TokenStoreService,
@@ -698,33 +704,36 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(acceptTerms).toHaveBeenCalledWith('v2');
   });
 
-  it('clears the terms dots once the notice is dismissed', () => {
+  // The server knows what else is still pending, so the dots follow its answer instead of being forced.
+  it('lets the server decide the dots after the notice is dismissed', () => {
     createFixture(me);
     openSecurityTab();
 
     findButton('Ignorar por ahora')?.click();
 
-    expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: false });
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
+    expect(patchClaims).not.toHaveBeenCalledWith({ newerTermsAvailable: false });
   });
 
-  it('clears the terms dots once the upcoming version is accepted', () => {
+  it('lets the server decide the dots after the upcoming version is accepted', () => {
     createFixture(me);
     openSecurityTab();
     readUpcoming();
 
     findButton('Aceptar ahora')?.click();
 
-    expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: false });
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
+    expect(patchClaims).not.toHaveBeenCalledWith({ newerTermsAvailable: false });
   });
 
-  it('brings the dots back when an early acceptance is withdrawn', () => {
+  it('lets the server decide the dots after an early acceptance is withdrawn', () => {
     createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
     openSecurityTab();
     readUpcoming();
 
     findButton('Retirar mi aceptación')?.click();
 
-    expect(patchClaims).toHaveBeenCalledWith({ newerTermsAvailable: true });
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
   });
 
   it('flags the security tab and the terms card while a notice is pending, and only then', () => {
@@ -792,7 +801,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
   let fixture: ComponentFixture<ProfilePageComponent>;
   let host: HTMLElement;
   let dismissCancelledTermsNotice: Mock<(versionCode: string) => Observable<void>>;
-  let termsCheck: Mock<() => void>;
+  let termsCheck: Mock<(options?: { own?: boolean }) => void>;
 
   function findButton(text: string): HTMLButtonElement | undefined {
     return Array.from(host.querySelectorAll('button')).find(
@@ -855,7 +864,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
           useValue: {
             serverChanges: signal(0),
             isBusy: (): boolean => false,
-            check: (): void => termsCheck(),
+            check: (options?: { own?: boolean }): void => termsCheck(options),
           },
         },
         {
@@ -914,6 +923,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
     findButton('Entendido')?.click();
 
     expect(termsCheck).toHaveBeenCalledTimes(1);
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
   });
 
   it('keeps "Entendido" on the left, next to the notice', () => {

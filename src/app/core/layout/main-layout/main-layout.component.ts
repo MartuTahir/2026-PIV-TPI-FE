@@ -319,6 +319,7 @@ export class MainLayoutComponent {
   constructor() {
     // An admin scheduling a version must reach people who are already inside: read the flag
     // again, silently, so the dots show up without a reload.
+    this.termsSync.check();
     pollEvery(() => this.termsSync.check(), {
       intervalMs: TERMS_SYNC_MS,
       isBusy: this.termsSync.isBusy,

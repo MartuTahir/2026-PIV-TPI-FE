@@ -172,11 +172,12 @@ describe('MainLayoutComponent', () => {
     vi.useFakeTimers();
     try {
       create();
-      expect(termsCheck).not.toHaveBeenCalled();
+      // One read when the shell starts, so later changes are told apart from what was already there.
+      expect(termsCheck).toHaveBeenCalledTimes(1);
 
       vi.advanceTimersByTime(15_000);
 
-      expect(termsCheck).toHaveBeenCalledTimes(1);
+      expect(termsCheck).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
