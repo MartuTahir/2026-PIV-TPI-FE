@@ -18,7 +18,7 @@
       >
         <generic-icon popoverTrigger name="chat" [size]="18" />
         @if (unreadTotal() > 0) {
-          <generic-badge popoverTrigger class="chat-badge" tone="danger" size="sm">
+          <generic-badge popoverTrigger tone="danger" size="sm" appCountBubble corner>
             {{ unreadLabel() }}
           </generic-badge>
         }
