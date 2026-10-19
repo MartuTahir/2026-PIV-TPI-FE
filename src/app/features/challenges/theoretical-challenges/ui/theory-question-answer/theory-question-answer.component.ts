@@ -83,7 +83,7 @@ import {
           [statement]="statement()"
         />
         <div class="question-meta">
-          <generic-badge tone="cyan" appearance="outline" size="sm">
+          <generic-badge tone="primary" appearance="outline" size="sm">
             {{ typeLabel() }}
           </generic-badge>
           <generic-badge tone="gold" appearance="outline" size="sm">
@@ -93,14 +93,14 @@ import {
       </header>
 
       @if (!answerable()) {
-        <generic-callout tone="gold" [title]="'theoryQuestion.unsupportedTitle' | t">
+        <generic-callout tone="warning" [title]="'theoryQuestion.unsupportedTitle' | t">
           <p>{{ 'theoryQuestion.unsupportedBody' | t: { type: type() } }}</p>
         </generic-callout>
       } @else {
         @if (isCalculated() && calculatedValues().length > 0) {
           <div class="calculated-values">
             @for (value of calculatedValues(); track value.name) {
-              <generic-badge tone="cyan" appearance="outline" size="sm">
+              <generic-badge tone="primary" appearance="outline" size="sm">
                 {{ value.name }} = {{ value.text }}
               </generic-badge>
             }

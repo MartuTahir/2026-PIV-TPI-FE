@@ -116,7 +116,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         <div class="bank-title">
           <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
           @if (items.hasValue()) {
-            <generic-badge tone="cyan" appearance="outline">
+            <generic-badge tone="primary" appearance="outline">
               {{
                 (totalItems() === 1 ? 'theoryBankUi.countOne' : 'theoryBankUi.countMany')
                   | t: { n: totalItems() }
@@ -128,7 +128,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           <generic-button variant="secondary" (click)="goToGenerator()">
             {{ 'theoryBankUi.generate' | t }}
           </generic-button>
-          <generic-button variant="magenta" (click)="goToCreateQuestion()">
+          <generic-button variant="primary" (click)="goToCreateQuestion()">
             {{ 'theoryBankUi.newQuestion' | t }}
           </generic-button>
         </div>
@@ -189,7 +189,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       @if (items.isLoading() && !lastPage()) {
         <generic-spinner [label]="'theoryBankUi.searching' | t" />
       } @else if (items.error() && !lastPage()) {
-        <generic-callout tone="red" [title]="'theoryBankUi.loadFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'theoryBankUi.loadFailedTitle' | t">
           <p>{{ 'theoryBankUi.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="items.reload()">
             {{ 'theoryBankUi.retry' | t }}
@@ -202,7 +202,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               {{ 'theoryBankUi.clearSearch' | t }}
             </generic-button>
           } @else {
-            <generic-button action variant="magenta" (click)="goToCreateQuestion()">
+            <generic-button action variant="primary" (click)="goToCreateQuestion()">
               {{ 'theoryBankUi.newQuestion' | t }}
             </generic-button>
           }
@@ -210,7 +210,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       } @else {
         <div class="bank-table-container">
           @if (items.error()) {
-            <generic-callout tone="red" [title]="'theoryBankUi.refreshFailedTitle' | t">
+            <generic-callout tone="danger" [title]="'theoryBankUi.refreshFailedTitle' | t">
               <p>{{ 'theoryBankUi.refreshFailedBody' | t }}</p>
               <generic-button variant="ghost" size="sm" (click)="items.reload()">
                 {{ 'theoryBankUi.retry' | t }}

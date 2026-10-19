@@ -53,7 +53,7 @@ const PAGE_SIZE = 20;
       @if (resource.isLoading() && !resource.hasValue()) {
         <generic-spinner [label]="'myQuizzes.searching' | t" />
       } @else if (resource.error()) {
-        <generic-callout tone="red" [title]="'myQuizzes.loadFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'myQuizzes.loadFailedTitle' | t">
           <p>{{ 'myQuizzes.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="resource.reload()">
             {{ 'myQuizzes.retry' | t }}

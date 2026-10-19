@@ -29,11 +29,11 @@
   }
   <div class="weights-summary">
     @if (pointsSum() === totalPoints()) {
-      <generic-badge tone="green" appearance="solid" size="md">
+      <generic-badge tone="success" appearance="soft" size="md">
         ✓ {{ 'theoryForm.clozeSumOk' | t: { total: totalPoints() } }}
       </generic-badge>
     } @else {
-      <generic-badge tone="red" appearance="solid" size="md">
+      <generic-badge tone="danger" appearance="soft" size="md">
         ⚠️ {{ 'theoryForm.clozeSumBad' | t: { sum: pointsSum(), total: totalPoints() } }}
       </generic-badge>
     }
@@ -111,34 +111,24 @@
             }
           </div>
           <div class="section-actions">
-            <generic-button variant="cyan" size="sm" (click)="optionAdded.emit(b)">
+            <generic-button variant="secondary" size="sm" (click)="optionAdded.emit(b)">
               {{ 'theoryForm.addOption' | t }}
             </generic-button>
           </div>
         }
         @case ('TRUE_FALSE') {
-          <div
-            class="tf-selector-group"
-            role="group"
-            [attr.aria-label]="'theoryForm.blankCorrectAnswer' | t"
-          >
-            <generic-button
-              size="sm"
-              [title]="'theoryForm.true' | t"
-              [variant]="blank.correctValue ? 'green' : 'ghost'"
-              (click)="blankChanged.emit({ index: b, patch: { correctValue: true } })"
-            >
-              {{ 'theoryForm.trueShort' | t }}
-            </generic-button>
-            <generic-button
-              size="sm"
-              [title]="'theoryForm.false' | t"
-              [variant]="blank.correctValue ? 'ghost' : 'magenta'"
-              (click)="blankChanged.emit({ index: b, patch: { correctValue: false } })"
-            >
-              {{ 'theoryForm.falseShort' | t }}
-            </generic-button>
-          </div>
+          <generic-segmented
+            size="sm"
+            [label]="'theoryForm.blankCorrectAnswer' | t"
+            [options]="[
+              { value: 'true', label: 'theoryForm.true' | t },
+              { value: 'false', label: 'theoryForm.false' | t },
+            ]"
+            [value]="blank.correctValue ? 'true' : 'false'"
+            (valueChange)="
+              blankChanged.emit({ index: b, patch: { correctValue: $event === 'true' } })
+            "
+          />
         }
         @case ('SHORT_ANSWER') {
           <p class="section-desc">
@@ -172,7 +162,7 @@
             }
           </div>
           <div class="section-actions">
-            <generic-button variant="cyan" size="sm" (click)="answerAdded.emit(b)">
+            <generic-button variant="secondary" size="sm" (click)="answerAdded.emit(b)">
               {{ 'theoryForm.addAcceptedAnswer' | t }}
             </generic-button>
           </div>

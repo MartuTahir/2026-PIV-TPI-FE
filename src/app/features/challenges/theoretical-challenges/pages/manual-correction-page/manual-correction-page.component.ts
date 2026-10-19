@@ -173,12 +173,12 @@ export const gradeError = (
           }
         </div>
         @if (total() > 0) {
-          <generic-badge tone="cyan" appearance="outline">{{ totalLabel() }}</generic-badge>
+          <generic-badge tone="primary" appearance="outline">{{ totalLabel() }}</generic-badge>
         }
       </header>
 
       @if (notice(); as message) {
-        <generic-callout tone="green" [title]="'manualCorrection.settledTitle' | t">
+        <generic-callout tone="success" [title]="'manualCorrection.settledTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       }
@@ -190,7 +190,7 @@ export const gradeError = (
         </div>
       }
       @if (stale(); as message) {
-        <generic-callout tone="gold" [title]="'manualCorrection.staleTitle' | t">
+        <generic-callout tone="warning" [title]="'manualCorrection.staleTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       }
@@ -321,7 +321,7 @@ export const gradeError = (
           @if (historyLoading()) {
             <generic-spinner [label]="'manualCorrection.historyLoading' | t" />
           } @else if (historyError()) {
-            <generic-callout tone="red" [title]="'manualCorrection.errorTitle' | t">
+            <generic-callout tone="danger" [title]="'manualCorrection.errorTitle' | t">
               <p>{{ 'manualCorrection.historyLoadError' | t }}</p>
             </generic-callout>
           } @else if (historyEntries().length === 0) {
@@ -338,7 +338,7 @@ export const gradeError = (
                       {{ formatHistoryDate(entry.createdAt ?? entry.registeredAt) }}
                     </span>
                     @if (entry.previousScore === null) {
-                      <generic-badge tone="cyan" appearance="outline" size="sm">
+                      <generic-badge tone="primary" appearance="outline" size="sm">
                         {{ 'manualCorrection.firstCorrection' | t }}
                       </generic-badge>
                     }

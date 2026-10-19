@@ -41,12 +41,12 @@ export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
 };
 
 /** Tone of the badge of each outcome; the text and the icon carry the meaning too. */
-const OUTCOME_TONES: Readonly<Record<ReviewOutcome, 'green' | 'gold' | 'red' | 'cyan'>> = {
-  correct: 'green',
+const OUTCOME_TONES: Readonly<Record<ReviewOutcome, 'success' | 'gold' | 'danger' | 'primary'>> = {
+  correct: 'success',
   partial: 'gold',
-  incorrect: 'red',
-  penalized: 'red',
-  pending: 'cyan',
+  incorrect: 'danger',
+  penalized: 'danger',
+  pending: 'primary',
 };
 
 /** Why the review could not open, as the i18n key of its message. */
@@ -123,17 +123,20 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
           <generic-skeleton />
         </div>
       } @else if (errorKey(); as key) {
-        <generic-callout tone="red" [title]="'theoretical.attempt.review.loadErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'theoretical.attempt.review.loadErrorTitle' | t">
           <p>{{ key | t }}</p>
         </generic-callout>
       } @else if (review(); as current) {
         @if (!current.submitted) {
-          <generic-callout tone="gold" [title]="'theoretical.attempt.review.notSubmittedTitle' | t">
+          <generic-callout
+            tone="warning"
+            [title]="'theoretical.attempt.review.notSubmittedTitle' | t"
+          >
             <p>{{ 'theoretical.attempt.review.notSubmittedText' | t }}</p>
           </generic-callout>
         } @else {
           @if (notice(); as shown) {
-            <generic-callout tone="cyan" [title]="shown.title | t">
+            <generic-callout tone="info" [title]="shown.title | t">
               <p>{{ shown.text | t }}</p>
             </generic-callout>
           }
@@ -364,7 +367,7 @@ export class AttemptReviewPageComponent {
    * @param outcome how the question went
    * @returns the tone
    */
-  tone(outcome: ReviewOutcome): 'green' | 'gold' | 'red' | 'cyan' {
+  tone(outcome: ReviewOutcome): 'success' | 'gold' | 'danger' | 'primary' {
     return OUTCOME_TONES[outcome];
   }
 

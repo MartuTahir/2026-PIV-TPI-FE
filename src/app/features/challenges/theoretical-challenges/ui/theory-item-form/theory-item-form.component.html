@@ -13,28 +13,16 @@
             [error]="getFieldError('statement')"
           />
         </div>
-        <div
-          class="tf-selector-group"
-          role="group"
-          [attr.aria-label]="'theoryForm.correctAnswer' | t"
-        >
-          <generic-button
-            size="sm"
-            [title]="'theoryForm.true' | t"
-            [variant]="tfCorrectValue() ? 'green' : 'ghost'"
-            (click)="tfCorrectValue.set(true)"
-          >
-            {{ 'theoryForm.trueShort' | t }}
-          </generic-button>
-          <generic-button
-            size="sm"
-            [title]="'theoryForm.false' | t"
-            [variant]="tfCorrectValue() ? 'ghost' : 'magenta'"
-            (click)="tfCorrectValue.set(false)"
-          >
-            {{ 'theoryForm.falseShort' | t }}
-          </generic-button>
-        </div>
+        <generic-segmented
+          size="sm"
+          [label]="'theoryForm.correctAnswer' | t"
+          [options]="[
+            { value: 'true', label: 'theoryForm.true' | t },
+            { value: 'false', label: 'theoryForm.false' | t },
+          ]"
+          [value]="tfCorrectValue() ? 'true' : 'false'"
+          (valueChange)="tfCorrectValue.set($event === 'true')"
+        />
       </div>
 
       @if (getFieldError('payload')) {
@@ -209,7 +197,7 @@
         </div>
 
         <div class="section-actions">
-          <generic-button variant="cyan" size="sm" (click)="addSaAnswer()">
+          <generic-button variant="secondary" size="sm" (click)="addSaAnswer()">
             {{ 'theoryForm.addVariant' | t }}
           </generic-button>
         </div>
@@ -288,7 +276,7 @@
         }
 
         <div class="mw-toolbar">
-          <generic-button variant="cyan" size="sm" (click)="insertMwMarker()">
+          <generic-button variant="secondary" size="sm" (click)="insertMwMarker()">
             {{ 'theoryForm.insertMarker' | t }}
           </generic-button>
         </div>
@@ -373,7 +361,7 @@
           </div>
 
           <div class="section-actions">
-            <generic-button variant="cyan" size="sm" (click)="addMwGap()">
+            <generic-button variant="secondary" size="sm" (click)="addMwGap()">
               {{ 'theoryForm.addAnotherGap' | t }}
             </generic-button>
           </div>
@@ -489,7 +477,7 @@
 
       @if (!isCalculatedSimple() && calcVariables().length < calcMaxVariables) {
         <div class="section-actions">
-          <generic-button variant="cyan" size="sm" (click)="addCalcVariable()">
+          <generic-button variant="secondary" size="sm" (click)="addCalcVariable()">
             {{ 'theoryForm.addVariable' | t }}
           </generic-button>
         </div>

@@ -44,6 +44,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
             <generic-button
               variant="ghost"
               size="sm"
+              destructive
               [disabled]="!hasUnsavedChanges() || saving() || submitting() || resetting()"
               (click)="discardRequested.emit()"
             >
@@ -58,7 +59,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
               {{ 'practicalUi.resolution.reset' | t }}
             </generic-button>
             <generic-button
-              variant="green"
+              variant="secondary"
               size="sm"
               [disabled]="saving() || submitting() || resetting() || files().length === 0"
               (click)="requestSave()"
@@ -66,7 +67,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
               {{ (saving() ? 'practicalUi.resolution.saving' : 'practicalUi.resolution.save') | t }}
             </generic-button>
             <generic-button
-              variant="gold"
+              variant="primary"
               size="sm"
               [disabled]="!canSubmit()"
               (click)="confirmOpen.set(true)"
@@ -132,7 +133,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
           <generic-button variant="ghost" size="sm" (click)="confirmOpen.set(false)">
             {{ 'practicalUi.resolution.cancel' | t }}
           </generic-button>
-          <generic-button variant="gold" size="sm" (click)="confirmSubmit()">
+          <generic-button variant="primary" size="sm" (click)="confirmSubmit()">
             {{ 'practicalUi.resolution.confirm' | t }}
           </generic-button>
         </div>

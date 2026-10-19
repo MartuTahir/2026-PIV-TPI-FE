@@ -62,7 +62,7 @@ import {
       <header class="question-header">
         <app-statement-view class="question-statement" [statement]="statement()" />
         <div class="question-meta">
-          <generic-badge tone="cyan" appearance="outline" size="sm">
+          <generic-badge tone="primary" appearance="outline" size="sm">
             {{ typeLabel() }}
           </generic-badge>
           @if (pointsLabel(); as label) {
@@ -213,7 +213,7 @@ import {
         @if (calculatedValues().length > 0) {
           <div class="calculated-values">
             @for (value of calculatedValues(); track value.name) {
-              <generic-badge tone="cyan" appearance="outline" size="sm">
+              <generic-badge tone="primary" appearance="outline" size="sm">
                 {{ value.name }} = {{ value.text }}
               </generic-badge>
             }
@@ -221,7 +221,9 @@ import {
         } @else if (calculatedRanges().length > 0) {
           <div class="calculated-values">
             @for (range of calculatedRanges(); track range) {
-              <generic-badge tone="cyan" appearance="outline" size="sm">{{ range }}</generic-badge>
+              <generic-badge tone="primary" appearance="outline" size="sm">
+                {{ range }}
+              </generic-badge>
             }
           </div>
         }

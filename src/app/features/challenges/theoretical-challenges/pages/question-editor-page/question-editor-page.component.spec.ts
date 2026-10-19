@@ -169,7 +169,7 @@ describe('QuestionEditorPageComponent', () => {
       render();
       typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
       chooseType('TRUE_FALSE');
-      clickButton('F', query('.tf-selector-group'));
+      clickButton('Falso', query('generic-segmented'));
 
       submitForm();
 

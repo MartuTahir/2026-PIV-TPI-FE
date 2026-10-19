@@ -116,7 +116,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
   template: `
     @switch (state()) {
       @case ('invalid-notice') {
-        <generic-callout tone="red" [title]="'attemptWorkspace.invalidNoticeTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptWorkspace.invalidNoticeTitle' | t">
           <p>{{ 'attemptWorkspace.invalidNoticeBody' | t }}</p>
         </generic-callout>
       }
@@ -144,19 +144,19 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       }
 
       @case ('incomplete') {
-        <generic-callout tone="red" [title]="'attemptWorkspace.incompleteTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptWorkspace.incompleteTitle' | t">
           <p>{{ 'attemptWorkspace.incompleteBody' | t }}</p>
         </generic-callout>
       }
 
       @case ('unsupported-modality') {
-        <generic-callout tone="gold" [title]="'attemptWorkspace.unsupportedTitle' | t">
+        <generic-callout tone="warning" [title]="'attemptWorkspace.unsupportedTitle' | t">
           <p>{{ 'attemptWorkspace.unsupportedBody' | t }}</p>
         </generic-callout>
       }
 
       @case ('error') {
-        <generic-callout tone="red" [title]="'attemptWorkspace.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptWorkspace.errorTitle' | t">
           <p>{{ 'attemptWorkspace.errorBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="retry()">
             {{ 'attemptWorkspace.retry' | t }}
@@ -216,17 +216,17 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                 }
 
                 @if (saveError(); as message) {
-                  <generic-callout tone="red" [title]="'attemptWorkspace.saveFailedTitle' | t">
+                  <generic-callout tone="danger" [title]="'attemptWorkspace.saveFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (submitError(); as message) {
-                  <generic-callout tone="red" [title]="'attemptWorkspace.submitFailedTitle' | t">
+                  <generic-callout tone="danger" [title]="'attemptWorkspace.submitFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (resetError(); as message) {
-                  <generic-callout tone="red" [title]="'attemptWorkspace.resetFailedTitle' | t">
+                  <generic-callout tone="danger" [title]="'attemptWorkspace.resetFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
@@ -246,7 +246,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                 }
                 @if (hasUnsavedChanges() && attemptData.status !== AttemptStatus.Submitted) {
                   <div class="workspace__dirty">
-                    <generic-callout tone="gold" [title]="'attemptWorkspace.unsavedTitle' | t">
+                    <generic-callout tone="warning" [title]="'attemptWorkspace.unsavedTitle' | t">
                       <p>{{ 'attemptWorkspace.unsavedBody' | t }}</p>
                     </generic-callout>
                     <generic-button variant="ghost" size="sm" (click)="openChanges()">
@@ -284,7 +284,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
 
                   @if (!tutorOpen()) {
                     <div class="workspace__tutor-launcher">
-                      <generic-button variant="gold" size="sm" (click)="tutorOpen.set(true)">
+                      <generic-button variant="secondary" size="sm" (click)="tutorOpen.set(true)">
                         {{ 'attemptWorkspace.openTutor' | t }}
                       </generic-button>
                     </div>
@@ -323,7 +323,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
           {{ 'attemptWorkspace.cancel' | t }}
         </generic-button>
         <generic-button
-          variant="gold"
+          variant="danger"
           size="sm"
           [disabled]="resetting()"
           (click)="confirmPendingAction()"

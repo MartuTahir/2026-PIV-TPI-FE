@@ -37,7 +37,7 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
       @if (content.isLoading()) {
         <generic-spinner label="Buscando el cuestionario..." />
       } @else if (content.error()) {
-        <generic-callout tone="red" title="No pudimos traer el cuestionario">
+        <generic-callout tone="danger" title="No pudimos traer el cuestionario">
           <p>El cuestionario no existe o no es tuyo.</p>
         </generic-callout>
       } @else {

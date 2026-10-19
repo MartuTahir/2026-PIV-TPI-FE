@@ -326,7 +326,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       @if (loading()) {
         <generic-spinner [label]="'theoretical.attempt.loading' | t" />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'theoretical.attempt.loadErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       } @else if (needsModeChoice()) {
@@ -520,12 +520,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
         <footer class="attempt-footer">
           @if (saveError(); as message) {
-            <generic-callout tone="red" [title]="'theoretical.attempt.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'theoretical.attempt.saveErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
           @if (submitError(); as message) {
-            <generic-callout tone="red" [title]="'theoretical.attempt.submitErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'theoretical.attempt.submitErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
@@ -1260,9 +1260,9 @@ export class AttemptPageComponent {
   readonly saveTone = computed(() => {
     const state = this.saveState();
     if (state === 'error') {
-      return 'red';
+      return 'danger';
     }
-    return state === 'saved' ? 'green' : 'gold';
+    return state === 'saved' ? 'success' : 'gold';
   });
 
   private timer: ReturnType<typeof setTimeout> | undefined;

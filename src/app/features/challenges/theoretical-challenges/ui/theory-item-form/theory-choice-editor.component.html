@@ -30,15 +30,15 @@
   @if (usesWeights()) {
     <div class="weights-summary">
       @if (weightsValid()) {
-        <generic-badge tone="green" appearance="solid" size="md">
+        <generic-badge tone="success" appearance="soft" size="md">
           ✓ {{ 'theoryForm.weightsAllCorrect' | t }}
         </generic-badge>
       } @else if (invalidWeightRange()) {
-        <generic-badge tone="red" appearance="solid" size="md">
+        <generic-badge tone="danger" appearance="soft" size="md">
           ⚠️ {{ 'theoryForm.weightsRange' | t }}
         </generic-badge>
       } @else {
-        <generic-badge tone="red" appearance="solid" size="md">
+        <generic-badge tone="danger" appearance="soft" size="md">
           ⚠️ {{ 'theoryForm.weightsSum' | t: { sum: positiveWeightsSum() } }}
         </generic-badge>
       }
@@ -98,7 +98,7 @@
                 size="sm"
                 [variant]="isWeightLocked($index) ? 'gold' : 'ghost'"
                 [attr.aria-pressed]="isWeightLocked($index)"
-                [attr.aria-label]="
+                [ariaLabel]="
                   (isWeightLocked($index) ? 'theoryForm.unlockWeight' : 'theoryForm.lockWeight')
                     | t: { n: $index + 1 }
                 "
@@ -147,7 +147,7 @@
     </div>
   }
   <div class="section-actions">
-    <generic-button variant="cyan" size="sm" (click)="optionAdded.emit()">
+    <generic-button variant="secondary" size="sm" (click)="optionAdded.emit()">
       {{ 'theoryForm.addOption' | t }}
     </generic-button>
   </div>

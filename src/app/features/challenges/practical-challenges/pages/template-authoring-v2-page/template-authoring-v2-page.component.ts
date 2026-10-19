@@ -141,7 +141,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               {{ 'practicalAuthoringV2.cancel' | t }}
             </generic-button>
             <generic-button
-              variant="gold"
+              variant="primary"
               size="md"
               [disabled]="!headerCanSave()"
               (click)="saveHeader()"
@@ -190,7 +190,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           [attr.aria-labelledby]="authoringTabs.tabId('content')"
         >
           @if (saveError(); as error) {
-            <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
             </generic-callout>
           }
@@ -202,7 +202,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           } @else if (service.challenge.error() || filesResource.error()) {
             <generic-callout
               class="state"
-              tone="red"
+              tone="danger"
               [title]="'practicalAuthoringV2.loadError' | t"
             >
               <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>

@@ -544,7 +544,8 @@ describe('TheoryItemFormComponent', () => {
       const toggles = Array.from(el.querySelectorAll('.weight-lock'));
       expect(toggles.map(toggle => toggle.textContent?.trim())).toEqual(['Fijo', 'Auto']);
       expect(toggles[0].getAttribute('aria-pressed')).toBe('true');
-      expect(toggles[0].getAttribute('aria-label')).toBe(
+      // The kit forwards ariaLabel to its own button, so the name lives there.
+      expect(toggles[0].querySelector('button')?.getAttribute('aria-label')).toBe(
         'Devolver la opción 1 al reparto automático',
       );
     });

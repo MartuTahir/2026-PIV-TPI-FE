@@ -461,7 +461,7 @@ const writeEditorHeight = (key: string, height: number): void => {
             </div>
             <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
             <generic-button
-              variant="gold"
+              variant="primary"
               size="sm"
               type="submit"
               [disabled]="
@@ -545,8 +545,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
               }
               <generic-button
-                variant="gold"
-                size="lg"
+                variant="primary"
+                size="md"
                 [disabled]="savingContent()"
                 (click)="saveContent()"
               >
@@ -664,8 +664,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
               }
               <generic-button
-                variant="gold"
-                size="lg"
+                variant="primary"
+                size="md"
                 [disabled]="savingContent()"
                 (click)="saveContent()"
               >
@@ -734,7 +734,12 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p class="add__error">{{ message }}</p>
               }
               <div class="add__actions">
-                <generic-button variant="gold" size="sm" type="submit" [disabled]="addForm.invalid">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="submit"
+                  [disabled]="addForm.invalid"
+                >
                   {{ 'contentPage.add' | t }}
                 </generic-button>
               </div>
