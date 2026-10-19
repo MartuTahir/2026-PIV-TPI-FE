@@ -25,6 +25,7 @@ import {
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
@@ -52,6 +53,7 @@ export interface TopbarUser {
   imports: [
     RouterLink,
     ChatPanelPageComponent,
+    CountBubbleDirective,
     GenericBadge,
     GenericButtonStyle,
     GenericConfirmModal,

@@ -1,18 +1,12 @@
+/* Flex, not inline-block: no line box around the bell, so it centers like the chat icon. */
 :host {
-  display: inline-block;
+  display: inline-flex;
   position: relative;
 }
 
-/* Anchors the unread badge on the corner of the popover trigger, like the chat one. */
+/* The popover host wraps only the bell icon: the unread bubble pins on its corner, like the chat one. */
 .bell {
   position: relative;
-}
-
-.bell-badge {
-  position: absolute;
-  top: 0;
-  right: 0;
-  pointer-events: none;
 }
 
 /* Content of the kit popover panel, which draws the surface, border and shadow. */
