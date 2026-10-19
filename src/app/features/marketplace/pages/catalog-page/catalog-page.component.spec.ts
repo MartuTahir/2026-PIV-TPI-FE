@@ -294,7 +294,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(header?.querySelector('generic-breadcrumb')?.textContent).toContain(
         'Comisi\u00f3n 3K1',
       );
-      expect(header?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(header?.querySelector('app-course-switcher')).not.toBeNull();
     });
 
     it('shows the wallet chip with the coins of the course once the balance is known', () => {

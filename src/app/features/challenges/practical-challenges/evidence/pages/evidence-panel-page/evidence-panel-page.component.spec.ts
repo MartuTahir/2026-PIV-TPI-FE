@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { vi } from 'vitest';
 
@@ -70,11 +72,37 @@ describe('EvidencePanelPageComponent', () => {
       providers: [
         { provide: EvidencePanelService, useValue: serviceStub },
         provideSpanishI18n(),
+        provideRouter(
+          [
+            {
+              path: 'challenges/practical/attempts/:intentoId/evidence',
+              component: EvidencePanelPageComponent,
+            },
+          ],
+          withComponentInputBinding(),
+        ),
         { provide: EVIDENCE_TELEMETRY_CONFIG, useValue: { enabled: false } },
       ],
     });
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     fixture.componentRef.setInput('intentoId', 'intento-1');
+  });
+
+  it('opens the selected attempt outside the course layout and restores the same student on return', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl(
+      '/challenges/practical/attempts/intento-2/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
+      EvidencePanelPageComponent,
+    );
+    expect(page.intentoId()).toBe('intento-2');
+    expect(serviceStub.select).toHaveBeenCalledWith('intento-2');
+    expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
+      '/courses/course-1/grades?studentId=student-1&challengeId=challenge-1',
+    );
+    const back = harness.routeNativeElement?.querySelector('a.evidence-back');
+    expect(back?.textContent?.trim()).toBe('Volver al desglose del alumno');
+    expect(back?.querySelector('generic-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(back?.classList.contains('tpi-btn-ghost')).toBe(true);
   });
 
   it('reaches ready and loads the timeline from the summary alone', () => {

@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
@@ -10,6 +12,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  myAttemptAction,
+  MyAttemptAction,
+} from '../../../challenges/data-access/my-attempts.models';
 import {
   CourseGradeAttempt,
   CourseGradeBreakdown,
@@ -47,6 +53,7 @@ interface AttemptView {
   title: string;
   facts: string[];
   counted: boolean;
+  action: MyAttemptAction | null;
 }
 
 /** One challenge of the breakdown, already in words. */
@@ -61,6 +68,7 @@ interface ChallengeView {
   kind: string | null;
   threshold: string | null;
   attempts: AttemptView[];
+  practical: boolean;
 }
 
 /**
@@ -73,10 +81,12 @@ interface ChallengeView {
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
     TPipe,
+    RouterLink,
   ],
   templateUrl: './cohort-grade-breakdown.component.html',
   styleUrl: './cohort-grade-breakdown.component.css',
@@ -89,6 +99,10 @@ export class CohortGradeBreakdownComponent {
   readonly breakdown = input<CourseGradeBreakdown | null>(null);
   /** Gradebook columns, to keep the challenges in roadmap order. */
   readonly columns = input<GradebookColumn[]>([]);
+  readonly cohortId = input<string>();
+  readonly studentView = input(false);
+  readonly cards = input(false);
+  readonly expandedChallengeId = input<string | null>(null);
 
   readonly retry = output<void>();
 
@@ -126,6 +140,7 @@ export class CohortGradeBreakdownComponent {
       const scoreLabel = formatGradeScore(challenge.countedScore, locale);
       return {
         id: challenge.challengeId,
+        practical: challenge.contentType === 'PRACTICAL',
         title: challenge.title?.trim() ?? challenge.challengeId,
         summary: scoreLabel
           ? this.i18n.t('courses.grades.breakdown.summaryScore', {
@@ -150,9 +165,14 @@ export class CohortGradeBreakdownComponent {
             : this.i18n.t('courses.grades.breakdown.threshold', {
                 threshold: challenge.approvalThreshold,
               }),
-        attempts: challenge.attempts.map(attempt =>
-          this.attemptView(attempt, attempt.attemptId === challenge.countedAttemptId, locale),
-        ),
+        attempts: challenge.attempts.map(attempt => ({
+          ...this.attemptView(attempt, attempt.attemptId === challenge.countedAttemptId, locale),
+          action: myAttemptAction({
+            challengeId: challenge.challengeId,
+            type: challenge.contentType,
+            detail: attempt,
+          }),
+        })),
       };
     });
   });
@@ -193,6 +213,7 @@ export class CohortGradeBreakdownComponent {
           : t('attempt', { number: attempt.attemptNumber }),
       facts,
       counted,
+      action: null,
     };
   }
 }

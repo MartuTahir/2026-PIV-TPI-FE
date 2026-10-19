@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericSegmented, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericDropdown, GenericSelect } from '@2026-p4-fe/ui';
 
 import { ACCOUNTING_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
@@ -220,12 +220,29 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open('/accounting');
 
       harness.fixture.debugElement
-        .query(By.directive(GenericSegmented))
-        .triggerEventHandler('valueChange', third.courseId);
+        .query(By.directive(GenericDropdown))
+        .triggerEventHandler('itemSelect', { id: third.courseId, label: third.courseName });
       await settle(harness);
 
       expect(TestBed.inject(Router).url).toContain(`course=${third.courseId}`);
       expect(crumb(host)).toContain(third.courseName);
+    });
+
+    it('names the current course on the picker and lists only the other ones', async () => {
+      const { harness } = await open(`/accounting?course=${second.courseId}`);
+
+      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      expect(picker.label()).toBe(second.courseName);
+      expect(picker.items().map(item => item.label)).toEqual([first.courseName, third.courseName]);
+    });
+
+    it('shows the only course as text, without a menu to open', async () => {
+      const { host } = await open('/accounting', { courses: [first] });
+
+      const switcher = host.querySelector('app-course-switcher');
+      expect(switcher?.querySelector('generic-dropdown')).toBeNull();
+      expect(switcher?.textContent).toContain(first.courseName);
     });
 
     it('keeps the course when the student opens the inventory from the wallet', async () => {
@@ -384,7 +401,9 @@ describe('AccountingPageComponent', () => {
       expect(latest.querySelectorAll('.recent-row').length).toBe(5);
       expect(auctions.querySelectorAll('.recent-row').length).toBe(2);
       expect(auctions.querySelectorAll('.recent-row generic-item-icon').length).toBe(2);
-      expect(auctions.textContent).toContain('Espada');
+      // The backend description is free text that may carry ids: the row is named by its kind.
+      expect(auctions.textContent).toContain('Subasta ganada en Mercado');
+      expect(auctions.textContent).not.toContain('Espada');
     });
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {
@@ -525,7 +544,7 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('generic-segmented')).toBeNull();
+      expect(host.querySelector('app-course-switcher')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(enrollments.reload).toHaveBeenCalledTimes(1);
@@ -534,7 +553,7 @@ describe('AccountingPageComponent', () => {
     it('keeps the course switch while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
-      expect(host.querySelector('generic-segmented')).not.toBeNull();
+      expect(host.querySelector('app-course-switcher')).not.toBeNull();
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
     });
@@ -543,7 +562,7 @@ describe('AccountingPageComponent', () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
-      expect(host.querySelector('generic-segmented')).not.toBeNull();
+      expect(host.querySelector('app-course-switcher')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 

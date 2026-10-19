@@ -48,7 +48,7 @@ const TRACE_PREVIEW_LENGTH = 8;
  *
  * Backend codes are shown by their name in the active language; a code that has no name yet is
  * shown as it came, so two different values never look alike on a screen meant to trace them.
- * The rows hold the visible text, so sorting a column follows what the ADMIN reads.
+ * The rows hold the visible text of every cell.
  */
 @Component({
   selector: 'app-admin-audit-table',
@@ -63,13 +63,12 @@ const TRACE_PREVIEW_LENGTH = 8;
         [description]="'admin.backoffice.audit.table.emptyDescription' | t"
       />
     } @else {
-      <!-- TODO(ui-kit): GenericTable takes no caption or aria-label and renders its headers
-           without scope (issue drafted, not opened yet); name the table once the kit accepts it. -->
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="entries().length"
+        [caption]="'admin.backoffice.audit.table.caption' | t"
       >
         <ng-template genericTableCell="action" let-row>
           <div class="cell-line">
@@ -135,20 +134,20 @@ const TRACE_PREVIEW_LENGTH = 8;
     }
   `,
   styles: `
-    /* One-line rows (the detail sits beside its main value, not under it): a page of 8 plus
+    /* One-line rows (the detail sits beside its main value, not under it): a page of 10 plus
        the pagination fits a 1080p screen at 100% zoom without scrolling. 'table' in the selector
        matches the kit's 'table.tpi-data td' specificity so this padding wins. */
     :host ::ng-deep table td {
       padding-block: 0.375rem;
     }
-    /* Every row has the same height and the table always holds a full page (header + 8 rows),
+    /* Every row has the same height and the table always holds a full page (header + 10 rows),
        so the pagination below stays put on a short last page. Keep in step with the page's
        loading skeleton and AUDIT_PAGE_SIZE. */
     :host {
       --audit-row-height: 2.75rem;
     }
     :host ::ng-deep .tpi-table-wrap {
-      min-height: calc(9 * var(--audit-row-height) + 2px);
+      min-height: calc(11 * var(--audit-row-height) + 2px);
     }
     :host ::ng-deep table tr {
       height: var(--audit-row-height);
@@ -228,9 +227,11 @@ export class AdminAuditTableComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      { key: 'occurredAt', header: header('occurredAt'), sortable: true },
-      { key: 'action', header: header('event'), sortable: true },
-      { key: 'resource', header: header('resource'), sortable: true },
+      // Not sortable: the table holds one server page, so a client sort would only reorder
+      // that page. TODO(ui-kit#K2): sort on the server once GenericTable has a server mode.
+      { key: 'occurredAt', header: header('occurredAt') },
+      { key: 'action', header: header('event') },
+      { key: 'resource', header: header('resource') },
       { key: 'trace', header: header('trace') },
     ];
   });

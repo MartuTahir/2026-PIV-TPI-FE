@@ -78,6 +78,18 @@ describe('LlmProvidersService', () => {
     http.expectOne('/api/llm/courses/c%201/provider-credentials').flush({ items: [] });
   });
 
+  it('cardsResource_hidesRemovedProviders', async () => {
+    const cards = TestBed.runInInjectionContext(() => service.cardsResource(() => GLOBAL_SCOPE));
+    TestBed.tick();
+
+    http
+      .expectOne('/api/llm/admin/provider-credentials')
+      .flush({ items: [CARD_WIRE, { ...CARD_WIRE, id: 'gone', state: 'DISABLED' }] });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(cards.value().map(card => card.id)).toEqual([CARD_WIRE.id]);
+  });
+
   it('cardsResource_waitsWhileThereIsNoScopeYet', () => {
     TestBed.runInInjectionContext(() => service.cardsResource(() => undefined));
     TestBed.tick();

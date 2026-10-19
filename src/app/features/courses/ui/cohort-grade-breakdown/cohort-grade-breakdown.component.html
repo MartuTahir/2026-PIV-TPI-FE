@@ -38,12 +38,13 @@
       }
 
       @if (challenges().length) {
-        <div class="challenges">
+        <div class="challenges" [class.cards]="cards()">
           @for (challenge of challenges(); track challenge.id) {
             <generic-disclosure
               [title]="challenge.title"
               [summary]="challenge.summary"
               [count]="challenge.attempts.length"
+              [open]="challenge.id === expandedChallengeId()"
             >
               <div class="challenge">
                 <p class="challenge-meta">
@@ -75,6 +76,54 @@
                           }
                         </p>
                         <p class="attempt-facts">{{ attempt.facts.join(' · ') }}</p>
+                        @if (studentView()) {
+                          @if (attempt.action; as action) {
+                            <a
+                              genericButton
+                              variant="primary"
+                              size="sm"
+                              [routerLink]="action.url"
+                              [queryParams]="{
+                                challengeId: challenge.id,
+                                courseId: cohortId(),
+                              }"
+                              [attr.aria-label]="
+                                'courses.attempts.actionNamed'
+                                  | t
+                                    : {
+                                        action: (action.key | t),
+                                        title: challenge.title,
+                                        attempt: attempt.title,
+                                      }
+                              "
+                            >
+                              {{ action.key | t }}
+                            </a>
+                          }
+                        } @else if (challenge.practical && cohortId()) {
+                          <a
+                            genericButton
+                            variant="primary"
+                            size="sm"
+                            [routerLink]="[
+                              '/challenges/practical',
+                              'attempts',
+                              attempt.id,
+                              'evidence',
+                            ]"
+                            [queryParams]="{
+                              cohortId: cohortId(),
+                              studentId: grade.studentId,
+                              challengeId: challenge.id,
+                            }"
+                            [attr.aria-label]="
+                              'courses.grades.breakdown.telemetryNamed'
+                                | t: { attempt: attempt.title, challenge: challenge.title }
+                            "
+                          >
+                            {{ 'courses.grades.breakdown.telemetry' | t }}
+                          </a>
+                        }
                       </li>
                     }
                   </ol>

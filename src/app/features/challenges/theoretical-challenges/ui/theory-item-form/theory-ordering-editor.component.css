@@ -23,16 +23,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.field-error-banner {
-  background: rgb(239 68 68 / 15%);
-  border-left: 4px solid var(--accent-danger);
-  color: var(--accent-danger);
-  padding: 0.75rem 1rem;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
 .ordering-list {
   display: flex;
   flex-direction: column;
@@ -41,6 +31,7 @@
 
 .ordering-item-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
@@ -50,7 +41,7 @@
 }
 
 .ordering-input {
-  flex: 1;
+  flex: 1 1 12rem;
 }
 
 .order-rank {
@@ -62,29 +53,7 @@
 
 .reorder-buttons {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.move-btn {
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  color: var(--tpi-text-secondary);
-  font-size: 0.625rem;
-  padding: 2px 6px;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.move-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.move-btn:hover:not(:disabled) {
-  color: var(--accent-secondary);
-  border-color: var(--accent-secondary);
+  gap: var(--space-1);
 }
 
 .section-actions {

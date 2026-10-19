@@ -51,6 +51,7 @@ export interface DomainModelRow extends GenericTableRow {
             [rows]="rows()"
             [searchable]="false"
             [pageSize]="rows().length"
+            [caption]="'admin.aiConsumption.domainDetail.modelsCaption' | t"
           >
             <ng-template genericTableCell="providerKey" let-row>
               <span class="provider-key">{{ row.providerKey }}</span>

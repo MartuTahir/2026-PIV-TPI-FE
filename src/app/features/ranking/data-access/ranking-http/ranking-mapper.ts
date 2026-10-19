@@ -55,6 +55,8 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     lostLives: row.stats.lostLives,
     completedExercises: row.stats.completedExercises,
     mandatoryPassedPct: row.stats.mandatoryPassedPct,
+    mandatoryPassed: row.stats.mandatoryPassed ?? null,
+    mandatoryTotal: row.stats.mandatoryTotal ?? null,
     tiebreak: row.stats.tiebreak ? TIEBREAKS[row.stats.tiebreak] : null,
   };
 }

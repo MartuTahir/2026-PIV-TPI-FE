@@ -1,12 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 
-import {
-  GenericButtonStyle,
-  GenericIconButton,
-  GenericSelect,
-  GenericSelectOption,
-} from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { ParameterValueDraft } from '../../data-access/parameter-value-draft';
 import { MIN_LEVEL_CURVE_COUNT } from '../../data-access/parameter-value.validator';
 
@@ -29,7 +25,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
 @Component({
   selector: 'app-parameter-value-editor',
   standalone: true,
-  imports: [GenericButtonStyle, GenericIconButton, GenericSelect],
+  imports: [GenericButtonStyle, GenericSelect, TPipe],
   template: `
     @if (draft().isPar15()) {
       <generic-select
@@ -49,16 +45,16 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               </label>
               @if (draft().canDeleteField(field.key)) {
                 <button
-                  genericIconButton
+                  genericButton
+                  variant="ghost"
                   size="sm"
+                  destructive
                   type="button"
-                  [attr.aria-label]="'Quitar ' + field.label"
+                  [attr.aria-label]="'admin.parameterEditor.removeAria' | t: { name: field.label }"
                   [disabled]="locked() || draft().isDeleteDisabled()"
                   (click)="draft().removeExistingField(field.key)"
                 >
-                  <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
+                  {{ 'common.actions.delete' | t }}
                 </button>
               }
             </div>
@@ -129,16 +125,19 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               }
             </div>
             <button
-              genericIconButton
+              genericButton
+              variant="ghost"
               size="sm"
+              destructive
               type="button"
-              [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
+              [attr.aria-label]="
+                'admin.parameterEditor.removeAria'
+                  | t: { name: row.label || ('admin.parameterEditor.newOption' | t) }
+              "
               [disabled]="locked()"
               (click)="draft().removeOption(row.id)"
             >
-              <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
+              {{ 'common.actions.delete' | t }}
             </button>
           </div>
         }

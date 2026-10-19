@@ -105,6 +105,39 @@ describe('HttpRankingAdapter', () => {
     expect(await pending).toBe(2);
   });
 
+  it('reads the course lives maximum from the own Accounting account, quietly', async () => {
+    const pending = firstValueFrom(adapter.getMaxLives(COURSE, ME, true));
+
+    const request = http.expectOne(
+      `${environment.apiUrl}/accounting/courses/${COURSE}/accounts/me`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ maxLives: 5, currentLives: 3 });
+
+    expect(await pending).toBe(5);
+  });
+
+  it("reads another student's lives maximum from their account, for staff", async () => {
+    const pending = firstValueFrom(adapter.getMaxLives(COURSE, 'other-student', false));
+
+    http
+      .expectOne(`${environment.apiUrl}/accounting/courses/${COURSE}/accounts/other-student`)
+      .flush({ maxLives: 4 });
+
+    expect(await pending).toBe(4);
+  });
+
+  it('gives no lives maximum when Accounting fails, so the detail shows the lives alone', async () => {
+    const pending = firstValueFrom(adapter.getMaxLives(COURSE, ME, true));
+
+    http
+      .expectOne(`${environment.apiUrl}/accounting/courses/${COURSE}/accounts/me`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(await pending).toBeNull();
+  });
+
   it('maps the snake_case student view of the wire, with the own row identified', async () => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
     const other = wireRow(1, { pseudonym: 'Estudiante #01' });

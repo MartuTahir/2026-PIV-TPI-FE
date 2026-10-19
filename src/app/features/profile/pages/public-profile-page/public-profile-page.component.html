@@ -1,14 +1,12 @@
 <div class="page">
-  @if (profile() === undefined) {
-    <div class="loading">
-      <generic-spinner size="md" [label]="'profile.loading' | t" />
-    </div>
-  } @else if (profile(); as p) {
+  <generic-page-loading [loading]="profile() === undefined" [title]="'profile.loading' | t" />
+
+  @if (profile(); as p) {
     <div class="profile-layout">
       <generic-breadcrumb
         [showHome]="true"
         [homeLabel]="'navbar.items.dashboard' | t"
-        navLabel="Miga de pan"
+        [navLabel]="'profile.breadcrumb' | t"
         [items]="breadcrumb()"
         (homeClick)="goHome()"
         (itemClick)="onBreadcrumbClick($event)"
@@ -141,9 +139,10 @@
         </div>
       }
     </div>
-  } @else {
-    <generic-card padding="md" class="error-card">
-      <p>No encontramos este perfil.</p>
-    </generic-card>
+  } @else if (profile() === null) {
+    <generic-empty-state
+      [title]="'profile.error.notFoundTitle' | t"
+      [description]="'profile.error.notFoundDescription' | t"
+    />
   }
 </div>

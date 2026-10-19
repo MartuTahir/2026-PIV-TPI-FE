@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -42,12 +42,19 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
   AutoGradingStore,
 } from '../../auto-grading/data-access/auto-grading.store';
 import { GradingProfile } from '../../auto-grading/data-access/auto-grading.models';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
+
+/** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-test-cards-section', template: '' })
+class TestCardsSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
 
 describe('TemplateAuthoringV2PageComponent', () => {
   const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -278,6 +285,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
           },
         },
       ],
+    });
+    TestBed.overrideComponent(AutoGradingPageComponent, {
+      remove: { imports: [TestCardsSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent] },
     });
   });
 
@@ -847,6 +858,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.isDirty()).toBe(true);
   });
 
+  it('clears the delete target without deleting when confirmed while saving', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+    const page = fixture.componentInstance;
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    page.saving.set(true);
+    page.confirmDeletion();
+
+    expect(page.deleteTarget()).toBeNull();
+    expect(page.draftFiles().map(file => file.path)).toContain('Remove.java');
+
+    page.saving.set(false);
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    expect(page.deleteTarget()).toEqual({ path: 'Remove.java', isFolder: false });
+  });
+
   it('cancels new files and folders, preserving only the original open files', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
@@ -1398,6 +1428,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(contentPanel.hidden).toBe(true);
     expect(host.querySelector('app-auto-grading-page')).not.toBeNull();
     expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+  });
+
+  it('hands the working copy of the template files to the execution tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' },
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ]);
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    const page = fixture.debugElement.query(
+      element => element.componentInstance instanceof AutoGradingPageComponent,
+    ).componentInstance as AutoGradingPageComponent;
+    expect(page.testFiles().map(file => file.path)).toContain(
+      'tests/src/test/java/a/HiddenTest.java',
+    );
   });
 
   it('shows a callout in the execution tab when tests/grading.yml does not exist and does not create files', () => {

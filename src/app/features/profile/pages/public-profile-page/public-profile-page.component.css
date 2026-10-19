@@ -4,19 +4,12 @@
 
 .page {
   width: 100%;
-  padding-bottom: var(--space-7);
-}
-
-.loading {
-  display: grid;
-  place-items: center;
-  min-height: 40vh;
 }
 
 .profile-layout {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--page-gap);
   width: 100%;
 }
 
@@ -270,14 +263,6 @@ dd {
 .hint {
   margin: var(--space-2) 0 0;
   font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.error-card {
-  text-align: center;
-}
-
-.error-card p {
   color: var(--text-muted);
 }
 

@@ -8,23 +8,71 @@
         <app-help-hint [topic]="help().organization" />
       </div>
 
-      <div class="fields">
-        <generic-input
-          type="text"
-          [label]="'admin.settings.fields.institutionalDomain.label' | t"
-          [hint]="
-            errors().institutionalDomain
-              ? ''
-              : ('admin.settings.fields.institutionalDomain.hint' | t)
-          "
-          [placeholder]="'institucion.edu'"
-          [error]="errors().institutionalDomain ? (errors().institutionalDomain! | t) : ''"
-          [value]="draft().institutionalDomain"
-          [disabled]="saving()"
-          [required]="true"
-          (valueChange)="fieldChange.emit({ field: 'institutionalDomain', value: $event })"
-          (focusout)="domainBlur.emit()"
-        />
+      <p class="organization-hint">
+        {{ 'admin.settings.fields.institutionalDomain.hint' | t }}
+      </p>
+
+      <div class="domains-wrapper">
+        <ul
+          class="domain-badges"
+          [attr.aria-label]="'admin.settings.fields.institutionalDomain.configuredList' | t"
+        >
+          @for (domain of draft().institutionalDomains; track domain) {
+            <li class="domain-badge-item">
+              <generic-badge tone="neutral" size="md">
+                <span class="domain-text">{{ domain }}</span>
+                <button
+                  genericIconButton
+                  type="button"
+                  size="sm"
+                  class="domain-remove-btn"
+                  [attr.aria-label]="
+                    'admin.settings.fields.institutionalDomain.remove' | t: { domain: domain }
+                  "
+                  [disabled]="saving()"
+                  (click)="removeDomain(domain)"
+                >
+                  <generic-icon name="close" [size]="12" />
+                </button>
+              </generic-badge>
+            </li>
+          }
+        </ul>
+
+        @if (errors().institutionalDomains) {
+          <generic-callout tone="danger" [live]="true">
+            {{ errors().institutionalDomains! | t }}
+          </generic-callout>
+        }
+
+        <div class="add-domain-row">
+          <div class="add-domain-input">
+            <generic-input
+              type="text"
+              [label]="'admin.settings.fields.institutionalDomain.addInputLabel' | t"
+              [hint]="
+                newDomainError() ? '' : ('admin.settings.fields.institutionalDomain.addHint' | t)
+              "
+              [placeholder]="'admin.settings.fields.institutionalDomain.addPlaceholder' | t"
+              [error]="newDomainError() ? (newDomainError()! | t) : ''"
+              [value]="newDomain()"
+              [disabled]="saving()"
+              (valueChange)="onNewDomainInput($event)"
+              (keydown.enter)="$event.preventDefault(); addDomain()"
+              (focusout)="domainBlur.emit()"
+            />
+          </div>
+          <generic-button
+            type="button"
+            variant="secondary"
+            class="add-domain-btn"
+            [disabled]="saving() || !newDomain().trim()"
+            (click)="addDomain()"
+          >
+            <generic-icon name="plus" [size]="14" />
+            {{ 'admin.settings.fields.institutionalDomain.add' | t }}
+          </generic-button>
+        </div>
       </div>
     </fieldset>
 
@@ -169,7 +217,15 @@
         <dl class="preview">
           <div class="preview-row">
             <dt>{{ 'admin.settings.preview.institutionalDomain' | t }}</dt>
-            <dd class="preview-sample">{{ preview().institutionalDomain ?? '—' }}</dd>
+            <dd class="preview-sample">
+              @if (preview().institutionalDomains && preview().institutionalDomains!.length > 0) {
+                {{ preview().institutionalDomains!.join(', ') }}
+              } @else if (preview().institutionalDomain) {
+                {{ preview().institutionalDomain }}
+              } @else {
+                —
+              }
+            </dd>
           </div>
           <div class="preview-row">
             <dt>{{ 'admin.settings.preview.language' | t }}</dt>
@@ -210,17 +266,18 @@
               {{ 'admin.settings.actions.upToDate' | t }}
             }
           </p>
+          <!-- Cancel-like action first and quiet, the main action last (UI standards). -->
           <div class="action-buttons">
-            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
-              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
-            </generic-button>
             <generic-button
               type="button"
-              variant="secondary"
+              variant="ghost"
               [disabled]="!dirty() || saving()"
               (click)="discard.emit()"
             >
               {{ 'admin.settings.actions.discard' | t }}
+            </generic-button>
+            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
+              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
             </generic-button>
           </div>
         </div>

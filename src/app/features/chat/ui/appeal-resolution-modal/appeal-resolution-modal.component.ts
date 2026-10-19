@@ -37,7 +37,7 @@ import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/
         <!-- Error Alert if API call fails -->
         @if (errorMessage()) {
           <div class="resolution-modal__alert">
-            <generic-callout tone="red" title="Error al enviar el dictamen">
+            <generic-callout tone="danger" title="Error al enviar el dictamen">
               <p>{{ errorMessage() }}</p>
             </generic-callout>
           </div>

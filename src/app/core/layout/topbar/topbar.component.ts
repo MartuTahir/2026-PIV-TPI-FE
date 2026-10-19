@@ -17,14 +17,17 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
+  GenericConfirmModal,
   GenericIcon,
-  GenericIconButton,
   GenericPopover,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
@@ -54,12 +57,15 @@ export interface TopbarUser {
     NgTemplateOutlet,
     RouterLink,
     ChatPanelPageComponent,
+    CountBubbleDirective,
     GenericBadge,
+    GenericButtonStyle,
+    GenericConfirmModal,
     GenericIcon,
-    GenericIconButton,
     GenericPopover,
     AccountPreferencesComponent,
     NotificationBellComponent,
+    NoticeDotComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +83,8 @@ export class TopbarComponent {
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  /** A newer terms version is waiting: dots on the account chip and on "My profile". */
+  readonly termsPending = input(false);
   readonly signOut = output<void>();
   /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
   readonly photoExpired = output<void>();
@@ -128,6 +136,8 @@ export class TopbarComponent {
   }
 
   protected readonly menuOpen = signal(false);
+  /** Open while the user confirms signing out from the account menu. */
+  protected readonly signOutConfirmOpen = signal(false);
   protected readonly theme = this.themeService.theme;
 
   protected readonly fullName = computed(() => {
@@ -195,8 +205,9 @@ export class TopbarComponent {
     this.photoRetried = false;
   }
 
+  /** Closes the menu and asks before ending the session; `signOut` goes out on confirm. */
   protected onSignOut(): void {
     this.closeMenu();
-    this.signOut.emit();
+    this.signOutConfirmOpen.set(true);
   }
 }

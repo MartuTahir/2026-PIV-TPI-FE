@@ -20,7 +20,6 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTableRowDetail,
-  GenericTooltip,
   Tone,
 } from '@2026-p4-fe/ui';
 
@@ -83,7 +82,6 @@ const cellKey = (index: number): string => 'c' + index;
     GenericTable,
     GenericTableCell,
     GenericTableRowDetail,
-    GenericTooltip,
     TPipe,
   ],
   templateUrl: './cohort-grades-table.component.html',
@@ -106,6 +104,8 @@ export class CohortGradesTableComponent {
   readonly selectedStudentId = input<string | null>(null);
   readonly breakdownState = input<BreakdownLoadState>('loading');
   readonly breakdown = input<CourseGradeBreakdown | null>(null);
+  readonly cohortId = input<string>();
+  readonly expandedChallengeId = input<string | null>(null);
 
   /** The open breakdown changed: a student id, or null when it was closed. */
   readonly selectionChange = output<string | null>();
