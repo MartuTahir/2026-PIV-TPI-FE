@@ -126,3 +126,12 @@ Independent verifier at the end of the feature (Verification trigger).
   `verify`: lint 0 errors (60 pre-existing warnings, none in touched files), 13082 tests passed, 2 failed in
   `courses/ui/invitation-code-chip` (clipboard), untouched by this branch; that spec passes alone (5/5), so it is
   flaky under the full run. Not pushed; no PR (L5). Next: push when the user says so and ask for validation.
+- L8 (19/10/2026, back agent, tpi-sandbox origin/develop 3baf0497, read-only, verified with code and a SnakeYAML
+  probe): the Sandbox parses with SnakeYAML 2.5 (YAML 1.1 API, SafeConstructor, default Resolver, no duplicate
+  keys; `GradingYamlParser.java:169-173`). Plain `017` is read as 15; `12_34` as an integer, `2026-10-19` as a date
+  and `yes`/`on` as booleans (id/name errors). A suite accepts several classes (max 100, 500 per file), but exactly
+  one when `methods` is not empty (`GradingSelect.java:85-90`): the S5 assumption holds and those files stay
+  unsupported. `methods: []` equals no `methods`; missing `visibility` equals `tests`; `classes: []` and missing
+  `classes` are both errors; `points: 30.0` is an error; missing `scoring` is `REQUIRED` with no default;
+  `schemaVersion` accepts only the integer 1; unknown keys are rejected at root, `limits`, suite and `select`. The
+  root also accepts `image` (ignored in favour of the profile image, decision 14), which the reader marks unsupported.
