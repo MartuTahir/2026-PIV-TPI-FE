@@ -7,7 +7,9 @@
 
   <header class="page-header">
     <div class="heading">
-      <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
+      <generic-title [level]="1">
+        {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+      </generic-title>
       <generic-subtitle>
         @if (isInventory()) {
           {{ 'accounting.page.inventorySubtitle' | t }}
