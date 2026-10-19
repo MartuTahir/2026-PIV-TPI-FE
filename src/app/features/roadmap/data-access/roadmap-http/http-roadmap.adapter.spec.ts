@@ -24,6 +24,7 @@ import type {
   NodeDetail,
   Progress,
   RuleGroup,
+  Section,
   StudentLevel,
 } from '../roadmap/roadmap.models';
 
@@ -242,6 +243,41 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(httpService.lastBody).toEqual({ name: 'Moon', sortOrder: 2, biome: 'SPACE' });
     expect(biome).toBe('Space');
+  });
+
+  it('reads the rule of each unit from the roadmap, with its min_xp, next to the flat fields', () => {
+    const withRules: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        ROADMAP.sections[0],
+        {
+          id: 's-2',
+          name: 'Unit 2',
+          sortOrder: 2,
+          nodes: [],
+          rule: { op: 'AND', operands: [{ elementId: 's-1' }], minXp: 500 },
+        },
+        {
+          id: 's-3',
+          name: 'Unit 3',
+          sortOrder: 3,
+          nodes: [],
+          rule: { op: 'OR', operands: [{ elementId: 's-1' }, { elementId: 's-2' }] },
+        },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(withRules) as T);
+    let sections: Section[] = [];
+    adapter.getRoadmap('c-1').subscribe(roadmap => (sections = roadmap.sections));
+
+    expect(sections[0].rule).toBeUndefined();
+    expect(sections[1].rule).toEqual({ op: 'AND', operands: [{ elementId: 's-1' }], minXp: 500 });
+    expect(sections[1].prerequisiteSectionIds).toEqual(['s-1']);
+    expect(sections[2].rule).toBeUndefined();
+    expect(sections[2]).toMatchObject({
+      prerequisiteMode: 'OR',
+      prerequisiteSectionIds: ['s-1', 's-2'],
+    });
   });
 
   it('reads each section biome from the roadmap (none = meadow)', () => {

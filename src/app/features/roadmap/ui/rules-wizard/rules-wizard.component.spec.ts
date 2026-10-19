@@ -486,6 +486,68 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       expect(results).toEqual([]);
     });
 
+    it('arms unit 4 with the page only: tick, type the XP, go through the steps and save', () => {
+      const component = openUnit({ subject: 'Unidad 4' });
+      const results = emitted(component);
+
+      root().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1].click();
+      typeXp('500');
+      press('Siguiente');
+      expect(component.activeStep()).toBe('review');
+      expect(text()).toContain('Se abre al completar: Unidad 2 · XP mínimo: 500');
+      press('Guardar reglas');
+
+      expect(results[0].rule).toEqual({ op: 'AND', operands: [{ elementId: 'u2' }], minXp: 500 });
+    });
+
+    it('marks the field as invalid and tells why in a linked text', () => {
+      openUnit();
+
+      typeXp('2.5');
+
+      expect(xpInput()?.getAttribute('aria-invalid')).toBe('true');
+      const described = xpInput()?.getAttribute('aria-describedby') ?? '';
+      const messages = described
+        .split(' ')
+        .map(id => root().querySelector(`#${id}`)?.textContent ?? '');
+      expect(messages.some(message => message.includes('Escribí un número entero'))).toBe(true);
+      typeXp('25');
+      expect(xpInput()?.getAttribute('aria-invalid')).not.toBe('true');
+    });
+
+    it('combines OR with the XP: any of the units and the minimum', () => {
+      const component = openUnit();
+      const results = emitted(component);
+
+      component.toggle('u1', true);
+      component.toggle('u3', true);
+      component.modeValue = 'OR';
+      typeXp('100');
+      component.save();
+
+      expect(results[0]).toEqual({
+        mode: 'OR',
+        prerequisiteIds: ['u1', 'u3'],
+        rule: {
+          op: 'OR',
+          operands: [{ elementId: 'u1' }, { elementId: 'u3' }],
+          minXp: 100,
+        },
+      });
+    });
+
+    it('says in unit words that a saved later unit no longer comes before', () => {
+      const later = open([...UNITS, candidate('u6', { name: 'Unidad 6', misplaced: true })], {
+        kind: 'unit',
+        subject: 'Unidad 5',
+        selected: ['u6'],
+      });
+
+      expect(later.isSelected('u6')).toBe(true);
+      expect(text()).toContain('Ya no va antes de esta unidad');
+      expect(text()).not.toContain('Ya no va antes de este nodo');
+    });
+
     it('does not take XP into a node rule even if it is set', () => {
       const component = open();
       const results = emitted(component);
