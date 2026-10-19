@@ -48,11 +48,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Page chrome shared by the roadmap pages. */
-.rm-page {
-  padding: var(--space-5);
-}
-
+/* Page chrome shared by the roadmap pages. The app shell already pads them, as on the ranking. */
 .rm-bar {
   display: flex;
   align-items: center;
