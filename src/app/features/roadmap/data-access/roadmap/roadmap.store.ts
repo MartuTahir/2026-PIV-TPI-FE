@@ -220,7 +220,8 @@ export class RoadmapStore {
    * place, so the read skips the global error toast (T-33.1). Teachers keep the toast.
    */
   private get studentReading(): boolean {
-    return this.auth.currentUser()?.role === 'student';
+    // `roles()`, like RoadmapRoleService: it is the session role and the one test sessions provide.
+    return this.auth.roles() === 'student';
   }
 
   // Course whose roadmap is open. Starts at null, and its roadmap/sections are not
