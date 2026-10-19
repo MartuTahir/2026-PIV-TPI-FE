@@ -58,7 +58,7 @@ import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
 /** Rows per page of the catalog table. */
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 const COLUMNS: GenericTableColumn[] = [
   { key: 'key', header: 'Clave', width: '6rem' },
