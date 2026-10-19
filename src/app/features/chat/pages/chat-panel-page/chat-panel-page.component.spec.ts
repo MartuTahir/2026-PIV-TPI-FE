@@ -419,6 +419,25 @@ describe('ChatPanelPageComponent', () => {
     expect(tools?.querySelector('app-chat-panel-course-picker')).not.toBeNull();
   });
 
+  it('filters the people by role with a labelled segmented control that exposes its state', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const segmented = element.querySelector('generic-segmented.role-filters');
+    expect(segmented).not.toBeNull();
+    expect(element.querySelector('.role-filter')).toBeNull();
+
+    const options = Array.from(segmented!.querySelectorAll<HTMLButtonElement>('button'));
+    expect(options.length).toBe(3);
+    options[1].click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.roleFilter()).toBe('STUDENT');
+    expect(options[1].getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('sends the typed text to the state, resolves the offers and swaps the list for the results', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
