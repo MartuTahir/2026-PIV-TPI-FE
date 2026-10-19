@@ -2048,6 +2048,8 @@
     "home": "TUP, go home",
     "skipToContent": "Skip to content",
     "account": {
+      "themeLightShort": "Light theme",
+      "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
       "profile": "My profile",
       "character": "My character",

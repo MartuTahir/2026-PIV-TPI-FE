@@ -31,8 +31,11 @@
     <app-notification-bell />
 
     <button
-      genericIconButton
+      genericButton
+      variant="ghost"
+      size="sm"
       type="button"
+      class="theme-toggle"
       [attr.aria-label]="
         (theme() === 'dark' ? 'navbar.account.themeToLight' : 'navbar.account.themeToDark') | t
       "
@@ -41,6 +44,10 @@
       <svg class="tpi-icon" aria-hidden="true" focusable="false">
         <use [attr.href]="theme() === 'dark' ? '#nav-sun' : '#nav-moon'" />
       </svg>
+      {{
+        (theme() === 'dark' ? 'navbar.account.themeLightShort' : 'navbar.account.themeDarkShort')
+          | t
+      }}
     </button>
 
     <div class="account" #account>

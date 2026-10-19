@@ -1,7 +1,6 @@
 @if (embedded()) {
   <app-side-panel
     heading="Cambiar rol"
-    closeLabel="Cerrar panel de rol"
     [subtitle]="userName()"
     [closeDisabled]="loading()"
     (closed)="cancelled.emit()"

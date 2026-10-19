@@ -123,9 +123,10 @@ describe('TopbarComponent', () => {
     const theme = TestBed.inject(ThemeService);
     theme.set('dark');
     fixture.detectChanges();
-    const toggle = host().querySelector<HTMLButtonElement>('button[genericIconButton]')!;
+    const toggle = host().querySelector<HTMLButtonElement>('button.theme-toggle')!;
 
     expect(toggle.getAttribute('aria-label')).toBe('navbar.account.themeToLight');
+    expect(toggle.textContent?.trim()).toBe('navbar.account.themeLightShort');
     toggle.click();
     fixture.detectChanges();
 

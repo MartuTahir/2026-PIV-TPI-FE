@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../i18n';
+
 /**
- * Frame of a panel that sits beside a table (title, close button, scrolling body and
+ * Frame of a panel that sits beside a table (title, cancel button, scrolling body and
  * actions pinned to the bottom). It fills the height its parent gives it, so a flex row
  * makes it as tall as the table next to it. Actions go in
  * `<ng-container ngProjectAs="[panelActions]">` so each button is a direct flex item.
@@ -9,6 +13,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 @Component({
   selector: 'app-side-panel',
   standalone: true,
+  imports: [GenericButtonStyle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { role: 'region', '[attr.aria-label]': 'heading()' },
   template: `
@@ -21,14 +26,13 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       </div>
       <button
         type="button"
-        class="close"
-        [attr.aria-label]="closeLabel()"
+        genericButton
+        variant="ghost"
+        size="sm"
         [disabled]="closeDisabled()"
         (click)="closed.emit()"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
+        {{ 'common.actions.cancel' | t }}
       </button>
     </header>
 
@@ -77,39 +81,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       color: var(--tpi-text-secondary);
     }
 
-    .close {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      padding: 0;
-      border: 0;
-      border-radius: var(--radius-control, 4px);
-      background: transparent;
-      color: var(--tpi-text-secondary);
-      cursor: pointer;
-    }
-
-    .close svg {
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-    }
-
-    .close:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-
-    .close:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
-      color: var(--tpi-text);
-    }
-
     .body {
       flex: 1;
       min-height: 0;
@@ -130,7 +101,6 @@ export class SidePanelComponent {
   readonly heading = input.required<string>();
   /** Secondary line under the title, e.g. whose data is being edited. */
   readonly subtitle = input<string>();
-  readonly closeLabel = input('Cerrar panel');
   /** Blocks closing while a request is in flight. */
   readonly closeDisabled = input(false);
   readonly closed = output();

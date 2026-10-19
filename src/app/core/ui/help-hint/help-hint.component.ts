@@ -15,7 +15,6 @@ import {
 
 import {
   GenericButton,
-  GenericIcon,
   GenericPopover,
   GenericStatusIcon,
   GenericTitle,
@@ -38,7 +37,7 @@ import { HelpTopic } from './help-hint.models';
 @Component({
   selector: 'app-help-hint',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
+  imports: [GenericButton, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help-hint.component.html',
   styleUrl: './help-hint.component.css',

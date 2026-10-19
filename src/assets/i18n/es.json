@@ -2048,6 +2048,8 @@
     "home": "TUP, ir al inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
+      "themeLightShort": "Tema claro",
+      "themeDarkShort": "Tema oscuro",
       "open": "Menú de cuenta de {{ name }}",
       "profile": "Mi perfil",
       "character": "Mi personaje",
