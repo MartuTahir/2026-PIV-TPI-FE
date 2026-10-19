@@ -176,13 +176,14 @@
   </section>
 </generic-card>
 
-<!-- ui-review: short destructive confirmation, the exception allowed by overlays-and-disclosure 1.1 -->
-<generic-modal
+<generic-confirm-modal
+  destructive
   [open]="modalOpen()"
-  (openChange)="onModalOpen($event)"
   [title]="modalTitleKey() | t"
-  size="sm"
-  [closeLabel]="'profile.trustedDevices.closeDialog' | t"
+  [confirmLabel]="confirmLabelKey() | t"
+  [cancelLabel]="'profile.trustedDevices.cancel' | t"
+  (confirmed)="confirm()"
+  (cancelled)="cancel()"
 >
   @if (pending()?.kind === 'all') {
     <p>
@@ -200,18 +201,4 @@
       {{ 'profile.trustedDevices.confirmOneSuffix' | t }}
     </p>
   }
-
-  <div footer class="confirm-actions">
-    <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="cancel()">
-      {{ 'profile.trustedDevices.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" size="sm" (click)="confirm()">
-      {{
-        (pending()?.kind === 'all'
-          ? 'profile.trustedDevices.confirmAll'
-          : 'profile.trustedDevices.confirmOne'
-        ) | t
-      }}
-    </generic-button>
-  </div>
-</generic-modal>
+</generic-confirm-modal>

@@ -21,7 +21,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericPopover,
   GenericSpinner,
   GenericStatusIcon,
@@ -29,7 +29,6 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
@@ -67,14 +66,13 @@ interface DeviceRow {
   standalone: true,
   imports: [
     FormsModule,
-    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericPopover,
     GenericSpinner,
     GenericStatusIcon,
@@ -141,6 +139,11 @@ export class TrustedDevicesCardComponent {
       ? 'profile.trustedDevices.confirmAllTitle'
       : 'profile.trustedDevices.confirmOneTitle',
   );
+  protected readonly confirmLabelKey = computed(() =>
+    this.pending()?.kind === 'all'
+      ? 'profile.trustedDevices.confirmAll'
+      : 'profile.trustedDevices.confirmOne',
+  );
   protected readonly pendingName = computed(() => {
     const pending = this.pending();
     return pending?.kind === 'one' ? displayName(pending.device) : '';
@@ -201,10 +204,6 @@ export class TrustedDevicesCardComponent {
 
   protected cancel(): void {
     this.pending.set(null);
-  }
-
-  protected onModalOpen(open: boolean): void {
-    if (!open) this.cancel();
   }
 
   protected confirm(): void {

@@ -55,7 +55,9 @@ describe('TrustedDevicesCardComponent', () => {
     )[index];
 
   const confirmButton = (): HTMLButtonElement =>
-    Array.from(host.querySelectorAll<HTMLButtonElement>('.confirm-actions button')).at(-1)!;
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal footer button')).at(
+      -1,
+    )!;
 
   const renameButton = (id: string): HTMLButtonElement =>
     host.querySelector<HTMLButtonElement>(`[data-rename="${id}"] button`)!;
@@ -171,7 +173,7 @@ describe('TrustedDevicesCardComponent', () => {
     deviceButton(0).click();
     fixture.detectChanges();
 
-    const body = host.querySelectorAll('generic-modal p');
+    const body = host.querySelectorAll('generic-confirm-modal p');
     expect(body).toHaveLength(1);
     expect(host.textContent).toContain('te vamos a pedir el código de verificación');
   });
@@ -285,7 +287,7 @@ describe('TrustedDevicesCardComponent', () => {
     expect(field().value).toBe('Notebook de casa');
     expect(host.textContent).toContain('Nombre del dispositivo');
     expect(host.querySelector('.device form.edit')).not.toBeNull();
-    expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
     expect(field().getAttribute('maxlength')).toBe('40');
   });
 

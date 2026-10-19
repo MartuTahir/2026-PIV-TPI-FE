@@ -64,8 +64,7 @@ generic-card {
 }
 
 /* Actions sit on the right edge of the card, like the other security cards. */
-.actions,
-.confirm-actions {
+.actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
