@@ -25,8 +25,11 @@ this branch (front rule: Martín Lantieri integrates). Runner: Vitest through `n
 - S5 — A suite the card model cannot represent makes the read `unsupported: true` and no card is created: more than one
   class in `select.classes`; a `select` key other than `classes` and `methods`; `scoring` or `visibility` outside the
   allowed values; `points` that is not an integer; a suite or `suites` that is not a mapping/list; a non-string id, name,
-  class or method. Assumption (to confirm with the user/Martín): the Sandbox also accepts several classes per suite;
-  the form never rewrites such a file.
+  class or method. Also (L4, same never-lose-data rule): a missing `scoring`; a suite key outside `id`, `name`,
+  `points`, `scoring`, `visibility`, `select`; a root key outside `schemaVersion`, `profile`, `limits`, `suites`; a
+  `limits` key outside `timeoutSec`, `memoryMb`; an unquoted YAML 1.1 keyword (`yes`, `on`, `null`...) where text is
+  expected, because the Sandbox (SnakeYAML) reads it as a boolean or null. Assumption (to confirm with the
+  user/Martín): the Sandbox also accepts several classes per suite; the form never rewrites such a file.
 - S6 — Store: the cards slice gains `loadCards(drafts)` that replaces `cards` with the drafts (uids assigned there).
   `AutoGradingStore.applyGradingYaml(yaml)` also loads the cards from the same text and exposes `suitesUnsupported`.
   `reset()` keeps clearing the cards.
@@ -57,7 +60,7 @@ Out of scope: validation against the Sandbox (T9), dry-run (HU-9.2-T8), YAML pan
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| U1 read: `readGradingSuites` + spec (golden round trip, S5 cases) | S3, S4, S5, S9 | inline | pending | |
+| U1 read: `readGradingSuites` + spec (golden round trip, S5 cases) | S3, S4, S5, S9 | inline | done (RED: module missing; GREEN 171/171 data-access) | U1 commit |
 | U2 store: `loadCards`, `applyGradingYaml` loads cards, `suitesUnsupported` + specs | S4, S6 | inline | pending | |
 | U3 write: page emits compiled YAML on card changes, guards of S8, limits kept + specs | S7, S8, S11 | inline | pending | |
 | U4 UI: unsupported callout, editing disabled, i18n es/en + component spec | S10 | inline | pending | |
@@ -101,3 +104,11 @@ Independent verifier at the end of the feature (Verification trigger).
   `save()` (:964) calls `syncTemplate`. Card type ids from the profile catalog: `methods` and `class`.
 - L3 (19/10/2026): Taiga task HU-8.3-T13 created: id 9414156, ref 11168, status New (move it to In progress at the
   first source write). Execution starts in a new session.
+- L4 (19/10/2026, execution): branch rebased on `origin/develop` ee4401079 (17 commits, none in `auto-grading/`);
+  Taiga T13 → In progress. U1 found that `compileGradingYaml` rebuilds the whole file, so any key it does not write
+  (root `image`, extra suite/limits keys, a missing `scoring`) would be dropped on the next card change: S5 extended
+  to mark those unsupported. The `yaml` parser reads plain `yes` as text (1.2) while SnakeYAML reads a boolean:
+  unquoted 1.1 keywords are unsupported too (`YAML_KEYWORDS` now exported from the compiler and reused).
+- L5 (19/10/2026, user): "no hagas la pr. Y recorda este flujo:" + the front PR circuit (branch pushed and validated
+  by an auditor with `ui:review:pr`, `NODE_OPTIONS=--max-old-space-size=6144 npm run verify` and the diff list, then
+  the PR in a 2-hour window). No PR from this session.

@@ -38,3 +38,8 @@ export interface TestCard {
   readonly methods: readonly string[];
   readonly collapsed: boolean;
 }
+
+/**
+ * A card read from `grading.yml`, before the store gives it a client uid.
+ */
+export type TestCardDraft = Omit<TestCard, 'uid'>;
