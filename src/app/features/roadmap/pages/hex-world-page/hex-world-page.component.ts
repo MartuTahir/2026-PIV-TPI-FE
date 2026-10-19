@@ -948,9 +948,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (e.key === 'Escape') this.closeTalk();
       return;
     }
-    // Escape closes the topmost layer first: talk, then the inventory panel,
-    // then contents, then challenge, then reading, then the shop. Guarded by state (not `return` unconditionally) so a
-    // closed layer falls through to the next one instead of swallowing the key.
+    // Escape closes the topmost layer first: talk, then the shop interior (it covers every other
+    // layer and the HUD), then the inventory panel, contents, challenge, reading. Guarded by state
+    // (not `return` unconditionally) so a closed layer falls through to the next one instead of
+    // swallowing the key.
+    if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
+      return;
+    }
     if (e.key === 'Escape' && this.inventoryOpen()) {
       this.closeInventory();
       e.preventDefault();
@@ -974,6 +980,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    // Enter with the market ahead opens the shop interior, whatever HUD panel sits behind it
+    // (the contents panel stays open by default); the shop overlays it.
+    if (
+      e.key === 'Enter' &&
+      !onControl &&
+      !this.inShop() &&
+      this.nearMarket() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.enterShop();
       return;
     }
     // Enter closes contents or challenge when not focused on an interactive control.
@@ -1003,7 +1023,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
       this.toggleEffects();
     } else if (
-      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+      (e.key === 'e' || e.key === 'E') &&
       !this.inShop() &&
       this.nearMarket() &&
       !this.reading() &&
@@ -1011,9 +1031,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     ) {
       e.preventDefault();
       this.enterShop();
-    } else if (e.key === 'Escape' && this.inShop()) {
-      e.preventDefault();
-      this.closeShop();
     }
   }
 

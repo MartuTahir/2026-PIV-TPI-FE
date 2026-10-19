@@ -12346,6 +12346,8 @@
   "courseMap": {
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
+    "cancelConnect": "Cancel connect mode",
+    "closePanel": "Close the panel",
     "mapOf": "Map of {{ name }}",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",

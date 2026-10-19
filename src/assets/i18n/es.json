@@ -12346,6 +12346,8 @@
   "courseMap": {
     "expandAll": "Expandir todo",
     "collapseAll": "Colapsar todo",
+    "cancelConnect": "Cancelar el modo conexión",
+    "closePanel": "Cerrar el panel",
     "mapOf": "Mapa de {{ name }}",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
@@ -12520,7 +12522,7 @@
     "unavailable": "No disponible",
     "challengeUnavailable": "Desafío dado de baja: elegí otro",
     "available": "Disponible",
-    "mandatory": "Obligatoria",
+    "mandatory": "Obligatorio",
     "optional": "Opcional",
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",

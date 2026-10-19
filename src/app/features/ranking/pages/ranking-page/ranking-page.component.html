@@ -20,6 +20,52 @@
     </div>
   </header>
 
+  <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle. It stays on
+       screen while the ranking loads or fails, so the filters do not jump (T-45.9). -->
+  @if (courseId()) {
+    <div
+      class="ranking-toolbar"
+      role="search"
+      [attr.aria-label]="'ranking.page.filter.searchLabel' | t"
+    >
+      <div class="toolbar-filters">
+        <generic-search-field
+          class="filter-search"
+          [label]="'ranking.page.filter.searchLabel' | t"
+          [placeholder]="'ranking.page.filter.searchPlaceholder' | t"
+          [value]="searchQuery()"
+          (valueChange)="onSearchChange($event)"
+        />
+        <generic-select
+          class="filter-select"
+          [label]="'ranking.page.filter.standingLabel' | t"
+          [options]="standingOptions()"
+          [value]="standingFilter()"
+          (valueChange)="onStandingChange($event)"
+        />
+        @if (groupOptions().length > 0) {
+          <generic-select
+            class="filter-select group-select"
+            [label]="'ranking.page.group.label' | t"
+            [options]="selectOptions()"
+            [value]="selectedGroup()"
+            (valueChange)="onGroupChange($event)"
+          />
+        }
+      </div>
+      <generic-view-toggle
+        class="view-toggle"
+        [mode]="viewMode()"
+        (modeChange)="setViewMode($event)"
+        [groupLabel]="'ranking.page.view.label' | t"
+        [cardsLabel]="'ranking.page.view.cards' | t"
+        [cardsTitle]="'ranking.page.view.cards' | t"
+        [listLabel]="'ranking.page.view.list' | t"
+        [listTitle]="'ranking.page.view.list' | t"
+      />
+    </div>
+  }
+
   @if (!courseId()) {
     <!-- The sidebar opens /ranking without a course: the user picks one of theirs first. -->
     @if (myCourses.isLoading() || choices().length === 1) {
@@ -198,49 +244,6 @@
     @if (!zonesActive()) {
       <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
     }
-
-    <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle -->
-    <div
-      class="ranking-toolbar"
-      role="search"
-      [attr.aria-label]="'ranking.page.filter.searchLabel' | t"
-    >
-      <div class="toolbar-filters">
-        <generic-search-field
-          class="filter-search"
-          [label]="'ranking.page.filter.searchLabel' | t"
-          [placeholder]="'ranking.page.filter.searchPlaceholder' | t"
-          [value]="searchQuery()"
-          (valueChange)="onSearchChange($event)"
-        />
-        <generic-select
-          class="filter-select"
-          [label]="'ranking.page.filter.standingLabel' | t"
-          [options]="standingOptions()"
-          [value]="standingFilter()"
-          (valueChange)="onStandingChange($event)"
-        />
-        @if (groupOptions().length > 0) {
-          <generic-select
-            class="filter-select group-select"
-            [label]="'ranking.page.group.label' | t"
-            [options]="selectOptions()"
-            [value]="selectedGroup()"
-            (valueChange)="onGroupChange($event)"
-          />
-        }
-      </div>
-      <generic-view-toggle
-        class="view-toggle"
-        [mode]="viewMode()"
-        (modeChange)="setViewMode($event)"
-        [groupLabel]="'ranking.page.view.label' | t"
-        [cardsLabel]="'ranking.page.view.cards' | t"
-        [cardsTitle]="'ranking.page.view.cards' | t"
-        [listLabel]="'ranking.page.view.list' | t"
-        [listTitle]="'ranking.page.view.list' | t"
-      />
-    </div>
 
     @if (filteredLines().length === 0) {
       <generic-empty-state

@@ -27,7 +27,14 @@
     @if (connectSourceId()) {
       <div class="connect-banner" role="alert">
         <span>{{ 'courseMap.connecting' | t }}</span>
-        <generic-button variant="ghost" size="sm" (click)="cancelConnectMode()">✕</generic-button>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [attr.aria-label]="'courseMap.cancelConnect' | t"
+          (click)="cancelConnectMode()"
+        >
+          ✕
+        </generic-button>
       </div>
     }
     <generic-button variant="primary" size="sm" (click)="openAssistant()">
@@ -116,7 +123,11 @@
                 text-anchor="end"
                 class="group-badge"
               >
-                {{ g.collapsed ? '＋' + g.nodeCount : g.nodeCount }} nodos
+                {{
+                  g.collapsed
+                    ? '＋' + g.nodeCount
+                    : ('courseEditor.nodesBadge' | t: { n: g.nodeCount })
+                }}
               </text>
             </g>
           }
@@ -264,7 +275,7 @@
 
       <!-- Interactive Minimap (bottom-right) -->
       @if (showMinimap()) {
-        <div class="map-minimap" aria-label="Minimap preview">
+        <div class="map-minimap" [attr.aria-label]="'courseMap.minimap' | t">
           <svg [attr.viewBox]="minimapViewBox()" class="minimap-svg">
             @for (g of groupBounds(); track g.id) {
               <rect
@@ -337,7 +348,12 @@
           <generic-badge tone="neutral" appearance="outline" size="sm">
             {{ 'courseMap.edgeDetails' | t }}
           </generic-badge>
-          <generic-button variant="ghost" size="sm" (click)="selectedEdgeId.set(null)">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [attr.aria-label]="'courseMap.closePanel' | t"
+            (click)="selectedEdgeId.set(null)"
+          >
             ✕
           </generic-button>
         </div>
@@ -372,7 +388,14 @@
           <generic-badge tone="neutral" appearance="outline" size="sm">
             {{ kindLabel[s.kind] | t }}
           </generic-badge>
-          <generic-button variant="ghost" size="sm" (click)="select('')">✕</generic-button>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [attr.aria-label]="'courseMap.closePanel' | t"
+            (click)="select('')"
+          >
+            ✕
+          </generic-button>
         </div>
 
         <generic-title [level]="2" class="side-title">

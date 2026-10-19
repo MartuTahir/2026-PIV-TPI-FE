@@ -263,4 +263,17 @@ describe('UnitNodeListComponent', () => {
     const el = render([dateLocked]);
     expect(el.textContent).toContain('Se habilita el 24/10/2026');
   });
+
+  it('localizes an ISO unlock datetime with its time (T-49.12)', () => {
+    const isoLocked: UnitNodeEntry = {
+      id: 'n-exam',
+      type: 'boss',
+      status: 'locked',
+      isMandatory: true,
+      blockReason: 'exam_date_restricted',
+      availableAt: '2026-11-01T14:30',
+    };
+    const el = render([isoLocked]);
+    expect(el.textContent).toContain('Se habilita el 01/11/2026 a las 14:30');
+  });
 });
