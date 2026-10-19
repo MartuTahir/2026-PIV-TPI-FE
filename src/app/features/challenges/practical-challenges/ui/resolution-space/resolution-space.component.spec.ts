@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericConfirmModal } from '@2026-p4-fe/ui';
+import { GenericModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -250,7 +250,18 @@ describe('ResolutionSpaceComponent', () => {
       expect(component.confirmOpen()).toBe(false);
     });
 
-    it('asks for the delivery with the kit confirmation, which submits once confirmed', () => {
+    /** Footer buttons of the delivery dialog: [cancel, confirm]. */
+    const dialogButtons = (): HTMLElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'generic-modal [footer] generic-button',
+        ),
+      );
+
+    /** Native button rendered by a GenericButton host. */
+    const nativeButton = (host: HTMLElement): HTMLButtonElement => host.querySelector('button')!;
+
+    it('asks for the delivery in a dialog that starts on cancel and submits once confirmed', () => {
       fixture.componentRef.setInput('files', files);
       fixture.detectChanges();
       const component = fixture.componentInstance;
@@ -259,10 +270,15 @@ describe('ResolutionSpaceComponent', () => {
 
       let emitted: WorkspaceFileDto[] | undefined;
       component.submitRequested.subscribe(value => (emitted = value));
-      const modal = fixture.debugElement.query(By.directive(GenericConfirmModal))
-        .componentInstance as GenericConfirmModal;
+      const modal = fixture.debugElement.query(By.directive(GenericModal))
+        .componentInstance as GenericModal;
       expect(modal.title()).toBe('¿Entregar el intento?');
-      modal.confirm();
+      const [cancel, confirm] = dialogButtons();
+      expect(cancel.hasAttribute('cdkFocusInitial')).toBe(true);
+      expect(nativeButton(confirm).disabled).toBe(false);
+
+      nativeButton(confirm).click();
+      fixture.detectChanges();
 
       expect(emitted).toEqual(files);
       expect(component.confirmOpen()).toBe(false);
@@ -273,14 +289,26 @@ describe('ResolutionSpaceComponent', () => {
       fixture.detectChanges();
       const component = fixture.componentInstance;
       component.confirmOpen.set(true);
+      fixture.detectChanges();
       fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+      fixture.detectChanges();
 
       let emitted = false;
       component.submitRequested.subscribe(() => (emitted = true));
-      component.confirmSubmit();
+      const confirm = dialogButtons()[1];
+      expect(nativeButton(confirm).disabled).toBe(true);
+      confirm.click();
+      nativeButton(confirm).click();
+      fixture.detectChanges();
 
       expect(emitted).toBe(false);
       expect(component.confirmOpen()).toBe(true);
+      const warning = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-modal generic-callout',
+      );
+      expect(warning?.textContent).toContain(
+        'Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.',
+      );
     });
 
     it('routes Ctrl+S and Cmd+S through the explicit save action', () => {

@@ -12,7 +12,8 @@ import {
 
 import {
   GenericButton,
-  GenericConfirmModal,
+  GenericCallout,
+  GenericModal,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -20,6 +21,7 @@ import {
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
@@ -36,9 +38,11 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
   selector: 'app-resolution-space',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     MonacoEditorComponent,
     GenericButton,
-    GenericConfirmModal,
+    GenericCallout,
+    GenericModal,
     GenericSpinner,
     GenericTabs,
     TPipe,
@@ -130,16 +134,45 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
       }
 
-      <generic-confirm-modal
+      <!--
+        GenericModal instead of GenericConfirmModal: the kit confirmation closes itself before
+        emitting and has no disabled confirm, so it would close without submitting when a file
+        became unsaved. This dialog stays open, disables the confirm and says why.
+      -->
+      <generic-modal
+        size="sm"
         [(open)]="confirmOpen"
         [title]="'practicalUi.resolution.confirmTitle' | t"
-        [message]="'practicalUi.resolution.confirmSubtitle' | t"
-        [confirmLabel]="'practicalUi.resolution.confirm' | t"
-        [cancelLabel]="'practicalUi.resolution.cancel' | t"
-        (confirmed)="confirmSubmit()"
+        [subtitle]="'practicalUi.resolution.confirmSubtitle' | t"
+        [closeLabel]="'practicalUi.resolution.cancel' | t"
       >
-        <p>{{ 'practicalUi.resolution.confirmBody' | t }}</p>
-      </generic-confirm-modal>
+        <p class="resolution-space__confirm-body">
+          {{ 'practicalUi.resolution.confirmBody' | t }}
+        </p>
+        @if (hasUnsavedChanges()) {
+          <generic-callout tone="warning" density="compact">
+            {{ 'practicalUi.resolution.statusUnsaved' | t }}
+          </generic-callout>
+        }
+        <div footer class="resolution-space__modal-actions">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            cdkFocusInitial
+            (click)="confirmOpen.set(false)"
+          >
+            {{ 'practicalUi.resolution.cancel' | t }}
+          </generic-button>
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="!canSubmit()"
+            (click)="confirmSubmit()"
+          >
+            {{ 'practicalUi.resolution.confirm' | t }}
+          </generic-button>
+        </div>
+      </generic-modal>
     </section>
   `,
   styles: [
@@ -167,6 +200,17 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 
       .resolution-space__actions {
         display: flex;
+        gap: 0.5rem;
+      }
+
+      .resolution-space__confirm-body {
+        margin: 0 0 0.75rem;
+      }
+
+      .resolution-space__modal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         gap: 0.5rem;
       }
 
@@ -429,7 +473,8 @@ export class ResolutionSpaceComponent {
 
   /**
    * Confirms the entrega from the modal: closes it and emits the whole working
-   * copy for the container to submit.
+   * copy for the container to submit. When the snapshot is no longer
+   * submittable (e.g. a file became unsaved) the dialog stays open and shows why.
    */
   confirmSubmit(): void {
     if (!this.canSubmit()) {
