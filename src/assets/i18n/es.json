@@ -6321,7 +6321,7 @@
       "fields": {
         "institutionalDomain": {
           "label": "Dominio institucional",
-          "hint": "Dominio de correo institucional aceptado en el auto-registro de usuarios."
+          "hint": "Dominio de correo electrónico institucional de la plataforma."
         },
         "language": {
           "label": "Idioma predeterminado",

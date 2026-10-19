@@ -6320,7 +6320,7 @@
       "fields": {
         "institutionalDomain": {
           "label": "Institutional domain",
-          "hint": "Institutional email domain accepted for user self-registration."
+          "hint": "Institutional email domain of the platform."
         },
         "language": {
           "label": "Default language",

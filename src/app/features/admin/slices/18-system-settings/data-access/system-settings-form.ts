@@ -210,12 +210,6 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
 }
 
 /**
- * Institutional domain pattern (SYS-06, e.g. institucion.edu): letters, digits and inner hyphens,
- * separated by dots, with at least one dot. Re-exported from core/config/system-settings.
- */
-export const DOMAIN_PATTERN = INSTITUTIONAL_DOMAIN_PATTERN;
-
-/**
  * Checks the institutional domain: mandatory, valid domain name with at least one dot.
  */
 export function validateInstitutionalDomain(domain: string): string | null {
@@ -223,7 +217,7 @@ export function validateInstitutionalDomain(domain: string): string | null {
   if (!trimmed) {
     return 'admin.settings.errors.domainRequired';
   }
-  if (!DOMAIN_PATTERN.test(trimmed)) {
+  if (!INSTITUTIONAL_DOMAIN_PATTERN.test(trimmed)) {
     return 'admin.settings.errors.domainInvalid';
   }
   return null;
