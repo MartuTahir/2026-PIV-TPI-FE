@@ -12226,6 +12226,7 @@
       "node_unavailable": "Este nodo no está disponible",
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
+      "group_restricted": "Esta unidad no está habilitada para tu comisión",
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
@@ -12612,6 +12613,10 @@
     "lockedTitle": "Completá las unidades requisito para entrar"
   },
   "worldsPage": {
+    "groupLabel": "Comisión",
+    "groupPlaceholder": "Elegí una comisión",
+    "groupPickTitle": "Elegí tu comisión",
+    "groupPickBody": "Estás en más de una comisión: elegí con cuál querés ver el recorrido. Tu XP es la misma en todas.",
     "back": "← Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "title": "🌍 Archipiélago {{ name }}",

@@ -12207,6 +12207,7 @@
       "node_unavailable": "This node is not available",
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
+      "group_restricted": "This unit is not open for your group",
       "unknown": "Not available for now",
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
@@ -12593,6 +12594,10 @@
     "lockedTitle": "Complete the required units to enter"
   },
   "worldsPage": {
+    "groupLabel": "Group",
+    "groupPlaceholder": "Pick a group",
+    "groupPickTitle": "Pick your group",
+    "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
     "title": "🌍 {{ name }} Archipelago",
