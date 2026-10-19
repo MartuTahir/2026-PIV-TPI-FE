@@ -10,10 +10,17 @@ import { TPipe } from '../../../../core/i18n';
   selector: 'app-streak',
   imports: [GenericStreakFlame, TPipe],
   template: `
-    <span class="streak" [attr.aria-label]="'roadmapShell.streak' | t: { n: current() }">
+    <span
+      class="streak"
+      [attr.aria-label]="
+        ('roadmapShell.streak' | t: { n: current() }) +
+        '. ' +
+        ('roadmapShell.streakBest' | t: { n: max() })
+      "
+    >
       <generic-streak-flame [days]="current()" [active]="current() > 0" />
       @if (max() > 0) {
-        <span class="streak-max tabular" aria-hidden="true">{{ max() }}</span>
+        <span class="streak-max tabular">{{ max() }}</span>
       }
     </span>
   `,

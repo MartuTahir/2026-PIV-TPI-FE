@@ -14520,6 +14520,7 @@
   },
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
+    "streakBest": "Racha máxima: {{ n }} días",
     "lives": "{{ filled }} de {{ max }} vidas",
     "desktopTitle": "Esta sección requiere una computadora",
     "desktopNote": "El editor y el mapa no funcionan en pantallas chicas."
