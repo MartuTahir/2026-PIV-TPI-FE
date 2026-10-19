@@ -25,8 +25,14 @@
   list-style: none;
 }
 
+/*
+ * Columns, not a flowing row: status tag, version code, summary and actions each keep their own
+ * track, so the version and its summary start at the same x in every row, in both lists, whatever
+ * the width of the tag, the code or the buttons beside them.
+ */
 .version-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 7.5rem 6rem minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
@@ -34,13 +40,28 @@
   border-radius: var(--radius-card);
 }
 
+.version-row > generic-badge {
+  justify-self: start;
+}
+
 .version-code {
   font-weight: 600;
 }
 
 .summary {
-  flex: 1;
   color: var(--tpi-text-secondary);
+}
+
+/* Narrow screens: tag and code share the first line, summary and actions go below. */
+@media (width <= 48rem) {
+  .version-row {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
+
+  .summary,
+  .row-actions {
+    grid-column: 1 / -1;
+  }
 }
 
 .regressive-hint {
@@ -52,6 +73,7 @@
 
 .row-actions {
   display: flex;
+  justify-self: end;
   gap: var(--space-2);
 }
 

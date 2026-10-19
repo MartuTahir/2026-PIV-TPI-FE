@@ -9,6 +9,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
@@ -351,6 +352,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   let profileMe: Mock<() => Observable<MeResponse>>;
   let patchClaims: Mock<(claims: unknown) => void>;
   let termsNoticePending: WritableSignal<boolean>;
+  let serverChanges: WritableSignal<number>;
+  let reloadCurrentTerms: Mock<() => void>;
 
   const upcomingSummary = {
     versionCode: 'v2',
@@ -390,11 +393,14 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     profileMe = vi.fn(() => of(meResponse));
     patchClaims = vi.fn();
     termsNoticePending = signal(true);
+    serverChanges = signal(0);
+    reloadCurrentTerms = vi.fn();
 
     const currentResource = {
       value: (): TermsOfServiceDocument => currentDoc,
       isLoading: (): boolean => false,
       error: (): unknown => undefined,
+      reload: (): void => reloadCurrentTerms(),
     };
     const upcomingResource = {
       value: (): TermsOfServiceDocument => fullUpcomingDoc,
@@ -441,6 +447,10 @@ describe('ProfilePageComponent upcoming terms notice', () => {
           } as unknown as TermsService,
         },
         {
+          provide: TermsNoticeSyncService,
+          useValue: { serverChanges, isBusy: (): boolean => false, check: (): void => undefined },
+        },
+        {
           provide: TokenStoreService,
           useValue: {
             termsNoticePending,
@@ -484,6 +494,20 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
+    createFixture(me);
+    openSecurityTab();
+    const meCalls = profileMe.mock.calls.length;
+
+    expect(reloadCurrentTerms).not.toHaveBeenCalled();
+
+    serverChanges.set(1);
+    fixture.detectChanges();
+
+    expect(reloadCurrentTerms).toHaveBeenCalledTimes(1);
+    expect(profileMe.mock.calls.length).toBeGreaterThan(meCalls);
+  });
 
   it('says in the title when the upcoming version takes effect', () => {
     createFixture(me);

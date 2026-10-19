@@ -84,6 +84,7 @@ import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
+import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
 import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
@@ -211,6 +212,7 @@ export class ProfilePageComponent {
 
   private readonly termsService = inject(TermsService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly termsSync = inject(TermsNoticeSyncService);
   /** A newer terms version is waiting: dots on the security tab and on the terms card. */
   protected readonly termsPending = this.tokenStore.termsNoticePending;
   /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
@@ -343,6 +345,19 @@ export class ProfilePageComponent {
     }
 
     this.loadNotificationPreferences();
+
+    // The shell noticed the terms changed on the server (a version was scheduled or pulled back):
+    // read the upcoming version and the caller's own flags again instead of asking for a reload.
+    let seenServerChanges = this.termsSync.serverChanges();
+    effect(() => {
+      const changes = this.termsSync.serverChanges();
+      if (changes === seenServerChanges) return;
+      seenServerChanges = changes;
+      untracked(() => {
+        this.currentTermsResource.reload();
+        this.refreshMe();
+      });
+    });
 
     // An unsaved accent preview must not outlive the appearance tab or the page.
     effect(() => {

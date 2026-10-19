@@ -12,6 +12,7 @@ import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { MainLayoutComponent } from './main-layout.component';
 
 @Component({ standalone: true, template: '<p>page</p>' })
@@ -23,6 +24,7 @@ describe('MainLayoutComponent', () => {
   let router: Router;
   let logout: ReturnType<typeof vi.fn>;
   let refreshAvatarUrl: ReturnType<typeof vi.fn>;
+  let termsCheck: ReturnType<typeof vi.fn>;
 
   const main = (): HTMLElement => host.querySelector('main#main')!;
 
@@ -32,6 +34,7 @@ describe('MainLayoutComponent', () => {
     terms: { termsNoticePending?: boolean } = {},
   ): void {
     refreshAvatarUrl = vi.fn();
+    termsCheck = vi.fn();
     logout = vi.fn((): Observable<void> => of(undefined));
     TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
@@ -71,6 +74,10 @@ describe('MainLayoutComponent', () => {
             // The shell reads this for the account dots; no pending notice by default.
             termsNoticePending: (): boolean => terms.termsNoticePending ?? false,
           },
+        },
+        {
+          provide: TermsNoticeSyncService,
+          useValue: { serverChanges: signal(0), isBusy: (): boolean => false, check: termsCheck },
         },
       ],
     });
@@ -159,6 +166,20 @@ describe('MainLayoutComponent', () => {
 
     expect(logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('asks in the background whether the terms have news, so the dots need no reload', () => {
+    vi.useFakeTimers();
+    try {
+      create();
+      expect(termsCheck).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(15_000);
+
+      expect(termsCheck).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows no terms banner, and no dot on the account chip when nothing is pending', () => {
