@@ -6989,7 +6989,8 @@
       "movements": "Movements",
       "auctions": "Auctions",
       "movementsSubtitle": "Every lives and coins movement of the course, with its detail.",
-      "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one."
+      "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one.",
+      "backToWallet": "Back to the wallet"
     },
     "recent": {
       "movementsTitle": "Latest movements",
@@ -7079,9 +7080,10 @@
       "xp": "XP",
       "filterMovements": "See movements",
       "clearFilter": "Clear filter",
-      "coinsHint": "Ready to spend in the Market",
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
+      "xpRecentTitle": "Latest movements",
+      "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
     },

@@ -16,6 +16,7 @@ import {
   GenericButtonStyle,
   GenericCoinDelta,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
   GenericSegmented,
@@ -97,6 +98,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericButtonStyle,
     GenericCoinDelta,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
@@ -406,15 +408,8 @@ export class AccountingPageComponent {
       });
   }
 
-  /**
-   * Shortcut of the stats strip: narrows the full list in place, or opens it filtered by the
-   * resource from the wallet.
-   */
+  /** Shortcut of the stats strip of the wallet: opens the full list filtered by the resource. */
   protected filterBy(resource: MovementResourceFilter): void {
-    if (this.isMovements()) {
-      this.resourceFilter.set(resource);
-      return;
-    }
     void this.router.navigate(['/accounting/movements'], {
       queryParams: {
         ...this.movementsParams('all'),

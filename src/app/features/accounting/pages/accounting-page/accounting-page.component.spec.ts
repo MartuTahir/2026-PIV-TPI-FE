@@ -292,15 +292,13 @@ describe('AccountingPageComponent', () => {
     });
 
     it('clears the resource filter when the course changes, also through browser back and forward', async () => {
-      const { harness } = await open(`/accounting/movements?course=${first.courseId}`);
+      const { harness } = await open(
+        `/accounting/movements?course=${first.courseId}&resource=lives`,
+      );
       const resourceSelect = (): GenericSelect =>
         harness.fixture.debugElement.queryAll(By.directive(GenericSelect))[0]
           .componentInstance as GenericSelect;
 
-      harness.fixture.debugElement
-        .query(By.css('app-economy-stats'))
-        .triggerEventHandler('filter', 'lives');
-      harness.detectChanges();
       expect(resourceSelect().value()).toBe('lives');
 
       // A URL change that does not go through the course switch, like the back button does.
@@ -368,10 +366,28 @@ describe('AccountingPageComponent', () => {
     it('shows the wallet at /accounting', async () => {
       const { host } = await open('/accounting');
 
-      expect(host.querySelector('app-economy-stats')).not.toBeNull();
-      expect(host.querySelectorAll('generic-section-card').length).toBe(2);
+      expect(host.querySelectorAll('.wallet > generic-section-card').length).toBe(2);
       expect(host.querySelector('app-wallet-movements')).toBeNull();
       expect(host.querySelector('app-economy-inventory')).toBeNull();
+    });
+
+    it('keeps lives and coins on top, then auctions with equipment and movements with the XP', async () => {
+      const { host } = await open('/accounting');
+      const [balance, xp] = Array.from(host.querySelectorAll('app-economy-stats'));
+      const grid = host.querySelector('.wallet')!;
+
+      expect(balance.querySelectorAll('.res').length).toBe(2);
+      expect(balance.querySelector('.xp')).toBeNull();
+      // The XP is a kit card of its own, with the icon and name of the lives and coins cells.
+      expect(xp.querySelector('.strip')).toBeNull();
+      expect(xp.querySelector('generic-card .xp-head .res-ico')).not.toBeNull();
+      expect(xp.querySelector('generic-card .xp-head .res-k')?.textContent).toContain('XP');
+      expect(Array.from(grid.children).map(child => child.tagName.toLowerCase())).toEqual([
+        'generic-section-card',
+        'app-wallet-inventory-panel',
+        'generic-section-card',
+        'app-economy-stats',
+      ]);
     });
 
     it('shows the full list of movements at /accounting/movements', async () => {
@@ -379,8 +395,17 @@ describe('AccountingPageComponent', () => {
 
       expect(host.querySelector('app-wallet-movements')).not.toBeNull();
       expect(host.querySelector('generic-section-card')).toBeNull();
+      expect(host.querySelector('app-economy-stats')).toBeNull();
       expect(purchasesCourse()).toBeUndefined();
       expect(crumbText(host)).toContain('Movimientos');
+    });
+
+    it('offers a way back to the wallet of the same course instead of the lives and coins', async () => {
+      const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
+      const back = host.querySelector<HTMLAnchorElement>('a.back');
+
+      expect(back?.textContent).toContain('Volver a la billetera');
+      expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
     });
 
     it('lists only the five latest movements and auctions in the wallet', async () => {
@@ -392,7 +417,7 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting', {
         coins: movementsPage(items, items.length),
       });
-      const [latest, auctions] = Array.from(host.querySelectorAll('generic-section-card'));
+      const [auctions, latest] = Array.from(host.querySelectorAll('generic-section-card'));
 
       expect(latest.querySelectorAll('.recent-row').length).toBe(5);
       expect(auctions.querySelectorAll('.recent-row').length).toBe(2);
@@ -402,7 +427,7 @@ describe('AccountingPageComponent', () => {
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {
       const { host } = await open(`/accounting?course=${first.courseId}`);
-      const [latest, auctions] = Array.from(
+      const [auctions, latest] = Array.from(
         host.querySelectorAll<HTMLAnchorElement>('generic-section-card a.see-more'),
       ).map(a => a.getAttribute('href') ?? '');
 
