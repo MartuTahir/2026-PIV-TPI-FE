@@ -629,6 +629,151 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(4);
   });
 
+  describe('dependency focus (what a node needs, shown on hover or focus)', () => {
+    /** A unit with three nodes or more, where the third one requires only the first one. */
+    function unitWithRule(): { fixture: Fixture; section: Section; rows: HTMLElement[] } {
+      const section = store()
+        .sections()
+        .find(s => s.activities.length >= 3);
+      if (!section) throw new Error('the seed has no unit with three nodes');
+      const [first, , third] = section.activities;
+      store().updateRules(third.id, 'AND', [first.id]);
+      const fixture = mount(section.name);
+      return { fixture, section, rows: rowsOf(fixture) };
+    }
+
+    function rowsOf(fixture: Fixture): HTMLElement[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('li[data-row-key]'),
+      );
+    }
+
+    function hover(fixture: Fixture, row: HTMLElement): void {
+      row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('shows nothing extra at rest: no links, no panel, no highlight or fading', () => {
+      const { fixture } = unitWithRule();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.focusedNodeId()).toBeNull();
+      expect(root.querySelector('app-node-dependency-links')).toBeNull();
+      expect(root.querySelector('.dep-panel')).toBeNull();
+      expect(
+        root.querySelector('.dep-focus, .dep-prerequisite, .dep-dimmed, .dep-badge'),
+      ).toBeNull();
+    });
+
+    it('on hover, marks the node, the rows it needs and fades the rest, with links to it', async () => {
+      const { fixture, section, rows } = unitWithRule();
+      const [first, second, third] = section.activities;
+
+      hover(fixture, rows[2]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.focusedNodeId()).toBe(third.id);
+      expect(rows[2].classList).toContain('dep-focus');
+      expect(rows[0].classList).toContain('dep-prerequisite');
+      expect(rows[0].querySelector('.dep-badge')?.textContent).toContain('Requisito');
+      expect(rows[1].classList).toContain('dep-dimmed');
+      expect(rows[2].querySelector('.dep-panel')?.textContent).toContain(first.name);
+      expect(rows[2].querySelector('.dep-panel')?.textContent).not.toContain(second.name);
+      expect(rows[2].querySelector('.dep-panel')?.getAttribute('aria-hidden')).toBe('true');
+
+      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-node-dependency-links path.link',
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].classList).not.toContain('any');
+    });
+
+    it('also follows the keyboard focus, closes with Escape and clears when it leaves', async () => {
+      const { fixture, section, rows } = unitWithRule();
+      const control = rows[2].querySelector<HTMLElement>('.node-actions button');
+      if (!control) throw new Error('the row has no control to focus');
+
+      control.focus();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.focusedNodeId()).toBe(section.activities[2].id);
+
+      control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.focusedNodeId()).toBeNull();
+      expect(rows[2].querySelector('.dep-panel')).toBeNull();
+
+      hover(fixture, rows[1]);
+      expect(fixture.componentInstance.focusedNodeId()).toBe(section.activities[1].id);
+      control.blur();
+      (fixture.nativeElement as HTMLElement).dispatchEvent(new MouseEvent('mouseleave'));
+      await new Promise(resolve => setTimeout(resolve, 200));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.focusedNodeId()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.dep-dimmed')).toBeNull();
+    });
+
+    it('lists prerequisites of other units with their unit, and draws OR links dashed', async () => {
+      const sections = store().sections();
+      const index = sections.findIndex((s, i) => i > 0 && s.activities.length >= 2);
+      if (index < 1) throw new Error('the seed has no second unit with two nodes');
+      const section = sections[index];
+      const other = sections[0];
+      const outside = other.activities[0];
+      const [first, second] = section.activities;
+      store().updateRules(second.id, 'OR', [first.id, outside.id]);
+      const fixture = mount(section.name);
+      const rows = rowsOf(fixture);
+
+      hover(fixture, rows[1]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const panel = rows[1].querySelector('.dep-panel')?.textContent ?? '';
+      expect(panel).toContain('Depende de');
+      expect(panel).toContain('(alguno)');
+      expect(panel).toContain(outside.name);
+      expect(panel).toContain(other.name);
+      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-node-dependency-links path.link',
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].classList).toContain('any');
+    });
+
+    it('says a node without prerequisites is open, and keeps the rule in words for screen readers', () => {
+      const { fixture, section, rows } = unitWithRule();
+      const [first] = section.activities;
+
+      // At rest the rule is already in each row, hidden from sight but read by screen readers.
+      expect(rows[2].querySelector('.dep-sr')?.textContent).toContain(`Requiere: ${first.name}`);
+
+      store().updateRules(first.id, 'AND', []);
+      fixture.detectChanges();
+      hover(fixture, rows[0]);
+
+      expect(rows[0].querySelector('.dep-panel')?.textContent).toContain(
+        'Abierto al entrar a la unidad',
+      );
+    });
+
+    it('drops the focus as soon as a drag starts', () => {
+      const { fixture, rows } = unitWithRule();
+      const component = fixture.componentInstance;
+
+      hover(fixture, rows[2]);
+      component.onRowDragStart(
+        { preventDefault: () => undefined } as unknown as DragEvent,
+        component.rows()[2],
+      );
+      hover(fixture, rows[1]);
+
+      expect(component.focusedNodeId()).toBeNull();
+      component.onRowDragEnd();
+    });
+  });
+
   describe('material of a reading node (T-04.3)', () => {
     it('links the material chosen in the dialog and shows the title Courses gives it', () => {
       const { fixture, section, node } = firstNodeWhere(a => a.type === 'theory' && !a.contentId);

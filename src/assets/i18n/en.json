@@ -12411,6 +12411,15 @@
     "biome": "Unit biome",
     "dragHint": "Drag a node to change its order in the unit, or press Alt + ↑ / Alt + ↓ from the node.",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
+    "dependency": {
+      "title": "Depends on",
+      "modeAll": "all",
+      "modeAny": "any one",
+      "modeCombined": "combined rule",
+      "prerequisite": "Prerequisite",
+      "inUnit": "{{ name }} ({{ unit }})",
+      "otherUnits": "In other units: {{ list }}"
+    },
     "removeConfirmTitle": "Delete this node?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",

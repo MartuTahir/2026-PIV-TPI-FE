@@ -12430,6 +12430,15 @@
     "biome": "Bioma de la unidad",
     "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Alt + ↑ / Alt + ↓ desde el nodo.",
     "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
+    "dependency": {
+      "title": "Depende de",
+      "modeAll": "todos",
+      "modeAny": "alguno",
+      "modeCombined": "regla combinada",
+      "prerequisite": "Requisito",
+      "inUnit": "{{ name }} ({{ unit }})",
+      "otherUnits": "En otras unidades: {{ list }}"
+    },
     "removeConfirmTitle": "¿Eliminar este nodo?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
