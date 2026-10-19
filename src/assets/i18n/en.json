@@ -2440,6 +2440,8 @@
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
       "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
+      "dyslexia": "Dyslexia mode",
+      "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
@@ -4210,6 +4212,7 @@
       "statusDelivered": "Delivered",
       "statusFailed": "Delivery error",
       "actionAppeal": "Request an appeal",
+      "actionReport": "Report",
       "statusPendingReview": "Under moderation review"
     },
     "appeal": {
@@ -4323,7 +4326,20 @@
       "members": "{{ count }} members",
       "unreadAria": "{{ count }} unread",
       "role": {
-        "professor": "Teacher"
+        "professor": "Teacher",
+        "student": "Student",
+        "admin": "Administrator"
+      },
+      "filters": {
+        "label": "Filter by role",
+        "ALL": "All",
+        "STUDENT": "Students",
+        "PROFESSOR": "Teachers",
+        "ADMIN": "Admins",
+        "GESTOR": "Managers"
+      },
+      "appeals": {
+        "open": "Appeals"
       },
       "unknownPerson": "Person",
       "loading": "Loading conversations…",
@@ -13081,6 +13097,13 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
+    "rubricLeave": {
+      "title": "Leave without saving the rubric?",
+      "description": "If you leave now, the rubric changes you have not saved will be lost.",
+      "warning": "Rubric changes are not saved automatically.",
+      "stay": "Keep editing",
+      "confirm": "Leave and discard"
+    },
     "discarded": "Changes discarded",
     "saved": "Changes saved",
     "saveError": "Could not save changes",

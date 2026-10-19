@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
@@ -47,6 +48,7 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'edit/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
         m => m.TemplateAuthoringV2PageComponent,

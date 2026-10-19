@@ -80,6 +80,7 @@ import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-iden
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
@@ -165,6 +166,7 @@ export class ProfilePageComponent {
   private readonly appearanceService = inject(AppearanceService);
   private readonly accentService = inject(AccentService);
   private readonly visionService = inject(VisionService);
+  private readonly dyslexiaMode = inject(DyslexiaModeService);
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
@@ -286,6 +288,7 @@ export class ProfilePageComponent {
   protected readonly appearance = this.appearanceService.appearance;
   protected readonly accent = this.accentService.accent;
   protected readonly colorblind = computed(() => this.visionService.mode() === 'colorblind');
+  protected readonly dyslexia = this.dyslexiaMode.enabled;
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -442,6 +445,10 @@ export class ProfilePageComponent {
 
   protected setColorblind(enabled: boolean): void {
     this.visionService.set(enabled ? 'colorblind' : 'default');
+  }
+
+  protected setDyslexia(enabled: boolean): void {
+    this.dyslexiaMode.set(enabled);
   }
 
   protected previewAccent(hex: string): void {

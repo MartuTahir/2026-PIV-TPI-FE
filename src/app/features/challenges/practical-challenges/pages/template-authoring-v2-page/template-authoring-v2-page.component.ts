@@ -62,6 +62,7 @@ import { ChallengeAuthoringService } from '../../data-access/challenge-authoring
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
@@ -119,36 +120,35 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </a>
             <h1>{{ challengeTitle() }}</h1>
           </div>
-          <div
-            class="challenge-actions"
-            [hidden]="activeTab() === 'rubric' || activeTab() === 'calibration'"
-          >
-            <span class="status" [class.status-dirty]="isDirty()">
+          <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
+            <span class="status" [class.status-dirty]="headerDirty()">
               <span class="status-dot" aria-hidden="true"></span>
               {{
-                (isDirty()
-                  ? pendingChanges() === 1
+                (headerDirty()
+                  ? headerPending() === 1
                     ? 'practicalAuthoringV2.pendingChange'
                     : 'practicalAuthoringV2.pendingChanges'
                   : 'practicalAuthoringV2.unchanged'
-                ) | t: { count: pendingChanges() }
+                ) | t: { count: headerPending() }
               }}
             </span>
             <generic-button
               variant="ghost"
               size="md"
-              [disabled]="!isDirty() || saving()"
-              (click)="cancelChanges()"
+              [disabled]="!headerDirty() || headerSaving()"
+              (click)="cancelHeader()"
             >
               {{ 'practicalAuthoringV2.cancel' | t }}
             </generic-button>
             <generic-button
               variant="gold"
               size="md"
-              [disabled]="!isDirty() || saving()"
-              (click)="save()"
+              [disabled]="!headerCanSave()"
+              (click)="saveHeader()"
             >
-              {{ (saving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t }}
+              {{
+                (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
+              }}
             </generic-button>
           </div>
         </header>
@@ -157,7 +157,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           class="authoring-tabs"
           idPrefix="template-authoring-tabs"
           [tabs]="tabItems()"
-          [activeId]="activeTab()"
+          [(activeId)]="shownTab"
           [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
           (tabChange)="selectTab($event.id)"
         />
@@ -452,6 +452,29 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             </div>
           </generic-modal>
         }
+        @if (pendingLeave()) {
+          <generic-modal
+            size="sm"
+            [open]="true"
+            [title]="'practicalAuthoringV2.rubricLeave.title' | t"
+            [subtitle]="'practicalAuthoringV2.rubricLeave.description' | t"
+            [closeLabel]="'practicalAuthoringV2.rubricLeave.stay' | t"
+            (closed)="cancelLeave()"
+          >
+            <generic-callout
+              tone="warning"
+              [title]="'practicalAuthoringV2.rubricLeave.warning' | t"
+            />
+            <div footer class="creation-actions">
+              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelLeave()">
+                {{ 'practicalAuthoringV2.rubricLeave.stay' | t }}
+              </generic-button>
+              <generic-button variant="danger" size="sm" (click)="confirmLeave()">
+                {{ 'practicalAuthoringV2.rubricLeave.confirm' | t }}
+              </generic-button>
+            </div>
+          </generic-modal>
+        }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
       </section>
     </div>
@@ -459,7 +482,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
   styleUrl: './template-authoring-v2-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TemplateAuthoringV2PageComponent {
+export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -495,6 +518,17 @@ export class TemplateAuthoringV2PageComponent {
   readonly service = inject(ChallengeAuthoringService);
   readonly filesResource = this.service.templateFiles;
   readonly activeTab = signal<AuthoringTab>('content');
+  /**
+   * The tab the tab bar shows. It follows the clicks first and goes back to the active tab when
+   * leaving the rubric is held back by the unsaved-changes confirmation.
+   */
+  readonly shownTab = signal<string>('content');
+  private readonly rubricTab = viewChild(RubricAuthoringTabComponent);
+  /** Whether the rubric has edits that were not saved; only possible while its tab is open. */
+  readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
+  /** What a held-back departure was heading to: another URL or another tab of this page. */
+  readonly pendingLeave = signal<{ url: string } | { tab: string } | null>(null);
+  private leaveConfirmed = false;
   /**
    * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
    * so a run being followed and the draft survive switching tabs.
@@ -693,6 +727,21 @@ export class TemplateAuthoringV2PageComponent {
       )
       .map(file => file.path),
   );
+  /** The header acts on the rubric while its tab is open and on the files otherwise. */
+  private readonly onRubric = computed(() => this.activeTab() === 'rubric');
+  readonly headerDirty = computed(() => (this.onRubric() ? this.rubricDirty() : this.isDirty()));
+  readonly headerPending = computed(() =>
+    this.onRubric() ? (this.rubricTab()?.pendingChanges() ?? 0) : this.pendingChanges(),
+  );
+  readonly headerSaving = computed(() =>
+    this.onRubric() ? (this.rubricTab()?.saving() ?? false) : this.saving(),
+  );
+  readonly headerCanSave = computed(() =>
+    this.onRubric()
+      ? (this.rubricTab()?.canSaveChanges() ?? false)
+      : this.isDirty() && !this.saving(),
+  );
+
   readonly pendingChanges = computed(() => {
     const baselineByPath = new Map(this.baseline().map(file => [file.path, file.content]));
     const draftByPath = new Map(this.draftFiles().map(file => [file.path, file.content]));
@@ -707,6 +756,17 @@ export class TemplateAuthoringV2PageComponent {
   }
 
   constructor() {
+    // The browser asks before the tab is closed or reloaded with an unsaved rubric. In-app
+    // navigation is covered by the leave guard and the tab switch by selectTab.
+    effect(onCleanup => {
+      if (!this.rubricDirty() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
     const themeObserver = new MutationObserver(() =>
       this.treeTheme.set(
         document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
@@ -796,12 +856,65 @@ export class TemplateAuthoringV2PageComponent {
   }
 
   selectTab(id: string): void {
+    if (this.activeTab() === 'rubric' && id !== 'rubric' && this.holdForRubric({ tab: id })) {
+      this.shownTab.set('rubric');
+      return;
+    }
     if (id === 'content' || id === 'rubric' || id === 'calibration') {
       this.activeTab.set(id);
     } else if (id === 'execution' && this.permissions.can('configureAutoGrading')) {
       this.activeTab.set(id);
     }
     if (id === 'calibration') this.calibrationVisited.set(true);
+    this.shownTab.set(this.activeTab());
+  }
+
+  cancelHeader(): void {
+    if (this.onRubric()) this.rubricTab()?.discardChanges();
+    else this.cancelChanges();
+  }
+
+  saveHeader(): void {
+    if (this.onRubric()) this.rubricTab()?.saveChanges();
+    else this.save();
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. Unsaved rubric edits hold it
+   * back and open the confirmation; the files keep their own local draft and do not.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    return !this.holdForRubric({ url: targetUrl });
+  }
+
+  /** Leaves through the held-back navigation or tab switch, dropping the rubric edits. */
+  confirmLeave(): void {
+    const pending = this.pendingLeave();
+    this.pendingLeave.set(null);
+    if (!pending) return;
+    this.leaveConfirmed = true;
+    if ('tab' in pending) {
+      this.selectTab(pending.tab);
+      this.leaveConfirmed = false;
+      return;
+    }
+    // The flag clears once the resumed navigation settles, so a second guard run inside the
+    // same navigation still sees it.
+    void this.router.navigateByUrl(pending.url).finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+
+  /** Stays on the page; the rubric edits are untouched. */
+  cancelLeave(): void {
+    this.pendingLeave.set(null);
+  }
+
+  private holdForRubric(target: { url: string } | { tab: string }): boolean {
+    if (this.leaveConfirmed || !this.rubricDirty()) return false;
+    if (!this.pendingLeave()) this.pendingLeave.set(target);
+    return true;
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;

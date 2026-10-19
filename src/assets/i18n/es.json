@@ -2440,6 +2440,8 @@
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
       "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
+      "dyslexia": "Modo dislexia",
+      "dyslexiaHint": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.",
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
@@ -4211,11 +4213,12 @@
       "statusDelivered": "Entregado",
       "statusFailed": "Error de envío",
       "actionAppeal": "Solicitar apelación",
+      "actionReport": "Reportar",
       "statusPendingReview": "En revisión de moderación"
     },
     "appeal": {
       "title": "Pedir revisión",
-      "subtitle": "Un docente revisará el bloqueo del mensaje.",
+      "subtitle": "Un docente va a revisar este mensaje.",
       "reviewNoticeTitle": "Antes de enviar",
       "reviewNotice": "Explicá brevemente por qué creés que el mensaje debería revisarse. No incluyas datos sensibles.",
       "reasonLabel": "Motivo de la revisión",
@@ -4324,7 +4327,20 @@
       "members": "{{ count }} miembros",
       "unreadAria": "{{ count }} sin leer",
       "role": {
-        "professor": "Docente"
+        "professor": "Docente",
+        "student": "Alumno",
+        "admin": "Administrador"
+      },
+      "filters": {
+        "label": "Filtrar por rol",
+        "ALL": "Todos",
+        "STUDENT": "Alumnos",
+        "PROFESSOR": "Profesores",
+        "ADMIN": "Admins",
+        "GESTOR": "Gestores"
+      },
+      "appeals": {
+        "open": "Apelaciones"
       },
       "unknownPerson": "Persona",
       "loading": "Cargando conversaciones…",
@@ -13100,6 +13116,13 @@
     "privateTests": "Tests privados",
     "codeEditor": "Editor de código",
     "modified": "Modificado",
+    "rubricLeave": {
+      "title": "¿Salir sin guardar la rúbrica?",
+      "description": "Si salís ahora, se perderán los cambios de la rúbrica que todavía no guardaste.",
+      "warning": "Los cambios de la rúbrica no se guardan solos.",
+      "stay": "Seguir editando",
+      "confirm": "Salir y descartar"
+    },
     "discarded": "Cambios descartados",
     "saved": "Cambios guardados",
     "saveError": "No se pudieron guardar los cambios",

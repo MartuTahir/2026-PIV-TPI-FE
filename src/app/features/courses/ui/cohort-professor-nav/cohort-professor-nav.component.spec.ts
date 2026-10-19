@@ -44,11 +44,11 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(6);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
-    expect(textContent).toContain('Chat');
+    expect(textContent).not.toContain('Chat');
     expect(textContent).toContain('Participantes');
     expect(textContent).not.toContain('Invitaciones');
     expect(textContent).not.toContain('Secciones');
