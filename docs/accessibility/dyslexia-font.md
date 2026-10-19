@@ -37,7 +37,10 @@ Studies have not found that OpenDyslexic makes people with dyslexia read faster 
 
 - **Font everywhere (CA2)**: body, buttons and inputs render in OpenDyslexic on every screen, including the public `/login`.
 - **Horizontal scroll**: none, on any screen, in either width or theme.
-- **Cut text**: none at 1280 px. At 320 px, one: the "Economía" label in the mobile bottom bar overflowed its 64 px slot by 2 px and showed "Econom…". **Fixed** in `bottom-nav`: with the mode on, the labels get `letter-spacing: -0.02em`, and the label now fits (64 / 64 px). At 360 px and 390 px it already fit.
+- **Cut text**: none at 1280 px. At 320 px, the mobile bottom bar gives each label 64 px:
+  - In Spanish, "Economía" needed 66 px and showed "Econom…". **Fixed** in `bottom-nav`: with the mode on, the labels use `--font-dyslexic-adjust: 0.44` instead of 0.48, so the glyphs are a little smaller and the letter spacing the font relies on stays as it is. `--fs-micro` is already the smallest size token. "Economía" now takes 60 / 64 px.
+  - **Still open, in English**: "Dashboard" (69 px) and "Challenges" (72 px) do not fit even with the smaller glyphs, and "Challenges" is already cut in sober without the mode (65 px). Making them fit by size alone would need about 20% smaller glyphs, too small for a reading mode. Hyphenation fixes "Econo-mía" but Chromium has no English hyphenation, so it does not help here. Shorter English labels for the bottom bar (for example "Home") are the clean fix; that belongs to the layout owners.
+  - At 360 px and 390 px every label fits in both languages.
 - Profile → Appearance at 320 px: the accent picker laid its six palettes in three columns, which left 32 px per name. Five names were already cut without the mode ("Cyber Clan", "Hacker", "Oro Épico", "Violeta", "Carmesí") and the mode added "Neón". **Fixed** in `accent-picker`: two columns up to 480 px, and names wrap between words instead of ending in "…". Checked at 320 px and 1280 px, mode on and off: no name overflows, and on desktop it keeps three columns.
 
 **Limit**: only the auth API is mocked, so screens that need other services showed their empty or error state, not long course titles or full tables. Scenario 3 of the story (a card with a long title) could not be checked with real data. Repeat this pass against the shared environment when it is available.
