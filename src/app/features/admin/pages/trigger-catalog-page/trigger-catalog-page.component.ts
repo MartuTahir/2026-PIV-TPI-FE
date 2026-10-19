@@ -54,7 +54,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" [title]="'Error en la operación'">
+          <generic-callout tone="danger" [title]="'Error en la operación'">
             <p>{{ operationError() }}</p>
           </generic-callout>
         </div>
@@ -67,7 +67,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
       } @else if (triggersResource.error()) {
         <div class="state-container error-state" role="alert" aria-live="assertive">
-          <generic-callout tone="red" [title]="'Error al cargar el catálogo'">
+          <generic-callout tone="danger" [title]="'Error al cargar el catálogo'">
             <p>No fue posible obtener el catálogo de disparadores desde el servidor.</p>
             <div class="callout-actions">
               <generic-button
@@ -151,7 +151,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                     @if (trigger.systemRequired) {
                       <generic-badge
                         tone="gold"
-                        appearance="solid"
+                        appearance="soft"
                         size="sm"
                         aria-label="Disparador obligatorio del sistema: no puede desactivarse"
                       >
@@ -165,8 +165,8 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                   </td>
                   <td class="status-cell">
                     <generic-badge
-                      [tone]="trigger.status === 'ACTIVO' ? 'green' : 'neutral'"
-                      appearance="solid"
+                      [tone]="trigger.status === 'ACTIVO' ? 'success' : 'neutral'"
+                      appearance="soft"
                       size="sm"
                       [attr.aria-label]="'Estado actual: ' + trigger.status"
                     >
