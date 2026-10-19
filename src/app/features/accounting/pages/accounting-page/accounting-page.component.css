@@ -1,14 +1,11 @@
 :host {
   display: block;
-  padding: var(--space-5) var(--space-6) var(--space-7);
 }
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  max-width: 85rem;
-  margin: 0 auto;
+  gap: var(--page-gap);
 }
 
 .page-header {
@@ -19,11 +16,12 @@
   gap: var(--space-3) var(--space-5);
 }
 
+/* 75ch keeps each subtitle on one line with the narrower sober font, within a readable measure. */
 .heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  max-width: 60ch;
+  max-width: 75ch;
 }
 
 /* The way back to the wallet, above the full list of movements. */
@@ -144,11 +142,5 @@
   .wallet {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: auto;
-  }
-}
-
-@media (width < 640px) {
-  :host {
-    padding: var(--space-4);
   }
 }

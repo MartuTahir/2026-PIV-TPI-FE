@@ -17,7 +17,7 @@
       }
     </h1>
     @if (isEditMode() && activeItem(); as item) {
-      <generic-badge tone="cyan" appearance="outline" size="sm">
+      <generic-badge tone="primary" appearance="outline" size="sm">
         {{
           'theoryBankUi.editor.version'
             | t: { number: item.versionNumber, total: item.totalVersions }
@@ -31,15 +31,16 @@
     }
   </header>
 
-  @if (isLoading()) {
-    <div class="loading-state">
-      <generic-spinner [label]="'theoryBankUi.editor.loading' | t" />
-    </div>
-  } @else {
+  <generic-page-loading
+    [title]="'theoryBankUi.editor.loading' | t"
+    [level]="2"
+    [loading]="isLoading()"
+  />
+  @if (!isLoading()) {
     <!-- Feedback Alerts -->
     @if (generalError()) {
       <div class="alert-container">
-        <generic-callout tone="red" [title]="'theoryBankUi.editor.attention' | t">
+        <generic-callout tone="danger" [title]="'theoryBankUi.editor.attention' | t">
           <p>{{ generalError() }}</p>
         </generic-callout>
       </div>
@@ -47,7 +48,7 @@
 
     @if (successMessage()) {
       <div class="alert-container">
-        <generic-callout tone="green" [title]="'theoryBankUi.editor.success' | t">
+        <generic-callout tone="success" [title]="'theoryBankUi.editor.success' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       </div>
@@ -81,7 +82,7 @@
           {{ 'theoryBankUi.editor.cancel' | t }}
         </generic-button>
 
-        <generic-button variant="magenta" size="md" [type]="'submit'" [disabled]="isSaving()">
+        <generic-button variant="primary" size="md" [type]="'submit'" [disabled]="isSaving()">
           @if (isSaving()) {
             {{ 'theoryBankUi.editor.saving' | t }}
           } @else if (isEditMode()) {
@@ -129,7 +130,7 @@
         {{ 'theoryBankUi.editor.cancel' | t }}
       </generic-button>
       <generic-button
-        variant="magenta"
+        variant="danger"
         size="sm"
         [disabled]="isDeleting()"
         (click)="confirmDelete()"

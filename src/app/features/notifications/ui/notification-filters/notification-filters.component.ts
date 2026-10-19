@@ -16,7 +16,6 @@ import {
   GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
-  GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -49,15 +48,7 @@ interface CategoryChoice {
  */
 @Component({
   selector: 'app-notification-filters',
-  imports: [
-    GenericButton,
-    GenericCheckbox,
-    GenericInput,
-    GenericSearchField,
-    GenericSelect,
-    GenericSwitch,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericCheckbox, GenericInput, GenericSearchField, GenericSelect, TPipe],
   templateUrl: './notification-filters.component.html',
   styleUrl: './notification-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -40,7 +40,7 @@
           [disabled]="busy()"
           (click)="submitCode()"
         >
-          {{ 'profile.googleAccount.confirm' | t }}
+          {{ (busy() ? 'profile.busy.confirming' : 'profile.googleAccount.confirm') | t }}
         </generic-button>
         <generic-button
           [block]="true"
@@ -65,36 +65,22 @@
   </div>
 </generic-card>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="replacementShown"
   [title]="'profile.googleAccount.replaceTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.googleAccount.cancel' | t"
->
-  <p>{{ 'profile.googleAccount.replaceText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="replacementCancel.emit()">
-      {{ 'profile.googleAccount.cancel' | t }}
-    </generic-button>
-    <generic-button variant="primary" size="sm" (click)="replacementAccept.emit()">
-      {{ 'profile.googleAccount.replaceAccept' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.googleAccount.replaceText' | t"
+  [confirmLabel]="'profile.googleAccount.replaceAccept' | t"
+  [cancelLabel]="'profile.googleAccount.cancel' | t"
+  (confirmed)="replacementAccept.emit()"
+  (cancelled)="replacementCancel.emit()"
+/>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="unlinkOpen"
   [title]="'profile.googleAccount.unlinkTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.googleAccount.cancel' | t"
->
-  <p>{{ 'profile.googleAccount.unlinkText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="unlinkOpen.set(false)">
-      {{ 'profile.googleAccount.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" size="sm" (click)="confirmUnlink()">
-      {{ 'profile.googleAccount.unlink' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.googleAccount.unlinkText' | t"
+  [confirmLabel]="'profile.googleAccount.unlink' | t"
+  [cancelLabel]="'profile.googleAccount.cancel' | t"
+  destructive
+  (confirmed)="confirmUnlink()"
+/>

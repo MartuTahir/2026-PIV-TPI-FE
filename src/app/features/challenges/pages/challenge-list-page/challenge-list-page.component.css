@@ -5,7 +5,7 @@
 
 .catalog {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--page-gap);
   min-width: 0;
   color: var(--tpi-text);
 }

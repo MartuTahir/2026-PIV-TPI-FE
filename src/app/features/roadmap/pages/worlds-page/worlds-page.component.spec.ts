@@ -389,6 +389,34 @@ describe('WorldsComponent (island map)', () => {
     expect(comp.complete(section.id)).toBe(true);
   });
 
+  it('an island without challenges is complete once its chests are read: it has no tower to pass', async () => {
+    class ContentOnly extends InMemoryRoadmapAdapter {
+      override getRoadmap(courseId: string): Observable<Roadmap> {
+        return super.getRoadmap(courseId).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(section => ({
+              ...section,
+              activities: section.activities.filter(a => a.type === 'theory'),
+            })),
+          })),
+        );
+      }
+    }
+    const fixture = await create({ port: ContentOnly });
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.map(a => a.id);
+    const key = `educa.visited.${COURSE_SEED_ID}`;
+    expect(chests.length).toBeGreaterThan(0);
+
+    localStorage.setItem(key, JSON.stringify({ v: [], p: [] }));
+    expect(comp.complete(section.id)).toBe(false);
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    expect(comp.complete(section.id)).toBe(true);
+  });
+
   it('locks an island whose unit rules are not met, derived on the front (no backend reason)', async () => {
     const fixture = await create({
       beforeCreate: () => {

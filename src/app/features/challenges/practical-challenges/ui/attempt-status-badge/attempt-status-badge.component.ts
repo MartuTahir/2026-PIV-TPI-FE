@@ -38,7 +38,7 @@ export class AttemptStatusBadgeComponent {
   /**
    * Institutional badge tone for the attempt status.
    */
-  readonly badgeTone = computed<'green' | 'neutral'>(() =>
-    this.status() === AttemptStatus.Submitted ? 'green' : 'neutral',
+  readonly badgeTone = computed<'success' | 'neutral'>(() =>
+    this.status() === AttemptStatus.Submitted ? 'success' : 'neutral',
   );
 }

@@ -1,6 +1,5 @@
 <div class="inventory" cdkDropListGroup>
   <section class="suitcase" [attr.aria-label]="backpackLabel()">
-    <span class="handle" aria-hidden="true"></span>
     <div class="suitcase-body">
       <header class="pack-head">
         <app-accounting-backpack
@@ -247,7 +246,6 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [iconOnly]="true"
                 [ariaLabel]="
                   'accounting.inventory.previousPage' | t: { scope: (group.section.labelKey | t) }
                 "
@@ -255,6 +253,7 @@
                 (click)="turnPage(group.section.scope, group.page - 1)"
               >
                 <generic-icon class="left" name="chevron" [size]="14" />
+                {{ 'common.actions.previous' | t }}
               </generic-button>
               <span class="page" aria-live="polite">
                 {{
@@ -264,13 +263,13 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [iconOnly]="true"
                 [ariaLabel]="
                   'accounting.inventory.nextPage' | t: { scope: (group.section.labelKey | t) }
                 "
                 [disabled]="group.page >= group.pageCount - 1"
                 (click)="turnPage(group.section.scope, group.page + 1)"
               >
+                {{ 'common.actions.next' | t }}
                 <generic-icon class="right" name="chevron" [size]="14" />
               </generic-button>
             </div>

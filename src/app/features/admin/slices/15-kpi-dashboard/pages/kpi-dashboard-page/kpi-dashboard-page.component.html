@@ -6,7 +6,7 @@
     </div>
   </header>
 
-  <generic-callout tone="info" title="Anonimato protegido">
+  <generic-callout tone="info" [title]="'Anonimato protegido'">
     <p>Los resultados se muestran agregados por curso; nunca se publica quién respondió.</p>
   </generic-callout>
 
@@ -57,7 +57,7 @@
   @if (isLoading() && !kpi()) {
     <generic-spinner size="lg" label="Cargando KPIs..." />
   } @else if (loadError()) {
-    <generic-callout tone="danger" title="Error al cargar KPIs">
+    <generic-callout tone="danger" [title]="'Error al cargar KPIs'">
       <p>No se pudieron obtener las métricas de satisfacción.</p>
       <div class="retry-action">
         <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
@@ -65,13 +65,13 @@
     </generic-callout>
   } @else {
     @if (insufficientSample()) {
-      <generic-callout tone="danger" title="Muestra insuficiente">
+      <generic-callout tone="danger" [title]="'Muestra insuficiente'">
         <p>Las respuestas no alcanzan el umbral mínimo: no se muestran los porcentajes.</p>
       </generic-callout>
     }
 
     @if (availableAfterCourseClose()) {
-      <generic-callout tone="warning" title="Disponible al cierre del curso">
+      <generic-callout tone="warning" [title]="'Disponible al cierre del curso'">
         <p>Los porcentajes se habilitan recién cuando el curso cierra.</p>
       </generic-callout>
     }
@@ -115,7 +115,7 @@
       }
     } @else {
       <generic-empty-state
-        title="Sin KPIs"
+        [title]="'Sin KPIs'"
         description="Todavía no hay métricas de satisfacción para mostrar."
       />
     }

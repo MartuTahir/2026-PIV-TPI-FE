@@ -118,7 +118,12 @@
       <!-- Always rendered so screen readers announce the message when it appears. -->
       <div id="profile-save-error" role="alert">
         @if (errorMessage()) {
-          <generic-callout tone="danger" [title]="'profile.details.saveErrorTitle' | t">
+          <!-- The wrapper is the always-mounted alert region, so the callout adds no role. -->
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'profile.details.saveErrorTitle' | t"
+          >
             <p>{{ errorMessage() }}</p>
           </generic-callout>
         }

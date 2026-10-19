@@ -4,7 +4,9 @@
     {{ 'theoryForm.clozeHelp' | t: { total: totalPoints() } }}
   </p>
   @if (error('payload.text') || error('payload')) {
-    <div class="field-error-banner">{{ error('payload.text') || error('payload') }}</div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('payload.text') || error('payload') }}</p>
+    </generic-callout>
   }
   <generic-textarea
     [placeholder]="'theoryForm.clozePlaceholder' | t"
@@ -18,22 +20,24 @@
     error('criterion.total_points') ||
     error('criterion')
   ) {
-    <div class="field-error-banner">
-      {{
-        error('payload.blanks') ||
-          error('criterion.blanks') ||
-          error('criterion.total_points') ||
-          error('criterion')
-      }}
-    </div>
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>
+        {{
+          error('payload.blanks') ||
+            error('criterion.blanks') ||
+            error('criterion.total_points') ||
+            error('criterion')
+        }}
+      </p>
+    </generic-callout>
   }
   <div class="weights-summary">
     @if (pointsSum() === totalPoints()) {
-      <generic-badge tone="green" appearance="solid" size="md">
+      <generic-badge tone="success" appearance="soft" size="md">
         ✓ {{ 'theoryForm.clozeSumOk' | t: { total: totalPoints() } }}
       </generic-badge>
     } @else {
-      <generic-badge tone="red" appearance="solid" size="md">
+      <generic-badge tone="danger" appearance="soft" size="md">
         ⚠️ {{ 'theoryForm.clozeSumBad' | t: { sum: pointsSum(), total: totalPoints() } }}
       </generic-badge>
     }
@@ -66,7 +70,9 @@
         </div>
       </div>
       @if (blankError(b)) {
-        <div class="field-error-banner">{{ blankError(b) }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ blankError(b) }}</p>
+        </generic-callout>
       }
       @switch (blank.type) {
         @case ('MULTIPLE_CHOICE') {
@@ -98,45 +104,36 @@
                 @if (blank.options.length > 2) {
                   <generic-button
                     variant="ghost"
+                    destructive
                     size="sm"
+                    [ariaLabel]="'theoryForm.removeOption' | t: { n: j + 1 }"
                     (click)="optionRemoved.emit({ blankIndex: b, optionIndex: j })"
-                    [title]="'theoryForm.removeOption' | t"
                   >
-                    ✕
+                    {{ 'common.actions.delete' | t }}
                   </generic-button>
                 }
               </div>
             }
           </div>
           <div class="section-actions">
-            <generic-button variant="cyan" size="sm" (click)="optionAdded.emit(b)">
+            <generic-button variant="secondary" size="sm" (click)="optionAdded.emit(b)">
               {{ 'theoryForm.addOption' | t }}
             </generic-button>
           </div>
         }
         @case ('TRUE_FALSE') {
-          <div
-            class="tf-selector-group"
-            role="group"
-            [attr.aria-label]="'theoryForm.blankCorrectAnswer' | t"
-          >
-            <generic-button
-              size="sm"
-              [title]="'theoryForm.true' | t"
-              [variant]="blank.correctValue ? 'green' : 'ghost'"
-              (click)="blankChanged.emit({ index: b, patch: { correctValue: true } })"
-            >
-              {{ 'theoryForm.trueShort' | t }}
-            </generic-button>
-            <generic-button
-              size="sm"
-              [title]="'theoryForm.false' | t"
-              [variant]="blank.correctValue ? 'ghost' : 'magenta'"
-              (click)="blankChanged.emit({ index: b, patch: { correctValue: false } })"
-            >
-              {{ 'theoryForm.falseShort' | t }}
-            </generic-button>
-          </div>
+          <generic-segmented
+            size="sm"
+            [label]="'theoryForm.blankCorrectAnswer' | t"
+            [options]="[
+              { value: 'true', label: 'theoryForm.true' | t },
+              { value: 'false', label: 'theoryForm.false' | t },
+            ]"
+            [value]="blank.correctValue ? 'true' : 'false'"
+            (valueChange)="
+              blankChanged.emit({ index: b, patch: { correctValue: $event === 'true' } })
+            "
+          />
         }
         @case ('SHORT_ANSWER') {
           <p class="section-desc">
@@ -157,18 +154,19 @@
                 @if (blank.answers.length > 1) {
                   <generic-button
                     variant="ghost"
+                    destructive
                     size="sm"
+                    [ariaLabel]="'theoryForm.removeAnswer' | t: { n: j + 1 }"
                     (click)="answerRemoved.emit({ blankIndex: b, answerIndex: j })"
-                    [title]="'theoryForm.removeAnswer' | t"
                   >
-                    ✕
+                    {{ 'common.actions.delete' | t }}
                   </generic-button>
                 }
               </div>
             }
           </div>
           <div class="section-actions">
-            <generic-button variant="cyan" size="sm" (click)="answerAdded.emit(b)">
+            <generic-button variant="secondary" size="sm" (click)="answerAdded.emit(b)">
               {{ 'theoryForm.addAcceptedAnswer' | t }}
             </generic-button>
           </div>

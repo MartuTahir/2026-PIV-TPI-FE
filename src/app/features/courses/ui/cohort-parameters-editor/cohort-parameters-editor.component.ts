@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -19,7 +18,6 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
-  GenericMenuItem,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -29,7 +27,6 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { ParameterValueComponent } from '../../../admin/slices/01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
   ParameterValueDraft,
@@ -60,7 +57,6 @@ import {
     GenericSpinner,
     GenericTable,
     GenericTableCell,
-    RowActionsMenuComponent,
     OverlayFocusDirective,
     ParameterValueComponent,
     ParameterValueEditorComponent,
@@ -129,12 +125,15 @@ import {
           </ng-template>
 
           <ng-template genericTableCell="actions" let-row>
-            <app-row-actions-menu
-              [label]="'courses.parameters.actionsFor' | t: { key: row.key }"
-              [items]="rowActions()"
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [ariaLabel]="'courses.parameters.editAria' | t: { name: row.name }"
               [disabled]="saving() || readOnly()"
-              (itemSelect)="runRowAction(row.key, $event.id)"
-            />
+              (click)="runRowAction(row.key, 'edit', $event.target)"
+            >
+              {{ 'courses.parameters.edit' | t }}
+            </generic-button>
           </ng-template>
         </generic-table>
       }
@@ -225,7 +224,6 @@ import {
 })
 export class CohortParametersEditorComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
 
   readonly configuration = input<CohortParametersConfiguration>();
@@ -241,9 +239,6 @@ export class CohortParametersEditorComponent {
   readonly metadata = COURSE_PARAMETER_METADATA;
   readonly selectedKey = signal<CourseParameterKey | null>(null);
   readonly saveError = signal('');
-  readonly rowActions = computed<readonly GenericMenuItem[]>(() => [
-    { id: 'edit', label: this.i18n.t('courses.parameters.edit') },
-  ]);
   private readonly showDraftErrors = signal(false);
   private readonly editSource = computed<ParameterValueSource>(() => {
     const key = this.selectedKey();
@@ -319,14 +314,20 @@ export class CohortParametersEditorComponent {
     this.saveError.set('');
   }
 
-  runRowAction(key: string | number | boolean | null, action: string): void {
+  /**
+   * Runs a row action. `trigger` is the clicked element, so the focus can go back to the row
+   * button once the drawer closes.
+   */
+  runRowAction(
+    key: string | number | boolean | null,
+    action: string,
+    trigger: EventTarget | null = null,
+  ): void {
     if (action === 'edit') {
       const parameterKey = String(key);
       if (!isCourseParameterKey(parameterKey) || this.readOnly()) return;
       this.rowActionOpener =
-        this.document.activeElement
-          ?.closest('app-row-actions-menu')
-          ?.querySelector<HTMLElement>('button.kebab') ?? null;
+        trigger instanceof HTMLElement ? trigger.closest<HTMLElement>('button') : null;
       this.select(key);
     }
   }

@@ -481,39 +481,43 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       trunkTiles.push({ q: curQ, r: curR });
     }
 
+    // A unit without challenges has a stretch of chests and no tower: the road goes on to the castle.
+    const withTower = !m.id.startsWith('__');
     // Module tower: on an hex_road_M finishing tile (Photo 2), with a complete preceding connector (Photo 1)
-    const towerDoor = { q: curQ, r: curR + side };
-    const towerSpot = { q: curQ, r: curR + side * 2 };
-    connect(curQ, curR, towerDoor.q, towerDoor.r, m.id);
-    connect(towerDoor.q, towerDoor.r, towerSpot.q, towerSpot.r, m.id);
-    taken.add(key(towerSpot.q, towerSpot.r));
-    if (japan) {
-      toriiGates.push({
-        q: towerDoor.q,
-        r: towerDoor.r,
-        targetQ: towerSpot.q,
-        targetR: towerSpot.r,
+    if (withTower) {
+      const towerDoor = { q: curQ, r: curR + side };
+      const towerSpot = { q: curQ, r: curR + side * 2 };
+      connect(curQ, curR, towerDoor.q, towerDoor.r, m.id);
+      connect(towerDoor.q, towerDoor.r, towerSpot.q, towerSpot.r, m.id);
+      taken.add(key(towerSpot.q, towerSpot.r));
+      if (japan) {
+        toriiGates.push({
+          q: towerDoor.q,
+          r: towerDoor.r,
+          targetQ: towerSpot.q,
+          targetR: towerSpot.r,
+        });
+      }
+      modules.push({
+        q: towerSpot.q,
+        r: towerSpot.r,
+        model: zombie
+          ? ZOMBIE_CONTAINER_STACK
+          : (buildings?.tower?.byColor?.[color] ??
+            buildings?.tower?.model ??
+            `${G}/buildings/${color}/building_tower_A_${color}.gltf`),
+        ...(!zombie && buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
+        ox: 0,
+        oz: 0,
+        rotY: faceDoor(towerSpot.q, towerSpot.r, towerDoor.q, towerDoor.r),
+        sectionId: u.id,
+        moduleId: m.id,
+        title: m.title,
+        iconKey: m.iconKey,
+        ...(m.challenge ? { challenge: m.challenge } : {}),
+        ...(cyber ? { s: 1.7 } : {}),
       });
     }
-    modules.push({
-      q: towerSpot.q,
-      r: towerSpot.r,
-      model: zombie
-        ? ZOMBIE_CONTAINER_STACK
-        : (buildings?.tower?.byColor?.[color] ??
-          buildings?.tower?.model ??
-          `${G}/buildings/${color}/building_tower_A_${color}.gltf`),
-      ...(!zombie && buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
-      ox: 0,
-      oz: 0,
-      rotY: faceDoor(towerSpot.q, towerSpot.r, towerDoor.q, towerDoor.r),
-      sectionId: u.id,
-      moduleId: m.id,
-      title: m.title,
-      iconKey: m.iconKey,
-      ...(m.challenge ? { challenge: m.challenge } : {}),
-      ...(cyber ? { s: 1.7 } : {}),
-    });
 
     // Attachments: organic tentacles toward clearings in the landscape
     const attachmentDoors: { door: TileRef; spot: TileRef }[] = [];
