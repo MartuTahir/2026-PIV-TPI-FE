@@ -161,14 +161,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly saving = signal(false);
 
   /**
-   * Asks, in a drawer, before a change that reaches every user (language, time zone). A drawer
-   * and not a modal: the decision can be undone, so it must not block like one.
+   * Asks, in the kit's confirmation dialog, before a change that reaches every user (language,
+   * time zone). The dialog starts on its cancel button, since the change is global.
    */
   private readonly confirmingSave = signal(false);
 
-  /** The confirmation shows while there is still a language or time zone change to confirm. */
+  /**
+   * The confirmation shows while there is still a language or time zone change to confirm, and
+   * never while a save runs: the kit dialog has no disabled state for its confirm button.
+   */
   protected readonly showConfirmation = computed(
-    () => this.confirmingSave() && this.sensitiveChanges().length > 0,
+    () => this.confirmingSave() && !this.saving() && this.sensitiveChanges().length > 0,
   );
 
   /** A navigation held back by unsaved changes, waiting for the admin's answer. */
@@ -350,6 +353,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** Validates, then saves, asking first when the change reaches every user. */
   protected save(): void {
+    if (this.saving()) return;
     if (Object.keys(this.limitErrors()).length > 0) {
       this.showAllLimitErrors.set(true);
       this.form()?.focusFirstInvalid();
@@ -371,6 +375,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    */
   protected confirmSave(): void {
     this.confirmingSave.set(false);
+    if (this.saving()) return;
     this.form()?.focusStatus();
     this.applyChanges();
   }

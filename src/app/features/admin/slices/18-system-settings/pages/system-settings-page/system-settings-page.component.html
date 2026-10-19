@@ -29,8 +29,12 @@
     />
 
     <!-- Asked outside the preview, so the preview never scrolls on its own. Cancelling steps back
-         to editing and puts the focus on the save button; confirming applies the changes. -->
+         to editing and puts the focus on the save button; confirming applies the changes.
+         `destructive`: the change reaches every user, so the focus starts on «Seguir editando»
+         and two Enters in a row never apply it by accident. -->
     <generic-confirm-modal
+      class="save-confirmation"
+      destructive
       [open]="showConfirmation()"
       [title]="'admin.settings.confirm.title' | t"
       [message]="'admin.settings.confirm.description' | t"
