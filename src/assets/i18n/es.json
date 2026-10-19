@@ -175,10 +175,29 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "Cómo interpretar tu nota",
+        "step1": "La nota del intento muestra el resultado después de la penalización por reintentos, cuando está disponible; si solo se conoce la nota original, se identifica como tal.",
+        "step2": "La nota que cuenta para el desafío aparece en «Más detalles» y puede ser distinta de la del intento seleccionado.",
+        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada."
+      },
+      "review": {
+        "title": "Qué muestra esta revisión",
+        "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
+        "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
+        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+      }
+    },
     "title": "Revisión del intento",
     "fallbackTitle": "Desafío práctico",
     "back": "Volver a mis intentos",
     "retry": "Reintentar",
+    "refresh": "Actualizar resultado",
+    "details": {
+      "title": "Más detalles",
+      "summary": "Calidad técnica, tiempos y corrección"
+    },
     "header": {
       "attemptOf": "Intento {{ number }} de {{ total }}",
       "attempt": "Intento {{ number }}",
@@ -190,7 +209,10 @@
       "unnumbered": "Intento",
       "score": "Nota",
       "noScore": "Sin nota",
-      "current": "Estás viendo este intento"
+      "current": "Estás viendo este intento",
+      "previous": "Intento anterior",
+      "next": "Intento siguiente",
+      "all": "Ver todos los intentos"
     },
     "states": {
       "loading": "Cargando la revisión del intento",
@@ -506,6 +528,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "Qué registra la evidencia",
+        "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
+        "step2": "Según la fuente, puede incluir cambios en archivos, actividad del editor y la terminal, ejecuciones, entregas e interacciones con el tutor, informados por el agente, el editor y los servicios de la plataforma.",
+        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida."
+      }
+    },
     "telemetry": {
       "statesTitle": "Estados proyectados de las sesiones",
       "statesHelp": "Estos intervalos provienen de la proyección del servidor. Un intervalo sin conexión o desconocido no demuestra inactividad ni conducta indebida. Los estados de captura siguen siendo reportes del cliente.",
@@ -7944,6 +7974,7 @@
     },
     "nav": {
       "aria": "Navegación del curso",
+      "myAttempts": "Mis intentos",
       "general": "General",
       "chat": "Chat",
       "participants": "Participantes",
@@ -7951,6 +7982,13 @@
       "grades": "Calificaciones",
       "groups": "Grupos",
       "settings": "Configuración"
+    },
+    "attempts": {
+      "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
+      "count": "{{ count }} desafíos con intentos",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío."
     },
     "accessDenied": {
       "title": "Acceso denegado",
@@ -9886,6 +9924,9 @@
         "optional": "Optativo",
         "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "Todavía no hay intentos.",
+        "telemetry": "Ver telemetría",
+        "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "backToStudent": "Volver al desglose del alumno",
         "empty": "Este alumno todavía no tiene desafíos con nota.",
         "counted": "Cuenta para la nota",
         "attempt": "Intento {{ number }}",
@@ -9903,6 +9944,7 @@
           "STARTED": "En curso",
           "SUBMITTED": "Entregado",
           "EVALUATING": "En corrección",
+          "PENDING_MANUAL": "Pendiente de corrección docente",
           "COMPLETED": "Corregido",
           "FAILED": "Cerrado sin nota"
         },

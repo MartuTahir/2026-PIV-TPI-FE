@@ -46,6 +46,15 @@ export class ReviewMetricsComponent {
   /** Null when the attempt list did not say. */
   readonly late = input<boolean | null>(null);
   readonly technicalLoading = input<boolean>(false);
+  readonly mode = input<'summary' | 'details'>('summary');
+
+  readonly visibleMetrics = computed(() =>
+    this.metrics().filter(metric => {
+      const primary =
+        metric.id === 'attempt' || metric.id === 'original' || metric.id === 'verdict';
+      return this.mode() === 'summary' ? primary : !primary;
+    }),
+  );
 
   readonly metrics = computed<Metric[]>(() => {
     this.i18n.lang();
@@ -76,7 +85,7 @@ export class ReviewMetricsComponent {
           original !== null && original !== effective
             ? t('attempt.penalized', { original: number.format(original) })
             : t('attempt.hint'),
-        tone: 'neutral',
+        tone: 'primary',
       });
     } else if (original !== null) {
       // Without the penalized score the original one is shown, labelled as such, never as the
@@ -86,7 +95,7 @@ export class ReviewMetricsComponent {
         label: t('original.label'),
         value: number.format(original),
         hint: t('original.hint'),
-        tone: 'neutral',
+        tone: 'primary',
       });
     }
 
