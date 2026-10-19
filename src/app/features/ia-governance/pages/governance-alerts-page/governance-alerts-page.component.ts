@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 
@@ -163,23 +170,27 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
             </li>
           }
         </ul>
+      }
 
-        @if (total() > pageSize) {
-          <generic-pagination
-            [page]="page()"
-            (pageChange)="onPageChange($event)"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="total()"
-            [noun]="'iaGovernance.alerts.noun' | t"
-            [showingLabel]="'common.pagination.showing' | t"
-            [ofLabel]="'common.pagination.of' | t"
-            [navLabel]="'common.pagination.nav' | t"
-            [previousLabel]="'common.pagination.previous' | t"
-            [nextLabel]="'common.pagination.next' | t"
-            [pageLabel]="'common.pagination.page' | t"
-          />
-        }
+      <!-- Outside the list branch: off the first page the pager stays even when the page came
+           back empty, so the user can always go back. -->
+      @if (
+        !alertsResource.isLoading() && !alertsResource.error() && (total() > pageSize || page() > 0)
+      ) {
+        <generic-pagination
+          [page]="page()"
+          (pageChange)="onPageChange($event)"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="[]"
+          [total]="total()"
+          [noun]="'iaGovernance.alerts.noun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
       }
     </section>
   `,
@@ -370,6 +381,9 @@ export class GovernanceAlertsPageComponent {
   /** Total number of pages; at least one, so the status never reads "de 0". */
   readonly totalPages = computed(() => Math.max(this.alertsResource.value()?.totalPages ?? 0, 1));
 
+  /** Zero-based index of the last page the backend reports. */
+  readonly lastPage = computed(() => this.totalPages() - 1);
+
   /** Whether another page follows the current one. */
   readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
 
@@ -387,6 +401,16 @@ export class GovernanceAlertsPageComponent {
       ? 'Ningún curso coincide con el filtro aplicado.'
       : 'No hay cursos con problemas de calibración pendientes.',
   );
+
+  constructor() {
+    // When alerts are resolved elsewhere the total can shrink below the page on screen, which
+    // would leave an empty page; go back to the last page that still has alerts.
+    effect(() => {
+      if (this.alertsResource.isLoading() || this.alertsResource.value() === undefined) return;
+      const lastPage = this.lastPage();
+      if (this.page() > lastPage) this.page.set(lastPage);
+    });
+  }
 
   /**
    * Spanish label of the governance condition that produced an alert.

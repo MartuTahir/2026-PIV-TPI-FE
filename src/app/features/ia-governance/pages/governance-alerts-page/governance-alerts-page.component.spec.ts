@@ -204,6 +204,28 @@ describe('GovernanceAlertsPageComponent', () => {
     expect(fixture.componentInstance.page()).toBe(1);
   });
 
+  it('goes back to the last page when the total shrinks below the page on screen', () => {
+    serviceStub.valueSignal.set({ ...page([alert()]), total: 25, totalPages: 3, hasNext: true });
+    fixture.detectChanges();
+    fixture.componentInstance.onPageChange(1);
+    fixture.detectChanges();
+
+    serviceStub.valueSignal.set({ ...page([]), total: 8, totalPages: 1, hasNext: false });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.page()).toBe(0);
+  });
+
+  it('keeps the pager visible while off the first page, so the user can go back', () => {
+    fixture.componentInstance.onPageChange(1);
+    serviceStub.valueSignal.set({ ...page([]), total: 5, totalPages: 2 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.page()).toBe(1);
+
+    expect(elementOf(fixture).querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('tells an empty inbox apart from a filter that matched nothing', () => {
     serviceStub.valueSignal.set(page([]));
     fixture.detectChanges();
