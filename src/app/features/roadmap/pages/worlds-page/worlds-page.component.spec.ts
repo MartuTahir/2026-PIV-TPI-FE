@@ -5,7 +5,6 @@ import type { WritableSignal } from '@angular/core';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { NEVER, type Observable, map, of, throwError } from 'rxjs';
-import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorldsPageComponent } from './worlds-page.component';
 import { AuthService } from '../../../../core/auth/auth.service';
