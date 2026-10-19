@@ -93,6 +93,22 @@ describe('CohortProfessorNavComponent', () => {
     expect(generalLink.classList.contains('active')).toBe(false);
   });
 
+  it('shows a student only the content and their own attendance', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const hrefs = Array.from(compiled.querySelectorAll('a.nav-link')).map(l =>
+      l.getAttribute('href'),
+    );
+
+    expect(hrefs).toEqual([
+      '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/my-attendance',
+    ]);
+    expect(compiled.textContent).toContain('Asistencias');
+  });
+
   it('supports accessible keyboard navigation attributes (CA-2)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link');

@@ -22,6 +22,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  AttendanceMark,
+  EMPTY_ATTENDANCE_MARK,
+  toggleAttendanceTag,
+} from '../../../data-access/attendance/attendance-marks';
 import { resolveManualKey } from '../../../data-access/attendance/attendance-keyboard';
 import {
   AttendanceAlert,
@@ -31,26 +36,36 @@ import {
   AttendanceStatus,
   attendanceStudentName,
 } from '../../../data-access/attendance/attendance.models';
+import { AttendanceInlineNoteComponent } from '../attendance-inline-note/attendance-inline-note.component';
 import { AttendanceStatusChipComponent } from '../attendance-status-chip/attendance-status-chip.component';
 
-/** A mark changed in the draft: `statusId` is null when the student goes back to unmarked. */
+/** A mark changed in the draft: the whole mark the student has from now on. */
 export interface AttendanceMarkChange {
   studentId: string;
-  statusId: string | null;
+  mark: AttendanceMark;
 }
 
-/** Prefix of the table column that holds the checkbox of one status. */
-const CHECK_COLUMN_PREFIX = 'check-';
+/** Width of the column of the present box and of the one of the letter, so changing mode moves nothing. */
+const MARK_COLUMN_WIDTH = '7rem';
+
+/** Key of the table column that holds the checkbox of the present mark. */
+const PRESENT_COLUMN = 'present';
+
+/** Prefix of the table column that holds the checkbox of one complementary tag. */
+const TAG_COLUMN_PREFIX = 'tag-';
 
 /**
- * Roster of one class where the professor marks each student, with the keyboard (`KEYS`) or with
- * one checkbox per status (`CHECKS`). It only keeps the selected row; the marks themselves are a
- * draft that the page owns.
+ * Roster of one class where the professor marks each student as present or absent, with the
+ * keyboard (`KEYS`) or with checkboxes (`CHECKS`). A student whose "Presente" box is not checked is
+ * absent: there is no box for it. The complementary tags (late, left early...) are extra boxes that
+ * add to the mark, and each student has a note column. The table keeps only the selected row; the
+ * marks themselves are a draft that the page owns.
  *
- * In keyboard mode the professor clicks the status of a student, which is framed to show it was
- * selected, and from there the keys change it and move down the list. The keys only work while
- * the list is armed (the professor clicked inside it); a click anywhere else, or Escape, releases
- * the keyboard so letters typed elsewhere in the page are never taken.
+ * In keyboard mode the professor clicks the state of a student, which is framed to show it was
+ * selected, and from there the keys change it. The present and absent letters mark the student and
+ * move down the list; the letter of a tag toggles it and stays on the student. The keys only work
+ * while the list is armed (the professor clicked inside it); a click anywhere else, or Escape,
+ * releases the keyboard so letters typed elsewhere in the page are never taken.
  */
 @Component({
   selector: 'app-attendance-manual-table',
@@ -61,6 +76,7 @@ const CHECK_COLUMN_PREFIX = 'check-';
     GenericCheckbox,
     GenericTable,
     GenericTableCell,
+    AttendanceInlineNoteComponent,
     AttendanceStatusChipComponent,
     TPipe,
   ],
@@ -82,14 +98,15 @@ const CHECK_COLUMN_PREFIX = 'check-';
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
+        [caption]="'courses.attendance.manual.tableAria' | t"
         [searchable]="false"
         [pageSize]="pageSize()"
+        (sortChange)="onSort($event.direction)"
         [emptyMessage]="'courses.attendance.manual.empty' | t"
         (rowClick)="onRowClick($event)"
       >
         <ng-template genericTableCell="name" let-row>
           <span class="student">
-            <span class="num">{{ row['index'] }}</span>
             <span
               class="cell name"
               [class.selected]="isSelected(row['id'])"
@@ -111,16 +128,43 @@ const CHECK_COLUMN_PREFIX = 'check-';
             [attr.aria-label]="statusLabel(row)"
             (click)="selectStudent(row['id'])"
           >
-            @if (statusOf(row['id']); as status) {
-              <app-attendance-status-chip
-                [letter]="status.letter"
-                [color]="status.color"
-                [name]="showStatusName() ? status.name : ''"
-              />
-            } @else {
-              <span class="unmarked">{{ 'courses.attendance.manual.unmarked' | t }}</span>
+            @if (baseStatusOf(row['id']); as base) {
+              <app-attendance-status-chip [letter]="base.letter" [color]="base.color" />
+            }
+            @for (tag of tagsOf(row['id']); track tag.id) {
+              <app-attendance-status-chip [letter]="tag.letter" [color]="tag.color" />
             }
           </button>
+        </ng-template>
+        <ng-template genericTableCell="present" let-row>
+          <span class="cell" role="group" [attr.aria-label]="row['name']">
+            <generic-checkbox
+              [label]="presentName()"
+              [disabled]="readOnly() || !present()"
+              [checked]="markOf(row['id']).present"
+              (checkedChange)="onPresent(row['id'], $event)"
+            />
+          </span>
+        </ng-template>
+        @for (tag of tags(); track tag.id) {
+          <ng-template [genericTableCell]="tagColumnKey(tag.id)" let-row>
+            <span class="cell" role="group" [attr.aria-label]="row['name']">
+              <generic-checkbox
+                [label]="tag.name"
+                [disabled]="readOnly()"
+                [checked]="markOf(row['id']).tagIds.includes(tag.id)"
+                (checkedChange)="onTag(row['id'], tag.id, $event)"
+              />
+            </span>
+          </ng-template>
+        }
+        <ng-template genericTableCell="observation" let-row>
+          <app-attendance-inline-note
+            [value]="markOf(row['id']).observation"
+            [label]="'courses.attendance.manual.observationOf' | t: { student: row['name'] }"
+            [editable]="!readOnly()"
+            (saved)="onObservation(row['id'], $event)"
+          />
         </ng-template>
         <ng-template genericTableCell="alerts" let-row>
           <span class="alerts">
@@ -130,24 +174,10 @@ const CHECK_COLUMN_PREFIX = 'check-';
                 {{ 'courses.attendance.qr.alerts.types.' + alert.type | t }}
               </generic-badge>
             } @empty {
-              <span class="unmarked">–</span>
+              <span class="muted">–</span>
             }
           </span>
         </ng-template>
-        @for (status of statuses(); track status.id) {
-          <ng-template [genericTableCell]="checkColumnKey(status.id)" let-row>
-            <span class="cell" role="group" [attr.aria-label]="row['name']">
-              <generic-checkbox
-                [label]="status.name"
-                [disabled]="
-                  readOnly() || (marks()[row['id']] === status.id && !canUnmark()(row['id']))
-                "
-                [checked]="marks()[row['id']] === status.id"
-                (checkedChange)="onCheck(row['id'], status.id, $event)"
-              />
-            </span>
-          </ng-template>
-        }
       </generic-table>
     </div>
     <p class="sr-only" aria-live="polite" role="status">{{ announcement() }}</p>
@@ -172,7 +202,7 @@ const CHECK_COLUMN_PREFIX = 'check-';
      * The table scrolls inside its box, with the header row and the student column left in place.
      */
     :host ::ng-deep .tpi-table-wrap {
-      max-height: 85vh;
+      max-height: 32rem;
       overflow: auto;
     }
 
@@ -186,7 +216,10 @@ const CHECK_COLUMN_PREFIX = 'check-';
     :host ::ng-deep table.tpi-data td:first-child {
       position: sticky;
       left: 0;
-      background: var(--bg-surface);
+      min-width: 20rem;
+      max-width: 20rem;
+      overflow-wrap: anywhere;
+      background: var(--tpi-surface);
     }
 
     :host ::ng-deep table.tpi-data td:first-child {
@@ -211,8 +244,8 @@ const CHECK_COLUMN_PREFIX = 'check-';
     .cell {
       display: inline-flex;
       align-items: center;
-      min-height: 2rem;
-      padding-inline: 0.5rem;
+      min-height: 1.75rem;
+      padding-inline: 0.125rem;
       border-radius: var(--radius-control);
     }
 
@@ -228,19 +261,14 @@ const CHECK_COLUMN_PREFIX = 'check-';
       gap: 0.5rem;
     }
 
-    .num {
-      min-width: 1.5rem;
-      color: var(--text-muted);
-      text-align: end;
-    }
-
     .name {
-      min-width: 12rem;
+      min-width: 0;
     }
 
     .status-btn {
       display: inline-flex;
       align-items: center;
+      gap: 0.25rem;
       min-height: 2.25rem;
       padding: 0.25rem 0.5rem;
       border: 2px solid transparent;
@@ -259,7 +287,7 @@ const CHECK_COLUMN_PREFIX = 'check-';
       cursor: default;
     }
 
-    /* The status the keys will change: a clear frame and a soft background. */
+    /* The state the keys will change: a clear frame and a soft background. */
     .status-btn.selected {
       border-color: var(--accent-primary);
       background: var(--bg-surface-alt);
@@ -272,13 +300,14 @@ const CHECK_COLUMN_PREFIX = 'check-';
     }
 
     .alerts {
-      display: inline-flex;
+      display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 0.35rem;
     }
 
-    .unmarked {
-      color: var(--text-muted);
+    .muted {
+      color: var(--tpi-text-secondary);
     }
 
     .sr-only {
@@ -301,19 +330,19 @@ export class AttendanceManualTableComponent {
 
   /** Students of the attendance roster. */
   readonly students = input.required<AttendanceRosterStudent[]>();
-  /** Statuses offered for new marks (the active ones). */
-  readonly statuses = input.required<AttendanceStatus[]>();
-  readonly entryMode = input<AttendanceEntryMode>('KEYS');
+  /** The present status. */
+  readonly present = input<AttendanceStatus | undefined>(undefined);
+  /** The absent status. */
+  readonly absent = input<AttendanceStatus | undefined>(undefined);
+  /** Complementary statuses offered to add to a mark (the active ones). */
+  readonly tags = input<AttendanceStatus[]>([]);
+  readonly entryMode = input<AttendanceEntryMode>('CHECKS');
   /** Key that moves to the next student without marking. */
   readonly nextStudentKey = input<string>('ArrowDown');
-  /** Draft marks: status id per student id; a missing or null entry is unmarked. */
-  readonly marks = input<Record<string, string | null>>({});
+  /** Draft marks per student id; a student without entry is absent. */
+  readonly marks = input<Record<string, AttendanceMark>>({});
   /** Blocks every change (read-only professors, archived cohorts). */
   readonly readOnly = input<boolean>(false);
-  /** Tells whether the mark of a student can go back to unmarked; the others keep their mark. */
-  readonly canUnmark = input<(studentId: string) => boolean>(() => true);
-  /** Whether the status shows its name next to its letter. */
-  readonly showStatusName = input<boolean>(true);
   /** Unresolved alerts per student id; when set, the table gets an alerts column. */
   readonly alertsByStudent = input<Record<string, AttendanceAlert[]> | undefined>(undefined);
 
@@ -325,42 +354,89 @@ export class AttendanceManualTableComponent {
   private readonly selectedIndex = signal(0);
   protected readonly announcement = signal('');
 
-  protected readonly pageSize = computed(() => Math.max(this.students().length, 1));
+  /** Direction the professor sorted the names in; unsorted keeps the order of the roster. */
+  private readonly sortDirection = signal<'asc' | 'desc' | undefined>('asc');
+
+  /** The students in the order the table shows them, so the keys move down the list the eye sees. */
+  protected readonly ordered = computed(() => {
+    const direction = this.sortDirection();
+    if (!direction) return this.students();
+    const sign = direction === 'asc' ? 1 : -1;
+    return [...this.students()].sort(
+      (first, second) =>
+        this.nameOf(first).localeCompare(this.nameOf(second), 'es', { sensitivity: 'base' }) * sign,
+    );
+  });
+
+  protected readonly pageSize = computed(() => Math.max(this.ordered().length, 1));
+  protected readonly presentName = computed(
+    () => this.present()?.name ?? this.i18n.t('courses.attendance.manual.present'),
+  );
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     const student: GenericTableColumn = {
       key: 'name',
       header: this.i18n.t('courses.attendance.manual.columns.student'),
+      sortable: true,
     };
     const marks: GenericTableColumn[] = this.isKeysMode()
-      ? [{ key: 'status', header: this.i18n.t('courses.attendance.manual.columns.status') }]
-      : this.statuses().map(status => ({
-          key: this.checkColumnKey(status.id),
-          header: status.name,
-          align: 'center' as const,
-        }));
+      ? [
+          {
+            key: 'status',
+            header: this.i18n.t('courses.attendance.manual.columns.status'),
+            width: MARK_COLUMN_WIDTH,
+          },
+        ]
+      : [
+          {
+            key: PRESENT_COLUMN,
+            header: this.presentName(),
+            align: 'center' as const,
+            width: MARK_COLUMN_WIDTH,
+          },
+          ...this.tags().map(tag => ({
+            key: this.tagColumnKey(tag.id),
+            header: tag.name,
+            align: 'center' as const,
+          })),
+        ];
+    const observation: GenericTableColumn = {
+      key: 'observation',
+      header: this.i18n.t('courses.attendance.manual.columns.observation'),
+      width: '100%',
+    };
     const alerts: GenericTableColumn[] = this.alertsByStudent()
-      ? [{ key: 'alerts', header: this.i18n.t('courses.attendance.manual.columns.alerts') }]
+      ? [
+          {
+            key: 'alerts',
+            header: this.i18n.t('courses.attendance.manual.columns.alerts'),
+            align: 'center' as const,
+          },
+        ]
       : [];
-    return [student, ...marks, ...alerts];
+    return [student, ...marks, observation, ...alerts];
   });
 
   protected readonly rows = computed(() =>
-    this.students().map((student, position) => ({
+    this.ordered().map(student => ({
       id: student.studentId,
-      index: position + 1,
-      name: attendanceStudentName(student) || this.i18n.t('courses.attendance.manual.noName'),
+      name: this.nameOf(student),
     })),
   );
 
-  private readonly statusById = computed(
-    () => new Map(this.statuses().map(status => [status.id, status])),
+  private readonly tagById = computed(() => new Map(this.tags().map(tag => [tag.id, tag])));
+
+  /** Statuses whose letter marks or toggles in keyboard mode. */
+  private readonly keyStatuses = computed(() =>
+    [this.present(), this.absent(), ...this.tags()].filter(
+      (status): status is AttendanceStatus => !!status,
+    ),
   );
 
   constructor() {
     // Keep the selection inside the list when the roster shrinks, and in view when it moves.
     effect(() => {
-      const last = this.students().length - 1;
+      const last = this.ordered().length - 1;
       if (this.selectedIndex() > last) this.selectedIndex.set(Math.max(last, 0));
     });
     effect(() => {
@@ -369,27 +445,41 @@ export class AttendanceManualTableComponent {
     });
   }
 
-  protected checkColumnKey(statusId: string): string {
-    return `${CHECK_COLUMN_PREFIX}${statusId}`;
+  protected onSort(direction: 'asc' | 'desc'): void {
+    this.sortDirection.set(direction);
+  }
+
+  protected tagColumnKey(tagId: string): string {
+    return `${TAG_COLUMN_PREFIX}${tagId}`;
+  }
+
+  protected markOf(studentId: string | number | boolean | null): AttendanceMark {
+    return this.marks()[String(studentId)] ?? EMPTY_ATTENDANCE_MARK;
   }
 
   protected isSelected(studentId: string | number | boolean | null): boolean {
     return (
       this.isKeysMode() &&
       this.armed() &&
-      this.students()[this.selectedIndex()]?.studentId === studentId
+      this.ordered()[this.selectedIndex()]?.studentId === studentId
     );
   }
 
-  protected statusOf(studentId: string | number | boolean | null): AttendanceStatus | undefined {
-    const statusId = this.marks()[String(studentId)];
-    return statusId ? this.statusById().get(statusId) : undefined;
+  /** The present or absent status that tells how the student is marked. */
+  protected baseStatusOf(
+    studentId: string | number | boolean | null,
+  ): AttendanceStatus | undefined {
+    return this.markOf(studentId).present ? this.present() : this.absent();
+  }
+
+  protected tagsOf(studentId: string | number | boolean | null): AttendanceStatus[] {
+    return this.markOf(studentId)
+      .tagIds.map(id => this.tagById().get(id))
+      .filter((tag): tag is AttendanceStatus => !!tag);
   }
 
   protected statusLabel(row: Record<string, string | number | boolean | null>): string {
-    const status = this.statusOf(row['id']);
-    const state = status?.name ?? this.i18n.t('courses.attendance.manual.unmarked');
-    return `${row['name']}: ${state}`;
+    return `${row['name']}: ${this.describe(this.markOf(row['id']))}`;
   }
 
   protected alertsOf(studentId: string | number | boolean | null): AttendanceAlert[] {
@@ -400,6 +490,13 @@ export class AttendanceManualTableComponent {
     return level === 'HIGH' ? 'danger' : level === 'MEDIUM' ? 'gold' : 'neutral';
   }
 
+  /** The professor saved the note of a student. */
+  protected onObservation(studentId: string | number | boolean | null, text: string): void {
+    if (this.readOnly()) return;
+    const id = String(studentId);
+    this.markChange.emit({ studentId: id, mark: { ...this.markOf(id), observation: text } });
+  }
+
   protected onRowClick(row: Record<string, string | number | boolean | null>): void {
     this.selectStudent(row['id']);
   }
@@ -407,7 +504,7 @@ export class AttendanceManualTableComponent {
   /** Makes a student the one the keys change. */
   protected selectStudent(studentId: string | number | boolean | null): void {
     if (!this.isKeysMode()) return;
-    const position = this.students().findIndex(student => student.studentId === studentId);
+    const position = this.ordered().findIndex(student => student.studentId === studentId);
     if (position >= 0) {
       this.armed.set(true);
       this.selectedIndex.set(position);
@@ -415,19 +512,23 @@ export class AttendanceManualTableComponent {
     }
   }
 
-  protected onCheck(
-    studentId: string | number | boolean | null,
-    statusId: string,
-    checked: boolean,
-  ) {
+  protected onPresent(studentId: string | number | boolean | null, checked: boolean): void {
     if (this.readOnly()) return;
     const id = String(studentId);
-    const wasThis = this.marks()[id] === statusId;
-    if (checked) {
-      this.markChange.emit({ studentId: id, statusId });
-    } else if (wasThis) {
-      this.markChange.emit({ studentId: id, statusId: null });
-    }
+    this.markChange.emit({ studentId: id, mark: { ...this.markOf(id), present: checked } });
+  }
+
+  protected onTag(
+    studentId: string | number | boolean | null,
+    tagId: string,
+    checked: boolean,
+  ): void {
+    if (this.readOnly()) return;
+    const id = String(studentId);
+    this.markChange.emit({
+      studentId: id,
+      mark: toggleAttendanceTag(this.markOf(id), tagId, checked),
+    });
   }
 
   protected onDocumentClick(event: MouseEvent): void {
@@ -441,7 +542,7 @@ export class AttendanceManualTableComponent {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    if (!this.isKeysMode() || this.readOnly() || this.students().length === 0) return;
+    if (!this.isKeysMode() || this.readOnly() || this.ordered().length === 0) return;
     if (!this.armed() || event.defaultPrevented) return;
     if (event.key === 'Escape') {
       this.armed.set(false);
@@ -450,13 +551,13 @@ export class AttendanceManualTableComponent {
     // Typing in a field, or pressing a button, keeps its own meaning.
     if (this.keepsOwnKeys(event)) return;
 
-    const action = resolveManualKey(event, this.statuses(), this.nextStudentKey());
+    const action = resolveManualKey(event, this.keyStatuses(), this.nextStudentKey());
     if (action.type === 'ignore') return;
     event.preventDefault();
 
     switch (action.type) {
       case 'mark':
-        this.mark(action.statusId);
+        this.applyStatusKey(action.statusId);
         break;
       case 'clear':
         this.clear();
@@ -470,34 +571,44 @@ export class AttendanceManualTableComponent {
     }
   }
 
-  private mark(statusId: string): void {
-    const student = this.students()[this.selectedIndex()];
+  /** The letter of present or absent marks the student and moves on; a tag letter toggles it. */
+  private applyStatusKey(statusId: string): void {
+    const student = this.ordered()[this.selectedIndex()];
     if (!student) return;
-    this.markChange.emit({ studentId: student.studentId, statusId });
+    const current = this.markOf(student.studentId);
 
-    const status = this.statusById().get(statusId);
-    const marked = `${this.nameOf(student)}: ${status?.name ?? ''}`;
-    if (this.selectedIndex() < this.students().length - 1) {
-      this.selectedIndex.update(index => index + 1);
-      this.announcement.set(marked);
-    } else {
-      this.announcement.set(`${marked}. ${this.i18n.t('courses.attendance.manual.endOfList')}`);
+    if (statusId === this.present()?.id || statusId === this.absent()?.id) {
+      const mark = { ...current, present: statusId === this.present()?.id };
+      this.markChange.emit({ studentId: student.studentId, mark });
+      const text = `${this.nameOf(student)}: ${this.describe(mark)}`;
+      if (this.selectedIndex() < this.ordered().length - 1) {
+        this.selectedIndex.update(index => index + 1);
+        this.announcement.set(text);
+      } else {
+        this.announcement.set(`${text}. ${this.i18n.t('courses.attendance.manual.endOfList')}`);
+      }
+      return;
     }
+
+    const on = !current.tagIds.includes(statusId);
+    const mark = toggleAttendanceTag(current, statusId, on);
+    this.markChange.emit({ studentId: student.studentId, mark });
+    this.announcement.set(`${this.nameOf(student)}: ${this.describe(mark)}`);
   }
 
+  /** Back to absent and without tags; the note stays. */
   private clear(): void {
-    const student = this.students()[this.selectedIndex()];
-    if (!student || !this.canUnmark()(student.studentId)) return;
-    this.markChange.emit({ studentId: student.studentId, statusId: null });
-    this.announcement.set(
-      `${this.nameOf(student)}: ${this.i18n.t('courses.attendance.manual.unmarked')}`,
-    );
+    const student = this.ordered()[this.selectedIndex()];
+    if (!student) return;
+    const mark = { ...this.markOf(student.studentId), present: false, tagIds: [] };
+    this.markChange.emit({ studentId: student.studentId, mark });
+    this.announcement.set(`${this.nameOf(student)}: ${this.describe(mark)}`);
   }
 
   private move(step: 1 | -1): void {
     const target = this.selectedIndex() + step;
     if (target < 0) return;
-    if (target >= this.students().length) {
+    if (target >= this.ordered().length) {
       this.announcement.set(this.i18n.t('courses.attendance.manual.endOfList'));
       return;
     }
@@ -506,12 +617,22 @@ export class AttendanceManualTableComponent {
   }
 
   private announceSelected(): void {
-    const student = this.students()[this.selectedIndex()];
+    const student = this.ordered()[this.selectedIndex()];
     if (!student) return;
-    const status = this.statusById().get(this.marks()[student.studentId] ?? '');
     this.announcement.set(
-      `${this.nameOf(student)}: ${status?.name ?? this.i18n.t('courses.attendance.manual.unmarked')}`,
+      `${this.nameOf(student)}: ${this.describe(this.markOf(student.studentId))}`,
     );
+  }
+
+  /** Words that tell how a mark reads: present or absent, plus its tags. */
+  private describe(mark: AttendanceMark): string {
+    const base = mark.present
+      ? (this.present()?.name ?? this.i18n.t('courses.attendance.manual.present'))
+      : (this.absent()?.name ?? this.i18n.t('courses.attendance.manual.absent'));
+    const tags = mark.tagIds
+      .map(id => this.tagById().get(id)?.name)
+      .filter((name): name is string => !!name);
+    return tags.length > 0 ? `${base}, ${tags.join(', ')}` : base;
   }
 
   private nameOf(student: AttendanceRosterStudent): string {
@@ -532,7 +653,7 @@ export class AttendanceManualTableComponent {
     return target instanceof HTMLElement && target.classList.contains('status-btn');
   }
 
-  /** Brings the selected status into view and, when a status button had the focus, moves it along. */
+  /** Brings the selected state into view and, when a state button had the focus, moves it along. */
   private showSelection(): void {
     const root = this.host.nativeElement;
     const selected = root.querySelector<HTMLElement>('.status-btn.selected');
