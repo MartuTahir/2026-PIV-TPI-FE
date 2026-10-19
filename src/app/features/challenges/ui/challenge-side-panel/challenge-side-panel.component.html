@@ -17,14 +17,15 @@
               </generic-button>
             }
             <button
-              genericIconButton
+              genericButton
+              variant="ghost"
               size="sm"
               type="button"
               data-panel-close
               [attr.aria-label]="'teacherCatalog.closeDetails' | t"
               (click)="closed.emit()"
             >
-              <generic-icon name="close" [size]="15" />
+              {{ 'common.actions.close' | t }}
             </button>
           </div>
         </div>

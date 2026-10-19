@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { NotificationTrigger } from '../../data-access/notification-trigger.models';
 import { TriggerStatusDialogComponent } from './trigger-status-dialog.component';
 
@@ -39,6 +41,7 @@ describe('TriggerStatusDialogComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TriggerStatusDialogComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerStatusDialogComponent);

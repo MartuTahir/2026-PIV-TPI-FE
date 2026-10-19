@@ -119,13 +119,12 @@
         @if (options().length > 2) {
           <generic-button
             variant="ghost"
-            size="sm"
-            iconOnly
             destructive
+            size="sm"
             [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
             (click)="optionRemoved.emit($index)"
           >
-            <generic-icon name="close" [size]="16" />
+            {{ 'common.actions.delete' | t }}
           </generic-button>
         }
       </div>

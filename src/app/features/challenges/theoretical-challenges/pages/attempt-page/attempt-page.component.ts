@@ -230,15 +230,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 genericButton
                 variant="quiet"
                 size="sm"
-                iconOnly
                 type="button"
                 class="eye-toggle"
                 [class.is-off]="!timerShown()"
                 [attr.aria-pressed]="timerShown()"
-                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
+                [title]="'theoretical.attempt.timer.toggle' | t"
                 (click)="timerShown.set(!timerShown())"
               >
-                <generic-icon name="eye" [size]="18" />
+                <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
+                {{ 'theoretical.attempt.timer.show' | t }}
               </button>
               <!-- Counts against the backend's deadline: a reload does not start it over. -->
               <app-attempt-timer
@@ -449,7 +449,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     genericButton
                     variant="quiet"
                     size="sm"
-                    iconOnly
                     type="button"
                     class="side-toggle"
                     aria-controls="attempt-questions"
@@ -469,6 +468,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     >
                       <generic-icon name="chevron" [size]="16" />
                     </span>
+                    {{
+                      (sideOpen()
+                        ? 'theoretical.attempt.side.foldShort'
+                        : 'theoretical.attempt.side.unfoldShort'
+                      ) | t
+                    }}
                   </button>
                   @if (sideOpen()) {
                     <app-attempt-question-nav
@@ -834,9 +839,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         top: calc(50% - 1.75rem);
         left: 100%;
         z-index: 1;
-        width: 1.25rem;
-        height: 3.5rem;
-        padding: 0;
+        /* Vertical text keeps the tab narrow while it names its action. */
+        writing-mode: vertical-rl;
+        gap: var(--space-1);
+        min-height: 3.5rem;
+        padding: var(--space-2) var(--space-1);
         border: 1px solid var(--tpi-border);
         border-inline-start: 0;
         border-radius: 0 var(--tpi-radius-md, 8px) var(--tpi-radius-md, 8px) 0;
@@ -867,11 +874,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       }
 
       /* The eye of the time, crossed out while the time is hidden. */
-      .eye-toggle {
+      .eye-icon {
         position: relative;
+        display: inline-flex;
       }
 
-      .eye-toggle.is-off::after {
+      .eye-toggle.is-off .eye-icon::after {
         position: absolute;
         inset: 50% 15%;
         height: 2px;

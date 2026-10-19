@@ -104,13 +104,12 @@
                 @if (blank.options.length > 2) {
                   <generic-button
                     variant="ghost"
-                    size="sm"
-                    iconOnly
                     destructive
+                    size="sm"
                     [ariaLabel]="'theoryForm.removeOption' | t: { n: j + 1 }"
                     (click)="optionRemoved.emit({ blankIndex: b, optionIndex: j })"
                   >
-                    <generic-icon name="close" [size]="16" />
+                    {{ 'common.actions.delete' | t }}
                   </generic-button>
                 }
               </div>
@@ -155,13 +154,12 @@
                 @if (blank.answers.length > 1) {
                   <generic-button
                     variant="ghost"
-                    size="sm"
-                    iconOnly
                     destructive
+                    size="sm"
                     [ariaLabel]="'theoryForm.removeAnswer' | t: { n: j + 1 }"
                     (click)="answerRemoved.emit({ blankIndex: b, answerIndex: j })"
                   >
-                    <generic-icon name="close" [size]="16" />
+                    {{ 'common.actions.delete' | t }}
                   </generic-button>
                 }
               </div>

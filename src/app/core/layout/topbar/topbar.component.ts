@@ -16,9 +16,9 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
   GenericConfirmModal,
   GenericIcon,
-  GenericIconButton,
   GenericPopover,
   ThemeService,
 } from '@2026-p4-fe/ui';
@@ -53,9 +53,9 @@ export interface TopbarUser {
     RouterLink,
     ChatPanelPageComponent,
     GenericBadge,
+    GenericButtonStyle,
     GenericConfirmModal,
     GenericIcon,
-    GenericIconButton,
     GenericPopover,
     AccountPreferencesComponent,
     NotificationBellComponent,

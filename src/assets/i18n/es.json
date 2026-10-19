@@ -2048,6 +2048,8 @@
     "home": "TUP, ir al inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
+      "themeLightShort": "Tema claro",
+      "themeDarkShort": "Tema oscuro",
       "open": "Menú de cuenta de {{ name }}",
       "profile": "Mi perfil",
       "character": "Mi personaje",
@@ -2807,6 +2809,8 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fijar",
+      "unlockShort": "Liberar",
       "settingsLabel": "Configuración del cuestionario",
       "presentation": "Presentación",
       "scaleLabel": "Escala de la nota",
@@ -2852,7 +2856,7 @@
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
-      "unlockPoints": "Devolver la pregunta {{ position }} al reparto automático",
+      "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
       "automatic": "Auto",
       "editQuestion": "Editar la pregunta {{ position }}",
@@ -4558,6 +4562,7 @@
         "saved": "Guardado {{ time }}"
       },
       "timer": {
+        "show": "Ver tiempo",
         "label": "Tiempo restante",
         "noLimit": "Sin límite de tiempo",
         "aria": "Tiempo restante: {{ time }}",
@@ -4574,6 +4579,8 @@
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Ocultar",
+        "unfoldShort": "Mostrar",
         "label": "Preguntas",
         "fold": "Ocultar las preguntas",
         "unfold": "Mostrar las preguntas"
@@ -5035,6 +5042,10 @@
     "reportBuilder": {
       "rowsNoun": "filas",
       "resultsCaption": "Resultados del reporte"
+    },
+    "parameterEditor": {
+      "removeAria": "Eliminar {{ name }}",
+      "newOption": "la opción nueva"
     },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
@@ -7550,6 +7561,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Estado del curso: {{ status }}",
       "subject": "Materia: {{ name }}",
       "teachingTeam": "Equipo docente",
@@ -7764,7 +7776,7 @@
       "addSelf": "+ Añadirme como docente",
       "assignedAria": "Docentes asignados",
       "autoAssignHint": "Asignación automática al docente logueado (o seleccioná docentes abajo).",
-      "removeProfessor": "Quitar profesor",
+      "removeProfessor": "Eliminar al profesor {{ name }}",
       "profPlaceholder": "Buscar y añadir profesores por nombre o email...",
       "profToggle": "Desplegar opciones de profesores",
       "profEmpty": "No se encontraron profesores disponibles.",
@@ -12457,10 +12469,10 @@
     "newTab": "en una pestaña nueva",
     "editAria": "Editar el nodo {{ name }}",
     "rulesAria": "Reglas del nodo {{ name }}",
-    "removeAria": "Quitar el nodo {{ name }}",
+    "removeAria": "Eliminar el nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
-    "removeResourceAria": "Quitar el material {{ name }}",
+    "removeResourceAria": "Eliminar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
     "biome": "Bioma de la unidad",
@@ -13306,6 +13318,9 @@
     }
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "Desde template",
+    "collapseExplorerShort": "Ocultar explorador",
+    "expandExplorerShort": "Mostrar explorador",
     "setupRequired": "Primero debés completar la configuración del desafío.",
     "unsaved": "Cambios sin guardar",
     "pendingChange": "{{ count }} cambio pendiente de guardar.",
@@ -13477,7 +13492,14 @@
       "confirm": "Confirmar",
       "delete": "Eliminar",
       "deleting": "Eliminando…",
-      "edit": "Editar"
+      "edit": "Editar",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "resetZoom": "Restablecer",
+      "previous": "Anterior",
+      "next": "Siguiente"
     },
     "states": {
       "loading": "Cargando…",

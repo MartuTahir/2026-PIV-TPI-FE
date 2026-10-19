@@ -156,9 +156,11 @@ describe('QuestionEditorPageComponent', () => {
       clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
       expect(form().mcCorrectIndex()).toBe(2);
 
-      query<HTMLButtonElement>(
+      const deleteButton = query<HTMLButtonElement>(
         '.options-list .option-row:nth-child(3) button[aria-label="Eliminar la opción 3"]',
-      ).click();
+      );
+      expect(deleteButton.textContent?.trim()).toBe('Eliminar');
+      deleteButton.click();
       fixture.detectChanges();
 
       expect(form().mcOptions().length).toBe(2);

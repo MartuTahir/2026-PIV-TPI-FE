@@ -27,13 +27,12 @@
             @if (left().length > 1) {
               <generic-button
                 variant="ghost"
-                size="sm"
-                iconOnly
                 destructive
+                size="sm"
                 [ariaLabel]="'theoryForm.removeConcept' | t: { n: $index + 1 }"
                 (click)="removeLeft.emit($index)"
               >
-                <generic-icon name="close" [size]="16" />
+                {{ 'common.actions.delete' | t }}
               </generic-button>
             }
           </div>
@@ -64,13 +63,12 @@
             @if (right().length > 1) {
               <generic-button
                 variant="ghost"
-                size="sm"
-                iconOnly
                 destructive
+                size="sm"
                 [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
                 (click)="removeRight.emit($index)"
               >
-                <generic-icon name="close" [size]="16" />
+                {{ 'common.actions.delete' | t }}
               </generic-button>
             }
           </div>

@@ -5,9 +5,6 @@
   "src/app/core/layout/topbar/topbar.component.html": {
     "button": 2
   },
-  "src/app/core/ui/side-panel/side-panel.component.ts": {
-    "button": 1
-  },
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.html": {
     "button": 1
   },
@@ -40,14 +37,7 @@
   "src/app/features/admin/slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component.ts": {
     "input": 2
   },
-  "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
-    "button": 2,
-    "input": 2
-  },
   "src/app/features/admin/ui/otp-input/otp-input.html": {
-    "input": 1
-  },
-  "src/app/shared/ui/searchable-select/searchable-select.component.ts": {
     "input": 1
   },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline.component.ts": {
@@ -58,13 +48,7 @@
     "select": 3,
     "button": 3
   },
-  "src/app/features/challenges/practical-challenges/ui/resolution-space/resolution-space.component.ts": {
-    "button": 1
-  },
   "src/app/features/challenges/practical-challenges/ui/template-file-editor/template-file-editor.component.ts": {
-    "button": 1
-  },
-  "src/app/features/challenges/practical-challenges/ui/workspace-diff-viewer/workspace-diff-viewer.component.ts": {
     "button": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/calculator-pad/calculator-pad.component.html": {
@@ -112,13 +96,9 @@
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-matching-editor.component.html": {
     "select": 1
   },
-  "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-ordering-editor.component.html": {
-    "button": 2
-  },
   "src/app/features/challenges/theoretical-challenges/ui/toggle-switch/toggle-switch.component.ts": {
     "button": 1
   },
-
   "src/app/features/chat/pages/admin-support-page/admin-support-page.component.ts": {
     "button": 1
   },
@@ -140,7 +120,7 @@
     "button": 3
   },
   "src/app/features/courses/ui/course-cohort-form-modal/course-cohort-form-modal.component.ts": {
-    "button": 15,
+    "button": 14,
     "input": 19
   },
   "src/app/features/courses/ui/roster-upload-modal/roster-upload-modal.component.ts": {
@@ -152,15 +132,12 @@
   "src/app/features/ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts": {
     "input": 1
   },
-  "src/app/features/notifications/ui/notification-bell/notification-bell.component.html": {
-    "button": 3
-  },
   "src/app/features/onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts": {
     "button": 1
   },
   "src/app/features/profile/ui/accent-picker/accent-picker.component.html": {
     "button": 1,
-    "input": 3
+    "input": 1
   },
   "src/app/features/profile/ui/profile-details-card/profile-details-card.component.html": {
     "select": 2,
@@ -169,12 +146,17 @@
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 2
   },
-
   "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
-    "input": 1,
     "button": 1
   },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
     "button": 1
+  },
+  "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.html": {
+    "button": 2,
+    "input": 2
+  },
+  "src/app/shared/ui/searchable-select/searchable-select.component.ts": {
+    "input": 1
   }
 }

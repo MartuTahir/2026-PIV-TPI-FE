@@ -2048,6 +2048,8 @@
     "home": "TUP, go home",
     "skipToContent": "Skip to content",
     "account": {
+      "themeLightShort": "Light theme",
+      "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
       "profile": "My profile",
       "character": "My character",
@@ -2807,6 +2809,8 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fix",
+      "unlockShort": "Release",
       "settingsLabel": "Quiz settings",
       "presentation": "Presentation",
       "scaleLabel": "Grade scale",
@@ -2852,7 +2856,7 @@
       "keepChanges": "Save changes",
       "pendingBankWrite": "Saved to the bank",
       "lockPoints": "Fix the score of question {{ position }}",
-      "unlockPoints": "Return question {{ position }} to the automatic split",
+      "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
       "automatic": "Auto",
       "editQuestion": "Edit question {{ position }}",
@@ -4557,6 +4561,7 @@
         "saved": "Saved {{ time }}"
       },
       "timer": {
+        "show": "Show time",
         "label": "Time left",
         "noLimit": "No time limit",
         "aria": "Time left: {{ time }}",
@@ -4573,6 +4578,8 @@
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Hide",
+        "unfoldShort": "Show",
         "label": "Questions",
         "fold": "Hide the questions",
         "unfold": "Show the questions"
@@ -5034,6 +5041,10 @@
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results"
+    },
+    "parameterEditor": {
+      "removeAria": "Delete {{ name }}",
+      "newOption": "the new option"
     },
     "courseCatalog": {
       "unnamed": "Unnamed course",
@@ -7531,6 +7542,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Course status: {{ status }}",
       "subject": "Subject: {{ name }}",
       "teachingTeam": "Teaching team",
@@ -7745,7 +7757,7 @@
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
       "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors below).",
-      "removeProfessor": "Remove professor",
+      "removeProfessor": "Delete the professor {{ name }}",
       "profPlaceholder": "Search and add professors by name or email...",
       "profToggle": "Show professor options",
       "profEmpty": "No available professors found.",
@@ -12438,10 +12450,10 @@
     "newTab": "in a new tab",
     "editAria": "Edit the node {{ name }}",
     "rulesAria": "Rules of the node {{ name }}",
-    "removeAria": "Remove the node {{ name }}",
+    "removeAria": "Delete the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "removeResourceAria": "Remove the material {{ name }}",
+    "removeResourceAria": "Delete the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
@@ -13287,6 +13299,9 @@
     }
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "From template",
+    "collapseExplorerShort": "Hide explorer",
+    "expandExplorerShort": "Show explorer",
     "setupRequired": "Complete the challenge setup first.",
     "unsaved": "Unsaved changes",
     "pendingChange": "{{ count }} change pending save.",
@@ -13458,7 +13473,14 @@
       "confirm": "Confirm",
       "delete": "Delete",
       "deleting": "Deleting…",
-      "edit": "Edit"
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "resetZoom": "Reset",
+      "previous": "Previous",
+      "next": "Next"
     },
     "states": {
       "loading": "Loading…",

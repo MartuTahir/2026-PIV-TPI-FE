@@ -247,7 +247,6 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [iconOnly]="true"
                 [ariaLabel]="
                   'accounting.inventory.previousPage' | t: { scope: (group.section.labelKey | t) }
                 "
@@ -255,6 +254,7 @@
                 (click)="turnPage(group.section.scope, group.page - 1)"
               >
                 <generic-icon class="left" name="chevron" [size]="14" />
+                {{ 'common.actions.previous' | t }}
               </generic-button>
               <span class="page" aria-live="polite">
                 {{
@@ -264,13 +264,13 @@
               <generic-button
                 variant="ghost"
                 size="sm"
-                [iconOnly]="true"
                 [ariaLabel]="
                   'accounting.inventory.nextPage' | t: { scope: (group.section.labelKey | t) }
                 "
                 [disabled]="group.page >= group.pageCount - 1"
                 (click)="turnPage(group.section.scope, group.page + 1)"
               >
+                {{ 'common.actions.next' | t }}
                 <generic-icon class="right" name="chevron" [size]="14" />
               </generic-button>
             </div>

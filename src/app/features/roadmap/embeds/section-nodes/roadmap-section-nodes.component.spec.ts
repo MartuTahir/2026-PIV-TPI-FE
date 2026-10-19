@@ -273,7 +273,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   it('removes a node from its row button, named in its accessible label, once confirmed', () => {
     const { fixture, section, node } = firstNodeWhere(() => true);
     const remove = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      `[aria-label="Quitar el nodo ${node.name}"]`,
+      `[aria-label="Eliminar el nodo ${node.name}"]`,
     );
 
     remove?.click();
@@ -719,7 +719,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(labels.some(l => l.includes('Editar'))).toBe(true);
       // Rules are edited inside the node dialog now: no separate button on the row.
       expect(labels.some(l => l.includes('Reglas'))).toBe(false);
-      expect(labels).toContain('✕');
+      expect(labels).toContain('Eliminar');
       expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
         true,
       );

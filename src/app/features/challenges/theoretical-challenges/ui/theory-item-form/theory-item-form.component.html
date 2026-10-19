@@ -187,13 +187,12 @@
               @if (saAnswers().length > 1) {
                 <generic-button
                   variant="ghost"
-                  size="sm"
-                  iconOnly
                   destructive
+                  size="sm"
                   [ariaLabel]="'theoryForm.removeAnswer' | t: { n: $index + 1 }"
                   (click)="removeSaAnswer($index)"
                 >
-                  <generic-icon name="close" [size]="16" />
+                  {{ 'common.actions.delete' | t }}
                 </generic-button>
               }
             </div>
@@ -309,11 +308,12 @@
                   @if (mwGaps().length > 1) {
                     <generic-button
                       variant="ghost"
+                      destructive
                       size="sm"
                       (click)="removeMwGap(gapIdx)"
                       [title]="'theoryForm.removeGapTitle' | t"
                     >
-                      ✕ {{ 'theoryForm.removeGap' | t }}
+                      {{ 'theoryForm.removeGap' | t }}
                     </generic-button>
                   }
                 </div>
@@ -346,13 +346,12 @@
                       @if (gap.options.length > 2) {
                         <generic-button
                           variant="ghost"
-                          size="sm"
-                          iconOnly
                           destructive
+                          size="sm"
                           [ariaLabel]="'theoryForm.removeOption' | t: { n: optIdx + 1 }"
                           (click)="removeMwGapOption(gapIdx, optIdx)"
                         >
-                          <generic-icon name="close" [size]="16" />
+                          {{ 'common.actions.delete' | t }}
                         </generic-button>
                       }
                     </div>
@@ -471,13 +470,12 @@
           @if (calcVariables().length > 1) {
             <generic-button
               variant="ghost"
-              size="sm"
-              iconOnly
               destructive
+              size="sm"
               [ariaLabel]="'theoryForm.removeVariable' | t: { n: v + 1 }"
               (click)="removeCalcVariable(v)"
             >
-              <generic-icon name="close" [size]="16" />
+              {{ 'common.actions.delete' | t }}
             </generic-button>
           }
         </div>
