@@ -121,3 +121,8 @@ Independent verifier at the end of the feature (Verification trigger).
   GREEN; 278/278 auto-grading). Left as advisories: canonical normalizations on a real edit (`30.0` → `30`,
   explicit `visibility: tests` and `methods: []` dropped, comments dropped), cards added while the YAML is invalid
   are not written.
+- L7 (19/10/2026, verification): second `verify` failed in `template-authoring-v2-page.component.spec.ts` (its
+  `AutoGradingStore` mock had no `cards`/`suitesUnsupported`); mock completed in e0d8315d0 (70/70). Third
+  `verify`: lint 0 errors (60 pre-existing warnings, none in touched files), 13082 tests passed, 2 failed in
+  `courses/ui/invitation-code-chip` (clipboard), untouched by this branch; that spec passes alone (5/5), so it is
+  flaky under the full run. Not pushed; no PR (L5). Next: push when the user says so and ask for validation.
