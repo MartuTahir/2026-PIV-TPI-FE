@@ -14,14 +14,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericDisclosure,
+  GenericConfirmModal,
   GenericInput,
-  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -84,12 +83,11 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericInput,
-    GenericModal,
     GenericSelect,
     GenericSwitch,
-    OverlayFocusDirective,
     AttendanceStatusesEditorComponent,
     HelpHintComponent,
     TPipe,
@@ -255,62 +253,38 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       }
     </div>
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <generic-confirm-modal
       [open]="statusToRemove() !== null"
       [title]="'courses.attendance.settings.confirmRemove.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelRemoveStatus()"
-    >
-      <p>{{ 'courses.attendance.settings.confirmRemove.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button variant="secondary" cdkFocusInitial (click)="cancelRemoveStatus()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmRemoveStatus()">
-          {{ 'courses.attendance.settings.confirmRemove.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.settings.confirmRemove.body' | t"
+      [confirmLabel]="'courses.attendance.settings.confirmRemove.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmRemoveStatus()"
+      (cancelled)="cancelRemoveStatus()"
+    />
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <generic-confirm-modal
       [open]="confirmation() === 'HIGH'"
       [title]="'courses.attendance.settings.confirmHigh.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelHide()"
-    >
-      <p>{{ 'courses.attendance.settings.confirmHigh.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button variant="secondary" cdkFocusInitial (click)="cancelHide()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmHide()">
-          {{ 'courses.attendance.settings.confirmHigh.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.settings.confirmHigh.body' | t"
+      [confirmLabel]="'courses.attendance.settings.confirmHigh.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmHide()"
+      (cancelled)="cancelHide()"
+    />
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <generic-confirm-modal
       [open]="confirmation() === 'ALL'"
       [title]="'courses.attendance.settings.confirmAll.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="cancelHide()"
-    >
-      <p>{{ 'courses.attendance.settings.confirmAll.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button variant="secondary" cdkFocusInitial (click)="cancelHide()">
-          {{ 'courses.common.cancel' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmHide()">
-          {{ 'courses.attendance.settings.confirmAll.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.settings.confirmAll.body' | t"
+      [confirmLabel]="'courses.attendance.settings.confirmAll.confirm' | t"
+      [cancelLabel]="'courses.common.cancel' | t"
+      [destructive]="true"
+      (confirmed)="confirmHide()"
+      (cancelled)="cancelHide()"
+    />
   `,
   styles: `
     .settings {
@@ -426,14 +400,6 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
     .rule-help {
       font-size: var(--fs-small, 0.875rem);
       color: var(--text-secondary);
-    }
-
-    .modal-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 0.5rem;
-      margin-top: 1rem;
     }
   `,
 })
