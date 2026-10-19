@@ -68,8 +68,9 @@ type RosterRole = 'STUDENT' | 'PROFESSOR';
  * Loads the caller's active cohorts, their rosters, the group channels, the
  * conversations and the unread breakdown, and exposes every read as a signal.
  *
- * The search scope is the roster of the selected course only: the panel never
- * reads the global user directory, so a student session stays inside its courses.
+ * Students and professors search the roster of the selected course. An admin has
+ * no course: their list and their search use the staff directory (admins and
+ * professors), which loads on its own and does not wait for the cohorts call.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatPanelDataService {
@@ -113,6 +114,7 @@ export class ChatPanelDataService {
               id: conversation.id,
               courseId: conversation.courseId,
               status: conversation.canWrite ? 'ACTIVE' : 'READ_ONLY',
+              members: conversation.members,
               memberIds: conversation.memberIds,
             }),
           );
@@ -165,15 +167,21 @@ export class ChatPanelDataService {
       return;
     }
     this.statusState.set('loading');
+    this.loadStaff();
     this.coursesService
       .getMyCohorts('ACTIVE')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: cohorts => {
           this.hydrate(cohorts);
-          this.loadStaff();
         },
         error: () => {
+          // An admin's directory is staff, not a cohort. A failed cohorts call
+          // must not hide that list behind the error callout.
+          if (this.actorRole() === 'ADMIN') {
+            this.hydrate([]);
+            return;
+          }
           this.statusState.set('error');
         },
       });
@@ -282,22 +290,25 @@ export class ChatPanelDataService {
   }
 
   /**
-   * People of the selected course that match the query, ready for the results list.
-   * Empty without a selected course or without a signed-in actor.
+   * People that match the query, ready for the results list.
+   * An admin searches staff even when no course is selected. Everyone else
+   * searches the selected course. Empty without a signed-in actor, and without
+   * a course when the actor is not an admin.
    */
   searchPeople(courseId: string | null, query: string): readonly PanelSearchResult[] {
-    if (!courseId) {
-      return [];
-    }
     const actor = this.actor();
     if (!actor) {
       return [];
     }
+    const scope = actor.role === 'ADMIN' ? 'staff' : courseId;
+    if (!scope) {
+      return [];
+    }
     return matchPanelPeople({
-      courseId,
+      courseId: scope,
       actor,
-      roster: this.rosterFor(courseId, actor),
-      offers: this.offersState().get(courseId) ?? [],
+      roster: this.rosterFor(scope, actor),
+      offers: actor.role === 'ADMIN' ? [] : (this.offersState().get(scope) ?? []),
       conversations: this.conversations(),
       query,
     });

@@ -65,19 +65,18 @@ describe('ChatPanelSearchResultsComponent', () => {
     return Array.from(element.querySelectorAll<HTMLElement>('.search-hint'));
   }
 
-  it('renders one row per result with the name and no role badge for a student', () => {
+  it('renders one row per result with the name and a screen-reader role', () => {
     expect(rows()).toHaveLength(2);
-    expect(element.textContent).toContain('Ana Gómez');
-    expect(element.textContent).toContain('Luis Paz');
-    expect(element.textContent).not.toContain('Alumno');
+    expect(rows()[0].querySelector('.search-name')?.textContent).toContain('Ana Gómez');
+    expect(rows()[0].querySelector('.visually-hidden')?.textContent?.trim()).toBe('Alumno');
+    expect(rows()[1].querySelector('.search-name')?.textContent).toContain('Luis Paz');
   });
 
-  it('marks a professor with a role cue and does not print the role name', () => {
+  it('marks a professor with a colour cue and a screen-reader role', () => {
     const professor = element.querySelector('.search-name-professor');
 
     expect(professor?.textContent).toContain('Luis Paz');
-    expect(element.textContent).not.toContain('Docente');
-    expect(element.textContent).not.toContain('Profesor');
+    expect(professor?.querySelector('.visually-hidden')?.textContent?.trim()).toBe('Docente');
   });
 
   it('disables every row and ignores clicks while a conversation is being opened', () => {

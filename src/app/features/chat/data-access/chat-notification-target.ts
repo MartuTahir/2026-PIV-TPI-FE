@@ -3,6 +3,8 @@ import { ChatPanelTab, ChatPanelTarget } from './chat-panel.models';
 
 // `/chat/direct/:id` and the bare `/chat/:id` (the one chat notifications carry) are both a
 // direct conversation: the full-page chat routes the two to the same page.
+const CHAT_URL = /^\/chat(?:\/|$)/i;
+const COURSE_CHAT_URL = /^\/courses\/[0-9a-f-]{36}\/chat(?:\/|$)/i;
 const DIRECT_URL = /^\/chat\/(?:direct\/)?([0-9a-f-]{36})$/i;
 const COURSE_URL = /^\/chat\/courses\/([0-9a-f-]{36})$/i;
 const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
@@ -19,6 +21,12 @@ export interface ResolvedPanelTarget {
  * url is not a direct conversation or a course room (other chat urls keep navigating).
  * A course room keeps the `?message=` a mention points at; a malformed one is dropped.
  */
+/** True when the url is a chat route. Those routes no longer open a screen of their own. */
+export function isChatUrl(url: string | null): boolean {
+  const path = (url ?? '').split(/[?#]/)[0];
+  return CHAT_URL.test(path) || COURSE_CHAT_URL.test(path);
+}
+
 export function chatTargetFromUrl(url: string | null): ChatPanelTarget | null {
   const [path, query = ''] = (url ?? '').split('#', 1)[0].split('?', 2);
   const direct = DIRECT_URL.exec(path);

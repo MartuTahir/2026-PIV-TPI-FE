@@ -39,6 +39,12 @@ export interface ArchiveFlags {
 }
 
 /** One room returned by `GET /api/notifications/chat/conversations`. */
+/** One participant of a conversation, with the role they hold in that room. */
+export interface ConversationMember {
+  readonly userId: string;
+  readonly role: string;
+}
+
 export interface Conversation {
   readonly id: string;
   readonly kind: ConversationKind;
@@ -47,6 +53,11 @@ export interface Conversation {
   readonly canWrite: boolean;
   readonly archive: ArchiveFlags;
   readonly memberIds: readonly string[];
+  /**
+   * Participants with their role. Absent on older payloads: the ids stay in
+   * `memberIds` and the role is resolved from the roster.
+   */
+  readonly members?: readonly ConversationMember[];
   /** Whether the signed-in person silenced the notices of this room (HU3/17). */
   readonly muted: boolean;
 }
@@ -206,7 +217,9 @@ function readMembers(raw: Record<string, unknown>): CourseChannelMember[] {
   if (!Array.isArray(raw['memberIds'])) return [];
   return raw['memberIds'].flatMap(memberId => {
     const userId = firstText(memberId);
-    return userId ? [{ userId, role: 'STUDENT' }] : [];
+    // Ids alone do not say who teaches. An empty role is resolved later from the
+    // roster, instead of labelling every author as a student.
+    return userId ? [{ userId, role: '' }] : [];
   });
 }
 

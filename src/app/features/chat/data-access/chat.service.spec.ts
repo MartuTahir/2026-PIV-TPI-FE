@@ -212,7 +212,7 @@ describe('ChatService', () => {
       courseId: 'course-1',
       type: 'COURSE_GROUP',
       status: 'ACTIVE',
-      members: [{ userId: 'user-1', role: 'STUDENT' }],
+      members: [{ userId: 'user-1', role: '' }],
     });
   });
 

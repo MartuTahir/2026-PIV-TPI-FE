@@ -5,6 +5,7 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
@@ -65,6 +66,9 @@ export interface CourseChannelMessage {
     >
       <div class="message__meta">
         <span class="message__name">{{ heading() }}</span>
+        @if (roleLabelKey(); as key) {
+          <span class="message__sr-only">{{ key | t }}</span>
+        }
         @if (showInstitutional()) {
           <app-institutional-message-badge />
         }
@@ -302,6 +306,9 @@ export class ChannelMessageItemComponent {
   readonly segments = computed(() =>
     mentionSegments(this.message().text, this.message().mentions ?? []),
   );
+
+  /** Role announced to assistive tech. The visible heading stays the person's name. */
+  readonly roleLabelKey = computed(() => chatRoleLabelKey(this.message().authorRole));
 
   readonly heading = computed(() => {
     const name = this.message().authorName?.trim();

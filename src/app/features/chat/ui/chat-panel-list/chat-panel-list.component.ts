@@ -22,6 +22,7 @@ import type { GenericTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChatPanelTab, PanelPersonRow } from '../../data-access/chat-panel.models';
+import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { PanelRow } from '../../data-access/chat-panel.logic';
 import { statusFor } from '../../data-access/presence.logic';
 import type { PresenceStatus } from '../../data-access/presence.models';
@@ -151,6 +152,9 @@ export class ChatPanelListComponent {
   presenceOfPerson(userId: string): PresenceStatus {
     return statusFor(this.presence(), userId);
   }
+
+  /** Screen-reader label of a role. The row keeps the colour cue and the name. */
+  protected readonly roleLabelKey = chatRoleLabelKey;
 
   /** Row label: the group room name, the counterpart name, or the unknown-person fallback. */
   displayName(row: PanelRow): string {

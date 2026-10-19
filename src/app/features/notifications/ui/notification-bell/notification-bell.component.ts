@@ -21,7 +21,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
-import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
@@ -65,7 +65,6 @@ export class NotificationBellComponent {
   private readonly i18n = inject(I18nPort);
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
-  private readonly chatPanel = inject(ChatPanelStateService);
   private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
 
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
@@ -165,8 +164,8 @@ export class NotificationBellComponent {
   openItem(item: UserNotification): void {
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    // A chat notification opens the floating chat panel on its conversation, not the full page.
-    if (item.targetUrl && !this.chatPanel.openFromUrl(item.targetUrl)) {
+    // Chat itself opens only from the button beside this bell.
+    if (item.targetUrl && !isChatUrl(item.targetUrl)) {
       void this.router.navigateByUrl(item.targetUrl);
     }
   }

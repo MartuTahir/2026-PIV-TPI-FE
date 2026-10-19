@@ -45,7 +45,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
           }
         </div>
 
-        @if (!compact()) {
+        @if (showsCourseField()) {
           <!-- Course Selector / Filter bar -->
           <div class="appeals-inbox__course-bar">
             <label for="course-id-input" class="appeals-inbox__course-label">
@@ -283,7 +283,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     }
 
     .appeals-inbox--compact .appeals-inbox__title {
-      font-size: 1rem;
+      font-size: var(--fs-body);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -295,8 +295,15 @@ export class ProfessorAppealsInboxComponent {
 
   /** Optional input when embedding component with predefined course. */
   readonly courseIdInput = input<string | null>(null);
-  /** Fits the floating chat panel: no manual course id and a shorter header. */
+  /**
+   * Fits the floating chat panel: shorter header, and the course field stays
+   * hidden when the panel already chose a course. An admin has no course, so
+   * the field stays visible and the queue can load.
+   */
   readonly compact = input(false);
+
+  /** The manual course field is the only way to pick a course when none is bound. */
+  readonly showsCourseField = computed(() => !this.compact() || !this.courseIdInput());
 
   /** Internal signal tracking the currently selected course UUID. */
   private readonly selectedCourseId = signal<string | null>(null);

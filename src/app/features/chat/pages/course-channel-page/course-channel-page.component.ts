@@ -145,6 +145,7 @@ export class CourseChannelPageComponent {
       id: conversation.id,
       courseId: conversation.courseId,
       status: conversation.canWrite ? 'ACTIVE' : 'READ_ONLY',
+      members: conversation.members,
       memberIds: conversation.memberIds,
     });
   });
@@ -210,7 +211,8 @@ export class CourseChannelPageComponent {
     const viewerId = this.authorId();
     return channel.members.flatMap(member => {
       const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
-      return name ? [{ userId: member.userId, name, role: member.role }] : [];
+      const role = this.roleFor(member.userId);
+      return name && role ? [{ userId: member.userId, name, role }] : [];
     });
   });
 
@@ -304,6 +306,12 @@ export class CourseChannelPageComponent {
   }
 
   private roleFor(authorId: string): string | null {
-    return this.channel()?.members.find(member => member.userId === authorId)?.role ?? null;
+    const listed = this.channel()
+      ?.members.find(member => member.userId === authorId)
+      ?.role.trim();
+    if (listed) {
+      return listed;
+    }
+    return this.people.roleOf(authorId);
   }
 }

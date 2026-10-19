@@ -29,6 +29,18 @@ export interface RosterPerson {
   readonly role: ParticipantRole;
 }
 
+/**
+ * Dictionary key of a role a screen reader can announce.
+ * Colour alone is not enough (WCAG 2.2 AA, 1.4.1): the visible label stays the
+ * person's name, and this text is the non-visual cue.
+ */
+export function chatRoleLabelKey(role: string | null | undefined): string | null {
+  if (role === 'PROFESSOR' || role === 'TEACHER') return 'chat.panel.role.professor';
+  if (role === 'STUDENT') return 'chat.panel.role.student';
+  if (role === 'ADMIN') return 'chat.panel.role.admin';
+  return null;
+}
+
 /** Maps a platform or roster role onto the four roles the chat service deserializes. */
 export function chatRole(role: string | null | undefined): ParticipantRole {
   if (role === 'STUDENT') return 'STUDENT';

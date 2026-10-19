@@ -4024,7 +4024,9 @@
       "members": "{{ count }} miembros",
       "unreadAria": "{{ count }} sin leer",
       "role": {
-        "professor": "Docente"
+        "professor": "Docente",
+        "student": "Alumno",
+        "admin": "Administrador"
       },
       "filters": {
         "label": "Filtrar por rol",

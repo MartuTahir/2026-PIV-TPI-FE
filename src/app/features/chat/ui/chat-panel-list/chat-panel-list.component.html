@@ -52,6 +52,9 @@
               <generic-avatar size="md" [name]="person.name" aria-hidden="true" />
               <span class="conv-body">
                 <span class="conv-name">{{ person.name }}</span>
+                @if (roleLabelKey(person.role); as key) {
+                  <span class="visually-hidden">{{ key | t }}</span>
+                }
                 <app-presence-dot [status]="presenceOfPerson(person.userId)" />
                 @if (person.muted) {
                   <generic-badge tone="neutral" size="sm" class="conv-muted">
@@ -96,6 +99,9 @@
             }
             <span class="conv-body">
               <span class="conv-name">{{ displayName(row) }}</span>
+              @if (row.isProfessor) {
+                <span class="visually-hidden">{{ 'chat.panel.role.professor' | t }}</span>
+              }
               @if (!row.isGroup) {
                 <app-presence-dot [status]="presenceOf(row)" />
               }

@@ -228,6 +228,47 @@ describe('CourseChannelPageComponent', () => {
     expect(channelState.initializeChannel).toHaveBeenCalledWith('group-room');
   });
 
+  it('keeps the professor role when the sala grupal is opened from member ids', () => {
+    chatService.channelError.set(new Error('missing'));
+    chatService.conversationRows.set([
+      {
+        id: 'group-room',
+        kind: 'GROUP',
+        courseId: 'course-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['student-1', 'teacher-1'],
+        members: [
+          { userId: 'teacher-1', role: 'PROFESSOR' },
+          { userId: 'student-1', role: 'STUDENT' },
+        ],
+        muted: false,
+      },
+    ]);
+    TestBed.inject(ChatPeopleDirectory).remember([
+      { userId: 'teacher-1', name: 'Brenda Gil', role: 'STUDENT' },
+      { userId: 'student-1', name: 'Ana Álvarez', role: 'STUDENT' },
+    ]);
+    channelState.messages.set([
+      delivered('m-teacher', 'hola curso'),
+      { ...delivered('m-student', 'presente'), authorId: 'student-1' },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.messages().map(message => message.authorRole)).toEqual([
+      'PROFESSOR',
+      'STUDENT',
+    ]);
+    expect(fixture.componentInstance.mentionCandidates()).toEqual([
+      { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
+    ]);
+  });
+
   it('seeds the shared state with the REST history', () => {
     expect(channelState.seedDelivered).toHaveBeenCalledWith(expect.any(Array), 'student-1');
   });

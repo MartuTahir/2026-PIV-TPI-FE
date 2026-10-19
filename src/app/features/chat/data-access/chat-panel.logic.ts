@@ -241,7 +241,7 @@ export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult
       access: person.access,
       existingConversationId: existingConversationId(
         args.conversations,
-        args.courseId,
+        args.actor.role === 'ADMIN' ? null : args.courseId,
         person.userId,
       ),
     }))
