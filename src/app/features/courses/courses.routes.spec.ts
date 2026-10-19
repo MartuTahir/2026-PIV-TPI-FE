@@ -10,6 +10,7 @@ import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-hi
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
 import { AttendanceManualPageComponent } from './pages/attendance/attendance-manual-page/attendance-manual-page.component';
 import { AttendanceQrPageComponent } from './pages/attendance/attendance-qr-page/attendance-qr-page.component';
+import { AttendanceRankingPageComponent } from './pages/attendance/attendance-ranking-page/attendance-ranking-page.component';
 import { AttendanceSettingsPageComponent } from './pages/attendance/attendance-settings-page/attendance-settings-page.component';
 import { AttendanceStartPageComponent } from './pages/attendance/attendance-start-page/attendance-start-page.component';
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
@@ -130,7 +131,7 @@ describe('COURSES_ROUTES', () => {
     expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
-  it('lazy loads the attendance shell with its five screens', async () => {
+  it('lazy loads the attendance shell with its six screens', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const attendance = children.find(child => child.path === 'attendance');
     if (!attendance?.loadComponent) {
@@ -139,7 +140,14 @@ describe('COURSES_ROUTES', () => {
 
     expect((await attendance.loadComponent()) as Type<unknown>).toBe(AttendanceLayoutPageComponent);
     const screens = new Map((attendance.children ?? []).map(child => [child.path, child]));
-    expect([...screens.keys()]).toEqual(['', 'manual', 'qr/:classId', 'history', 'settings']);
+    expect([...screens.keys()]).toEqual([
+      '',
+      'manual',
+      'qr/:classId',
+      'history',
+      'settings',
+      'ranking',
+    ]);
     expect(screens.get('')?.pathMatch).toBe('full');
     expect((await screens.get('')?.loadComponent?.()) as Type<unknown>).toBe(
       AttendanceStartPageComponent,
@@ -155,6 +163,9 @@ describe('COURSES_ROUTES', () => {
     );
     expect((await screens.get('settings')?.loadComponent?.()) as Type<unknown>).toBe(
       AttendanceSettingsPageComponent,
+    );
+    expect((await screens.get('ranking')?.loadComponent?.()) as Type<unknown>).toBe(
+      AttendanceRankingPageComponent,
     );
   });
 
