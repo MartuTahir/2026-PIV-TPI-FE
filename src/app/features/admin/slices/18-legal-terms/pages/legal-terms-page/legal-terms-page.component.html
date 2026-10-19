@@ -200,7 +200,13 @@
 </section>
 
 @if (schedulingId() && !scheduleConfirmPending()) {
-  <generic-modal [open]="true" [title]="'admin.legalTerms.scheduleTitle' | t" size="md">
+  <generic-modal
+    [open]="true"
+    [title]="'admin.legalTerms.scheduleTitle' | t"
+    size="md"
+    [dismissable]="!scheduling()"
+    (closed)="cancelScheduleForm()"
+  >
     <div class="field">
       <generic-input
         type="date"
@@ -290,7 +296,13 @@
 }
 
 @if (deleteCandidate(); as candidate) {
-  <generic-modal [open]="true" [title]="'admin.legalTerms.deleteConfirmTitle' | t" size="sm">
+  <generic-modal
+    [open]="true"
+    [title]="'admin.legalTerms.deleteConfirmTitle' | t"
+    size="sm"
+    [dismissable]="!deleting()"
+    (closed)="cancelDelete()"
+  >
     <p>{{ 'admin.legalTerms.deleteConfirmText' | t }}</p>
     @if (deleteError()) {
       <generic-callout tone="danger">{{ deleteError() }}</generic-callout>
@@ -311,6 +323,8 @@
     [open]="true"
     [title]="'admin.legalTerms.cancelScheduleConfirmTitle' | t"
     size="sm"
+    [dismissable]="!cancellingSchedule()"
+    (closed)="cancelCancelSchedule()"
   >
     <p>{{ 'admin.legalTerms.cancelScheduleConfirmText' | t }}</p>
     @if (cancelScheduleError()) {
