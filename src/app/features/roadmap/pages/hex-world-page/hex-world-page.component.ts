@@ -919,11 +919,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.openTalk();
     } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
       this.toggleView();
-    } else if (e.key === '1' && !this.inShop()) {
+    } else if ((e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1') && !this.inShop()) {
       this.setView('first');
-    } else if (e.key === '2' && !this.inShop()) {
+    } else if ((e.key === '2' || e.code === 'Digit2' || e.code === 'Numpad2') && !this.inShop()) {
       this.setView('third');
-    } else if (e.key === '3' && !this.inShop()) {
+    } else if ((e.key === '3' || e.code === 'Digit3' || e.code === 'Numpad3') && !this.inShop()) {
       this.setView('free');
     } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
       this.toggleEffects();
