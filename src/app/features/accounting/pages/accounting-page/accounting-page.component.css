@@ -19,11 +19,12 @@
   gap: var(--space-3) var(--space-5);
 }
 
+/* 75ch keeps each subtitle on one line with the narrower sober font, within a readable measure. */
 .heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  max-width: 60ch;
+  max-width: 75ch;
 }
 
 /* The way back to the wallet, above the full list of movements. */
