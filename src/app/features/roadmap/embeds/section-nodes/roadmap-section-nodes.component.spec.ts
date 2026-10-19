@@ -532,6 +532,40 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(text(fixture)).toContain(`Se abre al completar: ${first.name}`);
   });
 
+  it('saves a unit rule with a minimum XP, shows it and opens the editor with it', () => {
+    const [first, second] = store().sections();
+    const fixture = mount(second.name);
+    const component = fixture.componentInstance;
+    const rule = { op: 'AND' as const, operands: [{ elementId: first.id }], minXp: 500 };
+
+    component.onUnitRulesSave(second.id, { mode: 'AND', prerequisiteIds: [first.id], rule });
+    fixture.detectChanges();
+
+    expect(store().sectionById(second.id)?.rule).toEqual(rule);
+    expect(text(fixture)).toContain(`Se abre al completar: ${first.name} · XP mínimo: 500`);
+
+    component.openUnitRules();
+    fixture.detectChanges();
+    const input = document.body.querySelector<HTMLInputElement>('.xp-field input');
+    expect(input?.value).toBe('500');
+  });
+
+  it('keeps the editor open and the rule as it was when the unit rule is rejected', () => {
+    const [first, second] = store().sections();
+    const fixture = mount(second.name);
+    const component = fixture.componentInstance;
+    component.openUnitRules();
+
+    component.onUnitRulesSave(second.id, {
+      mode: 'AND',
+      prerequisiteIds: [first.id],
+      rule: { op: 'AND', operands: [{ elementId: first.id }], minXp: -1 },
+    });
+
+    expect(component.unitRulesOpen()).toBe(true);
+    expect(store().sectionById(second.id)?.rule).toBeUndefined();
+  });
+
   it('makes a new node require the last node of its unit', () => {
     const { fixture, section } = unitWhere(s => s.activities.length > 0);
     const component = fixture.componentInstance;
