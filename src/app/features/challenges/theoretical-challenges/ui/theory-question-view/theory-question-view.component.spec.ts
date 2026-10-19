@@ -57,8 +57,18 @@ describe('TheoryQuestionViewComponent', () => {
       ],
     };
 
+    /** The kit host of a blank: selects name their own `<select>`, inputs still name the host. */
     const control = (el: HTMLElement, number: number): HTMLElement | null =>
-      el.querySelector<HTMLElement>(`[aria-label="Hueco ${number}"]`);
+      el
+        .querySelector<HTMLElement>(`[aria-label="Hueco ${number}"]`)
+        ?.closest<HTMLElement>('generic-select, generic-input') ?? null;
+
+    it('names the select of a blank itself, not its kit host', () => {
+      const el = render(CONTRACT_PAYLOAD);
+
+      expect(el.querySelector('select[aria-label="Hueco 1"]')).not.toBeNull();
+      expect(el.querySelector('generic-select[aria-label]')).toBeNull();
+    });
 
     it('renders one disabled control per blank, with the text between them', () => {
       const el = render(CONTRACT_PAYLOAD);
@@ -171,5 +181,22 @@ describe('TheoryQuestionViewComponent', () => {
         expect(choice?.querySelector('.question')?.textContent).toContain('hola');
       });
     }
+
+    it('names the true or false radio group with the statement', () => {
+      const el = render('TRUE_FALSE', {});
+      const group = el.querySelector('generic-radio-group');
+
+      expect(group?.classList.contains('named-choice')).toBe(true);
+      expect(group?.querySelector('legend')?.textContent).toContain('hola');
+    });
+
+    it('names each select of a missing word question by its gap', () => {
+      const el = render('MISSING_WORD', {
+        text: 'Hola ___ y ___',
+        gaps: [{ options: ['a', 'b'] }, { options: ['c', 'd'] }],
+      });
+
+      expect(el.querySelector('select[aria-label="Hueco 1"]')).not.toBeNull();
+    });
   });
 });

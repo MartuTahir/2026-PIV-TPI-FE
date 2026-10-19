@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericDrawer, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -20,7 +20,7 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
     GenericButton,
     GenericCallout,
     GenericDrawer,
-    GenericSpinner,
+    GenericSkeleton,
     OverlayFocusDirective,
     ParameterHistoryListComponent,
     TPipe,
@@ -38,9 +38,9 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
       (closed)="closed.emit()"
     >
       @if (loading()) {
-        <!-- ui-review: the spinner predates the drawer; only its indentation changed here. -->
-        <div class="loading-state">
-          <generic-spinner size="lg" [label]="'admin.backoffice.parameters.history.loading' | t" />
+        <div class="loading-state" role="status" aria-busy="true">
+          <span class="tpi-sr-only">{{ 'admin.backoffice.parameters.history.loading' | t }}</span>
+          <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
         </div>
       } @else if (error()) {
         <generic-callout

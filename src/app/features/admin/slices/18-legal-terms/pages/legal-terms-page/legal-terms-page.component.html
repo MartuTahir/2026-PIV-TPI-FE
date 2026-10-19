@@ -28,8 +28,11 @@
     <generic-callout tone="danger">{{ cancelScheduleError() }}</generic-callout>
   }
 
-  @if (versionsResource.isLoading()) {
-    <generic-spinner size="md" [label]="'admin.legalTerms.loading' | t" />
+  @if (versionsResource.isLoading() && !versionsResource.hasValue()) {
+    <div role="status" aria-busy="true">
+      <span class="tpi-sr-only">{{ 'admin.legalTerms.loading' | t }}</span>
+      <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+    </div>
   } @else if (versionsResource.error()) {
     <generic-callout tone="danger">{{ 'admin.legalTerms.loadError' | t }}</generic-callout>
   } @else {
@@ -190,7 +193,7 @@
                schedule/delete modals) are in mutually exclusive @if branches — only one
                is ever rendered at a time. -->
           <generic-button variant="primary" size="sm" [disabled]="saving()" (click)="saveDraft()">
-            {{ 'admin.legalTerms.save' | t }}
+            {{ (saving() ? 'admin.legalTerms.saving' : 'admin.legalTerms.save') | t }}
           </generic-button>
         </div>
       </div>
@@ -199,7 +202,13 @@
 </section>
 
 @if (schedulingId() && !scheduleConfirmPending()) {
-  <generic-modal [open]="true" [title]="'admin.legalTerms.scheduleTitle' | t" size="md">
+  <generic-modal
+    [open]="true"
+    [title]="'admin.legalTerms.scheduleTitle' | t"
+    size="md"
+    [dismissable]="!scheduling()"
+    (closed)="cancelScheduleForm()"
+  >
     <div class="field">
       <generic-input
         type="date"
@@ -282,14 +291,23 @@
         [disabled]="scheduling()"
         (click)="confirmScheduleNotify()"
       >
-        {{ 'admin.legalTerms.scheduleConfirmAction' | t }}
+        {{
+          (scheduling() ? 'admin.legalTerms.scheduling' : 'admin.legalTerms.scheduleConfirmAction')
+            | t
+        }}
       </generic-button>
     </div>
   </generic-modal>
 }
 
 @if (deleteCandidate(); as candidate) {
-  <generic-modal [open]="true" [title]="'admin.legalTerms.deleteConfirmTitle' | t" size="sm">
+  <generic-modal
+    [open]="true"
+    [title]="'admin.legalTerms.deleteConfirmTitle' | t"
+    size="sm"
+    [dismissable]="!deleting()"
+    (closed)="cancelDelete()"
+  >
     <p>{{ 'admin.legalTerms.deleteConfirmText' | t }}</p>
     @if (deleteError()) {
       <generic-callout tone="danger">{{ deleteError() }}</generic-callout>
@@ -299,7 +317,7 @@
         {{ 'admin.legalTerms.cancel' | t }}
       </generic-button>
       <generic-button variant="danger" size="sm" [disabled]="deleting()" (click)="confirmDelete()">
-        {{ 'admin.legalTerms.delete' | t }}
+        {{ (deleting() ? 'admin.legalTerms.deleting' : 'admin.legalTerms.delete') | t }}
       </generic-button>
     </div>
   </generic-modal>
@@ -310,6 +328,8 @@
     [open]="true"
     [title]="'admin.legalTerms.cancelScheduleConfirmTitle' | t"
     size="sm"
+    [dismissable]="!cancellingSchedule()"
+    (closed)="cancelCancelSchedule()"
   >
     <p>{{ 'admin.legalTerms.cancelScheduleConfirmText' | t }}</p>
     @if (cancelScheduleError()) {
@@ -330,7 +350,12 @@
         [disabled]="cancellingSchedule()"
         (click)="confirmCancelSchedule()"
       >
-        {{ 'admin.legalTerms.cancelSchedule' | t }}
+        {{
+          (cancellingSchedule()
+            ? 'admin.legalTerms.cancellingSchedule'
+            : 'admin.legalTerms.cancelSchedule'
+          ) | t
+        }}
       </generic-button>
     </div>
   </generic-modal>

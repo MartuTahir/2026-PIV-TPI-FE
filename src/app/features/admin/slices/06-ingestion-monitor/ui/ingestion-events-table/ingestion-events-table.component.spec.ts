@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { formatDate } from '@angular/common';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
 import {
   EVENT_TIMESTAMP_FORMAT,
@@ -24,6 +26,7 @@ describe('IngestionEventsTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IngestionEventsTableComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionEventsTableComponent);
     component = fixture.componentInstance;

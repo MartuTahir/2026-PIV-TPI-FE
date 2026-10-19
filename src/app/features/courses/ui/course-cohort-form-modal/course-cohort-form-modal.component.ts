@@ -531,15 +531,18 @@ function cohortYear(startDate: string): number {
                         <generic-badge tone="primary" appearance="solid" size="sm">
                           {{ prof.name }}
                         </generic-badge>
-                        <button
-                          type="button"
-                          class="cyan-btn"
-                          [attr.aria-label]="'courses.cohortForm.removeProfessor' | t"
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          destructive
+                          [ariaLabel]="
+                            'courses.cohortForm.removeProfessor' | t: { name: prof.name }
+                          "
                           [disabled]="submitting()"
                           (click)="removeProfessor(prof.id)"
                         >
-                          ✕
-                        </button>
+                          {{ 'common.actions.delete' | t }}
+                        </generic-button>
                       </span>
                     }
                   }

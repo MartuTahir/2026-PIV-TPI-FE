@@ -4,8 +4,14 @@
     <p class="page-subtitle">{{ 'admin.calibration.profile.subtitle' | t }}</p>
   </header>
 
-  @if (profile.isLoading()) {
-    <generic-spinner />
+  <generic-page-loading
+    [level]="3"
+    [title]="'admin.calibration.profile.loading' | t"
+    [loading]="profile.isLoading() && !profile.hasValue()"
+  />
+
+  @if (profile.isLoading() && !profile.hasValue()) {
+    <!-- GenericPageLoading above says it; nothing else to show yet. -->
   } @else if (failure(); as problem) {
     <generic-callout
       [tone]="problem.expected ? 'warning' : 'danger'"

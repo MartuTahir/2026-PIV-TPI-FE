@@ -16,6 +16,8 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
+
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
 import { eventLabel } from '../../data-access/ingestion-labels';
 
@@ -41,16 +43,21 @@ export const EVENTS_PAGE_SIZE = 10;
  */
 @Component({
   selector: 'app-ingestion-events-table',
-  standalone: true,
-  imports: [GenericEmptyState, GenericTable, GenericTableCell],
+  imports: [GenericEmptyState, GenericTable, GenericTableCell, TPipe],
   template: `
     @if (events().length === 0) {
       <generic-empty-state
-        title="Sin eventos de ingesta"
+        [title]="'Sin eventos de ingesta'"
         description="Todavía no se registró ningún evento para esta selección."
       />
     } @else {
-      <generic-table [columns]="columns" [rows]="rows()" [searchable]="false" [pageSize]="pageSize">
+      <generic-table
+        [columns]="columns"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="pageSize"
+        [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
+      >
         <ng-template genericTableCell="eventType" let-row>
           <span class="cell-title">{{ row.eventType }}</span>
         </ng-template>

@@ -5,12 +5,9 @@
 
 .review {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--page-gap);
   min-width: 0;
   color: var(--tpi-text);
-  max-width: 64rem;
-  margin-inline: auto;
-  padding-block: var(--space-5);
 }
 
 .head {
