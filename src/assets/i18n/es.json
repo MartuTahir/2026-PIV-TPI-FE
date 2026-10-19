@@ -357,6 +357,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Configuración del práctico",
+      "preparing": "Preparando contenido…",
+      "retry": "Continuar al contenido",
+      "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
+      "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
+      "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
+      "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
+    },
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
     "editTitle": "Edición de desafío",
