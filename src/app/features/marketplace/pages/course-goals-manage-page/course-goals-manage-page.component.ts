@@ -50,6 +50,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   'DRAFT',
   'FUNDED',
   'SETTLING',
+  'FORFEITING',
   'FAILED',
   'CANCELLED',
 ];

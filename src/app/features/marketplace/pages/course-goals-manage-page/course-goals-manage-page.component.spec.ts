@@ -176,6 +176,27 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(text()).not.toContain('Meta de parcial');
   });
 
+  it('offers and requests goals that are forfeiting', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    expect(fixture.componentInstance.statusTabs().map(tab => tab.id)).toContain('FORFEITING');
+    fixture.componentInstance.onStatusChange('FORFEITING');
+    fixture.detectChanges();
+
+    const req = http.expectOne(
+      r => r.url === GOALS_BASE_URL && r.params.get('status') === 'FORFEITING',
+    );
+    req.flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
+    await settle();
+  });
+
   it('publishes a draft goal directly and reloads list', async () => {
     await renderAs('PROFESSOR');
     http
