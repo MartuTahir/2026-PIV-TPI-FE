@@ -11,7 +11,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { distinctUntilChanged, skip } from 'rxjs';
+import { type Observable, defer, distinctUntilChanged, skip } from 'rxjs';
 
 import {
   GenericBadge,
@@ -54,15 +54,18 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 
 /** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
-function createErrorKey(err: unknown): string {
+function createErrorKey(err: unknown, editing = false): string {
   if (err instanceof BadgesApiError) {
     if (err.status === 409 || err.code === 'badge.duplicate-name') return DUPLICATE_NAME_KEY;
     if (err.status === 403 || err.code === 'course.not-owner') {
       return 'badges.catalog.errors.forbidden';
     }
-    if (err.status === 400) return 'badges.catalog.errors.invalid';
+    // An edit only changes name, description and icon: the criterion is not the teacher's to fix.
+    if (err.status === 400) {
+      return editing ? 'badges.catalog.errors.invalidEdit' : 'badges.catalog.errors.invalid';
+    }
   }
-  return 'badges.catalog.errors.generic';
+  return editing ? 'badges.catalog.errors.genericEdit' : 'badges.catalog.errors.generic';
 }
 
 /**
@@ -170,6 +173,8 @@ export class BadgesCatalogPageComponent {
   /** The backend accepts up to 1000 characters (BadgeValidation.DESCRIPTION_MAX_LENGTH). */
   protected readonly descriptionMax = 1000;
   protected readonly saving = signal(false);
+  /** Grows each time a form opens, closes or sends: an answer only touches the form it came from. */
+  private formAttempt = 0;
   /** i18n key of the last create error, shown in the form's danger callout. */
   protected readonly errorKey = signal<string | null>(null);
   /** The backend rejected the name (409): the Nombre field is marked invalid and linked to the error. */
@@ -236,7 +241,8 @@ export class BadgesCatalogPageComponent {
 
   protected submit(e: Event): void {
     e.preventDefault();
-    if (!this.formValid()) return;
+    // Enter in a field while a save is pending must not send a second request.
+    if (!this.formValid() || this.saving()) return;
     const editing = this.editing();
     if (editing) {
       this.saveEdit(editing);
@@ -251,22 +257,7 @@ export class BadgesCatalogPageComponent {
       valueCriterion: this.needsValue() ? this.valueCriterion()! : undefined,
       nodeId: this.showNode() ? this.nodeId()! : undefined,
     };
-
-    this.saving.set(true);
-    this.errorKey.set(null);
-    this.data.create(this.courseCohortId(), dto).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.cancelForm();
-        this.load();
-      },
-      error: (err: unknown) => {
-        this.saving.set(false);
-        this.errorKey.set(createErrorKey(err));
-        // Move focus to the field the error is about, so keyboard users can fix it right away.
-        if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
-      },
-    });
+    this.persist(() => this.data.create(this.courseCohortId(), dto), false);
   }
 
   /** Opens the form with the badge of the course to edit its name, description and icon. */
@@ -275,8 +266,10 @@ export class BadgesCatalogPageComponent {
     this.editing.set(badge);
     this.name.set(badge.name);
     this.description.set(badge.description ?? '');
-    // The backend stores the icon code in upper case; the picker's keys are lower case.
-    this.iconSel.set(badge.code.toLowerCase());
+    // The backend stores the icon code in upper case; the picker's keys are lower case. A code
+    // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
+    const icon = badge.code?.toLowerCase();
+    this.iconSel.set(icon && this.genericIcons.includes(icon) ? icon : null);
     this.type.set(badge.type);
     this.criterion.set(badge.criterion ?? null);
     this.valueCriterion.set(badge.valueCriterion ?? null);
@@ -299,17 +292,30 @@ export class BadgesCatalogPageComponent {
       valueCriterion: badge.valueCriterion,
       nodeId: badge.nodeId,
     };
+    this.persist(() => this.data.update(this.courseCohortId(), badge.badgeId, dto), true);
+  }
+
+  /**
+   * Sends a create or an edit. The request is built inside `defer`, so a mapper that throws
+   * synchronously (a badge from the backend without the criterion its type needs) still ends in
+   * the error branch instead of leaving the form stuck in "saving". The answer only touches the
+   * form it was sent from: if another one was opened meanwhile, it only reloads the catalog.
+   */
+  private persist(request: () => Observable<unknown>, editing: boolean): void {
+    const attempt = ++this.formAttempt;
     this.saving.set(true);
     this.errorKey.set(null);
-    this.data.update(this.courseCohortId(), badge.badgeId, dto).subscribe({
+    defer(request).subscribe({
       next: () => {
         this.saving.set(false);
-        this.cancelForm();
+        if (attempt === this.formAttempt) this.cancelForm();
         this.load();
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.errorKey.set(createErrorKey(err));
+        if (attempt !== this.formAttempt) return;
+        this.errorKey.set(createErrorKey(err, editing));
+        // Move focus to the field the error is about, so keyboard users can fix it right away.
         if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
@@ -345,6 +351,8 @@ export class BadgesCatalogPageComponent {
   }
 
   protected cancelForm(): void {
+    // A save still pending belongs to the form being closed: its answer must not reach the next one.
+    this.formAttempt++;
     this.showForm.set(false);
     this.editing.set(null);
     this.description.set('');

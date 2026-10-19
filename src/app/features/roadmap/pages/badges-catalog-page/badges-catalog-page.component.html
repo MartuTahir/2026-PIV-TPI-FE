@@ -218,6 +218,7 @@
                 variant="ghost"
                 size="sm"
                 class="catalog-card-edit"
+                [disabled]="saving()"
                 [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
                 (click)="startEdit(i)"
               >

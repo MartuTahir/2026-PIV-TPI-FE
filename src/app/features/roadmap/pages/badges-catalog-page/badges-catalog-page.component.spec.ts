@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -520,6 +520,51 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.formValid()).toBe(false);
       expect(badgesDataMock.update).not.toHaveBeenCalled();
       expect(comp.showForm()).toBe(true);
+    });
+
+    it('leaves "saving" when building the request throws before it is sent', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      badgesDataMock.update.mockImplementation(() => {
+        throw new Error('Criterion is required for CROSS_CUTTING badges');
+      });
+      comp.startEdit(PER_NODE_BADGE);
+
+      comp.submit(new Event('submit'));
+      harness.detectChanges();
+
+      expect(comp.saving()).toBe(false);
+      expect(comp.showForm()).toBe(true);
+      expect(harness.routeNativeElement!.textContent).toContain(
+        'Algo falló al guardar la insignia',
+      );
+    });
+
+    it('does not close or mark the form of another badge when an earlier save answers', async () => {
+      const other: BadgeCatalog = { ...PER_NODE_BADGE, badgeId: 'b-10', name: 'Otra insignia' };
+      const comp = await open([PER_NODE_BADGE, other]);
+      const pending = new Subject<BadgeCatalog>();
+      badgesDataMock.update.mockReturnValue(pending);
+      comp.startEdit(PER_NODE_BADGE);
+      comp.submit(new Event('submit'));
+
+      comp.startEdit(other);
+      pending.error(new BadgesApiError('update', 409, 'badge.duplicate-name', 'dup'));
+      harness.detectChanges();
+
+      expect(comp.editing()).toEqual(other);
+      expect(comp.showForm()).toBe(true);
+      expect(harness.routeNativeElement!.textContent).not.toContain('Ya existe una insignia');
+    });
+
+    it('opens the edit of a badge without icon code and asks to pick one', async () => {
+      const noIcon = { ...PER_NODE_BADGE, code: undefined } as unknown as BadgeCatalog;
+      const comp = await open([noIcon]);
+
+      comp.startEdit(noIcon);
+
+      expect(comp.showForm()).toBe(true);
+      expect(comp.iconSel()).toBeNull();
+      expect(comp.formValid()).toBe(false);
     });
 
     it('never offers Edit to a student, not even on the badges of the course', async () => {

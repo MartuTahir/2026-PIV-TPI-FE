@@ -81,7 +81,7 @@ export interface StudentBadges {
   pending: StudentBadge[];
 }
 
-/** Creation body (`POST /api/roadmap/courses/{courseId}/badges`). */
+/** Body of a create (`POST`) or an edit (`PUT`) of a badge of the course (T-30.1). */
 export interface NewBadge {
   name: string;
   /** Written by the teacher when editing (HU-20, T-30.1); without it, it is built from the rule. */
@@ -95,8 +95,8 @@ export interface NewBadge {
 }
 
 /**
- * Automatically builds the description for a badge from its configuration.
- * The teacher does not write the description manually in the creation form.
+ * Builds the description of a badge from its rule. Used on create, and on an edit whose
+ * description the teacher left blank (T-30.1).
  */
 export function describeBadge(
   dto: Pick<NewBadge, 'type' | 'criterion' | 'valueCriterion'>,

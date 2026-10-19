@@ -1965,6 +1965,8 @@
         "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
         "forbidden": "No tenés permisos de edición en este curso.",
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "invalidEdit": "El nombre, la descripción o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "genericEdit": "Algo falló al guardar la insignia. Intentá nuevamente en unos segundos.",
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
       },
       "bar": "Catálogo de insignias",
