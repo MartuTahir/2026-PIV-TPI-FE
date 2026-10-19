@@ -348,26 +348,21 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
   }
 
-  /** Rows that are nodes, in order: the arrows move a node only among these. */
-  private nodeRows(): NodeRow[] {
-    return this.rows().filter(r => r.kind === 'node');
-  }
-
-  /** Position of a node row among the node rows (-1 when it is not a node). */
-  private nodePosition(row: NodeRow): number {
+  /** Position of a row among all rows (-1 when not found). */
+  private rowIndex(row: NodeRow): number {
     const key = this.rowKey(row);
-    return this.nodeRows().findIndex(r => this.rowKey(r) === key);
+    return this.rows().findIndex(r => this.rowKey(r) === key);
   }
 
-  /** A node can move up only if another node precedes it (ignores pending resource rows). */
+  /** A row can move up only if another row precedes it. */
   canMoveUp(row: NodeRow): boolean {
-    return this.nodePosition(row) > 0;
+    return this.rowIndex(row) > 0;
   }
 
-  /** A node can move down only if another node follows it (ignores pending resource rows). */
+  /** A row can move down only if another row follows it. */
   canMoveDown(row: NodeRow): boolean {
-    const position = this.nodePosition(row);
-    return position >= 0 && position < this.nodeRows().length - 1;
+    const position = this.rowIndex(row);
+    return position >= 0 && position < this.rows().length - 1;
   }
 
   /** Node being dragged in the list (drag-and-drop reorder); null when not dragging. */
@@ -385,6 +380,10 @@ export class RoadmapSectionNodesComponent {
       event.preventDefault();
       return;
     }
+    if (event.dataTransfer) {
+      event.dataTransfer.setData('text/plain', this.rowKey(row));
+      event.dataTransfer.effectAllowed = 'move';
+    }
     this.dragRow.set(row);
   }
 
@@ -399,6 +398,9 @@ export class RoadmapSectionNodesComponent {
     const dragged = this.dragRow();
     if (!dragged || this.rowKey(dragged) === this.rowKey(row)) return;
     event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
     const el = event.currentTarget as HTMLElement | null;
     if (el) {
       const rect = el.getBoundingClientRect();
@@ -413,19 +415,12 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Drops the dragged row next to the target one, before or after it. A node moves in the unit's
+   * Places the dragged/moved row next to the target one, before or after it. A node moves in the unit's
    * order; a material without a node yet creates its reading node at that position, so a reading
    * can sit between two challenges instead of always landing at the end of the unit.
    */
-  onRowDrop(sectionId: string, target: NodeRow): void {
-    const dragged = this.dragRow();
-    const before = this.dropBefore();
-    this.onRowDragEnd();
-    const unit = this.unit();
-    if (!dragged || unit?.id !== sectionId) return;
-    if (this.rowKey(dragged) === this.rowKey(target)) return;
+  private placeRow(sectionId: string, dragged: NodeRow, target: NodeRow, before: boolean): void {
     if (this.isDropping()) return;
-
     this.isDropping.set(true);
     const reset = (): void => this.isDropping.set(false);
 
@@ -435,12 +430,16 @@ export class RoadmapSectionNodesComponent {
 
     if (dragged.kind === 'node') {
       if (target.kind === 'node') {
+        if (dragged.node.id === target.node.id) {
+          reset();
+          return;
+        }
         // Before/after the target node, by its own order (works with sort_order gaps).
         this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before, reset, reset);
       } else {
-        // Dropped onto a material row: send it to the end of the unit.
+        // Dropped onto or moved towards a material row: send it to after the last node.
         const last = nodeIds[nodeIds.length - 1];
-        if (last) {
+        if (last && last !== dragged.node.id) {
           this.store.moveActivityTo(sectionId, dragged.node.id, last, false, reset, reset);
         } else {
           reset();
@@ -462,14 +461,41 @@ export class RoadmapSectionNodesComponent {
       );
       return;
     }
+
+    // Both are materials without a node yet: create reading node so it advances in order.
     this.store.addActivityAt(sectionId, readingNodeOf(dragged.resource), '__end', reset, reset);
   }
 
+  /**
+   * Drops the dragged row next to the target one, before or after it.
+   */
+  onRowDrop(sectionId: string, target: NodeRow): void {
+    const dragged = this.dragRow();
+    const before = this.dropBefore();
+    this.onRowDragEnd();
+    const unit = this.unit();
+    if (!dragged || unit?.id !== sectionId) return;
+    if (this.rowKey(dragged) === this.rowKey(target)) return;
+
+    this.placeRow(sectionId, dragged, target, before);
+  }
+
+  moveRow(sectionId: string, row: NodeRow, direction: 'up' | 'down'): void {
+    const rows = this.rows();
+    const index = this.rowIndex(row);
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    const target = rows[targetIndex];
+    if (index < 0 || !target) return;
+
+    this.placeRow(sectionId, row, target, direction === 'up');
+  }
+
   moveNode(sectionId: string, nodeId: string, direction: 'up' | 'down'): void {
-    if (this.isDropping()) return;
-    this.isDropping.set(true);
-    const reset = (): void => this.isDropping.set(false);
-    this.store.moveActivity(sectionId, nodeId, direction, reset, reset);
+    const row = this.rows().find(r => r.kind === 'node' && r.node.id === nodeId);
+    if (!row) return;
+    const unit = this.unit();
+    if (unit?.id !== sectionId) return;
+    this.moveRow(sectionId, row, direction);
   }
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */
@@ -1067,8 +1093,11 @@ function catalogOf(challenges: readonly Challenge[]): ChallengePoolCatalog {
 /** Whether a node is the reading node of a resource: a file by its content id, a link by its URL. */
 function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
+  if (node.contentId && node.contentId === resource.id) return true;
   if (resource.kind === 'FILE') return node.contentId === resource.id;
-  return !!resource.url && node.resourceUrl === resource.url;
+  const nodeUrl = node.resourceUrl?.trim().replace(/\/+$/, '');
+  const resUrl = resource.url?.trim().replace(/\/+$/, '');
+  return !!resUrl && nodeUrl === resUrl;
 }
 
 /** Mandatory reading node of a resource, named after it. */

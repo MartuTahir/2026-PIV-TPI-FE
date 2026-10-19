@@ -759,7 +759,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.pendingRemoval()).toBeNull();
     });
 
-    it('offers every node action on a resource; move and remove wait for its node', () => {
+    it('offers every node action on a resource; move moves it in the section', () => {
       const { fixture } = mountWith([FILE]);
       const row = rowOf(fixture, FILE.title);
       const labels = Array.from(row.querySelectorAll('generic-button')).map(
@@ -771,7 +771,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(labels.some(l => l.includes('Reglas'))).toBe(false);
       expect(labels).toContain('✕');
       expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
-        true,
+        false,
       );
       expect(row.querySelector<HTMLButtonElement>('[aria-label="Bajar nodo"]')?.disabled).toBe(
         true,
@@ -830,6 +830,47 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       rowOf(fixture, FILE.title).querySelector<HTMLElement>('.node-title-link')?.click();
 
       expect(opened).toBe(FILE.id);
+    });
+
+    it('moves a pending resource up above a node and converts it to a reading node', () => {
+      const { fixture, section } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const resourceRow = component.rows().find(r => r.kind === 'resource');
+      if (!resourceRow) throw new Error('no resource row');
+
+      expect(component.canMoveUp(resourceRow)).toBe(true);
+
+      component.moveRow(section.id, resourceRow, 'up');
+      fixture.detectChanges();
+
+      const created = store()
+        .sectionById(section.id)
+        ?.activities.find(a => a.contentId === FILE.id);
+      expect(created).toBeDefined();
+      expect(created?.name).toBe(FILE.title);
+      expect(created?.type).toBe('theory');
+    });
+
+    it('sets dataTransfer payload on row dragstart', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const row = component.rows()[0];
+      const dataStore: Record<string, string> = {};
+      const fakeEvent = {
+        preventDefault: vi.fn(),
+        dataTransfer: {
+          setData: (type: string, val: string) => {
+            dataStore[type] = val;
+          },
+          effectAllowed: '',
+        },
+      } as unknown as DragEvent;
+
+      component.onRowDragStart(fakeEvent, row);
+
+      expect(component.dragRow()).toBe(row);
+      expect(dataStore['text/plain']).toBe(component.rowKey(row));
+      expect(fakeEvent.dataTransfer?.effectAllowed).toBe('move');
     });
 
     it('hides unit configuration, drag hint, and editing actions when canWrite is false', () => {
