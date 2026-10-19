@@ -7471,6 +7471,26 @@
       "calibrationAssignments": {
         "title": "Asignaciones de calibración",
         "description": "Qué calibración corrige cada desafío y qué intentos esperan una"
+      },
+      "calibrationSkills": {
+        "title": "Catálogo de skills",
+        "description": "Las skills que puede usar el Evaluador"
+      },
+      "calibrationPresets": {
+        "title": "Presets de evaluación",
+        "description": "Rúbricas compartidas para empezar un curso"
+      },
+      "calibrationPacks": {
+        "title": "Packs de rúbrica",
+        "description": "Rúbricas con dimensiones propias del curso"
+      },
+      "calibrationPack": {
+        "title": "Pack de rúbrica",
+        "description": "Dimensiones, Golden Set y publicación del pack"
+      },
+      "calibrationShadow": {
+        "title": "Corridas shadow",
+        "description": "Comparar una rúbrica candidata con la activa"
       }
     },
     "archiveErrors": {
@@ -9814,6 +9834,186 @@
           "loading": "Estimando el contexto…",
           "error": "No se pudo estimar el contexto. Podés iniciar igual: el servidor lo controla al correr.",
           "retry": "Estimar de nuevo"
+        }
+      },
+      "skillCatalog": {
+        "link": "Catálogo de skills",
+        "title": "Catálogo de skills del Evaluador",
+        "intro": "Las skills públicas y las tuyas. Cuáles usa el curso se elige al iniciar la calibración.",
+        "tagLabel": "Filtrar por etiqueta",
+        "tagPlaceholder": "Por ejemplo, programación",
+        "clear": "Borrar búsqueda",
+        "loadError": "No se pudo cargar el catálogo de skills.",
+        "empty": "Todavía no hay skills",
+        "noMatch": "Ninguna skill tiene esa etiqueta",
+        "emptyBody": "Probá con otra etiqueta o borrá el filtro.",
+        "version": "versión {{ version }}",
+        "tags": "Etiquetas",
+        "instruction": "Ver la instrucción",
+        "instructionError": "No se pudo leer la instrucción de esta skill.",
+        "visibility": {
+          "PUBLIC": "Pública",
+          "PRIVATE": "Privada"
+        }
+      },
+      "presets": {
+        "link": "Presets compartidos",
+        "title": "Presets de evaluación",
+        "intro": "Rúbricas modulares que publicaron otros docentes, a veces con su Golden Set. Clonar uno crea un pack en borrador en este curso.",
+        "searchLabel": "Buscar presets",
+        "searchPlaceholder": "Título o descripción",
+        "loadError": "No se pudieron cargar los presets.",
+        "empty": "Todavía no hay presets",
+        "noMatch": "Ningún preset coincide con la búsqueda",
+        "emptyBody": "Cuando un docente publique uno, aparece acá.",
+        "meta": "{{ author }} · {{ dimensions }} dimensiones · {{ cases }} casos · {{ date }}",
+        "detail": "Ver detalle",
+        "detailError": "No se pudo cargar el detalle del preset.",
+        "prompt": "Prompt sugerido",
+        "dimensions": "Dimensiones",
+        "cases": "Trae {{ count }} casos de Golden Set.",
+        "clone": "Clonar al curso",
+        "cloning": "Clonando…",
+        "cloned": "Preset clonado",
+        "clonedBody": "Se creó un pack en borrador con su rúbrica.",
+        "clonedWithCases": "Se creó un pack en borrador con su rúbrica y un Golden Set en borrador con sus casos.",
+        "noun": "presets",
+        "nav": "Páginas de presets de",
+        "visibility": {
+          "PUBLIC": "Público",
+          "PRIVATE": "Privado",
+          "COURSE": "Del curso"
+        },
+        "errors": {
+          "forbidden": "No tenés permiso para clonar en este curso.",
+          "notFound": "El preset ya no está disponible."
+        }
+      },
+      "packs": {
+        "link": "Packs de rúbrica",
+        "title": "Packs de rúbrica",
+        "intro": "Un pack es una rúbrica con dimensiones propias en lugar de las cinco institucionales. Se publica junto con un Golden Set que puntúe cada dimensión.",
+        "back": "Volver a los packs",
+        "createTitle": "Nuevo pack",
+        "create": "Crear pack",
+        "listTitle": "Packs del curso",
+        "loadError": "No se pudieron cargar los packs del curso.",
+        "empty": "Todavía no hay packs",
+        "emptyBody": "Creá uno o cloná un preset compartido.",
+        "version": "versión {{ version }}",
+        "dimensionCount": "{{ count }} dimensiones",
+        "edit": "Editar",
+        "view": "Ver",
+        "reload": "Recargar",
+        "editor": {
+          "title": "Pack de rúbrica",
+          "intro": "Cada dimensión necesita nombre, clave, criterio, peso y los tres anclajes (comportamiento, ejemplo y puntaje), también en borrador. Para publicar, los pesos tienen que sumar 100.",
+          "name": "Nombre del pack",
+          "dimensions": "Dimensiones",
+          "totalWeight": "Pesos: {{ total }} de 100",
+          "noDimensions": "El pack todavía no tiene dimensiones.",
+          "untitled": "Dimensión {{ n }}",
+          "label": "Nombre",
+          "key": "Clave técnica",
+          "keyHint": "Única en el pack. Los casos del Golden Set la usan para puntuar.",
+          "addDimension": "Agregar dimensión",
+          "removeDimension": "Quitar dimensión",
+          "save": "Guardar borrador",
+          "saving": "Guardando…",
+          "saved": "Borrador guardado",
+          "goldenSet": "Golden Set y publicación",
+          "goldenSetIntro": "Para publicar, cada caso del Golden Set elegido tiene que tener puntaje en todas las dimensiones del pack.",
+          "noGoldenSet": "El curso no tiene un Golden Set publicado con al menos 3 casos.",
+          "publish": "Publicar pack",
+          "publishing": "Publicando…",
+          "published": "Pack publicado",
+          "derive": "Preparar un Golden Set para el pack",
+          "deriving": "Preparando…",
+          "deriveHint": "Preparar copia el Golden Set elegido en un borrador nuevo para completar los puntajes de las dimensiones del pack.",
+          "derived": "Golden Set preparado",
+          "derivedBody": "Completá los puntajes de cada caso y publicalo; después publicá el pack con él.",
+          "removeTitle": "Retirar el pack",
+          "removeIntro": "Se puede retirar mientras todas sus versiones sean borradores sin usar.",
+          "remove": "Retirar pack",
+          "removeBody": "Se retira el pack entero, con todas sus versiones. No se puede deshacer.",
+          "removeConfirm": "Retirar",
+          "removed": "Pack retirado",
+          "example": "Ejemplo"
+        },
+        "errors": {
+          "required": "Completá este campo.",
+          "duplicateKey": "Otra dimensión ya usa esta clave.",
+          "noDimensions": "Agregá al menos una dimensión para publicar.",
+          "weights": "Los pesos suman {{ total }}: tienen que sumar 100 para publicar.",
+          "invalid": "El servidor rechazó el pack: {{ detail }}",
+          "stale": "El pack cambió en otro dispositivo o ya no es un borrador. Recargalo antes de seguir.",
+          "notPublishable": "El pack ya no es un borrador que se pueda publicar. Recargalo.",
+          "nextConflict": "Solo un pack publicado tiene versión siguiente.",
+          "removeConflict": "No se puede retirar: alguna versión está publicada o ya se usó en una calibración."
+        }
+      },
+      "shadow": {
+        "link": "Corridas shadow",
+        "title": "Corridas shadow",
+        "intro": "Una rúbrica candidata corrige los mismos casos que la calibración activa, sin cambiar nada. El resultado dice cuánto se separan y si conviene calibrar con ella.",
+        "startTitle": "Nueva corrida shadow",
+        "needsActive": "El curso necesita una calibración activa para comparar.",
+        "noCandidate": "El curso todavía no tiene otra rúbrica para probar.",
+        "candidate": "Rúbrica candidata",
+        "candidateOption": "{{ name }} · versión {{ version }} · {{ state }}",
+        "sourceLabel": "Casos",
+        "source": {
+          "GOLDEN_SET": "Golden Set del curso",
+          "TUTOR_CONVERSATIONS": "Conversaciones del tutor"
+        },
+        "noGoldenSet": "No hay un Golden Set publicado con al menos 3 casos: usá las conversaciones del tutor.",
+        "sampleSize": "Cantidad de casos",
+        "sampleHint": "Vacío usa {{ value }}, el máximo.",
+        "threshold": "Umbral de diferencia",
+        "thresholdHint": "Puntos de diferencia para contar un caso como divergente. Vacío usa {{ value }}.",
+        "start": "Iniciar corrida",
+        "starting": "Iniciando…",
+        "started": "Corrida shadow en cola",
+        "listTitle": "Corridas del curso",
+        "empty": "Todavía no hay corridas shadow",
+        "emptyBody": "Iniciá una para comparar una rúbrica nueva antes de calibrar.",
+        "meta": "{{ date }} · {{ source }} · {{ size }} casos · umbral {{ threshold }}",
+        "progress": "Avance de la corrida",
+        "failed": "La corrida falló ({{ code }}).",
+        "state": {
+          "QUEUED": "En cola",
+          "RUNNING": "Corriendo",
+          "COMPLETED": "Terminada",
+          "FAILED": "Fallida"
+        },
+        "recommendation": {
+          "PROCEED_TO_CALIBRATION": "Se puede calibrar con la candidata",
+          "REVIEW": "Conviene revisar",
+          "INSUFFICIENT_DATA": "No hay datos suficientes"
+        },
+        "recommendationBody": {
+          "PROCEED_TO_CALIBRATION": "Las dos rúbricas corrigen parecido. El paso siguiente es una calibración con la candidata.",
+          "REVIEW": "Hay casos con mucha diferencia: miralos antes de calibrar.",
+          "INSUFFICIENT_DATA": "Se compararon pocos casos para sacar una conclusión. Probá con más casos."
+        },
+        "summary": {
+          "compared": "Casos comparados",
+          "comparedValue": "{{ compared }} de {{ total }} ({{ failed }} con error)",
+          "mae": "Diferencia promedio",
+          "bias": "Sesgo de la candidata",
+          "maxDivergence": "Mayor diferencia",
+          "overThreshold": "Casos sobre el umbral",
+          "vsHuman": "Error contra la nota docente",
+          "vsHumanValue": "activa {{ baseline }} · candidata {{ candidate }}"
+        },
+        "divergentTitle": "Casos con más diferencia",
+        "delta": "{{ ref }}: activa {{ baseline }} · candidata {{ candidate }} · diferencia {{ delta }}",
+        "errors": {
+          "sampleSize": "La cantidad de casos tiene que ser un entero de 1 a 100.",
+          "threshold": "El umbral tiene que ser mayor que 0.",
+          "noActive": "El curso no tiene una calibración activa con la que comparar.",
+          "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",
+          "notFound": "La rúbrica o el Golden Set elegidos ya no existen en el curso."
         }
       }
     },

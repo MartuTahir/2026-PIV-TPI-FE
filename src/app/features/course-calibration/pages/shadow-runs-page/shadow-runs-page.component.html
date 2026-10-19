@@ -1,0 +1,228 @@
+<section class="page" aria-labelledby="shadow-runs-title">
+  <header class="header">
+    <generic-back-link [href]="backHref()" [label]="'courses.calibration.history.back' | t" />
+    <div class="title-row">
+      <h2 id="shadow-runs-title">{{ 'courses.calibration.shadow.title' | t }}</h2>
+      <generic-button variant="ghost" size="sm" [disabled]="runs.isLoading()" (click)="retry()">
+        {{ 'courses.calibration.history.refresh' | t }}
+      </generic-button>
+    </div>
+    <p class="intro">{{ 'courses.calibration.shadow.intro' | t }}</p>
+  </header>
+
+  @if (canWrite()) {
+    <section class="block" aria-labelledby="shadow-start-title">
+      <h3 id="shadow-start-title">{{ 'courses.calibration.shadow.startTitle' | t }}</h3>
+      @if (noActive()) {
+        <generic-callout tone="info">
+          {{ 'courses.calibration.shadow.needsActive' | t }}
+        </generic-callout>
+      }
+      @if (rubricOptions().length === 0) {
+        <p class="muted">{{ 'courses.calibration.shadow.noCandidate' | t }}</p>
+      } @else {
+        <div class="form">
+          <generic-select
+            [label]="'courses.calibration.shadow.candidate' | t"
+            [options]="rubricOptions()"
+            [(value)]="candidateId"
+          />
+          <generic-select
+            [label]="'courses.calibration.shadow.sourceLabel' | t"
+            [options]="sourceOptions()"
+            [value]="source()"
+            (valueChange)="setSource($event)"
+          />
+          @if (source() === 'GOLDEN_SET') {
+            <generic-select
+              [label]="'courses.calibration.start.goldenSet' | t"
+              [options]="goldenSetOptions()"
+              [(value)]="goldenSetId"
+            />
+          }
+          <generic-input
+            type="number"
+            inputmode="numeric"
+            [min]="1"
+            [step]="1"
+            [label]="'courses.calibration.shadow.sampleSize' | t"
+            [hint]="'courses.calibration.shadow.sampleHint' | t: { value: defaultSample }"
+            [value]="sampleSize()"
+            (valueChange)="sampleSize.set($event)"
+          />
+          <generic-input
+            type="number"
+            inputmode="decimal"
+            [min]="0"
+            [step]="0.5"
+            [label]="'courses.calibration.shadow.threshold' | t"
+            [hint]="'courses.calibration.shadow.thresholdHint' | t: { value: defaultThreshold }"
+            [value]="threshold()"
+            (valueChange)="threshold.set($event)"
+          />
+        </div>
+        @if (source() === 'GOLDEN_SET' && goldenSetOptions().length === 0) {
+          <p class="muted">{{ 'courses.calibration.shadow.noGoldenSet' | t }}</p>
+        }
+        @if (formError(); as error) {
+          <generic-callout tone="warning">{{ error | t }}</generic-callout>
+        }
+        @if (startError(); as error) {
+          <generic-callout tone="danger" [live]="true">{{ error }}</generic-callout>
+        }
+        <div class="actions">
+          <generic-button variant="primary" [disabled]="!canStart()" (click)="start()">
+            {{
+              (starting()
+                ? 'courses.calibration.shadow.starting'
+                : 'courses.calibration.shadow.start'
+              ) | t
+            }}
+          </generic-button>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="block" aria-labelledby="shadow-list-title" [attr.aria-busy]="runs.isLoading()">
+    <h3 id="shadow-list-title">{{ 'courses.calibration.shadow.listTitle' | t }}</h3>
+    @if (runs.isLoading() && sortedRuns().length === 0) {
+      <generic-skeleton variant="card" />
+    } @else if (runs.error() && sortedRuns().length === 0) {
+      <generic-empty-state
+        [title]="'courses.calibration.errors.loadTitle' | t"
+        [description]="'courses.calibration.errors.load' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="retry()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (sortedRuns().length === 0) {
+      <generic-empty-state
+        [title]="'courses.calibration.shadow.empty' | t"
+        [description]="'courses.calibration.shadow.emptyBody' | t"
+      />
+    } @else {
+      @if (runs.error()) {
+        <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+          {{ 'courses.calibration.errors.load' | t }}
+        </generic-callout>
+      }
+      <ul class="runs">
+        @for (run of sortedRuns(); track run.id) {
+          <li class="run">
+            <div class="run-head">
+              <h4>{{ rubricName(run.candidate_rubric_version_id) }}</h4>
+              <generic-badge [tone]="tone(run.state)">
+                {{ 'courses.calibration.shadow.state.' + run.state | t }}
+              </generic-badge>
+            </div>
+            <p class="muted">
+              {{
+                'courses.calibration.shadow.meta'
+                  | t
+                    : {
+                        date: date(run.created_at),
+                        source: ('courses.calibration.shadow.source.' + run.source | t),
+                        size: run.sample_size,
+                        threshold: score(run.divergence_threshold),
+                      }
+              }}
+            </p>
+            @if (run.state === 'QUEUED' || run.state === 'RUNNING') {
+              <generic-progress
+                [value]="run.progress"
+                [max]="100"
+                [label]="'courses.calibration.shadow.progress' | t"
+                [valueText]="run.progress + ' %'"
+              />
+            }
+            @if (run.state === 'FAILED') {
+              <p class="failure">
+                {{ 'courses.calibration.shadow.failed' | t: { code: run.failure_code ?? '—' } }}
+              </p>
+            }
+            @if (run.summary; as summary) {
+              <generic-callout
+                [tone]="summary.recommendation === 'PROCEED_TO_CALIBRATION' ? 'success' : 'info'"
+                [title]="'courses.calibration.shadow.recommendation.' + summary.recommendation | t"
+              >
+                {{ 'courses.calibration.shadow.recommendationBody.' + summary.recommendation | t }}
+              </generic-callout>
+              <dl class="numbers">
+                <div>
+                  <dt>{{ 'courses.calibration.shadow.summary.compared' | t }}</dt>
+                  <dd>
+                    {{
+                      'courses.calibration.shadow.summary.comparedValue'
+                        | t
+                          : {
+                              compared: summary.compared_cases,
+                              total: summary.total_cases,
+                              failed: summary.failed_cases,
+                            }
+                    }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ 'courses.calibration.shadow.summary.mae' | t }}</dt>
+                  <dd>{{ score(summary.mae) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'courses.calibration.shadow.summary.bias' | t }}</dt>
+                  <dd>{{ score(summary.bias) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'courses.calibration.shadow.summary.maxDivergence' | t }}</dt>
+                  <dd>{{ score(summary.max_divergence) }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'courses.calibration.shadow.summary.overThreshold' | t }}</dt>
+                  <dd>{{ percent(summary.share_over_threshold) }}</dd>
+                </div>
+                @if (
+                  summary.baseline_mae_vs_human !== null &&
+                  summary.baseline_mae_vs_human !== undefined
+                ) {
+                  <div>
+                    <dt>{{ 'courses.calibration.shadow.summary.vsHuman' | t }}</dt>
+                    <dd>
+                      {{
+                        'courses.calibration.shadow.summary.vsHumanValue'
+                          | t
+                            : {
+                                baseline: score(summary.baseline_mae_vs_human),
+                                candidate: score(summary.candidate_mae_vs_human),
+                              }
+                      }}
+                    </dd>
+                  </div>
+                }
+              </dl>
+              @if (summary.most_divergent.length > 0) {
+                <generic-disclosure [title]="'courses.calibration.shadow.divergentTitle' | t">
+                  <ul class="deltas">
+                    @for (delta of summary.most_divergent; track delta.source_ref) {
+                      <li>
+                        {{
+                          'courses.calibration.shadow.delta'
+                            | t
+                              : {
+                                  ref: delta.source_ref,
+                                  baseline: score(delta.baseline_final),
+                                  candidate: score(delta.candidate_final),
+                                  delta: score(delta.delta),
+                                }
+                        }}
+                      </li>
+                    }
+                  </ul>
+                </generic-disclosure>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</section>
