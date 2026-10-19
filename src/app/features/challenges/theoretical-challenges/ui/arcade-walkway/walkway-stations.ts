@@ -205,9 +205,10 @@ const doorSpots = (question: StudentQuestion, words: BooleanWords): DoorSpot[] |
 };
 
 /**
- * The bridge of a `MISSING_WORD` question: first the planks, gap by gap, lying
- * on the floor before the drop; then the holes, one per gap, side by side over
- * it. Only when the text has one marker per gap and the bridge stays short.
+ * The bridges of a `MISSING_WORD` question, one short bridge per gap: the planks of the gap
+ * lie on the floor, then comes its hole over its own drop, then the planks of the next gap.
+ * Each bridge takes one answer, so the student follows the sentence gap by gap. Only when
+ * the text has one marker per gap and the bridges stay short.
  * @param question the question
  * @returns its planks and holes, or null when it keeps the dialog
  */
@@ -229,16 +230,15 @@ const bridgeSpots = (question: StudentQuestion): Spot[] | null => {
   if (!fits) {
     return null;
   }
-  const planks = (options as unknown[][]).flatMap((words, gap) =>
-    words.map((word, option): PlankSpot => ({
+  return (options as unknown[][]).flatMap((words, gap): Spot[] => [
+    ...words.map((word, option): PlankSpot => ({
       kind: 'plank',
       gap,
       option,
       label: String(word),
     })),
-  );
-  const holes = gaps.map((_, gap): HoleSpot => ({ kind: 'hole', gap }));
-  return [...planks, ...holes];
+    { kind: 'hole', gap } satisfies HoleSpot,
+  ]);
 };
 
 /** The types a calculator answers: a `NUMERIC` and the two calculated kinds with one value. */

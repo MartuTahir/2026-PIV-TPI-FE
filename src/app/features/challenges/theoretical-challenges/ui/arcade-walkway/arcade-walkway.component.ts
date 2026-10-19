@@ -269,8 +269,8 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
  * In the arcade mode walking is the answer for the questions that
  * fit (see `stationOf`): a true or false or a single answer multiple choice
  * puts one door per option after its character, and going through one answers
- * it; a missing word lays its planks on the floor before a drop, and its holes
- * side by side over it as a bridge: an empty hole stops the player at its edge,
+ * it; a missing word lays its planks on the floor before a drop, one short bridge per gap
+ * with a single hole: an empty hole stops the player at its edge,
  * and a plank the player carries there fills it; an ordering lays its elements as scrolls, and the order in
  * which the player picks them up is the answer (the ones left go after, as
  * they lie), with an altar to start over; a matching puts its left elements
