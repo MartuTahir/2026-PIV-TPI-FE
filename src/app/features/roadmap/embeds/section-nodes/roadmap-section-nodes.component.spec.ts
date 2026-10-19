@@ -254,20 +254,53 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.isMandatory).toBe(!node.isMandatory);
   });
 
-  it('moves a node down and disables moving the first up and the last down', () => {
+  it('has no move buttons: the order changes by dragging or from the keyboard', () => {
+    const { fixture } = unitWhere(s => s.activities.length >= 2);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('[aria-label="Subir nodo"], [aria-label="Bajar nodo"]')).toBeNull();
+    expect(text(fixture)).not.toContain('Subir');
+    expect(text(fixture)).not.toContain('Bajar');
+    expect(root.querySelector('.drag-hint')?.textContent).toContain('Alt + ↑');
+  });
+
+  it('moves a node with Alt+Arrow keys, announces its place and keeps the focus', async () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
-    const up = root.querySelectorAll<HTMLButtonElement>('[aria-label="Subir nodo"]');
-    const down = root.querySelectorAll<HTMLButtonElement>('[aria-label="Bajar nodo"]');
     const [first, second] = section.activities;
+    const firstRow = root.querySelectorAll<HTMLElement>('li')[0];
+    const control = firstRow.querySelector<HTMLElement>('.node-actions button');
+    if (!control) throw new Error('the row has no control to focus');
+    control.focus();
 
-    expect(up[0].disabled).toBe(true);
-    expect(down[down.length - 1].disabled).toBe(true);
-
-    down[0].click();
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(root.querySelector('.move-status')?.textContent).toContain(
+      `«${first.name}» quedó en la posición 2 de`,
+    );
+    expect(document.activeElement).toBe(control);
+  });
+
+  it('ignores arrows without Alt, and never moves past the ends of the unit', () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 2);
+    const root = fixture.nativeElement as HTMLElement;
+    const before = nodeIds(section.id);
+    const rows = root.querySelectorAll<HTMLElement>('li');
+    const press = (row: HTMLElement, key: string, altKey: boolean): void => {
+      row.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true }));
+      fixture.detectChanges();
+    };
+
+    press(rows[0], 'ArrowDown', false);
+    press(rows[0], 'ArrowUp', true);
+    press(rows[section.activities.length - 1], 'ArrowDown', true);
+
+    expect(nodeIds(section.id)).toEqual(before);
   });
 
   it('removes a node from its row button, named in its accessible label, once confirmed', () => {
@@ -596,6 +629,151 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(4);
   });
 
+  describe('dependency focus (what a node needs, shown on hover or focus)', () => {
+    /** A unit with three nodes or more, where the third one requires only the first one. */
+    function unitWithRule(): { fixture: Fixture; section: Section; rows: HTMLElement[] } {
+      const section = store()
+        .sections()
+        .find(s => s.activities.length >= 3);
+      if (!section) throw new Error('the seed has no unit with three nodes');
+      const [first, , third] = section.activities;
+      store().updateRules(third.id, 'AND', [first.id]);
+      const fixture = mount(section.name);
+      return { fixture, section, rows: rowsOf(fixture) };
+    }
+
+    function rowsOf(fixture: Fixture): HTMLElement[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('li[data-row-key]'),
+      );
+    }
+
+    function hover(fixture: Fixture, row: HTMLElement): void {
+      row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('shows nothing extra at rest: no links, no panel, no highlight or fading', () => {
+      const { fixture } = unitWithRule();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.focusedNodeId()).toBeNull();
+      expect(root.querySelector('app-node-dependency-links')).toBeNull();
+      expect(root.querySelector('.dep-panel')).toBeNull();
+      expect(
+        root.querySelector('.dep-focus, .dep-prerequisite, .dep-dimmed, .dep-badge'),
+      ).toBeNull();
+    });
+
+    it('on hover, marks the node, the rows it needs and fades the rest, with links to it', async () => {
+      const { fixture, section, rows } = unitWithRule();
+      const [first, second, third] = section.activities;
+
+      hover(fixture, rows[2]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.focusedNodeId()).toBe(third.id);
+      expect(rows[2].classList).toContain('dep-focus');
+      expect(rows[0].classList).toContain('dep-prerequisite');
+      expect(rows[0].querySelector('.dep-badge')?.textContent).toContain('Requisito');
+      expect(rows[1].classList).toContain('dep-dimmed');
+      expect(rows[2].querySelector('.dep-panel')?.textContent).toContain(first.name);
+      expect(rows[2].querySelector('.dep-panel')?.textContent).not.toContain(second.name);
+      expect(rows[2].querySelector('.dep-panel')?.getAttribute('aria-hidden')).toBe('true');
+
+      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-node-dependency-links path.link',
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].classList).not.toContain('any');
+    });
+
+    it('also follows the keyboard focus, closes with Escape and clears when it leaves', async () => {
+      const { fixture, section, rows } = unitWithRule();
+      const control = rows[2].querySelector<HTMLElement>('.node-actions button');
+      if (!control) throw new Error('the row has no control to focus');
+
+      control.focus();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.focusedNodeId()).toBe(section.activities[2].id);
+
+      control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.focusedNodeId()).toBeNull();
+      expect(rows[2].querySelector('.dep-panel')).toBeNull();
+
+      hover(fixture, rows[1]);
+      expect(fixture.componentInstance.focusedNodeId()).toBe(section.activities[1].id);
+      control.blur();
+      (fixture.nativeElement as HTMLElement).dispatchEvent(new MouseEvent('mouseleave'));
+      await new Promise(resolve => setTimeout(resolve, 200));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.focusedNodeId()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.dep-dimmed')).toBeNull();
+    });
+
+    it('lists prerequisites of other units with their unit, and draws OR links dashed', async () => {
+      const sections = store().sections();
+      const index = sections.findIndex((s, i) => i > 0 && s.activities.length >= 2);
+      if (index < 1) throw new Error('the seed has no second unit with two nodes');
+      const section = sections[index];
+      const other = sections[0];
+      const outside = other.activities[0];
+      const [first, second] = section.activities;
+      store().updateRules(second.id, 'OR', [first.id, outside.id]);
+      const fixture = mount(section.name);
+      const rows = rowsOf(fixture);
+
+      hover(fixture, rows[1]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const panel = rows[1].querySelector('.dep-panel')?.textContent ?? '';
+      expect(panel).toContain('Depende de');
+      expect(panel).toContain('(alguno)');
+      expect(panel).toContain(outside.name);
+      expect(panel).toContain(other.name);
+      const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-node-dependency-links path.link',
+      );
+      expect(links).toHaveLength(1);
+      expect(links[0].classList).toContain('any');
+    });
+
+    it('says a node without prerequisites is open, and keeps the rule in words for screen readers', () => {
+      const { fixture, section, rows } = unitWithRule();
+      const [first] = section.activities;
+
+      // At rest the rule is already in each row, hidden from sight but read by screen readers.
+      expect(rows[2].querySelector('.dep-sr')?.textContent).toContain(`Requiere: ${first.name}`);
+
+      store().updateRules(first.id, 'AND', []);
+      fixture.detectChanges();
+      hover(fixture, rows[0]);
+
+      expect(rows[0].querySelector('.dep-panel')?.textContent).toContain(
+        'Abierto al entrar a la unidad',
+      );
+    });
+
+    it('drops the focus as soon as a drag starts', () => {
+      const { fixture, rows } = unitWithRule();
+      const component = fixture.componentInstance;
+
+      hover(fixture, rows[2]);
+      component.onRowDragStart(
+        { preventDefault: () => undefined } as unknown as DragEvent,
+        component.rows()[2],
+      );
+      hover(fixture, rows[1]);
+
+      expect(component.focusedNodeId()).toBeNull();
+      component.onRowDragEnd();
+    });
+  });
+
   describe('material of a reading node (T-04.3)', () => {
     it('links the material chosen in the dialog and shows the title Courses gives it', () => {
       const { fixture, section, node } = firstNodeWhere(a => a.type === 'theory' && !a.contentId);
@@ -709,7 +887,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.pendingRemoval()).toBeNull();
     });
 
-    it('offers every node action on a resource; move and remove wait for its node', () => {
+    it('offers every node action on a resource', () => {
       const { fixture } = mountWith([FILE]);
       const row = rowOf(fixture, FILE.title);
       const labels = Array.from(row.querySelectorAll('generic-button')).map(
@@ -720,12 +898,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       // Rules are edited inside the node dialog now: no separate button on the row.
       expect(labels.some(l => l.includes('Reglas'))).toBe(false);
       expect(labels).toContain('Eliminar');
-      expect(row.querySelector<HTMLButtonElement>('[aria-label="Subir nodo"]')?.disabled).toBe(
-        true,
-      );
-      expect(row.querySelector<HTMLButtonElement>('[aria-label="Bajar nodo"]')?.disabled).toBe(
-        true,
-      );
     });
 
     it('edits a resource as a new reading node linked to it', () => {
