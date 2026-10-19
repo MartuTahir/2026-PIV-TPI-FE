@@ -102,7 +102,6 @@ describe('TrustedDevicesCardComponent', () => {
     expect(host.textContent).toContain('Este dispositivo');
     expect(host.textContent).toContain('Android · Firefox');
     expect(host.textContent).toContain('Máximo 5 dispositivos');
-    expect(host.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-02T10:00:00Z');
   });
 
   it('shows the empty state and disables revoking all when there are no devices', () => {
@@ -194,28 +193,87 @@ describe('TrustedDevicesCardComponent', () => {
     expect(deviceButton(0).disabled).toBe(true);
   });
 
-  it('shows when each device was added', () => {
-    create(LIST);
+  const detailsTrigger = (row: number): HTMLButtonElement =>
+    host.querySelectorAll<HTMLButtonElement>('.device generic-popover button')[row];
 
-    expect(host.textContent).toContain('Agregado el');
-    expect(host.querySelectorAll('.device')).toHaveLength(2);
+  const openDetails = async (row: number): Promise<string> => {
+    detailsTrigger(row).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return document.body.querySelector('[role="dialog"]')?.textContent ?? '';
+  };
+
+  const named = (): TrustedDevicesList => ({
+    maxDevices: 5,
+    trimmed: 0,
+    items: [
+      device('d1', { name: 'Notebook de casa' }),
+      device('d2', { device: 'Android', browser: 'Firefox', city: null, country: null }),
+    ],
   });
 
-  it('uses the custom name as the title with the automatic label under it', () => {
-    create({
-      maxDevices: 5,
-      trimmed: 0,
-      items: [
-        device('d1', { name: 'Notebook de casa' }),
-        device('d2', { device: 'Android', browser: 'Firefox' }),
-      ],
-    });
-    const rows = host.querySelectorAll('.device');
+  it('keeps the title, the badge and the actions in the row and the facts in a popover', () => {
+    create(LIST);
+    const row = host.querySelectorAll('.device')[0];
 
-    expect(rows[0].querySelector('strong')?.textContent).toBe('Notebook de casa');
-    expect(rows[0].textContent).toContain('Windows · Chrome');
-    expect(rows[1].querySelector('strong')?.textContent).toBe('Android · Firefox');
-    expect(rows[1].querySelectorAll('generic-text')).toHaveLength(2);
+    expect(row.querySelector('strong')?.textContent).toBe('Windows · Chrome');
+    expect(row.textContent).toContain('Este dispositivo');
+    expect(row.textContent).toContain('Renombrar');
+    expect(row.textContent).toContain('Revocar');
+    expect(row.textContent).not.toContain('Agregado el');
+    expect(row.textContent).not.toContain('Último uso');
+  });
+
+  it('labels the details button with the device name, and the custom name wins', () => {
+    create(named());
+
+    expect(detailsTrigger(0).getAttribute('aria-label')).toBe('Detalles de Notebook de casa');
+    expect(detailsTrigger(1).getAttribute('aria-label')).toBe('Detalles de Android · Firefox');
+    expect(detailsTrigger(0).tagName).toBe('BUTTON');
+  });
+
+  it('puts the custom name in the title and the system and browser inside the popover', async () => {
+    create(named());
+
+    expect(host.querySelectorAll('.device')[0].querySelector('strong')?.textContent).toBe(
+      'Notebook de casa',
+    );
+    const text = await openDetails(0);
+
+    expect(text).toContain('Windows · Chrome');
+    expect(text).toContain('Agregado el');
+    expect(text).toContain('Último uso');
+    expect(text).toContain('Córdoba, Argentina');
+    expect(text).toContain('10.0.0.1');
+    expect(document.body.querySelector('[role="dialog"] time')?.getAttribute('datetime')).toBe(
+      '2026-10-02T10:00:00Z',
+    );
+  });
+
+  it('without a custom name the popover only has the dates and the ip', async () => {
+    create(named());
+
+    const text = await openDetails(1);
+
+    expect(text).not.toContain('Android · Firefox');
+    expect(text).toContain('Agregado el');
+    expect(text).toContain('Último uso');
+    expect(text).toContain('10.0.0.1');
+    expect(text).not.toContain('Córdoba');
+  });
+
+  it('closes the popover with Escape', async () => {
+    create(named());
+    await openDetails(0);
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('opens the editor in the same row, prefilled, without a modal', () => {

@@ -100,27 +100,38 @@
                         {{ 'profile.trustedDevices.current' | t }}
                       </generic-badge>
                     }
+                    <!-- ui-review: a popover, not a tooltip: it holds several lines and opens by click or key, so it works on touch and for keyboard users (a tooltip needs hover). -->
+                    <generic-popover
+                      [triggerLabel]="'profile.trustedDevices.details' | t: { name: row.title }"
+                      placement="bottom"
+                      alignment="start"
+                      [width]="300"
+                    >
+                      <span popoverTrigger class="glyph">
+                        <generic-status-icon tone="info" [size]="16" />
+                      </span>
+                      <div class="details">
+                        @if (row.subtitle) {
+                          <p translate="no">{{ row.subtitle }}</p>
+                        }
+                        <p>
+                          {{ 'profile.trustedDevices.addedOn' | t: { date: row.createdExact } }}
+                        </p>
+                        <p>
+                          {{ 'profile.trustedDevices.lastUsed' | t }}
+                          <time [attr.datetime]="row.device.lastUsedAt" [title]="row.lastUsedExact">
+                            {{ row.lastUsedRelative }}
+                          </time>
+                          @if (row.location) {
+                            · {{ row.location }}
+                          }
+                          @if (row.device.ipAddress) {
+                            · {{ row.device.ipAddress }}
+                          }
+                        </p>
+                      </div>
+                    </generic-popover>
                   </div>
-                  @if (row.subtitle) {
-                    <generic-text size="sm">
-                      <span translate="no">{{ row.subtitle }}</span>
-                    </generic-text>
-                  }
-                  <generic-text size="sm">
-                    {{ 'profile.trustedDevices.addedOn' | t: { date: row.createdExact } }}
-                  </generic-text>
-                  <generic-text size="sm">
-                    {{ 'profile.trustedDevices.lastUsed' | t }}
-                    <time [attr.datetime]="row.device.lastUsedAt" [title]="row.lastUsedExact">
-                      {{ row.lastUsedRelative }}
-                    </time>
-                    @if (row.location) {
-                      · {{ row.location }}
-                    }
-                    @if (row.device.ipAddress) {
-                      · {{ row.device.ipAddress }}
-                    }
-                  </generic-text>
                 </div>
                 <div class="row-actions">
                   <generic-button
