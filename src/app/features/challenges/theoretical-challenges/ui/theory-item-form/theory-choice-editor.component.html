@@ -117,11 +117,12 @@
         @if (options().length > 2) {
           <generic-button
             variant="ghost"
+            destructive
             size="sm"
             (click)="optionRemoved.emit($index)"
             [title]="'theoryForm.removeOption' | t"
           >
-            ✕
+            {{ 'common.actions.delete' | t }}
           </generic-button>
         }
       </div>

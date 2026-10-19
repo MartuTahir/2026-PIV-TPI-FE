@@ -20,33 +20,34 @@
           />
         </div>
         <div class="reorder-buttons">
-          <button
-            type="button"
-            class="move-btn"
+          <generic-button
+            variant="ghost"
+            size="sm"
             [disabled]="$index === 0"
+            [ariaLabel]="'theoryForm.moveUp' | t"
             (click)="moveUp.emit($index)"
-            [title]="'theoryForm.moveUp' | t"
           >
-            ▲
-          </button>
-          <button
-            type="button"
-            class="move-btn"
+            {{ 'common.actions.moveUp' | t }}
+          </generic-button>
+          <generic-button
+            variant="ghost"
+            size="sm"
             [disabled]="$index === items().length - 1"
+            [ariaLabel]="'theoryForm.moveDown' | t"
             (click)="moveDown.emit($index)"
-            [title]="'theoryForm.moveDown' | t"
           >
-            ▼
-          </button>
+            {{ 'common.actions.moveDown' | t }}
+          </generic-button>
         </div>
         @if (items().length > 2) {
           <generic-button
             variant="ghost"
+            destructive
             size="sm"
             (click)="removeItem.emit($index)"
             [title]="'theoryForm.removeItem' | t"
           >
-            ✕
+            {{ 'common.actions.delete' | t }}
           </generic-button>
         }
       </div>

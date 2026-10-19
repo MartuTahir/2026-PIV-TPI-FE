@@ -195,11 +195,12 @@
               @if (saAnswers().length > 1) {
                 <generic-button
                   variant="ghost"
+                  destructive
                   size="sm"
                   (click)="removeSaAnswer($index)"
                   [title]="'theoryForm.remove' | t"
                 >
-                  ✕
+                  {{ 'common.actions.delete' | t }}
                 </generic-button>
               }
             </div>
@@ -311,11 +312,12 @@
                   @if (mwGaps().length > 1) {
                     <generic-button
                       variant="ghost"
+                      destructive
                       size="sm"
                       (click)="removeMwGap(gapIdx)"
                       [title]="'theoryForm.removeGapTitle' | t"
                     >
-                      ✕ {{ 'theoryForm.removeGap' | t }}
+                      {{ 'theoryForm.removeGap' | t }}
                     </generic-button>
                   }
                 </div>
@@ -348,11 +350,12 @@
                       @if (gap.options.length > 2) {
                         <generic-button
                           variant="ghost"
+                          destructive
                           size="sm"
                           (click)="removeMwGapOption(gapIdx, optIdx)"
                           [title]="'theoryForm.removeOption' | t"
                         >
-                          ✕
+                          {{ 'common.actions.delete' | t }}
                         </generic-button>
                       }
                     </div>
@@ -471,11 +474,12 @@
           @if (calcVariables().length > 1) {
             <generic-button
               variant="ghost"
+              destructive
               size="sm"
               (click)="removeCalcVariable(v)"
               [title]="'theoryForm.removeVariable' | t"
             >
-              ✕
+              {{ 'common.actions.delete' | t }}
             </generic-button>
           }
         </div>

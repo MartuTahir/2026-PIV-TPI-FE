@@ -98,11 +98,12 @@
                 @if (blank.options.length > 2) {
                   <generic-button
                     variant="ghost"
+                    destructive
                     size="sm"
                     (click)="optionRemoved.emit({ blankIndex: b, optionIndex: j })"
                     [title]="'theoryForm.removeOption' | t"
                   >
-                    ✕
+                    {{ 'common.actions.delete' | t }}
                   </generic-button>
                 }
               </div>
@@ -157,11 +158,12 @@
                 @if (blank.answers.length > 1) {
                   <generic-button
                     variant="ghost"
+                    destructive
                     size="sm"
                     (click)="answerRemoved.emit({ blankIndex: b, answerIndex: j })"
                     [title]="'theoryForm.removeAnswer' | t"
                   >
-                    ✕
+                    {{ 'common.actions.delete' | t }}
                   </generic-button>
                 }
               </div>

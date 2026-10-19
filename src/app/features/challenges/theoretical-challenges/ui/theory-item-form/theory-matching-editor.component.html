@@ -23,11 +23,12 @@
             @if (left().length > 1) {
               <generic-button
                 variant="ghost"
+                destructive
                 size="sm"
                 (click)="removeLeft.emit($index)"
                 [title]="'theoryForm.remove' | t"
               >
-                ✕
+                {{ 'common.actions.delete' | t }}
               </generic-button>
             }
           </div>
@@ -56,11 +57,12 @@
             @if (right().length > 1) {
               <generic-button
                 variant="ghost"
+                destructive
                 size="sm"
                 (click)="removeRight.emit($index)"
                 [title]="'theoryForm.remove' | t"
               >
-                ✕
+                {{ 'common.actions.delete' | t }}
               </generic-button>
             }
           </div>
