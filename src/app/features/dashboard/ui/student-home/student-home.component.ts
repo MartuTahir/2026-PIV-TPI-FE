@@ -97,6 +97,8 @@ import { RecentCoursesComponent } from '../recent-courses/recent-courses.compone
                     [title]="attempt.title ?? ('homeSummary.student.untitled' | t)"
                     [meta]="'homeSummary.student.completed' | t"
                     [link]="attemptRoute(attempt)"
+                    [clickable]="attemptNeedsNavigation(attempt)"
+                    (itemClick)="openAttempt(attempt)"
                   >
                     <generic-badge trailing tone="primary" size="sm">
                       {{ attempt.detail.effectiveScore ?? attempt.detail.score }} / 100
@@ -154,9 +156,28 @@ export class StudentHomeComponent {
     ),
   );
 
-  protected attemptRoute(attempt: MyAttempt): string {
+  protected attemptRoute(attempt: MyAttempt): string | undefined {
     const action = myAttemptAction(attempt);
-    return action?.queryParams ? '/attempts' : (action?.url ?? '/attempts');
+    return action?.queryParams ? undefined : (action?.url ?? '/attempts');
+  }
+
+  protected attemptNeedsNavigation(attempt: MyAttempt): boolean {
+    return myAttemptAction(attempt)?.queryParams !== undefined;
+  }
+
+  protected openAttempt(attempt: MyAttempt): void {
+    const action = myAttemptAction(attempt);
+    if (!action) return;
+
+    if (!action.queryParams) {
+      void this.router.navigateByUrl(action.url);
+      return;
+    }
+
+    const urlTree = this.router.createUrlTree(['/', ...action.url.split('/').filter(Boolean)], {
+      queryParams: action.queryParams,
+    });
+    void this.router.navigateByUrl(urlTree);
   }
 
   protected openCourse(cohortId: string): void {
