@@ -53,7 +53,7 @@
 
       @if (service.isLoading() && service.notifications().length === 0) {
         <generic-spinner [label]="'notifications.loading' | t" />
-      } @else if (service.notifications().length === 0) {
+      } @else if (visibleNotifications().length === 0) {
         @if (isFiltered()) {
           <generic-empty-state
             [title]="'notifications.empty.filteredTitle' | t"
@@ -76,7 +76,7 @@
         }
       } @else {
         <ul class="bell-list">
-          @for (item of service.notifications(); track item.id) {
+          @for (item of visibleNotifications(); track item.id) {
             <li>
               <button
                 genericButton

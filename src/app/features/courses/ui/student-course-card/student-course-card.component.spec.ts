@@ -47,14 +47,14 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('generic-progress')).toBeNull();
   });
 
-  it('renders the compact row in list view with the course and chat actions', () => {
+  it('renders the compact row in list view with the course actions', () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(3);
+    expect(element().querySelectorAll('button').length).toBe(2);
   });
 
   it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
@@ -169,20 +169,8 @@ describe('StudentCourseCardComponent', () => {
     expect(opened).toEqual(['cohort-1']);
   });
 
-  it('emits the cohort id when clicking chat from list and grid', () => {
-    const chats: string[] = [];
-    fixture.componentInstance.chatOpened.subscribe(id => chats.push(id));
-
-    element().querySelector<HTMLElement>('.grid-foot generic-button[variant="secondary"]')!.click();
-    expect(chats).toEqual(['cohort-1']);
-
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-
-    element()
-      .querySelector<HTMLElement>('.row-action generic-button[variant="secondary"]')!
-      .click();
-    expect(chats).toEqual(['cohort-1', 'cohort-1']);
+  it('does not offer a chat button on the course card', () => {
+    expect(element().textContent).not.toContain('Chat');
   });
 
   it('renders gamification HUD, professors team, sections and description when available', () => {

@@ -81,7 +81,9 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Docente');
+    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Docente');
+    expect(element.querySelector('.message--professor')).not.toBeNull();
   });
 
   it('labels a student message', () => {
@@ -94,7 +96,9 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Alumno');
+    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Alumno');
+    expect(element.querySelector('.message--role-student')).not.toBeNull();
   });
 
   it('omits the role chip when the role cannot be resolved', () => {
@@ -107,6 +111,7 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__meta .message__sr-only')).toBeNull();
   });
 
   it('shows the moderation notice instead of the sending label when the message was blocked', () => {
@@ -137,7 +142,7 @@ describe('ChannelMessageItemComponent', () => {
     });
 
     expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Ana Paz');
-    expect(element.textContent).not.toContain('Alumno');
+    expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Alumno');
   });
 
   it('marks each mention as a focusable mark announced as a mention (HU3/16)', () => {

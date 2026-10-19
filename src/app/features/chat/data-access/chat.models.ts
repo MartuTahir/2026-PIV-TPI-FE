@@ -38,6 +38,12 @@ export interface ArchiveFlags {
   readonly pendingModerationKept: boolean;
 }
 
+/** One participant of a conversation, with the role they hold in that room. */
+export interface ConversationMember {
+  readonly userId: string;
+  readonly role: string;
+}
+
 /** One room returned by `GET /api/notifications/chat/conversations`. */
 export interface Conversation {
   readonly id: string;
@@ -47,6 +53,11 @@ export interface Conversation {
   readonly canWrite: boolean;
   readonly archive: ArchiveFlags;
   readonly memberIds: readonly string[];
+  /**
+   * Participants with their role. Absent on older payloads: the ids stay in
+   * `memberIds` and the role is resolved from the roster.
+   */
+  readonly members?: readonly ConversationMember[];
   /** Whether the signed-in person silenced the notices of this room (HU3/17). */
   readonly muted: boolean;
 }
@@ -151,6 +162,65 @@ export interface CourseChannel {
   readonly type: ChannelType;
   readonly status: CourseChannelStatus;
   readonly members: readonly CourseChannelMember[];
+}
+
+/**
+ * Reads a course group channel whether the backend names its id `id` or `channel_id`.
+ * An empty id means the payload is not a room yet.
+ */
+export function normalizeCourseChannel(value: unknown): CourseChannel {
+  const raw = channelRecord(value);
+  const id = firstText(raw['id'], raw['channelId'], raw['conversationId']);
+  const courseId = firstText(raw['courseId']);
+  const status = raw['status'];
+  const members = readMembers(raw);
+  return {
+    id,
+    courseId,
+    type: 'COURSE_GROUP',
+    status: status === 'DRAFT' || status === 'READ_ONLY' || status === 'ACTIVE' ? status : 'ACTIVE',
+    members,
+  };
+}
+
+/** A channel sometimes arrives nested (`channel`, `data`) instead of at the root. */
+function channelRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const raw = value as Record<string, unknown>;
+  if (firstText(raw['id'], raw['channelId'], raw['conversationId'])) return raw;
+  for (const key of ['channel', 'data']) {
+    const nested = raw[key];
+    if (!nested || typeof nested !== 'object' || Array.isArray(nested)) continue;
+    const inner = nested as Record<string, unknown>;
+    if (firstText(inner['id'], inner['channelId'], inner['conversationId'])) return inner;
+  }
+  return raw;
+}
+
+function firstText(...values: readonly unknown[]): string {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+function readMembers(raw: Record<string, unknown>): CourseChannelMember[] {
+  if (Array.isArray(raw['members'])) {
+    return raw['members'].flatMap(member => {
+      if (!member || typeof member !== 'object') return [];
+      const row = member as Record<string, unknown>;
+      const userId = firstText(row['userId'], row['id']);
+      if (!userId) return [];
+      return [{ userId, role: firstText(row['role']) || 'STUDENT' }];
+    });
+  }
+  if (!Array.isArray(raw['memberIds'])) return [];
+  return raw['memberIds'].flatMap(memberId => {
+    const userId = firstText(memberId);
+    // Ids alone do not say who teaches. An empty role is resolved later from the
+    // roster, instead of labelling every author as a student.
+    return userId ? [{ userId, role: '' }] : [];
+  });
 }
 
 /**

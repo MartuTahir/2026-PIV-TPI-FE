@@ -30,8 +30,9 @@
   display: grid;
   gap: 0.75rem;
   width: min(26rem, 90vw);
+  max-width: 90vw;
   max-height: min(32rem, 80vh);
-  overflow: auto;
+  overflow: hidden auto;
   padding: 1rem;
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control);
@@ -41,9 +42,11 @@
 
 .bell-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .bell-title {
@@ -97,10 +100,21 @@
   background: var(--tpi-primary);
 }
 
+.bell-item-text,
+.bell-item-title,
+.bell-item-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .bell-item-text {
   display: grid;
   gap: 0.125rem;
-  min-width: 0;
+}
+
+.bell-item-title,
+.bell-item-body {
+  overflow-wrap: anywhere;
 }
 
 .bell-item-title {

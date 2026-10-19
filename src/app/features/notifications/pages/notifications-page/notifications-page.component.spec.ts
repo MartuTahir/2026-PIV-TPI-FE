@@ -293,7 +293,8 @@ describe('NotificationsPageComponent', () => {
     });
 
     it('opens the chat panel instead of navigating for a chat notification', () => {
-      const chatUrl = '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+      const chatUrl =
+        '/chat/courses/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30?message=aa0e8400-e29b-41d4-a716-446655440000';
       create();
       TestBed.inject(ChatPanelStateService).setAvailable(true);
 
@@ -301,23 +302,25 @@ describe('NotificationsPageComponent', () => {
         notification('chat', { targetUrl: chatUrl }),
       );
 
+      expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(true);
       expect(TestBed.inject(ChatPanelStateService).pendingTarget()).toEqual({
-        kind: 'direct',
-        conversationId: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+        kind: 'course',
+        courseId: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+        messageId: 'aa0e8400-e29b-41d4-a716-446655440000',
       });
       expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
-    it('navigates to the full chat when the signed-in role has no chat panel', () => {
-      const chatUrl = '/chat/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    it('hides a chat notification when the signed-in role has no chat panel', () => {
+      http.items = [
+        notification('chat', { targetUrl: '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30' }),
+        notification('otro'),
+      ];
       create();
 
-      fixture.componentInstance.onNotificationSelected(
-        notification('chat', { targetUrl: chatUrl }),
-      );
-
-      expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
-      expect(router.navigateByUrl).toHaveBeenCalledWith(chatUrl);
+      expect(host().textContent).not.toContain('Aviso chat');
+      expect(host().textContent).toContain('Aviso otro');
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
     });
 
     it('marks it read without navigating when there is no target', () => {
