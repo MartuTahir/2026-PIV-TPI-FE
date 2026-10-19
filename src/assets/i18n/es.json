@@ -12821,6 +12821,7 @@
     "choose": "Elegí",
     "number": "Número",
     "choosePair": "Elegí el par",
+    "pairFor": "Pareja de {{ item }}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "gap": "Hueco {{ n }}",

@@ -44,7 +44,7 @@
               [value]="selectedCourseId()"
               [options]="courseOptions()"
               [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
-              [attr.aria-label]="'studentAttempts.courseLabel' | t"
+              [ariaLabel]="'studentAttempts.courseLabel' | t"
               (valueChange)="onCourseChange($event)"
             />
           } @else if (assignedCourses().length === 1) {

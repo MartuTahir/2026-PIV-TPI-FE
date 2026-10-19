@@ -12802,6 +12802,7 @@
     "choose": "Choose",
     "number": "Number",
     "choosePair": "Choose the match",
+    "pairFor": "Match for {{ item }}",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "gap": "Gap {{ n }}",
