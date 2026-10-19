@@ -1,7 +1,13 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
-import { isNestedRule, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
+import {
+  isNestedRule,
+  needsRuleTree,
+  ruleLeaves,
+  validateRule,
+  withoutElement,
+} from '../../domain/rule-tree';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
@@ -540,6 +546,40 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     mode: PrerequisiteMode,
     prerequisiteSectionIds: string[],
   ): Observable<void> {
+    return this.applySectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds);
+  }
+
+  /**
+   * Mirrors `PATCH /sections/{sectionId}/rules` with `{ rule }` (HU-58): the same checks as the
+   * flat form on every unit, plus 400 for a `minXp` that is not a whole number of zero or more.
+   * The tree is kept on the unit only when it says more than mode + units (a minimum XP).
+   */
+  updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void> {
+    const issue = validateRule(rule)[0];
+    if (issue) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `La regla de la unidad ${sectionId} no es válida: ${issue.code}.`,
+            400,
+          ),
+      );
+    }
+    return this.applySectionRules(courseCohortId, sectionId, rule.op, ruleLeaves(rule), rule);
+  }
+
+  /** Shared by the flat and the tree form: validates every unit, then replaces the rules. */
+  private applySectionRules(
+    courseCohortId: string,
+    sectionId: string,
+    mode: PrerequisiteMode,
+    prerequisiteSectionIds: string[],
+    rule?: RuleGroup,
+  ): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
     if (!roadmap || !section) {
@@ -575,6 +615,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     section.prerequisiteMode = mode;
     section.prerequisiteSectionIds = wanted;
+    if (rule && needsRuleTree(rule)) section.rule = structuredClone(rule);
+    else delete section.rule;
     this.save(roadmap);
     return of(void 0);
   }

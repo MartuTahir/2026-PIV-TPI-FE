@@ -449,6 +449,39 @@ describe('HttpRoadmapAdapter', () => {
     expect(done).toBe(true);
   });
 
+  it('saves a unit rule with a minimum XP as { rule } on the same PATCH, with min_xp on the group', () => {
+    const rule: RuleGroup = { op: 'AND', operands: [{ elementId: 's-2' }], minXp: 500 };
+    let done = false;
+    adapter.updateSectionRuleTree('c-1', 's-4', rule).subscribe(() => (done = true));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/sections/s-4/rules');
+    expect(httpService.lastBody).toEqual({ rule });
+    expect(done).toBe(true);
+  });
+
+  it('surfaces the 400 of a unit rule the backend rejects, such as a minimum XP it does not enforce yet', () => {
+    httpService.patchHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              type: 'https://tpi.utn.frc/errors/rule.min-xp-not-enforced',
+              title: 'Not enforced',
+              detail: 'min_xp is not enforced yet',
+              status: 400,
+            },
+          }),
+      );
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .updateSectionRuleTree('c-1', 's-4', { op: 'AND', operands: [], minXp: 100 })
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('rule.min-xp-not-enforced');
+  });
+
   it('updates availability through PATCH /nodes/{id}/availability (T-41.3)', () => {
     httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
       void endpoint;

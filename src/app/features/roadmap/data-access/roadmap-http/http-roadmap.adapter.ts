@@ -815,6 +815,24 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
+  /** Unit rule tree (PATCH /sections/{sectionId}/rules with `{ rule }`): units plus a minimum XP. */
+  override updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .patch<unknown>(
+        `${ROADMAP_API_PREFIX}/sections/${sectionId}/rules`,
+        toBackendRuleTreeBody(rule),
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('updateSectionRuleTree'),
+      );
+  }
+
   override updateRules(
     courseCohortId: string,
     nodeId: string,
