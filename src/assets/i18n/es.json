@@ -6766,6 +6766,7 @@
       "level": "Nivel actual",
       "xp": "XP total",
       "xpHint": "{{ pct }}% del nivel actual",
+      "levelXp": "Nivel {{ level }} · XP",
       "lives": "Vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
@@ -6790,12 +6791,13 @@
       },
       "checklist": {
         "title": "Condiciones de promoción",
-        "zone": "Estar en la zona de promoción (P90)",
+        "zone": "Estar en el 10 % superior del curso (P90)",
         "zoneOff": "Las zonas se activan con 10 o más inscriptos",
         "lostLives": "No perder vidas",
         "lostLivesValue": "{{ n }} perdidas",
         "mandatory": "Aprobar todos los obligatorios",
         "mandatoryValue": "{{ pct }} % aprobado",
+        "mandatoryCount": "{{ passed }} de {{ total }} obligatorios superados ({{ pct }} %)",
         "ok": "Cumplido",
         "pending": "Pendiente",
         "unknown": "Sin dato"

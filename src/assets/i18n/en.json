@@ -6765,6 +6765,7 @@
       "level": "Current level",
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
+      "levelXp": "Level {{ level }} · XP",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -6789,12 +6790,13 @@
       },
       "checklist": {
         "title": "Promotion conditions",
-        "zone": "Be in the promotion zone (P90)",
+        "zone": "Be in the top 10 % of the course (P90)",
         "zoneOff": "The zones turn on with 10 or more enrolled",
         "lostLives": "Lose no lives",
         "lostLivesValue": "{{ n }} lost",
         "mandatory": "Pass every mandatory item",
         "mandatoryValue": "{{ pct }} % passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
