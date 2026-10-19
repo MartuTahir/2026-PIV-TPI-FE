@@ -66,4 +66,12 @@ describe('InMemoryRankingAdapter — trimming by role (RF-RNK-03 / 10)', () => {
     const xps = v.rows.map(f => f.xpTotal);
     expect(xps).toEqual([...xps].sort((a, b) => b - a));
   });
+
+  it('updates ranking order and re-sorts cohort in SCORE mode (T-45.11)', async () => {
+    roles.enterAs('TEACHER');
+    await firstValueFrom(adapter.updateRankingOrder('mock-roadmap-id', 'SCORE'));
+    const v = (await firstValueFrom(adapter.getRanking('cc'))) as StaffRankingView;
+    expect(v.rankingOrder).toBe('SCORE');
+    expect(v.rows[0].avgScore).toBeGreaterThanOrEqual(v.rows[1].avgScore ?? 0);
+  });
 });

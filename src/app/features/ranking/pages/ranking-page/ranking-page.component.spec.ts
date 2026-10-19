@@ -2,6 +2,7 @@ import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,7 @@ import type {
   StudentRankingView,
 } from '../../data-access/ranking.models';
 import { RankingPageComponent } from './ranking-page.component';
+import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 
 const QUIET_MY_COURSES = {
   provide: HttpGenericService,
@@ -1109,6 +1111,75 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       });
 
       expect(el.querySelector('app-ranking-order-selector')).toBeTruthy();
+    });
+
+    it('calls updateRankingOrder when selector emits orderSelected and reloads ranking on success', () => {
+      const updateRankingOrder = vi.fn().mockReturnValue(of(undefined));
+      const getRanking = vi.fn().mockReturnValue(
+        of({
+          ...staffOf(2),
+          rankingOrder: 'XP',
+          roadmapId: 'rm-1',
+        }),
+      );
+
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking, updateRankingOrder },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+
+      const selectorDebug = fixture.debugElement.query(By.directive(RankingOrderSelectorComponent));
+      expect(selectorDebug).toBeTruthy();
+
+      selectorDebug.triggerEventHandler('orderSelected', 'SCORE');
+      fixture.detectChanges();
+
+      expect(updateRankingOrder).toHaveBeenCalledWith('rm-1', 'SCORE');
+      expect(getRanking).toHaveBeenCalledTimes(2);
+    });
+
+    it('sets error on selector when updateRankingOrder fails', () => {
+      const updateRankingOrder = vi.fn().mockReturnValue(throwError(() => new Error('fail')));
+      const getRanking = vi.fn().mockReturnValue(
+        of({
+          ...staffOf(2),
+          rankingOrder: 'XP',
+          roadmapId: 'rm-1',
+        }),
+      );
+
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking, updateRankingOrder },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+
+      const selectorDebug = fixture.debugElement.query(By.directive(RankingOrderSelectorComponent));
+      selectorDebug.triggerEventHandler('orderSelected', 'SCORE');
+      fixture.detectChanges();
+
+      expect(updateRankingOrder).toHaveBeenCalledWith('rm-1', 'SCORE');
+      const selectorComp = selectorDebug.componentInstance as RankingOrderSelectorComponent;
+      expect(selectorComp.error()).toBe(true);
     });
   });
 });

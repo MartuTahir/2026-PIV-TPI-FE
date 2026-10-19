@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   afterNextRender,
   computed,
@@ -9,7 +10,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   catchError,
@@ -200,6 +201,7 @@ export class RankingPageComponent {
   private readonly router = inject(Router);
 
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
 
@@ -429,9 +431,52 @@ export class RankingPageComponent {
   /** Roadmap ID that owns the ranking order configuration (T-45.11). */
   protected readonly roadmapId = computed<string | null>(() => this.view()?.roadmapId ?? null);
 
-  protected onOrderChanged(newOrder: RankingOrder): void {
-    void newOrder;
-    this.retry();
+  /** Whether a ranking order PATCH mutation is currently in flight (T-45.11). */
+  protected readonly isOrderSaving = signal(false);
+
+  /** Whether the last ranking order PATCH mutation failed (T-45.11). */
+  protected readonly orderError = signal(false);
+
+  private pendingOrder: RankingOrder | null = null;
+
+  protected onOrderSelected(order: RankingOrder): void {
+    const rid = this.roadmapId();
+    if (!rid || this.isOrderSaving()) return;
+
+    this.pendingOrder = order;
+    this.saveOrder(rid, order);
+  }
+
+  protected onOrderRetry(): void {
+    const rid = this.roadmapId();
+    if (!rid || !this.pendingOrder || this.isOrderSaving()) return;
+    this.saveOrder(rid, this.pendingOrder);
+  }
+
+  protected onOrderCancel(): void {
+    this.orderError.set(false);
+    this.pendingOrder = null;
+  }
+
+  private saveOrder(roadmapId: string, order: RankingOrder): void {
+    this.isOrderSaving.set(true);
+    this.orderError.set(false);
+
+    this.data
+      .updateRankingOrder(roadmapId, order)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isOrderSaving.set(false);
+          this.orderError.set(false);
+          this.pendingOrder = null;
+          this.retry();
+        },
+        error: () => {
+          this.isOrderSaving.set(false);
+          this.orderError.set(true);
+        },
+      });
   }
 
   /**

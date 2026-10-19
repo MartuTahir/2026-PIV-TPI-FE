@@ -41,11 +41,14 @@
           (valueChange)="onGroupChange($event)"
         />
       }
-      @if (staff() && roadmapId(); as rid) {
+      @if (staff() && roadmapId()) {
         <app-ranking-order-selector
-          [roadmapId]="rid"
           [currentOrder]="currentOrder()"
-          (orderChanged)="onOrderChanged($event)"
+          [saving]="isOrderSaving()"
+          [error]="orderError()"
+          (orderSelected)="onOrderSelected($event)"
+          (retry)="onOrderRetry()"
+          (cancelled)="onOrderCancel()"
         />
       }
     </div>

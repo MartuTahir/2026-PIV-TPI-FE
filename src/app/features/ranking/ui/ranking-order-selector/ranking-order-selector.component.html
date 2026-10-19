@@ -2,19 +2,22 @@
   <generic-select
     class="order-select"
     [label]="'ranking.order.label' | t"
-    [options]="options()"
-    [value]="selectedOrder()"
-    [disabled]="disabled() || isSaving()"
+    [options]="[
+      { value: 'XP', label: ('ranking.order.xp' | t) },
+      { value: 'SCORE', label: ('ranking.order.score' | t) },
+    ]"
+    [value]="currentOrder()"
+    [disabled]="disabled() || saving()"
     (valueChange)="onOrderSelect($event)"
   />
 
-  @if (isSaving()) {
+  @if (saving()) {
     <span class="saving-indicator" role="status">
       {{ 'ranking.order.saving' | t }}
     </span>
   }
 
-  @if (hasError()) {
+  @if (error()) {
     <div class="error-wrap" role="alert">
       <generic-empty-state
         [title]="'ranking.order.errorTitle' | t"
@@ -24,12 +27,18 @@
           action
           variant="secondary"
           size="sm"
-          [disabled]="isSaving()"
-          (click)="retry()"
+          [disabled]="saving()"
+          (click)="retry.emit()"
         >
           {{ 'ranking.order.retry' | t }}
         </generic-button>
-        <generic-button action variant="ghost" size="sm" [disabled]="isSaving()" (click)="cancel()">
+        <generic-button
+          action
+          variant="ghost"
+          size="sm"
+          [disabled]="saving()"
+          (click)="cancelled.emit()"
+        >
           {{ 'ranking.order.cancel' | t }}
         </generic-button>
       </generic-empty-state>
