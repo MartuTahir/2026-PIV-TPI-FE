@@ -4275,6 +4275,11 @@
       "statusFailed": "Error de envío",
       "actionAppeal": "Solicitar apelación",
       "actionReport": "Reportar",
+      "actionReply": "Responder",
+      "actionCopy": "Copiar",
+      "menuLabel": "Acciones del mensaje de {{ name }}",
+      "copied": "Mensaje copiado",
+      "copyFailed": "No se pudo copiar el mensaje",
       "statusPendingReview": "En revisión de moderación"
     },
     "appeal": {
