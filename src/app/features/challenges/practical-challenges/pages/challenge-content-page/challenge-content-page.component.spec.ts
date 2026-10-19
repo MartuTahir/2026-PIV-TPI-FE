@@ -960,19 +960,17 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('lists the types without a flow as coming soon and not selectable', () => {
+  it('only lists algorithms with automatic tests in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
     );
     const refactoring = options.find(option => option.value === 'REFACTORING');
-    const bugHunting = options.find(option => option.value === 'BUG_HUNTING');
-    expect(refactoring?.disabled).toBe(true);
-    expect(refactoring?.textContent).toContain('próximamente');
-    expect(bugHunting?.disabled).toBe(false);
-    expect(options.find(option => option.value === 'SOKOBAN_CODE_GATES')?.disabled).toBe(false);
-    expect(bugHunting?.textContent).toContain('Encontrar el bug');
+    expect(refactoring).toBeUndefined();
+    expect(options.map(option => option.value)).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    ]);
   });
 
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
