@@ -175,7 +175,7 @@ describe('MainLayoutComponent', () => {
       // One read when the shell starts, so later changes are told apart from what was already there.
       expect(termsCheck).toHaveBeenCalledTimes(1);
 
-      vi.advanceTimersByTime(15_000);
+      vi.advanceTimersByTime(60_000);
 
       expect(termsCheck).toHaveBeenCalledTimes(2);
     } finally {

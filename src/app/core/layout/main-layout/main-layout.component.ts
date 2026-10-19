@@ -27,7 +27,7 @@ import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
 /** How often the shell asks whether the terms have news; quiet, and paused while the tab is hidden. */
-const TERMS_SYNC_MS = 15_000;
+const TERMS_SYNC_MS = 60_000;
 
 /**
  * Shell for every authenticated route, as in the redesign mock: full-height icon rail
