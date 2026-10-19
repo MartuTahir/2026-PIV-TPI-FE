@@ -5,6 +5,8 @@
  *   GET    /api/users/auth/trusted-devices       -> { max_devices, trimmed, items }
  *   DELETE /api/users/auth/trusted-devices/{id}  -> 204, or 404 `trusted-device-not-found`
  *   DELETE /api/users/auth/trusted-devices       -> 204 (every device, idempotent)
+ *   PATCH  /api/users/auth/trusted-devices/{id}  { name } -> 200 with the item; trimmed, null or
+ *          blank clears the name, at most 40 characters and no control characters (else 400)
  *
  * The login and the code check of server.mjs call the hooks this returns:
  *   - `rememberAllowed()`  -> `remember_device_allowed` of the login challenge
@@ -26,6 +28,8 @@ export const DEFAULT_MAX_DEVICES = 5;
 export const HARD_MAX_DEVICES = 10;
 const COOKIE_PATH = '/api/users/';
 const TTL_MS = 10 * 24 * 60 * 60 * 1000;
+export const MAX_NAME_LENGTH = 40;
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export const cookieNameFor = userId =>
@@ -116,6 +120,19 @@ export function registerTrustedDevicesMock(app, { requireSession, sendProblem, m
     city: null,
   });
 
+  const toItem = (device, current) => ({
+    id: device.id,
+    name: device.name ?? null,
+    device: device.device,
+    browser: device.browser,
+    ip_address: device.ipAddress,
+    country: device.country,
+    city: device.city,
+    created_at: new Date(device.createdAt).toISOString(),
+    last_used_at: new Date(device.lastUsedAt).toISOString(),
+    current,
+  });
+
   const hooks = {
     /** `remember_device_allowed`: false when the administrator turned the function off. */
     rememberAllowed: () => state.max > 0,
@@ -183,18 +200,32 @@ export function registerTrustedDevicesMock(app, { requireSession, sendProblem, m
     res.status(200).json({
       max_devices: state.max,
       trimmed,
-      items: newestFirst(devicesOf(user.id)).map(device => ({
-        id: device.id,
-        device: device.device,
-        browser: device.browser,
-        ip_address: device.ipAddress,
-        country: device.country,
-        city: device.city,
-        created_at: new Date(device.createdAt).toISOString(),
-        last_used_at: new Date(device.lastUsedAt).toISOString(),
-        current: device === current,
-      })),
+      items: newestFirst(devicesOf(user.id)).map(device => toItem(device, device === current)),
     });
+  });
+
+  app.patch('/api/users/auth/trusted-devices/:id', (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    const device = devicesOf(user.id).find(other => other.id === req.params.id);
+    if (!device) {
+      sendProblem(res, 404, 'trusted-device-not-found', 'No existe ese dispositivo de confianza.');
+      return;
+    }
+    const raw = req.body?.name;
+    const name = typeof raw === 'string' ? raw.trim() : raw;
+    const valid =
+      name === undefined ||
+      name === null ||
+      (typeof name === 'string' &&
+        name.length <= MAX_NAME_LENGTH &&
+        !CONTROL_CHARACTERS.test(name));
+    if (!valid) {
+      sendProblem(res, 400, 'validation', `name must have at most ${MAX_NAME_LENGTH} characters.`);
+      return;
+    }
+    device.name = name ? name : null;
+    res.status(200).json(toItem(device, device === deviceOfCookie(req, res, user.id)));
   });
 
   app.delete('/api/users/auth/trusted-devices/:id', (req, res) => {

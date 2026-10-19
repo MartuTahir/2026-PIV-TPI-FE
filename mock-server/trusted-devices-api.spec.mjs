@@ -275,3 +275,67 @@ test('the maximum only accepts integers from 0 to 10', async () => {
     close();
   }
 });
+
+test('renaming trims, clears on blank or null, and keeps the item shape', async () => {
+  const { call, close } = await start();
+  try {
+    await call('/verify', { method: 'POST', body: { user: 'ana' } });
+    const id = (await call('/api/users/auth/trusted-devices', { user: 'ana' })).json.items[0].id;
+    const url = `/api/users/auth/trusted-devices/${id}`;
+
+    const named = await call(url, {
+      method: 'PATCH',
+      user: 'ana',
+      body: { name: '  Notebook de casa  ' },
+    });
+    assert.equal(named.status, 200);
+    assert.equal(named.json.name, 'Notebook de casa');
+    assert.equal(named.json.current, true);
+    assert.equal(named.json.id, id);
+    const list = await call('/api/users/auth/trusted-devices', { user: 'ana' });
+    assert.equal(list.json.items[0].name, 'Notebook de casa');
+
+    for (const name of ['   ', '', null]) {
+      await call(url, { method: 'PATCH', user: 'ana', body: { name: 'x' } });
+      const cleared = await call(url, { method: 'PATCH', user: 'ana', body: { name } });
+      assert.equal(cleared.json.name, null);
+    }
+  } finally {
+    close();
+  }
+});
+
+test('renaming rejects long names and control characters, and 404s for unknown or foreign ids', async () => {
+  const { call, close } = await start();
+  try {
+    await call('/verify', { method: 'POST', body: { user: 'ana' } });
+    const id = (await call('/api/users/auth/trusted-devices', { user: 'ana' })).json.items[0].id;
+    const url = `/api/users/auth/trusted-devices/${id}`;
+
+    assert.equal(
+      (await call(url, { method: 'PATCH', user: 'ana', body: { name: 'a'.repeat(41) } })).status,
+      400,
+    );
+    assert.equal(
+      (await call(url, { method: 'PATCH', user: 'ana', body: { name: 'a'.repeat(40) } })).status,
+      200,
+    );
+    assert.equal(
+      (await call(url, { method: 'PATCH', user: 'ana', body: { name: 'a\u0007b' } })).status,
+      400,
+    );
+    assert.equal(
+      (await call(url, { method: 'PATCH', user: 'bea', body: { name: 'x' } })).status,
+      404,
+    );
+    const missing = await call('/api/users/auth/trusted-devices/nope', {
+      method: 'PATCH',
+      user: 'ana',
+      body: { name: 'x' },
+    });
+    assert.equal(missing.status, 404);
+    assert.equal((await call(url, { method: 'PATCH', body: { name: 'x' } })).status, 401);
+  } finally {
+    close();
+  }
+});

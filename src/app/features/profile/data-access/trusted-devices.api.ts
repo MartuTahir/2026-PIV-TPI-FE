@@ -7,6 +7,8 @@ import { API } from '../../../core/config/api.config';
 /** A browser the person chose to remember after the second factor. */
 export interface TrustedDevice {
   id: string;
+  /** What the person called it, or null while it only has the automatic label. */
+  name: string | null;
   device: string;
   browser: string;
   ipAddress: string | null;
@@ -34,6 +36,11 @@ export class TrustedDevicesApi {
 
   list(): Observable<TrustedDevicesList> {
     return this.http.get<TrustedDevicesList>(API.trustedDevices);
+  }
+
+  /** Names a device; a blank or null name clears it. Answers with the updated item. */
+  rename(id: string, name: string | null): Observable<TrustedDevice> {
+    return this.http.patch<TrustedDevice>(API.trustedDevice(id), { name });
   }
 
   /** Stops trusting one device. It will ask for the second factor at its next login. */

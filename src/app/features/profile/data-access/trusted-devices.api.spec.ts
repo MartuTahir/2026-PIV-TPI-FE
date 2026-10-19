@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { TrustedDevicesApi, TrustedDevicesList } from './trusted-devices.api';
+import { TrustedDevice, TrustedDevicesApi, TrustedDevicesList } from './trusted-devices.api';
 
 describe('TrustedDevicesApi', () => {
   let api: TrustedDevicesApi;
@@ -51,6 +51,27 @@ describe('TrustedDevicesApi', () => {
     expect(list?.trimmed).toBe(1);
     expect(list?.items[0].ipAddress).toBe('10.0.0.1');
     expect(list?.items[0].lastUsedAt).toBe('2026-10-02T10:00:00Z');
+  });
+
+  it('renames a device with a PATCH and reads the updated item', () => {
+    let item: TrustedDevice | undefined;
+    api.rename('d1', 'Notebook de casa').subscribe(value => (item = value));
+
+    const req = http.expectOne('/api/users/auth/trusted-devices/d1');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ name: 'Notebook de casa' });
+    req.flush({ id: 'd1', name: 'Notebook de casa', last_used_at: '2026-10-02T10:00:00Z' });
+
+    expect(item?.name).toBe('Notebook de casa');
+    expect(item?.lastUsedAt).toBe('2026-10-02T10:00:00Z');
+  });
+
+  it('sends a null name to clear it', () => {
+    api.rename('d1', null).subscribe();
+
+    const req = http.expectOne('/api/users/auth/trusted-devices/d1');
+    expect(req.request.body).toEqual({ name: null });
+    req.flush({ id: 'd1', name: null });
   });
 
   it('revokes one device by id', () => {
