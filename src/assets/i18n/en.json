@@ -182,6 +182,17 @@
         "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
         "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
         "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade."
+      },
+      "technicalRubric": {
+        "title": "Technical rubric",
+        "step1": "This is the set of criteria used to evaluate the technical quality of your code.",
+        "step2": "It shows the weights and checks available for this attempt."
+      },
+      "aiEvaluation": {
+        "title": "AI-use evaluation",
+        "step1": "This is the assessment of how the AI tutor was used during this attempt.",
+        "step2": "It shows the original score and explanations for each criterion; if a teacher reviewed it, that score appears separately.",
+        "step3": "It is not the technical quality of the code."
       }
     },
     "title": "Attempt review",
@@ -338,8 +349,23 @@
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "{{ count }} more cases did not pass either.",
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms."
     },
+    "aiEvaluation": {
+      "title": "AI-use evaluation",
+      "scope": "This result covers AI tutor use in this attempt; it is not the technical quality of the code.",
+      "originalScore": "Original evaluator score",
+      "currentScore": "Current score after teacher review",
+      "originalCriteria": "The criteria and explanations describe the original evaluation, not the teacher review.",
+      "evaluatedAt": "Original evaluation: {{ date }}",
+      "weight": "Weight in the result: {{ weight }}%",
+      "noJustification": "The evaluator did not publish an explanation for this criterion.",
+      "noCriteria": "No criterion breakdown is available.",
+      "loading": "Loading the AI-use evaluation…",
+      "unavailable": "No AI-use evaluation has been published for this attempt. This does not mean a score of zero.",
+      "failed": "Could not retrieve the AI-use evaluation",
+      "failedBody": "The technical review is still available. Try retrieving this evaluation again."
+    },
     "rubric": {
-      "title": "How this attempt was evaluated",
+      "title": "Technical evaluation rubric",
       "mode": {
         "preset": "Preset scheme",
         "custom": "Custom rubric"
