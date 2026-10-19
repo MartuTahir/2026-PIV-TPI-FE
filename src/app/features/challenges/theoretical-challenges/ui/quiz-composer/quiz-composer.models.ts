@@ -46,23 +46,15 @@ export const QUIZ_QUESTION_TYPES: readonly TheoryItemType[] = [
 ];
 
 /**
- * Types listed but not written by hand here yet: random matching is built by the bank from
- * short answers, and the drag and drop editors are still to come.
+ * Types that the new-question picker leaves out because they are still "Próximamente": random
+ * matching is built by the bank from short answers, and the drag and drop editors are still to
+ * come. They stay in the model and come back this sprint; removing them from this set reopens them.
  */
 export const NOT_AUTHORED_TYPES: ReadonlySet<TheoryItemType> = new Set<TheoryItemType>([
   'RANDOM_MATCHING',
   'DRAG_AND_DROP_MARKERS',
   'DRAG_AND_DROP_IMAGE',
 ]);
-
-/** A game mode as a large card of the first step of the composer. */
-export interface GameModeCard {
-  value: 'STANDARD' | 'WIZARD';
-  title: string;
-  description: string;
-  image: string;
-  disabled: boolean;
-}
 
 /** How a multiple choice question is graded, as the review shows it. */
 export interface McGrading {
