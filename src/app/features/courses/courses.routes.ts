@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
@@ -145,6 +146,42 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: () =>
               import('./pages/attendance/attendance-settings-page/attendance-settings-page.component').then(
                 m => m.AttendanceSettingsPageComponent,
+              ),
+          },
+          {
+            path: 'ranking',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
+                m => m.AttendanceRankingPageComponent,
+              ),
+          },
+        ],
+      },
+      {
+        path: 'my-attendance',
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('./pages/attendance/attendance-student-layout-page/attendance-student-layout-page.component').then(
+            m => m.AttendanceStudentLayoutPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.attendance.title',
+          description: 'courses.routes.attendance.description',
+        },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-student-page/attendance-student-page.component').then(
+                m => m.AttendanceStudentPageComponent,
+              ),
+          },
+          {
+            path: 'ranking',
+            loadComponent: () =>
+              import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
+                m => m.AttendanceRankingPageComponent,
               ),
           },
         ],
