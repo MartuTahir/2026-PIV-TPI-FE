@@ -283,7 +283,7 @@ describe('UsersListPageComponent', () => {
 
     const panel = host().querySelector('aside.side-panel-area');
     expect(panel?.textContent).toContain('Nombre4 Apellido');
-    expect(panel?.querySelector('[role="radio"][aria-checked="true"]')).not.toBeNull();
+    expect(panel?.querySelector('input[type="radio"]:checked')).not.toBeNull();
     expect(rows()[0].classList.contains('is-editing')).toBe(true);
 
     panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]')?.click();

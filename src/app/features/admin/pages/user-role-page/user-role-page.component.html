@@ -27,24 +27,15 @@
 }
 
 <ng-template #picker>
-  <p class="lead" [id]="'role-label-' + id()">Elegí el nuevo rol para este usuario.</p>
-
-  <div class="roles" role="radiogroup" [attr.aria-labelledby]="'role-label-' + id()">
-    @for (role of allRoles(); track role) {
-      <button
-        type="button"
-        class="role-chip"
-        role="radio"
-        [attr.aria-checked]="selectedRole() === role"
-        [attr.tabindex]="selectedRole() === role || (selectedRole() === null && $first) ? 0 : -1"
-        [class.selected]="selectedRole() === role"
-        (click)="selectRole(role)"
-        (keydown)="onRoleKeydown($event, role)"
-      >
-        {{ role | roleLabel }}
-      </button>
-    }
-  </div>
+  <!-- Native radios: the browser moves the selection with the arrow keys. -->
+  <generic-radio-group
+    class="roles"
+    [name]="'user-role-' + id()"
+    label="Elegí el nuevo rol para este usuario."
+    [options]="roleOptions()"
+    [value]="selectedRole() ?? undefined"
+    (valueChange)="onRoleChange($event)"
+  />
 
   @if (errorMessage()) {
     <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>

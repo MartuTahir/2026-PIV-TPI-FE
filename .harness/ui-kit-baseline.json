@@ -14,9 +14,6 @@
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.html": {
     "button": 1
   },
-  "src/app/features/admin/pages/user-role-page/user-role-page.component.html": {
-    "button": 1
-  },
   "src/app/features/admin/pages/users-list-page/users-list-page.component.html": {
     "table": 2,
     "button": 5

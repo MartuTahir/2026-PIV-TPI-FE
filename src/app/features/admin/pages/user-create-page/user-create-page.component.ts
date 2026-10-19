@@ -21,8 +21,8 @@ import {
   GenericButton,
   GenericCard,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -41,7 +41,7 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
     GenericButton,
     GenericCard,
     GenericInput,
-    GenericSelect,
+    GenericRadioGroup,
     GenericTitle,
     TPipe,
   ],
@@ -66,7 +66,7 @@ export class UserCreatePageComponent {
     email: ['', [Validators.required, Validators.email]],
   });
 
-  protected readonly roleOptions = computed<GenericSelectOption[]>(() => {
+  protected readonly roleOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return ROLE_ORDER.filter(role => role !== 'ADMIN' || this.permissions.can('createUsers')).map(
       role => ({ value: role, label: this.i18n.t(`admin.userCreate.roles.${role}`) }),

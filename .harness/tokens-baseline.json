@@ -19,8 +19,8 @@
     "font-size": 2
   },
   "src/app/features/admin/pages/user-role-page/user-role-page.component.css": {
-    "font-size": 3,
-    "color": 6
+    "font-size": 1,
+    "color": 2
   },
   "src/app/features/admin/pages/users-list-page/users-list-page.component.css": {
     "color": 6,

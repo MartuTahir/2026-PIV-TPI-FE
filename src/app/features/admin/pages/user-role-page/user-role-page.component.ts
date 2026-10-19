@@ -17,7 +17,13 @@ import { AdminUsersService } from '../../data-access/admin-users.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { GenericButton, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCard,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 @Component({
   selector: 'app-user-role-page',
@@ -26,11 +32,13 @@ import { GenericButton, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
     NgTemplateOutlet,
     RouterLink,
     SidePanelComponent,
-    RoleLabelPipe,
     GenericCard,
     GenericButton,
+    GenericRadioGroup,
     GenericTitle,
   ],
+  // RoleLabelPipe names the roles exactly as the rest of the app does.
+  providers: [RoleLabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-role-page.component.html',
   styleUrl: './user-role-page.component.css',
@@ -40,6 +48,7 @@ export class UserRolePageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly roleLabel = inject(RoleLabelPipe);
 
   readonly id = input.required<string>();
   /** Renders as a side panel next to a table and emits `saved` instead of navigating. */
@@ -52,6 +61,9 @@ export class UserRolePageComponent {
   readonly cancelled = output();
 
   protected readonly allRoles = computed(() => this.permissions.assignableRoles());
+  protected readonly roleOptions = computed<GenericRadioOption[]>(() =>
+    this.allRoles().map(role => ({ value: role, label: this.roleLabel.transform(role) })),
+  );
   protected readonly selectedRole = linkedSignal<Role | null>(() => this.currentRole() ?? null);
   protected readonly unchanged = computed(
     () => this.selectedRole() === null || this.selectedRole() === this.currentRole(),
@@ -63,39 +75,10 @@ export class UserRolePageComponent {
     this.selectedRole.set(role);
   }
 
-  onRoleKeydown(event: KeyboardEvent, currentRole: Role): void {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-
-    const roles = this.allRoles();
-    const currentIndex = roles.indexOf(currentRole);
-    let nextIndex: number;
-
-    switch (event.key) {
-      case 'ArrowRight':
-      case 'ArrowDown':
-        nextIndex = (currentIndex + 1) % roles.length;
-        break;
-      case 'ArrowLeft':
-      case 'ArrowUp':
-        nextIndex = (currentIndex - 1 + roles.length) % roles.length;
-        break;
-      case 'Home':
-        nextIndex = 0;
-        break;
-      case 'End':
-        nextIndex = roles.length - 1;
-        break;
-      default:
-        return;
-    }
-
-    const nextRole = roles[nextIndex];
-    if (nextRole === undefined) return;
-
-    event.preventDefault();
-    this.selectRole(nextRole);
-    const radioGroup = (event.currentTarget as HTMLElement).parentElement;
-    radioGroup?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus();
+  /** Keeps only a role this session can assign; the radios never offer any other. */
+  protected onRoleChange(value: string | undefined): void {
+    const role = this.allRoles().find(candidate => candidate === value);
+    if (role !== undefined) this.selectRole(role);
   }
 
   submit(): void {

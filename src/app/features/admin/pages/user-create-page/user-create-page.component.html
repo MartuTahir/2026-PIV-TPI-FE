@@ -54,11 +54,12 @@
 </ng-template>
 
 <ng-template #fields>
-  <generic-select
+  <generic-radio-group
+    name="new-user-role"
     [label]="'admin.userCreate.roleLabel' | t"
     [options]="roleOptions()"
     [value]="role()"
-    (valueChange)="setRole($any($event))"
+    (valueChange)="setRole($event ?? '')"
   />
   <generic-input
     [label]="'admin.userCreate.fields.email' | t"
