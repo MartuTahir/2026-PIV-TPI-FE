@@ -446,6 +446,18 @@ const MENTOR_PROP_MODELS: Record<
 };
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/** Transform of the open spellbook so pages face upwards in the librarian's hand. */
+const LIBRARIAN_BOOK_SCALE = 0.7;
+const LIBRARIAN_BOOK_POS: [number, number, number] = [0, 0.05, 0.02];
+const LIBRARIAN_BOOK_ROT: [number, number, number] = [Math.PI / 2, 0, Math.PI / 2];
+
+/** Left arm reading pose rotations (quaternion [x, y, z, w]) for the librarian holding the book forward. */
+const LIBRARIAN_ARM_LEFT_POSE: Record<string, [number, number, number, number]> = {
+  'upperarm.l': [-0.5052, -0.2081, -0.8165, 0.1865],
+  'lowerarm.l': [0, 0, -0.8373, 0.5468],
+  'wrist.l': [0, 0, 0.0267, 0.9996],
+  'hand.l': [-0.2542, -0.1616, 0.1372, 0.9436],
+};
 /** Animations of the student's avatar rig, shared by the librarian. */
 const ADVENTURER_CLIPS = [
   '/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb',
@@ -3314,10 +3326,43 @@ export class World3dService {
         ? build.baseHeight
         : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
     const leftHand = this.findPart(g, n => n.includes('handslot') && n.endsWith('l'));
-    if (book && leftHand) leftHand.add(book);
+    if (book && leftHand) {
+      book.scale.setScalar(LIBRARIAN_BOOK_SCALE);
+      book.position.set(...LIBRARIAN_BOOK_POS);
+      book.rotation.set(...LIBRARIAN_BOOK_ROT);
+      leftHand.add(book);
+    }
     await this.attachMentorProps(g, h, biomeAccessory(this.biome).props);
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    return [g, clipSets.flat()];
+    const preparedClips = this.prepareLibrarianClips(clipSets.flat());
+    return [g, preparedClips];
+  }
+
+  /**
+   * Adapts the general adventurer rig clips for the librarian: pins the left arm bones
+   * into a forward reading pose holding the spellbook while preserving locomotion, idle body
+   * breathing and head/torso movement.
+   */
+  private prepareLibrarianClips(clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
+    return clips.map(clip => {
+      const cloned = clip.clone();
+      cloned.tracks = cloned.tracks.map(track => {
+        const boneMatch = Object.entries(LIBRARIAN_ARM_LEFT_POSE).find(([bone]) =>
+          track.name.toLowerCase().startsWith(`${bone}.quaternion`),
+        );
+        if (!boneMatch) return track;
+        const [, quat] = boneMatch;
+        const newTrack = track.clone();
+        for (let i = 0; i < newTrack.values.length; i += 4) {
+          newTrack.values[i] = quat[0];
+          newTrack.values[i + 1] = quat[1];
+          newTrack.values[i + 2] = quat[2];
+          newTrack.values[i + 3] = quat[3];
+        }
+        return newTrack;
+      });
+      return cloned;
+    });
   }
 
   /** First part of a model whose lower-cased name matches (bones, hand slots...). */
