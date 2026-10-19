@@ -17,6 +17,7 @@
             <generic-button
               variant="ghost"
               size="sm"
+              [destructive]="true"
               [disabled]="busyProvider() !== null"
               (click)="askUnlink(provider.id)"
             >

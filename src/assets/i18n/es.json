@@ -2557,6 +2557,8 @@
       "upcomingDismissFailed": "No pudimos marcarla como vista. Probá de nuevo en unos segundos.",
       "upcomingWithdraw": "Retirar mi aceptación",
       "upcomingWithdrawFailed": "No pudimos quitar tu aceptación. Probá de nuevo en unos segundos.",
+      "upcomingWithdrawConfirmTitle": "¿Retirar tu aceptación anticipada?",
+      "upcomingWithdrawConfirmText": "Vas a tener que aceptar la nueva versión otra vez antes de que entre en vigencia.",
       "revoke": "Retirar mi aceptación",
       "revokeConfirmTitle": "¿Retirar tu aceptación?",
       "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",

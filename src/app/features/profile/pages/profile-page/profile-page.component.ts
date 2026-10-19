@@ -28,6 +28,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericModal,
@@ -125,6 +126,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericModal,
@@ -267,6 +269,8 @@ export class ProfilePageComponent {
     return !!upcoming && this.me()?.termsLastSeenVersion === upcoming.versionCode;
   });
   protected readonly upcomingWithdrawing = signal(false);
+  /** Open while the user confirms withdrawing the early acceptance. */
+  protected readonly withdrawConfirmOpen = signal(false);
   protected readonly upcomingActionError = signal<string | null>(null);
 
   protected readonly revokeConfirmOpen = signal(false);
@@ -731,6 +735,12 @@ export class ProfilePageComponent {
         this.readingUpcoming.set(false);
       },
     );
+  }
+
+  /** Asks before withdrawing the early acceptance, which the user has to give again later. */
+  protected requestWithdrawUpcoming(): void {
+    if (this.upcomingWithdrawing()) return;
+    this.withdrawConfirmOpen.set(true);
   }
 
   /** Withdraws an early acceptance of the upcoming version (DEC-T01), without ending the session. */

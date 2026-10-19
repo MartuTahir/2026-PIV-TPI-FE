@@ -2557,6 +2557,8 @@
       "upcomingDismissFailed": "We couldn't mark it as seen. Try again in a few seconds.",
       "upcomingWithdraw": "Withdraw my acceptance",
       "upcomingWithdrawFailed": "We couldn't withdraw your acceptance. Try again in a few seconds.",
+      "upcomingWithdrawConfirmTitle": "Withdraw your early acceptance?",
+      "upcomingWithdrawConfirmText": "You will have to accept the new version again before it takes effect.",
       "revoke": "Withdraw my acceptance",
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",

@@ -534,12 +534,35 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Texto completo de la próxima versión.');
   });
 
-  it('withdraws the early acceptance and refreshes /me without ending the session', () => {
+  it('keeps the early acceptance when the withdraw confirmation is cancelled', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+
+    findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+    const cancel = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(button => button.textContent?.trim() === 'Cancelar');
+    cancel?.click();
+    fixture.detectChanges();
+
+    expect(cancel).toBeTruthy();
+    expect(withdrawPreAcceptance).not.toHaveBeenCalled();
+  });
+
+  it('withdraws the early acceptance after confirming, refreshing /me without ending the session', () => {
     createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
     openSecurityTab();
     const callsBeforeWithdrawing = profileMe.mock.calls.length;
 
     findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+    expect(withdrawPreAcceptance).not.toHaveBeenCalled();
+
+    const confirm = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(button => button.textContent?.trim() === 'Retirar mi aceptación');
+    confirm?.click();
     fixture.detectChanges();
 
     expect(withdrawPreAcceptance).toHaveBeenCalled();

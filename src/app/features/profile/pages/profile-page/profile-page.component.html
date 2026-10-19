@@ -401,8 +401,9 @@
                         <generic-button
                           variant="ghost"
                           size="sm"
+                          [destructive]="true"
                           [disabled]="upcomingWithdrawing()"
-                          (click)="withdrawUpcomingAcceptance()"
+                          (click)="requestWithdrawUpcoming()"
                         >
                           {{ 'profile.terms.upcomingWithdraw' | t }}
                         </generic-button>
@@ -457,7 +458,12 @@
                 }
                 <app-terms-acceptance [role]="me.role" [showCheckbox]="false" />
                 <div class="row end">
-                  <generic-button variant="ghost" size="sm" (click)="requestRevoke()">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [destructive]="true"
+                    (click)="requestRevoke()"
+                  >
                     {{ 'profile.terms.revoke' | t }}
                   </generic-button>
                 </div>
@@ -490,6 +496,16 @@
       </generic-button>
     </div>
   </generic-modal>
+
+  <generic-confirm-modal
+    [(open)]="withdrawConfirmOpen"
+    [title]="'profile.terms.upcomingWithdrawConfirmTitle' | t"
+    [message]="'profile.terms.upcomingWithdrawConfirmText' | t"
+    [confirmLabel]="'profile.terms.upcomingWithdraw' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    destructive
+    (confirmed)="withdrawUpcomingAcceptance()"
+  />
 
   <generic-modal
     [(open)]="revokeConfirmOpen"
