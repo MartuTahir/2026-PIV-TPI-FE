@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -59,6 +60,7 @@ const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
 })
 export class ParameterCreateDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');
@@ -129,9 +131,9 @@ export class ParameterCreateDrawerComponent {
       case 'DECIMAL':
         return '10.5';
       case 'BOOLEAN':
-        return 'true / false';
+        return this.i18n.t('admin.backoffice.parameters.create.placeholderBoolean');
       case 'STRING':
-        return 'Texto';
+        return this.i18n.t('admin.backoffice.parameters.create.placeholderString');
       case 'OBJECT':
         return '{"key": "value"}';
       case 'ARRAY':
@@ -373,6 +375,7 @@ export class ParameterCreateDrawerComponent {
   onSubmit(): void {
     this.touched.set(true);
     if (!this.isValid() || this.submitting()) {
+      this.focusFirstInvalid();
       return;
     }
 
@@ -458,5 +461,24 @@ export class ParameterCreateDrawerComponent {
     this.maxVal.set('');
     this.jsonRules.set('');
     this.touched.set(false);
+  }
+
+  protected onFormKeydown(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.tagName?.toLowerCase() === 'textarea') {
+      return;
+    }
+    event.preventDefault();
+    this.onSubmit();
+  }
+
+  protected focusFirstInvalid(): void {
+    setTimeout(() => {
+      const hostEl: HTMLElement = this.host.nativeElement;
+      const invalid = hostEl.querySelector<HTMLElement>(
+        '[aria-invalid="true"], input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"]',
+      );
+      invalid?.focus();
+    }, 0);
   }
 }

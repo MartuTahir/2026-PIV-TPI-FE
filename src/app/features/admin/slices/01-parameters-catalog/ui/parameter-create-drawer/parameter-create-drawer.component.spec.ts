@@ -237,4 +237,51 @@ describe('ParameterCreateDrawerComponent', () => {
     // THEN
     expect(component.parameterType()).toBe('SYSTEM');
   });
+
+  it('leaves submit button enabled on empty form and reveals validation errors on click without submitting', () => {
+    // GIVEN
+    const createdSpy = vi.fn();
+    component.created.subscribe(createdSpy);
+
+    const buttons = element.querySelectorAll('generic-button');
+    const submitBtn = buttons[buttons.length - 1];
+    expect(submitBtn.getAttribute('disabled')).toBeNull();
+
+    // WHEN
+    submitBtn.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.touched()).toBe(true);
+    expect(createdSpy).not.toHaveBeenCalled();
+    expect(component.keyError()).toContain('obligatoria');
+    expect(component.nameError()).toContain('obligatorio');
+    expect(component.defaultValueError()).toContain('obligatorio');
+  });
+
+  it('triggers submission on native form submit event', () => {
+    // GIVEN
+    const form = element.querySelector('form');
+    expect(form).toBeTruthy();
+    expect(component.touched()).toBe(false);
+
+    // WHEN
+    form?.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.touched()).toBe(true);
+  });
+
+  it('localizes default value placeholders for string and boolean', () => {
+    // GIVEN / WHEN
+    component.valueType.set('STRING');
+    // THEN
+    expect(component.defaultValuePlaceholder()).toBe('Texto');
+
+    // WHEN
+    component.valueType.set('BOOLEAN');
+    // THEN
+    expect(component.defaultValuePlaceholder()).toBe('true / false');
+  });
 });

@@ -5,7 +5,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { Observable, of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -1041,6 +1041,68 @@ describe('ParameterCatalogPageComponent', () => {
       expect(createCalls[0]).toEqual(newParam);
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
       expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('handles 409 conflict error when creating parameter with duplicate key', async () => {
+      // GIVEN
+      createResult = throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: 'Parameter definition already exists: test.dup' },
+          }),
+      );
+      await createFixture();
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      const newParam: ParameterDefinitionRequest = {
+        param_key: 'test.dup',
+        name: 'Duplicate',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      // WHEN
+      fixture.componentInstance.createParameter(newParam);
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.createError()).toContain('Ya existe una definición');
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
+    });
+
+    it('handles 403 forbidden error when creating parameter without permissions', async () => {
+      // GIVEN
+      createResult = throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { message: 'Access Denied' },
+          }),
+      );
+      await createFixture();
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      const newParam: ParameterDefinitionRequest = {
+        param_key: 'test.forbidden',
+        name: 'Forbidden',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      // WHEN
+      fixture.componentInstance.createParameter(newParam);
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.createError()).toContain('No tenés permisos');
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });
 });

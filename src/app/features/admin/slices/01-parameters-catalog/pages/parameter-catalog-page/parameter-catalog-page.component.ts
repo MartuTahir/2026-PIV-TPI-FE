@@ -350,6 +350,8 @@ export class ParameterCatalogPageComponent {
           if (error instanceof HttpErrorResponse) {
             if (error.status === 403) {
               msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
+            } else if (error.status === 409) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
             } else {
               const body = error.error as { message?: unknown } | null;
               if (typeof body?.message === 'string' && body.message) {

@@ -549,5 +549,81 @@ describe('SystemSettingsPageComponent', () => {
       expect(toast.success).toHaveBeenCalled();
       expect(drawerInstance.open()).toBe(false);
     });
+
+    it('handles 409 conflict error when creating parameter with duplicate key', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { message: 'Parameter definition already exists: sys.dup' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.dup',
+        name: 'Duplicate',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('Ya existe una definición');
+      expect(drawerInstance.open()).toBe(true);
+    });
+
+    it('handles 403 forbidden error when creating parameter without permissions', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { message: 'Forbidden' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.forbidden',
+        name: 'Forbidden',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.open()).toBe(true);
+    });
   });
 });

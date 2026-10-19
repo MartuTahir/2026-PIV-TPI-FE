@@ -142,13 +142,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly form = viewChild(SystemSettingsFormComponent);
-  private readonly permissions = inject(PermissionsService, { optional: true });
-  private readonly parametersService = inject(ParametersService, { optional: true });
+  private readonly permissions = inject(PermissionsService);
+  private readonly parametersService = inject(ParametersService);
 
   /** Parameter creation drawer controls */
-  protected readonly isReadOnly = computed(() =>
-    this.permissions ? !this.permissions.can('editGlobalConfig') : false,
-  );
+  protected readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);
@@ -170,12 +168,6 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onCreateParameter(payload: ParameterDefinitionRequest): void {
-    if (!this.parametersService) {
-      this.createParameterError.set(
-        this.i18n.t('admin.backoffice.parameters.create.errorFallback'),
-      );
-      return;
-    }
     if (this.isReadOnly()) {
       this.createParameterError.set(this.i18n.t('admin.backoffice.parameters.create.forbidden'));
       return;
@@ -201,10 +193,20 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         },
         error: (err: unknown) => {
           this.isCreatingParameter.set(false);
-          const msg = (err as { error?: { message?: string } })?.error?.message;
-          this.createParameterError.set(
-            msg ?? this.i18n.t('admin.backoffice.parameters.create.errorFallback'),
-          );
+          let msg = this.i18n.t('admin.backoffice.parameters.create.errorFallback');
+          if (err instanceof HttpErrorResponse) {
+            if (err.status === 403) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
+            } else if (err.status === 409) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
+            } else {
+              const body = err.error as { message?: unknown } | null;
+              if (typeof body?.message === 'string' && body.message) {
+                msg = body.message;
+              }
+            }
+          }
+          this.createParameterError.set(msg);
         },
       });
   }

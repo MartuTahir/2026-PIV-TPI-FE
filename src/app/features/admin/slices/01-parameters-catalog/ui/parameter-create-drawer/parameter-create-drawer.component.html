@@ -8,7 +8,12 @@
   [dismissable]="!submitting()"
   (closed)="onCancel()"
 >
-  <form class="create-form-body" (ngSubmit)="onSubmit()">
+  <form
+    id="param-create-form"
+    class="create-form-body"
+    (submit)="$event.preventDefault(); onSubmit()"
+    (keydown.enter)="onFormKeydown($event)"
+  >
     @if (requestError()) {
       <generic-callout tone="danger" [title]="'admin.backoffice.parameters.create.errorTitle' | t">
         <p>{{ requestError() }}</p>
@@ -161,12 +166,7 @@
       {{ 'admin.backoffice.parameters.create.cancel' | t }}
     </generic-button>
 
-    <generic-button
-      type="button"
-      variant="primary"
-      [disabled]="submitting() || !isValid()"
-      (click)="onSubmit()"
-    >
+    <generic-button type="button" variant="primary" [disabled]="submitting()" (click)="onSubmit()">
       {{
         (submitting()
           ? 'admin.backoffice.parameters.create.saving'
