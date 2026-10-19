@@ -546,11 +546,11 @@ describe('ArcadeWalkwayComponent', () => {
       expect(idle({ kind: 'ROBOT' })).toContain('robot-idle');
     });
 
-    it('draws the flying demon for DEMON, the walking one for DEMON_WALK, and the saucer for UFO', () => {
+    it('draws the flying demon for DEMON, the walking one for DEMON_WALK, and the saucer for OVNI', () => {
       expect(PET_ART.DEMON?.idle.image).toContain('flying_demon-idle');
       expect(PET_ART.DEMON?.ground).toBe(0);
       expect(PET_ART.DEMON_WALK?.idle.image).toContain('/demon-idle');
-      expect(PET_ART.UFO?.idle.image).toContain('flying_alien-idle');
+      expect(PET_ART.OVNI?.idle.image).toContain('flying_alien-idle');
     });
 
     it("falls back to the scene's character without a pet", () => {
