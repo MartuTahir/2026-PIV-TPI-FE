@@ -1,0 +1,111 @@
+<section class="settings-page" aria-labelledby="h-system-settings">
+  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <header class="page-head">
+    <generic-title id="h-system-settings" [level]="2">
+      {{ 'admin.settings.title' | t }}
+    </generic-title>
+    <app-help-hint [topic]="help.overview" />
+  </header>
+
+  @if (isLoaded()) {
+    <app-system-settings-form
+      [draft]="draft()"
+      [errors]="errors()"
+      [languageOptions]="languageOptions()"
+      [timeZoneOptions]="timeZoneOptions()"
+      [dateTimeFormatOptions]="dateTimeFormatOptions()"
+      [numberLocaleOptions]="numberLocaleOptions()"
+      [preview]="preview()"
+      [dirty]="dirty()"
+      [saving]="saving()"
+      [pendingSummary]="pendingSummary()"
+      [savedNote]="savedNote()"
+      [help]="help"
+      (fieldChange)="onFieldChange($event)"
+      (limitChange)="onLimitChange($event)"
+      (limitBlur)="onLimitBlur($event)"
+      (save)="save()"
+      (discard)="discard()"
+    >
+      <!-- Inline, not a modal: the change can be undone, so asking must not block the page. It shows
+           in the preview, under the save button; focus moves here when it opens, and Esc steps back. -->
+      @if (showConfirmation()) {
+        <div
+          confirmation
+          #confirmation
+          class="inline-confirm"
+          role="group"
+          tabindex="-1"
+          [attr.aria-label]="'admin.settings.confirm.title' | t"
+          aria-describedby="confirm-description confirm-changes"
+          (keydown.escape)="cancelSave()"
+        >
+          <generic-callout tone="warning" [title]="'admin.settings.confirm.title' | t">
+            <p id="confirm-description" class="confirm-description">
+              {{ 'admin.settings.confirm.description' | t }}
+            </p>
+            <dl id="confirm-changes" class="confirm-changes">
+              @for (change of sensitiveChanges(); track change.label) {
+                <div class="confirm-change">
+                  <dt>{{ change.label }}</dt>
+                  <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
+                  <dd class="confirm-to">
+                    {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
+                  </dd>
+                </div>
+              }
+            </dl>
+            <div class="confirm-actions">
+              <generic-button variant="primary" [disabled]="saving()" (click)="confirmSave()">
+                {{ 'admin.settings.confirm.apply' | t }}
+              </generic-button>
+              <generic-button variant="secondary" (click)="cancelSave()">
+                {{ 'admin.settings.confirm.cancel' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        </div>
+      }
+    </app-system-settings-form>
+  } @else if (hasLoadError()) {
+    <generic-empty-state
+      [title]="'admin.settings.load.errorTitle' | t"
+      [description]="'admin.settings.load.errorDescription' | t"
+    >
+      <generic-button action variant="secondary" size="sm" (click)="retry()">
+        {{ 'admin.settings.load.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    <div class="loading" aria-busy="true">
+      <p class="tpi-sr-only" role="status">{{ 'admin.settings.load.loading' | t }}</p>
+      @for (group of skeletonGroups; track group) {
+        <div class="loading-group" aria-hidden="true">
+          <generic-skeleton variant="title" />
+          <generic-skeleton variant="text" [lines]="3" />
+        </div>
+      }
+    </div>
+  }
+
+  @if (pendingLeave()) {
+    <generic-modal
+      size="sm"
+      [open]="true"
+      [title]="'admin.settings.leave.title' | t"
+      [subtitle]="'admin.settings.leave.description' | t"
+      [closeLabel]="'admin.settings.leave.stay' | t"
+      (closed)="cancelLeave()"
+    >
+      <p class="leave-pending">{{ pendingSummary() }}</p>
+      <div footer class="modal-actions">
+        <generic-button variant="quiet" (click)="cancelLeave()" cdkFocusInitial>
+          {{ 'admin.settings.leave.stay' | t }}
+        </generic-button>
+        <generic-button variant="danger" (click)="confirmLeave()">
+          {{ 'admin.settings.leave.confirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+</section>

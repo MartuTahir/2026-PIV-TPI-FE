@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -210,13 +209,13 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // The configuration also holds the terms and conditions, which needs its own capability.
-      const { host } = await renderAt('/admin/parameters', [allowing(['editGlobalConfig'])]);
+      // Parameters and system settings need editGlobalConfig, so the terms are left alone.
+      const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-tabs')).toBeNull();
       expect(host.querySelector('[role="tabpanel"]')).toBeNull();
-      expect(trail(host)).toBe('Backoffice / Configuración / Parámetros');
+      expect(trail(host)).toBe('Backoffice / Configuración / Términos y Condiciones');
     });
 
     it('keeps the tab bar for a group with several sections', async () => {
@@ -245,6 +244,20 @@ describe('BackofficeShellComponent', () => {
       await shell.whenStable();
 
       expect(router.url).toBe('/admin/reports/builder');
+    });
+
+    it('keeps the current tab selected when a guard holds the navigation back', async () => {
+      const { shell, host } = await renderAt('/admin/audit', [allowing('all')]);
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(false);
+
+      tabButtons(host)
+        .find(tab => tabName(tab) === 'Constructor de reportes')
+        ?.click();
+      await shell.whenStable();
+      shell.detectChanges();
+
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      expect(selected.map(tabName)).toEqual(['Auditoría']);
     });
   });
 
