@@ -12456,8 +12456,9 @@
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
     "biome": "Unit biome",
-    "dragHint": "Drag a node to change its order in the unit, or press Alt + ↑ / Alt + ↓ from the node.",
+    "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
+    "moveMenuAria": "Move the node {{ name }}",
     "dependency": {
       "title": "Depends on",
       "modeAll": "all",

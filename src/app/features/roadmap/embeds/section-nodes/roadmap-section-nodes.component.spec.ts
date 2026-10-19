@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
@@ -254,14 +255,53 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.isMandatory).toBe(!node.isMandatory);
   });
 
-  it('has no move buttons: the order changes by dragging or from the keyboard', () => {
-    const { fixture } = unitWhere(s => s.activities.length >= 2);
+  it('has no visible move buttons: «Subir» and «Bajar» live in the node actions menu', () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(root.querySelectorAll('generic-button')).map(
+      b => b.textContent?.trim() ?? '',
+    );
 
     expect(root.querySelector('[aria-label="Subir nodo"], [aria-label="Bajar nodo"]')).toBeNull();
-    expect(text(fixture)).not.toContain('Subir');
-    expect(text(fixture)).not.toContain('Bajar');
+    expect(buttons.some(label => label === 'Subir' || label === 'Bajar')).toBe(false);
+    expect(buttons.some(label => label.includes('Editar'))).toBe(true);
+    expect(buttons).toContain('Eliminar');
+    const trigger = root.querySelector('li .move-menu button');
+    expect(trigger?.getAttribute('aria-label')).toBe(`Mover el nodo ${section.activities[0].name}`);
     expect(root.querySelector('.drag-hint')?.textContent).toContain('Alt + ↑');
+  });
+
+  it('moves a node from its actions menu, announces its place and disables the ends', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 2);
+    const root = fixture.nativeElement as HTMLElement;
+    const [first, second] = section.activities;
+    const menuItems = (): HTMLButtonElement[] =>
+      Array.from(
+        TestBed.inject(OverlayContainer)
+          .getContainerElement()
+          .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+      );
+    const openMenu = (index: number): HTMLButtonElement[] => {
+      root.querySelectorAll<HTMLButtonElement>('li .move-menu button')[index].click();
+      fixture.detectChanges();
+      return menuItems();
+    };
+
+    const firstMenu = openMenu(0);
+    expect(firstMenu.map(item => item.textContent?.trim())).toEqual(['Subir', 'Bajar']);
+    expect(firstMenu[0].disabled).toBe(true);
+    expect(firstMenu[1].disabled).toBe(false);
+    firstMenu[1].click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(root.querySelector('.move-status')?.textContent).toContain(
+      `«${first.name}» quedó en la posición 2 de`,
+    );
+
+    const lastMenu = openMenu(section.activities.length - 1);
+    expect(lastMenu[1].disabled).toBe(true);
   });
 
   it('moves a node with Alt+Arrow keys, announces its place and keeps the focus', async () => {
@@ -269,7 +309,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const root = fixture.nativeElement as HTMLElement;
     const [first, second] = section.activities;
     const firstRow = root.querySelectorAll<HTMLElement>('li')[0];
-    const control = firstRow.querySelector<HTMLElement>('.node-actions button');
+    const control = firstRow.querySelector<HTMLElement>('.node-actions generic-button button');
     if (!control) throw new Error('the row has no control to focus');
     control.focus();
 

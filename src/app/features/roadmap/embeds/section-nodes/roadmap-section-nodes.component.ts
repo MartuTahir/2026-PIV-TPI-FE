@@ -25,8 +25,10 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericDropdown,
   GenericIcon,
   type GenericIconName,
+  type GenericMenuItem,
   GenericModal,
   GenericSelect,
   type GenericSelectOption,
@@ -186,6 +188,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
+    GenericDropdown,
     GenericIcon,
     GenericModal,
     GenericSelect,
@@ -511,21 +514,72 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Keyboard alternative to dragging (WCAG 2.1.1, 2.5.7): Alt+ArrowUp / Alt+ArrowDown, from any
-   * control of a node row, moves the node one place among the nodes of the unit. The new position
-   * is announced and the focus stays on the control that had it.
+   * Keyboard alternative to dragging (WCAG 2.1.1): Alt+ArrowUp / Alt+ArrowDown, from any control
+   * of a node row, moves the node one place among the nodes of the unit. The new position is
+   * announced and the focus stays on the control that had it.
    */
   onRowKeydown(event: KeyboardEvent, row: NodeRow): void {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    if (!this.canWrite() || !this.unit() || row.kind !== 'node') return;
+    // The actions menu trigger handles its own arrows, and the menu already holds the moves.
+    if (event.target instanceof Element && event.target.closest('.move-menu')) return;
+    event.preventDefault();
+    const focused = event.target instanceof HTMLElement ? event.target : null;
+    this.moveRow(row, event.key === 'ArrowUp' ? 'up' : 'down', () => focused);
+  }
+
+  /**
+   * Single-pointer alternative to dragging (WCAG 2.5.7): the «Subir» / «Bajar» entries of a node's
+   * actions menu. The focus goes back to the menu trigger of the row once it is redrawn.
+   */
+  onMoveMenuPick(item: GenericMenuItem, row: NodeRow): void {
+    if (item.id !== 'up' && item.id !== 'down') return;
+    const key = this.rowKey(row);
+    this.moveRow(row, item.id, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(
+        `li[data-row-key="${CSS.escape(key)}"] .move-menu button`,
+      ),
+    );
+  }
+
+  /** «Subir» and «Bajar» of each node row, disabled at the ends of the unit and while moving. */
+  readonly moveMenus = computed(() => {
+    this.i18n.lang();
+    const nodes = this.nodeRows();
+    const dropping = this.isDropping();
+    const menus = new Map<string, GenericMenuItem[]>();
+    nodes.forEach((row, index) => {
+      menus.set(this.rowKey(row), [
+        {
+          id: 'up',
+          label: this.i18n.t('common.actions.moveUp'),
+          disabled: dropping || index === 0,
+        },
+        {
+          id: 'down',
+          label: this.i18n.t('common.actions.moveDown'),
+          disabled: dropping || index === nodes.length - 1,
+        },
+      ]);
+    });
+    return menus;
+  });
+
+  /**
+   * Moves a node one place among the nodes of the unit, announces its new position and, once the
+   * row is redrawn, gives the focus back to the control `focusTarget` returns.
+   */
+  private moveRow(
+    row: NodeRow,
+    direction: 'up' | 'down',
+    focusTarget: () => HTMLElement | null,
+  ): void {
     const unit = this.unit();
     if (!this.canWrite() || !unit || row.kind !== 'node') return;
-    event.preventDefault();
-    const direction = event.key === 'ArrowUp' ? 'up' : 'down';
     const position = this.nodePosition(row);
     const total = this.nodeRows().length;
     const target = direction === 'up' ? position - 1 : position + 1;
     if (position < 0 || target < 0 || target >= total) return;
-    const focused = event.target instanceof HTMLElement ? event.target : null;
     this.moveNode(unit.id, row.node.id, direction, () => {
       this.moveAnnouncement.set(
         this.i18n.t('roadmapNodes.movedTo', {
@@ -534,6 +588,7 @@ export class RoadmapSectionNodesComponent {
           total,
         }),
       );
+      const focused = focusTarget();
       if (focused) {
         this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
         this.restoreFocus();
