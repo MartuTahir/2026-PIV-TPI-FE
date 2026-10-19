@@ -6,7 +6,7 @@
 .shop {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 1.25rem;
   width: 100%;
 }
 
