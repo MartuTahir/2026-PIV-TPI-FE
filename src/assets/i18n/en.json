@@ -8255,6 +8255,13 @@
       "lockedPrerequisites": "Complete these first: {{ titles }}.",
       "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
+      "activitiesOne": "1 activity",
+      "subsectionsOne": "1 subsection",
+      "subsectionsMany": "{{ count }} subsections",
+      "resourcesOne": "1 resource",
+      "resourcesMany": "{{ count }} resources",
+      "challengesOne": "1 challenge",
+      "challengesMany": "{{ count }} challenges",
       "format": "{{ style }} format",
       "styles": {
         "BANNER": "Banner",
