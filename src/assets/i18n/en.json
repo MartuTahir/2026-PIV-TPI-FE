@@ -2790,6 +2790,7 @@
       "confirmOneCurrent": "This is the device you are using now: next time you sign in from here we'll ask for the code too.",
       "confirmAllTextOne": "You are about to remove your only trusted device, which is this one. Next time you sign in we'll ask for the verification code.",
       "details": "Details of {{ name }}",
+      "ipLabel": "IP: {{ ip }}",
       "addedOn": "Added on {{ date }}",
       "rename": "Rename",
       "renameLabel": "Device name",

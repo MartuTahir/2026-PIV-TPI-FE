@@ -125,10 +125,12 @@
                           @if (row.location) {
                             · {{ row.location }}
                           }
-                          @if (row.device.ipAddress) {
-                            · {{ row.device.ipAddress }}
-                          }
                         </p>
+                        @if (row.device.ipAddress) {
+                          <p>
+                            {{ 'profile.trustedDevices.ipLabel' | t: { ip: row.device.ipAddress } }}
+                          </p>
+                        }
                       </div>
                     </generic-popover>
                   </div>

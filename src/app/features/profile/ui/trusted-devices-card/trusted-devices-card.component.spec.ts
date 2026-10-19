@@ -244,7 +244,8 @@ describe('TrustedDevicesCardComponent', () => {
     expect(text).toContain('Agregado el');
     expect(text).toContain('Último uso');
     expect(text).toContain('Córdoba, Argentina');
-    expect(text).toContain('10.0.0.1');
+    expect(text).toContain('IP: 10.0.0.1');
+    expect(text).not.toMatch(/[·]\s*(IP|$)/);
     expect(document.body.querySelector('[role="dialog"] time')?.getAttribute('datetime')).toBe(
       '2026-10-02T10:00:00Z',
     );
@@ -258,8 +259,9 @@ describe('TrustedDevicesCardComponent', () => {
     expect(text).not.toContain('Android · Firefox');
     expect(text).toContain('Agregado el');
     expect(text).toContain('Último uso');
-    expect(text).toContain('10.0.0.1');
+    expect(text).toContain('IP: 10.0.0.1');
     expect(text).not.toContain('Córdoba');
+    expect(text).not.toContain('·');
   });
 
   it('closes the popover with Escape', async () => {
