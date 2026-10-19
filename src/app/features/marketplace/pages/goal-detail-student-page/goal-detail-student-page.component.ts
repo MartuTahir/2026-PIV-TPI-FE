@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -20,7 +20,6 @@ import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
-  allowanceBlockReason,
   formatGoalDate,
   goalOutcomeText,
   remainingTimeText,
@@ -31,6 +30,8 @@ import {
   marketErrorMessage,
 } from '../../data-access/market-api-error';
 import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
+import { GoalContributionConfirmComponent } from '../../ui/goal-contribution-confirm/goal-contribution-confirm.component';
+import { GoalContributionFormComponent } from '../../ui/goal-contribution-form/goal-contribution-form.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 const STUDENT = 'marketplace.goals.student';
@@ -54,6 +55,8 @@ const STUDENT = 'marketplace.goals.student';
     GenericProgress,
     GenericSkeleton,
     GenericStat,
+    GoalContributionConfirmComponent,
+    GoalContributionFormComponent,
     MarketHeaderComponent,
     TPipe,
   ],
@@ -243,20 +246,24 @@ const STUDENT = 'marketplace.goals.student';
                 />
               }
             </div>
-            @if (allowanceBlock(); as reason) {
-              <p class="note">
-                {{
-                  'marketplace.goals.student.detail.mine.allowance' +
-                    (reason === 'fixedPaid'
-                      ? 'FixedPaid'
-                      : reason === 'maxReached'
-                        ? 'MaxReached'
-                        : 'GoalCommitted') | t
-                }}
-              </p>
+            @if (g.status === 'OPEN') {
+              <app-goal-contribution-form
+                [goal]="g"
+                [busy]="sending()"
+                (contributeRequested)="askConfirmation($event)"
+              />
             }
           </section>
         </generic-card>
+
+        @if (pendingAmount(); as amount) {
+          <app-goal-contribution-confirm
+            [(open)]="confirmOpen"
+            [goal]="g"
+            [amount]="amount"
+            (confirmed)="onContributionConfirmed($event)"
+          />
+        }
       }
     </section>
   `,
@@ -306,10 +313,29 @@ export class GoalDetailStudentPageComponent {
     return g ? goalOutcomeText(g) : null;
   });
 
-  readonly allowanceBlock = computed(() => {
-    const g = this.goal();
-    return g ? allowanceBlockReason(g) : null;
-  });
+  /** Amount the student asked to contribute, kept while the confirmation is shown. */
+  readonly pendingAmount = signal<number | null>(null);
+  readonly confirmOpen = signal(false);
+  /** True while a confirmed contribution is being sent. */
+  readonly sending = signal(false);
+
+  /** Every contribution goes through the mandatory confirmation first (D7, CA1). */
+  askConfirmation(amount: number): void {
+    if (this.sending()) return;
+    this.pendingAmount.set(amount);
+    this.confirmOpen.set(true);
+  }
+
+  /** Last amount the student accepted in the confirmation; nothing is accepted without it. */
+  readonly acceptedAmount = signal<number | null>(null);
+
+  /**
+   * The student accepted the confirmation. Sending the contribution with its idempotency key,
+   * the in-progress state and the backend errors land with Taiga #9569.
+   */
+  onContributionConfirmed(amount: number): void {
+    this.acceptedAmount.set(amount);
+  }
 
   readonly rewardItemKind = computed<ItemKind>(() => {
     const type = this.goal()?.rewardItem?.itemType;

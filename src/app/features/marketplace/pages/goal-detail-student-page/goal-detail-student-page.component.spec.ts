@@ -267,4 +267,59 @@ describe('GoalDetailStudentPageComponent', () => {
     native().querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
     expect(reload).toHaveBeenCalled();
   });
+  describe('contribution (Taiga #9568)', () => {
+    const type = (value: string): void => {
+      const input = native().querySelector<HTMLInputElement>('app-goal-contribution-form input');
+      if (!input) throw new Error('no amount field');
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const submit = (): void => {
+      native()
+        .querySelector<HTMLButtonElement>('app-goal-contribution-form generic-button button')
+        ?.click();
+      fixture.detectChanges();
+    };
+    const dialog = (): HTMLElement | null => native().querySelector('[role="alertdialog"]');
+    const openGoal = { myContribution: { ...baseGoal.myContribution, pendingAmount: 0 } };
+
+    it('offers the contribution field only on an open goal', () => {
+      show(openGoal);
+      expect(native().querySelector('app-goal-contribution-form')).not.toBeNull();
+      show({ ...openGoal, status: 'FUNDED' });
+      expect(native().querySelector('app-goal-contribution-form')).toBeNull();
+    });
+
+    it('never accepts a contribution without the confirmation (CA1)', () => {
+      show(openGoal);
+      type('60');
+      submit();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()?.textContent).toContain('Vas a aportar 60 monedas');
+      expect(fixture.componentInstance.acceptedAmount()).toBeNull();
+
+      dialog()?.querySelectorAll<HTMLButtonElement>('generic-button button')[0].click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.acceptedAmount()).toBeNull();
+    });
+
+    it('accepts the amount once the student confirms', () => {
+      show(openGoal);
+      type('60');
+      submit();
+      dialog()?.querySelectorAll<HTMLButtonElement>('generic-button button')[1].click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.acceptedAmount()).toBe(60);
+    });
+
+    it('shows the loss warning in the confirmation of a forfeit goal (BDD 1)', () => {
+      show({ ...openGoal, onFailure: 'FORFEIT' });
+      type('60');
+      submit();
+      expect(dialog()?.textContent).toContain('perdés estas monedas');
+    });
+  });
 });

@@ -4332,10 +4332,7 @@
             "confirmed": "Confirmado",
             "pending": "En proceso",
             "allowance": "Podés aportar hasta",
-            "coins": "{{ amount }} monedas",
-            "allowanceFixedPaid": "Ya pagaste tu cuota.",
-            "allowanceMaxReached": "Llegaste al tope de aporte por alumno.",
-            "allowanceGoalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+            "coins": "{{ amount }} monedas"
           },
           "terminal": {
             "settlingTitle": "La meta llegó al monto",
@@ -4354,6 +4351,35 @@
             "cancelledTitle": "Meta cancelada",
             "cancelledContributor": "El profesor canceló la meta y te devolvimos las monedas que aportaste.",
             "cancelledGeneric": "El profesor canceló la meta. A quienes aportaron se les devolvió todo."
+          }
+        },
+        "contribute": {
+          "amountLabel": "Monedas a aportar",
+          "amountHint": "Podés aportar hasta {{ cap }} monedas.",
+          "amountHintMinimum": "Podés aportar entre {{ min }} y {{ cap }} monedas.",
+          "clamped": "Lo ajustamos a {{ amount }} monedas, lo máximo que podés aportar ahora.",
+          "errors": {
+            "required": "Escribí cuántas monedas querés aportar.",
+            "belowMinimum": "Tu primer aporte tiene que ser de al menos {{ min }} monedas."
+          },
+          "fixed": "Tu aporte es de {{ amount }} monedas.",
+          "fixedRemainder": "Tu aporte es de {{ amount }} monedas (lo que falta).",
+          "submit": "Aportar",
+          "submitAmount": "Aportar {{ amount }} monedas",
+          "submitting": "Aportando...",
+          "blocked": {
+            "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
+            "fixedPaid": "Ya pagaste tu cuota.",
+            "maxReached": "Llegaste al tope de aporte por alumno.",
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+          },
+          "confirm": {
+            "title": "Confirmar aporte",
+            "amount": "Vas a aportar {{ amount }} monedas. Podés terminar pagando menos si otro alumno completa la meta antes.",
+            "forfeit": "Si la meta no se completa antes del {{ date }}, perdés estas monedas.",
+            "noWithdraw": "Los aportes no se pueden retirar.",
+            "accept": "Aportar {{ amount }} monedas",
+            "cancel": "Cancelar"
           }
         }
       }

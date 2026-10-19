@@ -4331,10 +4331,7 @@
             "confirmed": "Confirmed",
             "pending": "In progress",
             "allowance": "You can contribute up to",
-            "coins": "{{ amount }} coins",
-            "allowanceFixedPaid": "You already paid your quota.",
-            "allowanceMaxReached": "You reached the per-student contribution cap.",
-            "allowanceGoalCommitted": "Contributions in progress already cover the goal amount."
+            "coins": "{{ amount }} coins"
           },
           "terminal": {
             "settlingTitle": "The goal reached its amount",
@@ -4353,6 +4350,35 @@
             "cancelledTitle": "Goal cancelled",
             "cancelledContributor": "The professor cancelled the goal and we returned the coins you contributed.",
             "cancelledGeneric": "The professor cancelled the goal. Everyone who contributed got everything back."
+          }
+        },
+        "contribute": {
+          "amountLabel": "Coins to contribute",
+          "amountHint": "You can contribute up to {{ cap }} coins.",
+          "amountHintMinimum": "You can contribute between {{ min }} and {{ cap }} coins.",
+          "clamped": "We set it to {{ amount }} coins, the most you can contribute now.",
+          "errors": {
+            "required": "Type how many coins you want to contribute.",
+            "belowMinimum": "Your first contribution must be at least {{ min }} coins."
+          },
+          "fixed": "Your contribution is {{ amount }} coins.",
+          "fixedRemainder": "Your contribution is {{ amount }} coins (what is missing).",
+          "submit": "Contribute",
+          "submitAmount": "Contribute {{ amount }} coins",
+          "submitting": "Contributing...",
+          "blocked": {
+            "inFlight": "You have a contribution in progress. Once it is confirmed you can contribute again.",
+            "fixedPaid": "You already paid your quota.",
+            "maxReached": "You reached the per-student contribution cap.",
+            "goalCommitted": "Contributions in progress already cover the goal amount."
+          },
+          "confirm": {
+            "title": "Confirm contribution",
+            "amount": "You are about to contribute {{ amount }} coins. You may end up paying less if another student completes the goal first.",
+            "forfeit": "If the goal is not completed before {{ date }}, you lose these coins.",
+            "noWithdraw": "Contributions cannot be withdrawn.",
+            "accept": "Contribute {{ amount }} coins",
+            "cancel": "Cancel"
           }
         }
       }
