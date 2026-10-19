@@ -108,9 +108,7 @@ const TEST_EXTENSION = '.java';
 /**
  * Practical challenge types with a working preparation flow.
  */
-const SUPPORTED_TYPES: readonly ChallengeType[] = [
-  ChallengeType.AlgorithmsWithAutomaticTests,
-];
+const SUPPORTED_TYPES: readonly ChallengeType[] = [ChallengeType.AlgorithmsWithAutomaticTests];
 
 /**
  * Tells whether a kind is a test case.

@@ -968,9 +968,7 @@ describe('ChallengeContentPageComponent', () => {
     );
     const refactoring = options.find(option => option.value === 'REFACTORING');
     expect(refactoring).toBeUndefined();
-    expect(options.map(option => option.value)).toEqual([
-      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-    ]);
+    expect(options.map(option => option.value)).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
   });
 
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
