@@ -11933,6 +11933,7 @@
     "castleHint": "Complete towers and chests. Follow the road 👣",
     "materialFailed": "We could not open the material, try again",
     "finish": "Finish ✅",
+    "finishHint": "Open the material to be able to finish.",
     "challengeTitle": "Challenge: {{ title }}",
     "tryAgain": "Try again! 💪",
     "keepExploring": "keep exploring",
@@ -12075,6 +12076,8 @@
     "openInNewTab": "Open in a new tab",
     "closeViewer": "Close material",
     "videoUnsupported": "Your browser cannot play this video. Open it in a new tab.",
+    "pdfLoading": "Loading the PDF",
+    "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
     "downloadNamed": "Download material: {{ title }}"
   },
