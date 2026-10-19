@@ -83,7 +83,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       <app-market-access mode="open-market" class="shop-access" (openMarket)="openMarket.emit()" />
 
       @if (transitioning()) {
-        <div class="veil" [class.veil-on]="transitionOpaque()">
+        <div class="veil" role="status" [class.veil-on]="transitionOpaque()">
           <div class="veil-body">
             <span class="veil-icon" aria-hidden="true">🗝️</span>
             <h2 class="veil-title title-font">{{ 'shop.' + transitionPhase() | t }}</h2>
