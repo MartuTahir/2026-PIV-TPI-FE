@@ -11,9 +11,10 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
+  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -22,7 +23,7 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTable,
-  GenericTableCell,
+  GenericTableAction,
   GenericTableColumn,
   GenericTableRow,
   GenericViewToggle,
@@ -53,7 +54,7 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
 @Component({
   selector: 'app-course-goals-student-page',
   imports: [
-    RouterLink,
+    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -61,7 +62,6 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
     GenericSkeleton,
     GenericTabs,
     GenericTable,
-    GenericTableCell,
     GenericViewToggle,
     GoalStudentCardComponent,
     MarketHeaderComponent,
@@ -76,13 +76,10 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
 
     <section class="goals-page">
       <div class="head-block">
-        <a class="back" [routerLink]="['/marketplace/course', courseId()]">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 19-7-7 7-7" />
-            <path d="M19 12H5" />
-          </svg>
-          {{ 'marketplace.goals.student.backToHub' | t }}
-        </a>
+        <generic-back-link
+          [link]="['/marketplace/course', courseId()]"
+          [label]="'marketplace.goals.student.backToHub' | t"
+        />
 
         <header class="page-head">
           <div class="head-text">
@@ -148,20 +145,11 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
               [rows]="tableRows()"
               [pageSize]="pageSize"
               [searchable]="false"
-            >
-              <ng-template genericTableCell="actions" let-row>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [ariaLabel]="
-                    'marketplace.goals.student.card.viewDetailFor' | t: { title: row['title'] }
-                  "
-                  (click)="goToDetail(rowGoalId(row))"
-                >
-                  {{ 'marketplace.goals.student.card.viewDetail' | t }}
-                </generic-button>
-              </ng-template>
-            </generic-table>
+              [actions]="tableActions()"
+              actionsMode="buttons"
+              [actionsHeader]="'marketplace.goals.student.table.actions' | t"
+              (actionClick)="goToDetail(rowGoalId($event.row))"
+            />
           }
 
           @if (tabGoals().length > pageSize) {
@@ -250,9 +238,16 @@ export class CourseGoalsStudentPageComponent {
 
   readonly tableColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    return (['title', 'status', 'progress', 'contributors', 'closesAt', 'actions'] as const).map(
-      key => ({ key, header: this.i18n.t(`marketplace.goals.student.table.${key}`) }),
-    );
+    return (['title', 'status', 'progress', 'contributors', 'closesAt'] as const).map(key => ({
+      key,
+      header: this.i18n.t(`marketplace.goals.student.table.${key}`),
+    }));
+  });
+
+  /** The single row action: open the goal. */
+  readonly tableActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'view', label: this.i18n.t('marketplace.goals.student.card.viewDetail') }];
   });
 
   /** Same data as the cards, so switching views never hides anything. */
@@ -270,7 +265,6 @@ export class CourseGoalsStudentPageComponent {
       }),
       contributors: String(g.contributorsCount),
       closesAt: formatGoalDate(g.closesAt, this.i18n.locale()),
-      actions: '',
     }));
   });
 

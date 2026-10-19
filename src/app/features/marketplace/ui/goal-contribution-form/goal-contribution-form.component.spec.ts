@@ -170,4 +170,38 @@ describe('GoalContributionFormComponent', () => {
     setGoal({ goalId: 8 });
     expect(fixture.componentInstance.raw()).toBe('');
   });
+
+  describe('clamp (Taiga #9570)', () => {
+    it('clamps to what the goal is missing when there is no per-student cap', () => {
+      setGoal({ maxPerStudent: null, confirmedAmount: 700 }, { remainingAllowance: 300 });
+      expect(native().textContent).toContain('Podés aportar entre 20 y 300 monedas.');
+      type('1000');
+      expect(field()?.value).toBe('300');
+      submit();
+      expect(requested).toHaveBeenCalledWith(300);
+    });
+
+    it('keeps an amount below the cap untouched', () => {
+      setGoal({ maxPerStudent: null }, { remainingAllowance: 600 });
+      type('250');
+      expect(field()?.value).toBe('250');
+      expect(native().textContent).not.toContain('Lo ajustamos');
+    });
+
+    it('clamps to the remaining per-student cap after a previous contribution', () => {
+      setGoal({}, { confirmedAmount: 150, status: 'HELD', remainingAllowance: 50 });
+      expect(native().textContent).toContain('Podés aportar hasta 50 monedas.');
+      type('80');
+      expect(field()?.value).toBe('50');
+    });
+
+    it('links the error to the field for screen readers', () => {
+      submit();
+      const input = field();
+      const describedBy = input?.getAttribute('aria-describedby') ?? '';
+      expect(describedBy).not.toBe('');
+      const texts = describedBy.split(' ').map(id => document.getElementById(id)?.textContent);
+      expect(texts.join(' ')).toContain('Escribí cuántas monedas querés aportar.');
+    });
+  });
 });

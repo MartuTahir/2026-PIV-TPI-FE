@@ -397,5 +397,86 @@ describe('GoalDetailStudentPageComponent', () => {
       submit();
       expect(dialog()?.textContent).toContain('perdés estas monedas');
     });
+
+    describe('double click and keyboard (Taiga #9570)', () => {
+      const formButton = (): HTMLButtonElement | null =>
+        native().querySelector<HTMLButtonElement>(
+          'app-goal-contribution-form generic-button button',
+        );
+
+      it('opens a single confirmation on a double click of Aportar', () => {
+        show(openGoal);
+        type('60');
+        formButton()?.click();
+        formButton()?.click();
+        fixture.detectChanges();
+        expect(native().querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
+        expect(contribute).not.toHaveBeenCalled();
+      });
+
+      it('sends a single request on a double click of the confirm button', () => {
+        show(openGoal);
+        type('60');
+        submit();
+        const accept = dialog()?.querySelectorAll<HTMLButtonElement>('generic-button button')[1];
+        accept?.click();
+        accept?.click();
+        fixture.detectChanges();
+        expect(contribute).toHaveBeenCalledOnce();
+      });
+
+      it('sends nothing more while the first contribution is in flight', () => {
+        show(openGoal);
+        type('60');
+        submit();
+        confirm();
+        expect(formButton()?.disabled).toBe(true);
+
+        formButton()?.click();
+        fixture.componentInstance.askConfirmation(60);
+        fixture.detectChanges();
+        expect(dialog()).toBeNull();
+        expect(contribute).toHaveBeenCalledOnce();
+      });
+
+      it('sends nothing when the student presses Escape', () => {
+        show(openGoal);
+        type('60');
+        submit();
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+        fixture.detectChanges();
+        expect(dialog()).toBeNull();
+        expect(contribute).not.toHaveBeenCalled();
+      });
+
+      it('leaves the loss warning out of the confirmation of a refund goal', () => {
+        show(openGoal);
+        type('60');
+        submit();
+        expect(dialog()?.textContent).toContain('Los aportes no se pueden retirar.');
+        expect(dialog()?.textContent).not.toContain('perdés estas monedas');
+      });
+    });
+  });
+
+  it('exposes the goal progress as a named progressbar with its values (Taiga #9570)', () => {
+    const bar = native().querySelector('[role="progressbar"]');
+    expect(bar?.getAttribute('aria-valuenow')).toBe('40');
+    expect(bar?.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar?.getAttribute('aria-valuemax')).toBe('100');
+    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1000 monedas (40%)');
+    expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
+  });
+
+  it('keeps one heading per section under the page title', () => {
+    expect(native().querySelector('.page-title')?.tagName).toBe('H2');
+    const sections = Array.from(native().querySelectorAll('section.block'));
+    expect(sections).toHaveLength(4);
+    for (const section of sections) {
+      const heading = section.querySelector('h3');
+      expect(section.getAttribute('aria-labelledby')).toBe(heading?.id);
+    }
   });
 });

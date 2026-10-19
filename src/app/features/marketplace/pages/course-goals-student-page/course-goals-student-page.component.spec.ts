@@ -196,4 +196,26 @@ describe('CourseGoalsStudentPageComponent', () => {
       2,
     ]);
   });
+
+  it('opens a goal from the table row action', () => {
+    fixture.componentInstance.onViewModeChange('list');
+    fixture.detectChanges();
+
+    const action = Array.from(
+      native().querySelectorAll<HTMLButtonElement>('generic-table button'),
+    ).find(button => button.textContent?.trim() === 'Ver meta');
+    action?.click();
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/marketplace/course',
+      'COURSE_PROG4_2026',
+      'goals',
+      1,
+    ]);
+  });
+
+  it('links back to the course market', () => {
+    const back = native().querySelector('generic-back-link a');
+    expect(back?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026');
+    expect(back?.textContent).toContain('Volver al mercado del curso');
+  });
 });

@@ -8,9 +8,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
+  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -59,7 +59,7 @@ const STUDENT = 'marketplace.goals.student';
   selector: 'app-goal-detail-student-page',
   providers: [GoalContributionSubmissionService],
   imports: [
-    RouterLink,
+    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -85,13 +85,10 @@ const STUDENT = 'marketplace.goals.student';
 
     <section class="detail-page">
       <div class="head-block">
-        <a class="back" [routerLink]="['/marketplace/course', courseId(), 'goals']">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m12 19-7-7 7-7" />
-            <path d="M19 12H5" />
-          </svg>
-          {{ 'marketplace.goals.student.backToGoals' | t }}
-        </a>
+        <generic-back-link
+          [link]="['/marketplace/course', courseId(), 'goals']"
+          [label]="'marketplace.goals.student.backToGoals' | t"
+        />
 
         <header class="page-head">
           <h2 class="page-title">{{ goal()?.title ?? ('marketplace.goals.student.title' | t) }}</h2>

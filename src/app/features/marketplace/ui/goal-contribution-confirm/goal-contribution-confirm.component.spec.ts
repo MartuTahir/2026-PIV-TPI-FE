@@ -89,4 +89,91 @@ describe('GoalContributionConfirmComponent', () => {
     expect(confirmed).not.toHaveBeenCalled();
     expect(fixture.componentInstance.open()).toBe(false);
   });
+
+  describe('accessibility (Taiga #9570)', () => {
+    const press = (target: Element, key: string, shiftKey = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    it('names and describes the dialog for screen readers', () => {
+      const labelledBy = dialog()?.getAttribute('aria-labelledby') ?? '';
+      const describedBy = dialog()?.getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(labelledBy)?.textContent).toContain('Confirmar aporte');
+      expect(document.getElementById(describedBy)?.textContent).toContain(
+        'Los aportes no se pueden retirar.',
+      );
+    });
+
+    it('moves the focus into the dialog, on the confirm button of a refund goal', async () => {
+      await fixture.whenStable();
+      expect(dialog()?.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement?.textContent).toContain('Aportar 120 monedas');
+    });
+
+    it('starts on the safe Cancel button of a forfeit goal', async () => {
+      fixture.componentRef.setInput('open', false);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('goal', { ...goal, onFailure: 'FORFEIT' });
+      fixture.componentRef.setInput('open', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement?.textContent).toContain('Cancelar');
+    });
+
+    it('traps Tab and Shift+Tab inside the dialog', async () => {
+      await fixture.whenStable();
+      const [cancel, accept] = buttons();
+
+      accept.focus();
+      expect(press(accept, 'Tab').defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(cancel);
+
+      expect(press(cancel, 'Tab', true).defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(accept);
+    });
+
+    it('cancels with Escape without confirming', () => {
+      press(document.body, 'Escape');
+      expect(cancelled).toHaveBeenCalledOnce();
+      expect(confirmed).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+    });
+
+    it('confirms only once on a double click', () => {
+      const accept = buttons()[1];
+      accept.click();
+      accept.click();
+      fixture.detectChanges();
+      expect(confirmed).toHaveBeenCalledOnce();
+    });
+
+    it('gives the focus back to the button that opened it', async () => {
+      fixture.componentRef.setInput('open', false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const opener = document.createElement('button');
+      opener.textContent = 'Aportar';
+      document.body.appendChild(opener);
+      opener.focus();
+
+      fixture.componentRef.setInput('open', true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).not.toBe(opener);
+
+      press(document.body, 'Escape');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(opener);
+      opener.remove();
+    });
+  });
 });

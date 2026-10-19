@@ -86,4 +86,13 @@ describe('GoalStudentCardComponent', () => {
   it('never renders other students or their amounts (D16)', () => {
     expect(native().querySelector('table, generic-table')).toBeNull();
   });
+
+  it('exposes the progress as a named progressbar with its values (Taiga #9570)', () => {
+    const bar = native().querySelector('[role="progressbar"]');
+    expect(bar?.getAttribute('aria-valuenow')).toBe('40');
+    expect(bar?.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar?.getAttribute('aria-valuemax')).toBe('100');
+    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1000 monedas (40%)');
+    expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
+  });
 });
