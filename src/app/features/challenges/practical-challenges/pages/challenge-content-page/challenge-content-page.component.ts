@@ -22,6 +22,7 @@ import {
   GenericEmptyState,
   GenericTextarea,
   GenericPageLoading,
+  GenericSpinner,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
@@ -393,6 +394,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericTextarea,
     InlineKeyEditorComponent,
     GenericPageLoading,
+    GenericSpinner,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
     TPipe,
@@ -637,7 +639,13 @@ const writeEditorHeight = (key: string, height: number): void => {
                       [theme]="monacoTheme()"
                     />
                   } @placeholder {
-                    <div class="files__editor-loading">{{ 'contentPage.loadingEditor' | t }}</div>
+                    <div class="files__editor-loading">
+                      <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                    </div>
+                  } @loading {
+                    <div class="files__editor-loading">
+                      <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                    </div>
                   }
                 </div>
                 <div class="file__actions">
@@ -727,7 +735,13 @@ const writeEditorHeight = (key: string, height: number): void => {
                     [theme]="monacoTheme()"
                   />
                 } @placeholder {
-                  <div class="files__editor-loading">{{ 'contentPage.loadingEditor' | t }}</div>
+                  <div class="files__editor-loading">
+                    <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                  </div>
+                } @loading {
+                  <div class="files__editor-loading">
+                    <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                  </div>
                 }
               </div>
               @if (addError(); as message) {

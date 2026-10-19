@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericConfirmModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
@@ -29,7 +29,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [MonacoEditorComponent, GenericButton, GenericConfirmModal, TPipe],
+  imports: [MonacoEditorComponent, GenericButton, GenericConfirmModal, GenericSpinner, TPipe],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
@@ -114,7 +114,11 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
           />
         } @placeholder {
           <div class="resolution-space__editor-loading">
-            {{ 'practicalUi.resolution.loadingEditor' | t }}
+            <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
+          </div>
+        } @loading {
+          <div class="resolution-space__editor-loading">
+            <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
           </div>
         }
       } @else {

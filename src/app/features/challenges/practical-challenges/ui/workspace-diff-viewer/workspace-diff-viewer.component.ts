@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
@@ -36,7 +36,7 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
 @Component({
   selector: 'app-workspace-diff-viewer',
   standalone: true,
-  imports: [GenericEmptyState, MonacoDiffEditorComponent, TPipe],
+  imports: [GenericEmptyState, GenericSpinner, MonacoDiffEditorComponent, TPipe],
   template: `
     @if (changes().length === 0) {
       <generic-empty-state
@@ -69,7 +69,13 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
           [language]="language()"
         />
       } @placeholder {
-        <div class="diff-viewer__loading">{{ 'practicalUi.diff.loading' | t }}</div>
+        <div class="diff-viewer__loading">
+          <generic-spinner size="sm" [label]="'practicalUi.diff.loading' | t" />
+        </div>
+      } @loading {
+        <div class="diff-viewer__loading">
+          <generic-spinner size="sm" [label]="'practicalUi.diff.loading' | t" />
+        </div>
       }
     }
   `,
