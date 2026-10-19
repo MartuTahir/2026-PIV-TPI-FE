@@ -964,7 +964,11 @@ export class RoadmapStore {
           this.reload();
           if (!pruned) this.feedback.error(this.i18n.t('roadmapStore.unlinkAfterMoveFailed'));
           else if (count > 0) {
-            this.feedback.ok(this.i18n.t('roadmapStore.orderSavedUnlinked', { count }));
+            const key =
+              count === 1
+                ? 'roadmapStore.orderSavedUnlinked.one'
+                : 'roadmapStore.orderSavedUnlinked.many';
+            this.feedback.ok(this.i18n.t(key, { count }));
           } else this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
           onOk();
         },

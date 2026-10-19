@@ -12796,7 +12796,10 @@
     "sectionRemoved": "Unit removed",
     "sectionRemoveFailed": "The unit could not be removed",
     "orderSaved": "Order saved",
-    "orderSavedUnlinked": "Order saved. {{ count }} prerequisites that pointed forward were removed.",
+    "orderSavedUnlinked": {
+      "one": "Order saved. 1 prerequisite that pointed forward was removed.",
+      "many": "Order saved. {{ count }} prerequisites that pointed forward were removed."
+    },
     "unlinkAfterMoveFailed": "Order saved, but the prerequisites that now point forward could not be removed. Review them by hand.",
     "nameLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "sectionMoveFailed": "The unit could not be reordered",

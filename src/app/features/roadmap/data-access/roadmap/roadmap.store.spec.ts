@@ -1293,6 +1293,39 @@ describe('RoadmapStore', () => {
       expect(tree).not.toHaveBeenCalled();
     });
 
+    it('sends a grouped rule left flat with leaves through the flat body', () => {
+      const { section, first, second, third } = openUnit();
+      const fourth = section.activities[3];
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: second.id }, { elementId: third.id }] },
+        ],
+      };
+      store.saveRules(fourth.id, {
+        mode: 'AND',
+        prerequisiteIds: [first.id, second.id, third.id],
+        rule,
+      });
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, fourth.id, second.id, true);
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, fourth.id, 'AND', [first.id]);
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('words the toast in the singular when a single prerequisite is unlinked', () => {
+      const { section, second, third } = openUnit();
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.moveActivityTo(section.id, third.id, second.id, true);
+
+      expect(ok).toHaveBeenCalledWith(expect.stringContaining('Se quitó 1 restricción'));
+    });
+
     it('keeps the order, reloads once and warns when the unlink fails', () => {
       const { section, first, third } = openUnit();
       vi.spyOn(port, 'updateRules').mockReturnValue(throwError(() => new Error('down')));
