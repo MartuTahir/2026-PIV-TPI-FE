@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
@@ -31,7 +32,11 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
 import {
   DATE_TIME_FORMATS,
@@ -120,6 +125,7 @@ export function saveErrorKey(error: unknown): string {
     GenericTitle,
     HelpHintComponent,
     OverlayFocusDirective,
+    ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,
     TPipe,
   ],
@@ -134,6 +140,72 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly form = viewChild(SystemSettingsFormComponent);
+  private readonly permissions = inject(PermissionsService, { optional: true });
+  private readonly parametersService = inject(ParametersService, { optional: true });
+
+  /** Parameter creation drawer controls */
+  protected readonly isReadOnly = computed(() =>
+    this.permissions ? !this.permissions.can('editGlobalConfig') : false,
+  );
+  protected readonly isCreateDrawerOpen = signal(false);
+  protected readonly isCreatingParameter = signal(false);
+  protected readonly createParameterError = signal<string | null>(null);
+
+  protected openCreateDrawer(): void {
+    if (this.isReadOnly()) {
+      return;
+    }
+    this.createParameterError.set(null);
+    this.isCreateDrawerOpen.set(true);
+  }
+
+  protected closeCreateDrawer(): void {
+    if (this.isCreatingParameter()) {
+      return;
+    }
+    this.isCreateDrawerOpen.set(false);
+    this.createParameterError.set(null);
+  }
+
+  protected onCreateParameter(payload: ParameterDefinitionRequest): void {
+    if (!this.parametersService) {
+      this.createParameterError.set(
+        this.i18n.t('admin.backoffice.parameters.create.errorFallback'),
+      );
+      return;
+    }
+    if (this.isReadOnly()) {
+      this.createParameterError.set(this.i18n.t('admin.backoffice.parameters.create.forbidden'));
+      return;
+    }
+    if (this.isCreatingParameter()) {
+      return;
+    }
+    this.isCreatingParameter.set(true);
+    this.createParameterError.set(null);
+
+    this.parametersService
+      .createParameter(payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isCreatingParameter.set(false);
+          this.isCreateDrawerOpen.set(false);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.create.successToast', {
+              key: payload.param_key,
+            }),
+          );
+        },
+        error: (err: unknown) => {
+          this.isCreatingParameter.set(false);
+          const msg = (err as { error?: { message?: string } })?.error?.message;
+          this.createParameterError.set(
+            msg ?? this.i18n.t('admin.backoffice.parameters.create.errorFallback'),
+          );
+        },
+      });
+  }
 
   /** One placeholder per group of the form while the settings load. */
   protected readonly skeletonGroups = ['region', 'formats', 'reports'] as const;

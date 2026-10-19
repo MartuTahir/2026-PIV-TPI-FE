@@ -5530,7 +5530,7 @@
       "sections": {
         "users": "Users",
         "whitelist": "Access requests",
-        "parameters": "Parameters",
+        "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
         "providers": "LLM providers",
         "models": "LLM models",
@@ -5546,7 +5546,7 @@
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
         "audit": "Audit",
-        "settings": "System"
+        "settings": "System settings"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -5580,6 +5580,85 @@
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
           "retry": "Retry"
+        },
+        "create": {
+          "button": "Create parameter",
+          "title": "New dynamic parameter",
+          "subtitle": "Registers a new definition in the global catalog",
+          "errorTitle": "Could not create parameter",
+          "errorFallback": "An unexpected error occurred while registering the parameter.",
+          "forbidden": "You do not have permissions to create parameter definitions.",
+          "successToast": "Parameter {{ key }} was created successfully.",
+          "keyLabel": "Unique key",
+          "keyHint": "Alphanumeric identifier (e.g. t10.unit.characters_limit)",
+          "keyPlaceholder": "e.g. t10.unit.characters_limit",
+          "nameLabel": "Descriptive name",
+          "nameHint": "Human-readable name for the panel",
+          "namePlaceholder": "e.g. Character limit per unit",
+          "descriptionLabel": "Functional description",
+          "descriptionHint": "Explains the purpose of this parameter",
+          "descriptionPlaceholder": "Explains the parameter purpose and its impact...",
+          "defaultValueLabel": "Default factory value",
+          "defaultValueHint": "Initial factory value for the parameter",
+          "defaultValuePlaceholder": "e.g. 250",
+          "serviceLabel": "Responsible module",
+          "serviceHint": "Platform module governing this rule",
+          "paramTypeLabel": "Classification",
+          "paramTypeHint": "Course if overridable per cohort, System if global",
+          "valueTypeLabel": "Data type",
+          "valueTypeHint": "Type of value allowed by the rule",
+          "rulesTitle": "Validation constraints (optional)",
+          "noRulesHint": "This data type does not require additional constraints.",
+          "jsonRulesLabel": "JSON validation structure",
+          "jsonRulesHint": "Declarative schema with expected keys or constraints",
+          "jsonRulesPlaceholder": "{\"required_keys\": [\"enabled\"]}",
+          "minLabel": "Minimum value",
+          "minPlaceholder": "No minimum",
+          "maxLabel": "Maximum value",
+          "maxPlaceholder": "No maximum",
+          "submit": "Create parameter",
+          "saving": "Saving...",
+          "cancel": "Cancel",
+          "services": {
+            "t01": "Users and Authentication",
+            "t02": "Courses and Cohorts",
+            "t03": "Code Challenges",
+            "t05": "Practicals",
+            "t07": "AI Evaluation and Feedback",
+            "t08": "Bank and Lives",
+            "t09": "Marketplace and Store",
+            "t10": "Roadmap and Modules",
+            "t12": "Backoffice and Governance"
+          },
+          "paramTypes": {
+            "course": "Course",
+            "system": "System"
+          },
+          "valueTypes": {
+            "integer": "Integer",
+            "decimal": "Decimal",
+            "boolean": "Boolean",
+            "string": "Text",
+            "object": "JSON Structure",
+            "array": "List / Array"
+          },
+          "validation": {
+            "keyRequired": "Key is required.",
+            "keyMaxLength": "Key cannot exceed 50 characters.",
+            "keyPattern": "Only letters, numbers, dots, hyphens, and underscores.",
+            "nameRequired": "Name is required.",
+            "nameMaxLength": "Name cannot exceed 100 characters.",
+            "defaultValueRequired": "Default value is required.",
+            "defaultValueInvalidInteger": "Must be a valid integer.",
+            "defaultValueInvalidDecimal": "Must be a valid decimal number.",
+            "defaultValueOutOfRange": "Default value must respect minimum and maximum bounds.",
+            "defaultValueInvalidJson": "Invalid JSON format for default value.",
+            "defaultValueInvalidBoolean": "Value must be true or false.",
+            "jsonRulesInvalid": "Rules JSON format must be a valid object.",
+            "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
+            "numericMinInvalid": "Minimum value is not a valid number.",
+            "numericMaxInvalid": "Maximum value is not a valid number."
+          }
         }
       },
       "home": {

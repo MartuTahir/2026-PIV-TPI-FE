@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, Subject, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,7 +16,11 @@ import {
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
@@ -27,11 +32,17 @@ describe('SystemSettingsPageComponent', () => {
     warning: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
+  let parametersService: {
+    createParameter: ReturnType<typeof vi.fn>;
+  };
   let element: HTMLElement;
 
   beforeEach(() => {
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    parametersService = {
+      createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
+    };
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
       providers: [
@@ -39,6 +50,8 @@ describe('SystemSettingsPageComponent', () => {
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
+        { provide: ParametersService, useValue: parametersService },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     });
     fixture = TestBed.createComponent(SystemSettingsPageComponent);
@@ -449,5 +462,57 @@ describe('SystemSettingsPageComponent', () => {
       'admin.settings.errors.network',
     );
     expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
+  });
+
+  describe('parameter creation drawer integration', () => {
+    it('opens and closes the create parameter drawer from header action', () => {
+      // GIVEN
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      expect(createBtn).toBeDefined();
+
+      // WHEN
+      createBtn?.click();
+      fixture.detectChanges();
+
+      // THEN
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+      expect(drawerInstance.open()).toBe(true);
+
+      // WHEN: cancelled
+      drawerInstance.cancelled.emit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.open()).toBe(false);
+    });
+
+    it('submits parameter creation and displays success toast', () => {
+      // GIVEN
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.cache.timeout',
+        name: 'Cache Timeout',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 3600,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(toast.success).toHaveBeenCalled();
+      expect(drawerInstance.open()).toBe(false);
+    });
   });
 });

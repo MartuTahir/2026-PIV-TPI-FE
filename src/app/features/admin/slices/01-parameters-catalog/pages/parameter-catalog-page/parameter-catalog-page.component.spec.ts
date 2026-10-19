@@ -24,6 +24,10 @@ import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-p
 import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
+import {
+  ParameterDefinitionRequest,
+  ParameterDefinitionResponse,
+} from '../../data-access/parameter-definition-creation.models';
 import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
 interface FakeResource<T> {
@@ -108,6 +112,8 @@ describe('ParameterCatalogPageComponent', () => {
   let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
+  let createCalls: ParameterDefinitionRequest[];
+  let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
   let historyKeyAsked: () => string;
   let http: HttpTestingController;
@@ -136,6 +142,12 @@ describe('ParameterCatalogPageComponent', () => {
           useValue: {
             parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
               resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            createParameter: (
+              payload: ParameterDefinitionRequest,
+            ): Observable<ParameterDefinitionResponse> => {
+              createCalls.push(payload);
+              return createResult;
+            },
           },
         },
         {
@@ -182,6 +194,14 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    createCalls = [];
+    createResult = of({
+      param_key: 't10.unit.characters_limit',
+      name: 'Character limit',
+      owner_microservice: 'T10_ROADMAP',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+    } as ParameterDefinitionResponse);
     exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
   });
 
@@ -946,6 +966,81 @@ describe('ParameterCatalogPageComponent', () => {
       expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
       fixture.componentInstance.exportCatalog('json');
       expect(exportService.exportToJson).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create parameter definition', () => {
+    it('shows the create parameter button when user has admin role', async () => {
+      // GIVEN
+      await createFixture();
+
+      // WHEN
+      const buttons = Array.from(element().querySelectorAll('generic-button'));
+      const createBtn = buttons.find(b => b.textContent?.includes('Crear parámetro'));
+
+      // THEN
+      expect(createBtn).toBeDefined();
+    });
+
+    it('hides the create parameter button when user is read-only', async () => {
+      // GIVEN
+      role.set('professor');
+      await createFixture();
+
+      // WHEN
+      const buttons = Array.from(element().querySelectorAll('generic-button'));
+      const createBtn = buttons.find(b => b.textContent?.includes('Crear parámetro'));
+
+      // THEN
+      expect(createBtn).toBeUndefined();
+    });
+
+    it('opens create drawer when openCreateDrawer is called and closes on closeCreateDrawer', async () => {
+      // GIVEN
+      await createFixture();
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+
+      // WHEN
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
+      expect(element().querySelector('app-parameter-create-drawer')).not.toBeNull();
+
+      // WHEN
+      fixture.componentInstance.closeCreateDrawer();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+    });
+
+    it('submits create parameter definition and reloads catalog on success', async () => {
+      // GIVEN
+      await createFixture();
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      const newParam: ParameterDefinitionRequest = {
+        param_key: 't10.unit.characters_limit',
+        name: 'Character limit',
+        owner_microservice: 'T10_ROADMAP',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 100,
+        validation_rules: { min: 10, max: 1000 },
+      };
+
+      // WHEN
+      fixture.componentInstance.createParameter(newParam);
+      fixture.detectChanges();
+
+      // THEN
+      expect(createCalls).toHaveLength(1);
+      expect(createCalls[0]).toEqual(newParam);
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+      expect(resource.reloadCalls).toBe(1);
     });
   });
 });
