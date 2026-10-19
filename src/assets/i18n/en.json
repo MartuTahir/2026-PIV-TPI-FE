@@ -13547,6 +13547,7 @@
     },
     "page": {
       "lead": "Notice history of your account.",
+      "searchRegion": "Search and filter notifications",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",

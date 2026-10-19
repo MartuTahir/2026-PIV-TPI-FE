@@ -13566,6 +13566,7 @@
     },
     "page": {
       "lead": "Historial de avisos de tu cuenta.",
+      "searchRegion": "Buscar y filtrar notificaciones",
       "results": "{{ count }} notificaciones",
       "listHeading": "Lista de notificaciones",
       "errorDescription": "Revisá tu conexión e intentá de nuevo.",
