@@ -893,9 +893,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       font-weight: 500;
     }
     .timeline__dot--highlighted .timeline__dot-mark {
-      box-shadow:
-        0 0 0 3px var(--tpi-surface),
-        0 0 0 5px var(--tpi-warning);
+      outline: 2px dashed var(--tpi-warning);
+      outline-offset: 3px;
     }
     .timeline__dot:focus-visible {
       outline: 2px solid var(--tpi-primary);
@@ -1106,9 +1105,12 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       background: var(--tpi-surface);
       content: '';
     }
+    /* Dashed frame: the shape, not only the warning color, tells it apart from the selection. */
     .timeline__row--highlighted {
       background: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface));
       box-shadow: inset 3px 0 0 var(--tpi-warning);
+      outline: 2px dashed var(--tpi-warning);
+      outline-offset: -2px;
     }
     .timeline__row--gap {
       display: flex;

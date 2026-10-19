@@ -4,8 +4,11 @@
       <div class="settings-row">
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="1"
+            [max]="10080"
+            [step]="1"
             [label]="'challengeSettings.window.timeLimitMinutes' | t"
             [placeholder]="'challengeSettings.placeholders.timeLimitMinutes' | t"
             [value]="numberValue('timeLimitMinutes')"
@@ -28,8 +31,11 @@
         </div>
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="0"
+            [max]="10080"
+            [step]="1"
             [label]="'challengeSettings.window.cooldownMinutes' | t"
             [hint]="singleAttempt() ? singleAttemptHints().cooldown : ''"
             [placeholder]="'challengeSettings.placeholders.cooldownMinutes' | t"
@@ -57,8 +63,11 @@
         </div>
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="1"
+            [max]="100"
+            [step]="1"
             [label]="'challengeSettings.window.latePenaltyPercent' | t"
             [placeholder]="'challengeSettings.placeholders.latePenaltyPercent' | t"
             [required]="settings().latePolicy === 'ACCEPT_WITH_PENALTY'"
@@ -109,8 +118,11 @@
         </div>
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="1"
+            [max]="1000"
+            [step]="1"
             [label]="'challengeSettings.grading.maxScore' | t"
             [hint]="maxScoreHint()"
             [placeholder]="'challengeSettings.placeholders.maxScore' | t"
@@ -151,8 +163,11 @@
         </div>
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="0"
+            [max]="100"
+            [step]="1"
             [label]="'challengeSettings.grading.retryPenaltyPercent' | t"
             [hint]="singleAttempt() ? singleAttemptHints().retryPenalty : ''"
             [placeholder]="'challengeSettings.placeholders.retryPenaltyPercent' | t"
@@ -198,8 +213,11 @@
       <div class="settings-row">
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="0"
+            [max]="100000"
+            [step]="1"
             [label]="'challengeSettings.rewards.coins' | t"
             [placeholder]="coinsPlaceholder()"
             [value]="numberValue('coins')"
@@ -211,8 +229,11 @@
         </div>
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="decimal"
+            [min]="0"
+            [max]="10"
+            [step]="0.01"
             [label]="'challengeSettings.rewards.xpMultiplier' | t"
             [placeholder]="'challengeSettings.placeholders.xpMultiplier' | t"
             [value]="xpValue()"
@@ -307,8 +328,11 @@
         </fieldset>
         <div class="field-with-help">
           <generic-input
-            type="text"
+            type="number"
             inputmode="numeric"
+            [min]="0"
+            [max]="maxItemsPerAttempt"
+            [step]="1"
             [label]="'challengeSettings.items.maxItemsPerAttempt' | t"
             [placeholder]="'challengeSettings.placeholders.maxItemsPerAttempt' | t"
             [value]="numberValue('maxItemsPerAttempt')"
@@ -402,6 +426,7 @@
     <generic-disclosure
       [title]="'challengeSettings.window.title' | t"
       [summary]="summaries().window"
+      [count]="errorCountIn('window')"
       [open]="isOpen('window')"
       (openChange)="setOpen('window', $event)"
     >
@@ -413,6 +438,7 @@
     <generic-disclosure
       [title]="'challengeSettings.grading.title' | t"
       [summary]="summaries().grading"
+      [count]="errorCountIn('grading')"
       [open]="isOpen('grading')"
       (openChange)="setOpen('grading', $event)"
     >
@@ -424,6 +450,7 @@
     <generic-disclosure
       [title]="'challengeSettings.rewards.title' | t"
       [summary]="summaries().rewards"
+      [count]="errorCountIn('rewards')"
       [open]="isOpen('rewards')"
       (openChange)="setOpen('rewards', $event)"
     >
@@ -435,6 +462,7 @@
     <generic-disclosure
       [title]="'challengeSettings.items.title' | t"
       [summary]="summaries().items"
+      [count]="errorCountIn('items')"
       [open]="isOpen('items')"
       (openChange)="setOpen('items', $event)"
     >
@@ -446,6 +474,7 @@
     <generic-disclosure
       [title]="'challengeSettings.lives.title' | t"
       [summary]="summaries().lives"
+      [count]="errorCountIn('lives')"
       [open]="isOpen('lives')"
       (openChange)="setOpen('lives', $event)"
     >
@@ -457,6 +486,7 @@
     <generic-disclosure
       [title]="'challengeSettings.visibility.title' | t"
       [summary]="summaries().visibility"
+      [count]="errorCountIn('visibility')"
       [open]="isOpen('visibility')"
       (openChange)="setOpen('visibility', $event)"
     >

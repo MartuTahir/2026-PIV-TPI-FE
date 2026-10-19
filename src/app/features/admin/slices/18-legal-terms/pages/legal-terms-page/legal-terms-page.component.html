@@ -199,7 +199,7 @@
   }
 </section>
 
-@if (schedulingId()) {
+@if (schedulingId() && !scheduleConfirmPending()) {
   <generic-modal [open]="true" [title]="'admin.legalTerms.scheduleTitle' | t" size="md">
     <div class="field">
       <generic-input
@@ -209,7 +209,7 @@
         [min]="effectiveFromMinInput()"
         [max]="effectiveFromMaxInput()"
         [value]="effectiveFromInput()"
-        (valueChange)="effectiveFromInput.set($event)"
+        (valueChange)="setEffectiveFrom($event)"
       />
     </div>
     <div class="field">
@@ -217,9 +217,22 @@
         [label]="'admin.legalTerms.requiresApproval' | t"
         [description]="'admin.legalTerms.requiresApprovalHint' | t"
         [checked]="requiresApproval()"
-        (checkedChange)="requiresApproval.set($event)"
+        (checkedChange)="setRequiresApproval($event)"
       />
     </div>
+    @if (requiresApproval()) {
+      <div class="field">
+        <generic-input
+          type="date"
+          [label]="'admin.legalTerms.enforcementDate' | t"
+          [hint]="'admin.legalTerms.enforcementDateHint' | t"
+          [min]="enforcementDateMinInput()"
+          [max]="enforcementDateMaxInput()"
+          [value]="enforcementDateInput()"
+          (valueChange)="setEnforcementDate($event)"
+        />
+      </div>
+    }
     @if (scheduleError()) {
       <generic-callout tone="danger">{{ scheduleError() }}</generic-callout>
     }
@@ -236,9 +249,41 @@
         variant="primary"
         size="sm"
         [disabled]="!effectiveFromInput() || scheduling()"
-        (click)="confirmSchedule()"
+        (click)="requestSchedule()"
       >
         {{ 'admin.legalTerms.confirmSchedule' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
+
+@if (scheduleConfirmPending()) {
+  <generic-modal
+    [open]="true"
+    [title]="'admin.legalTerms.scheduleConfirmTitle' | t"
+    size="sm"
+    (closed)="cancelScheduleConfirm()"
+  >
+    <p>{{ 'admin.legalTerms.scheduleConfirmText' | t }}</p>
+    @if (scheduleError()) {
+      <generic-callout tone="danger">{{ scheduleError() }}</generic-callout>
+    }
+    <div footer class="actions">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="scheduling()"
+        (click)="cancelScheduleConfirm()"
+      >
+        {{ 'admin.legalTerms.cancel' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="scheduling()"
+        (click)="confirmScheduleNotify()"
+      >
+        {{ 'admin.legalTerms.scheduleConfirmAction' | t }}
       </generic-button>
     </div>
   </generic-modal>

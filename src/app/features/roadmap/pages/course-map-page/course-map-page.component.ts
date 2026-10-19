@@ -61,6 +61,7 @@ interface N {
   nodeType?: NodeType;
   url?: string;
   available?: boolean;
+  challengeUnavailable?: boolean;
   visited?: boolean;
   passed?: boolean;
 }
@@ -87,6 +88,8 @@ interface Dlg {
   url: string;
   challengeId?: string;
   isMandatory?: boolean;
+  available?: boolean;
+  challengeUnavailable?: boolean;
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
@@ -258,6 +261,7 @@ export class CourseMapPageComponent {
           nodeType: a.type,
           url: a.resourceUrl,
           available: a.available ?? true,
+          challengeUnavailable: a.challengeUnavailable ?? false,
           visited: done.has(a.id),
           passed: passed.has(a.id),
         });
@@ -476,6 +480,8 @@ export class CourseMapPageComponent {
       contentId: a.contentId,
       isMandatory: a.isMandatory,
       difficulty: a.difficulty,
+      available: a.available,
+      challengeUnavailable: a.challengeUnavailable,
     });
   }
 
@@ -496,9 +502,18 @@ export class CourseMapPageComponent {
     const nodeId = d.nodeId;
     const current = this.store.sectionById(d.sectionId)?.activities.find(x => x.id === nodeId);
     if (!nodeId || !current) return;
-    this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () =>
-      this.dlg.set(null),
-    );
+    // Availability travels on its own endpoint (PATCH /nodes/{id}/availability), chained after the
+    // edit like in the course nodes list: the node PUT does not carry it (T-32.2).
+    const close = (): void => this.dlg.set(null);
+    const availabilityChanged =
+      r.available !== undefined && r.available !== (current.available ?? true);
+    this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
+      if (availabilityChanged && r.available !== undefined) {
+        this.store.updateAvailability(nodeId, r.available, close);
+      } else {
+        close();
+      }
+    });
   }
 
   removeSelected(): void {

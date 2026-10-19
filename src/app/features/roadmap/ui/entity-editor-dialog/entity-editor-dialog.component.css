@@ -198,3 +198,8 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.archived-notice {
+  display: block;
+  margin-bottom: var(--tpi-space-3);
+}
