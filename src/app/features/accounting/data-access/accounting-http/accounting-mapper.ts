@@ -2,17 +2,13 @@ import {
   AccountingItem,
   CourseAccounting,
   CourseRef,
-  EquipSummary,
   ITEM_SCOPE_SECTIONS,
   ItemScope,
-  PendingPurchase,
 } from '../accounting.models';
 import { itemArt } from '../item-art';
 import { levelFromXp } from '../level-curve';
 import {
   BackendAccountState,
-  BackendActiveCoinHolds,
-  BackendEquipSummary,
   BackendEquipSummaryItem,
   BackendInventoryItem,
   BackendItemStatus,
@@ -108,27 +104,4 @@ export function toCourseAccounting(
     equippedItems: equipped,
     reservedItems: reserved,
   };
-}
-
-/** Equipment summary of the student: lives at stake and the equipped and reserved items. */
-export function toEquipSummary(summary: BackendEquipSummary): EquipSummary {
-  const { equipped, reserved } = itemsByStatus(summary.items);
-  return {
-    currentLives: summary.currentLives,
-    reservedLives: summary.reservedLives,
-    equipped,
-    reserved,
-  };
-}
-
-/** Purchases in progress, soonest expiration first, from the student's PENDING coin holds. */
-export function toPendingPurchases(response: BackendActiveCoinHolds): PendingPurchase[] {
-  return response.activeHolds
-    .map(hold => ({
-      holdId: hold.holdId,
-      kind: hold.orderType,
-      amount: hold.amount,
-      expiresAt: new Date(hold.expiresAt),
-    }))
-    .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
 }
