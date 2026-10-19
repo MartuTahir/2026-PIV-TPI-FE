@@ -371,7 +371,7 @@ describe('ProfilePageComponent logout confirmation', () => {
 
       const topics = fixture.debugElement
         .queryAll(By.directive(HelpHintComponent))
-        .map(hint => (hint.componentInstance as HelpHintComponent).topic().id);
+        .map(hint => (hint.componentInstance as HelpHintComponent).topic()!.id);
       expect(topics).toEqual(['colorblind', 'dyslexia']);
 
       colorblindSwitch.triggerEventHandler('checkedChange', false);
