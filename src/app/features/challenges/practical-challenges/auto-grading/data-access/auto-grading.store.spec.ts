@@ -10,6 +10,7 @@ import { HttpGenericService, RequestOptions } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GradingProfilesWire } from './auto-grading.models';
+import { FORM_CANONICAL_V1_YAML } from './compile/form-canonical-v1.golden';
 import {
   AutoGradingStore,
   SANDBOX_API_PATH,
@@ -770,4 +771,45 @@ limits:
       expect(store.yamlInvalid()).toBe(false);
     });
   });
+
+  it('applyGradingYaml loads the suites as cards', () => {
+    store.applyGradingYaml(FORM_CANONICAL_V1_YAML);
+
+    expect(store.cards().map(card => card.id)).toEqual([
+      'base-tests',
+      'complex-graphs',
+      'stress-suite',
+    ]);
+    expect(store.cards()[1].scoring).toBe('all_or_nothing');
+    expect(store.cards()[1].visibility).toBe('score');
+    expect(store.suitesUnsupported()).toBe(false);
+  });
+
+  it('applyGradingYaml flags suites the cards cannot represent and loads no cards', () => {
+    store.applyGradingYaml(FORM_CANONICAL_V1_YAML);
+
+    store.applyGradingYaml(SEVERAL_CLASSES_YAML);
+
+    expect(store.cards()).toEqual([]);
+    expect(store.suitesUnsupported()).toBe(true);
+  });
+
+  it('reset clears the loaded cards and the unsupported flag', () => {
+    store.applyGradingYaml(SEVERAL_CLASSES_YAML);
+
+    store.reset();
+
+    expect(store.cards()).toEqual([]);
+    expect(store.suitesUnsupported()).toBe(false);
+  });
 });
+
+const SEVERAL_CLASSES_YAML = `schemaVersion: 1
+profile: java21-junit
+suites:
+  - scoring: proportional
+    select:
+      classes:
+        - a.B
+        - a.C
+`;

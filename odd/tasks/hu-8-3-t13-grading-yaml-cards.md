@@ -60,8 +60,8 @@ Out of scope: validation against the Sandbox (T9), dry-run (HU-9.2-T8), YAML pan
 
 | ID | Specs | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| U1 read: `readGradingSuites` + spec (golden round trip, S5 cases) | S3, S4, S5, S9 | inline | done (RED: module missing; GREEN 171/171 data-access) | U1 commit |
-| U2 store: `loadCards`, `applyGradingYaml` loads cards, `suitesUnsupported` + specs | S4, S6 | inline | pending | |
+| U1 read: `readGradingSuites` + spec (golden round trip, S5 cases) | S3, S4, S5, S9 | inline | done (RED: module missing; GREEN 171/171 data-access) | 1a3fb9485 |
+| U2 store: `loadCards`, `applyGradingYaml` loads cards, `suitesUnsupported` + specs | S4, S6 | inline | done (RED: loadCards/suitesUnsupported missing; GREEN 263/263 auto-grading) | U2 commit |
 | U3 write: page emits compiled YAML on card changes, guards of S8, limits kept + specs | S7, S8, S11 | inline | pending | |
 | U4 UI: unsupported callout, editing disabled, i18n es/en + component spec | S10 | inline | pending | |
 | U5 docs and Taiga: TODO, T8 note, T11 blocked note, full `npm run verify` | S12 | inline | pending | |

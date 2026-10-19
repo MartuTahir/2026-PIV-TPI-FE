@@ -8,6 +8,7 @@ import {
   withLinkedState,
   withMethods,
   withProps,
+  withState,
 } from '@ngrx/signals';
 
 import { HttpGenericService } from '../../../../../core/http';
@@ -15,6 +16,7 @@ import { skipCaseConversion } from '../../../../../core/interceptors/case-conver
 
 import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
 import { withTestCards } from './cards/cards.store-slice';
+import { readGradingSuites } from './cards/grading-yaml-to-cards';
 import { readGradingExecution } from './grading-yaml.util';
 
 /**
@@ -316,6 +318,8 @@ export const AutoGradingStore = signalStore(
     };
   }),
   withFeature(store => withTestCards(store.selectedProfile)),
+  // True when the suites of `grading.yml` cannot be edited as cards: the form leaves them untouched.
+  withState({ suitesUnsupported: false }),
   withMethods(store => ({
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
@@ -333,8 +337,11 @@ export const AutoGradingStore = signalStore(
       const outcome = store._resourceOutcome();
       const profiles = outcome.status === 'loaded' ? outcome.profiles : store._selection().profiles;
       const next = resolveSelectionOnLoad(profiles, store._selection(), yaml);
+      const suites = readGradingSuites(yaml);
+      store.loadCards(suites.cards);
       patchState(store, {
         _selection: next,
+        suitesUnsupported: suites.unsupported,
       });
     },
 
@@ -391,6 +398,7 @@ export const AutoGradingStore = signalStore(
       patchState(store, {
         _selection: initialSelectionState,
         cards: [],
+        suitesUnsupported: false,
       });
     },
   })),
