@@ -107,6 +107,8 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       list,
       totalEnrolled: total,
       availableGroups: [],
+      rankingOrder: 'XP',
+      roadmapId: 'mock-roadmap-id',
     };
   }
 
@@ -120,6 +122,8 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       cutoffs: this.cutoffs(cohort) && p90 && p10 ? { p90, p10 } : null,
       totalEnrolled: cohort.length,
       availableGroups: [],
+      rankingOrder: 'XP',
+      roadmapId: 'mock-roadmap-id',
     };
   }
 

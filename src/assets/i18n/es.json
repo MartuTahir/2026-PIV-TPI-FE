@@ -6729,6 +6729,16 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "order": {
+      "label": "Criterio de orden",
+      "xp": "XP",
+      "score": "Notas",
+      "saving": "Guardando...",
+      "errorTitle": "No se pudo cambiar el orden",
+      "errorDescription": "Ocurrió un error al actualizar el criterio de orden del ranking. Podés reintentar o cancelar.",
+      "retry": "Reintentar",
+      "cancel": "Cancelar"
+    },
     "panel": {
       "noCourseTitle": "No se especificó un curso",
       "noCourseDescription": "Es necesario indicar el curso para consultar el ranking."
@@ -6738,7 +6748,8 @@
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
       "shared": "Puesto compartido",
-      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden."
+      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden.",
+      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden (la XP no entra)."
     },
     "picker": {
       "loading": "Cargando tus cursos...",
@@ -6788,15 +6799,25 @@
         "risk": "Estás en zona de riesgo"
       },
       "meXp": "{{ xp }} XP",
+      "meScore": "Nota promedio: {{ score }}",
       "meLevel": "Nivel {{ level }}",
       "meBar": "Avance hacia el próximo puesto",
       "meBarValue": "{{ xp }} de {{ target }} XP",
+      "meBarScore": "Avance hacia el próximo puesto",
+      "meBarScoreValue": "Nota {{ score }} de {{ target }}",
       "goToMe": "Ir a mi posición",
+      "noScore": "Sin nota",
+      "order": {
+        "label": "Orden",
+        "activeXp": "Orden: XP",
+        "activeScore": "Orden: Notas"
+      },
       "col": {
         "staffStudent": "Alumno",
         "student": "Estudiante",
         "level": "Nivel",
         "xp": "XP",
+        "score": "Nota",
         "state": "Estado",
         "badges": "Insignias",
         "fileNumber": "Legajo",
@@ -6827,7 +6848,9 @@
       },
       "gap": {
         "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
+        "behindScore": "Te faltan {{ score }} puntos de nota para el puesto {{ position }}",
         "tied": "Empatás en XP con el puesto {{ position }}: lo define el desempate",
+        "tiedScore": "Empatás en nota con el puesto {{ position }}: lo define el desempate",
         "top": "Estás en el primer puesto"
       },
       "course": {
@@ -6846,6 +6869,10 @@
       "xp": "XP total",
       "xpHint": "{{ pct }}% del nivel actual",
       "levelXp": "Nivel {{ level }} · XP",
+      "avgScore": "Promedio de notas",
+      "noScore": "Sin nota",
+      "scoreHint": "Mejor nota de cada desafío",
+      "noScoreHint": "Sin desafíos rendidos",
       "lives": "Vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
@@ -6865,7 +6892,9 @@
       "nextPosition": "Próximo puesto",
       "gap": {
         "behind": "A {{ xp }} XP del puesto {{ position }}",
+        "behindScore": "A {{ score }} puntos de nota del puesto {{ position }}",
         "tied": "Empatado en XP con el puesto {{ position }}",
+        "tiedScore": "Empatado en nota con el puesto {{ position }}",
         "top": "Primer puesto"
       },
       "checklist": {

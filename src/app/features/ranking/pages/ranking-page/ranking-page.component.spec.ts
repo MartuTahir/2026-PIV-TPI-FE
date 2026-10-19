@@ -1059,4 +1059,56 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     fixture.detectChanges();
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  describe('order mode: SCORE vs XP (T-45.11)', () => {
+    it('shows XP mode by default in order chip, column header, and cells', () => {
+      const el = create({
+        ...staffOf(2),
+        rankingOrder: 'XP',
+        roadmapId: 'rm-1',
+      });
+
+      expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: XP');
+      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      expect(ths).toContain('XP');
+      expect(ths).not.toContain('Nota');
+    });
+
+    it('shows SCORE mode in order chip, column header, and row score cells', () => {
+      const staffView: StaffRankingView = {
+        role: 'TEACHER',
+        rankingOrder: 'SCORE',
+        roadmapId: 'rm-1',
+        rows: [
+          row(1, { studentId: 's1', avgScore: 88.5 }),
+          row(2, { studentId: 's2', avgScore: null }),
+        ],
+        cutoffs: null,
+        totalEnrolled: 2,
+      };
+
+      const el = create(staffView);
+
+      expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: Notas');
+      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      expect(ths).toContain('Nota');
+      expect(ths).not.toContain('XP');
+
+      const cells = Array.from(el.querySelectorAll('tbody tr td.num')).map(c =>
+        c.textContent?.trim(),
+      );
+      expect(cells).toContain('88.5');
+      expect(cells).toContain('Sin nota');
+    });
+
+    it('renders app-ranking-order-selector for staff when roadmapId is present', () => {
+      const el = create({
+        ...staffOf(2),
+        rankingOrder: 'SCORE',
+        roadmapId: 'rm-1',
+      });
+
+      expect(el.querySelector('app-ranking-order-selector')).toBeTruthy();
+    });
+  });
 });

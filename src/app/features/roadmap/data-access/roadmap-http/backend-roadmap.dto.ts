@@ -91,6 +91,8 @@ export interface BackendSectionResponse {
   nodes: BackendNodeResponse[];
 }
 
+export type BackendRankingOrder = 'XP' | 'SCORE';
+
 /**
  * Full roadmap as returned by `GET /courses/{courseId}` (`RoadmapResponse`).
  * Carries no display name: the course name comes from Courses (Tema 02).
@@ -100,12 +102,34 @@ export interface BackendRoadmapResponse {
   id: string;
   courseId: string;
   archived: boolean;
+  /** Criterio de orden del ranking del roadmap (T-45.11); XP por defecto. */
+  rankingOrder?: BackendRankingOrder;
   /** `group_selection` (HU-44): only for a student with the group filter on. */
   groupSelection?: {
     availableGroups: { id: string; name: string }[];
     selectedGroupId: string | null;
   } | null;
   sections: BackendSectionResponse[];
+}
+
+/** Body for `PATCH /roadmaps/{roadmapId}` (T-45.11). */
+export interface BackendRoadmapPatch {
+  name?: string;
+  isPrimary?: boolean;
+  progressScope?: 'COURSE' | 'ROADMAP';
+  rankingOrder?: BackendRankingOrder;
+}
+
+/** Summary returned by `PATCH /roadmaps/{roadmapId}` (T-45.11). */
+export interface BackendRoadmapSummary {
+  roadmapId: string;
+  courseId: string;
+  name: string;
+  isPrimary: boolean;
+  progressScope: 'COURSE' | 'ROADMAP';
+  rankingOrder: BackendRankingOrder;
+  archived: boolean;
+  createdAt: string;
 }
 
 /** Body for `POST /courses/{courseId}/sections` and `PUT /sections/{sectionId}`. */

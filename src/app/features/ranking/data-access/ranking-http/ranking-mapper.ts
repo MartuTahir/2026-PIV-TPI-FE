@@ -57,6 +57,8 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     mandatoryPassedPct: row.stats.mandatoryPassedPct,
     mandatoryPassed: row.stats.mandatoryPassed ?? null,
     mandatoryTotal: row.stats.mandatoryTotal ?? null,
+    avgScore:
+      typeof row.stats.avgScore === 'number' ? row.stats.avgScore : (row.stats.avgScore ?? null),
     tiebreak: row.stats.tiebreak ? TIEBREAKS[row.stats.tiebreak] : null,
   };
 }
@@ -107,6 +109,8 @@ export function toRankingView(
       dataStatus: view.dataStatus,
       generatedAt: view.generatedAt,
       availableGroups,
+      rankingOrder: view.rankingOrder ?? 'XP',
+      roadmapId: view.roadmapId,
     };
   }
   // In the student view the only identified row is the caller's own one.
@@ -124,5 +128,7 @@ export function toRankingView(
     dataStatus: view.dataStatus,
     generatedAt: view.generatedAt,
     availableGroups,
+    rankingOrder: view.rankingOrder ?? 'XP',
+    roadmapId: view.roadmapId,
   };
 }

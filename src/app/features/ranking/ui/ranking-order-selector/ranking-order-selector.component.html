@@ -1,0 +1,38 @@
+<div class="order-selector-wrap">
+  <generic-select
+    class="order-select"
+    [label]="'ranking.order.label' | t"
+    [options]="options()"
+    [value]="selectedOrder()"
+    [disabled]="disabled() || isSaving()"
+    (valueChange)="onOrderSelect($event)"
+  />
+
+  @if (isSaving()) {
+    <span class="saving-indicator" role="status">
+      {{ 'ranking.order.saving' | t }}
+    </span>
+  }
+
+  @if (hasError()) {
+    <div class="error-wrap" role="alert">
+      <generic-empty-state
+        [title]="'ranking.order.errorTitle' | t"
+        [description]="'ranking.order.errorDescription' | t"
+      >
+        <generic-button
+          action
+          variant="secondary"
+          size="sm"
+          [disabled]="isSaving()"
+          (click)="retry()"
+        >
+          {{ 'ranking.order.retry' | t }}
+        </generic-button>
+        <generic-button action variant="ghost" size="sm" [disabled]="isSaving()" (click)="cancel()">
+          {{ 'ranking.order.cancel' | t }}
+        </generic-button>
+      </generic-empty-state>
+    </div>
+  }
+</div>

@@ -54,6 +54,7 @@ import {
 import type {
   RankingAnonRow,
   RankingGroup,
+  RankingOrder,
   RankingRow,
   TiebreakCriterion,
 } from '../../data-access/ranking.models';
@@ -65,6 +66,7 @@ import {
   type PositionGap,
 } from '../../domain/ranking.rules';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
+import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
@@ -118,6 +120,7 @@ interface Line {
   photoUrl: string | null;
   level: number | null;
   xp: number;
+  avgScore: number | null;
   badges: number;
   /** Only staff rows carry it (RF-RNK-03). */
   fileNumber: string | null;
@@ -184,6 +187,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericTitle,
     OverlayFocusDirective,
     RankingDetailComponent,
+    RankingOrderSelectorComponent,
     TPipe,
   ],
   templateUrl: './ranking-page.component.html',
@@ -419,6 +423,17 @@ export class RankingPageComponent {
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
   protected readonly total = computed(() => this.view()?.totalEnrolled ?? 0);
 
+  /** Ranking order mode: 'XP' (total XP) or 'SCORE' (average score) (T-45.11). */
+  protected readonly currentOrder = computed<RankingOrder>(() => this.view()?.rankingOrder ?? 'XP');
+
+  /** Roadmap ID that owns the ranking order configuration (T-45.11). */
+  protected readonly roadmapId = computed<string | null>(() => this.view()?.roadmapId ?? null);
+
+  protected onOrderChanged(newOrder: RankingOrder): void {
+    void newOrder;
+    this.retry();
+  }
+
   /**
    * RF-RNK-09: with fewer than 10 enrolled there are no P90/P10 zones, so the table drops the zone
    * headers and the state column and only orders by XP.
@@ -435,7 +450,7 @@ export class RankingPageComponent {
             // The own row shows the translated "you" in the template, never a name.
             'name' in r ? this.toLine(r, '', true) : this.toLine(r, r.pseudonym, false),
           );
-    // Group by zone so each header shows once; the sort is stable, so XP order holds inside a zone.
+    // Group by zone so each header shows once; the sort is stable, so order holds inside a zone.
     return all.sort((a, b) => ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing));
   });
 
@@ -448,22 +463,32 @@ export class RankingPageComponent {
     return v.role === 'TEACHER' ? v.rows : v.list;
   });
 
-  /** XP the student needs to reach the position above (own-position card). */
+  /** XP or Score the student needs to reach the position above (own-position card). */
   protected readonly meGap = computed<PositionGap | null>(() => {
     const m = this.me();
-    return m ? positionGap(m.row, this.allRows()) : null;
+    return m ? positionGap(m.row, this.allRows(), this.currentOrder()) : null;
   });
 
   /**
-   * Bar of the own-position card: own XP against the XP of the position above. Full (`done`) when
-   * the student is first or tied, since there is nothing left to earn to move up.
+   * Bar of the own-position card: own primary metric against the metric of the position above.
+   * Full (`done`) when the student is first or tied, since there is nothing left to earn to move up.
    */
   protected readonly meBar = computed<{ target: number; done: boolean } | null>(() => {
     const m = this.me();
     const gap = this.meGap();
     if (!m || !gap) return null;
-    if (gap.kind !== 'behind') return { target: Math.max(m.xp, 1), done: true };
-    return { target: m.xp + gap.xp, done: false };
+    if (gap.kind !== 'behind') {
+      const current = this.currentOrder() === 'SCORE' ? (m.row.avgScore ?? 0) : m.xp;
+      return { target: Math.max(current, 1), done: true };
+    }
+    if (this.currentOrder() === 'SCORE') {
+      const score = m.row.avgScore ?? 0;
+      return {
+        target: Math.min(100, Math.round((score + (gap.score ?? 0)) * 10) / 10),
+        done: false,
+      };
+    }
+    return { target: m.xp + (gap.xp ?? 0), done: false };
   });
 
   /** Columns of the table, to span the zone headers across all of them. */
@@ -537,7 +562,7 @@ export class RankingPageComponent {
   /** Gap of the row whose detail is open. */
   protected readonly selectedGap = computed<PositionGap | null>(() => {
     const sel = this.selected();
-    return sel ? positionGap(sel, this.allRows()) : null;
+    return sel ? positionGap(sel, this.allRows(), this.currentOrder()) : null;
   });
 
   protected openDetail(line: Line): void {
@@ -579,6 +604,7 @@ export class RankingPageComponent {
       photoUrl: r.photoUrl ?? null,
       level: r.nodeLevel,
       xp: r.xpTotal,
+      avgScore: r.avgScore ?? null,
       badges: r.badges,
       fileNumber: 'fileNumber' in r ? r.fileNumber : null,
       mandatoryPct: r.mandatoryPassedPct,
