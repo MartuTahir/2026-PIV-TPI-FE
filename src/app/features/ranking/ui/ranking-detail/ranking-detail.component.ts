@@ -128,6 +128,11 @@ export class RankingDetailComponent {
     () => !!this.identified() && (this.isMe() || this.isStaff()),
   );
 
+  /** The list of earned badges, with its total, is on screen: the plain count is not needed. */
+  protected readonly showsBadgeList = computed(
+    () => this.canSeeBadges() && !this.noCourse() && !this.hasBadgesError(),
+  );
+
   private readonly badgesQuery = computed(() => {
     const courseId = this.courseCohortId();
     const f = this.identified();
