@@ -211,6 +211,20 @@ describe('TopbarComponent', () => {
       expect(trigger.querySelector('svg use[href="#nav-chat"]')).toBeNull();
     });
 
+    it('frames the chat trigger like the bell: the kit ghost icon button', () => {
+      const frame = chatTrigger()?.querySelector('.tpi-btn.tpi-btn-ghost.tpi-btn-icon');
+
+      expect(frame).not.toBeNull();
+      expect(frame?.querySelector('generic-icon')).not.toBeNull();
+    });
+
+    it('keeps the unread badge inside the frame of the trigger', () => {
+      unreadTotal.set(4);
+      fixture.detectChanges();
+
+      expect(chatTrigger()?.querySelector('.tpi-btn-icon generic-badge')).not.toBeNull();
+    });
+
     it('shows no badge when nothing is unread', () => {
       expect(chatBadge()).toBeNull();
     });
