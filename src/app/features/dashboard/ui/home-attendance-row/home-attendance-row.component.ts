@@ -7,6 +7,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericListItem, GenericProgress, GenericSkeleton } from '@2026-p4-fe/ui';
 
@@ -17,7 +18,7 @@ import { AttendanceService } from '../../../courses/data-access/attendance/atten
 @Component({
   selector: 'app-home-attendance-row',
   standalone: true,
-  imports: [GenericBadge, GenericListItem, GenericProgress, GenericSkeleton, TPipe],
+  imports: [RouterLink, GenericBadge, GenericListItem, GenericProgress, GenericSkeleton, TPipe],
   template: `
     <generic-list-item
       [title]="name()"
@@ -52,9 +53,11 @@ import { AttendanceService } from '../../../courses/data-access/attendance/atten
             </generic-badge>
           }
         } @else {
-          <generic-badge [tone]="flaggedCount() > 0 ? 'gold' : 'success'" size="sm">
-            {{ 'homeSummary.attendance.flaggedCount' | t: { count: flaggedCount() } }}
-          </generic-badge>
+          <a class="reading-link" [routerLink]="route()">
+            <generic-badge [tone]="flaggedCount() > 0 ? 'gold' : 'success'" size="sm">
+              {{ 'homeSummary.attendance.flaggedCount' | t: { count: flaggedCount() } }}
+            </generic-badge>
+          </a>
         }
       </span>
     </generic-list-item>

@@ -27,7 +27,12 @@
 }
 
 .course-grid li {
+  display: flex;
   min-width: 0;
+}
+
+.course-grid li > app-professor-course-summary {
+  flex: 1;
 }
 
 @media (width <= 1100px) {
