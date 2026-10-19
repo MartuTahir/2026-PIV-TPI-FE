@@ -2061,7 +2061,9 @@
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "signOutConfirmTitle": "Sign out?",
+      "signOutConfirmText": "Are you sure you want to sign out?"
     },
     "roles": {
       "STUDENT": "Student",

@@ -2061,7 +2061,9 @@
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
-      "signOut": "Cerrar sesión"
+      "signOut": "Cerrar sesión",
+      "signOutConfirmTitle": "¿Cerrar sesión?",
+      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?"
     },
     "roles": {
       "STUDENT": "Alumno",

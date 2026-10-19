@@ -144,3 +144,14 @@
     </div>
   </div>
 </header>
+
+<!-- Same confirmation as signing out from the profile, so an accidental click keeps the session. -->
+<generic-confirm-modal
+  [(open)]="signOutConfirmOpen"
+  [title]="'navbar.account.signOutConfirmTitle' | t"
+  [message]="'navbar.account.signOutConfirmText' | t"
+  [confirmLabel]="'navbar.account.signOut' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="signOut.emit()"
+/>
