@@ -12037,6 +12037,8 @@
     "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
+    "viewContent": "Ver contenido 📖",
+    "closePreview": "Cerrar",
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
@@ -12505,6 +12507,9 @@
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
     "hoverCta": "⛵ Clic para navegar y atracar",
     "towers": "{{ n }} {{ word }}",
+    "contents": "{{ n }} {{ word }}",
+    "contentOne": "contenido",
+    "contentMany": "contenidos",
     "locked": "🔒 Bloqueada",
     "lockedTitle": "Completá las unidades requisito para entrar"
   },

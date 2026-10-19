@@ -37,7 +37,7 @@ import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   prerequisitesOf,
   sectionLockState,
@@ -255,11 +255,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const byNpc = !!this.layout?.annexesByNpc;
     // Moon: the librarian hands the annexes of stretches with no challenge (no keeper has them);
     // elsewhere those are chests too
-    const loose = new Set(
-      (this.layout?.modules ?? [])
+    const loose = new Set([
+      ...(this.layout?.modules ?? [])
         .filter(m => byNpc && !m.moduleId.startsWith('__') && !m.challenge)
         .map(m => m.moduleId),
-    );
+      // A unit without challenges has no tower, so no keeper: its chests are the librarian's too.
+      ...(this.layout?.attachments ?? [])
+        .filter(x => byNpc && isContentStretch(x.moduleId))
+        .map(x => x.moduleId),
+    ]);
     const all = this.annexesOf();
     const held = (this.layout?.attachments ?? []).filter(x => loose.has(x.moduleId));
     return {
@@ -340,9 +344,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly nodeDetail = rxResource({
     params: () => {
-      // Students only: the detail endpoint is gated by progress and 403s for a teacher preview.
+      // Staff read it too (backend #205): the teacher preview sees the same detail and material as
+      // the student, with no enrolment or unlock. An older backend answers 403: the panel then
+      // falls back to what the roadmap knows.
       const nodeId = this.detailNodeId();
-      return this.isStudentSession() && nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
+      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
@@ -1035,7 +1041,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   allComplete(): boolean {
-    return this.towerIds().every(id => this.moduleComplete(id));
+    // Every chest too: a unit without challenges has none to pass, only chests to read.
+    const read = new Set(this.visitedIds());
+    const chestsRead = (this.layout?.attachments ?? []).every(x => read.has(x.attachmentId));
+    return chestsRead && this.towerIds().every(id => this.moduleComplete(id));
   }
 
   /**
@@ -1064,7 +1073,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
     }
 
-    const unreadOpen = attachments.find(a => open.has(a.moduleId) && !visited.has(a.attachmentId));
+    const unreadOpen = attachments.find(
+      a => (open.has(a.moduleId) || isContentStretch(a.moduleId)) && !visited.has(a.attachmentId),
+    );
     return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
   });
 
@@ -1134,6 +1145,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   isOpenGroup(key: string): boolean {
     if (key === '__start') return true;
     if (key === '__end') return this.allComplete();
+    // Start stretch and the chests of a unit without challenges: nothing to unlock them.
+    if (key.startsWith('__')) return true;
     return this.worldUnlock().open.has(key);
   }
 
@@ -1204,6 +1217,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   finishReading(): void {
     const m = this.reading();
+    // A teacher preview reads nothing: closing it must not register a reading in the backend, nor
+    // say it was saved. On the moon it still brings them back to the character that handed it.
+    if (!this.isStudentSession()) {
+      this.reading.set(null);
+      this.world3d.finishReading();
+      if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk();
+      return;
+    }
     if (m && !this.visitedIds().includes(m.attachmentId)) {
       this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
       // Chests keep the node id (worldSectionOf), so this registers the reading in the backend

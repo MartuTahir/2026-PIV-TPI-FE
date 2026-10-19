@@ -21,7 +21,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   sectionLockState,
   unitLockMessage,
@@ -731,8 +731,12 @@ export class WorldsPageComponent implements OnDestroy {
    */
   protected complete(sectionId: string): boolean {
     const a = this.course();
-    const towers = this.section(sectionId)?.modules.map(m => m.id) ?? [];
-    if (!a || towers.length === 0) return false;
+    const towers =
+      this.section(sectionId)
+        ?.modules.map(m => m.id)
+        .filter(id => !isContentStretch(id)) ?? [];
+    // A unit without challenges completes by reading its chests: it has none to pass.
+    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0)) return false;
     const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&

@@ -4,7 +4,8 @@ import type { ComponentFixture } from '@angular/core/testing';
 import type { WritableSignal } from '@angular/core';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { By } from '@angular/platform-browser';
-import { NEVER, type Observable, of, throwError } from 'rxjs';
+import { NEVER, type Observable, map, of, throwError } from 'rxjs';
+import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorldsPageComponent } from './worlds-page.component';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -385,6 +386,34 @@ describe('WorldsComponent (island map)', () => {
     expect(comp.complete(section.id)).toBe(false);
 
     localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    expect(comp.complete(section.id)).toBe(true);
+  });
+
+  it('an island without challenges is complete once its chests are read: it has no tower to pass', async () => {
+    class ContentOnly extends InMemoryRoadmapAdapter {
+      override getRoadmap(courseId: string): Observable<Roadmap> {
+        return super.getRoadmap(courseId).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(section => ({
+              ...section,
+              activities: section.activities.filter(a => a.type === 'theory'),
+            })),
+          })),
+        );
+      }
+    }
+    const fixture = await create({ port: ContentOnly });
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.map(a => a.id);
+    const key = `educa.visited.${COURSE_SEED_ID}`;
+    expect(chests.length).toBeGreaterThan(0);
+
+    localStorage.setItem(key, JSON.stringify({ v: [], p: [] }));
+    expect(comp.complete(section.id)).toBe(false);
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
     expect(comp.complete(section.id)).toBe(true);
   });
 
