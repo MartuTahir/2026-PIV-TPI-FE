@@ -19,7 +19,9 @@ import {
   Validators,
 } from '@angular/forms';
 
-import { GenericBadge, GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
 
 import { NotificationTrigger, TriggerStatus } from '../../data-access/notification-trigger.models';
 
@@ -37,7 +39,14 @@ interface StatusForm {
 @Component({
   selector: 'app-trigger-status-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, GenericButton, GenericBadge, GenericCallout],
+  imports: [
+    ReactiveFormsModule,
+    GenericButton,
+    GenericButtonStyle,
+    GenericBadge,
+    GenericCallout,
+    TPipe,
+  ],
   template: `
     <div class="modal-backdrop" (click)="onCancel()" aria-hidden="true"></div>
     <div
@@ -56,12 +65,14 @@ interface StatusForm {
         </h2>
         <button
           type="button"
+          genericButton
+          variant="ghost"
+          size="sm"
           class="close-button"
           (click)="onCancel()"
-          aria-label="Cerrar diálogo de cambio de estado"
           [disabled]="isSubmitting()"
         >
-          &times;
+          {{ 'common.actions.cancel' | t }}
         </button>
       </header>
 
@@ -216,27 +227,6 @@ interface StatusForm {
         font-weight: 700;
         margin: 0;
         color: var(--tpi-text, #111827);
-      }
-
-      .close-button {
-        background: none;
-        border: none;
-        font-size: 1.5rem;
-        line-height: 1;
-        cursor: pointer;
-        color: var(--tpi-text-secondary, #6b7280);
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-        transition: color 0.15s ease-in-out;
-      }
-
-      .close-button:hover:not(:disabled) {
-        color: var(--tpi-text, #111827);
-      }
-
-      .close-button:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
-        outline-offset: 2px;
       }
 
       .modal-body {

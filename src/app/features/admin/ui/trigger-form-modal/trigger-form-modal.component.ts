@@ -19,7 +19,9 @@ import {
   Validators,
 } from '@angular/forms';
 
-import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
 
 import {
   CreateNotificationTriggerRequest,
@@ -53,7 +55,7 @@ interface TriggerForm {
 @Component({
   selector: 'app-trigger-form-modal',
   standalone: true,
-  imports: [ReactiveFormsModule, GenericButton, GenericCallout],
+  imports: [ReactiveFormsModule, GenericButton, GenericButtonStyle, GenericCallout, TPipe],
   template: `
     <div class="modal-backdrop" (click)="onCancel()" aria-hidden="true"></div>
     <div
@@ -70,12 +72,14 @@ interface TriggerForm {
         </h2>
         <button
           type="button"
+          genericButton
+          variant="ghost"
+          size="sm"
           class="close-button"
           (click)="onCancel()"
-          aria-label="Cerrar formulario modal"
           [disabled]="isSubmitting()"
         >
-          &times;
+          {{ 'common.actions.cancel' | t }}
         </button>
       </header>
 
@@ -330,27 +334,6 @@ interface TriggerForm {
         font-weight: 700;
         margin: 0;
         color: var(--tpi-text, #111827);
-      }
-
-      .close-button {
-        background: none;
-        border: none;
-        font-size: 1.5rem;
-        line-height: 1;
-        cursor: pointer;
-        color: var(--tpi-text-secondary, #6b7280);
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-        transition: color 0.15s ease-in-out;
-      }
-
-      .close-button:hover:not(:disabled) {
-        color: var(--tpi-text, #111827);
-      }
-
-      .close-button:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
-        outline-offset: 2px;
       }
 
       .modal-body {

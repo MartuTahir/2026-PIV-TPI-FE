@@ -5003,6 +5003,10 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "parameterEditor": {
+      "removeAria": "Delete {{ name }}",
+      "newOption": "the new option"
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",

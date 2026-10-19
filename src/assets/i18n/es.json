@@ -5004,6 +5004,10 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "parameterEditor": {
+      "removeAria": "Eliminar {{ name }}",
+      "newOption": "la opción nueva"
+    },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",

@@ -3,6 +3,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import {
   NotificationTrigger,
   UpdateNotificationTriggerRequest,
@@ -95,7 +97,10 @@ describe('TriggerCatalogPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [TriggerCatalogPageComponent],
-      providers: [{ provide: NotificationTriggerService, useValue: serviceStub }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: NotificationTriggerService, useValue: serviceStub },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerCatalogPageComponent);
