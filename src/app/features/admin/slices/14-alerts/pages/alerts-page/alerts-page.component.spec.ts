@@ -277,6 +277,27 @@ describe('AlertsPageComponent', () => {
     expect(component.isDeleteModalOpen()).toBe(false);
   });
 
+  it('asks with the kit confirmation and deletes only after confirming', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const remove = vi.spyOn(service, 'deleteThreshold');
+    component.requestDeleteThreshold(service.thresholdsSignal()[0]);
+    fixture.detectChanges();
+
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-confirm-modal [role="alertdialog"]',
+    );
+    expect(dialog?.textContent).toContain('Confirmar eliminación');
+    expect(remove).not.toHaveBeenCalled();
+
+    Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Eliminar umbral')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(component.isDeleteModalOpen()).toBe(false);
+  });
+
   it('resolves active alert and displays success feedback', () => {
     const alert: Alert = {
       id: 'al-1',

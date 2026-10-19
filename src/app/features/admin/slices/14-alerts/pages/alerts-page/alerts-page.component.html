@@ -75,30 +75,16 @@
     }
   </section>
 
-  <generic-modal
-    [open]="isDeleteModalOpen()"
+  <generic-confirm-modal
+    destructive
     title="Confirmar eliminación"
-    size="sm"
-    (closed)="cancelDeleteThreshold()"
-  >
-    <p class="delete-warning">
-      ¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer.
-    </p>
-
-    <div class="modal-footer" footer>
-      <generic-button variant="ghost" type="button" (click)="cancelDeleteThreshold()">
-        Cancelar
-      </generic-button>
-      <generic-button
-        variant="danger"
-        type="button"
-        [disabled]="isMutating()"
-        (click)="confirmDeleteThreshold()"
-      >
-        Eliminar umbral
-      </generic-button>
-    </div>
-  </generic-modal>
+    message="¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer."
+    confirmLabel="Eliminar umbral"
+    cancelLabel="Cancelar"
+    [(open)]="isDeleteModalOpen"
+    (confirmed)="confirmDeleteThreshold()"
+    (cancelled)="cancelDeleteThreshold()"
+  />
 
   <app-alert-notify-modal
     [open]="isNotifyModalOpen()"
