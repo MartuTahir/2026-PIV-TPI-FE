@@ -928,7 +928,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // Esc leaves the reading without finishing it; the material viewer, if open, closes first.
     if (e.key === 'Escape' && this.reading()) {
       const inDialog = !!(e.target as HTMLElement | null)?.closest('[role="dialog"]');
-      if (!inDialog && !document.querySelector('app-material-access generic-drawer')) {
+      // The open viewer is the drawer panel (`role="dialog"`) inside the material access.
+      if (!inDialog && !document.querySelector('app-material-access [role="dialog"]')) {
         e.preventDefault();
         this.closeReading();
       }
