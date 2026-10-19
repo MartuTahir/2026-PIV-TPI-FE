@@ -79,6 +79,7 @@ import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profi
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
+import { TrustedDevicesPanelComponent } from '../../ui/trusted-devices-card/trusted-devices-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
@@ -139,6 +140,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
     TotpPanelComponent,
+    TrustedDevicesPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
