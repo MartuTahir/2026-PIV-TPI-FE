@@ -51,7 +51,8 @@ describe('SystemSettingsPageComponent', () => {
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
   const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
-  const confirmation = (): HTMLElement | null => element.querySelector('.inline-confirm');
+  const confirmation = (): HTMLElement | null =>
+    element.querySelector('generic-drawer [role="dialog"]');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -145,18 +146,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('asks inline, without a modal, before a language or time zone change reaches every user', async () => {
+  it('asks in a drawer, not a modal, before a language or time zone change reaches every user', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[0], 'en');
 
     await submit();
 
     expect(update).not.toHaveBeenCalled();
-    expect(dialog()).toBeNull();
-    expect(confirmation()?.textContent).toContain('¿Aplicar el cambio a toda la plataforma?');
+    expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    expect(confirmation()?.getAttribute('aria-label')).toBe(
+      '¿Aplicar el cambio a toda la plataforma?',
+    );
     expect(confirmation()?.textContent).toContain('Antes: Español');
     expect(confirmation()?.textContent).toContain('Después: English');
-    expect(document.activeElement).toBe(confirmation());
+    expect(confirmation()!.contains(document.activeElement)).toBe(true);
 
     button('Aplicar a toda la plataforma').click();
     await settle();
@@ -181,7 +184,7 @@ describe('SystemSettingsPageComponent', () => {
     expect(document.activeElement).toBe(button('Guardar cambios'));
 
     await submit();
-    confirmation()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await settle();
 
     expect(confirmation()).toBeNull();
@@ -385,13 +388,14 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('keeps the actions and the confirmation in the preview, under the save button', async () => {
+    it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
       choose(selects()[0], 'en');
       await submit();
 
       const summary = element.querySelector('.summary')!;
       expect(summary.contains(button('Guardar cambios'))).toBe(true);
-      expect(summary.querySelector('.inline-confirm')).not.toBeNull();
+      expect(confirmation()).not.toBeNull();
+      expect(summary.contains(confirmation())).toBe(false);
     });
   });
 

@@ -2,9 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
-  Injector,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -20,6 +17,7 @@ import { catchError, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericModal,
   GenericSelectOption,
@@ -116,6 +114,7 @@ export function saveErrorKey(error: unknown): string {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericModal,
     GenericSkeleton,
@@ -135,9 +134,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   private readonly form = viewChild(SystemSettingsFormComponent);
-  private readonly confirmation = viewChild<ElementRef<HTMLElement>>('confirmation');
 
   /** One placeholder per group of the form while the settings load. */
   protected readonly skeletonGroups = ['region', 'formats', 'reports'] as const;
@@ -170,8 +167,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly saving = signal(false);
 
   /**
-   * Asks, inline below the actions, before a change that reaches every user (language, time
-   * zone). Inline and not a modal: the decision can be undone, so it must not block the page.
+   * Asks, in a drawer, before a change that reaches every user (language, time zone). A drawer
+   * and not a modal: the decision can be undone, so it must not block like one.
    */
   private readonly confirmingSave = signal(false);
 
@@ -362,11 +359,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
     if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
     if (this.sensitiveChanges().length > 0) {
+      // The drawer takes focus when it opens (OverlayFocusDirective), so a keyboard or screen
+      // reader user meets the question right away.
       this.confirmingSave.set(true);
-      // Focus moves to the question, so a keyboard or screen reader user meets it right away.
-      afterNextRender(() => this.confirmation()?.nativeElement.focus(), {
-        injector: this.injector,
-      });
       return;
     }
     this.applyChanges();

@@ -26,47 +26,46 @@
       (limitBlur)="onLimitBlur($event)"
       (save)="save()"
       (discard)="discard()"
+    />
+
+    <!-- A drawer, not a modal: the change can be undone, so asking must not block like one. It
+         used to sit inside the preview, which then scrolled on its own; the drawer keeps the
+         preview whole and has room for every change. Esc, the backdrop and the close button step
+         back to editing; focus moves in and returns to the save button (OverlayFocusDirective). -->
+    <generic-drawer
+      side="right"
+      size="sm"
+      [open]="showConfirmation()"
+      [dismissable]="!saving()"
+      [title]="'admin.settings.confirm.title' | t"
+      [closeLabel]="'admin.settings.confirm.cancel' | t"
+      (closed)="cancelSave()"
     >
-      <!-- Inline, not a modal: the change can be undone, so asking must not block the page. It shows
-           in the preview, under the save button; focus moves here when it opens, and Esc steps back. -->
-      @if (showConfirmation()) {
-        <div
-          confirmation
-          #confirmation
-          class="inline-confirm"
-          role="group"
-          tabindex="-1"
-          [attr.aria-label]="'admin.settings.confirm.title' | t"
-          aria-describedby="confirm-description confirm-changes"
-          (keydown.escape)="cancelSave()"
-        >
-          <generic-callout tone="warning" [title]="'admin.settings.confirm.title' | t">
-            <p id="confirm-description" class="confirm-description">
-              {{ 'admin.settings.confirm.description' | t }}
-            </p>
-            <dl id="confirm-changes" class="confirm-changes">
-              @for (change of sensitiveChanges(); track change.label) {
-                <div class="confirm-change">
-                  <dt>{{ change.label }}</dt>
-                  <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
-                  <dd class="confirm-to">
-                    {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
-                  </dd>
-                </div>
-              }
-            </dl>
-            <div class="confirm-actions">
-              <generic-button variant="primary" [disabled]="saving()" (click)="confirmSave()">
-                {{ 'admin.settings.confirm.apply' | t }}
-              </generic-button>
-              <generic-button variant="secondary" (click)="cancelSave()">
-                {{ 'admin.settings.confirm.cancel' | t }}
-              </generic-button>
+      <div class="confirm-body">
+        <generic-callout tone="warning">
+          {{ 'admin.settings.confirm.description' | t }}
+        </generic-callout>
+        <dl class="confirm-changes">
+          @for (change of sensitiveChanges(); track change.label) {
+            <div class="confirm-change">
+              <dt>{{ change.label }}</dt>
+              <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
+              <dd class="confirm-to">
+                {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
+              </dd>
             </div>
-          </generic-callout>
-        </div>
-      }
-    </app-system-settings-form>
+          }
+        </dl>
+      </div>
+      <div footer class="confirm-actions">
+        <generic-button variant="secondary" (click)="cancelSave()" cdkFocusInitial>
+          {{ 'admin.settings.confirm.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="saving()" (click)="confirmSave()">
+          {{ 'admin.settings.confirm.apply' | t }}
+        </generic-button>
+      </div>
+    </generic-drawer>
   } @else if (hasLoadError()) {
     <generic-empty-state
       [title]="'admin.settings.load.errorTitle' | t"

@@ -31,8 +31,8 @@
     gap: var(--space-7);
   }
 
-  /* Never taller than the screen left under the top bar: with the confirmation open on a short
-     screen, the panel scrolls inside instead of hiding its buttons. */
+  /* Never taller than the screen left under the top bar: on a very short screen the panel scrolls
+     inside instead of hiding its buttons. The confirmation opens in a drawer, never in here. */
   .summary {
     position: sticky;
     top: calc(var(--space-7) + var(--space-6));
