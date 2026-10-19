@@ -484,6 +484,10 @@ export class AttendanceQrPageComponent {
   );
   /** Marks the professor set from the roster, shown before the next poll confirms them. */
   private readonly overrides = signal<Record<string, string>>({});
+  /** Marks edited and not saved yet: the next edit of the same student starts from them. */
+  private readonly pendingMarks = signal<Record<string, AttendanceMark>>({});
+  /** Saves sent and not answered yet. */
+  private pendingSaves = 0;
   /** Alerts reviewed by the professor, hidden until the next poll agrees. */
   private readonly resolvedAlerts = signal<ReadonlySet<string>>(new Set());
   /** Counts the professor's confirmed actions, to tell which live responses are older than them. */
@@ -553,8 +557,9 @@ export class AttendanceQrPageComponent {
   protected readonly marks = computed<Record<string, AttendanceMark>>(() => {
     const presentId = this.store.groups().present?.id;
     const marks: Record<string, AttendanceMark> = {};
+    const pending = this.pendingMarks();
     for (const student of this.detail.value()?.students ?? []) {
-      marks[student.studentId] = {
+      marks[student.studentId] = pending[student.studentId] ?? {
         ...markOfRosterStudent(student, presentId),
         present: !!presentId && this.statusOf(student.studentId) === presentId,
       };
@@ -697,6 +702,8 @@ export class AttendanceQrPageComponent {
     if (sameAttendanceMark(change.mark, this.marks()[change.studentId] ?? change.mark)) return;
     const statusId = change.mark.present ? present.id : absent.id;
     this.feedback.set('');
+    this.pendingMarks.update(current => ({ ...current, [change.studentId]: change.mark }));
+    this.pendingSaves++;
     this.service
       .saveRecords(classId, [
         {
@@ -709,12 +716,32 @@ export class AttendanceQrPageComponent {
       .subscribe({
         next: saved => {
           this.actionCount++;
+          this.pendingSaves--;
           this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
-          this.detail.set(saved);
           this.overrides.update(current => ({ ...current, [change.studentId]: statusId }));
+          // Only the last answer shows the class: an earlier one would draw an old state.
+          if (this.pendingSaves === 0) {
+            this.detail.set(saved);
+            this.pendingMarks.set({});
+          }
         },
-        error: (error: unknown) => this.showError(error),
+        error: (error: unknown) => {
+          this.pendingSaves--;
+          this.dropPendingMark(change);
+          this.showError(error);
+        },
       });
+  }
+
+  /** Forgets an edit that failed, unless a newer edit of the same student replaced it. */
+  private dropPendingMark(change: AttendanceMarkChange): void {
+    this.pendingMarks.update(current => {
+      const pending = current[change.studentId];
+      if (!pending || !sameAttendanceMark(pending, change.mark)) return current;
+      const rest = { ...current };
+      delete rest[change.studentId];
+      return rest;
+    });
   }
 
   protected toggleClass(): void {

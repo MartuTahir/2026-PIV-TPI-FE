@@ -1,10 +1,11 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AttendanceMark } from '../../../data-access/attendance/attendance-marks';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   AttendanceAlertLevel,
@@ -347,6 +348,31 @@ describe('AttendanceQrPageComponent', () => {
 
     expect(saveRecords).toHaveBeenCalledWith('class-1', [
       { studentId: 's2', statusId: 'present', tagIds: [], observation: null },
+    ]);
+  });
+
+  it('starts the next edit of a student from the one that has not been answered yet', async () => {
+    create();
+    await advance(0);
+    const first = new Subject<AttendanceClassDetail>();
+    saveRecords.mockReturnValueOnce(first).mockReturnValueOnce(of(detail('OPEN')));
+    const page = fixture.componentInstance as unknown as {
+      onMarkChange(change: { studentId: string; mark: AttendanceMark }): void;
+      marks(): Record<string, AttendanceMark>;
+    };
+
+    page.onMarkChange({
+      studentId: 's2',
+      mark: { present: false, tagIds: ['late'], observation: '' },
+    });
+    // The table builds the next mark from what it shows now, before the first answer arrives.
+    page.onMarkChange({
+      studentId: 's2',
+      mark: { ...page.marks()['s2'], observation: 'Salió a las 21' },
+    });
+
+    expect(saveRecords.mock.calls[1][1]).toEqual([
+      { studentId: 's2', statusId: 'absent', tagIds: ['late'], observation: 'Salió a las 21' },
     ]);
   });
 
