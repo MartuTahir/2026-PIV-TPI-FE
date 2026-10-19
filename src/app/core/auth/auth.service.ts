@@ -16,7 +16,7 @@ import {
 } from 'rxjs';
 
 import { API } from '../config/api.config';
-import { SILENT_AUTH_CHECK } from '../interceptors/auth.interceptor';
+import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import {
   ActivateAccountRequest,
@@ -277,8 +277,14 @@ export class AuthService {
     this.tokenStore.patchClaims({ onb: false });
   }
 
-  me(): Observable<MeResponse> {
-    return this.http.get<MeResponse>(API.me);
+  /**
+   * The signed-in account. A `silent` read is a background one that fails without an error toast.
+   */
+  me(options: { silent?: boolean } = {}): Observable<MeResponse> {
+    if (!options.silent) return this.http.get<MeResponse>(API.me);
+    return this.http.get<MeResponse>(API.me, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Keeps the photo shown in the shell in sync when the profile changes or removes it. */

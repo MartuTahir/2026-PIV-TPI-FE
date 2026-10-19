@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { GENERATOR_ENABLED } from '../../generator-flag';
 
 /**
  * The professor's entry points of the theoretical slice, shown on top of
@@ -17,15 +18,12 @@ import { TPipe } from '../../../../../core/i18n';
       {{ 'theoryNav.back' | t }}
     </generic-button>
     <nav class="theory-nav" [attr.aria-label]="'theoryNav.aria' | t">
-      <a routerLink="/challenges/theoretical/quizzes" routerLinkActive="active">
-        {{ 'theoryNav.quizzes' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">
-        {{ 'theoryNav.bank' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">
-        {{ 'theoryNav.generate' | t }}
-      </a>
+      <!-- HU85: el generador no funciona todavia; queda oculto. -->
+      @if (generatorEnabled) {
+        <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">
+          {{ 'theoryNav.generate' | t }}
+        </a>
+      }
       <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
         {{ 'theoryNav.corrections' | t }}
       </a>
@@ -69,6 +67,9 @@ import { TPipe } from '../../../../../core/i18n';
 })
 export class TheoryNavComponent {
   private readonly router = inject(Router);
+
+  /** Whether the AI generator tab shows, like its route. */
+  readonly generatorEnabled = GENERATOR_ENABLED;
 
   /** Returns to the challenge catalog without reloading the page. */
   backToCatalog(): void {

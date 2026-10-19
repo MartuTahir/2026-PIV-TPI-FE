@@ -1,5 +1,8 @@
 @switch (kind()) {
   @case ('plank') {
+    @if (gap(); as number) {
+      <span class="plank-gap" aria-hidden="true" [style.background]="gapTint()">{{ number }}</span>
+    }
     <span class="plank-word">{{ label() }}</span>
   }
   @case ('scroll') {

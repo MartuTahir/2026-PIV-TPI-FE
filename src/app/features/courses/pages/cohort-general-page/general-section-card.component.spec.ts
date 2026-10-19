@@ -75,6 +75,8 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(text('.section-title')).toBe('Unidad 1');
+    expect(host().querySelector('h3.section-title')).toBeTruthy();
+    expect(host().querySelector('svg.section-chevron')).toBeTruthy();
     expect(text('.section-description')).toContain('Fundamentos');
     expect(text('.section-index').trim()).toBe('01');
   });
@@ -428,5 +430,25 @@ describe('GeneralSectionCardComponent', () => {
 
     fixture.componentInstance.onSummaryClick(event);
     expect(preventDefaultSpy).not.toHaveBeenCalled();
+  });
+
+  it('displays descriptive stats for subsections and fallback activities', () => {
+    fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.detectChanges();
+
+    const stats = text('.section-stats');
+    expect(stats).toContain('1 subsección');
+    expect(stats).toContain('2 actividades');
+  });
+
+  it('displays multiple subsections plural correctly', () => {
+    fixture.componentRef.setInput('subsections', [
+      SUBSECTION,
+      { ...SUBSECTION, id: 'subsection-2', title: 'Práctica' },
+    ]);
+    fixture.detectChanges();
+
+    const stats = text('.section-stats');
+    expect(stats).toContain('2 subsecciones');
   });
 });

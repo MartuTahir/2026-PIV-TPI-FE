@@ -14,22 +14,28 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
+import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /**
  * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1).
  *
  * Coordinates loading and error states from `AutoGradingStore` and passes domain data
- * down to the presentational `ExecutionLimitsFormComponent`.
+ * down to the presentational `ExecutionLimitsFormComponent` and the test cards section (HU-8.3).
  */
 @Component({
   selector: 'app-auto-grading-page',
@@ -37,10 +43,14 @@ import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/exe
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     ExecutionLimitsFormComponent,
+    OverlayFocusDirective,
+    TestCardsSectionComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,12 +59,20 @@ import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/exe
 })
 export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly challengeId = input<string | null>(null);
   readonly gradingYaml = input<string | null>(null);
+  /** Working copy of the template files; the tests section reads its test classes from them. */
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
   readonly gradingYamlChange = output<string>();
 
   readonly patchError = signal(false);
+  readonly drawerOpen = signal(false);
+  readonly selectedProfileName = computed(
+    () =>
+      this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
+  );
   readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
 
   private lastEmittedYaml: string | null = null;

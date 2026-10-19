@@ -1,0 +1,127 @@
+<generic-card [emphasis]="errorCount() > 0 ? 'danger' : 'none'">
+  <article class="test-card" [attr.aria-labelledby]="titleId()">
+    <div class="test-card-header">
+      <button
+        genericIconButton
+        size="sm"
+        type="button"
+        class="test-card-toggle"
+        data-testid="toggle"
+        [attr.aria-expanded]="!card().collapsed"
+        [attr.aria-controls]="card().collapsed ? null : bodyId()"
+        [attr.aria-label]="
+          (card().collapsed
+            ? 'autoGrading.cards.actions.expand'
+            : 'autoGrading.cards.actions.collapse'
+          ) | t: { name: card().name }
+        "
+        (click)="toggleCollapsed.emit()"
+      >
+        <generic-icon name="chevron" [size]="16" />
+      </button>
+
+      <div class="test-card-heading">
+        <generic-title [level]="3" [attr.id]="titleId()">{{ header() }}</generic-title>
+        <p class="test-card-meta">
+          <span>{{ typeText() }}</span>
+          <span>{{ pointsText() }}</span>
+          @if (errorCount() > 0) {
+            <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
+          }
+        </p>
+      </div>
+
+      <div class="test-card-actions">
+        <button
+          genericIconButton
+          size="sm"
+          type="button"
+          data-testid="move-up"
+          [id]="moveUpId()"
+          [disabled]="position() <= 1"
+          [attr.aria-label]="'autoGrading.cards.actions.moveUp' | t: { name: card().name }"
+          (click)="move.emit('up')"
+        >
+          <generic-icon name="arrow-up" [size]="16" />
+        </button>
+        <button
+          genericIconButton
+          size="sm"
+          type="button"
+          data-testid="move-down"
+          [id]="moveDownId()"
+          [disabled]="position() >= total()"
+          [attr.aria-label]="'autoGrading.cards.actions.moveDown' | t: { name: card().name }"
+          (click)="move.emit('down')"
+        >
+          <generic-icon name="arrow-down" [size]="16" />
+        </button>
+        <generic-dropdown
+          align="right"
+          [iconOnly]="true"
+          [label]="'autoGrading.cards.actions.more' | t: { name: card().name }"
+          [items]="menuItems()"
+          (itemSelect)="onMenuSelect($event)"
+        />
+      </div>
+    </div>
+
+    @if (!card().collapsed) {
+      <div class="test-card-body" [id]="bodyId()">
+        @if (errors().typeId) {
+          <p class="test-card-error">{{ 'autoGrading.cards.errors.typeUnavailable' | t }}</p>
+        }
+
+        <div class="test-card-fields">
+          <generic-input
+            [label]="'autoGrading.cards.fields.name' | t"
+            [value]="card().name"
+            [error]="nameError()"
+            [required]="true"
+            autocomplete="off"
+            (valueChange)="patch.emit({ name: $event })"
+          />
+          <generic-input
+            [label]="'autoGrading.cards.fields.id' | t"
+            [hint]="'autoGrading.cards.fields.idHint' | t"
+            [value]="card().id"
+            [error]="idError()"
+            [required]="true"
+            [maxlength]="64"
+            autocomplete="off"
+            (valueChange)="patch.emit({ id: $event })"
+          />
+          <generic-input
+            type="number"
+            inputmode="numeric"
+            [label]="'autoGrading.cards.fields.points' | t"
+            [value]="pointsValue()"
+            [error]="pointsError()"
+            [required]="true"
+            [min]="1"
+            [step]="1"
+            (valueChange)="onPointsChange($event)"
+          />
+          <generic-select
+            [label]="'autoGrading.cards.fields.scoring' | t"
+            [options]="scoringOptions()"
+            [value]="card().scoring"
+            [error]="scoringError()"
+            [required]="true"
+            (valueChange)="onScoringChange($event)"
+          />
+        </div>
+
+        <app-class-methods-selector
+          [treeStatus]="treeStatus()"
+          [classes]="classes()"
+          [selectsMethods]="selectsMethods()"
+          [className]="card().className"
+          [methods]="card().methods"
+          (classNameChange)="patch.emit({ className: $event })"
+          (methodsChange)="patch.emit({ methods: $event })"
+        />
+      </div>
+    }
+  </article>
+</generic-card>

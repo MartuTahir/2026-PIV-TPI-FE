@@ -48,7 +48,7 @@ export const PET_ART: Readonly<Partial<Record<PetKind, PetArt>>> = {
   DEMON: sheets('flying_demon', 0),
   DEMON_WALK: sheets('demon'),
   ALIEN: sheets('alien'),
-  UFO: sheets('flying_alien', 0),
+  OVNI: sheets('flying_alien', 0),
   OWL: sheets('owl'),
   DRAGON: sheets('dragon'),
   CACTORO: sheets('cactus_man'),
