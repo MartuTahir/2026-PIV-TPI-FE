@@ -1,8 +1,9 @@
-import { Location } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   WritableSignal,
@@ -11,10 +12,11 @@ import {
   effect,
   inject,
   input,
+  TemplateRef,
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { EMPTY } from 'rxjs';
@@ -24,23 +26,33 @@ import {
   GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
-  GenericCheckbox,
+  GenericCard,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
-  GenericTextarea,
   GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
+import { TeachingOptionsService } from '../../data-access/teaching-options.service';
+import {
+  TeachingDestination,
+  validTeachingDestination,
+} from '../../data-access/teaching-options.models';
+import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
+import {
+  ChallengeType as PracticalChallengeType,
+  ProgrammingLanguage,
+} from '../../practical-challenges/data-access/practical-challenges.models';
+import { TeachingDestinationPickerComponent } from '../../practical-challenges/ui/teaching-destination-picker/teaching-destination-picker.component';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
@@ -76,33 +88,42 @@ import {
   dueDateToSend,
   opensAtProblem,
   opensAtToSend,
+  baseXpFor,
   settingsContext,
+  localDateOf,
   toDateTimeLocal,
 } from '../../utils/challenge-authoring.util';
-import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
-import { readChallengeAuthoringContext } from '../../utils/challenge-authoring-context.util';
+import {
+  NODE_EDITOR_DRAFT_STATE_KEY,
+  type ChallengeAuthoringContext,
+  type NodeEditorDraft,
+  readChallengeAuthoringContext,
+} from '../../utils/challenge-authoring-context.util';
+
+/** Settings a new challenge starts with: the engine standard, but 50 coins for passing it. */
+const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 };
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
   selector: 'app-challenge-create-page',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     GenericBreadcrumb,
     GenericTitle,
     ChallengeSettingsFormComponent,
     GenericInput,
     GenericSelect,
-    GenericTextarea,
     GenericButton,
     TPipe,
     GenericCallout,
-    GenericCheckbox,
-    GenericModal,
+    GenericCard,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
-    OverlayFocusDirective,
     FieldHelpComponent,
     HelpHintComponent,
+    TeachingDestinationPickerComponent,
   ],
   templateUrl: './challenge-create-page.component.html',
   styleUrl: './challenge-create-page.component.css',
@@ -121,7 +142,65 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
   private readonly challengesService = inject(ChallengesService);
   private readonly authoringParameters = inject(AuthoringParametersService);
+  readonly teaching = inject(TeachingOptionsService);
+  private readonly practicalAuthoring = inject(ChallengeAuthoringService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly createdChallenge = signal<Challenge | null>(null);
+  private createdContext: ChallengeAuthoringContext | null = null;
+  readonly preparingPractical = signal(false);
+  readonly practicalType = signal<string>(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  readonly programmingLanguage = signal<string>(ProgrammingLanguage.Java);
+  readonly languageOptions: GenericSelectOption[] = [
+    { value: ProgrammingLanguage.Java, label: 'Java' },
+  ];
+  readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: PracticalChallengeType.AlgorithmsWithAutomaticTests,
+        label: this.i18n.t(
+          'contentPage.type.' + PracticalChallengeType.AlgorithmsWithAutomaticTests,
+        ),
+      },
+    ];
+  });
+  readonly selectedDestination = signal<TeachingDestination | undefined>(undefined);
+  private readonly createdDestination = signal<TeachingDestination | undefined>(undefined);
+  readonly hasCourseDestinationContext = computed(
+    () => this.queryParamMap()?.get('courseCohortId') != null,
+  );
+  readonly needsPracticalPreparation = computed(
+    () => !this.isEditing() && this.type() === 'PRACTICAL',
+  );
+  /** URL context identifies the cohort, not its parent course. Resolve both from writable assignments. */
+  readonly practicalDestination = computed<TeachingDestination | undefined>(() => {
+    if (this.createdDestination()) return this.createdDestination();
+    if (this.teaching.loading() || this.teaching.error() || !this.teaching.enabled())
+      return undefined;
+    const options = this.teaching.options();
+    const cohortId = this.queryParamMap()?.get('courseCohortId')?.trim();
+    if (this.hasCourseDestinationContext()) {
+      const cohort = options.cohorts.find(option => option.value === cohortId);
+      return cohort ? { courseId: cohort.courseId, cohortId: cohort.value } : undefined;
+    }
+    const selected = this.selectedDestination();
+    if (selected)
+      return validTeachingDestination(options, selected.courseId, selected.cohortId)
+        ? selected
+        : undefined;
+    const only = options.cohorts.length === 1 ? options.cohorts[0] : undefined;
+    return only ? { courseId: only.courseId, cohortId: only.value } : undefined;
+  });
+  readonly practicalConfigurationValid = computed(
+    () =>
+      !!this.practicalDestination() &&
+      this.programmingLanguage() === String(ProgrammingLanguage.Java) &&
+      this.practicalType() === String(PracticalChallengeType.AlgorithmsWithAutomaticTests),
+  );
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
+  /** Breadcrumb and page help, rendered by the top bar instead of a row of the page. */
+  private readonly crumbs = viewChild.required<TemplateRef<unknown>>('crumbs');
+  private readonly topbarSlot = inject(TopbarSlotService);
 
   readonly challengeId = input<string>();
   /** Route snapshot fallback keeps edit/view loading even if input binding is unavailable. */
@@ -193,7 +272,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.activatedRoute?.snapshot.data['readOnly'] === true ||
       this.catalogResource.value()?.status === 'ARCHIVED',
   );
-  readonly fieldsDisabled = computed(() => this.submitting() || this.isReadOnly());
+  readonly fieldsDisabled = computed(
+    () => this.submitting() || this.isReadOnly() || !!this.createdChallenge(),
+  );
   /** Course-section context carried by the entry URL, propagated to the next authoring screen. */
   readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
@@ -256,15 +337,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly baseVersion = signal(1);
   private readonly loadedSnapshot = signal<string | null>(null);
 
-  readonly isAdvancedMode = signal(false);
-  /** What the advanced settings need to know of the basic fields right now. */
+  /** What the settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold()),
+    settingsContext(
+      this.retries(),
+      this.approvalThreshold(),
+      baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+    ),
   );
-  /** How many advanced values differ from the standard ones, for the note above the groups. */
-  readonly customizedCount = computed(() => changedSettings(this.settings()).length);
-  /** Whether every advanced settings group is open, for the expand/collapse control. */
-  readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
   readonly pageTitleKey = computed(() =>
     this.isReadOnly()
       ? 'challengeForm.viewTitle'
@@ -284,11 +364,17 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       { id: 'create', label: this.i18n.t(this.pageTitleKey()) },
     ];
   });
-  readonly showResetModal = signal(false);
   /** Navigation held while the leave confirmation is open; confirming resumes it. */
   readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
   /** Lets one navigation through the leave guard, whatever its outcome. */
   private leaveConfirmed = false;
+
+  /** Basic values the entry URL filled in: leaving them untouched is not an unsaved change. */
+  private entryValues: { title: string; description: string; difficulty: ChallengeDifficulty } = {
+    title: '',
+    description: '',
+    difficulty: 'MEDIUM',
+  };
 
   /** Form field signals */
   readonly title = signal('');
@@ -297,16 +383,18 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal('2');
-  readonly approvalThreshold = signal('70');
+  readonly approvalThreshold = signal('60');
+  /** Day the page opened: both dates start on it and neither can go before it. */
+  readonly today = localDateOf();
   /** Optional engine due date (G09-HU39), split into the `date` and `time` inputs. */
-  readonly deadlineDate = signal('');
+  readonly deadlineDate = signal(this.today);
   readonly deadlineTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
   readonly deadline = computed(() =>
     this.deadlineDate() ? `${this.deadlineDate()}T${this.deadlineTime() || '23:59'}` : '',
   );
   /** Optional opening date, split into the `date` and `time` inputs like the deadline. */
-  readonly opensDate = signal('');
+  readonly opensDate = signal(this.today);
   readonly opensTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time opens at the start of that day. */
   readonly opensAt = computed(() =>
@@ -320,7 +408,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   });
 
   /** Configurable behavior of the new challenge (G09-HU37). */
-  readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  readonly settings = signal<ChallengeSettings>({ ...CREATE_SETTINGS });
 
   /** Submission state signals */
   readonly submitting = signal(false);
@@ -540,21 +628,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     );
   });
 
-  /** The advanced settings count only while that mode is on. */
-  readonly settingsInvalid = computed(
-    () => this.isAdvancedMode() && !!this.settingsForm()?.hasErrors(),
-  );
+  readonly settingsInvalid = computed(() => !!this.settingsForm()?.hasErrors());
 
   /** Checks overall form validity */
   readonly isFormValid = computed(() => this.basicFieldsValid() && !this.settingsInvalid());
-
-  /** Hint shown while the form is invalid and nothing is submitting; Crear stays enabled so pressing it reveals the errors. */
-  readonly showCreateBlocked = computed(() => !this.submitting() && !this.isFormValid());
-
-  /** Points the blocked notice at the advanced settings when only they hold the problem. */
-  readonly createBlockedKey = computed(() =>
-    this.basicFieldsValid() ? 'challengeForm.createBlockedSettings' : 'challengeForm.createBlocked',
-  );
 
   /**
    * Whether the form holds anything worth keeping: any basic field off its
@@ -563,6 +640,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    */
   readonly hasUnsavedChanges = computed(() => {
     if (this.isReadOnly()) return false;
+    if (this.createdChallenge()) return true;
     if (this.isEditing()) {
       return (
         this.isFormInitialized() &&
@@ -570,18 +648,23 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         this.loadedSnapshot() !== this.formSnapshot()
       );
     }
+    const entry = this.entryValues;
     return (
-      this.title().trim() !== '' ||
-      this.description().trim() !== '' ||
+      this.title().trim() !== entry.title ||
+      this.description().trim() !== entry.description ||
       this.type() !== this.initialType() ||
-      this.difficulty() !== 'MEDIUM' ||
+      this.difficulty() !== entry.difficulty ||
       this.retries().trim() !== '2' ||
-      this.approvalThreshold().trim() !== '70' ||
-      this.deadlineDate() !== '' ||
+      this.approvalThreshold().trim() !== '60' ||
+      this.deadlineDate() !== this.today ||
       this.deadlineTime() !== '' ||
-      this.opensDate() !== '' ||
+      this.opensDate() !== this.today ||
       this.opensTime() !== '' ||
-      this.customizedCount() > 0
+      (this.needsPracticalPreparation() &&
+        (this.selectedDestination() !== undefined ||
+          this.programmingLanguage() !== String(ProgrammingLanguage.Java) ||
+          this.practicalType() !== String(PracticalChallengeType.AlgorithmsWithAutomaticTests))) ||
+      changedSettings(this.settings(), CREATE_SETTINGS).length > 0
     );
   });
 
@@ -612,6 +695,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     timeSignal.set(time);
   }
 
+  /** Keeps a typed date from going before today, which the picker already blocks with `min`. */
+  setDate(dateSignal: WritableSignal<string>, value: string): void {
+    dateSignal.set(value && value < this.today ? this.today : value);
+  }
+
   reloadChallenge(): void {
     this.resourceRetries.retryAll();
   }
@@ -621,13 +709,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   }
 
   constructor() {
-    // The shared settings form starts with its first disclosure open for authoring.
-    // A view starts folded, but its disclosures remain available for inspection.
+    this.prefillFromEntryUrl();
     effect(() => {
-      if (this.isReadOnly()) {
-        this.settingsForm()?.collapseAll();
-      }
+      if (this.needsPracticalPreparation()) this.teaching.load();
     });
+    afterNextRender(() => this.topbarSlot.set(this.crumbs()));
+    inject(DestroyRef).onDestroy(() => this.topbarSlot.clear(this.crumbs()));
 
     // The entry URL fixes the modality; a reused page follows it and restores the
     // fallback once the URL no longer carries one, unless the user chose another.
@@ -681,7 +768,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.loadedOpensAt.set(challenge.opensAt);
       this.baseVersion.set(challenge.currentVersion);
       this.settings.set(challenge.settings);
-      this.isAdvancedMode.set(changedSettings(challenge.settings).length > 0);
       this.loadedChallengeId.set(id);
       this.isFormInitialized.set(true);
       this.loadedSnapshot.set(this.formSnapshot());
@@ -703,59 +789,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     });
   }
 
-  /**
-   * Toggles advanced configuration mode.
-   * If custom changes exist and user turns it off, asks for confirmation.
-   */
-  toggleAdvancedMode(checked: boolean): void {
-    if (this.submitting() || this.isReadOnly()) {
-      return;
-    }
-    if (checked) {
-      this.isAdvancedMode.set(true);
-      revealAdvancedSettings(this.host.nativeElement, this.injector);
-    } else {
-      if (this.hasCustomSettings()) {
-        this.showResetModal.set(true);
-      } else {
-        this.isAdvancedMode.set(false);
-      }
-    }
-  }
-
-  /** Opens every advanced group, or closes them all when they already are open. */
-  toggleAllSections(): void {
-    toggleAllSections(this.settingsForm());
-  }
-
-  /**
-   * Confirms discarding custom settings and resets to engine defaults.
-   */
-  confirmResetToStandard(): void {
-    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
-    this.isAdvancedMode.set(false);
-    this.showResetModal.set(false);
-  }
-
-  /**
-   * Cancels the reset modal and preserves advanced mode.
-   */
-  cancelResetModal(): void {
-    this.showResetModal.set(false);
-  }
-
-  /**
-   * Checks whether settings have differed from engine defaults.
-   */
-  hasCustomSettings(): boolean {
-    return this.customizedCount() > 0;
-  }
-
-  /** Standard settings unless advanced mode is on; with one attempt, no retry-only options. */
+  /** The chosen settings; with one attempt, no retry-only options. */
   private settingsToSend(): ChallengeSettings {
-    if (!this.isAdvancedMode()) {
-      return { ...CHALLENGE_SETTINGS_DEFAULTS };
-    }
     const settings = this.settings();
     return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(settings) : settings;
   }
@@ -765,6 +800,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    */
   onSubmit(): void {
     if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
+    const created = this.createdChallenge();
+    if (created) {
+      this.continueCreatedChallenge(created);
+      return;
+    }
     if (this.openingDateUnavailable()) {
       this.errorMessage.set(this.i18n.t(this.openingDateBlockedKey()));
       return;
@@ -775,6 +815,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
     if (!this.isFormValid()) {
       this.focusFirstInvalidField();
+      return;
+    }
+    if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
+      this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
+      this.host.nativeElement
+        .querySelector<HTMLSelectElement>('app-teaching-destination-picker select')
+        ?.focus();
       return;
     }
 
@@ -798,32 +845,56 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }
 
     this.submitting.set(true);
+    const destination = this.practicalDestination();
+    const context = this.authoringContext();
     // The callout below the tabs shows every failure, so the global toast would only repeat it.
     const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
-    this.challengesService.createChallenge(payload, options).subscribe({
-      next: createdChallenge => {
-        this.submitting.set(false);
-        // The draft just became a challenge: let this one navigation through the guard.
-        this.leaveConfirmed = true;
-        void this.openAuthoring(createdChallenge).finally(() => {
-          this.leaveConfirmed = false;
-        });
-      },
-      error: (err: unknown) => {
-        this.submitting.set(false);
-        const refusal = challengeRefusal(err);
-        const keys = refusalMessageKeys(refusal);
-        this.refused.set(refusedValues(refusal, sent));
-        this.errorMessage.set(
-          keys.length
-            ? keys.map(key => this.i18n.t(key)).join(' ')
-            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
-        );
-        if (refusal?.fields.length) {
-          this.focusFirstInvalidField();
-        }
-      },
-    });
+    this.challengesService
+      .createChallenge(payload, options)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: createdChallenge => {
+          this.createdDestination.set(destination);
+          this.createdContext = context;
+          this.createdChallenge.set(createdChallenge);
+          this.continueCreatedChallenge(createdChallenge);
+        },
+        error: (err: unknown) => {
+          this.submitting.set(false);
+          const refusal = challengeRefusal(err);
+          const keys = refusalMessageKeys(refusal);
+          this.refused.set(refusedValues(refusal, sent));
+          this.errorMessage.set(
+            keys.length
+              ? keys.map(key => this.i18n.t(key)).join(' ')
+              : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
+          );
+          if (refusal?.fields.length) {
+            this.focusFirstInvalidField();
+          }
+        },
+      });
+  }
+
+  /**
+   * Fills the basic fields a course node editor already chose (title, description, difficulty),
+   * so the author does not type them twice. Only a new challenge reads them.
+   */
+  private prefillFromEntryUrl(): void {
+    const params = this.activatedRoute?.snapshot.queryParamMap;
+    if (!params || this.activeChallengeId()) return;
+    const difficulty = params.get('difficulty');
+    this.entryValues = {
+      title: params.get('title')?.trim() ?? '',
+      description: (params.get('description') ?? '').trim().slice(0, CHALLENGE_DESCRIPTION_MAX),
+      difficulty:
+        difficulty === 'BASIC' || difficulty === 'MEDIUM' || difficulty === 'ADVANCED'
+          ? difficulty
+          : 'MEDIUM',
+    };
+    this.title.set(this.entryValues.title);
+    this.description.set(this.entryValues.description);
+    this.difficulty.set(this.entryValues.difficulty);
   }
 
   /**
@@ -833,12 +904,73 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private openAuthoring(createdChallenge: Challenge): Promise<boolean> {
     const path =
       createdChallenge.type === 'PRACTICAL'
-        ? ['/challenges', 'practical', 'setup', createdChallenge.id]
+        ? ['/challenges', 'practical', 'edit', createdChallenge.id]
         : ['/challenges', 'theoretical', 'authoring', createdChallenge.id];
-    const queryParams = this.authoringContext();
+    const destination = this.practicalDestination();
+    const queryParams = {
+      ...(this.createdContext ?? this.authoringContext()),
+      ...(createdChallenge.type === 'PRACTICAL' && destination
+        ? { courseCohortId: destination.cohortId }
+        : {}),
+    };
     return Object.keys(queryParams).length > 0
       ? this.router.navigate(path, { queryParams })
       : this.router.navigate(path);
+  }
+
+  /** Retain the created id on failure: retry preparation/navigation, never the Motor POST. */
+  private continueCreatedChallenge(created: Challenge): void {
+    this.errorMessage.set('');
+    this.submitting.set(true);
+    if (created.type !== 'PRACTICAL') {
+      void this.navigateToAuthoring(created);
+      return;
+    }
+    const destination = this.practicalDestination();
+    if (!destination || !this.practicalConfigurationValid()) {
+      this.submitting.set(false);
+      this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
+      return;
+    }
+    this.preparingPractical.set(true);
+    this.practicalAuthoring
+      .ensureFromMotor(
+        created.id,
+        destination.courseId,
+        PracticalChallengeType.AlgorithmsWithAutomaticTests,
+        destination.cohortId,
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: prepared => {
+          this.preparingPractical.set(false);
+          if (prepared.courseCohortId !== destination.cohortId) {
+            this.submitting.set(false);
+            this.errorMessage.set(this.i18n.t('teachingDestination.conflict'));
+            return;
+          }
+          void this.navigateToAuthoring(created);
+        },
+        error: () => {
+          this.preparingPractical.set(false);
+          this.submitting.set(false);
+          this.errorMessage.set(this.i18n.t('challengeForm.practical.prepareFailed'));
+        },
+      });
+  }
+
+  private async navigateToAuthoring(created: Challenge): Promise<void> {
+    this.leaveConfirmed = true;
+    try {
+      if (!(await this.openAuthoring(created))) {
+        this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+      }
+    } catch {
+      this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+    } finally {
+      this.leaveConfirmed = false;
+      this.submitting.set(false);
+    }
   }
 
   private saveExistingChallenge(id: string, sent: Record<ChallengeFormField, string>): void {
@@ -878,29 +1010,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     });
   }
 
-  /**
-   * Moves focus to the first marked field. The basic fields come first; when only the advanced
-   * settings are wrong, their groups are opened first so none hides its invalid field.
-   */
+  /** Moves focus to the first marked field, basic fields first. */
   private focusFirstInvalidField(): void {
     afterNextRender(
       () => {
-        const host = this.host.nativeElement;
-        const basic = host.querySelector<HTMLElement>(
-          '[data-form-view="basic"] [aria-invalid="true"]',
-        );
-        if (basic) {
-          basic.focus();
-          return;
-        }
-        const group = this.isAdvancedMode() ? this.settingsForm()?.revealErrors() : null;
-        afterNextRender(
-          () => {
-            const scope = group ? '[data-settings-section="' + group + '"] ' : '';
-            host.querySelector<HTMLElement>(scope + '[aria-invalid="true"]')?.focus();
-          },
-          { injector: this.injector },
-        );
+        this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       },
       { injector: this.injector },
     );
@@ -922,7 +1036,22 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * the entry carried no safe return path.
    */
   private leaveAuthoring(): Promise<boolean> {
-    const returnUrl = this.authoringContext().returnUrl;
+    const { returnUrl, nodeUnitId } = this.authoringContext();
+    if (returnUrl && nodeUnitId) {
+      // Opened from a roadmap node editor: it reopens as it was when the author left it.
+      const params = this.activatedRoute?.snapshot.queryParamMap;
+      const nodeType = params?.get('nodeChallengeType');
+      const draft: NodeEditorDraft = {
+        nodeUnitId,
+        title: params?.get('title') ?? '',
+        description: params?.get('description') ?? '',
+        type:
+          nodeType === 'PRACTICAL' || nodeType === 'THEORETICAL' ? nodeType : this.initialType(),
+      };
+      return this.router.navigateByUrl(returnUrl, {
+        state: { [NODE_EDITOR_DRAFT_STATE_KEY]: draft },
+      });
+    }
     return returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/challenges']);
   }
 
@@ -938,8 +1067,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.onCancel();
       return;
     }
-    // Never stack the two confirmations: closing keeps every value and mode.
-    this.cancelResetModal();
     this.pendingNavigation.set({ cancel: true });
   }
 
@@ -954,8 +1081,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return true;
     }
     if (!this.pendingNavigation()) {
-      // Never stack the two confirmations: closing keeps every value and mode.
-      this.cancelResetModal();
       this.pendingNavigation.set({ url: targetUrl });
     }
     return false;
@@ -998,9 +1123,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * Resets form values and errors to their initial states.
    */
   private resetForm(): void {
+    this.createdContext = null;
+    this.createdChallenge.set(null);
+    this.createdDestination.set(undefined);
+    this.selectedDestination.set(undefined);
+    this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    this.programmingLanguage.set(ProgrammingLanguage.Java);
     this.hasSubmitted.set(false);
-    this.isAdvancedMode.set(false);
-    this.showResetModal.set(false);
     this.errorMessage.set('');
     this.refused.set({});
     this.title.set('');
@@ -1008,12 +1137,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.type.set(this.initialType());
     this.difficulty.set('MEDIUM');
     this.retries.set('2');
-    this.approvalThreshold.set('70');
-    this.deadlineDate.set('');
+    this.approvalThreshold.set('60');
+    this.deadlineDate.set(this.today);
     this.deadlineTime.set('');
-    this.opensDate.set('');
+    this.opensDate.set(this.today);
     this.opensTime.set('');
-    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
+    this.settings.set({ ...CREATE_SETTINGS });
   }
 }
 

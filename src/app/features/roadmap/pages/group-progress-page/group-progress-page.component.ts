@@ -187,14 +187,11 @@ interface ProgressLine {
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
       color: var(--tpi-text);
     }
     .group-progress {
       display: grid;
-      gap: 1.25rem;
-      max-width: 64rem;
-      margin: 0 auto;
+      gap: var(--page-gap);
     }
     .page-head p {
       margin-top: 0.25rem;

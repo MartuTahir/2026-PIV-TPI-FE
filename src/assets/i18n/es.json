@@ -2,8 +2,9 @@
   "termsAcceptance": {
     "loading": "Cargando los términos vigentes…",
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
-    "viewFull": "Ver términos completos",
-    "viewFullWithVersion": "Ver términos completos (versión {{ version }})",
+    "viewFull": "Ver términos vigentes",
+    "viewFullWithVersion": "Ver términos vigentes ({{ version }})",
+    "viewFullSummary": "Texto completo de los Términos y Condiciones que rigen hoy en la plataforma.",
     "acceptLabel": "Acepto los Términos y Condiciones"
   },
   "termsHistory": {
@@ -15,15 +16,9 @@
     "entryTitle": "Versión {{ version }}",
     "noun": "versiones"
   },
-  "termsNotice": {
-    "title": "Hay una nueva versión de los Términos y Condiciones",
-    "simple": "Publicamos una nueva versión. Todavía no es obligatorio aceptarla.",
-    "withDeadline": "A partir del {{ date }} vas a tener que aceptar los nuevos términos.",
-    "acceptNow": "Aceptar ya mismo",
-    "dismiss": "Entendido",
-    "actionFailed": "No pudimos procesar la acción. Probá de nuevo."
-  },
   "myTermsHistory": {
+    "title": "Historial de aceptaciones",
+    "summary": "Registro de cuándo aceptaste o retiraste cada versión.",
     "loading": "Cargando tu historial…",
     "loadError": "No pudimos cargar tu historial. Probá de nuevo en unos segundos.",
     "empty": "Todavía no aceptaste ni retiraste ningún término.",
@@ -175,10 +170,29 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "Cómo interpretar tu nota",
+        "step1": "La nota del intento muestra el resultado después de la penalización por reintentos, cuando está disponible; si solo se conoce la nota original, se identifica como tal.",
+        "step2": "La nota que cuenta para el desafío aparece en «Más detalles» y puede ser distinta de la del intento seleccionado.",
+        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada."
+      },
+      "review": {
+        "title": "Qué muestra esta revisión",
+        "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
+        "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
+        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+      }
+    },
     "title": "Revisión del intento",
     "fallbackTitle": "Desafío práctico",
     "back": "Volver a mis intentos",
     "retry": "Reintentar",
+    "refresh": "Actualizar resultado",
+    "details": {
+      "title": "Más detalles",
+      "summary": "Calidad técnica, tiempos y corrección"
+    },
     "header": {
       "attemptOf": "Intento {{ number }} de {{ total }}",
       "attempt": "Intento {{ number }}",
@@ -190,7 +204,10 @@
       "unnumbered": "Intento",
       "score": "Nota",
       "noScore": "Sin nota",
-      "current": "Estás viendo este intento"
+      "current": "Estás viendo este intento",
+      "previous": "Intento anterior",
+      "next": "Intento siguiente",
+      "all": "Ver todos los intentos"
     },
     "states": {
       "loading": "Cargando la revisión del intento",
@@ -357,6 +374,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Configuración del práctico",
+      "preparing": "Preparando contenido…",
+      "retry": "Continuar al contenido",
+      "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
+      "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
+      "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
+      "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
+    },
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
     "editTitle": "Edición de desafío",
@@ -399,7 +425,7 @@
     "fields": {
       "retriesHint": "Sugerido: 2. Con 0 hay un solo intento.",
       "retriesSingleHint": "Un solo intento: no se configuran espera ni penalización.",
-      "thresholdHint": "Sugerido: 70.",
+      "thresholdHint": "Sugerido: 60.",
       "title": "Título del desafío",
       "titlePlaceholder": "Ej. Introducción a algoritmos",
       "titleHint": "Máximo 100 caracteres.",
@@ -409,7 +435,7 @@
       "typeLockedHint": "Modalidad fijada desde la sección del curso",
       "difficulty": "Dificultad",
       "retries": "Reintentos permitidos",
-      "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
+      "threshold": "Puntaje mínimo de aprobación",
       "mandatory": "Desafío obligatorio",
       "mandatoryHint": "Los alumnos deben completarlo para avanzar. También define las monedas estándar.",
       "deadline": "Fecha límite de entrega",
@@ -490,7 +516,7 @@
       "optionalNote": "Todo es opcional: si no tocás nada, se usan los valores estándar.",
       "customizedCount": "Valores personalizados: {{ count }}",
       "allStandard": "Todo en valores estándar",
-      "sectionsTitle": "Configuración avanzada",
+      "sectionsTitle": "Configuración",
       "expandAll": "Expandir todo",
       "collapseAll": "Contraer todo",
       "switchLabel": "Configuración avanzada",
@@ -506,6 +532,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "Qué registra la evidencia",
+        "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
+        "step2": "Según la fuente, puede incluir cambios en archivos, actividad del editor y la terminal, ejecuciones, entregas e interacciones con el tutor, informados por el agente, el editor y los servicios de la plataforma.",
+        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida."
+      }
+    },
     "telemetry": {
       "statesTitle": "Estados proyectados de las sesiones",
       "statesHelp": "Estos intervalos provienen de la proyección del servidor. Un intervalo sin conexión o desconocido no demuestra inactividad ni conducta indebida. Los estados de captura siguen siendo reportes del cliente.",
@@ -1781,18 +1815,18 @@
   "challengeHelp": {
     "ariaLabel": "Ayuda sobre: {{ field }}",
     "names": {
-      "approvalThreshold": "Puntaje de aprobación"
+      "approvalThreshold": "Puntaje mínimo de aprobación"
     },
     "live": {
-      "retries": "Hoy en Backoffice (PAR-13): máximo {{ max }} reintentos.",
-      "xp": "Hoy en Backoffice (PAR-01), XP base: fácil {{ easy }} · medio {{ medium }} · difícil {{ hard }}.",
+      "retries": "Podés permitir hasta {{ max }} reintentos.",
+      "xp": "Hoy, al aprobar se ganan {{ easy }} puntos en Fácil, {{ medium }} en Medio y {{ hard }} en Difícil.",
       "quality": "Hoy en Backoffice (PAR-04): variación de hasta {{ percent }} %.",
       "ai": "Hoy en Backoffice (PAR-05): bono o penalización de {{ percent }} %.",
       "llm": "Hoy en Backoffice (PAR-02), XP por complejidad: baja {{ low }} · media {{ medium }} · alta {{ high }}."
     },
-    "retries": "Qué hace: cuántas veces más puede intentarlo el alumno después del primer intento (intentos totales = 1 + reintentos). Cuándo: 0 para una única oportunidad. Ojo: con 0 no se piden espera ni penalización; el tope lo fija Backoffice.",
-    "approvalThreshold": "Qué hace: puntaje mínimo para aprobar, dentro de la escala que definís en Calificación. Ojo: por defecto hay que superarlo: con umbral 70, un 70 reprueba, salvo que marques \"Umbral inclusivo\".",
-    "difficulty": "Qué hace: etiqueta la dificultad y define la experiencia base que recibe el alumno al aprobar. Ojo: cambiarla cambia el XP base del desafío.",
+    "retries": "Cuántas veces más puede volver a intentarlo el alumno si no aprueba en el primer intento.\nCon 0, el alumno tiene una sola oportunidad.",
+    "approvalThreshold": "Puntaje que el alumno tiene que superar para aprobar, de 0 a 100.\nPor ejemplo, con 60 aprueba desde 61: un 60 justo no alcanza.",
+    "difficulty": "Indica qué tan difícil es el desafío.\nDe la dificultad depende cuánta experiencia gana el alumno al aprobarlo: si la cambiás, cambia también la experiencia de abajo.",
     "mandatory": "Qué hace: indica si los alumnos deben completarlo para avanzar. Ojo: también define las monedas estándar, más altas si es obligatorio.",
     "timeLimitMinutes": "Qué hace: limita cuánto puede durar cada intento una vez abierto (1 a 10080 min, hasta 7 días). Cuándo: pruebas cronometradas. Vacío = sin límite. Ojo: un tiempo corto corta al alumno a mitad de la resolución y se aplica la acción de abajo.",
     "onTimeLimit": "Qué hace: decide qué pasa al agotarse el tiempo: Entregar (se envía lo que haya), Cerrar (el intento se cierra como vencido) o Marcar como tardío (queda abierto, señalado). Cuándo: solo con límite de tiempo. Ojo: Cerrar impide seguir; Marcar como tardío no corta al alumno.",
@@ -1806,7 +1840,7 @@
     "countedAttempt": "Qué hace: qué intento define el resultado cuando hay varios: Mejor (el de mayor puntaje), Último (el más reciente) o Primer aprobado. Cuándo: Último para evaluar el estado final. Ojo: con Último, un intento peor baja la nota. No aplica con un solo intento.",
     "retryPenaltyPercent": "Qué hace: descuento (0 a 100 %) que se aplica al puntaje por cada reintento. Cuándo: para desalentar el ensayo y error. Ojo: no tiene efecto con un solo intento.",
     "coins": "Qué hace: monedas que recibe el alumno al aprobar (0 a 100000). Cuándo: para premiar desafíos más exigentes. Vacío = monto estándar, que depende de si el desafío es obligatorio u opcional. Ojo: montos altos desbalancean la economía del curso.",
-    "xpMultiplier": "Qué hace: multiplica la experiencia base del desafío, de 0,00 a 10,00. Cuándo: por ejemplo 1,5 para uno especialmente exigente. Vacío = XP base sin cambios. Ojo: valores altos aceleran el nivel de los alumnos; con 0 el desafío no da experiencia.",
+    "xpMultiplier": "Puntos de experiencia que otorgará el desafío al alumno; con 0 puntos no otorgará experiencia.\nPor defecto trae los puntos que Backoffice define para la dificultad elegida.",
     "qualityVariationEnabled": "Qué hace: aplica la variación por calidad y tiempo de resolución sobre la recompensa. Cuándo: activo para premiar el trabajo bueno y rápido. Ojo: desactivarlo da a todos la recompensa base, sin diferenciar calidad ni tiempo.",
     "aiAdjustmentEnabled": "Qué hace: aplica el bono o la penalización por el uso de IA sobre la recompensa. Cuándo: activalo si querés que el uso de IA tenga consecuencias. Ojo: desactivarlo ignora cómo se usó la IA en la resolución.",
     "itemsAllowed": "Qué hace: permite que los alumnos usen ítems de su inventario en este desafío. Cuándo: desactivalo en evaluaciones donde no querés ayudas. Ojo: al desactivarlo se limpian los efectos permitidos y el máximo por intento.",
@@ -1835,7 +1869,7 @@
       "retryPenaltyPercent": "0 (sin penalización)",
       "coinsMandatory": "Estándar de desafío obligatorio",
       "coinsOptional": "Estándar de desafío opcional",
-      "xpMultiplier": "Ej.: 1.5 agrega un 50 % de experiencia",
+      "xpMultiplier": "Elegí la dificultad",
       "maxItemsPerAttempt": "Sin límite",
       "coinsStandard": "Estándar del motor"
     },
@@ -1866,6 +1900,7 @@
     "validation": {
       "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
       "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
+      "xpPoints": "Ingresá entre 0 y {{ maximum }} puntos.",
       "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
       "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
@@ -1882,13 +1917,13 @@
     "rewards": {
       "title": "Premios",
       "coins": "Monedas al aprobar",
-      "xpMultiplier": "Multiplicador de experiencia",
+      "xpMultiplier": "Experiencia",
       "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
       "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
     },
     "items": {
       "title": "Items",
-      "itemsAllowed": "Permitir items",
+      "itemsAllowed": "Permitir uso de items",
       "allowedItemEffects": "Efectos permitidos",
       "effectsHint": "Si no marcás ninguno, se permiten todos.",
       "unknownEffects": "Este desafío limitaba los items a efectos que ya no existen ({{ effects }}). Marcá los efectos que querés permitir para poder guardar.",
@@ -2048,7 +2083,10 @@
     "home": "TUP, ir al inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
+      "themeLightShort": "Tema claro",
+      "themeDarkShort": "Tema oscuro",
       "open": "Menú de cuenta de {{ name }}",
+      "termsPending": "Hay novedades en los Términos y Condiciones",
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
@@ -2061,7 +2099,9 @@
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
-      "signOut": "Cerrar sesión"
+      "signOut": "Cerrar sesión",
+      "signOutConfirmTitle": "¿Cerrar sesión?",
+      "signOutConfirmText": "¿Estás seguro que querés cerrar sesión?"
     },
     "roles": {
       "STUDENT": "Alumno",
@@ -2249,10 +2289,18 @@
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "busy": {
+      "verifying": "Verificando…",
+      "confirming": "Confirmando…",
+      "disabling": "Desactivando…",
+      "sending": "Enviando…",
+      "saving": "Guardando…",
+      "accepting": "Aceptando…",
+      "withdrawing": "Retirando…",
+      "loadingProviders": "Cargando los proveedores vinculados…"
+    },
     "googleAccount": {
       "title": "Entrar con Google",
-      "emptyTitle": "Sin cuenta de Google vinculada",
-      "emptyDescription": "Vinculá tu cuenta de Google para entrar sin contraseña.",
       "link": "Vincular Google",
       "linked": "Vinculada",
       "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
@@ -2289,8 +2337,6 @@
       "resend": "Reenviar verificación",
       "pending": "Pendiente",
       "verified": "Verificado",
-      "emptyTitle": "Sin correo secundario",
-      "emptyDescription": "Agregá un correo personal de respaldo.",
       "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
       "modalTitle": "Correo secundario",
       "emailLabel": "Correo personal",
@@ -2432,6 +2478,11 @@
         "unlinkFailed": "No pudimos desvincular la cuenta. Probá de nuevo."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Desvincular proveedor",
+      "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
+      "unlink": "Desvincular"
+    },
     "appearance": {
       "title": "Personalización y apariencia",
       "lead": "Elegí los modos visuales de la plataforma. Se guardan en este navegador.",
@@ -2439,7 +2490,6 @@
       "theme": "Tema visual",
       "vision": "Accesibilidad visual",
       "colorblind": "Modo daltonismo",
-      "colorblindHint": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo.",
       "dyslexia": "Modo dislexia",
       "dyslexiaHint": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.",
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
@@ -2456,12 +2506,11 @@
       "eyedropper": "Selector de color del sistema",
       "reset": "Restablecer",
       "save": "Guardar",
-      "saved": "Color guardado: {{ hex }}",
+      "saved": "Color guardado",
       "resetDone": "Color restablecido al del tema"
     },
     "security": {
       "title": "Seguridad de la cuenta",
-      "lead": "Gestioná la contraseña de tu cuenta institucional.",
       "password": "Contraseña",
       "changePassword": "Cambiar contraseña",
       "sessionsTitle": "Sesiones activas",
@@ -2529,7 +2578,6 @@
     "terms": {
       "title": "Términos y condiciones",
       "lead": "Reglamento de convivencia académica y uso del campus virtual.",
-      "accepted": "Aceptados (versión {{ version }})",
       "pending": "Todavía no los aceptaste.",
       "read": "Leer términos",
       "close": "Cerrar términos",
@@ -2540,13 +2588,18 @@
       "graceBody": "A partir del {{ date }} vas a tener que aceptar los nuevos términos para seguir usando la plataforma: {{ summary }}",
       "graceAccept": "Aceptar ahora",
       "graceAcceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos.",
+      "currentNoticeTitle": "Nueva versión vigente ({{ version }})",
+      "currentNoticeBody": "Esta versión ya rige y no bloquea tu uso. Podés leerla más abajo, aceptarla o marcarla como vista.",
+      "currentNoticeDismiss": "Entendido",
+      "currentNoticeAccept": "Aceptar ahora",
+      "currentNoticeFailed": "No pudimos procesar la acción. Probá de nuevo en unos segundos.",
       "cancelledNoticeTitle": "Lanzamiento cancelado",
       "cancelledNoticeBody": "Se canceló el lanzamiento de la versión {{ cancelled }}. Seguís con la versión actual ({{ continuing }}).",
       "cancelledNoticeBodyNoContinuing": "Se canceló el lanzamiento de la versión {{ cancelled }}. No hay cambios en tus términos.",
       "cancelledNoticeDismiss": "Entendido",
       "cancelledNoticeDismissFailed": "No pudimos registrar que lo viste. Probá de nuevo en unos segundos.",
-      "upcomingTitle": "Próxima versión",
-      "upcoming": "La versión {{ version }} ya está programada: {{ summary }}",
+      "upcomingTitle": "Próxima versión ({{ version }}): entra en vigencia el {{ date }}",
+      "upcomingTitleDeadline": "Próxima versión ({{ version }}): vigente desde el {{ date }} · aceptala antes del {{ deadline }}",
       "upcomingRead": "Leer",
       "upcomingHide": "Ocultar",
       "upcomingAccept": "Aceptar ahora",
@@ -2557,6 +2610,8 @@
       "upcomingDismissFailed": "No pudimos marcarla como vista. Probá de nuevo en unos segundos.",
       "upcomingWithdraw": "Retirar mi aceptación",
       "upcomingWithdrawFailed": "No pudimos quitar tu aceptación. Probá de nuevo en unos segundos.",
+      "upcomingWithdrawConfirmTitle": "¿Retirar tu aceptación anticipada?",
+      "upcomingWithdrawConfirmText": "Vas a tener que aceptar la nueva versión otra vez antes de que entre en vigencia.",
       "revoke": "Retirar mi aceptación",
       "revokeConfirmTitle": "¿Retirar tu aceptación?",
       "revokeConfirmText": "Vamos a cerrar tu sesión de inmediato. La próxima vez que inicies sesión vas a tener que volver a aceptar los términos vigentes.",
@@ -2573,7 +2628,9 @@
     },
     "error": {
       "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos."
+      "description": "Probá recargando la página en unos segundos.",
+      "notFoundTitle": "No encontramos este perfil.",
+      "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
     "breadcrumb": "Miga de pan",
     "banner": {
@@ -2603,7 +2660,8 @@
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
-      }
+      },
+      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre."
     },
     "photo": {
       "change": "Cambiar foto",
@@ -2619,7 +2677,8 @@
         "failed": "No pudimos subir la foto. Probá de nuevo.",
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
       },
-      "add": "Agregar foto"
+      "add": "Agregar foto",
+      "hint": "JPG, PNG o WebP · hasta 5 MB"
     },
     "bio": {
       "label": "Tu descripción",
@@ -2719,12 +2778,11 @@
       }
     },
     "totp": {
-      "title": "Aplicación de autenticación",
+      "title": "Authenticator",
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
       "onHint": "Al iniciar sesión te pedimos el código de 6 dígitos de tu app, en lugar de enviarlo por correo.",
-      "offHint": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
       "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
       "lowTitle": "Te quedan pocos códigos de recuperación",
       "lowText": "Generá códigos nuevos antes de quedarte sin ninguno.",
@@ -2776,6 +2834,53 @@
         "setupConflict": "Hubo un cambio al mismo tiempo. Probá de nuevo.",
         "unknown": "No pudimos completar la acción. Probá de nuevo."
       }
+    },
+    "help": {
+      "password": {
+        "title": "Contraseña",
+        "step1": "Gestioná la contraseña de tu cuenta institucional.",
+        "step2": "Es la clave con la que entrás a la plataforma con tu mail institucional.",
+        "step3": "Cambiala si sospechás que alguien más la conoce."
+      },
+      "google": {
+        "title": "Cuenta de Google",
+        "step1": "Vinculá tu cuenta de Google para entrar sin contraseña.",
+        "step2": "Para vincularla confirmás un código que enviamos a tu mail institucional."
+      },
+      "secondaryEmail": {
+        "title": "Email secundario",
+        "step1": "Agregá un correo personal de respaldo.",
+        "step2": "Es un mail alternativo donde también podés recibir avisos de la plataforma.",
+        "step3": "Tenés que verificarlo con un código antes de que cuente."
+      },
+      "totp": {
+        "title": "Verificación en dos pasos",
+        "step1": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
+        "step2": "Pide un código de tu app de autenticación además de la contraseña al iniciar sesión.",
+        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app."
+      },
+      "sessions": {
+        "title": "Sesiones activas",
+        "step1": "Son los dispositivos donde tu cuenta tiene la sesión abierta ahora.",
+        "step2": "Cerrá los que no reconozcas."
+      },
+      "colorblind": {
+        "title": "Modo daltonismo",
+        "step1": "Cambia el verde y el rojo de los estados por colores que se distinguen con cualquier tipo de daltonismo."
+      },
+      "dyslexia": {
+        "title": "Modo dislexia",
+        "step1": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás."
+      },
+      "notifications": {
+        "title": "Notificaciones de solicitudes de acceso",
+        "step1": "Elegí qué avisos de solicitudes querés recibir."
+      },
+      "signOut": {
+        "title": "Cerrar sesión",
+        "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
+        "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta."
+      }
     }
   },
   "levelHud": {
@@ -2786,13 +2891,14 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fijar",
+      "unlockShort": "Liberar",
       "settingsLabel": "Configuración del cuestionario",
       "presentation": "Presentación",
       "scaleLabel": "Escala de la nota",
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Arrastrá para ordenar. Los puntajes se reparten solos; si escribís uno, queda fijo.",
       "splitEvenly": "Repartir parejo",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
@@ -2824,14 +2930,13 @@
         "DRAG_AND_DROP_MARKERS": "Arrastra marcadores a su lugar.",
         "DRAG_AND_DROP_IMAGE": "Arrastra marcadores sobre una imagen."
       },
-      "typeSoon": "Próximamente",
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
       "addToQuiz": "Agregar al cuestionario",
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
-      "unlockPoints": "Devolver la pregunta {{ position }} al reparto automático",
+      "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
       "automatic": "Auto",
       "editQuestion": "Editar la pregunta {{ position }}",
@@ -2878,17 +2983,8 @@
       "shuffle": "Mezclar preguntas",
       "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
       "gameMode": {
-        "title": "Modo de juego",
-        "hint": "Elegí cómo se juega este cuestionario. Después armás las preguntas.",
-        "continue": "Continuar",
-        "soon": "Próximamente",
         "STANDARD": {
-          "title": "Clásico",
-          "description": "Las preguntas una tras otra, con su puntaje. El alumno responde y recibe su nota."
-        },
-        "WIZARD": {
-          "title": "Mago",
-          "description": "Un duelo contra el mago: cada respuesta es un hechizo."
+          "title": "Clásico"
         }
       },
       "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
@@ -2897,7 +2993,6 @@
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
         "label": "Pasos para crear el cuestionario",
-        "mode": "Modo de juego",
         "compose": "Preguntas",
         "review": "Revisión y guardado"
       },
@@ -4038,6 +4133,7 @@
         "detail": {
           "titleFallback": "Detalle de la meta",
           "noContributors": "Todavía no hay aportes registrados en esta meta.",
+          "unnamedStudent": "Alumno sin nombre",
           "contributorsTab": "Aportantes ({{ count }})",
           "nonContributorsTab": "Sin aportar ({{ count }})",
           "nonContributorsUnavailable": "Servicio de cursos no disponible",
@@ -4051,7 +4147,6 @@
           "loadingContributors": "Cargando aportes...",
           "table": {
             "student": "Alumno",
-            "id": "Legajo / ID",
             "status": "Estado del aporte",
             "amount": "Monto aportado"
           },
@@ -4214,6 +4309,11 @@
       "statusFailed": "Error de envío",
       "actionAppeal": "Solicitar apelación",
       "actionReport": "Reportar",
+      "actionReply": "Responder",
+      "actionCopy": "Copiar",
+      "menuLabel": "Acciones del mensaje de {{ name }}",
+      "copied": "Mensaje copiado",
+      "copyFailed": "No se pudo copiar el mensaje",
       "statusPendingReview": "En revisión de moderación"
     },
     "appeal": {
@@ -4316,7 +4416,8 @@
       "course": {
         "label": "Curso",
         "aria": "Elegir curso",
-        "otherUnread": "+{{ count }} en otros"
+        "otherUnread": "+{{ count }} en otros",
+        "unread": "{{ count }} sin leer"
       },
       "tabs": {
         "aria": "Tipo de chat",
@@ -4383,7 +4484,8 @@
       "mutedIndicator": "Silenciado"
     },
     "mute": {
-      "switchLabel": "Silenciar chat",
+      "actionMute": "Silenciar chat",
+      "actionUnmute": "Activar el sonido del chat",
       "stateMuted": "Chat silenciado",
       "stateActive": "Chat con avisos",
       "error": "No se pudo cambiar el silencio del chat. Intentá de nuevo."
@@ -4536,6 +4638,7 @@
         "saved": "Guardado {{ time }}"
       },
       "timer": {
+        "show": "Ver tiempo",
         "label": "Tiempo restante",
         "noLimit": "Sin límite de tiempo",
         "aria": "Tiempo restante: {{ time }}",
@@ -4552,6 +4655,8 @@
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Ocultar",
+        "unfoldShort": "Mostrar",
         "label": "Preguntas",
         "fold": "Ocultar las preguntas",
         "unfold": "Mostrar las preguntas"
@@ -4830,6 +4935,11 @@
       "suspiciousHint": "Este fragmento parece traer instrucciones incrustadas. Revisá la pregunta con más cuidado.",
       "approve": "Aprobar",
       "discard": "Descartar",
+      "discardConfirm": {
+        "title": "¿Descartar la pregunta {{ number }}?",
+        "message": "La pregunta queda descartada y no pasa al banco. Después podés volver a ponerla en pendiente.",
+        "confirm": "Descartar"
+      },
       "pending": "Volver a pendiente",
       "edit": "Editar",
       "limit": "Ya se usaron las 3 regeneraciones de esta pregunta.",
@@ -5004,6 +5114,15 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Umbrales de alerta configurados" },
+    "reportBuilder": {
+      "rowsNoun": "filas",
+      "resultsCaption": "Resultados del reporte"
+    },
+    "parameterEditor": {
+      "removeAria": "Eliminar {{ name }}",
+      "newOption": "la opción nueva"
+    },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",
@@ -5017,6 +5136,10 @@
       "required": "obligatorio"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelando…",
+      "deleting": "Eliminando…",
+      "scheduling": "Programando…",
+      "saving": "Guardando…",
       "title": "Términos y condiciones",
       "lead": "Publicá, programá y retirá versiones de los Términos y Condiciones.",
       "loading": "Cargando versiones…",
@@ -5045,6 +5168,7 @@
       "versionCodeHint": "Formato X.Y.Z (ej. 1.2.0). Tiene que ser mayor a la versión actual, y no podés saltear un número mayor (ej. de v1.x.x a v3.x.x) - pero sí ir directo a v2.x.x o subir minor/patch libremente. No se puede cambiar después de crear la versión.",
       "changeSummary": "Resumen de cambios",
       "locale": "Idioma",
+      "readingRegion": "Texto de la versión {{ version }} para {{ role }}",
       "role": "Rol",
       "close": "Cerrar",
       "missingLocales": "Falta contenido en: {{ locales }}. Se va a mostrar el idioma de resguardo (fallback) hasta que lo completes.",
@@ -5111,7 +5235,14 @@
         "email": "Ingresá un email válido."
       }
     },
+    "userRole": {
+      "closeLabel": "Cerrar panel de rol"
+    },
+    "usersList": {
+      "rowActionsAria": "Acciones para {{ name }}"
+    },
     "whitelist": {
+      "rejecting": "Rechazando…",
       "inviteLabel": "Invitar por email",
       "inviteHint": "La persona recibirá un enlace para completar el alta.",
       "invite": "Invitar",
@@ -5379,6 +5510,7 @@
         "noModels": "No hay modelos registrados para este dominio en el período."
       },
       "users": {
+        "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
         "tabLabel": "Elegí qué rol ver",
@@ -5449,6 +5581,7 @@
         "setBudgetEmpty": "Sin curso para editar"
       },
       "providers": {
+        "tableCaption": "Saldo por proveedor",
         "title": "Saldo por proveedor",
         "subtitle": "Estado financiero, consumo acumulado y fondos aportados a cada proveedor de IA.",
         "includeNonAi": "Incluir cursos sin IA",
@@ -5514,10 +5647,12 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Últimos eventos de ingesta del tema" },
       "title": "Backoffice",
       "nav": {
         "home": "Resumen",
-        "location": "Ubicación en el Backoffice"
+        "location": "Ubicación en el Backoffice",
+        "sections": "Secciones del grupo"
       },
       "groups": {
         "accounts": "Cuentas",
@@ -5530,7 +5665,7 @@
       "sections": {
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
-        "parameters": "Parámetros",
+        "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
@@ -5546,7 +5681,7 @@
         "kpis": "KPIs de encuestas",
         "reportBuilder": "Constructor de reportes",
         "audit": "Auditoría",
-        "settings": "Sistema"
+        "settings": "Configuración del sistema"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -5579,7 +5714,8 @@
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "rowActionsAria": "Acciones de {{ key }}"
         }
       },
       "home": {
@@ -5747,6 +5883,7 @@
           "system": "Sistema"
         },
         "table": {
+          "caption": "Historial de auditoría administrativa",
           "columns": {
             "occurredAt": "Cuándo",
             "event": "Evento",
@@ -6087,6 +6224,7 @@
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
       },
       "profile": {
+        "loading": "Cargando el perfil de calibración…",
         "title": "Perfil de calibración institucional",
         "subtitle": "Golden set y rúbrica de la calibración base: con ellos se calibran los modelos de la plataforma antes de usarlos como evaluador.",
         "unavailableTitle": "Calibración no disponible",
@@ -6103,6 +6241,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Corridas de calibración",
         "title": "Corridas de calibración",
         "operationFailed": "No se pudo completar la operación",
         "successTitle": "Calibración",
@@ -6209,6 +6348,7 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "tableCaption": "Alumnos del curso",
       "notice": {
         "open": "Enviar recordatorio",
         "title": "Recordatorio pedagógico",
@@ -6225,6 +6365,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Consultando…",
       "link": "Auditoría, borradores y verificación",
       "title": "Gobierno de la calibración",
       "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",
@@ -6313,11 +6454,16 @@
         "retry": "Reintentar"
       },
       "groups": {
+        "organization": "Organización",
         "region": "Idioma y región",
         "formats": "Formatos",
         "reports": "Período de los reportes"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Dominio institucional",
+          "hint": "Dominio de correo electrónico institucional de la plataforma."
+        },
         "language": {
           "label": "Idioma predeterminado",
           "hint": "El que ven quienes no eligieron otro idioma en su navegador."
@@ -6373,6 +6519,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Vista previa",
+        "institutionalDomain": "Dominio institucional",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "date": "Fecha y hora",
@@ -6398,6 +6545,8 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
+        "domainRequired": "El dominio institucional es obligatorio.",
+        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu).",
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",
         "minAboveDefault": "El mínimo no puede ser mayor que el período por defecto.",
         "defaultBelowMin": "El período por defecto no puede ser menor que el mínimo.",
@@ -6429,6 +6578,11 @@
           "title": "Configuración del sistema",
           "step1": "Son los ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y período de los reportes.",
           "step2": "Solo un administrador puede cambiarlos, y los cambios se aplican apenas se guardan."
+        },
+        "organization": {
+          "title": "Organización",
+          "step1": "Configura el dominio institucional de correo electrónico de la plataforma.",
+          "step2": "Debe ser un dominio válido (por ejemplo, institucion.edu) y solo un administrador puede modificarlo."
         },
         "region": {
           "title": "Idioma y región",
@@ -6691,6 +6845,7 @@
       "level": "Nivel actual",
       "xp": "XP total",
       "xpHint": "{{ pct }}% del nivel actual",
+      "levelXp": "Nivel {{ level }} · XP",
       "lives": "Vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
@@ -6715,12 +6870,13 @@
       },
       "checklist": {
         "title": "Condiciones de promoción",
-        "zone": "Estar en la zona de promoción (P90)",
+        "zone": "Estar en el 10 % superior del curso (P90)",
         "zoneOff": "Las zonas se activan con 10 o más inscriptos",
         "lostLives": "No perder vidas",
         "lostLivesValue": "{{ n }} perdidas",
         "mandatory": "Aprobar todos los obligatorios",
         "mandatoryValue": "{{ pct }} % aprobado",
+        "mandatoryCount": "{{ passed }} de {{ total }} obligatorios superados ({{ pct }} %)",
         "ok": "Cumplido",
         "pending": "Pendiente",
         "unknown": "Sin dato"
@@ -6985,7 +7141,21 @@
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
-      "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
+      "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
+      "movements": "Movimientos",
+      "auctions": "Subastas",
+      "movementsSubtitle": "Todos los movimientos de vidas y monedas del curso, con su detalle.",
+      "auctionsSubtitle": "Las subastas que ganaste en el curso y las monedas que pagaste por cada una.",
+      "backToWallet": "Volver a la billetera"
+    },
+    "recent": {
+      "movementsTitle": "Últimos movimientos",
+      "auctionsTitle": "Últimas subastas",
+      "movementsEmpty": "Todavía no hay movimientos en los últimos 3 meses.",
+      "auctionsEmpty": "Todavía no ganaste subastas en los últimos 3 meses.",
+      "seeMore": "Ver más",
+      "seeMoreMovements": "Ver todos los movimientos",
+      "seeMoreAuctions": "Ver todas las subastas"
     },
     "errors": {
       "session-expired": {
@@ -7066,9 +7236,10 @@
       "xp": "XP",
       "filterMovements": "Ver movimientos",
       "clearFilter": "Quitar filtro",
-      "coinsHint": "Disponibles para gastar en el Mercado",
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
+      "xpRecentTitle": "Últimos movimientos",
+      "xpRecentUnavailable": "Por ahora Roadmap solo informa tu XP total del curso, no cada movimiento que la sumó.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
       "levelMax": "Nivel {{ level }} · nivel máximo"
     },
@@ -7142,7 +7313,7 @@
       "label": "Mochila del curso"
     },
     "panel": {
-      "title": "Inventario",
+      "title": "Equipamiento",
       "items": "{{ count }} ítems",
       "equipped": "Equipados",
       "nothingEquipped": "Todavía no equipaste ítems.",
@@ -7164,12 +7335,10 @@
       "clearFilters": "Limpiar filtros",
       "more": "Más info",
       "detail": {
-        "kind": "Tipo",
         "date": "Fecha y hora",
-        "amount": "Movimiento",
-        "origin": "Origen",
-        "reversal": "Revierte un movimiento anterior",
-        "id": "ID de operación"
+        "amount": "Monto",
+        "status": "Estado",
+        "reversed": "Revertido"
       },
       "resource": "Recurso",
       "resources": {
@@ -7177,8 +7346,8 @@
         "coins": "Monedas",
         "lives": "Vidas"
       },
-      "searchLabel": "Desafío o clase",
-      "searchPlaceholder": "Buscá por nombre",
+      "searchLabel": "Tipo de movimiento",
+      "searchPlaceholder": "Compra, desafío, vida…",
       "period": "Período",
       "periods": {
         "1": "Último mes",
@@ -7220,18 +7389,22 @@
         "lifeOther": "vidas"
       },
       "kinds": {
+        "otherCoins": "Otro movimiento de monedas",
+        "otherLives": "Otro movimiento de vidas",
         "coins": {
-          "CHALLENGE_CREDIT": "Desafío",
-          "DIRECT_PURCHASE_DEBIT": "Mercado · Compra",
-          "AUCTION_WIN_DEBIT": "Mercado · Subasta",
-          "COINS_REVERSAL": "Reversión"
+          "CHALLENGE_CREDIT": "Desafío resuelto",
+          "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",
+          "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
+          "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
+          "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
+          "COINS_REVERSAL": "Reversión de un movimiento"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
-          "CHALLENGE_DEDUCT": "Desafío",
-          "CHALLENGE_RECOVERY_CREDIT": "Recuperación",
-          "LIFE_PURCHASE_CREDIT": "Mercado · Compra",
-          "LIFE_REVERSAL": "Reversión"
+          "CHALLENGE_DEDUCT": "Vida perdida en un desafío",
+          "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
+          "LIFE_REVERSAL": "Reversión de un movimiento"
         }
       }
     },
@@ -7516,6 +7689,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Estado del curso: {{ status }}",
       "subject": "Materia: {{ name }}",
       "teachingTeam": "Equipo docente",
@@ -7730,7 +7904,7 @@
       "addSelf": "+ Añadirme como docente",
       "assignedAria": "Docentes asignados",
       "autoAssignHint": "Asignación automática al docente logueado (o seleccioná docentes abajo).",
-      "removeProfessor": "Quitar profesor",
+      "removeProfessor": "Eliminar al profesor {{ name }}",
       "profPlaceholder": "Buscar y añadir profesores por nombre o email...",
       "profToggle": "Desplegar opciones de profesores",
       "profEmpty": "No se encontraron profesores disponibles.",
@@ -7900,6 +8074,7 @@
     },
     "nav": {
       "aria": "Navegación del curso",
+      "myAttempts": "Mis intentos",
       "general": "General",
       "chat": "Chat",
       "participants": "Participantes",
@@ -7907,6 +8082,13 @@
       "grades": "Calificaciones",
       "groups": "Grupos",
       "settings": "Configuración"
+    },
+    "attempts": {
+      "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
+      "count": "{{ count }} desafíos con intentos",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío."
     },
     "accessDenied": {
       "title": "Acceso denegado",
@@ -8282,6 +8464,13 @@
       "lockedPrerequisites": "Completá primero: {{ titles }}.",
       "lockedUnavailable": "Este contenido todavía no está disponible.",
       "activities": "{{ count }} actividades",
+      "activitiesOne": "1 actividad",
+      "subsectionsOne": "1 subsección",
+      "subsectionsMany": "{{ count }} subsecciones",
+      "resourcesOne": "1 recurso",
+      "resourcesMany": "{{ count }} recursos",
+      "challengesOne": "1 desafío",
+      "challengesMany": "{{ count }} desafíos",
       "format": "Formato {{ style }}",
       "styles": {
         "BANNER": "banner",
@@ -8420,6 +8609,9 @@
     },
     "sectionSettings": {
       "title": "Configuración de la sección",
+      "nodeDraftTitle": "Estás creando un contenido nuevo",
+      "nodeDraftBody": "Subí el recurso acá. Al volver, el contenido se abre de nuevo con lo que cargaste y el recurso nuevo ya elegido.",
+      "nodeDraftBack": "Volver al nuevo contenido",
       "back": "← Volver a General",
       "savedTitle": "Configuración guardada",
       "loading": "Cargando configuración de la sección...",
@@ -9839,6 +10031,9 @@
         "optional": "Optativo",
         "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "Todavía no hay intentos.",
+        "telemetry": "Ver telemetría",
+        "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "backToStudent": "Volver al desglose del alumno",
         "empty": "Este alumno todavía no tiene desafíos con nota.",
         "counted": "Cuenta para la nota",
         "attempt": "Intento {{ number }}",
@@ -9856,6 +10051,7 @@
           "STARTED": "En curso",
           "SUBMITTED": "Entregado",
           "EVALUATING": "En corrección",
+          "PENDING_MANUAL": "Pendiente de corrección docente",
           "COMPLETED": "Corregido",
           "FAILED": "Cerrado sin nota"
         },
@@ -11107,12 +11303,12 @@
     "negativeSum": "Marcar todas las incorrectas resta {{ sum }} %",
     "splitEvenly": "Repartir equitativamente",
     "weightLabel": "Peso (%):",
-    "removeOption": "Eliminar opción",
+    "removeOption": "Eliminar la opción {{ n }}",
     "addOption": "+ Agregar Opción",
     "addOptionLower": "+ Agregar opción",
     "matchingColumns": "Columnas de emparejamiento",
     "leftColumn": "Columna Izquierda (Conceptos)",
-    "remove": "Eliminar",
+    "removeConcept": "Eliminar el concepto {{ n }}",
     "addConcept": "+ Agregar Concepto",
     "rightColumn": "Columna Derecha (Definiciones / Opciones)",
     "pairsTitle": "Asignación de Pares Correctos",
@@ -11120,9 +11316,9 @@
     "selectMatch": "-- Seleccionar respuesta correspondiente --",
     "orderingTitle": "Elementos a ordenar",
     "orderingHelp": "En el orden correcto: el alumno los ve desordenados.",
-    "moveUp": "Subir posición",
-    "moveDown": "Bajar posición",
-    "removeItem": "Eliminar elemento",
+    "moveUp": "Subir el elemento {{ n }}",
+    "moveDown": "Bajar el elemento {{ n }}",
+    "removeItem": "Eliminar el elemento {{ n }}",
     "addItem": "+ Agregar Elemento",
     "acceptedAnswers": "Respuestas aceptadas",
     "addVariant": "+ Agregar Variante",
@@ -11159,7 +11355,7 @@
     "markCorrectOption": "Marcar como opción correcta",
     "blankCorrectAnswer": "Respuesta correcta del hueco",
     "acceptedAny": "Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.",
-    "removeAnswer": "Eliminar respuesta",
+    "removeAnswer": "Eliminar la respuesta {{ n }}",
     "addAcceptedAnswer": "+ Agregar respuesta aceptada",
     "expectedValue": "Valor esperado",
     "variables": "Variables",
@@ -11168,7 +11364,7 @@
     "varMin": "Mínimo",
     "varMax": "Máximo",
     "varType": "Tipo",
-    "removeVariable": "Eliminar variable",
+    "removeVariable": "Eliminar la variable {{ n }}",
     "addVariable": "+ Agregar variable",
     "formulaDistractors": "Fórmula y distractores",
     "formulaTolerance": "Fórmula y tolerancia",
@@ -11490,7 +11686,7 @@
       "CHICKEN": "Gallina",
       "FOX": "Zorro",
       "DEMON": "Demonio volador",
-      "FLYING_DEMON": "Demonio volador",
+      "OVNI": "OVNI",
       "PENGUIN": "Pingüino",
       "SNOWMAN": "Hombre de nieve",
       "YETI": "Yeti",
@@ -11509,7 +11705,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demonio",
-      "UFO": "OVNI",
       "ALPAKING": "Alien volador",
       "CACTORO": "Hombre cactus"
     },
@@ -11687,107 +11882,107 @@
         "Rogue_Hooded": "Encapuchado"
       },
       "HAIR_OPTIONS": {
-        "default": "👤 Original / Por Defecto",
-        "mage": "🧙 Mago (Largo)",
-        "ranger": "🏹 Arquero (Ondulado)",
-        "knight": "🛡️ Caballero (Corto)",
-        "rogue": "🗡️ Pícaro (Despeinado)",
-        "none": "🚫 Ninguno (Rapado)"
+        "default": "Original / Por Defecto",
+        "mage": "Mago (Largo)",
+        "ranger": "Arquero (Ondulado)",
+        "knight": "Caballero (Corto)",
+        "rogue": "Pícaro (Despeinado)",
+        "none": "Ninguno (Rapado)"
       },
       "BEARD_OPTIONS": {
-        "none": "🚫 Ninguno",
-        "long": "🧔 Barba larga",
-        "short": "🧔 Barba corta",
-        "mask": "🥷 Tapaboca"
+        "none": "Ninguno",
+        "long": "Barba larga",
+        "short": "Barba corta",
+        "mask": "Tapaboca"
       },
       "SHOES_OPTIONS": {
         "sneakers": "Zapatillas Urbanas"
       },
       "BACK_OPTIONS": {
-        "none": "🚫 Ninguno",
-        "cape": "🧣 Capa",
-        "backpack": "🎒 Mochila",
-        "keyboard_back": "⌨️ Teclado Gamer",
-        "giant_usb": "💾 USB Gigante",
-        "guitar": "🎸 Guitarra",
-        "shield_badge_gltf": "🛡️ Escudo Emblema",
-        "shield_badge_color_gltf": "🛡️ Escudo Emblema Color",
-        "shield_round_gltf": "🛡️ Escudo Redondo",
-        "shield_round_barbarian_gltf": "🛡️ Escudo Bárbaro",
-        "shield_round_color_gltf": "🛡️ Escudo Redondo Color",
-        "shield_spikes_gltf": "🛡️ Escudo con Púas",
-        "shield_spikes_color_gltf": "🛡️ Escudo Púas Color",
-        "shield_square_gltf": "🛡️ Escudo Cuadrado",
-        "shield_square_color_gltf": "🛡️ Escudo Cuadrado Color",
-        "Skeleton_Shield_Large_A_gltf": "🛡️ Escudo Grande A",
-        "Skeleton_Shield_Large_B_gltf": "🛡️ Escudo Grande B",
-        "Skeleton_Shield_Small_A_gltf": "🛡️ Escudo Pequeño A",
-        "Skeleton_Shield_Small_B_gltf": "🛡️ Escudo Pequeño B"
+        "none": "Ninguno",
+        "cape": "Capa",
+        "backpack": "Mochila",
+        "keyboard_back": "Teclado Gamer",
+        "giant_usb": "USB Gigante",
+        "guitar": "Guitarra",
+        "shield_badge_gltf": "Escudo Emblema",
+        "shield_badge_color_gltf": "Escudo Emblema Color",
+        "shield_round_gltf": "Escudo Redondo",
+        "shield_round_barbarian_gltf": "Escudo Bárbaro",
+        "shield_round_color_gltf": "Escudo Redondo Color",
+        "shield_spikes_gltf": "Escudo con Púas",
+        "shield_spikes_color_gltf": "Escudo Púas Color",
+        "shield_square_gltf": "Escudo Cuadrado",
+        "shield_square_color_gltf": "Escudo Cuadrado Color",
+        "Skeleton_Shield_Large_A_gltf": "Escudo Grande A",
+        "Skeleton_Shield_Large_B_gltf": "Escudo Grande B",
+        "Skeleton_Shield_Small_A_gltf": "Escudo Pequeño A",
+        "Skeleton_Shield_Small_B_gltf": "Escudo Pequeño B"
       },
       "HEAD_ITEM_OPTIONS": {
-        "none": "🚫 Ninguno",
-        "headphones": "🎧 Auriculares Gamer",
-        "propeller_hat": "🚁 Gorro Cóptero",
-        "saiyan_scouter": "👁️ Visor Saiyajin",
-        "gamer_glasses": "👓 Anteojos Gamer",
-        "bear_hat": "🐻 Gorro de Oso",
-        "helmet": "🪖 Casco",
-        "skel_helmet": "🪖 Casco Esqueleto",
-        "skel_mage_hat": "🧙 Sombrero Esqueleto",
-        "skel_hood": "🥷 Capucha Esqueleto",
-        "star_orbit": "⭐ Estrellitas",
-        "flower_antennae": "🌸 Flores Antena"
+        "none": "Ninguno",
+        "headphones": "Auriculares Gamer",
+        "propeller_hat": "Gorro Cóptero",
+        "saiyan_scouter": "Visor Saiyajin",
+        "gamer_glasses": "Anteojos Gamer",
+        "bear_hat": "Gorro de Oso",
+        "helmet": "Casco",
+        "skel_helmet": "Casco Esqueleto",
+        "skel_mage_hat": "Sombrero Esqueleto",
+        "skel_hood": "Capucha Esqueleto",
+        "star_orbit": "Estrellitas",
+        "flower_antennae": "Flores Antena"
       },
       "PET_OPTIONS": {
-        "none": "🚫 Ninguna",
-        "ovni": "🛸 Ovni",
-        "drone": "🤖 Dron",
-        "owl": "🦉 Búho",
-        "bat": "🦇 Murciélago",
-        "ghost": "👻 Fantasma",
-        "demon": "😈 Diablillo",
-        "alpaking": "🦙 Alien volador",
-        "dragon": "🐉 Dragón",
-        "chicken": "🐔 Gallina",
-        "fox": "🦊 Zorro",
-        "robot": "🤖 Robot",
-        "alien": "👽 Alien",
-        "cactoro": "🌵 Cactoro",
-        "demon_walk": "👹 Demonio caminante",
-        "ninja": "🥷 Ninja",
-        "penguin": "🐧 Pingüino",
-        "robot_v2": "🦾 Robot V2",
-        "snowman": "⛄ Muñeco de nieve",
-        "yeti": "❄️ Yeti",
-        "zombie": "🧟 Zombi"
+        "none": "Ninguna",
+        "ovni": "Ovni",
+        "drone": "Dron",
+        "owl": "Búho",
+        "bat": "Murciélago",
+        "ghost": "Fantasma",
+        "demon": "Diablillo",
+        "alpaking": "Alien volador",
+        "dragon": "Dragón",
+        "chicken": "Gallina",
+        "fox": "Zorro",
+        "robot": "Robot",
+        "alien": "Alien",
+        "cactoro": "Cactoro",
+        "demon_walk": "Demonio caminante",
+        "ninja": "Ninja",
+        "penguin": "Pingüino",
+        "robot_v2": "Robot V2",
+        "snowman": "Muñeco de nieve",
+        "yeti": "Yeti",
+        "zombie": "Zombi"
       },
       "HAND_BASE": {
-        "none": "🚫 Ninguna",
-        "mouse_gamer": "🖱️ Mouse Gamer",
-        "rubber_duck": "🦆 Patito de Hule",
-        "mate_argentino": "🧉 Mate",
-        "energy_can": "⚡ Red Bull",
-        "pokeball": "🔴 Pokéball",
-        "keyboard_gamer": "⌨️ Teclado Gamer"
+        "none": "Ninguna",
+        "mouse_gamer": "Mouse Gamer",
+        "rubber_duck": "Patito de Hule",
+        "mate_argentino": "Mate",
+        "energy_can": "Red Bull",
+        "pokeball": "Pokéball",
+        "keyboard_gamer": "Teclado Gamer"
       },
       "HAND_WEAPONS": {
-        "sword_1handed_gltf": "🗡️ Espada 1M",
-        "sword_2handed_gltf": "⚔️ Espada 2M",
-        "axe_1handed_gltf": "🪓 Hacha 1M",
-        "axe_2handed_gltf": "🪓 Hacha 2M",
-        "dagger_gltf": "🗡️ Daga",
-        "staff_gltf": "🪄 Báculo",
-        "wand_gltf": "✨ Varita",
-        "bow_withString_gltf": "🏹 Arco",
-        "crossbow_1handed_gltf": "🎯 Ballesta",
-        "Skeleton_Blade_gltf": "🗡️ Espada Esquelética",
-        "Skeleton_Axe_gltf": "🪓 Hacha Esquelética",
-        "Skeleton_Staff_gltf": "🪄 Báculo Esquelético",
-        "Skeleton_Crossbow_gltf": "🎯 Ballesta Esquelética",
-        "mug_full_gltf": "🍺 Jarra Llena",
-        "mug_empty_gltf": "🍺 Jarra Vacía",
-        "smokebomb_gltf": "💨 Bomba Humo",
-        "puzzlecube_complete_gltf": "🧩 Cubo Rubik"
+        "sword_1handed_gltf": "Espada 1M",
+        "sword_2handed_gltf": "Espada 2M",
+        "axe_1handed_gltf": "Hacha 1M",
+        "axe_2handed_gltf": "Hacha 2M",
+        "dagger_gltf": "Daga",
+        "staff_gltf": "Báculo",
+        "wand_gltf": "Varita",
+        "bow_withString_gltf": "Arco",
+        "crossbow_1handed_gltf": "Ballesta",
+        "Skeleton_Blade_gltf": "Espada Esquelética",
+        "Skeleton_Axe_gltf": "Hacha Esquelética",
+        "Skeleton_Staff_gltf": "Báculo Esquelético",
+        "Skeleton_Crossbow_gltf": "Ballesta Esquelética",
+        "mug_full_gltf": "Jarra Llena",
+        "mug_empty_gltf": "Jarra Vacía",
+        "smokebomb_gltf": "Bomba Humo",
+        "puzzlecube_complete_gltf": "Cubo Rubik"
       },
       "WITH_HOOD": {
         "Rogue_Hooded": "Encapuchado"
@@ -11940,7 +12135,7 @@
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
     "settingsCamera": "🎥 Cámara: {{ mode }}",
-    "settingsAvatar": "🧍 Personaje: {{ name }}",
+    "settingsAvatar": "Personaje: {{ name }}",
     "controlsHelp": "Controles del mundo",
     "worlds": "Mundos",
     "readingTitle": "Avance de lectura obligatoria de la unidad",
@@ -11990,6 +12185,8 @@
     "previewNotice": "Vista previa del docente: podés ver los detalles, pero no resolverlos.",
     "reread": "Releer 🔁",
     "read": "Leer 📖",
+    "viewContent": "Ver contenido 📖",
+    "closePreview": "Cerrar",
     "alreadyRead": "✅ Ya leído",
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
@@ -12085,6 +12282,7 @@
       "node_unavailable": "Este nodo no está disponible",
       "course_archived": "El curso está archivado",
       "not_enrolled": "No estás inscripto en este curso",
+      "group_restricted": "Esta unidad no está habilitada para tu comisión",
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
@@ -12291,6 +12489,21 @@
     "legendNode": "Nodo"
   },
   "entityEditor": {
+    "challengeList": {
+      "difficulty": "Dificultad",
+      "allDifficulties": "Todas",
+      "columns": { "title": "Título", "type": "Tipo", "difficulty": "Dificultad" },
+      "search": "Buscar por nombre",
+      "searchPlaceholder": "Nombre del desafío…",
+      "type": "Tipo de desafío",
+      "selected": "Desafío elegido: {{ title }}",
+      "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
+      "types": { "ALL": "Todos", "THEORETICAL": "Teórico", "PRACTICAL": "Práctico" }
+    },
+    "createChallenge": "Crear un desafío nuevo",
+    "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
+    "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
+    "difficultyPending": "La dificultad la define el desafío que elijas.",
     "defaultHeading": "Editar",
     "title": "Título",
     "titlePlaceholder": "Nombre o título...",
@@ -12338,6 +12551,16 @@
     "materialHintNone": "Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.",
     "materialPlaceholder": "Elegí el material…",
     "materialRequired": "Elegí el material: una lectura no puede quedar sin contenido.",
+    "materialSourceLabel": "¿De dónde sale el contenido?",
+    "materialSourceUnit": "Elegir un material de la unidad",
+    "materialSourceUnitHint": "Un archivo que ya está en la sección.",
+    "materialSourceNew": "Subir un recurso nuevo",
+    "materialSourceNewHint": "Lo subís ahora y, al volver, queda enlazado al nodo.",
+    "linkedResourceMark": "Recurso enlazado",
+    "linkedResourceToast": "Recurso enlazado con éxito",
+    "missingResourceTitle": "No encontramos el recurso nuevo",
+    "missingResourceBody": "Si todavía se está procesando, esperá un momento y tocá «Actualizar lista»; también podés elegir otro material de la unidad.",
+    "refreshList": "Actualizar lista",
     "challengeMandatory": "Desafío obligatorio",
     "challengeMandatoryHint": "Cuenta para completar la unidad y para promocionar en el ranking.",
     "sections": {
@@ -12348,13 +12571,11 @@
       "appearanceLives": "Apariencia y vidas",
       "rules": "Reglas de desbloqueo"
     },
-    "difficulty": "Dificultad del desafío",
     "difficulties": {
       "BASIC": "Básica",
       "MEDIUM": "Media",
       "ADVANCED": "Avanzada"
-    },
-    "difficultyXp": "Al superarlo da {{ xp }} XP."
+    }
   },
   "courseEditor": {
     "backToCourse": "← Volver a la materia",
@@ -12383,8 +12604,6 @@
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
     "link": "↗ enlace",
-    "moveUp": "Subir nodo",
-    "moveDown": "Bajar nodo",
     "edit": "Editar",
     "rules": "Reglas",
     "noNodes": "Todavía no hay nodos en esta unidad.",
@@ -12396,6 +12615,7 @@
     "editNodeHeading": "Editar nodo"
   },
   "roadmapNodes": {
+    "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
     "removeResourceConfirmAria": "Confirmar la eliminación del material {{ name }}",
@@ -12409,14 +12629,26 @@
     "newTab": "en una pestaña nueva",
     "editAria": "Editar el nodo {{ name }}",
     "rulesAria": "Reglas del nodo {{ name }}",
-    "removeAria": "Quitar el nodo {{ name }}",
+    "removeAria": "Eliminar el nodo {{ name }}",
     "challengeUnavailable": "Desafío dado de baja",
     "removePendingAria": "{{ name }} todavía no es un nodo: no hay nada que quitar",
-    "removeResourceAria": "Quitar el material {{ name }}",
+    "removeResourceAria": "Eliminar el material {{ name }}",
     "noNodeYet": "Lectura sin configurar",
     "newChallengeHeading": "Nuevo desafío",
+    "newContentHeading": "Nuevo contenido",
     "biome": "Bioma de la unidad",
-    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad.",
+    "dragHint": "Arrastrá un nodo para cambiar su orden en la unidad, o usá Subir y Bajar en su menú de acciones (o Alt + ↑ / Alt + ↓ desde el nodo).",
+    "movedTo": "«{{ name }}» quedó en la posición {{ position }} de {{ total }}.",
+    "moveMenuAria": "Mover el nodo {{ name }}",
+    "dependency": {
+      "title": "Depende de",
+      "modeAll": "todos",
+      "modeAny": "alguno",
+      "modeCombined": "regla combinada",
+      "prerequisite": "Requisito",
+      "inUnit": "{{ name }} ({{ unit }})",
+      "otherUnits": "En otras unidades: {{ list }}"
+    },
     "removeConfirmTitle": "¿Eliminar este nodo?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
@@ -12433,10 +12665,17 @@
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
     "hoverCta": "⛵ Clic para navegar y atracar",
     "towers": "{{ n }} {{ word }}",
+    "contents": "{{ n }} {{ word }}",
+    "contentOne": "contenido",
+    "contentMany": "contenidos",
     "locked": "🔒 Bloqueada",
     "lockedTitle": "Completá las unidades requisito para entrar"
   },
   "worldsPage": {
+    "groupLabel": "Comisión",
+    "groupPlaceholder": "Elegí una comisión",
+    "groupPickTitle": "Elegí tu comisión",
+    "groupPickBody": "Estás en más de una comisión: elegí con cuál querés ver el recorrido. Tu XP es la misma en todas.",
     "back": "← Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "title": "🌍 Archipiélago {{ name }}",
@@ -12971,6 +13210,7 @@
     "choose": "Elegí",
     "number": "Número",
     "choosePair": "Elegí el par",
+    "pairFor": "Pareja de {{ item }}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "gap": "Hueco {{ n }}",
@@ -13257,6 +13497,9 @@
     }
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "Desde template",
+    "collapseExplorerShort": "Ocultar explorador",
+    "expandExplorerShort": "Mostrar explorador",
     "setupRequired": "Primero debés completar la configuración del desafío.",
     "unsaved": "Cambios sin guardar",
     "pendingChange": "{{ count }} cambio pendiente de guardar.",
@@ -13416,6 +13659,46 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "retry": "Reintentar",
+      "clearFilters": "Limpiar filtros",
+      "clearFiltersCount": "Limpiar filtros ({{ count }})",
+      "back": "Volver",
+      "close": "Cerrar",
+      "confirm": "Confirmar",
+      "delete": "Eliminar",
+      "deleting": "Eliminando…",
+      "edit": "Editar",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "resetZoom": "Restablecer",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
+    "states": {
+      "loading": "Cargando…",
+      "filtered": {
+        "title": "No hay resultados con estos filtros",
+        "description": "Probá con otros filtros o limpialos para ver todo."
+      },
+      "loadError": {
+        "title": "No pudimos cargar la información",
+        "description": "Probá de nuevo en unos segundos."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filtros",
+      "search": "Buscar",
+      "all": "Todos",
+      "results": "{{ count }} resultados",
+      "resultsOne": "1 resultado",
+      "more": "Más filtros"
+    },
     "pagination": {
       "showing": "Mostrando",
       "of": "de",
@@ -13666,6 +13949,7 @@
     },
     "page": {
       "lead": "Historial de avisos de tu cuenta.",
+      "searchRegion": "Buscar y filtrar notificaciones",
       "results": "{{ count }} notificaciones",
       "listHeading": "Lista de notificaciones",
       "errorDescription": "Revisá tu conexión e intentá de nuevo.",
@@ -13758,12 +14042,118 @@
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
     "image": "Imagen base",
+    "configure": "Configurar",
+    "drawerSubtitle": "Elegí el perfil de ejecución y sus límites.",
+    "done": "Listo",
+    "notConfigured": "Sin configurar",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
+    "help": {
+      "profile": {
+        "title": "Perfil de ejecución",
+        "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
+        "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+      },
+      "image": {
+        "title": "Imagen base",
+        "step1": "Es la imagen del entorno en el que se ejecuta el código.",
+        "step2": "La define el perfil que elegiste, por eso no se puede cambiar acá."
+      }
+    },
     "timeout": "Límite de tiempo",
     "timeoutUnit": "{{ n }} s",
     "memory": "Límite de memoria",
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "Debe seleccionar un perfil"
+    },
+    "totals": {
+      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · Puntaje: {{ p }} de 100 ({{ status }})",
+      "complete": "completo",
+      "missing": "faltan {{ n }}",
+      "over": "se pasa por {{ n }}",
+      "overlaps": "Solapamientos: {{ value }}",
+      "overlapsNotValidated": "sin validar",
+      "overlapsNotValidatedTitle": "Solapamientos sin validar",
+      "overlapsNotValidatedDescription": "Todavía no se comprobó si una misma prueba está en más de una tarjeta. Se verifica al validar la configuración contra el Sandbox.",
+      "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
+      "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
+      "splitEvenly": "Repartir puntos en partes iguales",
+      "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
+      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)"
+    },
+    "testTree": {
+      "classLabel": "Clase de prueba",
+      "classPlaceholder": "Elegí una clase",
+      "foundInRepo": "Encontrada en el repo de tests.",
+      "manualNotice": "La plantilla no tiene clases de test privadas (tests/src/test/java); escribí los nombres a mano.",
+      "classManualHint": "Nombre binario, por ejemplo ar.edu.utn.GrafoTest",
+      "methodsLabel": "Métodos",
+      "methodsManualHint": "Separados por coma, por ejemplo testUno, testDos",
+      "methodGone": "{{ name }} (ya no está en la clase)",
+      "methodsChosen": "{{ n }} de {{ total }} elegidos",
+      "errors": {
+        "classRequired": "Indicá la clase de prueba.",
+        "classInvalid": "El nombre de la clase no es válido: usá identificadores Java separados por punto.",
+        "classNotInTree": "La clase ya no está en el repo de tests",
+        "methodsRequired": "Elegí al menos un método",
+        "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
+        "duplicate": "\"{{ name }}\" está repetido.",
+        "tooMany": "Máximo 100 métodos por prueba."
+      }
+    },
+    "cards": {
+      "sectionTitle": "2. Pruebas",
+      "defaultName": "Prueba {{ n }}",
+      "copySuffix": " (copia)",
+      "add": "Agregar prueba",
+      "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "addNeedsProfile": "Elegí un perfil de ejecución para agregar pruebas.",
+      "empty": "Todavía no hay pruebas. Agregá la primera con \"Agregar prueba\".",
+      "header": "Prueba {{ i }} de {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "sin puntaje",
+      "errorCount": "{{ n }} errores",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "tipo no disponible",
+      "moved": "Prueba {{ n }} movida a la posición {{ m }} de {{ total }}",
+      "actions": {
+        "collapse": "Contraer {{ name }}",
+        "expand": "Expandir {{ name }}",
+        "moveUp": "Subir {{ name }}",
+        "moveDown": "Bajar {{ name }}",
+        "more": "Más acciones de {{ name }}",
+        "duplicate": "Duplicar",
+        "remove": "Eliminar"
+      },
+      "fields": {
+        "name": "Nombre",
+        "id": "ID",
+        "idHint": "Se genera a partir del nombre; si lo editás, deja de seguirlo.",
+        "points": "Puntaje",
+        "scoring": "Modo de puntaje"
+      },
+      "scoring": {
+        "proportional": "Proporcional",
+        "all_or_nothing": "Todo o nada"
+      },
+      "errors": {
+        "nameRequired": "Escribí un nombre.",
+        "idRequired": "Escribí un ID.",
+        "idTooLong": "El ID admite hasta 64 caracteres.",
+        "idFormat": "El ID empieza con letra o número y solo admite letras, números, punto, guion y guion bajo.",
+        "idTrailingDot": "El ID no puede terminar en punto.",
+        "idDuplicate": "Ya hay otra prueba con este ID.",
+        "pointsRequired": "Indicá el puntaje.",
+        "pointsNotInteger": "El puntaje tiene que ser un número entero.",
+        "pointsMin": "El puntaje mínimo es 1.",
+        "scoringRequired": "Elegí un modo de puntaje.",
+        "scoringInvalid": "Elegí un modo de puntaje válido.",
+        "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
+      }
     }
   },
   "studentAttempts": {
@@ -13881,5 +14271,69 @@
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar"
+  },
+  "homeSummary": {
+    "unavailable": "No disponible por ahora",
+    "openCourse": "Abrir curso",
+    "attendance": {
+      "mine": "Mi asistencia",
+      "alerts": "Asistencias del curso",
+      "noClasses": "Sin clases registradas",
+      "alert": "En alerta",
+      "flaggedCount": "{{ count }} en alerta"
+    },
+    "student": {
+      "subtitle": "Tus cursos, asistencias y resultados recientes en un solo lugar.",
+      "activeCourses": "Cursos activos",
+      "results": "Resultados recientes",
+      "resultsHint": "Entre los últimos intentos",
+      "inProgress": "Intentos iniciados",
+      "attendanceTitle": "Asistencia por curso",
+      "resultsTitle": "Resultados e intentos",
+      "viewAttempts": "Ver mis intentos",
+      "noCourses": "Todavía no tenés cursos activos.",
+      "noAttempts": "Todavía no tenés intentos para mostrar.",
+      "untitled": "Desafío sin título",
+      "completed": "Intento corregido",
+      "continue": "Continuar intento",
+      "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
+    },
+    "professor": {
+      "subtitle": "Seguí tus cursos y detectá lo que requiere atención.",
+      "activeCourses": "Cursos activos",
+      "flagged": "Alumnos con alerta",
+      "pending": "Solicitudes pendientes",
+      "visibleHint": "En los cursos mostrados",
+      "coursesTitle": "Mis cursos activos",
+      "noCourses": "Todavía no tenés cursos activos asignados.",
+      "attendance": "Alumnos con alerta de asistencia",
+      "pendingRequests": "Inscripciones pendientes",
+      "grades": "Ver calificaciones y correcciones",
+      "nextSteps": "Accesos docentes",
+      "nextStepsHint": "Abrí un curso para revisar la asistencia completa y su planilla de calificaciones.",
+      "reviewAttendance": "Ver asistencias",
+      "reviewGrades": "Ver calificaciones"
+    },
+    "manager": {
+      "pendingAccess": "Solicitudes de acceso",
+      "pendingAccounts": "Cuentas pendientes",
+      "activeCourses": "Mis cursos activos",
+      "accessTitle": "Solicitudes de whitelist",
+      "viewWhitelist": "Abrir whitelist",
+      "noRequests": "No hay solicitudes pendientes.",
+      "accessRequest": "Solicitud de acceso",
+      "pending": "Pendiente",
+      "accountsTitle": "Cuentas por completar",
+      "viewUsers": "Ver usuarios",
+      "pendingEmail": "Pendiente de email",
+      "pendingCourse": "Pendiente de curso",
+      "coursesTitle": "Mis cursos activos",
+      "noCourses": "No tenés cursos activos en tu listado."
+    }
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alertas"
+    }
   }
 }

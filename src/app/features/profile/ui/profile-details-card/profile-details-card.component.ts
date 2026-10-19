@@ -38,7 +38,6 @@ import {
   socialLinkError,
 } from '../../data-access/profile-details.models';
 import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
-import { formatRelative } from '../../data-access/relative-time';
 import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
@@ -50,12 +49,6 @@ interface SocialRow {
   network: SocialNetwork;
   visible: string;
   href: string | null;
-}
-
-/** One access timestamp: how long ago, plus the exact local date. */
-interface AccessMoment {
-  relative: string;
-  exact: string;
 }
 
 /** Current time in an IANA zone, or `null` when the browser does not know the zone. */
@@ -72,7 +65,7 @@ function localTime(timeZone: string | null, locale: string, now: number): string
   }
 }
 
-/** How often the clock below ticks: the relative dates and the local time it feeds never need finer. */
+/** How often the clock below ticks: the local time it feeds never needs finer. */
 const CLOCK_INTERVAL_MS = 60_000;
 
 /**
@@ -103,13 +96,10 @@ export class ProfileDetailsCardComponent {
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
-  /** Shows the "view access history" link. The page turns it off while the history is hidden. */
-  readonly historyEnabled = input(true);
   readonly saving = input(false);
   readonly errorMessage = input<string | null>(null);
 
   readonly editRequested = output<void>();
-  readonly historyRequested = output<void>();
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
@@ -192,14 +182,6 @@ export class ProfileDetailsCardComponent {
         wide: true,
       },
     ];
-  });
-
-  /** Last and first access; `null` when the user has never signed in. */
-  protected readonly activity = computed(() => {
-    const { lastAccessAt, firstAccessAt } = this.details();
-    const last = this.accessMoment(lastAccessAt);
-    const first = this.accessMoment(firstAccessAt);
-    return last || first ? { last, first } : null;
   });
 
   protected readonly socialRows = computed(() => networkRows(this.details().socialLinks));
@@ -295,17 +277,6 @@ export class ProfileDetailsCardComponent {
     }
     if (containsHtml(value)) return this.i18n.t('profile.details.errors.html');
     return '';
-  }
-
-  private accessMoment(value: string | null): AccessMoment | null {
-    if (!value) return null;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return null;
-    const locale = this.locale();
-    return {
-      relative: formatRelative(date, locale, this.clock()),
-      exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
-    };
   }
 }
 

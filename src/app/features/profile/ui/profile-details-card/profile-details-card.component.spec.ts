@@ -1,7 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { vi } from 'vitest';
-
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ProfileDetails,
@@ -125,54 +123,6 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.textContent).toMatch(/ahora son las \d{1,2}:\d{2}/);
     });
 
-    it('shows the activity inside the card, with relative dates', () => {
-      const root = setUp({
-        ...FILLED,
-        lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-        firstAccessAt: '2026-03-03T09:15:00Z',
-      });
-      const text = root.textContent ?? '';
-
-      expect(text).toContain('Actividad de la cuenta');
-      expect(text).toContain('Último acceso');
-      expect(text).toContain('hace 2 horas');
-      expect(text).toContain('Miembro desde');
-    });
-
-    it('omits the activity when the user has not signed in yet', () => {
-      const root = setUp(FILLED);
-
-      expect(root.textContent).not.toContain('Actividad de la cuenta');
-    });
-
-    it('asks to see the access history from the activity block', () => {
-      const root = setUp({ ...FILLED, lastAccessAt: new Date().toISOString() });
-      let requested = false;
-      fixture.componentInstance.historyRequested.subscribe(() => (requested = true));
-
-      buttonByText(root, 'Ver historial de accesos').click();
-
-      expect(requested).toBe(true);
-    });
-
-    it('keeps "hace X" current while the card stays open, without a page reload', () => {
-      vi.useFakeTimers();
-      try {
-        const root = setUp({
-          ...FILLED,
-          lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-        });
-        expect(root.textContent).toContain('hace 2 horas');
-
-        vi.advanceTimersByTime(60 * 60 * 1000);
-        fixture.detectChanges();
-
-        expect(root.textContent).toContain('hace 3 horas');
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
     it('asks to edit when the button is pressed', () => {
       const root = setUp(FILLED);
       let requested = false;
@@ -192,17 +142,6 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.querySelector('dl')).toBeFalsy();
       expect(root.textContent).toContain('Guardar cambios');
       expect(root.textContent).toContain('Cancelar');
-    });
-
-    it('keeps showing the activity and "View history" while the form is open', () => {
-      const root = setUp(
-        { ...FILLED, lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() },
-        true,
-      );
-
-      expect(root.textContent).toContain('Actividad de la cuenta');
-      expect(root.textContent).toContain('hace 2 horas');
-      expect(root.textContent).toContain('Ver historial de accesos');
     });
 
     it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {

@@ -66,8 +66,11 @@ describe('ProfilePageComponent accent colour', () => {
         {
           provide: ToastService,
           useValue: {
-            success: (title: string): void => void toasts.push({ kind: 'success', title }),
-            info: (title: string): void => void toasts.push({ kind: 'info', title }),
+            show: (kind: string, title: string): string => {
+              toasts.push({ kind, title });
+              return String(toasts.length);
+            },
+            dismiss: (id: string): void => void toasts.splice(Number(id) - 1, 1),
           },
         },
       ],
@@ -131,9 +134,20 @@ describe('ProfilePageComponent accent colour', () => {
     expect(toasts).toEqual([
       {
         kind: 'success',
-        title: `Color guardado: ${ACCENT_PRESETS[2].hex.toUpperCase()}`,
+        title: 'Color guardado',
       },
     ]);
+  });
+
+  it('keeps a single notice on screen when the colour is saved again and again', () => {
+    openTab('Apariencia y color');
+    pickPreset(2);
+    button('Guardar').click();
+    button('Guardar').click();
+    button('Guardar').click();
+    fixture.detectChanges();
+
+    expect(toasts).toEqual([{ kind: 'success', title: 'Color guardado' }]);
   });
 
   it('goes back to the theme accent on reset and says so', () => {

@@ -16,7 +16,7 @@ import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
-import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
+import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -25,7 +25,7 @@ import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 /**
@@ -318,6 +318,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -963,6 +970,7 @@ describe('PlayComponent', () => {
                   refreshVisibility: vi.fn(),
                   startReading: vi.fn(),
                   finishReading: vi.fn(),
+                  startCelebration: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -1024,6 +1032,89 @@ describe('PlayComponent', () => {
 
       expect(html.textContent).toContain('Vista previa del docente');
       expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('shows a teacher the detail of the chest and a button to see its content', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Ver contenido');
+      expect(html.textContent).toContain('Vista previa del docente');
+      // A student reads; a teacher only looks.
+      expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('lets a teacher open the content and close it without registering a reading', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+      const markContentRead = vi.spyOn(TestBed.inject(RoadmapStore), 'markContentRead');
+      const chest = chestOf('u1-a1', 'u1');
+      await walkUpTo(fixture, chest);
+
+      fixture.componentInstance.startReading(chest);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      const html = fixture.nativeElement as HTMLElement;
+      const button = html.querySelector<HTMLElement>('.hud-panel-reading .hud-btn');
+      expect(button?.textContent).toContain('Cerrar');
+      expect(html.textContent).not.toContain('Finalizar');
+
+      fixture.componentInstance.finishReading();
+      fixture.detectChanges();
+
+      expect(markContentRead).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.visitedIds()).not.toContain('u1-a1');
+      expect(html.querySelector('.hud-panel-reading')).toBeNull();
+    });
+
+    it('falls back to the roadmap data for a teacher when the backend refuses the detail', async () => {
+      class Refusing extends InMemoryRoadmapAdapter {
+        override getNodeDetail(): Observable<NodeDetail> {
+          return throwError(() => ({ status: 403 }));
+        }
+      }
+      const fixture = await openSection('u1', Refusing, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Introducción de la unidad');
+      expect(html.textContent).toContain('Vista previa del docente');
+      expect(html.textContent).not.toContain('No se pudo cargar el contenido');
+    });
+
+    it('completes a unit without challenges by reading its chests: it has no tower to pass', async () => {
+      class ContentOnly extends InMemoryRoadmapAdapter {
+        override getRoadmap(courseId: string): Observable<Roadmap> {
+          return super.getRoadmap(courseId).pipe(
+            map(roadmap => ({
+              ...roadmap,
+              sections: roadmap.sections.map(section =>
+                section.id === 'u1'
+                  ? { ...section, activities: section.activities.filter(a => a.type === 'theory') }
+                  : section,
+              ),
+            })),
+          );
+        }
+      }
+      const fixture = await openSection('u1', ContentOnly);
+      const component = fixture.componentInstance;
+      const layout = (component as unknown as { layout: WorldLayout }).layout;
+
+      expect(component.towerIds()).toEqual([]);
+      expect(layout.attachments.length).toBeGreaterThan(0);
+      // Its stretch needs nothing to open, and the unit is not done before reading.
+      expect(component.isOpenGroup('__content_u1')).toBe(true);
+      expect(component.allComplete()).toBe(false);
+
+      for (const chest of layout.attachments) {
+        component.startReading(chest);
+        component.finishReading();
+      }
+      fixture.detectChanges();
+
+      expect(component.allComplete()).toBe(true);
     });
 
     it('never shows a chest of a locked unit: the island is blocked instead', async () => {
@@ -2497,5 +2588,91 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a2', status: 'ready' });
     });
+  });
+});
+
+describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () => {
+  const GROUPS = [
+    { id: 'g-1', name: '2W1' },
+    { id: 'g-2', name: '2W2' },
+  ];
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  /**
+   * Opens the unit `u1` of the seed course for a student whose roadmap the backend filters by
+   * group: it answers only when asked with `answeredGroup`, and otherwise as the real backend does
+   * when no group was chosen (400 with the student's groups).
+   */
+  async function openUnit(
+    chosenGroup: string | null,
+    answeredGroup = 'g-2',
+  ): Promise<{ comp: HexWorldPageComponent; navigate: MockInstance<Router['navigate']> }> {
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: worldStub() }] },
+      })
+      .compileComponents();
+
+    const port = TestBed.inject(RoadmapDataPort);
+    const original = port.getRoadmap.bind(port);
+    vi.spyOn(port, 'getRoadmap').mockImplementation((id: string, groupId?: string) =>
+      groupId === answeredGroup
+        ? original(id)
+        : throwError(() => ({ status: 400, availableGroups: GROUPS })),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    // The student picked the group in the archipelago before entering the unit.
+    const store = TestBed.inject(RoadmapStore);
+    store.open(COURSE_SEED_ID);
+    if (chosenGroup) store.selectGroup(chosenGroup);
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    return { comp: fixture.componentInstance, navigate };
+  }
+
+  it('reads the unit with the group chosen in the archipelago, so the world is found', async () => {
+    const { comp, navigate } = await openUnit('g-2');
+
+    expect(comp.missing()).toBe(false);
+    expect(comp.title()).toContain('Fundamentos');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('sends a student who reached the unit without a group to the archipelago to pick one', async () => {
+    const { navigate } = await openUnit(null);
+
+    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID], { replaceUrl: true });
   });
 });

@@ -20,21 +20,21 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericIconButton,
+  GenericPageLoading,
   GenericInput,
   GenericMenuItem,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
   AUTHORING_TEMPLATE_PATHS,
@@ -60,7 +60,10 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import { isInlineType } from '../../data-access/inline-attempt.models';
-import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
@@ -88,13 +91,13 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericPageLoading,
     GenericSpinner,
-    GenericIconButton,
+    GenericTitle,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericTabs,
-    OverlayFocusDirective,
     RubricAuthoringTabComponent,
     AutoGradingPageComponent,
     ChallengeCalibrationPanelComponent,
@@ -114,11 +117,17 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
       >
         <header class="challenge-header">
           <div class="challenge-heading">
-            <a genericButton variant="ghost" size="sm" [routerLink]="backTarget()">
+            <a
+              genericButton
+              variant="ghost"
+              size="sm"
+              [routerLink]="backTarget()"
+              [state]="backState()"
+            >
               <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
               {{ backLabelKey() | t }}
             </a>
-            <h1>{{ challengeTitle() }}</h1>
+            <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
           </div>
           <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
             <span class="status" [class.status-dirty]="headerDirty()">
@@ -141,7 +150,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               {{ 'practicalAuthoringV2.cancel' | t }}
             </generic-button>
             <generic-button
-              variant="gold"
+              variant="primary"
               size="md"
               [disabled]="!headerCanSave()"
               (click)="saveHeader()"
@@ -190,19 +199,21 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           [attr.aria-labelledby]="authoringTabs.tabId('content')"
         >
           @if (saveError(); as error) {
-            <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
             </generic-callout>
           }
+          <generic-page-loading
+            [title]="'practicalAuthoringV2.loading' | t"
+            [level]="2"
+            [loading]="service.challenge.isLoading() || filesResource.isLoading()"
+          />
           @if (service.challenge.isLoading() || filesResource.isLoading()) {
-            <section class="state state-loading" aria-live="polite">
-              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
-              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
-            </section>
+            <!-- The page loading above covers the first load. -->
           } @else if (service.challenge.error() || filesResource.error()) {
             <generic-callout
               class="state"
-              tone="red"
+              tone="danger"
               [title]="'practicalAuthoringV2.loadError' | t"
             >
               <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
@@ -237,49 +248,53 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
                   <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
                   <div class="explorer-actions">
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
                       [title]="'practicalAuthoringV2.newFile' | t"
                       (click)="beginCreation('file')"
                     >
                       <i class="codicon codicon-new-file" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFile' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
                       [title]="'practicalAuthoringV2.newFolder' | t"
                       (click)="beginCreation('folder')"
                     >
                       <i class="codicon codicon-new-folder" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFolder' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
                       [title]="'practicalAuthoringV2.fromTemplate' | t"
                       (click)="beginCreation('template')"
                     >
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.fromTemplateShort' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
-                      [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
                       [title]="'practicalAuthoringV2.collapseExplorer' | t"
                       aria-controls="authoring-explorer"
                       aria-expanded="true"
                       (click)="toggleExplorer()"
                     >
                       <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.collapseExplorerShort' | t }}
                     </button>
                   </div>
                 </div>
@@ -394,6 +409,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <app-auto-grading-page
                 [challengeId]="challengeId()"
                 [gradingYaml]="file.content"
+                [testFiles]="draftFiles()"
                 (gradingYamlChange)="editContent($event, file.path)"
               />
             } @else {
@@ -424,56 +440,37 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           />
         }
         @if (deleteTarget(); as target) {
-          <generic-modal
-            tone="danger"
-            size="sm"
+          <generic-confirm-modal
+            destructive
             [open]="true"
             [title]="'practicalAuthoringV2.deleteTitle' | t"
-            [subtitle]="target.path"
-            [closeLabel]="'practicalAuthoringV2.cancelDelete' | t"
-            (closed)="cancelDeletion()"
+            [message]="
+              (target.isFolder
+                ? 'practicalAuthoringV2.deleteFolderConfirmation'
+                : 'practicalAuthoringV2.deleteFileConfirmation'
+              ) | t: { path: target.path }
+            "
+            [confirmLabel]="'practicalAuthoringV2.delete' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmDeletion()"
+            (cancelled)="cancelDeletion()"
           >
-            <p>
-              {{
-                (target.isFolder
-                  ? 'practicalAuthoringV2.deleteFolderConfirmation'
-                  : 'practicalAuthoringV2.deleteFileConfirmation'
-                ) | t: { path: target.path }
-              }}
-            </p>
             <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
-            <div footer class="creation-actions">
-              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelDeletion()">
-                {{ 'practicalAuthoringV2.cancel' | t }}
-              </generic-button>
-              <generic-button variant="danger" size="sm" (click)="confirmDeletion()">
-                {{ 'practicalAuthoringV2.delete' | t }}
-              </generic-button>
-            </div>
-          </generic-modal>
+          </generic-confirm-modal>
         }
         @if (pendingLeave()) {
-          <generic-modal
-            size="sm"
+          <generic-confirm-modal
+            destructive
             [open]="true"
             [title]="'practicalAuthoringV2.rubricLeave.title' | t"
-            [subtitle]="'practicalAuthoringV2.rubricLeave.description' | t"
-            [closeLabel]="'practicalAuthoringV2.rubricLeave.stay' | t"
-            (closed)="cancelLeave()"
+            [message]="'practicalAuthoringV2.rubricLeave.description' | t"
+            [confirmLabel]="'practicalAuthoringV2.rubricLeave.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.rubricLeave.stay' | t"
+            (confirmed)="confirmLeave()"
+            (cancelled)="cancelLeave()"
           >
-            <generic-callout
-              tone="warning"
-              [title]="'practicalAuthoringV2.rubricLeave.warning' | t"
-            />
-            <div footer class="creation-actions">
-              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelLeave()">
-                {{ 'practicalAuthoringV2.rubricLeave.stay' | t }}
-              </generic-button>
-              <generic-button variant="danger" size="sm" (click)="confirmLeave()">
-                {{ 'practicalAuthoringV2.rubricLeave.confirm' | t }}
-              </generic-button>
-            </div>
-          </generic-modal>
+            <p>{{ 'practicalAuthoringV2.rubricLeave.warning' | t }}</p>
+          </generic-confirm-modal>
         }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
       </section>
@@ -500,6 +497,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Course context carried by the entry link (`origin=course`). */
   private readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
+  readonly backState = computed(() =>
+    nodeHandBackState(this.authoringContext(), this.challengeId()),
   );
 
   /** Back destination: the safe course return URL, or the catalog standalone. */
@@ -1120,7 +1122,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   confirmDeletion(): void {
     const target = this.deleteTarget();
-    if (!target || this.saving()) return;
+    // The kit dialog closes itself before emitting `confirmed`; clear the target so a click that
+    // lands while saving does not leave a closed dialog that `[open]="true"` can never reopen.
+    if (!target || this.saving()) {
+      this.deleteTarget.set(null);
+      return;
+    }
     const removes = (path: string): boolean =>
       path === target.path || (target.isFolder && path.startsWith(`${target.path}/`));
     const remainingFiles = this.draftFiles().filter(file => !removes(file.path));

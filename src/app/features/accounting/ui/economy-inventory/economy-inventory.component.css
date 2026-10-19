@@ -18,7 +18,7 @@
   font-size: var(--fs-small);
 }
 
-/* Suitcase: a handle above a card with one compartment per scope; the mascot peeks over it. */
+/* Suitcase: a card with one compartment per scope; the mascot peeks over it. */
 .suitcase {
   --peek: 4.5rem;
 
@@ -45,19 +45,6 @@
   position: sticky;
   top: var(--space-4);
   grid-area: detail;
-}
-
-.handle {
-  position: absolute;
-  top: calc(var(--peek) - var(--space-4));
-  left: 50%;
-  width: 7.5rem;
-  height: 1.625rem;
-  border: var(--border-width) solid var(--border-subtle);
-  border-bottom: 0;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  box-shadow: inset 0 0 0 6px var(--bg-surface-alt);
-  transform: translateX(-50%);
 }
 
 .suitcase-body {
@@ -368,7 +355,7 @@
 /* On a phone the mascot would only push the suitcase down, so it stays out. */
 @media (width < 620px) {
   .suitcase {
-    --peek: var(--space-4);
+    --peek: 0;
   }
 
   .mascot {

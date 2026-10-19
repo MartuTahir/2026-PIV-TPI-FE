@@ -103,7 +103,7 @@ let nextMentionListId = 0;
       @if (isLoading()) {
         <generic-spinner [label]="'chat.courseChannel.loading' | t" />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
             {{ 'chat.courseChannel.retry' | t }}
@@ -134,13 +134,13 @@ let nextMentionListId = 0;
         }
 
         @if (readOnly()) {
-          <generic-callout tone="gold" [title]="'chat.courseChannel.readOnlyTitle' | t">
+          <generic-callout tone="warning" [title]="'chat.courseChannel.readOnlyTitle' | t">
             <p>{{ 'chat.courseChannel.readOnlyNotice' | t }}</p>
           </generic-callout>
         }
 
         @if (sendError(); as message) {
-          <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
             <p>{{ message }}</p>
           </generic-callout>
         }

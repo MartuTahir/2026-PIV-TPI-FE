@@ -7,12 +7,20 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCoinDelta,
   GenericEmptyState,
+  GenericIcon,
+  GenericItemIcon,
+  GenericSectionCard,
   GenericSegmented,
+  GenericSkeleton,
   GenericSpinner,
   GenericSubtitle,
   GenericTitle,
@@ -25,13 +33,18 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import {
   CUSTOM_PERIOD,
   customWindow,
+  isMovementResourceFilter,
+  isMovementScope,
   periodMonths,
   periodStart,
+  scopeMovements,
   toWalletMovements,
 } from '../../data-access/accounting-movements';
 import type {
   MovementPeriod,
   MovementResourceFilter,
+  MovementScope,
+  WalletMovement,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
 import {
@@ -57,6 +70,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  */
 const MOVEMENTS_PAGE_SIZE = 100;
 
+/** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
+const RECENT_COUNT = 5;
+
+/** Section of Economía a route of this page shows. */
+type AccountingView = 'wallet' | 'movements' | 'inventory';
+
 /** True when the ledger holds more movements than the page received. */
 function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
   return !!page && page.totalElements > page.content.length;
@@ -64,16 +83,26 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 
 /**
  * Container page: economy of the current user. A course switcher drives the
- * lives / coins / XP strip, the wallet (movements + compact inventory) and the
- * full inventory with drag and drop. "Mercado" leads to the market of the course.
+ * lives / coins / XP strip, the wallet (latest movements and auctions + compact inventory),
+ * the full list of movements and the full inventory with drag and drop. "Mercado" leads to
+ * the market of the course.
  */
 @Component({
   selector: 'app-accounting-page',
   imports: [
     TPipe,
+    NgTemplateOutlet,
+    RouterLink,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCoinDelta,
     GenericEmptyState,
+    GenericIcon,
+    GenericItemIcon,
+    GenericSectionCard,
     AccountingLoadErrorComponent,
     GenericSegmented,
+    GenericSkeleton,
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
@@ -99,20 +128,52 @@ export class AccountingPageComponent {
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
 
-  private readonly viewData = toSignal(
-    this.route.data.pipe(map(data => data['view'] === 'inventory')),
-    {
-      initialValue: false,
-    },
+  /** Section of the route: the wallet, the full list of movements or the inventory. */
+  protected readonly view = toSignal(
+    this.route.data.pipe(
+      map((data): AccountingView => (data['view'] as AccountingView | undefined) ?? 'wallet'),
+    ),
+    { initialValue: 'wallet' },
+  );
+  protected readonly isInventory = computed(() => this.view() === 'inventory');
+  protected readonly isMovements = computed(() => this.view() === 'movements');
+
+  /** Movements the full list shows (`?scope=auctions` for the auctions only). */
+  protected readonly scope = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params): MovementScope => {
+        const scope = params.get('scope');
+        return isMovementScope(scope) ? scope : 'all';
+      }),
+    ),
+    { initialValue: 'all' },
+  );
+  /** Resource the full list opens filtered by (`?resource=`), set by the stats shortcuts. */
+  private readonly resourceParam = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params): MovementResourceFilter => {
+        const resource = params.get('resource');
+        return isMovementResourceFilter(resource) ? resource : 'all';
+      }),
+    ),
+    { initialValue: 'all' },
   );
 
-  /** Section of the route: `/accounting` is the wallet, `/accounting/inventory` the inventory. */
-  protected readonly isInventory = this.viewData;
-  protected readonly section = computed(() =>
-    this.isInventory()
-      ? { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' }
-      : { label: this.label('accounting.page.wallet'), href: '/accounting' },
-  );
+  protected readonly section = computed(() => {
+    switch (this.view()) {
+      case 'inventory':
+        return { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' };
+      case 'movements':
+        return {
+          label: this.label(
+            this.scope() === 'auctions' ? 'accounting.page.auctions' : 'accounting.page.movements',
+          ),
+          href: '/accounting/movements',
+        };
+      default:
+        return { label: this.label('accounting.page.wallet'), href: '/accounting' };
+    }
+  });
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
   protected readonly rangeFrom = signal('');
@@ -155,10 +216,16 @@ export class AccountingPageComponent {
     return error ? toAccountingLoadError(error) : undefined;
   });
 
-  /** Narrowed by the stats shortcuts; goes back to "all" whenever the course changes, however it changed. */
-  protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
-    source: this.courseId,
-    computation: () => 'all',
+  /**
+   * Narrowed by the stats shortcuts through `?resource=`; goes back to it (or "all") whenever the
+   * course changes, however it changed.
+   */
+  protected readonly resourceFilter = linkedSignal<
+    { courseId: string | undefined; resource: MovementResourceFilter },
+    MovementResourceFilter
+  >({
+    source: () => ({ courseId: this.courseId(), resource: this.resourceParam() }),
+    computation: ({ resource }) => resource,
   });
 
   protected readonly courseOptions = computed<GenericSegmentedOption[]>(() =>
@@ -202,6 +269,26 @@ export class AccountingPageComponent {
       key => this.label(key),
     ),
   );
+  /** Movements of the full list: every one, or only the auctions won. */
+  protected readonly listedMovements = computed(() =>
+    scopeMovements(this.movements(), this.scope()),
+  );
+  /** Latest movements of the wallet, newest first. */
+  protected readonly recentMovements = computed(() => this.movements().slice(0, RECENT_COUNT));
+  /** Latest auctions won, newest first. */
+  protected readonly recentAuctions = computed(() =>
+    scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
+  );
+  private readonly shortDate = computed(
+    () =>
+      new Intl.DateTimeFormat(this.i18n.locale(), {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+  );
+
   /** The count received when either ledger was cut, so the list states how many were shown. */
   protected readonly truncatedAt = computed(() => {
     const coins = this.coinsResource.value();
@@ -223,6 +310,27 @@ export class AccountingPageComponent {
   private label(key: string): string {
     this.i18n.lang();
     return this.i18n.t(key);
+  }
+
+  /** Query params of the full list of movements, keeping the course. */
+  protected movementsParams(scope: MovementScope): Record<string, string> {
+    const courseId = this.courseId();
+    return {
+      ...(courseId ? { course: courseId } : {}),
+      ...(scope === 'auctions' ? { scope } : {}),
+    };
+  }
+
+  /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
+  protected movementMeta(movement: WalletMovement): string {
+    return this.shortDate().format(movement.occurredAt);
+  }
+
+  /** Unit written after the amount of a movement, in singular or plural. */
+  protected movementUnit(movement: WalletMovement): string {
+    const one = Math.abs(movement.amount) === 1;
+    const unit = movement.resource === 'lives' ? 'life' : 'coin';
+    return this.label(`accounting.movements.units.${unit}${one ? 'One' : 'Other'}`);
   }
 
   protected goToInventory(): void {
@@ -283,8 +391,14 @@ export class AccountingPageComponent {
       });
   }
 
+  /** Shortcut of the stats strip of the wallet: opens the full list filtered by the resource. */
   protected filterBy(resource: MovementResourceFilter): void {
-    this.resourceFilter.set(resource);
+    void this.router.navigate(['/accounting/movements'], {
+      queryParams: {
+        ...this.movementsParams('all'),
+        ...(resource === 'all' ? {} : { resource }),
+      },
+    });
   }
 
   protected reloadMovements(): void {

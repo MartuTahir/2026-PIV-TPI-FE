@@ -194,7 +194,7 @@ describe('ParameterHistoryPageComponent', () => {
   it('should link back to the catalog', async () => {
     await createFixture({ value: [] });
 
-    const back = element().querySelector('a.tpi-back');
+    const back = element().querySelector('generic-back-link a');
 
     expect(back?.getAttribute('href')).toBe('/admin/parameters');
   });

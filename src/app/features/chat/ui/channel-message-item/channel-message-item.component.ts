@@ -1,8 +1,26 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericIcon,
+  GenericPopover,
+} from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
@@ -12,6 +30,13 @@ import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profil
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One entry of the actions menu of a message. */
+interface MessageMenuItem {
+  readonly id: 'reply' | 'copy' | 'report';
+  readonly label: string;
+  readonly danger?: boolean;
+}
 
 /** One line of a course channel, already resolved for the view. */
 export interface CourseChannelMessage {
@@ -51,6 +76,9 @@ export interface CourseChannelMessage {
     TPipe,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericPopover,
     InstitutionalMessageBadgeComponent,
     VisionColorPipe,
     UserMiniProfileComponent,
@@ -66,6 +94,7 @@ export interface CourseChannelMessage {
       [class.message--blocked]="isBlocked()"
       [class.message--highlighted]="message().highlighted"
       [class.message--pending]="isPending()"
+      [class.message--with-menu]="hasMenu()"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">
@@ -128,11 +157,41 @@ export interface CourseChannelMessage {
           </span>
         } @else if (message().appealPending) {
           <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
-        } @else if (canReport()) {
-          <generic-button variant="ghost" size="sm" type="button" (click)="appeal.emit()">
-            {{ 'chat.channel.actionReport' | t }}
-          </generic-button>
         }
+      }
+      @if (hasMenu()) {
+        <div class="message__actions">
+          <generic-popover
+            placement="bottom"
+            alignment="end"
+            [width]="168"
+            [triggerLabel]="menuLabel()"
+            [panelLabel]="menuLabel()"
+            [open]="menuOpen()"
+            (openChange)="menuOpen.set($event)"
+          >
+            <span popoverTrigger class="message__chevron" aria-hidden="true">
+              <generic-icon name="chevron" [size]="14" />
+            </span>
+            <ul class="message-menu" role="list">
+              @for (item of menuItems(); track item.id) {
+                <li class="message-menu__row" [class.message-menu__row--danger]="item.danger">
+                  <button
+                    genericButton
+                    type="button"
+                    variant="quiet"
+                    size="sm"
+                    class="message-menu__item"
+                    [class.message-menu__item--danger]="item.danger"
+                    (click)="onMenuSelect(item)"
+                  >
+                    {{ item.label }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </generic-popover>
+        </div>
       }
     </article>
   `,
@@ -146,6 +205,7 @@ export interface CourseChannelMessage {
     }
 
     .message {
+      position: relative;
       display: grid;
       gap: 0.35rem;
       max-width: min(36rem, 85%);
@@ -187,6 +247,77 @@ export interface CourseChannelMessage {
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+    }
+
+    /* A small down arrow in the corner of the bubble: it takes no room of its own. */
+    .message__actions {
+      position: absolute;
+      top: 0.25rem;
+      right: 0.25rem;
+      border-radius: var(--radius-control);
+      background: inherit;
+      opacity: 0;
+      transition: opacity 120ms ease;
+    }
+
+    .message--with-menu .message__meta {
+      padding-right: 1.75rem;
+    }
+
+    /* The arrow is small, but the click target keeps 24px (WCAG 2.2 target size). */
+    .message__chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    .message__chevron generic-icon {
+      transform: rotate(90deg);
+    }
+
+    .message-menu {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      margin: 0;
+      padding: var(--space-1);
+      list-style: none;
+    }
+
+    .message-menu__item {
+      width: 100%;
+      justify-content: flex-start;
+    }
+
+    .message-menu__item--danger {
+      color: var(--tpi-danger);
+    }
+
+    .message-menu__row--danger {
+      margin-top: var(--space-1);
+      padding-top: var(--space-1);
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .message:hover .message__actions,
+    .message:focus-within .message__actions,
+    .message__actions:has([aria-expanded='true']) {
+      opacity: 1;
+    }
+
+    /* No hover on touch screens: the dots stay visible there. */
+    @media (hover: none) {
+      .message__actions {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .message__actions {
+        transition: none;
+      }
     }
 
     .message__name {
@@ -285,7 +416,33 @@ export class ChannelMessageItemComponent {
   readonly message = input.required<CourseChannelMessage>();
   /** When true, teacher messages also carry the institutional badge (HU3/4). */
   readonly institutional = input(false);
+  /** Report of someone else's message, or appeal of the author's own blocked one: same flow. */
   readonly appeal = output<void>();
+  /** The person picked "Responder". The reply itself is built by a later feature. */
+  readonly reply = output<void>();
+
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // The popover ignores a click that lands in another overlay, and the chat panel is itself
+    // inside the overlay of the topbar: so while the menu is open, any click outside it closes it.
+    effect(onCleanup => {
+      if (!this.menuOpen()) return;
+      const closeOnOutsideClick = (event: Event): void => {
+        const target = event.target instanceof Element ? event.target : null;
+        // This arrow toggles the menu by itself and a click inside the menu is a choice.
+        if (target?.closest('.message-menu')) return;
+        const arrow = target?.closest('.message__actions');
+        if (arrow && this.host.nativeElement.contains(arrow)) return;
+        this.menuOpen.set(false);
+      };
+      this.document.addEventListener('click', closeOnOutsideClick);
+      onCleanup(() => this.document.removeEventListener('click', closeOnOutsideClick));
+    });
+  }
 
   readonly isTeacher = computed(() => {
     const role = this.message().authorRole;
@@ -315,6 +472,49 @@ export class ChannelMessageItemComponent {
       !this.message().appealPending &&
       SERVER_MESSAGE_ID.test(this.message().id),
   );
+
+  /** Only a delivered message has actions: the others are still being sent, reviewed or blocked. */
+  protected readonly hasMenu = computed(() => this.message().status === 'DELIVERED');
+
+  protected readonly menuLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('chat.channel.menuLabel', { name: this.heading() });
+  });
+
+  protected readonly menuOpen = signal(false);
+
+  protected readonly menuItems = computed<MessageMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: MessageMenuItem[] = [
+      { id: 'reply', label: this.i18n.t('chat.channel.actionReply') },
+      { id: 'copy', label: this.i18n.t('chat.channel.actionCopy') },
+    ];
+    if (this.canReport()) {
+      items.push({ id: 'report', label: this.i18n.t('chat.channel.actionReport'), danger: true });
+    }
+    return items;
+  });
+
+  protected onMenuSelect(item: MessageMenuItem): void {
+    this.menuOpen.set(false);
+    if (item.id === 'reply') {
+      this.reply.emit();
+    } else if (item.id === 'copy') {
+      void this.copyText();
+    } else if (item.id === 'report') {
+      this.appeal.emit();
+    }
+  }
+
+  private async copyText(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.message().text);
+      this.toast.success(this.i18n.t('chat.channel.copied'));
+    } catch {
+      // No clipboard in an insecure context, or the browser refused it.
+      this.toast.error(this.i18n.t('chat.channel.copyFailed'));
+    }
+  }
 
   readonly showInstitutional = computed(() => this.institutional() && this.isTeacher());
 

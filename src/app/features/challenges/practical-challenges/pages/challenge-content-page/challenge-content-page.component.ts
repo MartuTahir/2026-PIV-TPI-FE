@@ -22,6 +22,7 @@ import {
   GenericEmptyState,
   GenericTextarea,
   GenericPageLoading,
+  GenericSpinner,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
@@ -67,7 +68,10 @@ import {
 } from '../../data-access/inline-answer-key';
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
-import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 
 /**
@@ -103,30 +107,9 @@ const isChallengeType = (value: string | undefined): value is ChallengeType =>
 const TEST_EXTENSION = '.java';
 
 /**
- * Practical challenge types the professor can choose in the Motor hand-off; the
- * label comes from `contentPage.type.<value>`. The language stays Java.
+ * Practical challenge types with a working preparation flow.
  */
-const PRACTICAL_TYPES: readonly ChallengeType[] = [
-  ChallengeType.AlgorithmsWithAutomaticTests,
-  ChallengeType.Refactoring,
-  ChallengeType.TimedHackathon,
-  ChallengeType.ArchitectureAndMicroservicesModeling,
-  ChallengeType.CodeCompletion,
-  ChallengeType.BugHunting,
-  ChallengeType.VirtualPeerCodeReview,
-  ChallengeType.SokobanCodeGates,
-];
-
-/**
- * Types with a working flow. The rest are listed as coming soon: the backend
- * rejects them before creating any repository.
- */
-const SUPPORTED_TYPES: readonly ChallengeType[] = [
-  ChallengeType.AlgorithmsWithAutomaticTests,
-  ChallengeType.BugHunting,
-  ChallengeType.CodeCompletion,
-  ChallengeType.SokobanCodeGates,
-];
+const SUPPORTED_TYPES: readonly ChallengeType[] = [ChallengeType.AlgorithmsWithAutomaticTests];
 
 /**
  * Tells whether a kind is a test case.
@@ -393,13 +376,16 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericTextarea,
     InlineKeyEditorComponent,
     GenericPageLoading,
+    GenericSpinner,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
     TPipe,
   ],
   template: `
     <section class="content">
-      <a [routerLink]="backTarget()" class="content__back">{{ backLabelKey() | t }}</a>
+      <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
+        {{ backLabelKey() | t }}
+      </a>
 
       <generic-page-loading
         [loading]="pageLoading()"
@@ -449,11 +435,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <label for="type">{{ 'contentPage.challengeType' | t }}</label>
                 <select id="type" formControlName="type">
                   @for (option of typeOptions; track option) {
-                    <option [value]="option" [disabled]="!isSupportedType(option)">
+                    <option [value]="option">
                       {{ 'contentPage.type.' + option | t }}
-                      @if (!isSupportedType(option)) {
-                        {{ 'contentPage.comingSoon' | t }}
-                      }
                     </option>
                   }
                 </select>
@@ -461,7 +444,7 @@ const writeEditorHeight = (key: string, height: number): void => {
             </div>
             <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
             <generic-button
-              variant="gold"
+              variant="primary"
               size="sm"
               type="submit"
               [disabled]="
@@ -545,8 +528,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
               }
               <generic-button
-                variant="gold"
-                size="lg"
+                variant="primary"
+                size="md"
                 [disabled]="savingContent()"
                 (click)="saveContent()"
               >
@@ -637,7 +620,13 @@ const writeEditorHeight = (key: string, height: number): void => {
                       [theme]="monacoTheme()"
                     />
                   } @placeholder {
-                    <div class="files__editor-loading">{{ 'contentPage.loadingEditor' | t }}</div>
+                    <div class="files__editor-loading">
+                      <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                    </div>
+                  } @loading {
+                    <div class="files__editor-loading">
+                      <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                    </div>
                   }
                 </div>
                 <div class="file__actions">
@@ -664,8 +653,8 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
               }
               <generic-button
-                variant="gold"
-                size="lg"
+                variant="primary"
+                size="md"
                 [disabled]="savingContent()"
                 (click)="saveContent()"
               >
@@ -727,14 +716,25 @@ const writeEditorHeight = (key: string, height: number): void => {
                     [theme]="monacoTheme()"
                   />
                 } @placeholder {
-                  <div class="files__editor-loading">{{ 'contentPage.loadingEditor' | t }}</div>
+                  <div class="files__editor-loading">
+                    <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                  </div>
+                } @loading {
+                  <div class="files__editor-loading">
+                    <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                  </div>
                 }
               </div>
               @if (addError(); as message) {
                 <p class="add__error">{{ message }}</p>
               }
               <div class="add__actions">
-                <generic-button variant="gold" size="sm" type="submit" [disabled]="addForm.invalid">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="submit"
+                  [disabled]="addForm.invalid"
+                >
                   {{ 'contentPage.add' | t }}
                 </generic-button>
               </div>
@@ -753,12 +753,11 @@ const writeEditorHeight = (key: string, height: number): void => {
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .content {
         display: grid;
-        gap: 1.5rem;
+        gap: var(--page-gap);
       }
 
       .content__back {
@@ -1001,6 +1000,11 @@ export class ChallengeContentPageComponent implements OnDestroy {
     return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
   });
 
+  /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
+  readonly backState = computed(() =>
+    nodeHandBackState(this.authoringContext(), this.challengeId()),
+  );
+
   /** Translation key of the back link, which names the course it returns to. */
   readonly backLabelKey = computed(() =>
     this.authoringContext().returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back',
@@ -1054,19 +1058,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
   readonly templatePaths = TEMPLATE_PATHS;
 
   /**
-   * Type options shown in the hand-off selector.
+   * Supported type options shown in the hand-off selector.
    */
-  readonly typeOptions = PRACTICAL_TYPES;
-
-  /**
-   * Tells whether a type has a working flow; the others are listed as coming
-   * soon and cannot be prepared.
-   * @param type challenge type
-   * @returns whether the type can be prepared
-   */
-  isSupportedType(type: ChallengeType): boolean {
-    return SUPPORTED_TYPES.includes(type);
-  }
+  readonly typeOptions = SUPPORTED_TYPES;
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));
@@ -1778,7 +1772,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
     this.commitContent(() => {
       const returnUrl = this.authoringContext().returnUrl;
       if (returnUrl) {
-        void this.router.navigateByUrl(returnUrl).catch(() => undefined);
+        void this.router
+          .navigateByUrl(returnUrl, { state: this.backState() })
+          .catch(() => undefined);
       } else {
         void this.router.navigate(['/challenges']);
       }

@@ -1,5 +1,33 @@
 <form class="settings-form" novalidate (submit)="onSubmit($event)">
   <div class="groups">
+    <fieldset class="group" role="group" aria-labelledby="h-settings-organization">
+      <div class="title-row">
+        <generic-title id="h-settings-organization" [level]="3">
+          {{ 'admin.settings.groups.organization' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().organization" />
+      </div>
+
+      <div class="fields">
+        <generic-input
+          type="text"
+          [label]="'admin.settings.fields.institutionalDomain.label' | t"
+          [hint]="
+            errors().institutionalDomain
+              ? ''
+              : ('admin.settings.fields.institutionalDomain.hint' | t)
+          "
+          [placeholder]="'institucion.edu'"
+          [error]="errors().institutionalDomain ? (errors().institutionalDomain! | t) : ''"
+          [value]="draft().institutionalDomain"
+          [disabled]="saving()"
+          [required]="true"
+          (valueChange)="fieldChange.emit({ field: 'institutionalDomain', value: $event })"
+          (focusout)="domainBlur.emit()"
+        />
+      </div>
+    </fieldset>
+
     <!-- Each group is named by its heading and not by a legend: a help button inside the legend
          would join the group's name ("… Ayuda: Idioma y región"). The button sits beside it. -->
     <fieldset class="group" role="group" aria-labelledby="h-settings-region">
@@ -140,6 +168,10 @@
 
         <dl class="preview">
           <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.institutionalDomain' | t }}</dt>
+            <dd class="preview-sample">{{ preview().institutionalDomain ?? '—' }}</dd>
+          </div>
+          <div class="preview-row">
             <dt>{{ 'admin.settings.preview.language' | t }}</dt>
             <dd>{{ preview().language }}</dd>
           </div>
@@ -178,17 +210,18 @@
               {{ 'admin.settings.actions.upToDate' | t }}
             }
           </p>
+          <!-- Cancel-like action first and quiet, the main action last (UI standards). -->
           <div class="action-buttons">
-            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
-              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
-            </generic-button>
             <generic-button
               type="button"
-              variant="secondary"
+              variant="ghost"
               [disabled]="!dirty() || saving()"
               (click)="discard.emit()"
             >
               {{ 'admin.settings.actions.discard' | t }}
+            </generic-button>
+            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
+              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
             </generic-button>
           </div>
         </div>

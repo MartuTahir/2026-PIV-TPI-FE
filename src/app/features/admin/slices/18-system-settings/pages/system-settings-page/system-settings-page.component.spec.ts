@@ -48,11 +48,14 @@ describe('SystemSettingsPageComponent', () => {
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
   const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
+  const domainInput = (): HTMLInputElement => inputs()[0];
+  const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
-  const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
+  const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+  /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
-    element.querySelector('generic-drawer [role="dialog"]');
+    element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -105,7 +108,9 @@ describe('SystemSettingsPageComponent', () => {
       'dd/MM/yyyy HH:mm',
       'es-AR',
     ]);
-    expect(inputs().map(input => input.value)).toEqual(['7', '30', '180']);
+    expect(domainInput().value).toBe('institucion.edu');
+    expect(domainInput().placeholder).toBe('institucion.edu');
+    expect(limitInputs().map(input => input.value)).toEqual(['7', '30', '180']);
     expect(selects()[1].selectedOptions[0].textContent).toContain(
       'GMT-03:00 · Córdoba (Argentina)',
     );
@@ -119,7 +124,7 @@ describe('SystemSettingsPageComponent', () => {
 
   it('names what is pending as soon as a setting changes', () => {
     choose(selects()[2], 'yyyy-MM-dd HH:mm');
-    type(inputs()[1], '45');
+    type(limitInputs()[1], '45');
 
     expect(element.textContent).toContain(
       'Sin guardar: Formato de fecha y hora y Período de los reportes.',
@@ -130,7 +135,7 @@ describe('SystemSettingsPageComponent', () => {
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[3], 'en-US');
-    type(inputs()[1], '14');
+    type(limitInputs()[1], '14');
 
     await submit();
 
@@ -146,20 +151,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('asks in a drawer, not a modal, before a language or time zone change reaches every user', async () => {
+  it('asks for confirmation before a language or time zone change reaches every user', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[0], 'en');
 
     await submit();
 
     expect(update).not.toHaveBeenCalled();
-    expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
-    expect(confirmation()?.getAttribute('aria-label')).toBe(
+    expect(confirmation()?.querySelector('h2')?.textContent?.trim()).toBe(
       '¿Aplicar el cambio a toda la plataforma?',
     );
     expect(confirmation()?.textContent).toContain('Antes: Español');
     expect(confirmation()?.textContent).toContain('Después: English');
-    expect(confirmation()!.contains(document.activeElement)).toBe(true);
+    // A global change: the focus starts on the safe button, so Enter does not apply it.
+    expect(document.activeElement).toBe(button('Seguir editando'));
 
     button('Aplicar a toda la plataforma').click();
     await settle();
@@ -190,6 +195,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(confirmation()).toBeNull();
   });
 
+  it('never offers to apply the change again while a save is running', async () => {
+    const pending = new Subject<TypedSystemSetting<SystemSettingKey>>();
+    const update = vi.spyOn(settings, 'update').mockReturnValue(pending);
+    choose(selects()[0], 'en');
+    await submit();
+    button('Aplicar a toda la plataforma').click();
+    await settle();
+
+    await submit();
+
+    expect(confirmation()).toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
   it('drops the confirmation when the language or time zone change is undone', async () => {
     choose(selects()[0], 'en');
     await submit();
@@ -200,26 +219,48 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   it('waits for the admin to leave a limit before pointing at its problem', () => {
-    type(inputs()[1], '3');
+    type(limitInputs()[1], '3');
 
-    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBeNull();
 
-    leave(inputs()[1]);
+    leave(limitInputs()[1]);
 
-    expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
-    expect(inputs()[0].getAttribute('aria-invalid')).toBeNull();
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(limitInputs()[0].getAttribute('aria-invalid')).toBeNull();
     expect(element.textContent).toContain(
       'El período por defecto no puede ser menor que el mínimo.',
     );
 
-    type(inputs()[1], '30');
+    type(limitInputs()[1], '30');
 
-    expect(inputs()[1].getAttribute('aria-invalid')).toBeNull();
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('validates institutional domain, shows error on blur and saves SYS-06', async () => {
+    const update = vi.spyOn(settings, 'update');
+    type(domainInput(), '');
+    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
+
+    leave(domainInput());
+    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
+    expect(element.textContent).toContain('El dominio institucional es obligatorio.');
+
+    type(domainInput(), 'invalid-domain');
+    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
+    expect(element.textContent).toContain(
+      'Ingresá un dominio válido (por ejemplo, institucion.edu).',
+    );
+
+    type(domainInput(), '  MI-UNIVERSIDAD.EDU.AR  ');
+    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', 'mi-universidad.edu.ar']]);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {
     const update = vi.spyOn(settings, 'update');
-    type(inputs()[1], '200');
+    type(limitInputs()[1], '200');
 
     await submit();
 
@@ -227,8 +268,8 @@ describe('SystemSettingsPageComponent', () => {
     expect(element.textContent).toContain(
       'El período por defecto no puede ser mayor que el máximo.',
     );
-    expect(inputs()[1].getAttribute('aria-invalid')).toBe('true');
-    expect(inputs()[2].getAttribute('aria-invalid')).toBe('true');
+    expect(limitInputs()[1].getAttribute('aria-invalid')).toBe('true');
+    expect(limitInputs()[2].getAttribute('aria-invalid')).toBe('true');
   });
 
   it('keeps a rejected value next to its error while applying the others', async () => {
@@ -257,7 +298,7 @@ describe('SystemSettingsPageComponent', () => {
   it('moves focus to the message of a period the server rejected, and says nothing was saved', async () => {
     settings.update = (): Observable<never> =>
       throwError(() => new HttpErrorResponse({ status: 400 }));
-    type(inputs()[2], '200');
+    type(limitInputs()[2], '200');
 
     await submit();
 
@@ -358,6 +399,7 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
+        'Ayuda: Organización',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -375,6 +417,7 @@ describe('SystemSettingsPageComponent', () => {
       }
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
+        'h-settings-organization',
         'h-settings-region',
         'h-settings-formats',
         'h-settings-reports',
@@ -404,6 +447,7 @@ describe('SystemSettingsPageComponent', () => {
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
     it('shows how the saved settings look, beside the form', () => {
+      expect(preview()).toContain('institucion.edu');
       expect(preview()).toContain('Español');
       expect(preview()).toContain('GMT-03:00 · Córdoba (Argentina)');
       expect(preview()).toContain('25/10/2026 14:45');
@@ -414,7 +458,7 @@ describe('SystemSettingsPageComponent', () => {
     it('follows the draft as the admin changes it', () => {
       choose(selects()[2], 'yyyy-MM-dd HH:mm');
       choose(selects()[3], 'en-US');
-      type(inputs()[1], '45');
+      type(limitInputs()[1], '45');
 
       expect(preview()).toContain('2026-10-25 14:45');
       expect(preview()).toContain('1,234,567.89');
@@ -422,9 +466,15 @@ describe('SystemSettingsPageComponent', () => {
     });
 
     it('hides the period while the limits are not valid', () => {
-      type(inputs()[1], '500');
+      type(limitInputs()[1], '500');
 
       expect(preview()).not.toContain('días (entre');
+    });
+
+    it('shows a dash for the domain preview while the domain is invalid', () => {
+      type(domainInput(), 'invalid domain');
+
+      expect(preview()).toContain('Dominio institucional—');
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {

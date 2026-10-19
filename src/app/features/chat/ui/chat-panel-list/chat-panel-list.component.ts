@@ -21,6 +21,7 @@ import {
 import type { GenericTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPanelTab, PanelPersonRow } from '../../data-access/chat-panel.models';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { PanelRow } from '../../data-access/chat-panel.logic';
@@ -49,6 +50,7 @@ const ID_PREFIX = 'chat-panel';
     GenericIcon,
     GenericSkeleton,
     GenericTabs,
+    CountBubbleDirective,
     PresenceDotComponent,
     TPipe,
   ],
