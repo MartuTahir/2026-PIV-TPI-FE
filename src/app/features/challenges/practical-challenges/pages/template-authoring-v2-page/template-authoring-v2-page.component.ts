@@ -20,7 +20,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericIconButton,
   GenericInput,
   GenericMenuItem,
   GenericModal,
@@ -92,7 +91,6 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericButtonStyle,
     GenericCallout,
     GenericSpinner,
-    GenericIconButton,
     GenericInput,
     GenericModal,
     GenericSelect,
@@ -246,49 +244,53 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
                   <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
                   <div class="explorer-actions">
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
                       [title]="'practicalAuthoringV2.newFile' | t"
                       (click)="beginCreation('file')"
                     >
                       <i class="codicon codicon-new-file" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFile' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
                       [title]="'practicalAuthoringV2.newFolder' | t"
                       (click)="beginCreation('folder')"
                     >
                       <i class="codicon codicon-new-folder" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFolder' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
                       [title]="'practicalAuthoringV2.fromTemplate' | t"
                       (click)="beginCreation('template')"
                     >
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.fromTemplateShort' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
-                      [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
                       [title]="'practicalAuthoringV2.collapseExplorer' | t"
                       aria-controls="authoring-explorer"
                       aria-expanded="true"
                       (click)="toggleExplorer()"
                     >
                       <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.collapseExplorerShort' | t }}
                     </button>
                   </div>
                 </div>

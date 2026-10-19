@@ -2786,6 +2786,8 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fijar",
+      "unlockShort": "Liberar",
       "settingsLabel": "Configuración del cuestionario",
       "presentation": "Presentación",
       "scaleLabel": "Escala de la nota",
@@ -2831,7 +2833,7 @@
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
-      "unlockPoints": "Devolver la pregunta {{ position }} al reparto automático",
+      "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
       "automatic": "Auto",
       "editQuestion": "Editar la pregunta {{ position }}",
@@ -4536,6 +4538,7 @@
         "saved": "Guardado {{ time }}"
       },
       "timer": {
+        "show": "Ver tiempo",
         "label": "Tiempo restante",
         "noLimit": "Sin límite de tiempo",
         "aria": "Tiempo restante: {{ time }}",
@@ -4552,6 +4555,8 @@
         "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Ocultar",
+        "unfoldShort": "Mostrar",
         "label": "Preguntas",
         "fold": "Ocultar las preguntas",
         "unfold": "Mostrar las preguntas"
@@ -13264,6 +13269,9 @@
     }
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "Desde template",
+    "collapseExplorerShort": "Ocultar explorador",
+    "expandExplorerShort": "Mostrar explorador",
     "setupRequired": "Primero debés completar la configuración del desafío.",
     "unsaved": "Cambios sin guardar",
     "pendingChange": "{{ count }} cambio pendiente de guardar.",
