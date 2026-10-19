@@ -99,4 +99,23 @@ describe('LlmProviderCardComponent', () => {
 
     expect(text(host)).toContain('(en un curso)');
   });
+
+  // Every card shares one structure (identity and key on top, usage and status below) whether it
+  // has the "Usado por" disclosure or the "Ninguna función" line, so a row of cards lines up.
+  it('placesEveryPieceInTheSameGridAreaWhetherOrNotAFunctionUsesIt', () => {
+    const areaOf = (host: HTMLElement, selector: string): string | undefined => {
+      const element = host.querySelector<HTMLElement>(selector);
+      return element ? getComputedStyle(element).gridArea : undefined;
+    };
+
+    for (const card of [GROQ_CARD, ANTHROPIC_CARD]) {
+      TestBed.resetTestingModule();
+      const host = render(card);
+
+      expect(areaOf(host, '.identity-row')).toBe('identity');
+      expect(areaOf(host, '.key')).toBe('key');
+      expect(areaOf(host, '.usage')).toBe('usage');
+      expect(areaOf(host, '.side')).toBe('side');
+    }
+  });
 });
