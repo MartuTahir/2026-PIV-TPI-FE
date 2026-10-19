@@ -47,7 +47,7 @@ describe('CohortGradesCardsComponent', () => {
     expect(cards[0]).toContain('Aprobado');
     expect(cards[0]).toContain('2 de 3 desafíos aprobados');
     expect(cards[0]).toContain('Sin correcciones pendientes');
-    expect(cards[1]).toContain('Sin legajo');
+    expect(cards[1]).not.toContain('Sin legajo');
     expect(cards[1]).toContain('Sin nota');
     expect(cards[1]).toContain('En curso');
     expect(cards[1]).toContain('1 pendientes de corrección');

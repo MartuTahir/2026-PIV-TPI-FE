@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 
 import {
+  GenericButton,
+  GenericIcon,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -11,49 +13,77 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 
-/** Gradebook toolbar, in list order: search, filters, then the cards/list toggle. */
+/**
+ * Gradebook toolbar, laid out like the participants one: search, the export action and the
+ * cards/list toggle on the first row, then the labelled filters.
+ */
 @Component({
   selector: 'app-cohort-grades-toolbar',
   standalone: true,
-  imports: [GenericSearchField, GenericSelect, GenericSwitch, GenericViewToggle, TPipe],
+  imports: [
+    GenericButton,
+    GenericIcon,
+    GenericSearchField,
+    GenericSelect,
+    GenericSwitch,
+    GenericViewToggle,
+    TPipe,
+  ],
   template: `
-    <div class="toolbar" role="group" [attr.aria-label]="'courses.grades.toolbar.label' | t">
-      <generic-search-field
-        class="search"
-        [(value)]="search"
-        [label]="'courses.grades.toolbar.searchLabel' | t"
-        [placeholder]="'courses.grades.toolbar.searchPlaceholder' | t"
-        [clearLabel]="'courses.grades.toolbar.clearSearch' | t"
-      />
-      @if (groupOptions().length > 1) {
+    <section class="toolbar" [attr.aria-label]="'courses.grades.toolbar.label' | t">
+      <div class="primary-row">
+        <generic-search-field
+          class="search"
+          [(value)]="search"
+          [label]="'courses.grades.toolbar.searchLabel' | t"
+          [placeholder]="'courses.grades.toolbar.searchPlaceholder' | t"
+          [clearLabel]="'courses.grades.toolbar.clearSearch' | t"
+        />
+        <div class="actions">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="!canExport()"
+            (click)="exportRequested.emit()"
+          >
+            <span class="button-content">
+              <generic-icon name="folder" [size]="14" label="" />
+              {{ 'courses.grades.export.button' | t }}
+            </span>
+          </generic-button>
+          <generic-view-toggle
+            [(mode)]="viewMode"
+            [groupLabel]="'courses.grades.toolbar.viewGroup' | t"
+            [cardsLabel]="'courses.grades.toolbar.cards' | t"
+            [cardsTitle]="'courses.grades.toolbar.cardsTitle' | t"
+            [listLabel]="'courses.grades.toolbar.list' | t"
+            [listTitle]="'courses.grades.toolbar.listTitle' | t"
+          />
+        </div>
+      </div>
+
+      <div class="filters" role="group" [attr.aria-label]="'courses.grades.toolbar.filters' | t">
+        @if (groupOptions().length > 1) {
+          <generic-select
+            class="filter"
+            [(value)]="groupId"
+            [label]="'courses.grades.toolbar.group' | t"
+            [options]="groupOptions()"
+          />
+        }
         <generic-select
           class="filter"
-          [(value)]="groupId"
-          [label]="'courses.grades.toolbar.group' | t"
-          [options]="groupOptions()"
+          [(value)]="status"
+          [label]="'courses.grades.toolbar.status' | t"
+          [options]="statusOptions()"
         />
-      }
-      <generic-select
-        class="filter"
-        [(value)]="status"
-        [label]="'courses.grades.toolbar.status' | t"
-        [options]="statusOptions()"
-      />
-      <generic-switch
-        class="pending"
-        [(checked)]="onlyPending"
-        [label]="'courses.grades.toolbar.onlyPending' | t"
-      />
-      <generic-view-toggle
-        class="view"
-        [(mode)]="viewMode"
-        [groupLabel]="'courses.grades.toolbar.viewGroup' | t"
-        [cardsLabel]="'courses.grades.toolbar.cards' | t"
-        [cardsTitle]="'courses.grades.toolbar.cardsTitle' | t"
-        [listLabel]="'courses.grades.toolbar.list' | t"
-        [listTitle]="'courses.grades.toolbar.listTitle' | t"
-      />
-    </div>
+        <generic-switch
+          class="pending"
+          [(checked)]="onlyPending"
+          [label]="'courses.grades.toolbar.onlyPending' | t"
+        />
+      </div>
+    </section>
   `,
   styleUrl: './cohort-grades-toolbar.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +93,8 @@ export class CohortGradesToolbarComponent {
   readonly groupOptions = input.required<GenericSelectOption[]>();
   /** Course status options, the first one meaning "every status". */
   readonly statusOptions = input.required<GenericSelectOption[]>();
+  /** False when the filters leave no student, so there is nothing to export. */
+  readonly canExport = input(true);
 
   readonly search = model('');
   /** Selected group id, `''` for every group. */
@@ -71,4 +103,7 @@ export class CohortGradesToolbarComponent {
   readonly status = model('');
   readonly onlyPending = model(false);
   readonly viewMode = model<ViewMode>('list');
+
+  /** The CSV of the students the filters leave was requested. */
+  readonly exportRequested = output();
 }

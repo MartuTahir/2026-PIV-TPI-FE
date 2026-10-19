@@ -159,15 +159,18 @@ describe('CohortGradesPageComponent', () => {
     expect(text(host.querySelector('[aria-live="polite"]'))).toBe('Cargando calificaciones…');
   });
 
-  it('opens as a list with the grading policy, the grid and a centered pager', async () => {
+  it('opens as a list with the grading policy and the grid, without a pager for one page', async () => {
     const host = await render();
 
-    expect(text(host.querySelector('.policy'))).toContain(
-      'Nota final: promedio de los desafíos obligatorios. Umbral de aprobación: 60.',
-    );
+    const policy = Array.from(host.querySelectorAll('.policy span')).map(text);
+    expect(policy).toEqual([
+      'Nota final: promedio de los desafíos obligatorios · Aprueba con más de 60',
+      '·',
+      'Actualizado 17/10/26, 10:00',
+    ]);
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
     expect(host.querySelector('app-cohort-grades-cards')).toBeNull();
-    expect(host.querySelector('.pagination generic-pagination')).not.toBeNull();
+    expect(host.querySelector('generic-pagination')).toBeNull();
     expect(text(host.querySelector('[aria-live="polite"]'))).toBe('Se muestran 2 alumnos.');
   });
 
@@ -203,11 +206,24 @@ describe('CohortGradesPageComponent', () => {
     expect(page.visibleRows()).toHaveLength(2);
   });
 
+  it('pages a cohort of more than 20 students with the kit pager', async () => {
+    const students = Array.from({ length: 25 }, (_, index) => ({
+      userId: 'u' + index,
+      fullName: 'Alumno ' + index,
+      studentNumber: null,
+      groupIds: [],
+    }));
+    load = () => of(snapshot({ students }));
+    const host = await render();
+
+    expect(host.querySelector('.pagination generic-pagination')).not.toBeNull();
+    expect(fixture.componentInstance.pageRows()).toHaveLength(20);
+  });
+
   it('goes back to the first page when a filter changes', async () => {
     await render();
     const page = fixture.componentInstance;
 
-    page.pageSize.set(10);
     page.page.set(1);
     page.onlyPending.set(true);
 
@@ -243,11 +259,13 @@ describe('CohortGradesPageComponent', () => {
     expect(text(host)).toContain('Todavía no hay alumnos en el curso');
   });
 
-  it('opens the breakdown of the picked student in a drawer and closes it', async () => {
+  it('opens the breakdown of the picked student under their row and closes it', async () => {
     const host = await render();
     const page = fixture.componentInstance;
 
-    host.querySelector<HTMLButtonElement>('app-cohort-grades-table button.student-name')?.click();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('app-cohort-grades-table tbody button'))
+      .find(button => text(button).includes('Ver desglose'))
+      ?.click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -257,12 +275,23 @@ describe('CohortGradesPageComponent', () => {
     expect(breakdownRequests[0]).toMatchObject({ cohortId: 'cohort-1', studentId: 'u1' });
     expect(breakdownRequests[0].columns.map(column => column.challengeId)).toEqual(['c1']);
     expect(page.breakdownState()).toBe('ready');
-    expect(host.querySelector('generic-drawer app-cohort-grade-breakdown')).not.toBeNull();
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    expect(host.querySelector('app-cohort-grades-table app-cohort-grade-breakdown')).not.toBeNull();
 
-    page.onDrawerOpenChange(false);
+    page.selectStudent(null);
     fixture.detectChanges();
     expect(page.selectedStudentId()).toBeNull();
     expect(host.querySelector('app-cohort-grade-breakdown')).toBeNull();
+  });
+
+  it('closes the open breakdown when a filter changes', async () => {
+    await render();
+    const page = fixture.componentInstance;
+
+    page.selectStudent('u1');
+    page.status.set('APPROVED');
+
+    expect(page.selectedStudentId()).toBeNull();
   });
 
   it('exports the filtered students, every page, as a CSV file', async () => {

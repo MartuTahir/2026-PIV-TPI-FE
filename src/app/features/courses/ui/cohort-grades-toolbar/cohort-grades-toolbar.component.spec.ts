@@ -17,7 +17,7 @@ describe('CohortGradesToolbarComponent', () => {
     fixture.componentRef.setInput('statusOptions', [{ value: '', label: 'Todos los estados' }]);
   });
 
-  it('offers search, status, pending and view controls inside a labelled group', () => {
+  it('offers search, export and view on top, and the filters in a labelled group', () => {
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
@@ -25,13 +25,35 @@ describe('CohortGradesToolbarComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+    expect(host.querySelector('section')?.getAttribute('aria-label')).toBe(
       'Filtros de calificaciones',
+    );
+    expect(host.querySelector('.filters')?.getAttribute('aria-label')).toBe('Filtrar por');
+    expect(host.querySelector('.primary-row generic-button')?.textContent).toContain(
+      'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
     expect(host.querySelectorAll('generic-select')).toHaveLength(2);
     expect(host.querySelector('generic-switch')).not.toBeNull();
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
+  });
+
+  it('asks the page to export, and only when there is something to export', () => {
+    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+    fixture.componentRef.setInput('canExport', false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    let requests = 0;
+    fixture.componentInstance.exportRequested.subscribe(() => requests++);
+
+    expect(
+      host.querySelector<HTMLButtonElement>('.primary-row generic-button button')?.disabled,
+    ).toBe(true);
+    fixture.componentRef.setInput('canExport', true);
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('.primary-row generic-button button')?.click();
+
+    expect(requests).toBe(1);
   });
 
   it('hides the group filter when the course has no groups', () => {

@@ -1,14 +1,13 @@
 <section class="grades" aria-labelledby="grades-heading">
-  <header class="grades-header">
-    <generic-title [level]="2" id="grades-heading">
-      {{ 'courses.grades.heading' | t }}
-    </generic-title>
-    <p class="intro">{{ 'courses.grades.intro' | t }}</p>
+  <header class="page-header">
+    <h2 class="page-title" id="grades-heading">{{ 'courses.grades.heading' | t }}</h2>
+    <p class="page-subtitle">{{ 'courses.grades.intro' | t }}</p>
     @if (policy(); as policyText) {
       <p class="policy">
-        {{ policyText }}
+        <span>{{ policyText }}</span>
         @if (calculatedAt(); as updated) {
-          <span class="updated">{{ updated }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ updated }}</span>
         }
       </p>
     }
@@ -55,15 +54,9 @@
         [(status)]="status"
         [(onlyPending)]="onlyPending"
         [(viewMode)]="viewMode"
+        [canExport]="visibleRows().length > 0"
+        (exportRequested)="exportCsv()"
       />
-
-      @if (visibleRows().length > 0) {
-        <div class="actions">
-          <generic-button variant="secondary" size="sm" (click)="exportCsv()">
-            {{ 'courses.grades.export.button' | t }}
-          </generic-button>
-        </div>
-      }
 
       <div class="results" #results tabindex="-1">
         @if (view() === 'filtered') {
@@ -80,24 +73,32 @@
           <app-cohort-grades-cards
             [rows]="pageRows()"
             [challengeCount]="columns().length"
-            (studentSelected)="openBreakdown($event)"
+            [columns]="columns()"
+            [selectedStudentId]="selectedStudentId()"
+            [breakdownState]="breakdownState()"
+            [breakdown]="breakdownData()"
+            (selectionChange)="selectStudent($event)"
+            (retry)="retryBreakdown()"
           />
         } @else {
           <app-cohort-grades-table
             [columns]="columns()"
             [rows]="pageRows()"
-            (studentSelected)="openBreakdown($event)"
+            [selectedStudentId]="selectedStudentId()"
+            [breakdownState]="breakdownState()"
+            [breakdown]="breakdownData()"
+            (selectionChange)="selectStudent($event)"
+            (retry)="retryBreakdown()"
           />
         }
       </div>
 
-      @if (visibleRows().length > 0) {
+      @if (visibleRows().length > pageSize) {
         <div class="pagination">
           <generic-pagination
             [(page)]="page"
-            [(pageSize)]="pageSize"
+            [pageSize]="pageSize"
             (pageChange)="focusResults()"
-            [pageSizeOptions]="pageSizeOptions"
             [total]="visibleRows().length"
             [noun]="'courses.grades.pagination.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -112,23 +113,4 @@
       }
     }
   }
-
-  <generic-drawer
-    [open]="selectedStudentId() !== null"
-    (openChange)="onDrawerOpenChange($event)"
-    side="right"
-    size="lg"
-    [title]="selectedStudent()?.fullName ?? ''"
-    [subtitle]="drawerSubtitle()"
-    [closeLabel]="'courses.grades.breakdown.close' | t"
-  >
-    @if (selectedStudentId() !== null) {
-      <app-cohort-grade-breakdown
-        [state]="breakdownState()"
-        [breakdown]="breakdownData()"
-        [columns]="columns()"
-        (retry)="retryBreakdown()"
-      />
-    }
-  </generic-drawer>
 </section>

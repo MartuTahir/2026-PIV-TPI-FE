@@ -1,42 +1,56 @@
 :host {
   display: block;
-  padding-block: 1rem;
 }
 
+/* Same column and rhythm as the participants page, so the cohort tabs line up. */
 .grades {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-5);
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: var(--space-5);
 }
 
-.grades-header {
+.page-header {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: var(--space-1);
 }
 
-.intro,
-.policy {
+.page-title {
   margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.page-subtitle {
+  margin: 0;
+  font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
 }
 
-.updated {
-  margin-inline-start: 0.25rem;
+.policy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
   font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .skeletons {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .results:focus {
@@ -48,10 +62,11 @@
   outline-offset: 4px;
 }
 
+/* The kit pager is an inline-size container, so its intrinsic width is zero: give it the full
+   row (like my-attempts-page) and it centres its own buttons. A flex wrapper stacks them. */
 .pagination {
-  display: flex;
-  justify-content: center;
-  padding-block: 1rem;
+  display: block;
+  width: 100%;
 }
 
 .visually-hidden {
@@ -61,9 +76,4 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
 }

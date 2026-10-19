@@ -12,17 +12,14 @@ import {
 
 import {
   GenericButton,
-  GenericDrawer,
   GenericEmptyState,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
-  GenericTitle,
   ToastService,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -34,7 +31,6 @@ import {
   GradebookFilters,
   GradebookRow,
   GradebookSnapshot,
-  GradebookStudent,
   NO_GRADEBOOK_FILTERS,
 } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -44,13 +40,12 @@ import {
   gradebookRows,
 } from '../../data-access/cohort-grades.view';
 import { readGradesView, storeGradesView } from '../../data-access/grades-view-preference';
-import {
-  BreakdownLoadState,
-  CohortGradeBreakdownComponent,
-} from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
+import { BreakdownLoadState } from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
+
+const PAGE_SIZE = 20;
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -68,20 +63,16 @@ type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filt
  * "Calificaciones" tab of a cohort: the read-only gradebook Motor computes for each student.
  * Defaults to the list view, since it is dense tabular data; the layout choice is remembered.
  * The whole cohort is loaded once and every filter, and the pagination, runs locally.
- * A student's breakdown opens in a drawer, keeping the grid in sight.
+ * A student's breakdown opens under their row (or inside their card), keeping the grid in sight.
  */
 @Component({
   selector: 'app-cohort-grades-page',
   standalone: true,
   imports: [
     GenericButton,
-    GenericDrawer,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
-    GenericTitle,
-    OverlayFocusDirective,
-    CohortGradeBreakdownComponent,
     CohortGradesCardsComponent,
     CohortGradesTableComponent,
     CohortGradesToolbarComponent,
@@ -117,8 +108,8 @@ export class CohortGradesPageComponent {
   readonly status = signal('');
   readonly onlyPending = signal(false);
   readonly viewMode = signal<ViewMode>(readGradesView());
-  readonly pageSize = signal(20);
-  readonly pageSizeOptions = [10, 20];
+  /** Fixed by the screen: the kit's pager no longer offers a page size select. */
+  readonly pageSize = PAGE_SIZE;
 
   /** Remembers the layout as a UI preference (never a token, so storage is allowed). */
   private readonly rememberView = effect(() => storeGradesView(this.viewMode()));
@@ -130,9 +121,9 @@ export class CohortGradesPageComponent {
     onlyPendingCorrection: this.onlyPending(),
   }));
 
-  /** Changing a filter or the page size goes back to the first page; toggling the view does not. */
-  readonly page = linkedSignal<unknown, number>({
-    source: () => [this.filters(), this.pageSize()],
+  /** Changing a filter goes back to the first page; toggling the view does not. */
+  readonly page = linkedSignal<GradebookFilters, number>({
+    source: this.filters,
     computation: () => 0,
   });
 
@@ -151,8 +142,8 @@ export class CohortGradesPageComponent {
   readonly visibleRows = computed(() => filterGradebookRows(this.rows(), this.filters()));
 
   readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.visibleRows().slice(start, start + this.pageSize());
+    const start = this.page() * this.pageSize;
+    return this.visibleRows().slice(start, start + this.pageSize);
   });
 
   readonly view = computed<GradebookView>(() => {
@@ -208,9 +199,11 @@ export class CohortGradesPageComponent {
     if (!date || Number.isNaN(date.getTime())) {
       return null;
     }
+    // 24-hour clock: the 12-hour "a. m." suffix ends in a period and reads badly mid-sentence.
     const formatted = new Intl.DateTimeFormat(this.i18n.locale(), {
       dateStyle: 'short',
       timeStyle: 'short',
+      hourCycle: 'h23',
     }).format(date);
     return this.i18n.t('courses.grades.calculatedAt', { date: formatted });
   });
@@ -229,12 +222,10 @@ export class CohortGradesPageComponent {
     }
   });
 
-  /** Student whose breakdown is open, or null when the drawer is closed. */
-  readonly selectedStudentId = signal<string | null>(null);
-
-  readonly selectedStudent = computed<GradebookStudent | null>(() => {
-    const id = this.selectedStudentId();
-    return id ? (this.snapshot()?.students.find(student => student.userId === id) ?? null) : null;
+  /** Student whose breakdown is open, or null; a new filter or page closes it. */
+  readonly selectedStudentId = linkedSignal<unknown, string | null>({
+    source: () => [this.filters(), this.page()],
+    computation: () => null,
   });
 
   readonly breakdown = this.gradesService.breakdown(() => {
@@ -254,22 +245,8 @@ export class CohortGradesPageComponent {
     this.breakdown.hasValue() ? (this.breakdown.value() ?? null) : null,
   );
 
-  readonly drawerSubtitle = computed<string>(() => {
-    this.i18n.lang();
-    const number = this.selectedStudent()?.studentNumber;
-    return number
-      ? this.i18n.t('courses.grades.table.studentNumber', { number })
-      : this.i18n.t('courses.grades.table.noStudentNumber');
-  });
-
-  openBreakdown(studentId: string): void {
+  selectStudent(studentId: string | null): void {
     this.selectedStudentId.set(studentId);
-  }
-
-  onDrawerOpenChange(open: boolean): void {
-    if (!open) {
-      this.selectedStudentId.set(null);
-    }
   }
 
   retryBreakdown(): void {

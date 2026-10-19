@@ -5,27 +5,34 @@
     [caption]="'courses.grades.table.caption' | t"
     [searchable]="false"
     [pageSize]="singlePage"
+    [actions]="actions()"
+    [actionsHeader]="'courses.grades.table.actions' | t"
+    actionsLabelKey="student"
     rowKey="id"
+    singleExpand
+    [expandToggle]="false"
+    [expandedRowKeys]="expandedKeys()"
+    (expandedRowKeysChange)="onExpandedChange($event)"
+    [collapseLabel]="'courses.grades.breakdown.close' | t"
+    (actionClick)="onAction($event)"
   >
+    <ng-template genericTableRowDetail>
+      <app-cohort-grade-breakdown
+        [state]="breakdownState()"
+        [breakdown]="breakdown()"
+        [columns]="columns()"
+        (retry)="retry.emit()"
+      />
+    </ng-template>
+
     <ng-template genericTableCell="student" let-row>
       <span class="student">
-        <button
-          type="button"
-          genericButton
-          variant="link"
-          class="student-name"
-          [attr.aria-label]="'courses.grades.breakdown.open' | t: { name: row['student'] }"
-          (click)="selectStudent(row)"
-        >
-          {{ row['student'] }}
-        </button>
-        <span class="student-number">
-          @if (row['studentNumber']) {
+        <span class="student-name">{{ row['student'] }}</span>
+        @if (row['studentNumber']) {
+          <span class="student-number">
             {{ 'courses.grades.table.studentNumber' | t: { number: row['studentNumber'] } }}
-          } @else {
-            {{ 'courses.grades.table.noStudentNumber' | t }}
-          }
-        </span>
+          </span>
+        }
       </span>
     </ng-template>
 
@@ -45,14 +52,13 @@
 
     <ng-template genericTableCell="final" let-row>
       <span class="final">
-        {{ row['finalLabel'] ?? ('courses.grades.table.noScore' | t) }}
+        <span class="final-score">
+          {{ row['finalLabel'] ?? ('courses.grades.table.noScore' | t) }}
+        </span>
+        <generic-badge [tone]="statusTone(row)" size="sm">
+          {{ 'courses.grades.status.' + row['status'] | t }}
+        </generic-badge>
       </span>
-    </ng-template>
-
-    <ng-template genericTableCell="status" let-row>
-      <generic-badge [tone]="statusTone(row)" size="sm">
-        {{ 'courses.grades.status.' + row['status'] | t }}
-      </generic-badge>
     </ng-template>
   </generic-table>
 </div>

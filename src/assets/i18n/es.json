@@ -9623,15 +9623,16 @@
     },
     "grades": {
       "heading": "Calificaciones",
-      "intro": "Notas que calcula el Motor de Desafíos para cada alumno del curso. Acá solo se consultan: no se cargan ni se corrigen.",
-      "policy": "Nota final: {{ rule }}. Umbral de aprobación: {{ threshold }}.",
-      "calculatedAt": "Actualizado el {{ date }}.",
+      "intro": "Notas de cada alumno, calculadas por el Motor de Desafíos. Son de solo lectura.",
+      "policy": "Nota final: {{ rule }} · Aprueba con más de {{ threshold }}",
+      "calculatedAt": "Actualizado {{ date }}",
       "rule": {
         "AVERAGE_MANDATORY": "promedio de los desafíos obligatorios",
         "AVERAGE_ALL": "promedio de todos los desafíos"
       },
       "toolbar": {
         "label": "Filtros de calificaciones",
+        "filters": "Filtrar por",
         "searchLabel": "Buscar alumno",
         "searchPlaceholder": "Nombre o legajo",
         "clearSearch": "Borrar búsqueda",
@@ -9653,7 +9654,8 @@
         "noStudentNumber": "Sin legajo",
         "final": "Nota final",
         "status": "Estado",
-        "mandatory": "obligatorio",
+        "optional": "optativo",
+        "actions": "Acciones",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
         "noScore": "Sin nota"
@@ -9703,6 +9705,8 @@
         "open": "Ver desglose de {{ name }}",
         "openShort": "Ver desglose",
         "close": "Cerrar desglose",
+        "hide": "Ocultar desglose de {{ name }}",
+        "hideShort": "Ocultar desglose",
         "loading": "Cargando el desglose…",
         "errorTitle": "No pudimos cargar el desglose",
         "errorDescription": "Probá de nuevo en unos segundos.",

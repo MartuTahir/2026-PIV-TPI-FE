@@ -1,17 +1,15 @@
 <ul class="cards">
   @for (card of cards(); track card.row.student.userId) {
-    <li>
+    <li [class.expanded]="card.open">
       <generic-card padding="md">
         <article class="card">
           <header class="card-header">
             <h3 class="name">{{ card.row.student.fullName }}</h3>
-            <p class="student-number">
-              @if (card.row.student.studentNumber; as number) {
+            @if (card.row.student.studentNumber; as number) {
+              <p class="student-number">
                 {{ 'courses.grades.table.studentNumber' | t: { number } }}
-              } @else {
-                {{ 'courses.grades.table.noStudentNumber' | t }}
-              }
-            </p>
+              </p>
+            }
           </header>
 
           <dl class="facts">
@@ -45,16 +43,35 @@
           <button
             type="button"
             genericButton
-            variant="secondary"
+            variant="ghost"
             size="sm"
             class="open"
+            [attr.aria-expanded]="card.open"
+            [attr.aria-controls]="'breakdown-' + card.row.student.userId"
             [attr.aria-label]="
-              'courses.grades.breakdown.open' | t: { name: card.row.student.fullName }
+              (card.open ? 'courses.grades.breakdown.hide' : 'courses.grades.breakdown.open')
+                | t: { name: card.row.student.fullName }
             "
-            (click)="studentSelected.emit(card.row.student.userId)"
+            (click)="toggle(card.row.student.userId)"
           >
-            {{ 'courses.grades.breakdown.openShort' | t }}
+            <generic-icon name="eye" [size]="14" label="" />
+            {{
+              (card.open
+                ? 'courses.grades.breakdown.hideShort'
+                : 'courses.grades.breakdown.openShort'
+              ) | t
+            }}
           </button>
+          @if (card.open) {
+            <div class="detail" [id]="'breakdown-' + card.row.student.userId">
+              <app-cohort-grade-breakdown
+                [state]="breakdownState()"
+                [breakdown]="breakdown()"
+                [columns]="columns()"
+                (retry)="retry.emit()"
+              />
+            </div>
+          }
         </article>
       </generic-card>
     </li>

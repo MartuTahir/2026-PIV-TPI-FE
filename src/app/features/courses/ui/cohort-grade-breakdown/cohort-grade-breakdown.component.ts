@@ -178,6 +178,7 @@ export class CohortGradeBreakdownComponent {
       const date = new Intl.DateTimeFormat(locale, {
         dateStyle: 'short',
         timeStyle: 'short',
+        hourCycle: 'h23',
       }).format(submitted);
       facts.push(t('submittedAt', { date }));
     }

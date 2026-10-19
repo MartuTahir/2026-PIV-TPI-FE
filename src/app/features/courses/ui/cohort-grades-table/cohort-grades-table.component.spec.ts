@@ -69,19 +69,19 @@ describe('CohortGradesTableComponent', () => {
   const text = (element: Element | null | undefined): string =>
     (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('renders a captioned table with a column per challenge, marking the mandatory ones', () => {
+  it('renders a captioned table with a column per challenge, marking only the optional ones', () => {
     expect(text(host.querySelector('caption'))).toBe('Calificaciones de los alumnos por desafío');
     const headers = Array.from(host.querySelectorAll('th')).map(text);
     expect(headers).toEqual(
       expect.arrayContaining([
         expect.stringContaining('Alumno'),
-        expect.stringContaining('Loops TP (obligatorio)'),
-        expect.stringContaining('Extra quiz'),
+        expect.stringContaining('Loops TP'),
+        expect.stringContaining('Extra quiz (optativo)'),
         expect.stringContaining('Nota final'),
-        expect.stringContaining('Estado'),
+        expect.stringContaining('Acciones'),
       ]),
     );
-    expect(headers.some(header => header.includes('Extra quiz (obligatorio)'))).toBe(false);
+    expect(headers.some(header => header.includes('Loops TP ('))).toBe(false);
   });
 
   it('shows the score in the active locale and spells the state for screen readers', () => {
@@ -91,18 +91,37 @@ describe('CohortGradesTableComponent', () => {
     expect(text(firstRow)).toContain('75,5');
     const spoken = Array.from(firstRow.querySelectorAll('.visually-hidden')).map(text);
     expect(spoken).toEqual(['Loops TP: 75,5, Aprobado', 'Extra quiz: Pendiente de corrección']);
-    expect(text(firstRow)).toContain('Aprobado');
+    expect(text(firstRow.querySelector('.final'))).toBe('75,5 Aprobado');
   });
 
-  it('shows short states and a missing grade for a student without attempts', () => {
+  it('shows short states and a missing grade, and no placeholder for a missing file number', () => {
     const secondRow = host.querySelectorAll('tbody tr')[1];
-    expect(text(secondRow)).toContain('Sin legajo');
+    expect(text(secondRow)).not.toContain('Sin legajo');
     expect(text(secondRow)).toContain('Sin nota');
     expect(text(secondRow)).toContain('Sin empezar');
     expect(Array.from(secondRow.querySelectorAll('.visually-hidden')).map(text)).toEqual([
       'Loops TP: Sin empezar',
       'Extra quiz: Sin empezar',
     ]);
+  });
+
+  it('opens the breakdown under the row from its action, and a second click closes it', () => {
+    const picked: (string | null)[] = [];
+    fixture.componentInstance.selectionChange.subscribe(id => picked.push(id));
+    const secondRow = host.querySelectorAll('tbody tr')[1];
+    const action = Array.from(secondRow.querySelectorAll('button')).find(button =>
+      text(button).includes('Ver desglose'),
+    );
+    action?.click();
+    expect(picked).toEqual(['u2']);
+
+    fixture.componentRef.setInput('selectedStudentId', 'u2');
+    fixture.componentRef.setInput('breakdownState', 'loading');
+    fixture.detectChanges();
+    expect(host.querySelector('app-cohort-grade-breakdown')).not.toBeNull();
+
+    action?.click();
+    expect(picked).toEqual(['u2', null]);
   });
 
   it('never paginates inside the table: the page owns pagination', () => {

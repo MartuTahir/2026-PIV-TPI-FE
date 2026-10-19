@@ -2,27 +2,35 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericBadge,
-  GenericButtonStyle,
   GenericIcon,
   GenericIconName,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTableRowDetail,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
+  CourseGradeBreakdown,
   CourseGradeStatus,
   GradeCellState,
   GradebookColumn,
   GradebookRow,
 } from '../../data-access/cohort-grades.models';
 import { formatGradeScore } from '../../data-access/cohort-grades.view';
+import {
+  BreakdownLoadState,
+  CohortGradeBreakdownComponent,
+} from '../cohort-grade-breakdown/cohort-grade-breakdown.component';
 
 /** Table rows hold primitives only, so pagination is done by the page, never by the table. */
 const SINGLE_PAGE = 10_000;
+
+const BREAKDOWN_ACTION = 'breakdown';
 
 const CELL_TONE: Record<GradeCellState, Tone> = {
   notStarted: 'neutral',
@@ -51,12 +59,22 @@ const cellKey = (index: number): string => 'c' + index;
 
 /**
  * Students x challenges grade grid. Each cell shows the counted score (or a short state) with a
- * tone and an icon, plus a full spoken label; the status column spells the course outcome.
+ * tone and an icon, plus a full spoken label; the final column spells the course outcome.
+ * A student's breakdown opens as the detail of their row (the kit's pattern for "see detail"
+ * from a row action), so the grid stays in sight and nothing covers the page.
  */
 @Component({
   selector: 'app-cohort-grades-table',
   standalone: true,
-  imports: [GenericBadge, GenericButtonStyle, GenericIcon, GenericTable, GenericTableCell, TPipe],
+  imports: [
+    CohortGradeBreakdownComponent,
+    GenericBadge,
+    GenericIcon,
+    GenericTable,
+    GenericTableCell,
+    GenericTableRowDetail,
+    TPipe,
+  ],
   templateUrl: './cohort-grades-table.component.html',
   styleUrl: './cohort-grades-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,29 +87,48 @@ export class CohortGradesTableComponent {
   /** Rows of the current page. */
   readonly rows = input.required<GradebookRow[]>();
 
-  /** A student was picked to see how their grade is made; emits the user id. */
-  readonly studentSelected = output<string>();
+  /** Student whose breakdown is open under their row, or null. */
+  readonly selectedStudentId = input<string | null>(null);
+  readonly breakdownState = input<BreakdownLoadState>('loading');
+  readonly breakdown = input<CourseGradeBreakdown | null>(null);
+
+  /** The open breakdown changed: a student id, or null when it was closed. */
+  readonly selectionChange = output<string | null>();
+  /** The breakdown failed to load and the user asked to try again. */
+  readonly retry = output();
+
+  protected readonly expandedKeys = computed<string[]>(() => {
+    const id = this.selectedStudentId();
+    return id ? [id] : [];
+  });
 
   protected readonly singlePage = SINGLE_PAGE;
   protected readonly cellKey = cellKey;
 
+  /** Mandatory is the usual case, so only the optional challenges are marked. */
   protected readonly tableColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const mandatory = this.i18n.t('courses.grades.table.mandatory');
+    const optional = this.i18n.t('courses.grades.table.optional');
     return [
       { key: 'student', header: this.i18n.t('courses.grades.table.student'), sortable: true },
       ...this.columns().map((column, index) => ({
         key: cellKey(index),
-        header: column.mandatory ? `${column.title} (${mandatory})` : column.title,
+        header: column.mandatory ? column.title : `${column.title} (${optional})`,
         align: 'center' as const,
       })),
+      { key: 'final', header: this.i18n.t('courses.grades.table.final'), sortable: true },
+    ];
+  });
+
+  /** One row action, like the edit pencil of the participants table. */
+  protected readonly actions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
       {
-        key: 'final',
-        header: this.i18n.t('courses.grades.table.final'),
-        sortable: true,
-        align: 'center',
+        id: BREAKDOWN_ACTION,
+        label: this.i18n.t('courses.grades.breakdown.openShort'),
+        icon: 'eye',
       },
-      { key: 'status', header: this.i18n.t('courses.grades.table.status') },
     ];
   });
 
@@ -114,8 +151,18 @@ export class CohortGradesTableComponent {
     });
   });
 
-  protected selectStudent(row: GenericTableRow): void {
-    this.studentSelected.emit(String(row['id']));
+  /** The action toggles: a second click on the open row closes its breakdown. */
+  protected onAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (event.action.id !== BREAKDOWN_ACTION) {
+      return;
+    }
+    const id = String(event.row['id']);
+    this.selectionChange.emit(this.selectedStudentId() === id ? null : id);
+  }
+
+  /** The detail was closed from inside (its ✕ or Esc). */
+  protected onExpandedChange(keys: string[]): void {
+    this.selectionChange.emit(keys.at(-1) ?? null);
   }
 
   protected cellState(row: GenericTableRow, index: number): GradeCellState {

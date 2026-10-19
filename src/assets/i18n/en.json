@@ -9604,15 +9604,16 @@
     },
     "grades": {
       "heading": "Grades",
-      "intro": "Grades computed by the Challenge Engine for every student in the course. They can only be viewed here, not entered or corrected.",
-      "policy": "Final grade: {{ rule }}. Passing threshold: {{ threshold }}.",
-      "calculatedAt": "Updated on {{ date }}.",
+      "intro": "Each student’s grades, computed by the Challenge Engine. They are read-only.",
+      "policy": "Final grade: {{ rule }} · Passes above {{ threshold }}",
+      "calculatedAt": "Updated {{ date }}",
       "rule": {
         "AVERAGE_MANDATORY": "average of the mandatory challenges",
         "AVERAGE_ALL": "average of every challenge"
       },
       "toolbar": {
         "label": "Grade filters",
+        "filters": "Filter by",
         "searchLabel": "Search student",
         "searchPlaceholder": "Name or file number",
         "clearSearch": "Clear search",
@@ -9634,7 +9635,8 @@
         "noStudentNumber": "No file number",
         "final": "Final grade",
         "status": "Status",
-        "mandatory": "mandatory",
+        "optional": "optional",
+        "actions": "Actions",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
         "noScore": "No grade"
@@ -9684,6 +9686,8 @@
         "open": "Show the breakdown of {{ name }}",
         "openShort": "Show breakdown",
         "close": "Close breakdown",
+        "hide": "Hide the breakdown of {{ name }}",
+        "hideShort": "Hide breakdown",
         "loading": "Loading the breakdown…",
         "errorTitle": "We could not load the breakdown",
         "errorDescription": "Try again in a few seconds.",
