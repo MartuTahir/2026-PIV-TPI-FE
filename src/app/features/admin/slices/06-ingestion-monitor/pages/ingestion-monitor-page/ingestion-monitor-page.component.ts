@@ -101,7 +101,7 @@ function readFine(resource: {
             </generic-button>
           </generic-callout>
         } @else {
-          <app-ingestion-events-table [events]="events()" />
+          <app-ingestion-events-table [events]="events()" [sourceTeam]="team" />
         }
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
