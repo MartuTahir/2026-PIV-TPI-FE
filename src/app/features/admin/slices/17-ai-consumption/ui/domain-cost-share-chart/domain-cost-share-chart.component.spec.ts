@@ -28,8 +28,24 @@ const SAMPLE_ITEMS: DomainConsumption[] = [
   },
 ];
 
+function costItem(domain: DomainConsumption['domain'], costUsd: string): DomainConsumption {
+  return {
+    domain,
+    calls: 10,
+    tokensIn: 100,
+    tokensOut: 50,
+    costUsd,
+    avgCostPerCallUsd: '0.1000',
+    errors: 0,
+    errorRatePct: '0.00',
+  };
+}
+
 describe('DomainCostShareChartComponent', () => {
   let fixture: ComponentFixture<DomainCostShareChartComponent>;
+
+  const donutTotal = (): string | undefined =>
+    (fixture.nativeElement as HTMLElement).querySelector('.tpi-chart-total')?.textContent?.trim();
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -58,24 +74,31 @@ describe('DomainCostShareChartComponent', () => {
   });
 
   it('shows the donut total as a formatted 100 % even when rounded shares would not add up', () => {
-    const domains: DomainConsumption['domain'][] = ['tutor', 'moderation', 'unattributed'];
-    const costs = ['3.0000', '3.0000', '1.0000'];
-    const thirds: DomainConsumption[] = domains.map((domain, index) => ({
-      domain,
-      calls: 10,
-      tokensIn: 100,
-      tokensOut: 50,
-      costUsd: costs[index],
-      avgCostPerCallUsd: '0.1000',
-      errors: 0,
-      errorRatePct: '0.00',
-    }));
+    const unroundedShares = [
+      costItem('tutor', '3.0000'),
+      costItem('moderation', '3.0000'),
+      costItem('unattributed', '1.0000'),
+    ];
 
-    fixture.componentRef.setInput('items', thirds);
+    fixture.componentRef.setInput('items', unroundedShares);
     fixture.detectChanges();
 
-    const total = (fixture.nativeElement as HTMLElement).querySelector('.tpi-chart-total');
-    expect(total?.textContent?.trim()).toBe('100 %');
+    expect(donutTotal()).toBe('100 %');
+  });
+
+  it('keeps shares that round to 0 in the donut so the total still reads 100 %', () => {
+    // 0.04 of 1000.12 is 0.003999 %: it rounds to 0.00, but dropping it would show 99,99 %.
+    const withTinyShares = [
+      costItem('tutor', '1000.0000'),
+      costItem('rag', '0.0400'),
+      costItem('platform', '0.0400'),
+      costItem('generator', '0.0400'),
+    ];
+
+    fixture.componentRef.setInput('items', withTinyShares);
+    fixture.detectChanges();
+
+    expect(donutTotal()).toBe('100 %');
   });
 
   it('shows empty notice when all domain costs are zero', () => {

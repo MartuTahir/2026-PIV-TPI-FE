@@ -21,7 +21,6 @@ interface DomainShareItem extends GenericTableRow {
   readonly label: string;
   readonly costUsd: string;
   readonly costFormatted: string;
-  readonly percentNumber: number;
   /** Unrounded share, so the donut total adds up to exactly 100 instead of 99.99… or 100.01. */
   readonly percentExact: number;
   readonly percentFormatted: string;
@@ -172,7 +171,6 @@ export class DomainCostShareChartComponent {
         label: this.i18n.t(domainLabelKey(item.domain)),
         costUsd: item.costUsd,
         costFormatted: formatUsd(item.costUsd, locale),
-        percentNumber: Math.round(pct * 100) / 100,
         percentExact: pct,
         percentFormatted: formatPercent(pct, locale),
       };
@@ -185,7 +183,7 @@ export class DomainCostShareChartComponent {
 
   protected readonly chartPoints = computed<GenericChartPoint[]>(() => {
     return this.shares()
-      .filter(item => item.percentNumber > 0)
+      .filter(item => item.percentExact > 0)
       .map(item => ({
         label: item.label,
         value: item.percentExact,
