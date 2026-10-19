@@ -18,6 +18,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   MultiInviteProfessorRequest,
@@ -101,6 +102,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
 
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
+          [courseName]="courseDisplayName()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
         />
@@ -198,6 +200,11 @@ export class CohortLayoutPageComponent {
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
+
+  readonly courseDisplayName = computed(() => {
+    const current = this.cohort();
+    return current ? cohortDisplayName(current) : '';
+  });
 
   readonly isGestor = computed(() => {
     const membershipRole = this.facade.membership()?.role;

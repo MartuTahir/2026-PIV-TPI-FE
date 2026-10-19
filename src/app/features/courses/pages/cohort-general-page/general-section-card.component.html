@@ -15,7 +15,7 @@
         </span>
         <div class="section-summary-copy">
           <span class="section-heading">
-            <span class="section-title">{{ section().title }}</span>
+            <h3 class="section-title">{{ section().title }}</h3>
             @if (section().accessState === 'LOCKED') {
               <generic-badge tone="neutral" size="sm">
                 <span class="badge-content">
@@ -118,8 +118,10 @@
         </span>
         <div class="section-summary-copy">
           <span class="section-heading">
-            <span class="section-title">{{ section().title }}</span>
-            <span class="section-chevron" aria-hidden="true">⌄</span>
+            <h3 class="section-title">{{ section().title }}</h3>
+            <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
             @if (!studentView()) {
               <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                 {{ visibilityConfig(section()).label | t }}

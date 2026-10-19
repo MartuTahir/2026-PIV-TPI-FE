@@ -75,6 +75,8 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(text('.section-title')).toBe('Unidad 1');
+    expect(host().querySelector('h3.section-title')).toBeTruthy();
+    expect(host().querySelector('svg.section-chevron')).toBeTruthy();
     expect(text('.section-description')).toContain('Fundamentos');
     expect(text('.section-index').trim()).toBe('01');
   });
