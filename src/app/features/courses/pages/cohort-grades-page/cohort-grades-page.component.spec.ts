@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -69,6 +71,7 @@ describe('CohortGradesPageComponent', () => {
   let breakdownRequests: GradeBreakdownContext[];
   const saveBlob = vi.fn<(blob: Blob, filename: string) => void>();
   const showToast = vi.fn();
+  let isProfessor = true;
   const breakdown: CourseGradeBreakdown = {
     studentId: 'u1',
     finalScore: 80,
@@ -85,6 +88,8 @@ describe('CohortGradesPageComponent', () => {
       imports: [CohortGradesPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
+        { provide: PermissionsService, useValue: { can: () => isProfessor } },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
         {
           provide: CohortGradesService,
@@ -138,6 +143,7 @@ describe('CohortGradesPageComponent', () => {
 
   beforeEach(() => {
     loads = 0;
+    isProfessor = true;
     breakdownRequests = [];
     saveBlob.mockClear();
     showToast.mockClear();
@@ -321,6 +327,28 @@ describe('CohortGradesPageComponent', () => {
     page.status.set('APPROVED');
 
     expect(page.selectedStudentId()).toBeNull();
+  });
+
+  it('lets a professor reach the correction queue and the submissions of each challenge', async () => {
+    await render();
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expect(page.correctionsLink()).toBe('/courses/cohort-1/grades/corrections');
+    expect(page.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
+    page.openSubmissions('c1');
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
+      queryParams: { cohortId: 'cohort-1' },
+    });
+  });
+
+  it('hides the correction shortcuts from a course manager', async () => {
+    isProfessor = false;
+    await render();
+
+    expect(fixture.componentInstance.correctionsLink()).toBeNull();
+    expect(fixture.componentInstance.submissionItems()).toEqual([]);
   });
 
   it('exports the filtered students, every page, as a CSV file', async () => {

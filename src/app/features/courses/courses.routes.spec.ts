@@ -19,6 +19,7 @@ import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
+import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
 
 const es = spanishI18n();
 
@@ -164,6 +165,21 @@ describe('COURSES_ROUTES', () => {
       throw new Error('grades is not lazy loaded');
     }
     expect((await grades.loadComponent()) as Type<unknown>).toBe(CohortGradesPageComponent);
+  });
+
+  it('mounts the professor correction queue under the grades section, inside the course', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const corrections = children.find(child => child.path === 'grades/corrections');
+    if (!corrections?.loadComponent) {
+      throw new Error('grades/corrections is not lazy loaded');
+    }
+    expect(corrections.canActivate).toEqual([cohortProfessorGuard]);
+    expect(corrections.canMatch?.length).toBe(1);
+    expect((await corrections.loadComponent()) as Type<unknown>).toBe(
+      ManualCorrectionPageComponent,
+    );
+    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección pendiente');
+    expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {

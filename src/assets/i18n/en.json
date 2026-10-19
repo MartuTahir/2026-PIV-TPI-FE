@@ -7914,6 +7914,10 @@
         "title": "Grades",
         "description": "Gradebook and course assessments."
       },
+      "gradesCorrections": {
+        "title": "Pending corrections",
+        "description": "Open answers of theoretical challenges waiting for a grade."
+      },
       "groups": {
         "title": "Groups",
         "description": "Create groups and manage their students."
@@ -9652,6 +9656,8 @@
         "allGroups": "All groups",
         "status": "Status",
         "allStatuses": "All statuses",
+        "corrections": "Grade pending answers",
+        "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
         "viewGroup": "Grades view",

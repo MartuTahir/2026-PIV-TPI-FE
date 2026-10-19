@@ -1,8 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
+  GenericDropdown,
   GenericIcon,
+  GenericMenuItem,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -16,13 +20,19 @@ import { TPipe } from '../../../../core/i18n';
  * Gradebook toolbar, laid out like the participants one: search, the export action and the
  * cards/list toggle on the first row, then the labelled filters. The section filter narrows the
  * challenge columns, so a roadmap with many challenges still fits the screen.
+ *
+ * TEMPORARY: while the challenges screen is retired, a professor reaches the manual correction
+ * queue and the submission tracking of each challenge from here.
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
+    GenericDropdown,
     GenericIcon,
+    RouterLink,
     GenericSearchField,
     GenericSelect,
     GenericViewToggle,
@@ -39,6 +49,19 @@ import { TPipe } from '../../../../core/i18n';
           [clearLabel]="'courses.grades.toolbar.clearSearch' | t"
         />
         <div class="actions">
+          @if (correctionsLink(); as link) {
+            <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
+              <generic-icon name="edit" [size]="14" label="" />
+              {{ 'courses.grades.toolbar.corrections' | t }}
+            </a>
+          }
+          @if (submissionItems().length) {
+            <generic-dropdown
+              [label]="'courses.grades.toolbar.submissions' | t"
+              [items]="submissionItems()"
+              (itemSelect)="submissionsRequested.emit($event.id)"
+            />
+          }
           <generic-button
             variant="ghost"
             size="sm"
@@ -100,6 +123,10 @@ export class CohortGradesToolbarComponent {
    * has more than one section.
    */
   readonly sectionOptions = input<GenericSelectOption[]>([]);
+  /** Link to the manual correction queue; null hides it (only professors may correct). */
+  readonly correctionsLink = input<string | null>(null);
+  /** One entry per challenge, to open its submission tracking; empty hides the menu. */
+  readonly submissionItems = input<GenericMenuItem[]>([]);
   /** False when the filters leave no student, so there is nothing to export. */
   readonly canExport = input(true);
 
@@ -114,4 +141,6 @@ export class CohortGradesToolbarComponent {
 
   /** The CSV of the students the filters leave was requested. */
   readonly exportRequested = output();
+  /** The submission tracking of a challenge was requested; emits the challenge id. */
+  readonly submissionsRequested = output<string>();
 }

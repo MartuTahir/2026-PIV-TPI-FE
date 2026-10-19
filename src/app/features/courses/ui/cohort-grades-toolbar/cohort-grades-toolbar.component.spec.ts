@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,7 +12,7 @@ describe('CohortGradesToolbarComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortGradesToolbarComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradesToolbarComponent);
     fixture.componentRef.setInput('statusOptions', [{ value: '', label: 'Todos los estados' }]);
@@ -41,6 +42,23 @@ describe('CohortGradesToolbarComponent', () => {
     expect(host.querySelectorAll('generic-select')).toHaveLength(3);
     expect(host.querySelector('generic-switch')).toBeNull();
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
+  });
+
+  it('offers the correction shortcuts only when the page passes them', () => {
+    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('a[href]')).toBeNull();
+    expect(host.querySelector('generic-dropdown')).toBeNull();
+
+    fixture.componentRef.setInput('correctionsLink', '/challenges/theoretical/corrections');
+    fixture.componentRef.setInput('submissionItems', [{ id: 'c1', label: 'Loops TP' }]);
+    fixture.detectChanges();
+
+    const link = host.querySelector('a[href]');
+    expect(link?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
+    expect(link?.textContent).toContain('Corregir pendientes');
+    expect(host.querySelector('generic-dropdown')?.textContent).toContain('Ver entregas');
   });
 
   it('asks the page to export, and only when there is something to export', () => {

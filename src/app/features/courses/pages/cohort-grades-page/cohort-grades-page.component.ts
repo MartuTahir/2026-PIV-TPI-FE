@@ -9,10 +9,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
   GenericEmptyState,
+  GenericMenuItem,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
@@ -21,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -46,6 +49,10 @@ import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
 const PAGE_SIZE = 10;
+
+/** The professor's manual correction queue, mounted inside the course shell. */
+const correctionsUrl = (cohortId: string): string =>
+  '/courses/' + encodeURIComponent(cohortId) + '/grades/corrections';
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -90,6 +97,8 @@ export class CohortGradesPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly saveBlob = inject(BLOB_SAVER);
+  private readonly permissions = inject(PermissionsService);
+  private readonly router = inject(Router);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
@@ -199,6 +208,23 @@ export class CohortGradesPageComponent {
     ];
   });
 
+  /**
+   * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
+   * Both destinations are professor-only routes, so the shortcuts follow the same capability.
+   */
+  private readonly canCorrect = computed(() => this.permissions.can('authorChallenges'));
+
+  readonly correctionsLink = computed(() => {
+    const cohortId = this.cohortId();
+    return this.canCorrect() && cohortId ? correctionsUrl(cohortId) : null;
+  });
+
+  readonly submissionItems = computed<GenericMenuItem[]>(() =>
+    this.canCorrect()
+      ? this.columns().map(column => ({ id: column.challengeId, label: column.title }))
+      : [],
+  );
+
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
@@ -300,6 +326,16 @@ export class CohortGradesPageComponent {
     this.toast.show(this.i18n.t('courses.grades.export.done', { count: rows.length }), {
       tone: 'green',
     });
+  }
+
+  /** Opens the submission tracking of a challenge for this cohort. */
+  openSubmissions(challengeId: string): void {
+    const cohortId = this.cohortId();
+    if (cohortId) {
+      void this.router.navigate(['/challenges', challengeId, 'tracking'], {
+        queryParams: { cohortId },
+      });
+    }
   }
 
   retry(): void {

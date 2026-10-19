@@ -7933,6 +7933,10 @@
         "title": "Calificaciones",
         "description": "Libro de calificaciones y evaluaciones de la cursada."
       },
+      "gradesCorrections": {
+        "title": "Corrección pendiente",
+        "description": "Respuestas abiertas de los desafíos teóricos que esperan nota."
+      },
       "groups": {
         "title": "Grupos",
         "description": "Creación de grupos y administración de sus estudiantes."
@@ -9671,6 +9675,8 @@
         "allGroups": "Todos los grupos",
         "status": "Estado",
         "allStatuses": "Todos los estados",
+        "corrections": "Corregir pendientes",
+        "submissions": "Ver entregas",
         "section": "Sección",
         "allSections": "Todas las secciones",
         "viewGroup": "Vista de calificaciones",

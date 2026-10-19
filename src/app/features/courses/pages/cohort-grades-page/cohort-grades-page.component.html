@@ -47,6 +47,9 @@
         [(sectionId)]="sectionId"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
+        [correctionsLink]="correctionsLink()"
+        [submissionItems]="submissionItems()"
+        (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
       />
 
