@@ -1,0 +1,84 @@
+<div class="community-page-container">
+  <!-- Back navigation without full page reload -->
+  <div class="navigation-bar">
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      [routerLink]="['/courses', cohortId()]"
+      [attr.aria-label]="'community.backToCohort' | t"
+    >
+      <generic-icon name="arrow-left" [size]="16" />
+      <span>{{ 'community.backToCohort' | t }}</span>
+    </a>
+  </div>
+
+  <!-- Header with title and contextual help button -->
+  <header class="header-row">
+    <div class="title-with-help">
+      <generic-title [level]="1">
+        {{ community()?.name || ('community.title' | t) }}
+      </generic-title>
+      <app-help-hint [topic]="helpTopic" />
+    </div>
+
+    @if (canCreatePosts()) {
+      <div class="primary-action">
+        <button genericButton variant="primary" size="md" type="button" (click)="onAskQuestion()">
+          <generic-icon name="edit" [size]="16" />
+          <span>{{ 'community.askQuestion' | t }}</span>
+        </button>
+      </div>
+    }
+  </header>
+
+  <!-- Archived / Read-Only Callout -->
+  @if (isReadOnly()) {
+    <div class="callout-section">
+      <generic-callout tone="warning">
+        <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
+        {{ 'community.readOnlyBody' | t }}
+      </generic-callout>
+    </div>
+  }
+
+  <!-- Forums Selector -->
+  <section class="forums-section" [attr.aria-label]="'community.forumSelector.ariaLabel' | t">
+    <app-community-forum-selector
+      [forums]="forums()"
+      [selectedForumId]="selectedForumId()"
+      [canCreateForums]="canCreateForums()"
+      [isReadOnly]="isReadOnly()"
+      (forumSelected)="onForumSelected($event)"
+      (createForumClicked)="onCreateForum()"
+    />
+  </section>
+
+  <!-- Content / Feed Area -->
+  <main
+    class="content-area"
+    role="tabpanel"
+    [attr.aria-label]="selectedForum()?.title || ('community.title' | t)"
+  >
+    @if (isLoading()) {
+      <generic-card>
+        <generic-skeleton [lines]="4" />
+      </generic-card>
+    } @else if (forums().length === 0) {
+      <generic-card>
+        <generic-empty-state
+          [title]="'community.emptyForums.title' | t"
+          [description]="'community.emptyForums.description' | t"
+        />
+      </generic-card>
+    } @else {
+      <generic-card class="forum-welcome-card">
+        <h2 class="forum-title">{{ selectedForum()?.title }}</h2>
+        @if (selectedForum()?.description) {
+          <p class="forum-description">{{ selectedForum()?.description }}</p>
+        }
+        <p class="forum-feed-placeholder">{{ 'community.feedPlaceholder' | t }}</p>
+      </generic-card>
+    }
+  </main>
+</div>

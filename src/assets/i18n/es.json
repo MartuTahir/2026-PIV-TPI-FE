@@ -90,7 +90,12 @@
       "provider-already-linked": "Ya tenés una cuenta de ese proveedor vinculada a esta cuenta.",
       "provider-account-taken": "Ese proveedor ya está usado por otra cuenta.",
       "provider-not-linked": "No tenés una cuenta vinculada con ese proveedor.",
-      "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde."
+      "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde.",
+      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura.",
+      "self-vote": "No podés votar tu propia publicación.",
+      "attachment-too-large": "El archivo adjunto supera el tamaño máximo permitido.",
+      "attachment-type-not-allowed": "El formato del archivo adjunto no está permitido.",
+      "resolution-not-allowed-yet": "Las resoluciones estarán disponibles cuando cierres tu intento o pase la fecha límite."
     }
   },
   "core": {
@@ -14093,5 +14098,33 @@
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar"
+  },
+  "community": {
+    "title": "Comunidad",
+    "backToCohort": "Volver a la cohorte",
+    "askQuestion": "Preguntar",
+    "readOnlyTitle": "Comunidad archivada",
+    "readOnlyBody": "Esta comunidad se encuentra en modo solo lectura. No se permiten nuevas publicaciones ni respuestas.",
+    "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
+    "emptyForums": {
+      "title": "No hay foros disponibles",
+      "description": "Todavía no se crearon foros oficiales en esta comunidad."
+    },
+    "forumSelector": {
+      "ariaLabel": "Foros oficiales de la comunidad",
+      "newForum": "Nuevo foro"
+    },
+    "accessDenied": {
+      "title": "No tenés acceso a esta comunidad",
+      "description": "Solo los alumnos inscriptos y docentes asignados a esta cohorte pueden participar de la comunidad.",
+      "backToCourses": "Volver a Cursos"
+    },
+    "help": {
+      "community": {
+        "title": "Comunidad",
+        "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
+        "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      }
+    }
   }
 }

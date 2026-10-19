@@ -1,0 +1,25 @@
+<nav class="forum-selector-container" [attr.aria-label]="'community.forumSelector.ariaLabel' | t">
+  <div class="tabs-wrapper">
+    @if (tabItems().length > 0) {
+      <generic-tabs
+        [tabs]="tabItems()"
+        [activeId]="resolvedActiveId()"
+        (tabChange)="onTabChange($event)"
+      />
+    }
+  </div>
+
+  @if (canCreateForums() && !isReadOnly()) {
+    <div class="actions">
+      <button
+        genericButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="createForumClicked.emit()"
+      >
+        {{ 'community.forumSelector.newForum' | t }}
+      </button>
+    </div>
+  }
+</nav>

@@ -95,7 +95,12 @@ export type ErrorTypeSlug =
   | 'totp-already-active'
   | 'totp-not-active'
   | 'totp-setup-required'
-  | 'totp-setup-conflict';
+  | 'totp-setup-conflict'
+  | 'community-read-only'
+  | 'self-vote'
+  | 'attachment-too-large'
+  | 'attachment-type-not-allowed'
+  | 'resolution-not-allowed-yet';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
@@ -175,6 +180,12 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
+  'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
+  'self-vote': 'No podés votar tu propia publicación.',
+  'attachment-too-large': 'El archivo adjunto supera el tamaño máximo permitido.',
+  'attachment-type-not-allowed': 'El formato del archivo adjunto no está permitido.',
+  'resolution-not-allowed-yet':
+    'Las resoluciones estarán disponibles cuando cierres tu intento o pase la fecha límite.',
 };
 
 /** Whether an error type has an agreed message, and so a translation under `errors.byType`. */

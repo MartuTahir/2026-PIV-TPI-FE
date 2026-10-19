@@ -40,6 +40,10 @@ export const COURSES_ROUTES: Routes = [
     children: [],
   },
   {
+    path: ':cohortId/community',
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+  },
+  {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
     canActivate: [cohortMembershipGuard],
