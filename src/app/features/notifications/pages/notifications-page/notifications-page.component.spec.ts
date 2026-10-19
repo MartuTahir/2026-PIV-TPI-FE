@@ -266,7 +266,13 @@ describe('NotificationsPageComponent', () => {
     create();
 
     expect(host().querySelector('.category-badge')?.textContent).toContain('Mensajes');
-    expect(host().querySelector('[role="status"]')?.textContent).toContain('1 notificaciones');
+    expect(host().querySelector('app-list-filter-bar [role="status"]')?.textContent).toContain(
+      '1 resultado',
+    );
+    // The filters and the view toggle sit inside the shared filter bar, in its search region.
+    const bar = host().querySelector('app-list-filter-bar [role="search"]');
+    expect(bar?.querySelector('app-notification-filters')).not.toBeNull();
+    expect(bar?.querySelector('generic-view-toggle')).not.toBeNull();
   });
 
   describe('onNotificationSelected (single owner of navigation)', () => {

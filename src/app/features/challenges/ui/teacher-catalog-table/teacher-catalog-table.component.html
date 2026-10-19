@@ -10,7 +10,6 @@
                 variant="quiet"
                 type="button"
                 class="title-toggle"
-                [class.is-selected]="item.id === selectedChallengeId()"
                 [attr.aria-expanded]="item.id === selectedChallengeId()"
                 aria-controls="challenge-side-panel"
                 [attr.data-challenge-trigger]="item.id"
@@ -20,7 +19,9 @@
               </button>
             </h3>
             <div class="table-actions">
-              <app-row-actions-menu
+              <generic-dropdown
+                iconOnly
+                align="right"
                 [label]="'teacherCatalog.columns.actions' | t"
                 [items]="rowActionsFor(item)"
                 (itemSelect)="onActionSelect(item, $event.id)"
@@ -87,6 +88,8 @@
       [caption]="'teacherCatalog.title' | t"
       [columns]="columns()"
       [rows]="rows()"
+      rowKey="id"
+      [selectedRowKey]="selectedChallengeId()"
       [searchable]="false"
       [pageSize]="challenges().length || 1"
       [emptyMessage]="'teacherCatalog.noResults' | t"
@@ -188,7 +191,9 @@
         <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let item = rowFor(row);
         <div class="table-actions">
-          <app-row-actions-menu
+          <generic-dropdown
+            iconOnly
+            align="right"
             [label]="'teacherCatalog.columns.actions' | t"
             [items]="rowActionsFor(item)"
             (itemSelect)="onActionSelect(item, $event.id)"

@@ -33,6 +33,15 @@ export class InMemoryRankingAdapter extends RankingDataPort {
     return of(cohortMock().find(row => row.studentId === studentId)?.lives ?? null);
   }
 
+  /** The fixture course keeps the PAR-12 default of 3 lives. */
+  getMaxLives(
+    _courseCohortId: string,
+    _studentId: string,
+    _isOwn: boolean,
+  ): Observable<number | null> {
+    return of(3);
+  }
+
   getRanking(_courseCohortId: string, _groupId?: string | null): Observable<RankingView> {
     return combineLatest({
       progress: this.roadmapPort.getProgress(CURRENT_STUDENT_ID, COURSE_SEED_ID),

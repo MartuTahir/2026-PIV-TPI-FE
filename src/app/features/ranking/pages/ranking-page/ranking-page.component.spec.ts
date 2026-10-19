@@ -702,7 +702,10 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 });
 
 describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
-  function createWithDetail(view: StaffRankingView): {
+  function createWithDetail(
+    view: StaffRankingView,
+    maxLives: number | null = 5,
+  ): {
     el: HTMLElement;
     detectChanges: () => void;
   } {
@@ -717,6 +720,7 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
           useValue: {
             getRanking: (): Observable<StaffRankingView> => of(view),
             getCurrentLives: (): Observable<number> => of(2),
+            getMaxLives: (): Observable<number | null> => of(maxLives),
           },
         },
         { provide: AuthService, useValue: { currentUser: signal(null) } },
@@ -758,13 +762,15 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     expect(detail?.textContent).toContain('Ana N1');
     expect(detail?.textContent).toContain('Legajo 4321');
     expect(detail?.textContent).toContain('Cierre del curso');
-    expect(detail?.querySelectorAll('generic-stat').length).toBeGreaterThan(4);
+    // Level and XP share one card, and the badge count gives way to the list of earned badges.
+    expect(detail?.querySelectorAll('generic-stat').length).toBeGreaterThanOrEqual(3);
+    expect(detail?.textContent).toContain('Nivel');
     expect(detail?.textContent).toContain('Primer puesto');
-    // Lives come from the student's progress, next to the next position: 2 of 3.
+    // Lives come from the student's progress, out of the course's PAR-12 (5 here, not a fixed 3).
     const lives = [...(detail?.querySelectorAll('generic-stat') ?? [])].find(s =>
       s.textContent?.includes('Vidas'),
     );
-    expect(lives?.textContent?.replace(/s+/g, ' ')).toContain('2 / 3');
+    expect(lives?.textContent?.replace(/s+/g, ' ')).toContain('2 / 5');
     // The promotion conditions replace the percentile: each one says if it is met.
     expect(detail?.textContent).toContain('Condiciones de promoción');
     expect(detail?.textContent).toContain('Aprobar todos los obligatorios');
@@ -774,6 +780,21 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     el.querySelector<HTMLButtonElement>('button[aria-label="Cerrar detalle"]')!.click();
     detectChanges();
     expect(el.querySelector('app-ranking-detail')).toBeNull();
+  });
+
+  it('shows the lives alone when the course maximum is not known, never a made-up one', () => {
+    const { el, detectChanges } = createWithDetail(
+      { role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 },
+      null,
+    );
+    el.querySelector<HTMLButtonElement>('tbody .who-open')!.click();
+    detectChanges();
+
+    const lives = [
+      ...(el.querySelector('app-ranking-detail')?.querySelectorAll('generic-stat') ?? []),
+    ].find(s => s.textContent?.includes('Vidas'));
+    expect(lives?.textContent).toContain('2');
+    expect(lives?.textContent).not.toContain('/');
   });
 });
 

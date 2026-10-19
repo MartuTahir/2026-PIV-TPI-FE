@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
+import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { CommunityPageComponent } from './community-page.component';
 
@@ -12,6 +14,11 @@ describe('CommunityPageComponent', () => {
   let fixture: ComponentFixture<CommunityPageComponent>;
   let store: CommunityStore;
   let router: Router;
+  let communityService: {
+    getCommunity: ReturnType<typeof vi.fn>;
+    getMe: ReturnType<typeof vi.fn>;
+    getForums: ReturnType<typeof vi.fn>;
+  };
 
   const mockCohortId = 'c-100';
 
@@ -64,9 +71,20 @@ describe('CommunityPageComponent', () => {
   ];
 
   beforeEach(async () => {
+    communityService = {
+      getCommunity: vi.fn().mockReturnValue(of(mockCommunity)),
+      getMe: vi.fn().mockReturnValue(of(mockMe)),
+      getForums: vi.fn().mockReturnValue(of(mockForums)),
+    };
+
     await TestBed.configureTestingModule({
       imports: [CommunityPageComponent],
-      providers: [CommunityStore, provideRouter([]), provideFakeI18n()],
+      providers: [
+        CommunityStore,
+        { provide: CommunityService, useValue: communityService },
+        provideRouter([]),
+        provideFakeI18n(),
+      ],
     }).compileComponents();
 
     store = TestBed.inject(CommunityStore);
@@ -91,20 +109,11 @@ describe('CommunityPageComponent', () => {
     expect(helpHint).toBeTruthy();
   });
 
-  it('renders ask question button when canCreatePosts is true', () => {
-    const root = fixture.nativeElement as HTMLElement;
-    const askButton = root.querySelector('.primary-action button');
-    expect(askButton).toBeTruthy();
-  });
-
-  it('hides ask question button and shows read-only callout when community is archived', () => {
+  it('shows read-only callout when community is archived', () => {
     store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const askButton = root.querySelector('.primary-action button');
-    expect(askButton).toBeNull();
-
     const callout = root.querySelector('generic-callout');
     expect(callout).toBeTruthy();
   });
@@ -125,5 +134,26 @@ describe('CommunityPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const emptyState = root.querySelector('generic-empty-state');
     expect(emptyState).toBeTruthy();
+  });
+
+  it('renders error state with retry button when error signal is set', () => {
+    store.setError('community.errorState');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const retryButton = root.querySelector('generic-empty-state button[action]');
+    expect(retryButton).toBeTruthy();
+  });
+
+  it('invokes communityService and clears error on retry', () => {
+    store.setError('community.errorState');
+    fixture.detectChanges();
+
+    component.retry();
+
+    expect(communityService.getCommunity).toHaveBeenCalledWith(mockCohortId);
+    expect(communityService.getMe).toHaveBeenCalledWith(mockCohortId);
+    expect(communityService.getForums).toHaveBeenCalledWith(mockCohortId);
+    expect(store.error()).toBeNull();
   });
 });

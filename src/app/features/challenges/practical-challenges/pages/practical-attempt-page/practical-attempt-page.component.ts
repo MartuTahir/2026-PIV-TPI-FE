@@ -297,7 +297,7 @@ interface CodeSegment {
                     {{ 'inlineAttempt.submit.cancel' | t }}
                   </generic-button>
                   <generic-button
-                    variant="gold"
+                    variant="primary"
                     size="md"
                     [disabled]="submitting()"
                     (click)="submit()"
@@ -312,7 +312,12 @@ interface CodeSegment {
                 </div>
               </div>
             } @else {
-              <generic-button variant="gold" size="lg" [disabled]="locked()" (click)="askSubmit()">
+              <generic-button
+                variant="primary"
+                size="md"
+                [disabled]="locked()"
+                (click)="askSubmit()"
+              >
                 {{ 'inlineAttempt.submit.action' | t }}
               </generic-button>
             }

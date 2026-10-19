@@ -26,7 +26,6 @@ const DEFAULT_SECTION_TITLE = 'Sección en construcción';
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .admin-route-placeholder {

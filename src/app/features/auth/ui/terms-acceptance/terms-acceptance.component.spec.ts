@@ -115,6 +115,33 @@ describe('TermsAcceptanceComponent', () => {
     expect(resolved).toBe('v2');
   });
 
+  it('keeps the change summary above the disclosure by default', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    const root = elementOf(fixture);
+    expect(root.querySelector('.change-summary')).toBeTruthy();
+    expect(root.querySelector('generic-disclosure .change-summary')).toBeNull();
+  });
+
+  it('folds the change summary into the disclosure when summaryInside is set', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.componentRef.setInput('summaryInside', true);
+    fixture.detectChanges();
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-disclosure .change-summary')?.textContent).toContain(
+      'Resumen de cambios de la v2.',
+    );
+    expect(root.querySelectorAll('.change-summary').length).toBe(1);
+  });
+
+  it('describes the disclosure under its title, like the other collapsibles', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.tpi-disc-sum')?.textContent).toContain(
+      'termsAcceptance.viewFullSummary',
+    );
+  });
+
   it('hides the checkbox when showCheckbox is false', async () => {
     const fixture = await createFixture(fakeResource({ value: DOC }));
     fixture.componentRef.setInput('showCheckbox', false);

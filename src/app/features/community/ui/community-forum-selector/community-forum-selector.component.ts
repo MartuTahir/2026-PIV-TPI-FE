@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButtonStyle, GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
+import { GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { Forum } from '../../data-access/community.models';
@@ -11,7 +11,7 @@ import { Forum } from '../../data-access/community.models';
 @Component({
   selector: 'app-community-forum-selector',
   standalone: true,
-  imports: [GenericTabs, GenericButtonStyle, TPipe],
+  imports: [GenericTabs, TPipe],
   templateUrl: './community-forum-selector.component.html',
   styleUrl: './community-forum-selector.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

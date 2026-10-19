@@ -32,13 +32,18 @@ export const communityAccessGuard: CanActivateFn = (
     return of(router.parseUrl('/courses'));
   }
 
+  if (communityStore.currentCohortId() !== cohortId) {
+    communityStore.reset();
+  }
+
   communityStore.setCohortId(cohortId);
   communityStore.setLoading(true);
+  communityStore.setError(null);
 
   return forkJoin({
     me: communityService.getMe(cohortId),
     community: communityService.getCommunity(cohortId),
-    forums: communityService.getForums(cohortId).pipe(catchError(() => of([]))),
+    forums: communityService.getForums(cohortId),
   }).pipe(
     map(({ me, community, forums }) => {
       communityStore.setMe(me);
@@ -47,14 +52,15 @@ export const communityAccessGuard: CanActivateFn = (
       communityStore.setLoading(false);
       return true;
     }),
-    catchError((error: unknown): Observable<UrlTree> => {
+    catchError((error: unknown): Observable<boolean | UrlTree> => {
       communityStore.setLoading(false);
       if (error instanceof HttpErrorResponse && error.status === 403) {
         logger.info('Access denied to community for cohort', cohortId);
-      } else {
-        logger.error('Failed to resolve community access', error);
+        return of(router.parseUrl(`/courses/${cohortId}/community/access-denied`));
       }
-      return of(router.parseUrl(`/courses/${cohortId}/community/access-denied`));
+      logger.error('Failed to resolve community access', error);
+      communityStore.setError('community.errorState');
+      return of(true);
     }),
   );
 };

@@ -8,18 +8,4 @@
       />
     }
   </div>
-
-  @if (canCreateForums() && !isReadOnly()) {
-    <div class="actions">
-      <button
-        genericButton
-        variant="secondary"
-        size="sm"
-        type="button"
-        (click)="createForumClicked.emit()"
-      >
-        {{ 'community.forumSelector.newForum' | t }}
-      </button>
-    </div>
-  }
 </nav>

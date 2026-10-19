@@ -15,10 +15,13 @@
 
   <div [hidden]="activeView() !== 'builder'" class="builder-view">
     <generic-card padding="md">
-      @if (metricsResource.isLoading()) {
-        <generic-spinner label="Cargando el catálogo de métricas..." />
+      @if (metricsResource.isLoading() && !metricsResource.hasValue()) {
+        <div role="status" aria-busy="true">
+          <span class="tpi-sr-only">Cargando el catálogo de métricas...</span>
+          <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+        </div>
       } @else if (metricsResource.error()) {
-        <generic-callout tone="danger" title="">
+        <generic-callout tone="danger" [title]="''">
           <p><strong>No se pudo cargar el catálogo de métricas.</strong></p>
           <generic-button variant="ghost" size="sm" (click)="metricsResource.reload()">
             Reintentar
@@ -26,7 +29,7 @@
         </generic-callout>
       } @else if (metrics().length === 0) {
         <generic-empty-state
-          title="Sin métricas disponibles"
+          [title]="'Sin métricas disponibles'"
           description="El backend no informó ninguna métrica para armar reportes."
         />
       } @else {
@@ -49,14 +52,14 @@
 
     <div aria-live="polite">
       @if (saveMessage()) {
-        <generic-callout tone="success" title="Plantilla guardada">
+        <generic-callout tone="success" [title]="'Plantilla guardada'">
           <p>{{ saveMessage() }}</p>
         </generic-callout>
       }
     </div>
 
     @if (saveError()) {
-      <generic-callout tone="danger" title="">
+      <generic-callout tone="danger" [title]="''">
         <p role="alert">
           <strong>No se pudo guardar la plantilla:</strong>
           {{ saveError() }}
@@ -65,7 +68,7 @@
     }
 
     @if (runError()) {
-      <generic-callout tone="danger" title="">
+      <generic-callout tone="danger" [title]="''">
         <p role="alert">
           <strong>No se pudo generar el reporte:</strong>
           {{ runError() }}
@@ -78,7 +81,7 @@
     <p class="visually-hidden" aria-live="polite">{{ runStatus() }}</p>
 
     @if (running()) {
-      <generic-spinner label="Generando el reporte..." />
+      <generic-spinner size="sm" label="Generando el reporte..." />
     } @else if (result(); as result) {
       <generic-card padding="md">
         <app-report-results

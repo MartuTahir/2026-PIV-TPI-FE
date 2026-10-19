@@ -10,7 +10,13 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCheckbox,
+  GenericInput,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AlternateCodeRequest } from '../../../../core/models/auth.model';
@@ -19,6 +25,8 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { RECOVERY_CODE, tidyRecoveryCode } from '../../../../core/utils/recovery-code';
 import { ToastService } from '../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { AUTH_HELP_TOPICS } from '../../help-topics';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
@@ -29,6 +37,8 @@ const APP_CODE_SECONDS = 30;
 const EXPIRY_WARNING_SECONDS = 60;
 /** How long the success step stays on screen before entering the app (matches the CSS). */
 const DONE_MS = 1200;
+/** Longer stay when the success step also explains that the device was not remembered. */
+const DONE_WITH_NOTICE_MS = 3500;
 /** How long the mascot looks startled after a wrong code. */
 const OOPS_MS = 700;
 
@@ -40,8 +50,10 @@ const OOPS_MS = 700;
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCheckbox,
     GenericInput,
     FormsModule,
+    HelpHintComponent,
     TPipe,
     AuthCardHead,
   ],
@@ -50,6 +62,7 @@ const OOPS_MS = 700;
   styleUrl: './verify-2fa-page.component.css',
 })
 export class Verify2faPageComponent implements OnInit, OnDestroy {
+  protected readonly help = AUTH_HELP_TOPICS;
   private readonly authService = inject(AuthService);
   private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);
@@ -62,6 +75,14 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     this.loginFlowState.pending()?.alternateAvailable ?? false,
   );
   protected readonly code = signal('');
+  /** The administrator allows remembering the device; without it the checkbox is not offered. */
+  protected readonly rememberDeviceAllowed = computed(
+    () => this.loginFlowState.pending()?.rememberDeviceAllowed === true,
+  );
+  /** Unchecked by default: a shared computer must not become trusted by accident. */
+  protected readonly rememberDevice = signal(false);
+  /** The device was asked to be remembered but the server did not save it. */
+  protected readonly rememberNotSaved = signal(false);
   /** The person answers with an authenticator app: nothing was mailed. */
   protected readonly usesApp = computed(
     () => this.loginFlowState.pending()?.secondFactor === 'TOTP',
@@ -235,41 +256,54 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
     this.loading.set(true);
     const code = this.recoveryMode() ? this.recoveryCode() : this.code();
+    // Read here, not on the click: the code auto-submits at the sixth digit.
+    const rememberDevice = this.rememberDeviceAllowed() && this.rememberDevice();
 
-    this.authService.verify2fa({ challengeId: pending.challengeId, code }).subscribe({
-      next: () => {
-        this.loading.set(false);
-        const target = pending.returnUrl ?? '/dashboard';
-        this.loginFlowState.clear();
-        clearInterval(this.intervalId);
-        this.done.set(true);
-        this.stage?.react('happy');
-        this.doneTimer = setTimeout(() => void this.router.navigateByUrl(target), DONE_MS);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.stage?.react('oops', OOPS_MS);
-        if (error instanceof ApiError) {
-          if (error.slug === 'invalid-code') {
-            this.errorMessage.set(
-              this.i18n.t(
-                this.usesApp() ? 'auth.verify.totp.errors.invalid' : 'auth.verify.errors.invalid',
-              ),
-            );
-          } else if (error.slug === 'too-many-attempts') {
-            this.errorMessage.set(
-              this.i18n.t('auth.verify.errors.tooManyAttempts', {
-                seconds: error.problem.retryAfterSeconds ?? 60,
-              }),
-            );
+    this.authService
+      .verify2fa({
+        challengeId: pending.challengeId,
+        code,
+        ...(rememberDevice ? { rememberDevice } : {}),
+      })
+      .subscribe({
+        next: session => {
+          this.loading.set(false);
+          const notSaved = rememberDevice && session.trustedDevice === false;
+          this.rememberNotSaved.set(notSaved);
+          const target = pending.returnUrl ?? '/dashboard';
+          this.loginFlowState.clear();
+          clearInterval(this.intervalId);
+          this.done.set(true);
+          this.stage?.react('happy');
+          this.doneTimer = setTimeout(
+            () => void this.router.navigateByUrl(target),
+            notSaved ? DONE_WITH_NOTICE_MS : DONE_MS,
+          );
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.stage?.react('oops', OOPS_MS);
+          if (error instanceof ApiError) {
+            if (error.slug === 'invalid-code') {
+              this.errorMessage.set(
+                this.i18n.t(
+                  this.usesApp() ? 'auth.verify.totp.errors.invalid' : 'auth.verify.errors.invalid',
+                ),
+              );
+            } else if (error.slug === 'too-many-attempts') {
+              this.errorMessage.set(
+                this.i18n.t('auth.verify.errors.tooManyAttempts', {
+                  seconds: error.problem.retryAfterSeconds ?? 60,
+                }),
+              );
+            } else {
+              this.errorMessage.set(error.message);
+            }
           } else {
-            this.errorMessage.set(error.message);
+            this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
           }
-        } else {
-          this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
-        }
-      },
-    });
+        },
+      });
   }
 
   backToLogin(): void {

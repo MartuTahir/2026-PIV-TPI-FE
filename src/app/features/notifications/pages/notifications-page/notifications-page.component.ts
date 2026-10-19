@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { readHistoryView, saveHistoryView } from '../../data-access/history-view-preference';
@@ -58,6 +59,7 @@ export const HISTORY_PAGE_SIZE = 20;
     GenericSkeleton,
     GenericViewToggle,
     NotificationCardComponent,
+    ListFilterBarComponent,
     NotificationFiltersComponent,
     TPipe,
   ],
@@ -95,11 +97,6 @@ export class NotificationsPageComponent {
   });
 
   /** Result count for the live region, so a filter change is announced. */
-  protected readonly resultsAnnouncement = computed(() =>
-    this.feed.isLoading()
-      ? this.i18n.t('notifications.loading')
-      : this.i18n.t('notifications.page.results', { count: this.feed.total() }),
-  );
 
   private readonly categoryNames = computed(
     () =>

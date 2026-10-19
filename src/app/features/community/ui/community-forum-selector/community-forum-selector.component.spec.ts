@@ -62,23 +62,11 @@ describe('CommunityForumSelectorComponent', () => {
     expect(spy).toHaveBeenCalledWith('f-2');
   });
 
-  it('renders new forum button when canCreateForums is true and not read-only', () => {
-    fixture.componentRef.setInput('canCreateForums', true);
-    fixture.componentRef.setInput('isReadOnly', false);
+  it('resolves activeId to selectedForumId or first forum id', () => {
+    expect(component.resolvedActiveId()).toBe('f-1');
+
+    fixture.componentRef.setInput('selectedForumId', 'f-2');
     fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const button = root.querySelector('.actions button');
-    expect(button).toBeTruthy();
-  });
-
-  it('hides new forum button when isReadOnly is true', () => {
-    fixture.componentRef.setInput('canCreateForums', true);
-    fixture.componentRef.setInput('isReadOnly', true);
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const button = root.querySelector('.actions button');
-    expect(button).toBeNull();
+    expect(component.resolvedActiveId()).toBe('f-2');
   });
 });

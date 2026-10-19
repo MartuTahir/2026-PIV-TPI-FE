@@ -168,4 +168,44 @@ describe('communityAccessGuard', () => {
     expect(result).toEqual({ url: '/courses' });
     expect(loggerMock.warn).toHaveBeenCalled();
   });
+
+  it('resets store when entering a different cohort', () => {
+    communityStore.setCohortId('different-cohort');
+    communityStore.setSelectedForumId('forum-xyz');
+
+    communityServiceMock.getMe.mockReturnValue(of(mockMe));
+    communityServiceMock.getCommunity.mockReturnValue(of(mockCommunity));
+    communityServiceMock.getForums.mockReturnValue(of(mockForums));
+
+    const route = {
+      paramMap: {
+        get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      parent: null,
+    } as unknown as ActivatedRouteSnapshot;
+
+    executeGuard(route).subscribe();
+
+    expect(communityStore.currentCohortId()).toBe(mockCohortId);
+  });
+
+  it('allows navigation and sets error signal on store when backend returns 500 or network error', () => {
+    const error500 = new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' });
+    communityServiceMock.getMe.mockReturnValue(throwError(() => error500));
+    communityServiceMock.getCommunity.mockReturnValue(of(mockCommunity));
+    communityServiceMock.getForums.mockReturnValue(of(mockForums));
+
+    const route = {
+      paramMap: {
+        get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      parent: null,
+    } as unknown as ActivatedRouteSnapshot;
+
+    let allowed: boolean | UrlTree | undefined;
+    executeGuard(route).subscribe(res => (allowed = res));
+
+    expect(allowed).toBe(true);
+    expect(communityStore.error()).toBe('community.errorState');
+  });
 });

@@ -40,6 +40,7 @@ import { buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
+import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 
 /** How a block of the overview is doing: its own request decides, so one failure hides nothing else. */
 export type BlockState = 'loading' | 'error' | 'ready';
@@ -137,6 +138,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericSkeleton,
     GenericStat,
     AttentionQueueComponent,
+    ManagerHomeComponent,
     TPipe,
   ],
   templateUrl: './admin-dashboard-home.component.html',

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 
 import {
   GenericButtonStyle,
@@ -13,6 +15,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
@@ -43,6 +46,7 @@ import { CommunityForumSelectorComponent } from '../../ui/community-forum-select
 })
 export class CommunityPageComponent {
   readonly store = inject(CommunityStore);
+  private readonly communityService = inject(CommunityService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -58,6 +62,7 @@ export class CommunityPageComponent {
   readonly canCreateForums = this.store.canCreateForums;
   readonly canCreatePosts = this.store.canCreatePosts;
   readonly isLoading = this.store.isLoading;
+  readonly error = this.store.error;
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
@@ -68,11 +73,32 @@ export class CommunityPageComponent {
     });
   }
 
-  onCreateForum(): void {
-    // Will trigger creation drawer in HU-C2.1
-  }
+  retry(): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
 
-  onAskQuestion(): void {
-    // Will navigate to question editor in HU-C2.2
+    this.store.setLoading(true);
+    this.store.setError(null);
+
+    forkJoin({
+      me: this.communityService.getMe(cohortId),
+      community: this.communityService.getCommunity(cohortId),
+      forums: this.communityService.getForums(cohortId),
+    }).subscribe({
+      next: ({ me, community, forums }) => {
+        this.store.setMe(me);
+        this.store.setCommunity(community);
+        this.store.setForums(forums);
+        this.store.setLoading(false);
+      },
+      error: (err: unknown) => {
+        this.store.setLoading(false);
+        if (err instanceof HttpErrorResponse && err.status === 403) {
+          void this.router.navigate(['/courses', cohortId, 'community', 'access-denied']);
+        } else {
+          this.store.setError('community.errorState');
+        }
+      },
+    });
   }
 }
