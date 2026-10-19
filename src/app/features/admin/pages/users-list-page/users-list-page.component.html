@@ -198,7 +198,10 @@
                     <generic-dropdown
                       iconOnly
                       align="right"
-                      [label]="'Acciones para ' + user.firstNames + ' ' + user.lastNames"
+                      [label]="
+                        'admin.usersList.rowActionsAria'
+                          | t: { name: user.firstNames + ' ' + user.lastNames }
+                      "
                       [items]="menuFor(user)"
                       (itemSelect)="onAction(user, $event)"
                     />

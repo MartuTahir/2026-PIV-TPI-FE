@@ -5161,6 +5161,9 @@
     "userRole": {
       "closeLabel": "Close role panel"
     },
+    "usersList": {
+      "rowActionsAria": "Actions for {{ name }}"
+    },
     "whitelist": {
       "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
@@ -5634,7 +5637,8 @@
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
-          "retry": "Retry"
+          "retry": "Retry",
+          "rowActionsAria": "Actions for {{ key }}"
         }
       },
       "home": {

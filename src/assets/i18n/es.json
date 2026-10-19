@@ -5162,6 +5162,9 @@
     "userRole": {
       "closeLabel": "Cerrar panel de rol"
     },
+    "usersList": {
+      "rowActionsAria": "Acciones para {{ name }}"
+    },
     "whitelist": {
       "rejecting": "Rechazando…",
       "inviteLabel": "Invitar por email",
@@ -5635,7 +5638,8 @@
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "rowActionsAria": "Acciones de {{ key }}"
         }
       },
       "home": {

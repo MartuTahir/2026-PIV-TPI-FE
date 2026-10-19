@@ -30,7 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { API } from '../../../../core/config/api.config';
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
@@ -146,6 +146,7 @@ function statusValues(raw: string | undefined): string[] {
     GenericSearchField,
     GenericSkeleton,
     GenericTitle,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list-page.component.html',

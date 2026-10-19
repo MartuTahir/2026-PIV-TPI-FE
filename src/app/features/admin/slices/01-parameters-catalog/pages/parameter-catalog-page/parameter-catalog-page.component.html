@@ -71,7 +71,7 @@
             iconOnly
             align="right"
             [attr.data-row-key]="row.key"
-            [label]="'Acciones de ' + row.key"
+            [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
             [items]="rowMenuItems()"
             [attr.title]="isReadOnly() ? 'Solo ADMIN puede editar parámetros' : null"
             (itemSelect)="runRowAction(row.key, $event.id)"
