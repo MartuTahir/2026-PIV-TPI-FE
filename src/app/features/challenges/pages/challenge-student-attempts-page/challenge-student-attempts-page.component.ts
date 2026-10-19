@@ -563,12 +563,4 @@ export class ChallengeStudentAttemptsPageComponent {
       timeStyle: 'short',
     }).format(parsed);
   }
-
-  navigateBack(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    void this.router.navigateByUrl('/challenges');
-  }
 }

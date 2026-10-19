@@ -91,7 +91,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     <app-theory-nav />
     <main class="review-page">
       <generic-back-link
-        href="/challenges/theoretical/generator"
+        link="/challenges/theoretical/generator"
         [label]="'theoretical.draftReview.back' | t"
       />
       <header class="header">

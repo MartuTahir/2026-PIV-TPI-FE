@@ -112,7 +112,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   ],
   template: `
     <main class="review-page">
-      <generic-back-link [href]="backHref()" [label]="'theoretical.attempt.review.back' | t" />
+      <generic-back-link [link]="backHref()" [label]="'theoretical.attempt.review.back' | t" />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>

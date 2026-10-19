@@ -16,10 +16,11 @@ describe('ResolutionSpaceComponent', () => {
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   const tabs = (): HTMLButtonElement[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.resolution-space__tab'));
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]'));
 
-  const dirtyDots = (): NodeListOf<Element> =>
-    (fixture.nativeElement as HTMLElement).querySelectorAll('.resolution-space__dot');
+  /** File tabs whose label says the file has unsaved changes. */
+  const dirtyDots = (): HTMLButtonElement[] =>
+    tabs().filter(tab => tab.textContent?.includes('Con cambios sin guardar'));
 
   const files: WorkspaceFileDto[] = [
     { path: 'src/Main.java', content: 'class Main {}' },

@@ -1,8 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  GenericBackLink,
+  GenericNavTabItem,
+  GenericNavTabLink,
+  GenericNavTabs,
+} from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
  * The professor's entry points of the theoretical slice, shown on top of
@@ -10,26 +15,29 @@ import { TPipe } from '../../../../../core/i18n';
  */
 @Component({
   selector: 'app-theory-nav',
-  imports: [GenericButton, RouterLink, RouterLinkActive, TPipe],
+  imports: [
+    GenericBackLink,
+    GenericNavTabLink,
+    GenericNavTabs,
+    RouterLink,
+    RouterLinkActive,
+    TPipe,
+  ],
   template: `
-    <generic-button class="back" variant="link" size="sm" (click)="backToCatalog()">
-      <span aria-hidden="true">&larr;</span>
-      {{ 'theoryNav.back' | t }}
-    </generic-button>
-    <nav class="theory-nav" [attr.aria-label]="'theoryNav.aria' | t">
-      <a routerLink="/challenges/theoretical/quizzes" routerLinkActive="active">
-        {{ 'theoryNav.quizzes' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">
-        {{ 'theoryNav.bank' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">
-        {{ 'theoryNav.generate' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
-        {{ 'theoryNav.corrections' | t }}
-      </a>
-    </nav>
+    <generic-back-link class="back" link="/challenges" [label]="'theoryNav.back' | t" />
+    <generic-nav-tabs class="theory-nav" [items]="items()" [navLabel]="'theoryNav.aria' | t">
+      <ng-template genericNavTabLink let-item>
+        <a
+          class="tpi-tab"
+          [routerLink]="item.href"
+          routerLinkActive
+          #active="routerLinkActive"
+          [attr.aria-current]="active.isActive ? 'page' : null"
+        >
+          {{ item.label }}
+        </a>
+      </ng-template>
+    </generic-nav-tabs>
   `,
   styles: [
     `
@@ -44,34 +52,37 @@ import { TPipe } from '../../../../../core/i18n';
       }
 
       .theory-nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-1) var(--space-4);
-        border-bottom: 1px solid var(--tpi-border);
+        display: block;
         margin-bottom: var(--space-4);
         min-width: 0;
-      }
-
-      a {
-        padding: var(--space-2) 0;
-        color: var(--tpi-text-secondary);
-        text-decoration: none;
-        border-bottom: 2px solid transparent;
-      }
-
-      a.active {
-        color: var(--tpi-primary);
-        border-bottom-color: currentcolor;
       }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryNavComponent {
-  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
-  /** Returns to the challenge catalog without reloading the page. */
-  backToCatalog(): void {
-    void this.router.navigate(['/challenges']);
-  }
+  /** The four entry points, in the order the professor walks them. */
+  readonly items = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'quizzes',
+        label: this.i18n.t('theoryNav.quizzes'),
+        href: '/challenges/theoretical/quizzes',
+      },
+      { id: 'bank', label: this.i18n.t('theoryNav.bank'), href: '/challenges/theoretical/bank' },
+      {
+        id: 'generate',
+        label: this.i18n.t('theoryNav.generate'),
+        href: '/challenges/theoretical/generator',
+      },
+      {
+        id: 'corrections',
+        label: this.i18n.t('theoryNav.corrections'),
+        href: '/challenges/theoretical/corrections',
+      },
+    ];
+  });
 }

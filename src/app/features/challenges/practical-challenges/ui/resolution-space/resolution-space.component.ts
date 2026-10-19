@@ -10,7 +10,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericConfirmModal,
+  GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
@@ -29,7 +35,14 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [MonacoEditorComponent, GenericButton, GenericConfirmModal, GenericSpinner, TPipe],
+  imports: [
+    MonacoEditorComponent,
+    GenericButton,
+    GenericConfirmModal,
+    GenericSpinner,
+    GenericTabs,
+    TPipe,
+  ],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
@@ -83,44 +96,36 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
       </header>
 
       @if (files().length > 0) {
-        <div class="resolution-space__tabs" role="tablist">
-          @for (file of files(); track file.path) {
-            <button
-              type="button"
-              class="resolution-space__tab"
-              [class.resolution-space__tab--active]="file.path === activePath()"
-              [title]="file.path"
-              (click)="selectFile(file.path)"
-            >
-              {{ basename(file.path) }}
-              @if (isDirty(file.path)) {
-                <span
-                  class="resolution-space__dot"
-                  [attr.aria-label]="'practicalUi.resolution.unsavedDot' | t"
-                  [title]="'practicalUi.resolution.unsavedDot' | t"
-                ></span>
-              }
-            </button>
+        <generic-tabs
+          #fileTabsRef
+          [tabs]="fileTabs()"
+          [activeId]="activePath() ?? ''"
+          (tabChange)="selectFile($event.id)"
+        />
+
+        <div
+          role="tabpanel"
+          [id]="fileTabsRef.panelId(activePath() ?? '')"
+          [attr.aria-labelledby]="fileTabsRef.tabId(activePath() ?? '')"
+        >
+          @defer {
+            <app-monaco-editor
+              class="resolution-space__editor"
+              [value]="activeContent()"
+              (valueChange)="onContentChange($event)"
+              [language]="language()"
+              [readOnly]="readOnly()"
+            />
+          } @placeholder {
+            <div class="resolution-space__editor-loading">
+              <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
+            </div>
+          } @loading {
+            <div class="resolution-space__editor-loading">
+              <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
+            </div>
           }
         </div>
-
-        @defer {
-          <app-monaco-editor
-            class="resolution-space__editor"
-            [value]="activeContent()"
-            (valueChange)="onContentChange($event)"
-            [language]="language()"
-            [readOnly]="readOnly()"
-          />
-        } @placeholder {
-          <div class="resolution-space__editor-loading">
-            <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
-          </div>
-        } @loading {
-          <div class="resolution-space__editor-loading">
-            <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
-          </div>
-        }
       } @else {
         <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
       }
@@ -182,40 +187,6 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
       .resolution-space__hint {
         color: var(--tpi-text-secondary, #4b5563);
         font-size: 0.875rem;
-      }
-
-      .resolution-space__tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-      }
-
-      .resolution-space__tab {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        padding: 0.375rem 0.75rem;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        background: transparent;
-        border: 1px solid transparent;
-        border-bottom: none;
-        border-radius: var(--tpi-radius-sm) var(--tpi-radius-sm) 0 0;
-        cursor: pointer;
-      }
-
-      .resolution-space__tab--active {
-        color: var(--tpi-text, #111827);
-        background: var(--tpi-surface-alt);
-        border-color: var(--tpi-border, #e5e7eb);
-      }
-
-      .resolution-space__dot {
-        width: 0.5rem;
-        height: 0.5rem;
-        border-radius: 9999px;
-        background: var(--tpi-warning);
       }
 
       .resolution-space__editor {
@@ -324,6 +295,18 @@ export class ResolutionSpaceComponent {
    * Path of the file whose content is currently shown in the editor.
    */
   readonly activePath = signal<string | undefined>(undefined);
+
+  /** One tab per file; a file with unsaved changes says so in its label, not by color alone. */
+  readonly fileTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const unsaved = this.i18n.t('practicalUi.resolution.unsavedDot');
+    return this.files().map(file => ({
+      id: file.path,
+      label: this.isDirty(file.path)
+        ? `${this.basename(file.path)} · ${unsaved}`
+        : this.basename(file.path),
+    }));
+  });
 
   /**
    * Content of the active file, resolved from the working copy.
