@@ -847,6 +847,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.isDirty()).toBe(true);
   });
 
+  it('clears the delete target without deleting when confirmed while saving', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+    const page = fixture.componentInstance;
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    page.saving.set(true);
+    page.confirmDeletion();
+
+    expect(page.deleteTarget()).toBeNull();
+    expect(page.draftFiles().map(file => file.path)).toContain('Remove.java');
+
+    page.saving.set(false);
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    expect(page.deleteTarget()).toEqual({ path: 'Remove.java', isFolder: false });
+  });
+
   it('cancels new files and folders, preserving only the original open files', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);

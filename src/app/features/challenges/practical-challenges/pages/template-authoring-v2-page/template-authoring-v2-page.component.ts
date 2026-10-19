@@ -1119,7 +1119,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   confirmDeletion(): void {
     const target = this.deleteTarget();
-    if (!target || this.saving()) return;
+    // The kit dialog closes itself before emitting `confirmed`; clear the target so a click that
+    // lands while saving does not leave a closed dialog that `[open]="true"` can never reopen.
+    if (!target || this.saving()) {
+      this.deleteTarget.set(null);
+      return;
+    }
     const removes = (path: string): boolean =>
       path === target.path || (target.isFolder && path.startsWith(`${target.path}/`));
     const remainingFiles = this.draftFiles().filter(file => !removes(file.path));
