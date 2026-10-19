@@ -3,6 +3,14 @@
   aria-labelledby="golden-set-versions-title"
   [attr.aria-busy]="goldenSets.isLoading()"
 >
+  <span class="tpi-sr-only" role="status">
+    @if (
+      (goldenSets.isLoading() && !goldenSets.value()) ||
+      (baseVersions.isLoading() && !baseVersions.value())
+    ) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <h3 id="golden-set-versions-title">{{ 'courses.calibration.goldenSet.title' | t }}</h3>
   <p class="muted">
     {{ 'courses.calibration.goldenSet.intro' | t: { min: minCases, max: maxCases } }}
@@ -13,7 +21,7 @@
   }
 
   @if (goldenSets.isLoading() && !goldenSets.value()) {
-    <div class="skeletons" role="status" [attr.aria-label]="'courses.calibration.loading' | t">
+    <div class="skeletons">
       <generic-skeleton variant="text" [lines]="4" />
     </div>
   } @else if (goldenSets.error()) {
@@ -66,7 +74,12 @@
               "
               (click)="nextVersion($any(row['id']))"
             >
-              {{ 'courses.calibration.nextVersion' | t }}
+              {{
+                (busy() && nextFrom() === row['id']
+                  ? 'courses.calibration.creating'
+                  : 'courses.calibration.nextVersion'
+                ) | t
+              }}
             </generic-button>
           }
           @if (canWrite() && row['unused']) {
@@ -80,7 +93,12 @@
               "
               (click)="askDelete(row)"
             >
-              {{ 'courses.calibration.goldenSet.delete' | t }}
+              {{
+                (busy() && pendingDelete()?.id === row['id']
+                  ? 'courses.calibration.goldenSet.deleting'
+                  : 'courses.calibration.goldenSet.delete'
+                ) | t
+              }}
             </generic-button>
           }
         </span>

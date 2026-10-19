@@ -88,6 +88,34 @@ describe('CalibrationHistoryPageComponent', () => {
     total_elements: 23,
   };
 
+  it('announces the first load in one status region and the refresh button says it is working', () => {
+    const element = render(undefined);
+    const statusRegions = (): NodeListOf<Element> =>
+      element.querySelectorAll('.tpi-sr-only[role="status"]');
+    expect(statusRegions()).toHaveLength(1);
+    expect(statusRegions()[0]?.textContent?.trim()).toBe('');
+
+    resource.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(statusRegions()).toHaveLength(1);
+    expect(statusRegions()[0]?.textContent).toContain('courses.calibration.loading');
+    // The skeleton is hidden from assistive technology: aria on it would say nothing.
+    expect(
+      element.querySelector('generic-skeleton[aria-busy], generic-skeleton[aria-label]'),
+    ).toBeNull();
+    const refresh = element.querySelector<HTMLButtonElement>('.title-row button');
+    expect(refresh?.disabled).toBe(true);
+    expect(refresh?.textContent).toContain('courses.calibration.history.refreshing');
+
+    resource.isLoading.set(false);
+    fixture.detectChanges();
+
+    expect(statusRegions()[0]?.textContent?.trim()).toBe('');
+    expect(refresh?.textContent).toContain('courses.calibration.history.refresh');
+    expect(refresh?.textContent).not.toContain('refreshing');
+  });
+
   it('asks for the first page of the course and lists its runs with a link to each detail', () => {
     const element = render(PAGE);
 

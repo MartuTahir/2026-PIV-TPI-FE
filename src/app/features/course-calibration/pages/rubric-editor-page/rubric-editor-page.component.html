@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="rubric-editor-title">
+  <span class="tpi-sr-only" role="status">
+    @if (rubric.isLoading() && !rubric.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <app-back-link [to]="backTree()" [label]="'courses.calibration.rubricEditor.back' | t" />
     <div class="title-row">

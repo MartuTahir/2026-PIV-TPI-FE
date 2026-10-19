@@ -108,6 +108,8 @@ export class GoldenSetVersionsTabComponent {
   readonly baseId = linkedSignal(() => this.baseVersions.value()?.items[0]?.id ?? '');
   readonly name = signal('');
   readonly busy = signal(false);
+  /** The published version whose next draft is being created: its row shows the busy text. */
+  readonly nextFrom = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly pendingDelete = signal<PendingDelete | null>(null);
   readonly deleteOpen = signal(false);
@@ -161,6 +163,7 @@ export class GoldenSetVersionsTabComponent {
 
   /** @param id published version the next draft starts from */
   nextVersion(id: string): void {
+    this.nextFrom.set(id);
     this.create(
       this.createKeys.send(`next|${this.courseId()}|${id}`, key =>
         this.api.nextVersion(this.courseId(), id, key),

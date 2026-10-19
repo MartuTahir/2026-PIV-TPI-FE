@@ -95,6 +95,8 @@ export class RubricVersionsTabComponent {
   readonly previewOpen = signal(false);
   readonly name = signal('');
   readonly busy = signal(false);
+  /** The published version whose next draft is being created: its row shows the busy text. */
+  readonly nextFrom = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   /** Creating a rubric keeps its Idempotency-Key while a retry may repeat it. */
   private readonly createKeys = new IdempotencyKeys();
@@ -133,6 +135,7 @@ export class RubricVersionsTabComponent {
 
   /** @param id published version the next draft starts from */
   nextVersion(id: string): void {
+    this.nextFrom.set(id);
     this.run(
       this.createKeys.send(`next|${this.courseId()}|${id}`, key =>
         this.api.nextVersion(this.courseId(), id, key),

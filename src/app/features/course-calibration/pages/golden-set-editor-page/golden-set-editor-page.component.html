@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="golden-set-editor-title">
+  <span class="tpi-sr-only" role="status">
+    @if (detail.isLoading() && !detail.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <app-back-link [to]="backTree()" [label]="'courses.calibration.goldenSetEditor.back' | t" />
     @if (detail.value(); as version) {
@@ -126,7 +131,12 @@
                   "
                   (click)="askRemove(item)"
                 >
-                  {{ 'courses.calibration.goldenSetEditor.remove' | t }}
+                  {{
+                    (busy() && removing()?.id === item.id
+                      ? 'courses.calibration.goldenSetEditor.removing'
+                      : 'courses.calibration.goldenSetEditor.remove'
+                    ) | t
+                  }}
                 </generic-button>
               }
             </div>
@@ -180,7 +190,12 @@
       } @else if (canCreateNext()) {
         <!-- ui-review: Publish and Create next version are exclusive branches; only one primary shows -->
         <generic-button variant="primary" [disabled]="busy()" (click)="createNextVersion()">
-          {{ 'courses.calibration.goldenSetEditor.createNext' | t }}
+          {{
+            (busy()
+              ? 'courses.calibration.creating'
+              : 'courses.calibration.goldenSetEditor.createNext'
+            ) | t
+          }}
         </generic-button>
       }
     </div>

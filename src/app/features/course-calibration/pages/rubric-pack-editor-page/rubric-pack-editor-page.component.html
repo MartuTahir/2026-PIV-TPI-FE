@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="pack-editor-title">
+  <span class="tpi-sr-only" role="status">
+    @if (pack.isLoading() && !pack.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <div class="title-row">
       <h2 id="pack-editor-title">{{ 'courses.calibration.packs.editor.title' | t }}</h2>
@@ -238,7 +243,12 @@
             [disabled]="busy()"
             (click)="removeOpen.set(true)"
           >
-            {{ 'courses.calibration.packs.editor.remove' | t }}
+            {{
+              (removing()
+                ? 'courses.calibration.packs.editor.retiring'
+                : 'courses.calibration.packs.editor.remove'
+              ) | t
+            }}
           </generic-button>
         </div>
       </section>

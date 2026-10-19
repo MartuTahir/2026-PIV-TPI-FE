@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="calibration-run-title">
+  <span class="tpi-sr-only" role="status">
+    @if ((run.isLoading() && !current()) || (metrics.isLoading() && !metrics.value())) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <app-back-link [to]="backTree()" [label]="'courses.calibration.runDetail.back' | t" />
     <div class="title-row">

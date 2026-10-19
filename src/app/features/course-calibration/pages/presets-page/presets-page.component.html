@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="presets-title">
+  <span class="tpi-sr-only" role="status">
+    @if (list.isLoading() && !list.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <app-back-link [to]="backTree()" [label]="'courses.calibration.history.back' | t" />
     <h2 id="presets-title">{{ 'courses.calibration.presets.title' | t }}</h2>
@@ -93,6 +98,9 @@
                     </generic-button>
                   </generic-callout>
                 } @else {
+                  <span class="tpi-sr-only" role="status">
+                    {{ 'courses.calibration.loading' | t }}
+                  </span>
                   <generic-skeleton variant="text" [lines]="3" />
                 }
               }

@@ -1,4 +1,11 @@
 <section class="page" aria-labelledby="calibration-assignments-title">
+  <span class="tpi-sr-only" role="status">
+    @if (
+      (assignments.isLoading() && !assignments.value()) || (pending.isLoading() && !pending.value())
+    ) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <div class="title-row">
       <h2 id="calibration-assignments-title">
@@ -10,7 +17,12 @@
         [disabled]="assignments.isLoading() || pending.isLoading()"
         (click)="reload()"
       >
-        {{ 'courses.calibration.history.refresh' | t }}
+        {{
+          (assignments.isLoading() || pending.isLoading()
+            ? 'courses.calibration.history.refreshing'
+            : 'courses.calibration.history.refresh'
+          ) | t
+        }}
       </generic-button>
     </div>
     <p class="intro">{{ 'courses.calibration.assignments.intro' | t }}</p>

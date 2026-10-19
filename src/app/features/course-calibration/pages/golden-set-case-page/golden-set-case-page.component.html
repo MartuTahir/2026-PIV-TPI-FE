@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="case-editor-title">
+  <span class="tpi-sr-only" role="status">
+    @if (detail.isLoading() && !detail.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <h2 id="case-editor-title">
       {{
