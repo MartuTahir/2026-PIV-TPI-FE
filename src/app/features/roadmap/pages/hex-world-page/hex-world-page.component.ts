@@ -125,6 +125,15 @@ import {
 /** How long the controls line stays on screen after entering the unit. */
 const HINT_MS = 8000;
 
+const CAMERA_KEYS: Record<string, View> = {
+  Digit1: 'first',
+  Numpad1: 'first',
+  Digit2: 'third',
+  Numpad2: 'third',
+  Digit3: 'free',
+  Numpad3: 'free',
+};
+
 @Component({
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -631,7 +640,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected onSetting(item: GenericMenuItem): void {
     if (item.id.startsWith('camera:')) {
-      const view = item.id.slice('camera:'.length) as 'first' | 'third' | 'free';
+      const view = item.id.slice('camera:'.length) as View;
       this.setView(view);
     }
     if (item.id === 'effects') this.toggleEffects();
@@ -931,30 +940,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } else if (
       (e.key === 'v' || e.key === 'V') &&
       !this.inShop() &&
-      !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
+      !(e.ctrlKey || e.metaKey || e.altKey)
     ) {
       this.toggleView();
-    } else if (
-      !this.inShop() &&
-      !this.reading() &&
-      !this.challenge() &&
-      !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
-    ) {
-      const viewByCode: Record<string, 'first' | 'third' | 'free'> = {
-        Digit1: 'first',
-        Numpad1: 'first',
-        Digit2: 'third',
-        Numpad2: 'third',
-        Digit3: 'free',
-        Numpad3: 'free',
-      };
-      const view =
-        viewByCode[e.code] ??
-        (e.key === '1' ? 'first' : e.key === '2' ? 'third' : e.key === '3' ? 'free' : null);
-      if (view) this.setView(view);
-    } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
-      this.toggleEffects();
-    } else if (
+    } else {
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
+      const camView = CAMERA_KEYS[e.code];
+      if (camView && !this.inShop() && !this.reading() && !this.challenge() && !hasModifier) {
+        this.setView(camView);
+      } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
+        this.toggleEffects();
+      }
+    }
+    if (
       (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
       !this.inShop() &&
       this.nearMarket() &&

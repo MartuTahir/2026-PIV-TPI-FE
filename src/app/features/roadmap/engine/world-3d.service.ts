@@ -2926,9 +2926,8 @@ export class World3dService {
 
   /** Toggles first/third person / free camera (hides the body in first). */
   toggleView(): View {
-    const view = this.camController?.toggleView() ?? 'free';
-    this.charController?.setViewFirst(view === 'first');
-    return view;
+    const next = this.camController?.toggleView() ?? 'free';
+    return this.setView(next);
   }
 
   /** Sets a specific camera view: first, third, or free (hides the body in first). */
