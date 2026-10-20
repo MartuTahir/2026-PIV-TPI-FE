@@ -1,0 +1,247 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import { DryRunError } from '../../data-access/dry-run/dry-run-error';
+import { DryRunResult, DryRunStatus } from '../../data-access/dry-run/dry-run.models';
+import { DryRunDisabledReason, DryRunPhase } from '../../data-access/dry-run/dry-run.store-slice';
+import { DryRunSuiteView } from '../../data-access/dry-run/join-suites';
+import { DryRunPanelComponent } from './dry-run-panel.component';
+
+function result(status: DryRunStatus, extra: Partial<DryRunResult> = {}): DryRunResult {
+  return {
+    dryRunId: 'run-1',
+    status,
+    configSha256: 'hash',
+    createdAt: '2026-10-20T10:00:00Z',
+    ...extra,
+  };
+}
+
+const SUITES: readonly DryRunSuiteView[] = [
+  {
+    id: 'basicas',
+    name: 'Casos básicos',
+    status: 'COMPLETED',
+    earned: 30,
+    max: 40,
+    passedTests: 3,
+    totalTests: 4,
+    tests: [
+      { name: 'com.acme.FooTest#a', status: 'PASSED' },
+      { name: 'com.acme.FooTest#b', status: 'FAILED' },
+    ],
+  },
+];
+
+describe('DryRunPanelComponent', () => {
+  let fixture: ComponentFixture<DryRunPanelComponent>;
+  let host: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [DryRunPanelComponent],
+      providers: [provideFakeI18n(spanishSubset('autoGrading'))],
+    });
+    fixture = TestBed.createComponent(DryRunPanelComponent);
+    host = fixture.nativeElement as HTMLElement;
+  });
+
+  function render(inputs: {
+    phase?: DryRunPhase;
+    disabledReason?: DryRunDisabledReason | null;
+    result?: DryRunResult | null;
+    suites?: readonly DryRunSuiteView[];
+    error?: DryRunError | null;
+    stale?: boolean;
+    canResume?: boolean;
+  }): void {
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+  }
+
+  const text = (): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
+  const startButton = (): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>('[data-testid="dry-run-start"] button')!;
+  const liveRegions = (): Element[] => Array.from(host.querySelectorAll('[aria-live]'));
+
+  it('rendersTheSectionTitleAsALevelTwoHeading', () => {
+    render({});
+
+    const heading = host.querySelector('generic-title [role="heading"]');
+    expect(heading?.textContent?.trim()).toBe('3. Probar y publicar');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+  });
+
+  it('enablesTheButtonWhenThereIsNoDisabledReason', () => {
+    render({ disabledReason: null });
+
+    expect(startButton().disabled).toBe(false);
+    expect(startButton().textContent?.trim()).toBe('Probar con la solución modelo');
+    expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+  });
+
+  it.each<[DryRunDisabledReason, string]>([
+    ['noProfile', 'Elegí un perfil de ejecución'],
+    ['yamlInvalid', 'Corregí el archivo grading.yml'],
+    ['noCards', 'Agregá al menos una prueba'],
+    ['cardErrors', 'Corregí los errores de las pruebas'],
+    ['noTarget', 'Falta la solución modelo del desafío'],
+  ])('disablesTheButtonAndShowsTheReasonAsText (%s)', (reason, expected) => {
+    render({ disabledReason: reason });
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain(expected);
+  });
+
+  it('emitsStartOnlyWhenTheButtonIsEnabled', () => {
+    let starts = 0;
+    fixture.componentInstance.run.subscribe(() => starts++);
+    render({ disabledReason: 'noCards' });
+    startButton().click();
+    expect(starts).toBe(0);
+
+    render({ disabledReason: null });
+    startButton().click();
+    expect(starts).toBe(1);
+  });
+
+  it('showsTheSubmittingTextWhileTheRequestIsInFlight', () => {
+    render({ phase: 'submitting', disabledReason: 'inFlight' });
+
+    expect(startButton().disabled).toBe(true);
+    expect(text()).toContain('Enviando la prueba');
+    expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+  });
+
+  it('showsQueuedUntilTheFirstAnswerAndThenRunning', () => {
+    render({ phase: 'polling', disabledReason: 'inFlight', result: null });
+    expect(text()).toContain('En cola');
+
+    render({ result: result('RUNNING') });
+    expect(text()).toContain('Corriendo');
+    expect(text()).not.toContain('En cola');
+  });
+
+  it('showsTheScoreWhenCompleted', () => {
+    render({
+      phase: 'done',
+      result: result('COMPLETED', {
+        score: { earned: 70, max: 100 },
+        compilation: { status: 'OK' },
+      }),
+    });
+
+    expect(text()).toContain('70 de 100');
+  });
+
+  it('showsThatTheModelSolutionDoesNotCompile', () => {
+    render({
+      phase: 'done',
+      result: result('COMPLETED', { compilation: { status: 'FAILED' }, suites: [], tests: [] }),
+    });
+
+    expect(text()).toContain('La solución modelo no compila');
+  });
+
+  it.each<[DryRunStatus, string]>([
+    ['TIMEOUT', 'superó el tiempo límite'],
+    ['MEMORY_LIMIT', 'superó el límite de memoria'],
+    ['INTERNAL_ERROR', 'No pudimos completar la prueba'],
+  ])('showsTextForTheTerminalStatus %s', (status, expected) => {
+    render({ phase: 'done', result: result(status) });
+
+    expect(text()).toContain(expected);
+  });
+
+  it('listsEachSuiteWithItsPointsAndTestsInADisclosure', () => {
+    render({
+      phase: 'done',
+      result: result('COMPLETED', { score: { earned: 30, max: 40 } }),
+      suites: SUITES,
+    });
+
+    const disclosure = host.querySelector('generic-disclosure');
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.textContent).toContain('Casos básicos');
+    expect(disclosure?.textContent).toContain('30 de 40 pts');
+    expect(disclosure?.textContent).toContain('3 de 4 tests');
+    expect(disclosure?.textContent).toContain('com.acme.FooTest#a');
+    expect(disclosure?.textContent).toContain('Pasó');
+    expect(disclosure?.textContent).toContain('Falló');
+  });
+
+  it('hintsThatTheResultIsFromAnOlderConfiguration', () => {
+    render({ phase: 'done', result: result('COMPLETED'), stale: false });
+    expect(text()).not.toContain('configuración anterior');
+
+    render({ stale: true });
+    expect(text()).toContain('configuración anterior');
+  });
+
+  it('offersToRetryAFailedPollWithTheSameRun', () => {
+    let resumes = 0;
+    fixture.componentInstance.keepWaiting.subscribe(() => resumes++);
+    render({ phase: 'failed', error: { kind: 'poll' }, canResume: true });
+
+    expect(text()).toContain('No pudimos consultar el estado');
+    const retry = host.querySelector<HTMLButtonElement>('[data-testid="dry-run-resume"] button');
+    expect(retry?.textContent?.trim()).toBe('Reintentar');
+    retry?.click();
+    expect(resumes).toBe(1);
+  });
+
+  it('offersToKeepWaitingAfterTheTimeout', () => {
+    let resumes = 0;
+    fixture.componentInstance.keepWaiting.subscribe(() => resumes++);
+    render({ phase: 'timedOut', canResume: true });
+
+    expect(text()).toContain('La prueba sigue en curso');
+    const wait = host.querySelector<HTMLButtonElement>('[data-testid="dry-run-resume"] button');
+    expect(wait?.textContent?.trim()).toBe('Seguir esperando');
+    wait?.click();
+    expect(resumes).toBe(1);
+  });
+
+  it.each<[DryRunError, string]>([
+    [{ kind: 'validation', field: 'gradingConfig', detail: 'bad yaml' }, 'gradingConfig: bad yaml'],
+    [{ kind: 'permission' }, 'No tenés permiso para probar la corrección'],
+    [{ kind: 'rateLimited' }, 'demasiadas pruebas'],
+    [{ kind: 'rateLimited', retryAfterSeconds: 42 }, '42 s'],
+    [{ kind: 'unavailable' }, 'Probá de nuevo'],
+  ])('showsThePostError %j', (error, expected) => {
+    render({ phase: 'failed', error, canResume: false });
+
+    expect(text()).toContain(expected);
+    expect(host.querySelector('[data-testid="dry-run-resume"]')).toBeNull();
+  });
+
+  it('hasASingleLiveRegionThatAnnouncesTheStatusText', () => {
+    render({ phase: 'polling', disabledReason: 'inFlight', result: result('RUNNING') });
+
+    const regions = liveRegions();
+    expect(regions).toHaveLength(1);
+    expect(regions[0].getAttribute('aria-live')).toBe('polite');
+    expect(regions[0].textContent).toContain('Corriendo');
+  });
+
+  it('keepsTheLiveRegionTextWhenAPollRepeatsTheSameStatus', () => {
+    render({ phase: 'polling', disabledReason: 'inFlight', result: result('RUNNING') });
+    const before = liveRegions()[0].textContent;
+
+    render({ result: result('RUNNING', { createdAt: '2026-10-20T10:00:03Z' }) });
+
+    expect(liveRegions()[0].textContent).toBe(before);
+  });
+
+  it('neverConveysAStatusByColorAlone', () => {
+    render({ phase: 'done', result: result('INTERNAL_ERROR') });
+
+    const status = host.querySelector('[data-testid="dry-run-status"]');
+    expect(status?.querySelector('generic-status-icon')).not.toBeNull();
+    expect(status?.textContent?.trim()).not.toBe('');
+  });
+});

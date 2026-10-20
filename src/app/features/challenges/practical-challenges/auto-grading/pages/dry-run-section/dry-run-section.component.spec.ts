@@ -1,0 +1,149 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { TestCard } from '../../data-access/cards/test-card.model';
+import { DryRunResult } from '../../data-access/dry-run/dry-run.models';
+import { DryRunDisabledReason, DryRunState } from '../../data-access/dry-run/dry-run.store-slice';
+import { DryRunSectionComponent } from './dry-run-section.component';
+
+const IDLE: DryRunState = {
+  phase: 'idle',
+  dryRunId: null,
+  sentConfigHash: null,
+  sentYaml: null,
+  result: null,
+  error: null,
+  startedAt: null,
+};
+
+const CARD: TestCard = {
+  uid: 'uid-1',
+  typeId: 'class',
+  name: 'Casos básicos',
+  id: 'basicas',
+  idEdited: false,
+  points: 100,
+  scoring: 'proportional',
+  visibility: 'tests',
+  className: 'com.acme.FooTest',
+  methods: [],
+  collapsed: false,
+};
+
+const COMPLETED: DryRunResult = {
+  dryRunId: 'run-1',
+  status: 'COMPLETED',
+  configSha256: 'hash',
+  createdAt: '2026-10-20T10:00:00Z',
+  score: { earned: 70, max: 100 },
+  compilation: { status: 'OK' },
+  suites: [
+    {
+      id: 'basicas',
+      status: 'COMPLETED',
+      score: { earned: 70, max: 100 },
+      passedTests: 7,
+      totalTests: 10,
+    },
+  ],
+  tests: [
+    {
+      suite: 'basicas',
+      className: 'com.acme.FooTest',
+      methodName: 'a',
+      tags: [],
+      status: 'PASSED',
+    },
+  ],
+};
+
+describe('DryRunSectionComponent', () => {
+  const dryRun = signal<DryRunState>(IDLE);
+  const disabledReason = signal<DryRunDisabledReason | null>(null);
+  const stale = signal(false);
+  const cards = signal<TestCard[]>([CARD]);
+  const storeMock = {
+    dryRun,
+    dryRunDisabledReason: disabledReason,
+    isDryRunStale: stale,
+    cards,
+    start: vi.fn(),
+    resume: vi.fn(),
+  };
+
+  let fixture: ComponentFixture<DryRunSectionComponent>;
+  let host: HTMLElement;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dryRun.set(IDLE);
+    disabledReason.set(null);
+    stale.set(false);
+    cards.set([CARD]);
+    TestBed.configureTestingModule({
+      imports: [DryRunSectionComponent],
+      providers: [
+        { provide: AutoGradingStore, useValue: storeMock },
+        provideFakeI18n(spanishSubset('autoGrading')),
+      ],
+    });
+    fixture = TestBed.createComponent(DryRunSectionComponent);
+    host = fixture.nativeElement as HTMLElement;
+  });
+
+  const startButton = (): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>('[data-testid="dry-run-start"] button')!;
+
+  it('startsTheDryRunFromTheButton', () => {
+    fixture.detectChanges();
+
+    startButton().click();
+
+    expect(storeMock.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('showsTheStoreReasonAsText', () => {
+    disabledReason.set('noTarget');
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.textContent).toContain('Falta la solución modelo del desafío');
+  });
+
+  it('showsTheSuitesOfACompletedRunWithTheNamesOfTheForm', () => {
+    dryRun.set({ ...IDLE, phase: 'done', dryRunId: 'run-1', result: COMPLETED });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('70 de 100');
+    expect(host.querySelector('generic-disclosure')?.textContent).toContain('Casos básicos');
+  });
+
+  it('keepsTheSuiteIdWhenTheCardWasRemoved', () => {
+    cards.set([]);
+    dryRun.set({ ...IDLE, phase: 'done', dryRunId: 'run-1', result: COMPLETED });
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-disclosure')?.textContent).toContain('basicas');
+  });
+
+  it('resumesTheSameRunAfterATimeout', () => {
+    dryRun.set({ ...IDLE, phase: 'timedOut', dryRunId: 'run-1' });
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('[data-testid="dry-run-resume"] button')?.click();
+
+    expect(storeMock.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('hintsThatTheResultIsStale', () => {
+    dryRun.set({ ...IDLE, phase: 'done', dryRunId: 'run-1', result: COMPLETED });
+    stale.set(true);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('configuración anterior');
+  });
+});

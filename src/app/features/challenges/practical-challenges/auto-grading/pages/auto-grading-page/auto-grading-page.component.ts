@@ -29,6 +29,7 @@ import { WorkspaceFileDto } from '../../../data-access/practical-challenges.mode
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /**
@@ -48,6 +49,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    DryRunSectionComponent,
     ExecutionLimitsFormComponent,
     OverlayFocusDirective,
     TestCardsSectionComponent,

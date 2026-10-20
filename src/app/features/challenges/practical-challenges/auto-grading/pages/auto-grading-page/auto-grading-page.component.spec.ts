@@ -6,6 +6,7 @@ import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
+import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
 
@@ -14,6 +15,10 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
+
+/** Stands in for the dry-run section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-dry-run-section', template: '' })
+class DryRunSectionStubComponent {}
 
 const SAMPLE_PROFILE: GradingProfile = {
   id: 'java21-junit',
@@ -103,8 +108,8 @@ describe('AutoGradingPageComponent', () => {
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent] },
+      remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
     });
 
     fixture = TestBed.createComponent(AutoGradingPageComponent);
