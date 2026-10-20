@@ -17,7 +17,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   GenericButton,
   GenericPagination,
-  GenericSegmentedOption,
   GenericSelectOption,
   GenericSpinner,
   GenericTitle,
@@ -359,7 +358,7 @@ export class AiConsumptionTimeseriesPageComponent {
   /** Range problem on "Hasta", or `''`. */
   readonly toError = computed(() => this.rangeErrorOn('to'));
 
-  readonly granularityOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly granularityOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return GRANULARITIES.map(value => ({
       value,

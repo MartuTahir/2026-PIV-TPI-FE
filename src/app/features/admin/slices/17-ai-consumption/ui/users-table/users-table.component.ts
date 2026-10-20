@@ -7,7 +7,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { isNotApplicableAmount } from '../../data-access/ai-consumption-users-format';
 import {
@@ -33,7 +33,7 @@ const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
 @Component({
   selector: 'app-users-table',
   standalone: true,
-  imports: [GenericTable, GenericTableCell],
+  imports: [GenericTable, GenericTableCell, TPipe],
   template: `
     <generic-table
       class="users-table"
@@ -41,6 +41,7 @@ const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
       [rows]="rows()"
       [searchable]="false"
       [pageSize]="pageSize()"
+      [caption]="'admin.aiConsumption.users.tableCaption' | t"
     >
       <ng-template genericTableCell="user" let-row>
         <div class="user-cell" [attr.title]="row.fullId ?? ''">

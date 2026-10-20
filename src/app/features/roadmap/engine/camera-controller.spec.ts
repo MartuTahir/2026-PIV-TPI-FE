@@ -78,6 +78,16 @@ describe('CameraController (views)', () => {
     expect(c.toggleView()).toBe('first');
     expect(c.toggleView()).toBe('free');
   });
+
+  it('setView assigns the specified view directly', () => {
+    const c = ctrl();
+    expect(c.setView('first')).toBe('first');
+    expect(c.view).toBe('first');
+    expect(c.setView('third')).toBe('third');
+    expect(c.view).toBe('third');
+    expect(c.setView('free')).toBe('free');
+    expect(c.view).toBe('free');
+  });
 });
 
 describe('yawMovement', () => {

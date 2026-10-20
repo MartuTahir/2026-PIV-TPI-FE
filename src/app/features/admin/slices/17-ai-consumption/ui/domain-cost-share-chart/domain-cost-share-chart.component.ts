@@ -61,6 +61,7 @@ interface DomainShareItem extends GenericTableRow {
               [rows]="shares()"
               [searchable]="false"
               [pageSize]="shares().length"
+              [caption]="'admin.aiConsumption.domainsRanking.shareList' | t"
             >
               <ng-template genericTableCell="domain" let-row>
                 <span>{{ row.label }}</span>

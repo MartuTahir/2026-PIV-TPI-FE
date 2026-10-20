@@ -180,7 +180,7 @@ const sameChecks = (
             <p>{{ 'rubricAuthoring.split.allZero' | t }}</p>
           }
         </generic-callout>
-        <generic-button type="submit" variant="gold" size="md" [disabled]="!canSave()">
+        <generic-button type="submit" variant="primary" size="md" [disabled]="!canSave()">
           {{ (saving() ? 'rubricAuthoring.saving' : 'rubricAuthoring.save') | t }}
         </generic-button>
       </div>

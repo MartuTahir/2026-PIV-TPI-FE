@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericCallout, GenericSpinner, GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericPageLoading, GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
 
 import { gradeScaleOf } from '../../data-access/grade-scale';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
@@ -16,7 +16,7 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
   selector: 'app-quiz-preview-page',
   imports: [
     GenericCallout,
-    GenericSpinner,
+    GenericPageLoading,
     GenericSubtitle,
     GenericTitle,
     RouterLink,
@@ -34,10 +34,15 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
         </generic-subtitle>
       </header>
 
+      <generic-page-loading
+        title="Buscando el cuestionario..."
+        [level]="3"
+        [loading]="content.isLoading()"
+      />
       @if (content.isLoading()) {
-        <generic-spinner label="Buscando el cuestionario..." />
+        <!-- The page loading above covers the first load. -->
       } @else if (content.error()) {
-        <generic-callout tone="red" title="No pudimos traer el cuestionario">
+        <generic-callout tone="danger" title="No pudimos traer el cuestionario">
           <p>El cuestionario no existe o no es tuyo.</p>
         </generic-callout>
       } @else {
@@ -59,12 +64,11 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .preview-page {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--page-gap);
       }
 
       .back-link {

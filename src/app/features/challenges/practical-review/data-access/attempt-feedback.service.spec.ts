@@ -125,9 +125,33 @@ describe('AttemptFeedbackService', () => {
     TestBed.runInInjectionContext(() => {
       service.correction(() => undefined);
       service.files(() => undefined);
+      service.aiEvaluation(() => undefined);
     });
     TestBed.tick();
     http.expectNone(() => true);
+  });
+
+  it('reads AI evaluation only through Practical and cancels it when the attempt changes', async () => {
+    const attempt = signal<string | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() => service.aiEvaluation(attempt));
+    TestBed.tick();
+    http.expectNone(() => true);
+    attempt.set('a1');
+    TestBed.tick();
+    const first = http.expectOne('/api/practical-challenge/attempts/a1/ai-evaluation');
+    expect(first.request.headers.has('X-Delegated-User')).toBe(false);
+    attempt.set('a2');
+    TestBed.tick();
+    expect(first.cancelled).toBe(true);
+    http.expectOne('/api/practical-challenge/attempts/a2/ai-evaluation').flush({
+      attempt_id: 'a2',
+      course_cohort_id: 'course',
+      score: 0,
+      current_score: null,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.attemptId).toBe('a2');
+    expect(resource.value()?.score).toBe(0);
   });
 
   it('filters the own attempt list by challenge across pages', async () => {

@@ -98,11 +98,16 @@ describe('MyQuizzesPageComponent', () => {
     expect(filters?.()).toMatchObject({ type: 'THEORETICAL', page: 0 });
   });
 
-  it('renders spinner when challenges are loading', () => {
+  it('renders skeleton rows and a status text while the quizzes load', () => {
     loading.set(true);
     const { fixture } = render();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).toBeTruthy();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.quizzes-skeleton generic-skeleton'),
+    ).toBeTruthy();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[role="status"]')?.textContent?.trim()).not.toBe('');
+    expect(root.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
   });
 
   it('renders callout and reloads when an error happens', () => {

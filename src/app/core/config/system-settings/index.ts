@@ -4,6 +4,9 @@ export {
   SUPPORTED_LANGUAGES,
   SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
+  isInstitutionalDomain,
+  normalizeDomainString,
+  parseInstitutionalDomains,
   toSystemSettings,
 } from './system-settings.models';
 export type {

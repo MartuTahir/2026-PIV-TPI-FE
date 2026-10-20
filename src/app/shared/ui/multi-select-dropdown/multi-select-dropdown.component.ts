@@ -27,6 +27,10 @@ let nextInstanceId = 0;
  * be a lie. It closes on Escape (returning focus to the trigger), on any click
  * outside (the trigger's own click is inside the host, so `contains` suffices),
  * and on `focusout` when the focus leaves the whole component.
+ *
+ * Shared until the kit has a multi-select; filter bars should prefer
+ * `GenericFilterChips [multiple]` when the options fit on screen.
+ * TODO(ui-kit#K8): replace with the kit multi-select once it ships.
  */
 @Component({
   selector: 'app-multi-select-dropdown',

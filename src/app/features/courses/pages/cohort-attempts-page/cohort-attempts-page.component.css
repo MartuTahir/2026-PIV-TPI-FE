@@ -1,8 +1,6 @@
 :host {
   display: block;
   min-width: 0;
-  max-width: 75rem;
-  margin-inline: auto;
 }
 
 .toolbar {

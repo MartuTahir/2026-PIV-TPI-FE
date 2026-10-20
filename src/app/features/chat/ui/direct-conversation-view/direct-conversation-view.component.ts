@@ -69,7 +69,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       @if (isLoading()) {
         <generic-spinner [label]="'chat.teacherDirect.loadingConversation' | t" />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'chat.teacherDirect.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'chat.teacherDirect.errorTitle' | t">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
             {{ 'chat.teacherDirect.retry' | t }}
@@ -100,13 +100,13 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
         </div>
 
         @if (readOnly()) {
-          <generic-callout tone="gold" [title]="'chat.teacherDirect.readOnlyTitle' | t">
+          <generic-callout tone="warning" [title]="'chat.teacherDirect.readOnlyTitle' | t">
             <p>{{ 'chat.teacherDirect.readOnlyNotice' | t }}</p>
           </generic-callout>
         }
 
         @if (sendError(); as message) {
-          <generic-callout tone="red" [title]="'chat.teacherDirect.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'chat.teacherDirect.errorTitle' | t">
             <p>{{ message }}</p>
           </generic-callout>
         }

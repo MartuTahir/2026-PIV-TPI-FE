@@ -13,7 +13,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericModal,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -61,7 +61,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
     GenericCallout,
     GenericEmptyState,
     GenericModal,
-    GenericSpinner,
+    GenericPageLoading,
     OverlayFocusDirective,
     SokobanBoardComponent,
     SokobanConfettiComponent,

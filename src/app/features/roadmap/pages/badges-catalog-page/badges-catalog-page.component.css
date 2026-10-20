@@ -1,6 +1,5 @@
 :host {
   display: block;
-  padding: var(--space-5);
 }
 
 /* Same header as the other pages: kit title and subtitle, actions on the right. */

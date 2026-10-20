@@ -45,6 +45,7 @@ import {
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AttemptTimelineComponent } from '../../ui/attempt-timeline/attempt-timeline.component';
+import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
@@ -91,6 +92,7 @@ const safeId = (value: string | null): string | null =>
     GenericTitle,
     HelpHintComponent,
     AttemptTimelineComponent,
+    AiEvaluationComponent,
     DimensionBreakdownComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
@@ -188,6 +190,30 @@ export class PracticalReviewPageComponent {
   // ---- Practical: correction, submission and code ----
   readonly correction = this.service.correction(this.technicalId);
   readonly submission = this.service.submission(this.technicalId);
+  readonly detailsOpen = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  /** Keep the read alive after the first expansion, without refetching on every toggle. */
+  private readonly aiEvaluationRequested = linkedSignal({
+    source: () => ({ attemptId: this.attemptId(), open: this.detailsOpen() }),
+    computation: (source, previous): boolean =>
+      source.open || (previous?.source.attemptId === source.attemptId && previous?.value === true),
+  });
+  readonly aiEvaluation = this.service.aiEvaluation(() =>
+    this.aiEvaluationRequested() ? this.technicalId() : undefined,
+  );
+  readonly aiEvaluationData = computed(() => {
+    const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;
+    return value?.attemptId === this.attemptId() &&
+      value.courseCohortId === this.current()?.courseId
+      ? value
+      : null;
+  });
+  readonly aiEvaluationFailure = computed(() => {
+    const error = this.aiEvaluation.error();
+    return error ? readFailure(error) : null;
+  });
   readonly codeOpen = linkedSignal<string | null, boolean>({
     source: this.attemptId,
     computation: () => false,
@@ -342,6 +368,7 @@ export class PracticalReviewPageComponent {
     this.progress.reload();
     this.correction.reload();
     this.submission.reload();
+    this.aiEvaluation.reload();
   }
 
   reloadCorrection(): void {

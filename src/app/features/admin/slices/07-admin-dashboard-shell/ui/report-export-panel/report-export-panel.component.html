@@ -8,7 +8,7 @@
   @if (readyJob(); as ready) {
     <!-- Live region: the notice appears while the admin may be looking elsewhere (#299). -->
     <div class="ready-notice" role="status" aria-live="polite">
-      <generic-callout tone="success" title="Tu archivo está listo">
+      <generic-callout tone="success" [title]="'Tu archivo está listo'">
         <p>
           {{ reportLabel(ready) }} · {{ courseLabel(ready.courseId) }} ({{ ready.format }})
           @if (ready.expiresAt) {
@@ -74,7 +74,7 @@
   </form>
 
   @if (error(); as message) {
-    <generic-callout tone="danger" title="No se pudo completar el export">
+    <generic-callout tone="danger" [title]="'No se pudo completar el export'">
       <p>{{ message }}</p>
     </generic-callout>
   }
