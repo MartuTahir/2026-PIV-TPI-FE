@@ -27,6 +27,7 @@ import {
   TheoryItem,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
+import { bankUrl, routeCohortId } from '../../data-access/course-bank';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import {
   EDITABLE_THEORY_ITEM_TYPES,
@@ -68,6 +69,12 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    * Optional itemId input from route param (e.g. /questions/:itemId/edit).
    */
   readonly itemId = input<string | undefined>();
+
+  /** HU111: the course whose bank the question belongs to; the editor goes back there. */
+  private readonly cohortId = routeCohortId();
+
+  /** The bank to go back to: the course tab, or the standalone bank outside a course. */
+  readonly bankLink = computed(() => bankUrl(this.cohortId()));
 
   // State signals
   readonly isEditMode = computed(() => !!this.itemId());
@@ -174,13 +181,18 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         error: err => this.showSaveError(err),
       });
     } else {
-      // Creation (HU59 #3021)
-      this.bankService.createItem(dto).subscribe({
+      // Creation (HU59 #3021), only in the bank of a course (HU111): the route exists only there.
+      const cohortId = this.cohortId();
+      if (!cohortId) {
+        this.isSaving.set(false);
+        return;
+      }
+      this.bankService.createItem(dto, cohortId).subscribe({
         next: response => {
           this.isSaving.set(false);
           // Saved: the professor leaves with nothing to lose, so the guard does not ask.
           void this.leave.runUnguarded(() =>
-            this.router.navigate(['/challenges/theoretical/bank'], {
+            this.router.navigate(this.bankLink(), {
               queryParams: { created: response.itemId },
             }),
           );
@@ -230,7 +242,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       next: () => {
         this.isDeleting.set(false);
         // The question is gone: pending edits have nothing left to be saved into.
-        void this.leave.runUnguarded(() => this.router.navigate(['/challenges/theoretical/bank']));
+        void this.leave.runUnguarded(() => this.router.navigate(this.bankLink()));
       },
 
       error: err => {

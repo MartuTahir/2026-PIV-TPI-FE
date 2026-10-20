@@ -7,6 +7,7 @@ import { environment } from '../../../../../environments/environment';
 import { TheoryTranslate } from './theory-translate';
 import { DraftQuestion, DraftView } from './question-generator.models';
 import { TheoryItem, TheoryItemRequest, TheoryItemType } from './theory-bank.models';
+import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH } from './theory-bank.service';
 
 /**
@@ -156,11 +157,15 @@ export class QuestionImportService {
   /**
    * Imports one question.
    * @param request the converted question with its origin
+   * @param cohortId HU111: the course of the generation request, where the question lands
    * @returns the item and whether it was created now
    */
-  importItem(request: ImportedItemRequest): Observable<ImportedItem> {
+  importItem(request: ImportedItemRequest, cohortId: string): Observable<ImportedItem> {
     return this.http
-      .post<TheoryItem>(`${environment.apiUrl}${ITEMS_PATH}`, request, { observe: 'response' })
+      .post<TheoryItem>(`${environment.apiUrl}${ITEMS_PATH}`, request, {
+        observe: 'response',
+        params: { [COHORT_PARAM]: cohortId },
+      })
       .pipe(map(response => ({ item: response.body!, created: response.status === 201 })));
   }
 }

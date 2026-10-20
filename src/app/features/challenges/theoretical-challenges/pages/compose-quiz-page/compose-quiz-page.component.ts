@@ -956,6 +956,13 @@ export class ComposeQuizPageComponent {
         : [];
     });
 
+    // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
+    const cohortId = this.authoringContext.courseCohortId;
+    if (!cohortId && writes.some(write => write.kind === 'create')) {
+      this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
+      return;
+    }
+
     this.submitting.set(true);
     this.submitError.set(null);
     this.draftErrors.set({});
@@ -965,7 +972,7 @@ export class ComposeQuizPageComponent {
         concatMap(write => {
           const api$ =
             write.kind === 'create'
-              ? this.bankService.createItem(write.request)
+              ? this.bankService.createItem(write.request, cohortId!)
               : this.bankService.updateItem(write.itemId!, write.request);
           return api$.pipe(
             tap(item => this.replaceWithSaved(write.key, item)),

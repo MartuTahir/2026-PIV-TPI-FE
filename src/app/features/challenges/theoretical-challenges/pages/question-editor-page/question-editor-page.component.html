@@ -2,7 +2,7 @@
   <!-- One line: back, title, version and the delete action. -->
   <header class="editor-header">
     <a
-      routerLink="/challenges/theoretical/bank"
+      [routerLink]="bankLink()"
       class="back-link"
       [attr.aria-label]="'theoryBankUi.editor.backToBank' | t"
       [title]="'theoryBankUi.editor.backToBank' | t"
@@ -84,7 +84,7 @@
 
       <!-- Form Submission Controls -->
       <footer class="form-actions-footer">
-        <generic-button variant="ghost" size="md" routerLink="/challenges/theoretical/bank">
+        <generic-button variant="ghost" size="md" [routerLink]="bankLink()">
           {{ 'theoryBankUi.editor.cancel' | t }}
         </generic-button>
 
