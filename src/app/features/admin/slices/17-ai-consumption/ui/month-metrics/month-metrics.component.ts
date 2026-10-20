@@ -29,24 +29,24 @@ const MONTH = 'admin.aiConsumption.summary.month';
           {{ (month().isPartial ? monthKeys + '.partial' : monthKeys + '.closed') | t }}
         </generic-badge>
       </header>
-      <ul class="stats" role="list">
-        <li>
+      <ul class="stats" role="list" [class.closed]="!month().isPartial">
+        <li class="item">
           <generic-stat [label]="monthKeys + '.cost' | t" [value]="usd(month().costUsd)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.calls' | t" [value]="count(month().calls)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.tokensIn' | t" [value]="count(month().tokensIn)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.tokensOut' | t" [value]="count(month().tokensOut)" />
         </li>
-        <li>
+        <li class="item">
           <generic-stat [label]="monthKeys + '.ceiling' | t" [value]="usd(month().ceilingUsd)" />
         </li>
         @if (month().isPartial) {
-          <li>
+          <li class="item">
             <generic-stat
               [label]="monthKeys + '.projected' | t"
               [value]="usd(month().projectedCloseUsd)"
@@ -58,8 +58,12 @@ const MONTH = 'admin.aiConsumption.summary.month';
     </section>
   `,
   styles: `
+    /* Six figures (five once the month is closed): one row, three by two, two by three or one
+       column, never a lone card. The columns follow the width the block gets, not the window (the
+       shell keeps a sidebar). */
     :host {
       display: block;
+      container-type: inline-size;
     }
     .metrics {
       display: flex;
@@ -73,12 +77,45 @@ const MONTH = 'admin.aiConsumption.summary.month';
       gap: 0.75rem;
     }
     .stats {
+      --cards: 6;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: 1rem;
+      grid-template-columns: repeat(var(--cards), minmax(0, 1fr));
+      grid-auto-rows: 1fr;
+      gap: 0.75rem;
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    .stats.closed {
+      --cards: 5;
+    }
+
+    @container (max-width: 60rem) {
+      .stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @container (max-width: 30rem) {
+      .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @container (max-width: 16rem) {
+      .stats {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* Every card as tall as the tallest of its row, whatever the length of its hint: the host of
+       GenericStat is a block, so making it a grid lets the kit's card stretch to the row. */
+    .item {
+      display: grid;
+      min-width: 0;
+    }
+    .item > generic-stat {
+      display: grid;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
