@@ -276,6 +276,12 @@ export class CohortParticipantsPageComponent {
   /** In-flight indicator for status change mutation. */
   readonly isSubmittingStatus = signal<boolean>(false);
 
+  /** Active participant being confirmed for reactivation. */
+  readonly reactivateModalParticipant = signal<CohortParticipant | null>(null);
+
+  /** In-flight indicator for reactivation mutation. */
+  readonly isSubmittingReactivation = signal<boolean>(false);
+
   /** Action error banner text. */
   readonly actionError = signal<string>('');
 
@@ -830,6 +836,76 @@ export class CohortParticipantsPageComponent {
             ? err.message
             : this.i18n.t('courses.participants.errors.withdraw');
         this.statusModalError.set(message);
+        this.actionError.set(message);
+        this.toast.show(message, { tone: 'red' });
+      },
+    });
+  }
+
+  openReactivateModal(participant: CohortParticipant): void {
+    this.reactivateModalParticipant.set(participant);
+    this.actionError.set('');
+  }
+
+  closeReactivateModal(): void {
+    if (this.isSubmittingReactivation()) {
+      return;
+    }
+    this.reactivateModalParticipant.set(null);
+  }
+
+  confirmReactivation(): void {
+    const participant = this.reactivateModalParticipant();
+    const cohortId = this.effectiveCohortId();
+    if (!participant || !cohortId) {
+      return;
+    }
+
+    const targetKey = participant.id;
+    const userKey = participant.userId;
+
+    this.isSubmittingReactivation.set(true);
+    this.actionError.set('');
+
+    // Apply optimistic override to ACTIVE
+    this.localStatusOverrides.update(map => {
+      const next = new Map(map);
+      next.set(targetKey, 'ACTIVE');
+      if (userKey) {
+        next.set(userKey, 'ACTIVE');
+      }
+      return next;
+    });
+
+    this.coursesService.reactivateEnrollment(participant.id).subscribe({
+      next: () => {
+        this.isSubmittingReactivation.set(false);
+        this.closeReactivateModal();
+        this.localStatusOverrides.update(map => {
+          const next = new Map(map);
+          next.delete(targetKey);
+          if (userKey) {
+            next.delete(userKey);
+          }
+          return next;
+        });
+        this.participantsResource.reload();
+        this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), { tone: 'green' });
+      },
+      error: (err: unknown) => {
+        this.isSubmittingReactivation.set(false);
+        this.localStatusOverrides.update(map => {
+          const next = new Map(map);
+          next.delete(targetKey);
+          if (userKey) {
+            next.delete(userKey);
+          }
+          return next;
+        });
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : this.i18n.t('courses.participants.errors.reactivate');
         this.actionError.set(message);
         this.toast.show(message, { tone: 'red' });
       },

@@ -115,6 +115,9 @@ export class CohortParticipantsTableComponent {
   /** Emitted when the user requests deactivating a participant (dar de baja). */
   readonly deactivate = output<CohortParticipant>();
 
+  /** Emitted when the user requests reactivating a participant (volver a activar). */
+  readonly reactivate = output<CohortParticipant>();
+
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
 
@@ -239,6 +242,14 @@ export class CohortParticipantsTableComponent {
     }
     this.closeDropdown();
     this.deactivate.emit(participant);
+  }
+
+  onReactivateClick(participant: CohortParticipant): void {
+    if (!this.canManage(participant) || !this.isInactive(participant)) {
+      return;
+    }
+    this.closeDropdown();
+    this.reactivate.emit(participant);
   }
 
   toggleEditRow(participant: CohortParticipant): void {

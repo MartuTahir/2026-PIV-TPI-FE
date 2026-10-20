@@ -545,6 +545,14 @@ export class CoursesService {
     );
   }
 
+  /** Reactivates a previously withdrawn enrollment or pending roster participant. */
+  reactivateEnrollment(enrollmentId: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, Record<string, never>>(
+      `/course/enrollments/${enrollmentId}/reactivate`,
+      {},
+    );
+  }
+
   /**
    * Updates the configurable data of a course cohort (display name, description,
    * color and dates). Only the fields present in the payload change.

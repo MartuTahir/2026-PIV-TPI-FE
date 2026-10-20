@@ -577,6 +577,15 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
     participantsService.loading.set(true);
     fixture.detectChanges();
 

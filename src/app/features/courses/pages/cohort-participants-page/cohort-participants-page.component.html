@@ -168,11 +168,11 @@
       </generic-callout>
     }
 
-    @if (isLoading()) {
+    @if (isLoading() && paginatedParticipants().length === 0) {
       <div class="loading-state">
         <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
       </div>
-    } @else if (hasError()) {
+    } @else if (hasError() && paginatedParticipants().length === 0) {
       <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
     } @else {
       <app-cohort-participants-table
@@ -202,6 +202,7 @@
         (changeRole)="onDirectRoleChange($event)"
         (toggleGroup)="onToggleParticipantGroup($event)"
         (deactivate)="openStatusModal($event)"
+        (reactivate)="openReactivateModal($event)"
       />
     }
 
@@ -268,6 +269,54 @@
               (isSubmittingStatus()
                 ? 'courses.settings.deleting'
                 : 'courses.participants.confirmWithdraw'
+              ) | t
+            }}
+          </generic-button>
+        </div>
+      </generic-modal>
+    }
+
+    <!-- Modal de confirmación para volver a activar al participante -->
+    @if (reactivateModalParticipant()) {
+      <generic-modal
+        [open]="true"
+        [title]="'courses.participants.reactivateTitle' | t"
+        tone="info"
+        size="md"
+        [dismissable]="!isSubmittingReactivation()"
+        (closed)="closeReactivateModal()"
+      >
+        <div class="status-modal-content">
+          <app-participant-summary
+            [name]="getDisplayName(reactivateModalParticipant()!)"
+            [email]="reactivateModalParticipant()!.email"
+            [studentNumber]="reactivateModalParticipant()!.studentNumber"
+          />
+
+          <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
+            <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
+          </generic-callout>
+        </div>
+
+        <div class="modal-actions" footer>
+          <generic-button
+            type="button"
+            variant="ghost"
+            [disabled]="isSubmittingReactivation()"
+            (click)="closeReactivateModal()"
+          >
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            type="button"
+            variant="primary"
+            [disabled]="isSubmittingReactivation()"
+            (click)="confirmReactivation()"
+          >
+            {{
+              (isSubmittingReactivation()
+                ? 'courses.settings.saving'
+                : 'courses.participants.confirmReactivate'
               ) | t
             }}
           </generic-button>

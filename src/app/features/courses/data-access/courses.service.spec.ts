@@ -681,6 +681,13 @@ describe('CoursesService', () => {
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
   });
 
+  it('posts to reactivate an enrollment or roster entry', () => {
+    service.reactivateEnrollment('enroll-3').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/reactivate');
+    expect(httpService.postBody).toEqual({});
+  });
+
   it('queries the safe Git configuration of a cohort', () => {
     service.getCohortGitConfig('cohort-git-1').subscribe();
 
