@@ -12139,7 +12139,7 @@
     },
     "talk": {
       "next": "Next ▶",
-      "bye": "Bye 👋",
+      "bye": "Bye",
       "later": "Later",
       "notYet": "Not yet",
       "annexOne": "{{ n }} annex",
@@ -12157,7 +12157,7 @@
       "towerOpen": "You have seen everything you need. The tower «{{ title }}» is open: go solve it! ⚔️",
       "toTower": "I am off to the tower ⚔️",
       "quizPassed": "You already passed my challenge. Well done! If you want, you can try it again.",
-      "retry": "Try again 🔁",
+      "retry": "Try again",
       "quizOpen": "You have seen everything you need. Ready to solve «{{ title }}»?",
       "toQuiz": "Go to the challenge 🚀",
       "kindTheoretical": "theoretical",

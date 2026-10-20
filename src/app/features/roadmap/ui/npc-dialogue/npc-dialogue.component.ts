@@ -73,14 +73,14 @@ let nextDialogueId = 0;
       cdkTrapFocus
       [attr.aria-labelledby]="titleId"
     >
+      <app-npc-portrait
+        class="npc-dialogue-portrait"
+        [character]="character()"
+        [look]="look()"
+        [fallbackEmoji]="avatar()"
+      />
       <generic-card padding="md">
         <header class="npc-dialogue-head">
-          <app-npc-portrait
-            class="npc-dialogue-portrait"
-            [character]="character()"
-            [look]="look()"
-            [fallbackEmoji]="avatar()"
-          />
           <h2 class="npc-dialogue-name" [id]="titleId">
             {{ speaker() }}
           </h2>
@@ -141,11 +141,27 @@ let nextDialogueId = 0;
       border-radius: var(--radius-card);
       box-shadow: var(--shadow-card);
       z-index: 30;
+      overflow: visible;
+    }
+
+    .npc-dialogue :host,
+    .npc-dialogue generic-card {
+      display: block;
+      overflow: visible;
     }
 
     .npc-dialogue:focus-visible {
       outline: 2px solid var(--accent-primary-fill);
       outline-offset: 2px;
+    }
+
+    .npc-dialogue-portrait {
+      position: absolute;
+      left: -1.75rem;
+      top: -1.5rem;
+      width: 5rem;
+      height: 5rem;
+      z-index: 2;
     }
 
     .npc-dialogue-head {
@@ -154,12 +170,8 @@ let nextDialogueId = 0;
       gap: var(--space-2);
       margin-bottom: var(--space-3);
       padding-bottom: var(--space-2);
+      padding-left: 3.5rem;
       border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .npc-dialogue-portrait {
-      display: inline-flex;
-      flex-shrink: 0;
     }
 
     .npc-dialogue-name {
@@ -228,17 +240,22 @@ let nextDialogueId = 0;
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2);
+      justify-content: flex-end;
     }
 
     @media (width >= 48rem) {
       .npc-dialogue-content {
-        grid-template-columns: minmax(0, 1fr) minmax(12rem, auto);
-        align-items: start;
+        grid-template-columns: minmax(0, 1fr) minmax(10rem, auto);
+        align-items: center;
       }
 
       .npc-dialogue-options {
         flex-direction: column;
-        align-items: stretch;
+        align-items: flex-end;
+      }
+
+      .npc-dialogue-options generic-button {
+        width: 100%;
       }
     }
   `,

@@ -350,7 +350,7 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
     options: [next(i18n)],
   };
   const pending = ctx.held.filter(a => !a.read);
-  const again = ctx.read.map(a => annexOption(a, `🔁 ${a.emoji} ${a.title}`));
+  const again = ctx.read.map(a => annexOption(a));
   if (pending.length === 0 && again.length === 0) {
     return [
       intro,
