@@ -1,4 +1,4 @@
-const CHAT_TITLE = /^chat:(direct|group|appeals|resolution):([0-9a-f-]{36})$/i;
+const CHAT_TITLE = /^chat:(direct|group|appeals):([0-9a-f-]{36})$/i;
 const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const LEGACY_CHAT_TITLE = /^Alumno:\s*(.+(?:te envió un mensaje|publicó en el canal grupal))$/i;
 
@@ -19,9 +19,8 @@ export function chatNotificationTitle(
   const match = CHAT_TITLE.exec(title.trim());
   const name = senderName && senderName.trim().length > 0 ? senderName.trim() : 'Alguien';
   const place = match?.[1].toLowerCase();
-  const resolution =
-    notificationType?.trim().toUpperCase() === 'APPEAL_RESOLUTION' || place === 'resolution';
-  if (resolution && (match || notificationType?.trim())) {
+  // A verdict arrives as a `chat:direct:` title; only its type says it is not a new message.
+  if (notificationType?.trim().toUpperCase() === 'APPEAL_RESOLUTION') {
     return `${name} resolvió tu revisión`;
   }
   if (place === 'appeals') return `${name} pidió una revisión`;

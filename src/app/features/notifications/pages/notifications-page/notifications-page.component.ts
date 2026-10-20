@@ -38,7 +38,6 @@ import {
   filtersFromQuery,
   filtersToQuery,
   hasActiveFilters,
-  notificationMatches,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 import { NotificationsService } from '../../data-access/services/notifications.service';
@@ -104,8 +103,7 @@ export class NotificationsPageComponent {
 
   /** Chat notices are listed only when this role can open them in the panel. */
   protected readonly visibleItems = computed(() => {
-    const filters = this.filters();
-    const items = this.feed.items().filter(item => notificationMatches(filters, item));
+    const items = this.feed.items();
     return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
   });
 

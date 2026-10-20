@@ -37,9 +37,6 @@ describe('chat bell title', () => {
   });
 
   it('names a verdict without saying a new message arrived', () => {
-    expect(chatNotificationTitle(`chat:resolution:${USER_ID}`, 'Ana Paz')).toBe(
-      'Ana Paz resolvió tu revisión',
-    );
     expect(chatNotificationTitle(`chat:direct:${USER_ID}`, 'Ana Paz', 'APPEAL_RESOLUTION')).toBe(
       'Ana Paz resolvió tu revisión',
     );

@@ -273,8 +273,11 @@ export class NotificationCardComponent {
   /** Resolved person name for a chat title, when the page already looked it up. */
   readonly senderName = input<string | null>(null);
 
-  readonly visibleTitle = computed(() =>
-    chatNotificationTitle(this.item().title, this.senderName(), this.item().notificationType),
+  /** The title as a sentence; a title that was only an id still gets a readable label. */
+  readonly visibleTitle = computed(
+    () =>
+      chatNotificationTitle(this.item().title, this.senderName(), this.item().notificationType) ||
+      this.i18n.t('notifications.untitled'),
   );
 
   readonly visibleBody = computed(() => visibleNoticeBody(this.item().body));

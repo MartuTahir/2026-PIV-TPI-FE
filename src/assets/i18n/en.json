@@ -14279,6 +14279,7 @@
     "loading": "Loading notifications",
     "loadMore": "Load more",
     "unread": "Unread",
+    "untitled": "Notification",
     "empty": {
       "title": "No notifications",
       "description": "New notices will show up here.",

@@ -14298,6 +14298,7 @@
     "loading": "Cargando notificaciones",
     "loadMore": "Cargar más",
     "unread": "No leída",
+    "untitled": "Notificación",
     "empty": {
       "title": "Sin notificaciones",
       "description": "Cuando haya avisos nuevos, van a aparecer acá.",

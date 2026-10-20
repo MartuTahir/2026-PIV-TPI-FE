@@ -55,16 +55,12 @@ describe('notification filters', () => {
     ).toBe(true);
   });
 
-  it('keeps a live arrival only when the text and the day match', () => {
+  it('leaves live arrivals out of a list filtered by text or dates', () => {
     expect(acceptsLiveNotification({ ...EMPTY_NOTIFICATION_FILTERS, q: 'parcial' }, live)).toBe(
       false,
     );
-    expect(acceptsLiveNotification({ ...EMPTY_NOTIFICATION_FILTERS, q: 'aviso' }, live)).toBe(true);
     expect(
       acceptsLiveNotification({ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-01' }, live),
-    ).toBe(true);
-    expect(
-      acceptsLiveNotification({ ...EMPTY_NOTIFICATION_FILTERS, from: '2026-10-20' }, live),
     ).toBe(false);
   });
 

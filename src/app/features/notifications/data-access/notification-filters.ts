@@ -79,79 +79,13 @@ export function acceptsLiveNotification(
   filters: NotificationFilters,
   notification: UserNotification,
 ): boolean {
-  return notificationMatches(filters, notification);
-}
-
-/**
- * Whether one loaded notification belongs in the list the person is looking at.
- * The history request also sends these filters. Matching here keeps the list
- * narrowed when the response still contains every notice.
- */
-export function notificationMatches(
-  filters: NotificationFilters,
-  notification: UserNotification,
-): boolean {
-  if (filters.unreadOnly && notification.isRead) return false;
-  if (
-    filters.categories.length > 0 &&
-    !filters.categories.includes(notification.category ?? 'OTHER')
-  ) {
+  if (filters.q.trim().length > 0 || filters.from !== null || filters.to !== null) {
     return false;
   }
-  if (!createdInRange(notification.createdAt, filters.from, filters.to)) return false;
-  const words = filters.q
-    .trim()
-    .split(/\s+/)
-    .filter(word => word.length > 0);
-  if (words.length === 0) return true;
-  const haystack = fold(`${notification.title} ${notification.body}`);
-  return words.every(word => wordMatches(word, haystack, notification.createdAt));
-}
-
-function wordMatches(word: string, haystack: string, createdAt: string): boolean {
-  const day = searchDay(word);
-  if (day) {
-    const created = createdDay(createdAt);
-    const sameDay = day.length === 10 ? created === day : created.slice(5) === day;
-    if (sameDay) return true;
+  if (filters.categories.length === 0) {
+    return true;
   }
-  return haystack.includes(fold(word));
-}
-
-/** `15/10`, `15/10/2026` and `2026-10-15` become `yyyy-MM-dd` without a year when it was omitted. */
-function searchDay(word: string): string | null {
-  const slash = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(word);
-  if (slash) {
-    const day = slash[1].padStart(2, '0');
-    const month = slash[2].padStart(2, '0');
-    return slash[3] ? `${slash[3]}-${month}-${day}` : `${month}-${day}`;
-  }
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(word);
-  return iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : null;
-}
-
-function createdDay(createdAt: string): string {
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) return '';
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-function createdInRange(createdAt: string, from: string | null, to: string | null): boolean {
-  if (!from && !to) return true;
-  const day = createdDay(createdAt);
-  if (!day) return false;
-  if (from && day < from) return false;
-  if (to && day > to) return false;
-  return true;
-}
-
-function fold(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+  return filters.categories.includes(notification.category ?? 'OTHER');
 }
 
 /** Two filter sets select the same history. */

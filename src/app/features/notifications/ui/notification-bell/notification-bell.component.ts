@@ -35,7 +35,6 @@ import { categoryLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   hasActiveFilters,
-  notificationMatches,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 import { NotificationsService } from '../../data-access/services/notifications.service';
@@ -81,8 +80,7 @@ export class NotificationBellComponent {
    * would have nowhere to open them.
    */
   protected readonly visibleNotifications = computed(() => {
-    const filters = this.service.filters();
-    const items = this.service.notifications().filter(item => notificationMatches(filters, item));
+    const items = this.service.notifications();
     return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
   });
 
@@ -175,7 +173,7 @@ export class NotificationBellComponent {
     const name = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
     const title = chatNotificationTitle(item.title, name, item.notificationType);
     if (name && isPlaceholderPersonName(title)) return name;
-    return isPlaceholderPersonName(title) ? '' : title;
+    return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
 
   /** Category name of an item, or null while the categories are not loaded. */
