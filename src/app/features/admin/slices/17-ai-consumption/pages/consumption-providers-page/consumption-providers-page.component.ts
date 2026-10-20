@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -6,6 +13,10 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericInput,
+  GenericPagination,
+  GenericSelect,
+  GenericSelectOption,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -43,8 +54,8 @@ export interface ProviderView {
  *
  * Displays AI providers with their current funded balance, consumed cost, remaining funds,
  * and live credit state. Allows administrators to update funded balance via a side drawer
- * with idempotent mutations. The view (`view=cards`) lives in the URL, as in the other
- * screens of the slice.
+ * with idempotent mutations. The view (`view=cards`), search, status, and sort filters live
+ * in the URL.
  */
 @Component({
   selector: 'app-consumption-providers-page',
@@ -53,6 +64,9 @@ export interface ProviderView {
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericInput,
+    GenericPagination,
+    GenericSelect,
     GenericTable,
     GenericTableCell,
     GenericViewToggle,
@@ -64,7 +78,7 @@ export interface ProviderView {
   template: `
     <section class="providers-page" aria-labelledby="providers-page-title">
       <header class="page-header">
-        <div>
+        <div class="header-intro">
           <h1 id="providers-page-title" class="page-title">
             {{ 'admin.aiConsumption.providers.title' | t }}
           </h1>
@@ -84,30 +98,90 @@ export interface ProviderView {
         </div>
       </header>
 
+      <div
+        class="filters-bar"
+        role="search"
+        [attr.aria-label]="'admin.aiConsumption.providers.filtersAria' | t"
+      >
+        <div class="filter-search">
+          <generic-input
+            type="search"
+            [placeholder]="'admin.aiConsumption.providers.filters.searchPlaceholder' | t"
+            [ariaLabel]="'admin.aiConsumption.providers.filters.search' | t"
+            [value]="searchTerm()"
+            (valueChange)="onSearchChange($event)"
+          />
+        </div>
+
+        <div class="filter-controls">
+          <div class="filter-item">
+            <generic-select
+              variant="native"
+              [ariaLabel]="'admin.aiConsumption.providers.filters.status' | t"
+              [options]="statusOptions()"
+              [value]="statusFilter()"
+              (valueChange)="onStatusFilterChange($event)"
+            />
+          </div>
+
+          <div class="filter-item">
+            <generic-select
+              variant="native"
+              [ariaLabel]="'admin.aiConsumption.providers.filters.sort' | t"
+              [options]="sortOptions()"
+              [value]="sortBy()"
+              (valueChange)="onSortChange($event)"
+            />
+          </div>
+        </div>
+      </div>
+
       <app-consumption-state
         [loading]="query.isLoading()"
         [problem]="problem()"
-        [empty]="items().length === 0"
+        [empty]="rawItems().length === 0"
         [emptyTitleKey]="'admin.aiConsumption.providers.emptyTitle'"
         [emptyDescriptionKey]="'admin.aiConsumption.providers.emptyDescription'"
         (retry)="query.reload()"
       >
         <app-estimated-amounts-note />
 
-        @if (viewMode() === 'list') {
+        @if (rawItems().length > 0 && filteredItems().length === 0) {
+          <div class="no-results" role="status">
+            <p>{{ 'admin.aiConsumption.providers.noFilteredResults' | t }}</p>
+          </div>
+        } @else if (viewMode() === 'list') {
           <div class="table-container">
             <generic-table
               [columns]="columns()"
               [rows]="rows()"
               [searchable]="false"
-              [pageSize]="20"
+              [pageSize]="100"
               [caption]="'admin.aiConsumption.providers.tableCaption' | t"
             >
               <ng-template genericTableCell="provider" let-row>
                 <div class="provider-cell">
                   <span class="provider-name">{{ row['displayName'] }}</span>
-                  <span class="provider-key">{{ row['providerKey'] }}</span>
+                  @if (row['displayName'] !== row['providerKey']) {
+                    <span class="provider-key">{{ row['providerKey'] }}</span>
+                  }
                 </div>
+              </ng-template>
+
+              <ng-template genericTableCell="funded" let-row>
+                <span class="amount-cell">{{ row['funded'] }}</span>
+              </ng-template>
+
+              <ng-template genericTableCell="consumed" let-row>
+                <span class="amount-cell">{{ row['consumed'] }}</span>
+              </ng-template>
+
+              <ng-template genericTableCell="remaining" let-row>
+                <span class="amount-cell remaining">{{ row['remaining'] }}</span>
+              </ng-template>
+
+              <ng-template genericTableCell="consumedPct" let-row>
+                <span class="amount-cell">{{ row['consumedPct'] }}</span>
               </ng-template>
 
               <ng-template genericTableCell="status" let-row>
@@ -131,17 +205,19 @@ export interface ProviderView {
               </ng-template>
 
               <ng-template genericTableCell="actions" let-row>
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [attr.aria-label]="
-                    'admin.aiConsumption.providers.actions.setFundsAria'
-                      | t: { provider: row['displayName'] }
-                  "
-                  (click)="openFundsDrawerByKey(row.id)"
-                >
-                  {{ 'admin.aiConsumption.providers.actions.setFunds' | t }}
-                </generic-button>
+                <div class="actions-cell">
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [attr.aria-label]="
+                      'admin.aiConsumption.providers.actions.setFundsAria'
+                        | t: { provider: row['displayName'] }
+                    "
+                    (click)="openFundsDrawerByKey(row.id)"
+                  >
+                    {{ 'admin.aiConsumption.providers.actions.setFunds' | t }}
+                  </generic-button>
+                </div>
               </ng-template>
             </generic-table>
           </div>
@@ -219,6 +295,25 @@ export interface ProviderView {
             }
           </div>
         }
+
+        @if (filteredItems().length > pageSize()) {
+          <div class="pagination-row">
+            <generic-pagination
+              [noun]="'admin.aiConsumption.providers.pagination.noun' | t"
+              [page]="page()"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="[6, 8, 12, 24]"
+              [total]="filteredItems().length"
+              [navLabel]="'admin.aiConsumption.providers.pagination.nav' | t"
+              [previousLabel]="'admin.aiConsumption.providers.pagination.previous' | t"
+              [nextLabel]="'admin.aiConsumption.providers.pagination.next' | t"
+              [showingLabel]="'admin.aiConsumption.providers.pagination.showing' | t"
+              [ofLabel]="'admin.aiConsumption.providers.pagination.of' | t"
+              (pageChange)="onPageChange($event)"
+              (pageSizeChange)="onPageSizeChange($event)"
+            />
+          </div>
+        }
       </app-consumption-state>
 
       <app-provider-funds-drawer #fundsDrawer (fundsUpdated)="onFundsUpdated($event)" />
@@ -232,71 +327,138 @@ export interface ProviderView {
     .providers-page {
       display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: var(--space-4, 1.25rem);
     }
 
     .page-header {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 1rem;
+      align-items: center;
+      gap: var(--space-3, 0.75rem);
       flex-wrap: wrap;
+      padding-bottom: var(--space-2, 0.5rem);
+    }
+
+    .header-intro {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1, 0.25rem);
+      min-width: 0;
     }
 
     .page-title {
-      font-size: var(--fs-title-1, 1.5rem);
+      font-size: var(--fs-title-2, 1.25rem);
       font-weight: 700;
-      margin: 0 0 0.25rem 0;
+      margin: 0;
       color: var(--tpi-text);
+      line-height: 1.2;
     }
 
     .page-subtitle {
       font-size: var(--fs-small, 0.875rem);
       color: var(--tpi-text-secondary);
       margin: 0;
+      line-height: 1.35;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: var(--space-3, 0.75rem);
+      flex-shrink: 0;
+    }
+
+    .filters-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3, 0.75rem);
+      padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card, 6px);
+    }
+
+    .filter-search {
+      flex: 1 1 16rem;
+      min-width: min(100%, 14rem);
+    }
+
+    .filter-controls {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3, 0.75rem);
+      flex-wrap: wrap;
+    }
+
+    .filter-item {
+      min-width: 11rem;
     }
 
     .table-container {
-      margin-top: 1rem;
+      width: 100%;
+      margin-top: var(--space-2, 0.5rem);
+      overflow-x: auto;
     }
 
     .provider-cell {
       display: flex;
       flex-direction: column;
-      gap: 0.125rem;
+      gap: var(--space-1, 0.125rem);
+      min-width: 0;
     }
 
     .provider-name {
       font-weight: 600;
       color: var(--tpi-text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.35;
     }
 
     .provider-key {
       font-size: var(--fs-small, 0.75rem);
       color: var(--tpi-text-secondary);
       font-family: var(--font-mono, ui-monospace, monospace);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .amount-cell {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .amount-cell.remaining {
+      color: var(--tpi-primary);
+      font-weight: 600;
     }
 
     .update-date {
       font-size: var(--fs-small, 0.8125rem);
       color: var(--tpi-text-secondary);
+      line-height: 1.35;
+      overflow-wrap: normal;
     }
 
     .muted {
       color: var(--tpi-text-secondary);
     }
 
+    .actions-cell {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      white-space: nowrap;
+      width: 100%;
+    }
+
     .cards-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-      gap: 1rem;
-      margin-top: 1rem;
+      gap: var(--space-3, 1rem);
+      margin-top: var(--space-2, 0.5rem);
       align-items: stretch;
     }
 
@@ -309,8 +471,8 @@ export interface ProviderView {
       display: flex;
       flex-direction: column;
       height: 100%;
-      padding: 1.25rem;
-      gap: 1rem;
+      padding: var(--space-4, 1.25rem);
+      gap: var(--space-3, 1rem);
       box-sizing: border-box;
     }
 
@@ -318,13 +480,13 @@ export interface ProviderView {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      gap: 0.5rem;
+      gap: var(--space-2, 0.5rem);
     }
 
     .card-identity {
       display: flex;
       flex-direction: column;
-      gap: 0.125rem;
+      gap: var(--space-1, 0.125rem);
       min-width: 0;
     }
 
@@ -334,14 +496,15 @@ export interface ProviderView {
       margin: 0;
       color: var(--tpi-text);
       overflow-wrap: anywhere;
+      line-height: 1.3;
     }
 
     .card-metrics {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
+      gap: var(--space-3, 0.75rem);
       margin: 0;
-      padding: 0.75rem 0;
+      padding: var(--space-3, 0.75rem) 0;
       border-top: 1px solid var(--tpi-border);
       border-bottom: 1px solid var(--tpi-border);
     }
@@ -349,7 +512,7 @@ export interface ProviderView {
     .metric {
       display: flex;
       flex-direction: column;
-      gap: 0.125rem;
+      gap: var(--space-1, 0.125rem);
     }
 
     .metric-label {
@@ -375,15 +538,15 @@ export interface ProviderView {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2, 0.5rem);
       margin-top: auto;
-      padding-top: 0.25rem;
+      padding-top: var(--space-1, 0.25rem);
     }
 
     .update-info {
       display: flex;
       flex-direction: column;
-      gap: 0.125rem;
+      gap: var(--space-1, 0.125rem);
       font-size: var(--fs-small, 0.75rem);
       color: var(--tpi-text-secondary);
     }
@@ -396,6 +559,18 @@ export interface ProviderView {
 
     .update-value {
       font-variant-numeric: tabular-nums;
+    }
+
+    .pagination-row {
+      display: block;
+      padding-block: var(--space-4, 1.5rem);
+    }
+
+    .no-results {
+      padding: var(--space-4, 1.5rem);
+      text-align: center;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small, 0.875rem);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -410,6 +585,24 @@ export class ConsumptionProvidersPageComponent {
 
   private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
+  /** Search query term */
+  readonly searchTerm = computed(() => this.queryParamMap().get('search') ?? '');
+
+  /** Filter by live status ('all', 'LIVE', 'DECLARED_ONLY') */
+  readonly statusFilter = computed(() => this.queryParamMap().get('status') ?? 'all');
+
+  /** Sort order */
+  readonly sortBy = computed(() => this.queryParamMap().get('sort') ?? 'name-asc');
+
+  /** Current zero-based page */
+  readonly page = computed(() => {
+    const p = parseInt(this.queryParamMap().get('page') ?? '0', 10);
+    return Number.isNaN(p) || p < 0 ? 0 : p;
+  });
+
+  /** Page size */
+  readonly pageSize = signal(8);
+
   /** Table by default; `view=cards` in the URL shows the cards. */
   readonly viewMode = computed<ViewMode>(() =>
     this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
@@ -417,13 +610,117 @@ export class ConsumptionProvidersPageComponent {
 
   readonly query = this.service.providersResource();
 
-  readonly items = computed<ProviderConsumption[]>(() =>
+  readonly rawItems = computed<ProviderConsumption[]>(() =>
     this.query.hasValue() ? (this.query.value()?.items ?? []) : [],
   );
+
+  readonly filteredItems = computed<ProviderConsumption[]>(() => {
+    let list = this.rawItems();
+
+    const search = this.searchTerm().trim().toLowerCase();
+    if (search) {
+      list = list.filter(
+        p =>
+          p.displayName.toLowerCase().includes(search) ||
+          p.providerKey.toLowerCase().includes(search),
+      );
+    }
+
+    const status = this.statusFilter();
+    if (status !== 'all') {
+      list = list.filter(p => p.liveStatus === status);
+    }
+
+    const sort = this.sortBy();
+    return [...list].sort((a, b) => {
+      switch (sort) {
+        case 'name-asc':
+          return a.displayName.localeCompare(b.displayName);
+        case 'name-desc':
+          return b.displayName.localeCompare(a.displayName);
+        case 'funded-desc':
+          return (Number(b.fundedUsd) || 0) - (Number(a.fundedUsd) || 0);
+        case 'consumed-desc':
+          return (Number(b.consumedUsd) || 0) - (Number(a.consumedUsd) || 0);
+        case 'remaining-desc':
+          return (Number(b.remainingUsd) || 0) - (Number(a.remainingUsd) || 0);
+        case 'remaining-asc':
+          return (Number(a.remainingUsd) || 0) - (Number(b.remainingUsd) || 0);
+        case 'lastUpdate-desc': {
+          const timeA = a.lastFundsUpdate ? new Date(a.lastFundsUpdate.at).getTime() : 0;
+          const timeB = b.lastFundsUpdate ? new Date(b.lastFundsUpdate.at).getTime() : 0;
+          return timeB - timeA;
+        }
+        default:
+          return 0;
+      }
+    });
+  });
+
+  /** Items alias for backward compatibility */
+  readonly items = this.filteredItems;
+
+  readonly paginatedItems = computed<ProviderConsumption[]>(() => {
+    const all = this.filteredItems();
+    const start = this.page() * this.pageSize();
+    return all.slice(start, start + this.pageSize());
+  });
 
   readonly problem = computed<ConsumptionProblem | null>(() => {
     const error = this.query.error();
     return error ? toConsumptionProblem(error) : null;
+  });
+
+  readonly statusOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'all',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.statusAll'),
+      },
+      {
+        value: 'LIVE',
+        label: this.i18n.t('admin.aiConsumption.providers.status.live'),
+      },
+      {
+        value: 'DECLARED_ONLY',
+        label: this.i18n.t('admin.aiConsumption.providers.status.declaredOnly'),
+      },
+    ];
+  });
+
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'name-asc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortNameAsc'),
+      },
+      {
+        value: 'name-desc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortNameDesc'),
+      },
+      {
+        value: 'funded-desc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortFundedDesc'),
+      },
+      {
+        value: 'consumed-desc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortConsumedDesc'),
+      },
+      {
+        value: 'remaining-desc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortRemainingDesc'),
+      },
+      {
+        value: 'remaining-asc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortRemainingAsc'),
+      },
+      {
+        value: 'lastUpdate-desc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortLastUpdateDesc'),
+      },
+    ];
   });
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -438,30 +735,30 @@ export class ConsumptionProvidersPageComponent {
         key: 'funded',
         header: this.i18n.t('admin.aiConsumption.providers.columns.funded'),
         align: 'right',
-        width: '13%',
+        width: '12%',
       },
       {
         key: 'consumed',
         header: this.i18n.t('admin.aiConsumption.providers.columns.consumed'),
         align: 'right',
-        width: '13%',
+        width: '12%',
       },
       {
         key: 'remaining',
         header: this.i18n.t('admin.aiConsumption.providers.columns.remaining'),
         align: 'right',
-        width: '13%',
+        width: '12%',
       },
       {
         key: 'consumedPct',
         header: this.i18n.t('admin.aiConsumption.providers.columns.consumedPct'),
         align: 'right',
-        width: '11%',
+        width: '10%',
       },
       {
         key: 'status',
         header: this.i18n.t('admin.aiConsumption.providers.columns.status'),
-        width: '12%',
+        width: '13%',
       },
       {
         key: 'lastUpdate',
@@ -472,7 +769,7 @@ export class ConsumptionProvidersPageComponent {
         key: 'actions',
         header: this.i18n.t('admin.aiConsumption.providers.columns.actions'),
         align: 'right',
-        width: '1%',
+        width: '14%',
       },
     ];
   });
@@ -480,7 +777,7 @@ export class ConsumptionProvidersPageComponent {
   /** Every provider formatted once for the active locale; the table and the cards both read it. */
   readonly cards = computed<ProviderView[]>(() => {
     const locale = this.i18n.locale();
-    return this.items().map(item => ({
+    return this.paginatedItems().map(item => ({
       providerKey: item.providerKey,
       displayName: item.displayName,
       funded: formatUsd(item.fundedUsd, locale),
@@ -500,12 +797,33 @@ export class ConsumptionProvidersPageComponent {
     this.navigate({ view: mode === 'cards' ? 'cards' : null });
   }
 
+  onSearchChange(search: string): void {
+    this.navigate({ search: search.trim() ? search.trim() : null, page: null });
+  }
+
+  onStatusFilterChange(status: string): void {
+    this.navigate({ status: status !== 'all' ? status : null, page: null });
+  }
+
+  onSortChange(sort: string): void {
+    this.navigate({ sort: sort !== 'name-asc' ? sort : null, page: null });
+  }
+
+  onPageChange(page: number): void {
+    this.navigate({ page: page > 0 ? String(page) : null });
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.navigate({ page: null });
+  }
+
   openFundsDrawer(provider: ProviderConsumption): void {
     this.fundsDrawer()?.openFor(provider);
   }
 
   protected openFundsDrawerByKey(providerKey: string): void {
-    const provider = this.items().find(p => p.providerKey === providerKey);
+    const provider = this.rawItems().find(p => p.providerKey === providerKey);
     if (provider) {
       this.openFundsDrawer(provider);
     }

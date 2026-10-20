@@ -138,9 +138,10 @@ describe('ConsumptionProvidersPageComponent', () => {
 
     const rows = component.rows();
     expect(rows.length).toBe(2);
-    expect(rows[0]['provider']).toBe('OpenAI');
-    expect(rows[0]['funded']).toContain('500');
-    expect(rows[0]['consumedPct']).toContain('%');
+    const openAiRow = rows.find(r => r['provider'] === 'OpenAI');
+    expect(openAiRow).toBeDefined();
+    expect(openAiRow!['funded']).toContain('500');
+    expect(openAiRow!['consumedPct']).toContain('%');
   });
 
   it('cards_rendered_showTheSameFormattedValuesAsTheTable', async () => {
@@ -148,16 +149,120 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
 
     // WHEN
-    const [openai, anthropic] = component.cards();
-    const firstCard = host().querySelector('.provider-card');
+    const [anthropic, openai] = component.cards();
+    const cardsElements = host().querySelectorAll('.provider-card');
+    const firstCard = cardsElements[0];
+    const secondCard = cardsElements[1];
 
     // THEN: one formatting for both views, including the date and time of the last update
-    expect(component.rows()[0]['funded']).toBe(openai.funded);
+    expect(component.rows()[0]['funded']).toBe(anthropic.funded);
+    expect(component.rows()[1]['funded']).toBe(openai.funded);
     expect(openai.lastUpdate).toBe(formatDateTime('2026-10-01T10:00:00Z', 'es-AR'));
-    expect(firstCard?.textContent).toContain(openai.funded);
-    expect(firstCard?.textContent).toContain(openai.consumedPct);
-    expect(firstCard?.textContent).toContain(openai.lastUpdate!);
     expect(anthropic.lastUpdate).toBeNull();
+    expect(firstCard?.textContent).toContain(anthropic.funded);
+    expect(firstCard?.textContent).toContain(anthropic.consumedPct);
+    expect(secondCard?.textContent).toContain(openai.funded);
+    expect(secondCard?.textContent).toContain(openai.consumedPct);
+    expect(secondCard?.textContent).toContain(openai.lastUpdate!);
+  });
+
+  it('filters providers by search query matching name or providerKey', async () => {
+    await createComponent();
+
+    component.onSearchChange('anth');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+
+    component.onSearchChange('openai');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    component.onSearchChange('nonexistent');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(0);
+    expect(component.rows().length).toBe(0);
+  });
+
+  it('filters providers by balance status', async () => {
+    await createComponent();
+
+    component.onStatusFilterChange('LIVE');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].providerKey).toBe('anthropic');
+
+    component.onStatusFilterChange('DECLARED_ONLY');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].providerKey).toBe('openai');
+
+    component.onStatusFilterChange('all');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(2);
+  });
+
+  it('sorts providers according to sortBy option', async () => {
+    await createComponent();
+
+    // Default is name-asc: Anthropic, OpenAI
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+    expect(component.filteredItems()[1].displayName).toBe('OpenAI');
+
+    component.onSortChange('name-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+    expect(component.filteredItems()[1].displayName).toBe('Anthropic');
+
+    // funded-desc: OpenAI (500) > Anthropic (300)
+    component.onSortChange('funded-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    // consumed-desc: OpenAI (125.5) > Anthropic (50)
+    component.onSortChange('consumed-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    // remaining-desc: OpenAI (374.5) > Anthropic (250)
+    component.onSortChange('remaining-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    // remaining-asc: Anthropic (250) < OpenAI (374.5)
+    component.onSortChange('remaining-asc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+  });
+
+  it('paginates providers and resets page when search or status filter changes', async () => {
+    await createComponent();
+
+    component.onPageSizeChange(1);
+    await harness.fixture.whenStable();
+    expect(component.paginatedItems().length).toBe(1);
+    expect(component.page()).toBe(0);
+    expect(component.paginatedItems()[0].displayName).toBe('Anthropic');
+
+    component.onPageChange(1);
+    await harness.fixture.whenStable();
+    expect(component.page()).toBe(1);
+    expect(component.paginatedItems().length).toBe(1);
+    expect(component.paginatedItems()[0].displayName).toBe('OpenAI');
+
+    // Changing search resets page to 0
+    component.onSearchChange('OpenAI');
+    await harness.fixture.whenStable();
+    expect(component.page()).toBe(0);
+    expect(component.paginatedItems().length).toBe(1);
+
+    // Changing status filter resets page to 0
+    component.onPageChange(1);
+    await harness.fixture.whenStable();
+    component.onStatusFilterChange('all');
+    await harness.fixture.whenStable();
+    expect(component.page()).toBe(0);
   });
 
   it('renders empty state when there are no provider items', async () => {
