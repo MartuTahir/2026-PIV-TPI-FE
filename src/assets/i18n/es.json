@@ -6309,7 +6309,8 @@
           "viewChange": "Ver cambio",
           "viewChangeOf": "Ver el cambio de {{ name }}",
           "changedFields": "Campos que cambiaron: {{ count }}",
-          "createdValue": "Nuevo: {{ value }}"
+          "createdValue": "Nuevo: {{ value }}",
+          "removedValue": "Quitado: {{ value }}"
         },
         "diff": {
           "caption": "Comparación antes y después",

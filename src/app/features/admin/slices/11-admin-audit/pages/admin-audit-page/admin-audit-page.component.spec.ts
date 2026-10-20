@@ -216,6 +216,36 @@ describe('AdminAuditPageComponent', () => {
       // THEN
       expect(fixture.componentInstance.openChange()).toBeNull();
     });
+
+    it('goToPage_withAnOpenChange_doesNotReopenItWhenComingBack', async () => {
+      // GIVEN the comparison of evt-1 is open on the first page
+      await createFixture({ value: { items: [change], total: 30, nextOffset: 10 } });
+      const page = fixture.componentInstance;
+      page.showChange('evt-1');
+
+      // WHEN the ADMIN goes to the second page and back
+      page.goToPage(1);
+      page.goToPage(0);
+      resource.setValue({ items: [change], total: 30, nextOffset: 10 });
+      fixture.detectChanges();
+
+      // THEN
+      expect(page.openChangeId()).toBeNull();
+      expect(page.openChange()).toBeNull();
+    });
+
+    it('applyFilters_withAnOpenChange_forgetsIt', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+      const page = fixture.componentInstance;
+      page.showChange('evt-1');
+
+      // WHEN
+      page.applyFilters({ ...page.appliedFilters() });
+
+      // THEN
+      expect(page.openChangeId()).toBeNull();
+    });
   });
 
   it('init_pageLoaded_rendersTableAndRange', async () => {

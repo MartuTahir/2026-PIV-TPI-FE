@@ -316,6 +316,18 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(fixture.componentInstance.rows()[0]['change']).toBe('Nuevo: dd/MM/yyyy');
   });
 
+  it('removal_namesTheRemovalInsteadOfAnEmptyArrow', () => {
+    // GIVEN a value that was there and is gone
+    const removed: AuditEntry = { ...change, oldValue: 3, newValue: null };
+
+    // WHEN
+    const element = render([removed]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Quitado: 3');
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe('Quitado: 3');
+  });
+
   it('objectChange_countsTheFieldsThatChanged', () => {
     // GIVEN
     const objectChange: AuditEntry = {

@@ -62,14 +62,17 @@ function wholeValueRow(before: unknown, after: unknown): AuditDiffRow {
 
 /**
  * Short form of a change for the table row: `3 → 5` for a plain value, the new value alone for
- * a creation, and null for an object change (the row then offers the full comparison only).
+ * a creation (`before` null), the old value alone for a removal (`after` null), and null for an
+ * object change (the row then offers the full comparison only).
  */
-export function changeSummary(entry: AuditEntry): { before: string | null; after: string } | null {
+export function changeSummary(
+  entry: AuditEntry,
+): { before: string | null; after: string | null } | null {
   if (!hasChange(entry) || isPlainObject(entry.newValue) || isPlainObject(entry.oldValue)) {
     return null;
   }
   const before = isPresent(entry.oldValue) ? clip(valueText(entry.oldValue)) : null;
-  const after = isPresent(entry.newValue) ? clip(valueText(entry.newValue)) : '';
+  const after = isPresent(entry.newValue) ? clip(valueText(entry.newValue)) : null;
   return { before, after };
 }
 

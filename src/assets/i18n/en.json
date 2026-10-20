@@ -6308,7 +6308,8 @@
           "viewChange": "View change",
           "viewChangeOf": "View the change of {{ name }}",
           "changedFields": "Fields that changed: {{ count }}",
-          "createdValue": "New: {{ value }}"
+          "createdValue": "New: {{ value }}",
+          "removedValue": "Removed: {{ value }}"
         },
         "diff": {
           "caption": "Before and after comparison",

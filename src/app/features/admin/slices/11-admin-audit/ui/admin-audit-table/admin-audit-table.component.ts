@@ -349,7 +349,10 @@ export class AdminAuditTableComponent {
     return serviceKey ? this.i18n.t(serviceKey) : this.roleLabel.transform(role);
   }
 
-  /** `3 → 5`, `Nuevo: 5` or `Campos que cambiaron: 2`; empty for an entry without a comparison. */
+  /**
+   * `3 → 5`, `Nuevo: 5`, `Quitado: 3` or `Campos que cambiaron: 2`; empty for an entry without a
+   * comparison. A removal is named in words, as the drawer does, so the row never ends in `3 →`.
+   */
   private changeText(entry: AuditEntry): string {
     if (!hasChange(entry)) {
       return '';
@@ -358,9 +361,13 @@ export class AdminAuditTableComponent {
     if (summary === null) {
       return this.i18n.t(`${TABLE_KEYS}.changedFields`, { count: changedFieldCount(entry) });
     }
-    return summary.before === null
-      ? this.i18n.t(`${TABLE_KEYS}.createdValue`, { value: summary.after })
-      : `${summary.before} → ${summary.after}`;
+    if (summary.before === null) {
+      return this.i18n.t(`${TABLE_KEYS}.createdValue`, { value: summary.after ?? '' });
+    }
+    if (summary.after === null) {
+      return this.i18n.t(`${TABLE_KEYS}.removedValue`, { value: summary.before });
+    }
+    return `${summary.before} → ${summary.after}`;
   }
 }
 

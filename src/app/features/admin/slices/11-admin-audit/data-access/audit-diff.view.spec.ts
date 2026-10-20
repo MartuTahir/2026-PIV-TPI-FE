@@ -134,6 +134,10 @@ describe('audit diff view (S3-15)', () => {
       expect(changeSummary(entry(null, 5))).toEqual({ before: null, after: '5' });
     });
 
+    it('changeSummary_removal_answersOnlyTheOldValue', () => {
+      expect(changeSummary(entry(3, null))).toEqual({ before: '3', after: null });
+    });
+
     it('changeSummary_objectChange_answersNullSoTheRowCountsTheFields', () => {
       expect(changeSummary(entry({ a: 1 }, { a: 2 }))).toBeNull();
     });
@@ -146,8 +150,8 @@ describe('audit diff view (S3-15)', () => {
       const summary = changeSummary(entry(null, long));
 
       // THEN
-      expect(summary?.after.length).toBe(24);
-      expect(summary?.after.endsWith('…')).toBe(true);
+      expect(summary?.after?.length).toBe(24);
+      expect(summary?.after?.endsWith('…')).toBe(true);
     });
 
     it('changeSummary_entryWithoutValues_answersNull', () => {

@@ -131,7 +131,7 @@ export class AdminAuditPageComponent {
   /** `eventId` of the entry whose before/after comparison is open in the drawer (S3-15). */
   readonly openChangeId = signal<string | null>(null);
 
-  /** Entry of the open comparison; a new page that no longer holds it closes the drawer. */
+  /** Entry of the open comparison; null while none is open or its page is not on screen. */
   readonly openChange = computed(
     () => this.entries().find(entry => entry.eventId === this.openChangeId()) ?? null,
   );
@@ -209,12 +209,17 @@ export class AdminAuditPageComponent {
   applyFilters(filters: AuditFilters): void {
     this.exportNotice.set(null);
     this.exportFailure.set(null);
+    this.closeChange();
     this.appliedFilters.set(filters);
     this.offset.set(0);
   }
 
-  /** Jumps to a page of the paginator: the backend pages by offset, one page size per step. */
+  /**
+   * Jumps to a page of the paginator: the backend pages by offset, one page size per step.
+   * The open comparison is forgotten, so coming back to its page does not open it again.
+   */
   goToPage(index: number): void {
+    this.closeChange();
     this.offset.set(Math.max(0, index) * AUDIT_PAGE_SIZE);
   }
 
