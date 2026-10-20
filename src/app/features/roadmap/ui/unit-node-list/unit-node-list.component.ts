@@ -7,6 +7,30 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 
+function formatUnlockDate(availableAt: string, locale: string): { date: string; time: string } {
+  if (!availableAt) return { date: '', time: '' };
+  if (availableAt.includes(' ') && !availableAt.includes('T')) {
+    const parts = availableAt.split(' ');
+    return { date: parts[0], time: parts.slice(1).join(' ') };
+  }
+  const timestamp = Date.parse(availableAt);
+  if (!isNaN(timestamp)) {
+    const d = new Date(timestamp);
+    const date = new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(d);
+    const time = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+    return { date, time };
+  }
+  return { date: availableAt, time: '' };
+}
+
 type StatusTone = 'green' | 'neutral' | 'gold';
 
 /** One row of the list, already resolved for the template. */
@@ -187,12 +211,17 @@ export class UnitNodeListComponent {
             position,
           }),
           meta: '',
-          reason:
-            (node.blockReason === 'date_restricted' ||
-              node.blockReason === 'exam_date_restricted') &&
-            node.availableAt
-              ? this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date: node.availableAt })
-              : this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']),
+          reason: ((): string => {
+            if (node.blockReason === 'date_restricted' && node.availableAt) {
+              const { date } = formatUnlockDate(node.availableAt, this.i18n.locale());
+              return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
+            }
+            if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
+              const { date, time } = formatUnlockDate(node.availableAt, this.i18n.locale());
+              return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
+            }
+            return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);
+          })(),
           statusLabel: this.i18n.t('unitNodeList.locked'),
           statusTone: 'gold',
           selected: false,

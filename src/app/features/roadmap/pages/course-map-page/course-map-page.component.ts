@@ -719,9 +719,35 @@ export class CourseMapPageComponent {
     const dst = all.find(n => n.id === targetId);
     if (!src || !dst) return false;
     if (src.kind !== 'node' || dst.kind !== 'node') return false;
-    // Existing connection check removed – duplicate connections are prevented elsewhere.
-
+    const existing = this.store.connections();
+    if (existing.some(c => c.nodeOriginId === sourceId && c.nodeDestinationId === targetId)) {
+      return false;
+    }
+    if (this.reaches(targetId, sourceId)) {
+      return false;
+    }
     return true;
+  }
+
+  private reaches(fromId: string, toId: string): boolean {
+    if (fromId === toId) return true;
+    const visited = new Set<string>();
+    const queue = [fromId];
+    visited.add(fromId);
+    const conns = this.store.connections();
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const c of conns) {
+        if (c.nodeOriginId === curr) {
+          if (c.nodeDestinationId === toId) return true;
+          if (!visited.has(c.nodeDestinationId)) {
+            visited.add(c.nodeDestinationId);
+            queue.push(c.nodeDestinationId);
+          }
+        }
+      }
+    }
+    return false;
   }
 
   startConnectMode(): void {
@@ -743,9 +769,29 @@ export class CourseMapPageComponent {
       this.connectSourceId.set(null);
       return;
     }
-    this.store.addConnection(srcId, targetId);
     this.connectSourceId.set(null);
-    this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
+    this.store.addConnection(
+      srcId,
+      targetId,
+      () => {
+        this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
+      },
+      () => {
+        this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+      },
+    );
+  }
+
+  onNodeClick(n: N): void {
+    if (this.connectSourceId()) {
+      if (this.connectSourceId() === n.id) {
+        this.cancelConnectMode();
+      } else {
+        this.confirmConnect(n.id);
+      }
+      return;
+    }
+    this.select(n.id);
   }
 
   cycleNodeEdges(nodeId: string): void {
@@ -774,6 +820,13 @@ export class CourseMapPageComponent {
         this.selectedEdgeId.set(null);
       }
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
       if (this.selectedEdgeId()) {
         this.removeSelectedEdge();
       } else if (this.selected()?.kind === 'node') {

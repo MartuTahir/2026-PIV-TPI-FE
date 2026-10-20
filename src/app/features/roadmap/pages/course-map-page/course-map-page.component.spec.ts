@@ -393,8 +393,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
   it('handles connect mode and validates connections with canConnect', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
-    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
-    const [src, dst] = ids.slice(0, 2);
+    const s1Nodes = component.sections()[0].activities.map(a => a.id);
+    const s2Nodes = component.sections()[1].activities.map(a => a.id);
+    const src = s1Nodes[0];
+    const dst = s2Nodes[0];
 
     expect(component.canConnect(src, src)).toBe(false);
     expect(component.canConnect(src, dst)).toBe(true);
@@ -403,6 +405,104 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.connectSourceId()).toBe(src);
 
     component.cancelConnectMode();
+    expect(component.connectSourceId()).toBeNull();
+  });
+
+  it('prevents duplicate connections and cycles in canConnect', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const s1Nodes = component.sections()[0].activities.map(a => a.id);
+    const s2Nodes = component.sections()[1].activities.map(a => a.id);
+    const s3Nodes = component.sections()[2].activities.map(a => a.id);
+    const a = s1Nodes[0];
+    const b = s2Nodes[0];
+    const c = s3Nodes[0];
+
+    component.store.addConnection(a, b);
+    fixture.detectChanges();
+
+    // Duplicate connection a -> b
+    expect(component.canConnect(a, b)).toBe(false);
+
+    component.store.addConnection(b, c);
+    fixture.detectChanges();
+
+    // Cycle connection c -> a
+    expect(component.canConnect(c, a)).toBe(false);
+  });
+
+  it('updates live announcement on successful and failed connect', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const s1Nodes = component.sections()[0].activities.map(a => a.id);
+    const s2Nodes = component.sections()[1].activities.map(a => a.id);
+    const src = s1Nodes[0];
+    const dst = s2Nodes[0];
+
+    // Success flow
+    component.select(src);
+    component.startConnectMode();
+    component.confirmConnect(dst);
+    expect(component.liveAnnouncement()).toBe('Relación creada con éxito');
+    expect(component.connectSourceId()).toBeNull();
+
+    // Rejection on invalid connect
+    component.select(src);
+    component.startConnectMode();
+    component.confirmConnect(src);
+    expect(component.liveAnnouncement()).toBe('No se pueden conectar estos nodos');
+
+    // Error from store / API
+    const storeSpy = vi
+      .spyOn(component.store, 'addConnection')
+      .mockImplementation((_orig, _dest, _ok, err) => err?.(new Error('fail')));
+    const dst2 = s2Nodes[1];
+    component.select(src);
+    component.startConnectMode();
+    component.confirmConnect(dst2);
+    expect(component.liveAnnouncement()).toBe('No se pueden conectar estos nodos');
+    storeSpy.mockRestore();
+  });
+
+  it('removes selected edge with removeSelectedEdge', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
+    const [src, dst] = ids.slice(0, 2);
+
+    component.store.addConnection(src, dst);
+    fixture.detectChanges();
+
+    const edge = component.edges().find(e => e.kind === 'prereq');
+    expect(edge).toBeDefined();
+    if (!edge) return;
+
+    component.selectEdge(edge.id);
+    expect(component.selectedEdgeId()).toBe(edge.id);
+
+    const removeSpy = vi.spyOn(component.store, 'removeConnection');
+    component.removeSelectedEdge();
+    expect(removeSpy).toHaveBeenCalledWith(edge.id);
+    expect(component.selectedEdgeId()).toBeNull();
+  });
+
+  it('handles keyboard navigation and canvas shortcuts', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const node = component.nodes().find(n => n.kind === 'node');
+    expect(node).toBeDefined();
+    if (!node) return;
+
+    // Node key ' ' selects
+    component.handleNodeKey(node, new KeyboardEvent('keydown', { key: ' ' }));
+    expect(component.selected()?.id).toBe(node.id);
+
+    // Node key 'c' starts connect mode
+    component.handleNodeKey(node, new KeyboardEvent('keydown', { key: 'c' }));
+    expect(component.connectSourceId()).toBe(node.id);
+
+    // Escape in canvas cancels connect mode
+    component.handleCanvasKey(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(component.connectSourceId()).toBeNull();
   });
 });
