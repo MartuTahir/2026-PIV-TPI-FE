@@ -225,7 +225,7 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
   });
 
-  it('publishes a draft goal directly and reloads list', async () => {
+  it('publishes a draft goal and reloads list', async () => {
     await renderAs('PROFESSOR');
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
@@ -744,5 +744,335 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.selectedStatus()).toBe('ALL');
+  });
+
+  describe('confirmation dialogs (US-11555)', () => {
+    const DRAFT_ID = 11;
+
+    async function loadList(): Promise<void> {
+      await renderAs('PROFESSOR');
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: sampleGoals,
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+        });
+      await settle();
+    }
+
+    function buttonIn(scope: string, label: string): HTMLButtonElement {
+      const found = Array.from(
+        element().querySelectorAll<HTMLButtonElement>(`${scope} button`),
+      ).find(b => b.textContent?.trim() === label);
+      expect(found).toBeDefined();
+      return found!;
+    }
+
+    function dialog(): Element | null {
+      return element().querySelector('generic-confirm-modal [role="alertdialog"]');
+    }
+
+    function pressEscape(): void {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+    }
+
+    function openPublishFromCard(): void {
+      buttonIn('app-goal-card', 'Publicar meta').click();
+      fixture.detectChanges();
+    }
+
+    it('asks before publishing a draft from a card and sends nothing yet', async () => {
+      await loadList();
+      openPublishFromCard();
+
+      expect(dialog()?.textContent).toContain('¿Publicar la meta?');
+      expect(dialog()?.textContent).toContain('los estudiantes podrán aportar monedas');
+      http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+    });
+
+    it('publishes exactly once after the dialog is confirmed', async () => {
+      await loadList();
+      openPublishFromCard();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+
+      http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+    });
+
+    it('does not publish when the dialog is cancelled, and it can be reopened', async () => {
+      await loadList();
+      openPublishFromCard();
+
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+
+      openPublishFromCard();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('asks before publishing from the table row too', async () => {
+      localStorage.setItem('tpi.view.marketplace.goals', 'list');
+      try {
+        await loadList();
+        element()
+          .querySelector<HTMLButtonElement>('button[aria-label="Publicar meta: Borrador de meta"]')
+          ?.click();
+        fixture.detectChanges();
+
+        expect(dialog()?.textContent).toContain('¿Publicar la meta?');
+        http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+      } finally {
+        localStorage.removeItem('tpi.view.marketplace.goals');
+      }
+    });
+
+    it('closes the cancel dialog with Esc without a request and lets it open again', async () => {
+      await loadList();
+      fixture.componentInstance.openCancelModal(10);
+      fixture.detectChanges();
+      expect(dialog()?.textContent).toContain('¿Cancelar la meta?');
+
+      pressEscape();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.cancelModalOpen()).toBe(false);
+      expect(fixture.componentInstance.activeGoalId()).toBeNull();
+      http.expectNone(`${GOALS_BASE_URL}/10/cancel`);
+
+      fixture.componentInstance.openCancelModal(10);
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('closes the discard dialog with its cancel button and lets it open again', async () => {
+      await loadList();
+      fixture.componentInstance.openDiscardModal(DRAFT_ID);
+      fixture.detectChanges();
+      expect(dialog()?.textContent).toContain('¿Descartar el borrador?');
+
+      buttonIn('generic-confirm-modal', 'Conservar borrador').click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.activeGoalId()).toBeNull();
+      http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}`);
+
+      fixture.componentInstance.openDiscardModal(DRAFT_ID);
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('cancels the goal once, only after the dialog is confirmed', async () => {
+      await loadList();
+      fixture.componentInstance.openCancelModal(10);
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Cancelar meta').click();
+      fixture.detectChanges();
+
+      http.expectOne(`${GOALS_BASE_URL}/10/cancel`).flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[1]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+    });
+    it('cannot open another dialog while a mutation is pending', async () => {
+      await loadList();
+      openPublishFromCard();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      const pending = http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+
+      fixture.componentInstance.openCancelModal(10);
+      fixture.componentInstance.openDiscardModal(DRAFT_ID);
+      fixture.componentInstance.openPublishModal(DRAFT_ID);
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.cancelModalOpen()).toBe(false);
+      expect(fixture.componentInstance.discardModalOpen()).toBe(false);
+      expect(fixture.componentInstance.publishModalOpen()).toBe(false);
+
+      const cardButtons = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-goal-card button'),
+      );
+      expect(cardButtons.length).toBeGreaterThan(0);
+      expect(cardButtons.every(b => b.disabled)).toBe(true);
+
+      pending.flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+    });
+
+    it('returns focus to the trigger when the request fails', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.focus();
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      http
+        .expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(trigger.disabled).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('moves focus to the results region when the trigger is gone after success', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.focus();
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+
+      expect(document.activeElement).toBe(element().querySelector('.results'));
+    });
+    it('does not touch focus nor skip the toast when the response arrives after leaving the page', async () => {
+      await loadList();
+      const successSpy = vi.spyOn(TestBed.inject(ToastService), 'success');
+      openPublishFromCard();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      const pending = http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+
+      fixture.destroy();
+      expect(() => pending.flush({})).not.toThrow();
+
+      expect(successSpy).toHaveBeenCalledWith('Meta publicada.');
+    });
+
+    it('records the trigger from the pointer even when the browser never focused it', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      expect(document.activeElement).not.toBe(trigger);
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      await settle();
+
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('returns focus to the trigger when the dialog is closed with Esc', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      pressEscape();
+      await settle();
+
+      expect(document.activeElement).toBe(trigger);
+    });
+    it('returns focus to the second card trigger after dismissing the first one', async () => {
+      await renderAs('PROFESSOR');
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[1], { ...sampleGoals[1], goalId: 12, title: 'Otra meta' }],
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+        });
+      await settle();
+      const [triggerA, triggerB] = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-goal-card button'),
+      ).filter(b => b.textContent?.trim() === 'Publicar meta');
+
+      // A: opened and dismissed, so focus sits on A's button.
+      triggerA.focus();
+      triggerA.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      triggerA.click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      await settle();
+      expect(document.activeElement).toBe(triggerA);
+
+      // B: a pointer click that Safari would not focus; A still holds focus.
+      triggerB.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      triggerB.click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      await settle();
+
+      expect(document.activeElement).toBe(triggerB);
+    });
+    it('keeps focus on the results region while the confirmed request is pending', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.focus();
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      await settle();
+      const results = element().querySelector('.results');
+      expect(trigger.disabled).toBe(true);
+      expect(document.activeElement).toBe(results);
+
+      http
+        .expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('leaves focus on the results region when the pending request succeeds', async () => {
+      await loadList();
+      openPublishFromCard();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      await settle();
+      expect(document.activeElement).toBe(element().querySelector('.results'));
+
+      http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+      expect(document.activeElement).toBe(element().querySelector('.results'));
+    });
   });
 });

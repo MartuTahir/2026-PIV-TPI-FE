@@ -28,7 +28,7 @@ import {
   ItemKind,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective, overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
+import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -65,7 +65,6 @@ const CLOCK_TICK_MS = 30_000;
     GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
-    OverlayFocusDirective,
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
