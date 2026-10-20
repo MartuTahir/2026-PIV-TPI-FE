@@ -5628,7 +5628,29 @@
         "empty": "No consumption in the range",
         "emptyHint": "Try another date range, another domain or including the courses without AI.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
-        "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
+        "view": {
+          "label": "View as",
+          "chart": "Chart",
+          "table": "Table"
+        },
+        "legend": {
+          "label": "Chart key",
+          "closed": "the period is over and adds all its days.",
+          "partial": "the period is still running: its amount can still grow.",
+          "clipped": "the period starts or ends outside the range and only adds the days inside it.",
+          "upcoming": "the period has not started yet: its zero is not a closed result."
+        },
+        "table": {
+          "columns": {
+            "period": "Period",
+            "cost": "Exact cost",
+            "calls": "Calls",
+            "average": "Cost per call",
+            "tokensIn": "Input tokens",
+            "tokensOut": "Output tokens",
+            "status": "Status"
+          }
+        },
         "showDetail": "See detail",
         "hideDetail": "Hide detail",
         "detail": {
