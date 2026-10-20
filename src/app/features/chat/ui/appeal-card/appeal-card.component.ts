@@ -381,41 +381,58 @@ export class AppealCardComponent {
 
   /** Initials computed from the student name for avatar badge. */
   readonly studentInitials = computed(() => {
-    const name = this.appeal().studentName ?? '';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
+    try {
+      const name = this.appeal().studentName ?? '';
+      const parts = name.trim().split(/\s+/);
+      if (parts.length >= 2) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+      }
+      return name.slice(0, 2).toUpperCase() || 'AL';
+    } catch {
+      return 'AL';
     }
-    return name.slice(0, 2).toUpperCase() || 'AL';
   });
 
   /** Visual tone for severity badge. */
   readonly severityTone = computed<ArcadeTone>(() => {
-    const sev = (this.appeal().severity ?? '').toUpperCase();
-    if (sev === 'HIGH') {
-      return 'danger';
+    try {
+      const sev = (this.appeal().severity ?? '').toUpperCase();
+      if (sev === 'HIGH') {
+        return 'danger';
+      }
+      if (sev === 'MEDIUM') {
+        return 'gold';
+      }
+      return 'primary';
+    } catch {
+      return 'primary';
     }
-    if (sev === 'MEDIUM') {
-      return 'gold';
-    }
-    return 'primary';
   });
 
   /** Localized label for severity badge. */
   readonly severityLabel = computed(() => {
-    const sev = (this.appeal().severity ?? '').toUpperCase();
-    if (sev === 'HIGH') {
-      return 'Severidad Alta';
+    try {
+      const sev = (this.appeal().severity ?? '').toUpperCase();
+      if (sev === 'HIGH') {
+        return 'Severidad Alta';
+      }
+      if (sev === 'MEDIUM') {
+        return 'Severidad Media';
+      }
+      return 'Severidad Baja';
+    } catch {
+      return 'Severidad Baja';
     }
-    if (sev === 'MEDIUM') {
-      return 'Severidad Media';
-    }
-    return 'Severidad Baja';
   });
 
   /** Accessible label for the entire article. */
   readonly cardAriaLabel = computed(() => {
-    return `Apelación de ${this.appeal().studentName}, legajo ${this.appeal().studentLegajo}, categoría ${this.appeal().detectedCategory}`;
+    try {
+      const app = this.appeal();
+      return `Apelación de ${app.studentName}, legajo ${app.studentLegajo}, categoría ${app.detectedCategory}`;
+    } catch {
+      return '';
+    }
   });
 
   /** Toggles the adjacent context visibility. */
