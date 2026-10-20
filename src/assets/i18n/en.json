@@ -11572,7 +11572,11 @@
       },
       "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
       "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
-      "macosUnsupported": "macOS is not supported yet.",
+      "macosExperimental": "macOS is experimental and has not been validated on a real Mac. Docker Desktop must support linux/amd64 emulation, including on Apple Silicon.",
+      "macosInstall": "First install Docker Desktop. If Homebrew is already installed, install XQuartz with this command in a macOS terminal:",
+      "macosManualInstall": "If you do not have Homebrew, download XQuartz from ",
+      "macosManualInstallLink": "the official XQuartz website.",
+      "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
       "unavailable": "There is no short command available for this system."
     }
   },
