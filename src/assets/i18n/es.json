@@ -5804,7 +5804,8 @@
           "calls": "Llamadas",
           "tokens": "Tokens"
         },
-        "userNameless": "Usuario {{ id }}",
+        "userNameless": "Usuario sin nombre",
+        "courseUnnamed": "Curso sin nombre",
         "noApplicable": "No aplica",
         "pools": {
           "title": "Bolsas de los cursos de esta página",
@@ -5822,9 +5823,43 @@
           "previous": "Página anterior",
           "next": "Página siguiente",
           "page": "Página {{ number }} de {{ totalPages }}",
-          "nav": "Paginación de usuarios",
+          "nav": "Paginación de",
+          "pageButton": "Página",
+          "professorsNoun": "profesores por curso",
           "showing": "Mostrando",
           "of": "de"
+        },
+        "professors": {
+          "caption": "Consumo de IA de cada profesor por curso, del mayor costo al menor",
+          "unnamed": "Profesor sin nombre",
+          "detail": "Ver detalle",
+          "detailFor": "Ver detalle de {{ name }}",
+          "columns": {
+            "professor": "Profesor",
+            "course": "Curso",
+            "cost": "Costo",
+            "calls": "Llamadas",
+            "tokens": "Tokens",
+            "detail": "Detalle"
+          },
+          "drawer": {
+            "subtitle": "Consumo de IA por curso. Los importes son estimados.",
+            "close": "Cerrar detalle",
+            "totals": "Totales",
+            "cost": "Costo total",
+            "calls": "Llamadas",
+            "tokens": "Tokens",
+            "courses": "Cursos",
+            "byCourse": "Por curso",
+            "share": "{{ percent }} de su costo",
+            "usage": "{{ calls }} llamadas · {{ tokens }} tokens",
+            "partial": "El servicio devolvió solo una parte de los cursos. Filtrá por curso para ver el resto.",
+            "history": "Historial mensual",
+            "historyPendingTitle": "Todavía no hay historial por mes",
+            "historyPendingDescription": "El servicio de IA solo informa el total de cada profesor por curso. El desglose mes a mes va a aparecer acá cuando lo publique.",
+            "emptyTitle": "Sin consumo para mostrar",
+            "emptyDescription": "Este profesor ya no figura en el consumo con el curso elegido."
+          }
         },
         "setBudget": "Fijar total del curso",
         "saving": "Guardando…",
