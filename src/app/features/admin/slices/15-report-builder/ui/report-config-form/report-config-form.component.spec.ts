@@ -197,7 +197,7 @@ describe('ReportConfigFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('period_withoutPreset_defaultsToTheLastSevenDays', () => {
+  it('period_withoutPreset_defaultsToTheLast30Days', () => {
     // GIVEN / WHEN: freshly rendered form without a template preset (or with blank preset dates)
     const fixedNow = new Date(2026, 9, 15, 12, 0, 0);
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -208,13 +208,13 @@ describe('ReportConfigFormComponent', () => {
       fixedFixture.detectChanges();
       const fixedComponent = fixedFixture.componentInstance;
 
-      // THEN: the range covers [today - 7 days, today] and satisfies period validation
-      expect(fixedComponent.from()).toBe('2026-10-08');
+      // THEN: the range covers [today - 29 days, today], 30 days with both ends included
+      expect(fixedComponent.from()).toBe('2026-09-16');
       expect(fixedComponent.to()).toBe('2026-10-15');
 
       // AND WHEN: a preset carries empty date strings
       fixedFixture.componentRef.setInput('preset', { ...PRESET, from: '', to: '' });
-      expect(fixedComponent.from()).toBe('2026-10-08');
+      expect(fixedComponent.from()).toBe('2026-09-16');
       expect(fixedComponent.to()).toBe('2026-10-15');
     } finally {
       vi.useRealTimers();
@@ -222,7 +222,7 @@ describe('ReportConfigFormComponent', () => {
   });
 
   it('submit_withoutMetrics_showsNoMetricsErrorWithDefaultPeriod', () => {
-    // GIVEN / WHEN: the period already defaults to the last 7 days, only metrics are missing
+    // GIVEN / WHEN: the period already defaults to the last 30 days, only metrics are missing
     component.submit();
 
     // THEN
@@ -481,6 +481,39 @@ describe('ReportConfigFormComponent', () => {
     expect(to?.hasAttribute('aria-invalid')).toBe(false);
   });
 
+  it('submit_periodOf6Days_showsPeriodTooShortAndEmitsNothing', () => {
+    // GIVEN: 25 to 30 Sep 2026 is 6 days, one under the minimum
+    fillValidDefinition();
+    component.from.set('2026-09-25');
+    component.to.set('2026-09-30');
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN
+    const to = (fixture.nativeElement as HTMLElement).querySelectorAll('input[type="date"]')[1];
+    expect(emitted).toEqual([]);
+    expect(renderedText()).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+    expect(to?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('submit_periodOf7Days_emits', () => {
+    // GIVEN: 24 to 30 Sep 2026 is 7 days, the shortest period the backend accepts
+    fillValidDefinition();
+    component.from.set('2026-09-24');
+    component.to.set('2026-09-30');
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN
+    const to = (fixture.nativeElement as HTMLElement).querySelectorAll('input[type="date"]')[1];
+    expect(emitted.length).toBe(1);
+    expect(to?.hasAttribute('aria-invalid')).toBe(false);
+  });
+
   it('saveAsTemplate_withoutName_asksForItAndEmitsNothing', () => {
     // GIVEN
     fillValidDefinition();
@@ -673,6 +706,48 @@ describe('ReportConfigFormComponent', () => {
     expect(error!.classList.contains('tpi-err')).toBe(true);
     expect(error!.getAttribute('role')).toBe('alert');
     expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
+  });
+
+  it('dateToError_whenThePeriodIsTooShort_wearsTheKitErrorClassAndDescribesTheInput', () => {
+    // GIVEN a period of 6 days that was sent
+    fillValidDefinition();
+    component.from.set('2026-09-25');
+    component.to.set('2026-09-30');
+    component.submit();
+
+    // WHEN the form renders the error
+    fixture.detectChanges();
+
+    // THEN the end field says how to fix it, in the kit's error style, and describes that input
+    const element = fixture.nativeElement as HTMLElement;
+    const to = element.querySelector<HTMLInputElement>('#report-to');
+    const error = element.querySelector('#report-to-error');
+    expect(to).not.toBeNull();
+    expect(error).not.toBeNull();
+    expect(error!.classList.contains('tpi-err')).toBe(true);
+    expect(error!.getAttribute('role')).toBe('alert');
+    expect(error!.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+    expect(to!.getAttribute('aria-describedby')).toBe('report-to-error');
+  });
+
+  it('dateToError_whenTheShortPeriodIsFixed_clearsTheErrorAndTheInvalidMark', () => {
+    // GIVEN a period of 6 days that was sent and shows its error
+    fillValidDefinition();
+    component.from.set('2026-09-25');
+    component.to.set('2026-09-30');
+    component.submit();
+    fixture.detectChanges();
+
+    // WHEN the user moves the start back to cover 7 days
+    component.from.set('2026-09-24');
+    fixture.detectChanges();
+
+    // THEN the end field is no longer invalid and the message is gone
+    const element = fixture.nativeElement as HTMLElement;
+    const to = element.querySelector<HTMLInputElement>('#report-to');
+    expect(element.querySelector('#report-to-error')).toBeNull();
+    expect(to!.hasAttribute('aria-invalid')).toBe(false);
+    expect(to!.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {

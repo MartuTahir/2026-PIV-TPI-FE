@@ -80,15 +80,22 @@ export function nodeRuleCandidates(
 
 /**
  * What the rule of a unit can require: the units before it in the course, plus any unit saved
- * before (so it can be removed). Requiring a later unit never makes sense, so it is not offered.
+ * before (so it can be removed, marked `misplaced`). Requiring a later unit never makes sense, so
+ * it is not offered.
  */
 export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
   const index = sections.findIndex(section => section.id === sectionId);
   if (index < 0) return [];
   const saved = new Set(sections[index].prerequisiteSectionIds ?? []);
   return sections
-    .filter((section, i) => (i < index || saved.has(section.id)) && section.id !== sectionId)
-    .map(section => ({ id: section.id, name: section.name, blocked: false }));
+    .map((section, i) => ({ section, i }))
+    .filter(({ section, i }) => (i < index || saved.has(section.id)) && section.id !== sectionId)
+    .map(({ section, i }) => ({
+      id: section.id,
+      name: section.name,
+      blocked: false,
+      misplaced: i > index,
+    }));
 }
 
 /** Node right above `nodeId` in its unit: the one it requires by default. Undefined for the first. */

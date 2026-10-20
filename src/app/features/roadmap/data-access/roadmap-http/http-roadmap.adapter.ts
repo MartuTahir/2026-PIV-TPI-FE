@@ -32,7 +32,7 @@ import {
   StudentLevel,
   sortOrderOf,
 } from '../roadmap/roadmap.models';
-import { isNestedRule, ruleLeaves } from '../../domain/rule-tree';
+import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import { RoadmapDataPort, type RoadmapReadOptions } from '../roadmap/roadmap-data.port';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import {
@@ -716,7 +716,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('addConnection', 404, 'node.not-found', nodeDestinationId),
           );
         }
-        if (destination.rule && isNestedRule(destination.rule)) {
+        if (destination.rule && needsRuleTree(destination.rule)) {
           // Adding an edge rewrites the rules as a flat list, which would drop the groups.
           return throwError(
             () =>
@@ -770,7 +770,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('removeConnection', 404, 'node.not-found', nodeDestinationId),
           );
         }
-        if (destination.rule && isNestedRule(destination.rule)) {
+        if (destination.rule && needsRuleTree(destination.rule)) {
           return throwError(
             () =>
               new RoadmapApiError(
@@ -812,6 +812,24 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         map((): void => undefined),
         this.fail('updateSectionRules'),
+      );
+  }
+
+  /** Unit rule tree (PATCH /sections/{sectionId}/rules with `{ rule }`): units plus a minimum XP. */
+  override updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .patch<unknown>(
+        `${ROADMAP_API_PREFIX}/sections/${sectionId}/rules`,
+        toBackendRuleTreeBody(rule),
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('updateSectionRuleTree'),
       );
   }
 

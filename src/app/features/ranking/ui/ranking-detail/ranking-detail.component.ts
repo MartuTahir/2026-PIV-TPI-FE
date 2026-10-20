@@ -16,7 +16,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
+import { RankingOrder, RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import {
   activeCutoffs,
   type CheckState,
@@ -65,6 +65,9 @@ export class RankingDetailComponent {
   readonly row = input.required<DetailRow>();
 
   readonly total = input<number>(0);
+
+  /** Ranking order mode: 'XP' or 'SCORE' (T-45.11). */
+  readonly order = input<RankingOrder>('XP');
 
   /**
    * Most lives in the course (PAR-12), which Backoffice sets per course. Null while unknown: the
@@ -206,15 +209,49 @@ export class RankingDetailComponent {
   /** Share of the current level already earned (0..100), for the XP stat bar. */
   protected readonly xpPct = computed(() => xpLevelPct(this.row().xpTotal));
 
-  /** Next position in words: first place, tied, or the XP still missing. */
+  /** Formatted average score or "Sin nota" placeholder when null/unavailable (T-45.11). */
+  protected readonly scoreValue = computed<string | number>(() => {
+    this.i18n.lang();
+    const s = this.row().avgScore;
+    return s ?? this.i18n.t('ranking.detail.noScore');
+  });
+
+  /** Bar percentage for average score (0..100) or undefined if no score (T-45.11). */
+  protected readonly scoreBar = computed<number | undefined>(() => {
+    const s = this.row().avgScore;
+    return s ?? undefined;
+  });
+
+  /** Hint for score stat card (T-45.11). */
+  protected readonly scoreHint = computed<string>(() => {
+    this.i18n.lang();
+    const s = this.row().avgScore;
+    return s != null
+      ? this.i18n.t('ranking.detail.scoreHint')
+      : this.i18n.t('ranking.detail.noScoreHint');
+  });
+
+  /** Next position in words: first place, tied, or the XP/score still missing. */
   protected readonly gapText = computed(() => {
     const gap = this.gap();
     this.i18n.lang();
     if (!gap) return '—';
     if (gap.kind === 'top') return this.i18n.t('ranking.detail.gap.top');
-    if (gap.kind === 'tied')
-      return this.i18n.t('ranking.detail.gap.tied', { position: gap.position });
-    return this.i18n.t('ranking.detail.gap.behind', { xp: gap.xp, position: gap.position });
+    if (gap.kind === 'tied') {
+      return this.order() === 'SCORE'
+        ? this.i18n.t('ranking.detail.gap.tiedScore', { position: gap.position })
+        : this.i18n.t('ranking.detail.gap.tied', { position: gap.position });
+    }
+    if (this.order() === 'SCORE') {
+      return this.i18n.t('ranking.detail.gap.behindScore', {
+        score: gap.score ?? 0,
+        position: gap.position,
+      });
+    }
+    return this.i18n.t('ranking.detail.gap.behind', {
+      xp: gap.xp ?? 0,
+      position: gap.position,
+    });
   });
 
   /** Promotion conditions of an identified row (own or staff), one by one. */

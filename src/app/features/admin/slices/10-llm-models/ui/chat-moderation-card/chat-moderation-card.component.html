@@ -1,0 +1,66 @@
+<generic-card class="function" padding="none">
+  <section aria-labelledby="function-chat-moderation">
+    <div class="head">
+      <div class="title">
+        <h3 id="function-chat-moderation">{{ 'admin.llm.chatModeration.name' | t }}</h3>
+        <generic-badge tone="neutral">{{ 'admin.llm.chatModeration.readOnly' | t }}</generic-badge>
+      </div>
+      <p>{{ 'admin.llm.chatModeration.description' | t }}</p>
+    </div>
+
+    <div class="body">
+      @if (loading() && !status()) {
+        <div
+          class="loading"
+          aria-busy="true"
+          [attr.aria-label]="'admin.llm.chatModeration.loading' | t"
+        >
+          <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+        </div>
+      } @else if (failed()) {
+        <generic-callout tone="danger" [title]="'admin.llm.chatModeration.loadError' | t">
+          <generic-button variant="link" size="sm" (click)="retry.emit()">
+            {{ 'admin.llm.common.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        @if (modeKey(); as mode) {
+          <p class="muted">{{ mode | t }}</p>
+        }
+        <ol class="providers">
+          @for (provider of providers(); track provider.provider) {
+            <li class="provider" [class.off]="!provider.registered">
+              <div class="row">
+                <span class="name">{{ provider.provider }}</span>
+                @if (provider.deciding) {
+                  <generic-badge tone="primary" size="sm">
+                    {{ 'admin.llm.chatModeration.deciding' | t }}
+                  </generic-badge>
+                } @else if (provider.registered) {
+                  <generic-badge tone="secondary" size="sm">
+                    {{ 'admin.llm.chatModeration.fallback' | t }}
+                  </generic-badge>
+                }
+                <generic-badge [tone]="breakerTone(provider)" size="sm">
+                  {{ stateKey(provider) | t }}
+                </generic-badge>
+              </div>
+              <span class="mono">{{ provider.model ?? ('admin.llm.functions.none' | t) }}</span>
+              @if (provider.timeoutMs !== null) {
+                <span class="muted">
+                  {{ 'admin.llm.chatModeration.timeout' | t: { ms: provider.timeoutMs } }}
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="muted">{{ 'admin.llm.chatModeration.empty' | t }}</li>
+          }
+        </ol>
+      }
+    </div>
+
+    <div class="foot">
+      <span class="hint">{{ 'admin.llm.chatModeration.hint' | t }}</span>
+    </div>
+  </section>
+</generic-card>
