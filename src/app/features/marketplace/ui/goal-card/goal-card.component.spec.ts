@@ -60,7 +60,19 @@ describe('GoalCardComponent', () => {
     expect(native.textContent).toContain('Comprar proyector');
     expect(native.textContent).toContain('40%');
     expect(native.textContent).toContain('400');
-    expect(native.textContent).toContain('1000');
+    expect(native.textContent).toContain('1.000');
+  });
+
+  it('groups the thousands of the confirmed and target amounts (G11)', () => {
+    fixture.componentRef.setInput('goal', {
+      ...mockGoal,
+      confirmedAmount: 123456789,
+      targetAmount: 987654321,
+    });
+    fixture.detectChanges();
+
+    const progress = (fixture.nativeElement as HTMLElement).querySelector('.coins-progress');
+    expect(progress?.textContent?.replace(/\s+/g, ' ').trim()).toBe('123.456.789 / 987.654.321');
   });
 
   it('determines status tone correctly', () => {

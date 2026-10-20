@@ -8,6 +8,22 @@ import {
 export const MAX_TITLE_LENGTH = 150;
 export const MAX_DESCRIPTION_LENGTH = 500;
 export const MAX_DURATION_MONTHS = 2;
+/** Largest coin amount of a goal: the back end stores NUMERIC(12,2) with ten whole digits. */
+export const MAX_GOAL_COIN_AMOUNT = 9_999_999_999;
+
+/**
+ * Reads a typed goal amount from its raw text, never coercing it: `Number` would read "1e3"
+ * as 1000 and "0x10" as 16. Surrounding whitespace is ignored; any other non-digit makes it NaN,
+ * which the rules reject as a non-whole amount. Zero and amounts above the cap (even Infinity)
+ * keep their value so the rules can name them.
+ * @param text the text as typed
+ * @returns undefined when blank, the amount when it is plain digits, NaN otherwise
+ */
+export function parseGoalAmountText(text: string): number | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return undefined;
+  return /^[0-9]+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+}
 
 /**
  * Checks whether an amount is a whole coin (integer) greater than or equal to 0.
@@ -161,6 +177,8 @@ export function validateGoalCreate(
     errors['targetAmount'] = 'marketplace.goals.validation.targetAmountRequired';
   } else if (payload.targetAmount <= 0) {
     errors['targetAmount'] = 'marketplace.goals.validation.targetAmountPositive';
+  } else if (payload.targetAmount > MAX_GOAL_COIN_AMOUNT) {
+    errors['targetAmount'] = 'marketplace.goals.validation.targetAmountMax';
   } else if (!isWholeCoin(payload.targetAmount)) {
     errors['targetAmount'] = 'marketplace.goals.validation.targetAmountWhole';
   }
@@ -208,6 +226,8 @@ export function validateGoalCreate(
     if (payload.minContribution !== undefined && payload.minContribution !== null) {
       if (payload.minContribution < 1) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionPositive';
+      } else if (payload.minContribution > MAX_GOAL_COIN_AMOUNT) {
+        errors['minContribution'] = 'marketplace.goals.validation.minContributionMax';
       } else if (!isWholeCoin(payload.minContribution)) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionWhole';
       } else if (payload.targetAmount && payload.minContribution > payload.targetAmount) {
@@ -218,6 +238,8 @@ export function validateGoalCreate(
       const min = payload.minContribution ?? 1;
       if (payload.maxPerStudent < min) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentBelowMin';
+      } else if (payload.maxPerStudent > MAX_GOAL_COIN_AMOUNT) {
+        errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentMax';
       } else if (!isWholeCoin(payload.maxPerStudent)) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentWhole';
       }
@@ -233,6 +255,8 @@ export function validateGoalCreate(
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountRequiredInFixed';
     } else if (payload.fixedAmount < 1) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountPositive';
+    } else if (payload.fixedAmount > MAX_GOAL_COIN_AMOUNT) {
+      errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountMax';
     } else if (!isWholeCoin(payload.fixedAmount)) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountWhole';
     } else if (payload.targetAmount && payload.fixedAmount > payload.targetAmount) {
@@ -349,6 +373,8 @@ export function validateRestrictedUpdate(
       errors['maxPerStudent'] = 'marketplace.goals.validation.cannotAddMaxPerStudent';
     } else if (update.maxPerStudent < original.maxPerStudent) {
       errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentOnlyUpward';
+    } else if (update.maxPerStudent > MAX_GOAL_COIN_AMOUNT) {
+      errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentMax';
     }
   }
 
@@ -387,6 +413,8 @@ export function validateGoalUpdate(
   if (update.targetAmount !== undefined && update.targetAmount !== null) {
     if (update.targetAmount <= 0) {
       errors['targetAmount'] = 'marketplace.goals.validation.targetAmountPositive';
+    } else if (update.targetAmount > MAX_GOAL_COIN_AMOUNT) {
+      errors['targetAmount'] = 'marketplace.goals.validation.targetAmountMax';
     } else if (!isWholeCoin(update.targetAmount)) {
       errors['targetAmount'] = 'marketplace.goals.validation.targetAmountWhole';
     }
@@ -399,6 +427,8 @@ export function validateGoalUpdate(
     if (update.minContribution !== undefined && update.minContribution !== null) {
       if (update.minContribution < 1) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionPositive';
+      } else if (update.minContribution > MAX_GOAL_COIN_AMOUNT) {
+        errors['minContribution'] = 'marketplace.goals.validation.minContributionMax';
       } else if (!isWholeCoin(update.minContribution)) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionWhole';
       } else if (effectiveTarget && update.minContribution > effectiveTarget) {
@@ -409,6 +439,8 @@ export function validateGoalUpdate(
       const min = update.minContribution ?? original.minContribution ?? 1;
       if (update.maxPerStudent < min) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentBelowMin';
+      } else if (update.maxPerStudent > MAX_GOAL_COIN_AMOUNT) {
+        errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentMax';
       } else if (!isWholeCoin(update.maxPerStudent)) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentWhole';
       }
@@ -427,6 +459,8 @@ export function validateGoalUpdate(
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountRequiredInFixed';
     } else if (fixed < 1) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountPositive';
+    } else if (fixed > MAX_GOAL_COIN_AMOUNT) {
+      errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountMax';
     } else if (!isWholeCoin(fixed)) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountWhole';
     } else if (effectiveTarget && fixed > effectiveTarget) {

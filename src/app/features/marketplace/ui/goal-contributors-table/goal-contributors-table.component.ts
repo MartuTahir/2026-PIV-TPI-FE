@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalContributionMode,
   GoalContributionStatus,
@@ -140,7 +141,7 @@ export class GoalContributorsTableComponent {
       };
       if (this.contributionMode() === 'FREE') {
         row['amount'] =
-          `${c.confirmedAmount ?? 0} ${this.i18n.t('marketplace.goals.manage.units.coins')}`;
+          `${formatCoinAmount(this.i18n, c.confirmedAmount ?? 0)} ${this.i18n.t('marketplace.goals.manage.units.coins')}`;
       }
       return row;
     });

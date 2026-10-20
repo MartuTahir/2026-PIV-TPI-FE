@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
 import {
   goalDeadlineState,
@@ -105,8 +106,8 @@ export const GOAL_STATUS_TONE: Record<
           <div class="progress-labels">
             <span class="coins-progress">
               <generic-icon name="coin" [size]="14" />
-              <strong>{{ goal().confirmedAmount }}</strong>
-              / {{ goal().targetAmount }}
+              <strong>{{ coins(goal().confirmedAmount) }}</strong>
+              / {{ coins(goal().targetAmount) }}
             </span>
             <span class="percent">{{ displayPercent() }}%</span>
           </div>
@@ -221,6 +222,10 @@ export class GoalCardComponent {
 
   /** The real percentage once the target is passed; tpi-market caps `progressPercent` at 100. */
   readonly displayPercent = computed(() => this.overTargetPercent() ?? this.goal().progressPercent);
+
+  coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
 
   readonly deadlineLabel = computed(() => {
     this.i18n.lang();
