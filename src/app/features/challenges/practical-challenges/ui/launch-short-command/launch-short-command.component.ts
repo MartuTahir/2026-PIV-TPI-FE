@@ -67,9 +67,24 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
         }
       </p>
 
-      @if (os() === 'macos') {
+      @if (os() === 'macos' && command()) {
         <p class="short-note" data-testid="short-macos">
           {{ 'attemptLaunch.shortCommand.macosExperimental' | t }}
+        </p>
+        <p class="short-note" data-testid="short-macos-install-note">
+          {{ 'attemptLaunch.shortCommand.macosInstall' | t }}
+        </p>
+        <generic-code-block
+          [code]="macosInstallCommand"
+          language="bash"
+          [showCopyButton]="true"
+          data-testid="short-macos-install"
+        />
+        <p class="short-note">
+          {{ 'attemptLaunch.shortCommand.macosManualInstall' | t }}
+          <a href="https://www.xquartz.org/" target="_blank" rel="noopener noreferrer">
+            {{ 'attemptLaunch.shortCommand.macosManualInstallLink' | t }}
+          </a>
         </p>
         <p class="short-note">{{ 'attemptLaunch.shortCommand.macosSetup' | t }}</p>
         <generic-code-block
@@ -108,6 +123,7 @@ export class LaunchShortCommandComponent {
 
   /** One-line command for Windows (PowerShell), or null when the backend sent none. */
   readonly windowsCommand = input<string | null | undefined>(null);
+  protected readonly macosInstallCommand = 'brew install --cask xquartz';
   /** Explicit XQuartz ACL argument, not an application URL or API host. */
   // eslint-disable-next-line no-restricted-syntax -- localhost is the XQuartz access-control target.
   protected readonly macosSetupCommand = '/opt/X11/bin/xhost +localhost';
