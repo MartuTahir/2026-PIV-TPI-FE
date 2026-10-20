@@ -101,8 +101,12 @@ describe('GoalStudentCardComponent', () => {
     fixture.componentRef.setInput('goal', { ...goal, title: longTitle });
     fixture.detectChanges();
 
-    const title = native().querySelector('.goal-title');
-    expect(title?.textContent.trim()).toBe(longTitle);
-    expect(title?.getAttribute('title')).toBe(longTitle);
+    expect(native().querySelector('.goal-title')?.textContent.trim()).toBe(longTitle);
+
+    native()
+      .querySelector('generic-tooltip')
+      ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    fixture.detectChanges();
+    expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
   });
 });

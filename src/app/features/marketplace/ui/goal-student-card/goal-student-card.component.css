@@ -1,10 +1,13 @@
 :host {
   display: block;
+  height: 100%;
   min-width: 0;
 }
 
+/* As a grid, generic-card stretches its inner frame to the whole grid cell, so every card in a
+   row has the same height whatever its content. */
 .goal-card {
-  display: block;
+  display: grid;
   height: 100%;
 }
 
@@ -22,14 +25,21 @@
   align-items: center;
 }
 
-/* Long titles stop at three lines so one goal never stretches the whole grid row; the full
-   text stays in the tooltip, for screen readers and on the detail page. */
+/* The kit tooltip is inline by default; the title needs the full width of the card. */
+.title-tip {
+  display: block;
+}
+
+/* The title always takes two lines: a short one keeps the space and a long one is cut, so the
+   progress, the dates and the button line up across cards. The full text stays in the tooltip,
+   for screen readers and on the detail page. */
 .goal-title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  block-size: 2lh;
   margin: 0;
   font-family: var(--font-retro);
   font-size: var(--fs-h3);

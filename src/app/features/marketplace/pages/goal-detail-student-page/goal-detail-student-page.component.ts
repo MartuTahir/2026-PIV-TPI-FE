@@ -49,6 +49,8 @@ import { GoalContributionStatusComponent } from '../../ui/goal-contribution-stat
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 const STUDENT = 'marketplace.goals.student';
+/** Characters from which the goal title drops to the section heading size. */
+const LONG_TITLE_LENGTH = 60;
 
 /**
  * One collective goal as an enrolled student sees it (US-9481, Taiga #9567): benefit, confirmed
@@ -91,7 +93,9 @@ const STUDENT = 'marketplace.goals.student';
         />
 
         <header class="page-head">
-          <h2 class="page-title">{{ goal()?.title ?? ('marketplace.goals.student.title' | t) }}</h2>
+          <h2 class="page-title" [class.is-long]="longTitle()">
+            {{ goal()?.title ?? ('marketplace.goals.student.title' | t) }}
+          </h2>
           @if (courseName(); as name) {
             <p class="subtitle">{{ name }}</p>
           }
@@ -307,6 +311,9 @@ export class GoalDetailStudentPageComponent {
     () => this.courseId(),
     () => this.goalId(),
   );
+
+  /** A title this long would fill the screen at the page heading size, so it is drawn smaller. */
+  readonly longTitle = computed(() => (this.goal()?.title.length ?? 0) > LONG_TITLE_LENGTH);
 
   readonly goal = computed<GoalStudentView | undefined>(() =>
     this.goalResource.error() ? undefined : this.goalResource.value(),
