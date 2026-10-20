@@ -10901,7 +10901,11 @@
       "prevStep": "Previous",
       "nextStep": "Next",
       "submit": "Submit evaluation",
-      "submitting": "Submitting..."
+      "submitting": "Submitting...",
+      "successToastTitle": "Survey submitted successfully!",
+      "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
+      "errorToastTitle": "Error submitting evaluation",
+      "errorToastBody": "Please make sure all mandatory questions are answered and try again."
     },
     "matrix": {
       "label": "Evaluation matrix",

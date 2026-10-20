@@ -19,7 +19,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   AnswerSubmission,
@@ -222,6 +222,7 @@ export class SurveyRespondPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly surveysService = inject(SurveysService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);

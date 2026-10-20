@@ -10901,7 +10901,11 @@
       "prevStep": "Anterior",
       "nextStep": "Siguiente",
       "submit": "Enviar evaluación",
-      "submitting": "Enviando..."
+      "submitting": "Enviando...",
+      "successToastTitle": "¡Encuesta enviada con éxito!",
+      "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
+      "errorToastTitle": "Error al enviar la evaluación",
+      "errorToastBody": "Por favor verifica que todas las preguntas obligatorias estén respondidas e intenta nuevamente."
     },
     "matrix": {
       "label": "Matriz de evaluación",

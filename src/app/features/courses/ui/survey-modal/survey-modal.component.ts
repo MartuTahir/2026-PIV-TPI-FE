@@ -23,7 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   AnswerSubmission,
@@ -71,7 +71,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
       [subtitle]="modalSubtitle()"
       size="lg"
       [dismissable]="true"
-      closeLabel="Cerrar"
+      [closeLabel]="'common.close' | t"
       (closed)="onModalClosed()"
     >
       <div class="survey-modal-content">
@@ -230,6 +230,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
 export class SurveyModalComponent {
   private readonly surveysService = inject(SurveysService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   readonly open = model<boolean>(false);
   readonly survey = input<PendingSurvey | null>(null);

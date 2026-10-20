@@ -42,7 +42,7 @@ export interface ProfessorTabItem {
                 <span class="prof-role">{{ prof.role }}</span>
               }
             </div>
-            <generic-badge [tone]="isCurrentProfessorComplete() ? 'success' : 'neutral'">
+            <generic-badge [tone]="isCurrentProfessorComplete() ? 'success' : 'secondary'">
               {{ answeredCount() }} / {{ questions().length }}
               {{ 'surveys.professor.criteriaAnswered' | t }}
             </generic-badge>
