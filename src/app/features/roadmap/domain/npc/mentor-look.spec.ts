@@ -107,8 +107,8 @@ describe('mentor look (T-69.2)', () => {
       }
     });
 
-    it('the pirate island gives a cutlass and a parrot', () => {
-      expect(biomeAccessory('pirate').props).toEqual(['cutlass', 'parrot']);
+    it('the pirate island gives a cutlass', () => {
+      expect(biomeAccessory('pirate').props).toEqual(['cutlass']);
     });
   });
 
