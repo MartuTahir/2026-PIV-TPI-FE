@@ -57,6 +57,7 @@
       "invitation-locked": "Se agotaron los intentos. Pedí una invitación nueva para volver a intentar.",
       "course-unavailable": "El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.",
       "edit-conflict": "Otro cambio modificó el desafío. Recargá la página y volvé a intentar.",
+      "conflict": "Otra persona cambió esto al mismo tiempo. Recargá y volvé a intentar.",
       "validation-failed": "Revisá los datos ingresados.",
       "invalid-state-transition": "Ese cambio de estado no está permitido.",
       "incomplete-challenge": "El desafío todavía no tiene el contenido confirmado.",
@@ -4742,6 +4743,17 @@
       },
       "mutedIndicator": "Silenciado"
     },
+    "reply": {
+      "inReplyTo": "En respuesta a",
+      "participant": "Participante",
+      "you": "Vos",
+      "unavailable": "Mensaje no disponible",
+      "replyingTo": "Respondiendo a {{ name }}",
+      "replyingToSomeone": "Respondiendo a un participante",
+      "barLabel": "Respuesta en curso",
+      "cancel": "Cancelar respuesta",
+      "parentGone": "El mensaje al que respondés ya no está disponible."
+    },
     "mute": {
       "actionMute": "Silenciar chat",
       "actionUnmute": "Activar el sonido del chat",
@@ -6716,7 +6728,8 @@
         "organization": "Organización",
         "region": "Idioma y región",
         "formats": "Formatos",
-        "reports": "Período de los reportes"
+        "reports": "Período de los reportes",
+        "gitLink": "Vinculación de repositorios"
       },
       "fields": {
         "institutionalDomain": {
@@ -6756,6 +6769,10 @@
         "maxDays": {
           "label": "Máximo",
           "hint": "Días del período más largo."
+        },
+        "gitLinkRequired": {
+          "label": "Exigir vincular un proveedor de repositorios",
+          "hint": "Si está apagado, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil."
         }
       },
       "languages": {
@@ -6790,7 +6807,10 @@
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",
-        "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})"
+        "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})",
+        "gitLink": "Vinculación de repositorios",
+        "gitLinkRequired": "Obligatoria",
+        "gitLinkOptional": "Opcional"
       },
       "actions": {
         "save": "Guardar cambios",
@@ -6864,7 +6884,20 @@
           "title": "Período de los reportes",
           "step1": "El período de un reporte es la cantidad de días que abarcan sus datos.",
           "step2": "El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días."
+        },
+        "gitLink": {
+          "title": "Vinculación de repositorios",
+          "step1": "Define si cada estudiante tiene que vincular su cuenta de GitHub o Bitbucket para terminar el onboarding.",
+          "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
+          "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
         }
+      },
+      "gitLink": {
+        "lastChange": "Último cambio: {{ by }}, {{ date }}.",
+        "unknownAuthor": "un administrador",
+        "loadError": "No se pudo cargar esta opción.",
+        "saveError": "No se pudo guardar. Intentá de nuevo.",
+        "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
       }
     }
   },
@@ -13082,14 +13115,28 @@
       "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
       "question": "¿Qué unidades tiene que completar antes?",
       "firstTitle": "Es la primera unidad",
-      "firstBody": "No hay unidades antes: se abre desde el inicio del curso.",
+      "firstBody": "No hay unidades antes que exigir: sin otro requisito se abre desde el inicio del curso.",
       "reviewSubject": "Unidad",
       "open": "Unidad abierta desde el inicio",
       "requiresOne": "Se abre al completar: {{ name }}",
       "requiresAll": "Se abre al completar: {{ names }} (todas)",
-      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)"
+      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)",
+      "requiresTree": "Se abre al completar: {{ rule }}",
+      "onlyXp": "Se abre con {{ xp }} XP como mínimo",
+      "withXp": "{{ rule }} · XP mínimo: {{ xp }}",
+      "misplaced": "Ya no va antes de esta unidad: destildala para sacarla de la regla.",
+      "allPrevious": "Elegir todas las anteriores",
+      "allPreviousOne": "Se marcó la unidad anterior y se eligió «todas»: se abre al completarla.",
+      "allPreviousDone": "Se marcaron las {{ n }} unidades anteriores y se eligió «todas»: se abre al completarlas todas.",
+      "xpLabel": "XP mínimo (opcional)",
+      "xpHint": "Dejalo vacío si no pedís un mínimo. Es un número entero, 0 o más.",
+      "xpInvalid": "Escribí un número entero de 0 o más, sin signo ni decimales.",
+      "unsupportedTitle": "Esta regla tiene grupos",
+      "unsupportedBody": "Las reglas de unidad se arman con unidades y un XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá."
     },
     "combinedHint": "Este nodo tiene reglas combinadas (con grupos): editalas desde el editor de reglas del nodo.",
+    "xpUnsupportedTitle": "Esta regla pide XP mínimo",
+    "xpUnsupportedBody": "El editor de nodos todavía no cambia el XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "unsupportedTitle": "Esta regla tiene más niveles de grupos",
     "unsupportedBody": "El editor todavía arma un solo nivel de grupos. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "group": {
@@ -13107,7 +13154,8 @@
       "errorsTitle": "Falta completar los grupos",
       "empty": "El grupo {{ n }} está vacío: marcá al menos un nodo o quitalo.",
       "and": "y",
-      "or": "o"
+      "or": "o",
+      "atLeastXp": "al menos {{ xp }} XP"
     }
   },
   "inventoryRm": {
@@ -13798,12 +13846,22 @@
     "privateTests": "Tests privados",
     "codeEditor": "Editor de código",
     "modified": "Modificado",
-    "rubricLeave": {
-      "title": "¿Salir sin guardar la rúbrica?",
-      "description": "Si salís ahora, se perderán los cambios de la rúbrica que todavía no guardaste.",
-      "warning": "Los cambios de la rúbrica no se guardan solos.",
+    "unsavedLeave": {
+      "title": "¿Salir sin guardar los cambios?",
+      "message": {
+        "files": "Hay cambios sin guardar en los archivos: {{ files }}.",
+        "rubric": "Hay cambios sin guardar en la rúbrica: {{ rubric }}.",
+        "both": "Hay cambios sin guardar en los archivos ({{ files }}) y en la rúbrica ({{ rubric }}).",
+        "saving": "Hay un guardado en curso que todavía no terminó."
+      },
+      "warning": {
+        "files": "Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "rubric": "La rúbrica no se guarda sola: si salís ahora, se pierden sus cambios.",
+        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "saving": "Si salís ahora, puede que el guardado no se complete."
+      },
       "stay": "Seguir editando",
-      "confirm": "Salir y descartar"
+      "confirm": "Salir sin guardar"
     },
     "discarded": "Cambios descartados",
     "saved": "Cambios guardados",

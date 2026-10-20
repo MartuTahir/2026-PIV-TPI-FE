@@ -261,6 +261,7 @@
       [candidates]="unitCandidates(un.id)"
       [selected]="un.prerequisiteSectionIds ?? []"
       [mode]="un.prerequisiteMode ?? 'AND'"
+      [rule]="un.rule"
       (cancelled)="unitRulesOpen.set(false)"
       (completed)="onUnitRulesSave(un.id, $event)"
     />
