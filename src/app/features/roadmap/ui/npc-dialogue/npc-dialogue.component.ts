@@ -126,6 +126,8 @@ let nextDialogueId = 0;
       border-radius: var(--radius-card);
       box-shadow: var(--shadow-card);
       z-index: 30;
+      color: var(--tpi-text);
+      background: var(--tpi-surface);
     }
 
     .npc-dialogue:focus-visible {
@@ -150,6 +152,7 @@ let nextDialogueId = 0;
       margin: 0;
       font-size: var(--fs-h3);
       line-height: 1.5;
+      color: var(--tpi-text);
     }
 
     .npc-dialogue-body {
@@ -158,7 +161,7 @@ let nextDialogueId = 0;
       padding: 0;
       border: none;
       background: none;
-      color: inherit;
+      color: var(--tpi-text);
       text-align: left;
       cursor: pointer;
       font: inherit;
@@ -185,6 +188,7 @@ let nextDialogueId = 0;
     .npc-dialogue-text {
       margin: 0;
       line-height: 1.35;
+      color: var(--tpi-text);
     }
 
     .npc-dialogue-code {

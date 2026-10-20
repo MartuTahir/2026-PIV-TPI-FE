@@ -184,7 +184,7 @@ export class UnitNodeListComponent {
             position,
           }),
           meta: '',
-          reason: this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']),
+          reason: this.lockReasonOf(node),
           statusLabel: this.i18n.t('unitNodeList.locked'),
           statusTone: 'gold',
           selected: false,
@@ -222,5 +222,36 @@ export class UnitNodeListComponent {
     if (node.status === 'failed')
       return { label: this.i18n.t('unitNodeList.failed'), tone: 'gold' };
     return { label: this.i18n.t('unitNodeList.available'), tone: 'neutral' };
+  }
+
+  /**
+   * Why a locked node stays closed. When the backend schedules an opening it sends an ISO
+   * datetime ('2026-11-01T14:30'), which is localized per language; a plain day string
+   * ('24/10/2026') is shown as it comes.
+   */
+  private lockReasonOf(node: UnitNodeEntry): string {
+    const key = NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown'];
+    if (
+      (node.blockReason === 'date_restricted' || node.blockReason === 'exam_date_restricted') &&
+      node.availableAt
+    ) {
+      const parsed = new Date(node.availableAt);
+      if (!Number.isNaN(parsed.getTime())) {
+        const locale = this.i18n.lang() === 'en' ? 'en-US' : 'es-AR';
+        const date = new Intl.DateTimeFormat(locale, {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        }).format(parsed);
+        const time = new Intl.DateTimeFormat(locale, {
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(parsed);
+        return this.i18n.t(key, { date, time });
+      }
+      return this.i18n.t(key, { date: node.availableAt });
+    }
+    return this.i18n.t(key);
   }
 }

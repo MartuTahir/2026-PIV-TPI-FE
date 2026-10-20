@@ -13,6 +13,7 @@ import {
   shareReplay,
   switchMap,
   tap,
+  timeout,
 } from 'rxjs';
 
 import { API } from '../config/api.config';
@@ -212,6 +213,13 @@ export class AuthService {
             return of(undefined);
           }),
         );
+      }),
+      timeout({
+        each: 5000,
+        with: () => {
+          this.clearLocalSession({ broadcast: false });
+          return of(undefined);
+        },
       }),
     );
   }

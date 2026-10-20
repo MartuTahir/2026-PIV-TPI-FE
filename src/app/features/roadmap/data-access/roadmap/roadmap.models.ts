@@ -335,6 +335,9 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // Courses date restriction window is not met (T-49.12).
+  | 'date_restricted'
+  | 'exam_date_restricted'
   // The unit is not open for any group of the student (HU-44 CA3, T-33.2).
   | 'group_restricted'
   | 'unknown';
@@ -344,6 +347,10 @@ export interface NodeProgress {
   status: NodeStatus;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
+  /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
+  availableAt?: string;
+  /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
+  hidden?: boolean;
 }
 
 export interface Progress {

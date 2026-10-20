@@ -82,6 +82,7 @@ describe('PlayComponent', () => {
   it('resolves section by ID and configures the biome and title without missing values', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -136,6 +137,7 @@ describe('PlayComponent', () => {
   it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -188,6 +190,7 @@ describe('PlayComponent', () => {
   it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -243,6 +246,7 @@ describe('PlayComponent', () => {
   it('rebuilds the world when the biome input changes (component input binding)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -300,6 +304,7 @@ describe('PlayComponent', () => {
   it('space: a keeper hands its annex, brings the student back after reading, then opens the challenge', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -438,6 +443,7 @@ describe('PlayComponent', () => {
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -514,6 +520,7 @@ describe('PlayComponent', () => {
   it('space: the whole talk works with the keyboard only (T-69.1)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -619,6 +626,7 @@ describe('PlayComponent', () => {
   it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -673,6 +681,7 @@ describe('PlayComponent', () => {
   it('plays a section of a course created in the node model (not in the legacy model)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -735,6 +744,7 @@ describe('PlayComponent', () => {
   it('the way back from the world points to My courses, not to the 3D city', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -789,6 +799,7 @@ describe('PlayComponent', () => {
   it('has one level 1 heading and the HUD panels below it at level 2 (a11y, T-26.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -967,6 +978,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -1637,6 +1649,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -1962,6 +1975,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -2106,6 +2120,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -2545,10 +2560,10 @@ describe('PlayComponent', () => {
       toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
       fixture.detectChanges();
 
-      // The page copies the engine's camera cycle, so 'third' is what V puts on screen.
-      expect(page.view()).toBe('third');
+      // The page's own camera cycle starts at 3rd person and moves `third` → `first`.
+      expect(page.view()).toBe('first');
       expect(navigate).not.toHaveBeenCalled();
-      expect(before).toBe('free');
+      expect(before).toBe('third');
     });
 
     it('switches camera view using 1, 2, and 3 keys', async () => {

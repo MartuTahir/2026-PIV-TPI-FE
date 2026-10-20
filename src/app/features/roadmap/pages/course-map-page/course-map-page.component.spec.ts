@@ -372,4 +372,45 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(headings.length).toBeGreaterThan(0);
     expect(headings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
   });
+
+  it('toggles the minimap visibility', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    expect(component.showMinimap()).toBe(true);
+    component.toggleMinimap();
+    expect(component.showMinimap()).toBe(false);
+  });
+
+  it('computes group bounds and catalog edge types', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const groups = component.groupBounds();
+    expect(groups.length).toBe(component.sections().length);
+    const prereqEdges = component.edges().filter(e => e.kind === 'prereq');
+    expect(prereqEdges.every(e => e.relationType === 'REQUIRES')).toBe(true);
+  });
+
+  it('handles connect mode and validates connections with canConnect', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const [firstSection, secondSection] = component.sections();
+    if (!firstSection || !secondSection) throw new Error('seed without two sections');
+    const [src, chained] = firstSection.activities;
+
+    // Self-connections and the seed's own linear chain are rejected...
+    expect(component.canConnect(src.id, src.id)).toBe(false);
+    expect(component.canConnect(src.id, chained.id)).toBe(false);
+    // ...while a pair with no existing edge (the last node of one unit to the
+    // first node of the next unit) is connectable.
+    const crossSrc = firstSection.activities.at(-1)?.id ?? '';
+    const crossDst = secondSection.activities[0]?.id ?? '';
+    expect(component.canConnect(crossSrc, crossDst)).toBe(true);
+
+    component.select(src.id);
+    component.startConnectMode();
+    expect(component.connectSourceId()).toBe(src.id);
+
+    component.cancelConnectMode();
+    expect(component.connectSourceId()).toBeNull();
+  });
 });

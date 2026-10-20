@@ -28,16 +28,19 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericContentCard,
+  GenericCard,
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericPagination,
   GenericProgress,
+  GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
+  GenericViewToggle,
+  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -46,6 +49,7 @@ import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
+import { readRankingView, storeRankingView } from '../../data-access/ranking-view-preference';
 import {
   RankingDataPort,
   RankingLoadError,
@@ -173,15 +177,17 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericContentCard,
+    GenericCard,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericPagination,
     GenericProgress,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
     GenericTitle,
+    GenericViewToggle,
     OverlayFocusDirective,
     RankingDetailComponent,
     TPipe,
@@ -298,6 +304,31 @@ export class RankingPageComponent {
 
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
+
+  protected readonly viewMode = signal<ViewMode>(readRankingView());
+  protected readonly searchQuery = signal('');
+  protected readonly standingFilter = signal<'all' | Standing>('all');
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    storeRankingView(mode);
+  }
+
+  protected onSearchChange(q: string): void {
+    this.searchQuery.set(q);
+    this.page.set(0);
+  }
+
+  protected onStandingChange(standing: string): void {
+    this.standingFilter.set(standing as 'all' | Standing);
+    this.page.set(0);
+  }
+
+  protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.standingFilter.set('all');
+    this.page.set(0);
+  }
 
   protected readonly page = signal(0);
   protected readonly pageSize = PAGE_SIZE;
@@ -474,11 +505,51 @@ export class RankingPageComponent {
   /** Dictionary key of the own-position card title; only read while `me()` is set. */
   protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
+  /** Filter options for student academic standing. */
+  protected readonly standingOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'all', label: this.i18n.t('ranking.page.filter.standingAll') },
+      { value: 'promo', label: this.i18n.t('ranking.page.filter.standingPromo') },
+      { value: 'regular', label: this.i18n.t('ranking.page.filter.standingRegular') },
+      { value: 'risk', label: this.i18n.t('ranking.page.filter.standingRisk') },
+    ];
+  });
+
+  protected readonly hasActiveFilters = computed(
+    () => this.searchQuery().trim().length > 0 || this.standingFilter() !== 'all',
+  );
+
+  /** Lines filtered by student search and standing status. */
+  protected readonly filteredLines = computed<Line[]>(() => {
+    let list = this.lines();
+    const standing = this.standingFilter();
+    if (standing !== 'all') {
+      list = list.filter(l => l.standing === standing);
+    }
+    const q = this.searchQuery().trim().toLowerCase();
+    if (q) {
+      list = list.filter(l => {
+        const matchLabel = l.label.toLowerCase().includes(q);
+        const matchFile = l.fileNumber?.toLowerCase().includes(q) ?? false;
+        const matchMe = l.isMe && this.i18n.t('ranking.page.you').toLowerCase().includes(q);
+        return matchLabel || matchFile || matchMe;
+      });
+    }
+    return list;
+  });
+
+  /** Top 3 positions of the entire ranking (when viewing page 0 and no filters active). */
+  protected readonly topThree = computed<Line[]>(() => {
+    if (this.page() !== 0 || this.hasActiveFilters()) return [];
+    return this.filteredLines().slice(0, 3);
+  });
+
   /** Rows of the current page; `zone` is set on the first row of each run to draw its header. */
   protected readonly pageRows = computed(() => {
-    const all = this.lines();
+    const all = this.filteredLines();
     const start = this.page() * PAGE_SIZE;
-    const zones = this.zonesActive();
+    const zones = this.zonesActive() && !this.hasActiveFilters();
     let prev: Standing | null = null;
     return all.slice(start, start + PAGE_SIZE).map(line => {
       const zone = zones && line.standing !== prev ? ZONE_LABEL[line.standing] : '';
@@ -561,10 +632,15 @@ export class RankingPageComponent {
   }
 
   protected goToMe(): void {
+    if (this.hasActiveFilters()) {
+      this.clearFilters();
+    }
     const idx = this.lines().findIndex(l => l.isMe);
     if (idx < 0) return;
-    const scroll = (): void =>
-      document.querySelector('tr.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const scroll = (): void => {
+      const el = document.querySelector('tr.me, .ranking-card.me');
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
     const target = Math.floor(idx / PAGE_SIZE);
     if (this.page() === target) return scroll();
     this.page.set(target);
