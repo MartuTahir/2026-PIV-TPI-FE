@@ -2,8 +2,10 @@ import { ANTHROPIC_CARD, GROQ_CARD } from '../../09-llm-providers/data-access/ll
 import {
   choiceRef,
   choicesOf,
+  COURSE_FUNCTIONS,
   courseChoicesOf,
   fitsKind,
+  FUNCTIONS,
   ModelChoice,
   sameDraft,
   tutorProblem,
@@ -16,6 +18,23 @@ describe('function models', () => {
       { modelId: 'llama-3.1-8b-instant', kind: 'chat' as const },
     ],
   };
+
+  it('theGeneratorIsAChatFunctionOnlyThePlatformAssigns', () => {
+    expect(FUNCTIONS.map(fn => fn.key)).toEqual([
+      'TUTOR',
+      'MODERATOR',
+      'EVALUATOR',
+      'GENERATOR',
+      'EMBEDDING',
+    ]);
+    expect(FUNCTIONS.find(fn => fn.key === 'GENERATOR')?.kind).toBe('chat');
+    expect(COURSE_FUNCTIONS.map(fn => fn.key)).toEqual([
+      'TUTOR',
+      'MODERATOR',
+      'EVALUATOR',
+      'EMBEDDING',
+    ]);
+  });
 
   it('choicesOf_listsRegisteredModelsAndOnlyTheNewDiscoveredOnes', () => {
     const choices = choicesOf([GROQ_CARD, ANTHROPIC_CARD], discovered, 'platform');

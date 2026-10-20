@@ -280,7 +280,49 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       !this.isSubmitting(),
   );
 
-  /** Publishes the saved definition in Motor without notifying students. */
+  /**
+   * Publication waiting for the author's confirmation, with the opening choice that
+   * triggered it. Publishing is a one-way transition, so every publish button asks first.
+   */
+  readonly pendingPublish = signal<{ opening?: ChallengeOpeningMode } | null>(null);
+  readonly isPublishConfirmOpen = computed(() => this.pendingPublish() !== null);
+
+  /** Consequence shown in the confirmation: a kept future opening names its date. */
+  readonly publishConfirmMessage = computed(() => {
+    this.i18n.lang();
+    return this.pendingPublish()?.opening === 'SCHEDULED'
+      ? this.i18n.t('challengeForm.publishConfirm.messageScheduled', {
+          date: this.scheduledOpeningLabel(),
+        })
+      : this.i18n.t('challengeForm.publishConfirm.message');
+  });
+
+  /** Opens the publication confirmation; it never opens while a publication is running. */
+  requestPublish(opening?: ChallengeOpeningMode): void {
+    if (!this.canPublish()) {
+      return;
+    }
+    this.pendingPublish.set({ opening });
+  }
+
+  /** Runs the publication the author just confirmed. */
+  confirmPublish(): void {
+    const pending = this.pendingPublish();
+    this.dismissPublish();
+    if (pending) {
+      this.onPublishChallenge(pending.opening);
+    }
+  }
+
+  /** Drops the pending publication; the challenge stays a draft. */
+  dismissPublish(): void {
+    this.pendingPublish.set(null);
+  }
+
+  /**
+   * Publishes the saved definition in Motor without notifying students.
+   * The template reaches it only through `requestPublish` and its confirmation.
+   */
   onPublishChallenge(opening?: ChallengeOpeningMode): void {
     const id = this.challengeId();
     if (!id || !this.canPublish()) {

@@ -47,6 +47,7 @@ export type ErrorTypeSlug =
   | 'service-unavailable'
   | 'validation-failed'
   | 'edit-conflict'
+  | 'conflict'
   | 'invalid-state-transition'
   | 'incomplete-challenge'
   | 'challenge-not-found'
@@ -96,7 +97,8 @@ export type ErrorTypeSlug =
   | 'totp-not-active'
   | 'totp-setup-required'
   | 'totp-setup-conflict'
-  | 'trusted-device-not-found';
+  | 'trusted-device-not-found'
+  | 'community-read-only';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
@@ -146,6 +148,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'course-unavailable':
     'El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.',
   'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
+  conflict: 'Otra persona cambió esto al mismo tiempo. Recargá y volvé a intentar.',
   'validation-failed': 'Revisá los datos ingresados.',
   'invalid-state-transition': 'Ese cambio de estado no está permitido.',
   'incomplete-challenge': 'El desafío todavía no tiene el contenido confirmado.',
@@ -176,6 +179,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
+  'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
 };
 
 /** Whether an error type has an agreed message, and so a translation under `errors.byType`. */

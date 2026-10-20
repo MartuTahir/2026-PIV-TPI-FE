@@ -27,7 +27,7 @@ interface BadgesCatalogInternals {
   criterion: WritableSignal<BadgeCriterion | null>;
   valueCriterion: WritableSignal<number | null>;
   nodeId: WritableSignal<string | null>;
-  create: (e: Event) => void;
+  submit: (e: Event) => void;
 }
 
 describe('Feature: Badges Catalog (BDD)', (): void => {
@@ -117,7 +117,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       describe('When submitting the form and POST /api/roadmap/courses/{courseId}/badges is sent', (): void => {
         it('Then catalog refreshes and form closes', (): void => {
           const comp = component as unknown as BadgesCatalogInternals;
-          comp.create(new Event('submit'));
+          comp.submit(new Event('submit'));
           fixture.detectChanges();
 
           const postReq = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
@@ -195,7 +195,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       describe('When backend answers 400 ProblemDetail', (): void => {
         it('Then form stays open and a role=alert shows the error, nothing added to the catalog', (): void => {
           const comp = component as unknown as BadgesCatalogInternals;
-          comp.create(new Event('submit'));
+          comp.submit(new Event('submit'));
           fixture.detectChanges();
 
           const postReq = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
@@ -251,7 +251,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       describe('When backend answers 403', (): void => {
         it('Then role=alert "No tenés permisos de edición en este curso." is displayed and form stays open', (): void => {
           const comp = component as unknown as BadgesCatalogInternals;
-          comp.create(new Event('submit'));
+          comp.submit(new Event('submit'));
           fixture.detectChanges();
 
           const postReq = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);

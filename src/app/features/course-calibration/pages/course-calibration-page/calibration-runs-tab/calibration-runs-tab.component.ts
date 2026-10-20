@@ -68,6 +68,7 @@ import {
   mayRetry,
 } from '../../../data-access/course-calibration-api';
 import { CalibrationContextPanelComponent } from '../../../ui/calibration-context-panel/calibration-context-panel.component';
+import { CalibrationVerificationPanelComponent } from '../../calibration-verification-panel/calibration-verification-panel.component';
 import { CalibrationTab } from '../course-calibration-page.component';
 
 /** Where the metrics of one run are: loading, shown, or failed. */
@@ -115,6 +116,7 @@ const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
   selector: 'app-calibration-runs-tab',
   imports: [
     CalibrationContextPanelComponent,
+    CalibrationVerificationPanelComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,

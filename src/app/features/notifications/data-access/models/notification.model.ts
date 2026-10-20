@@ -5,18 +5,45 @@ export interface UnreadCountResponse {
 
 /** One in-app notification addressed to the signed-in user. */
 export interface UserNotification {
-  id: string;
-  userId: string;
-  title: string;
-  body: string;
-  isRead: boolean;
-  createdAt: string;
-  targetUrl: string | null;
-  deliveryStatus?: string | null;
-  moderationStatus?: string | null;
-  notificationType?: string | null;
+  readonly id: string;
+  readonly userId: string;
+  readonly title: string;
+  readonly body: string;
+  readonly isRead: boolean;
+  readonly createdAt: string;
+  readonly targetUrl: string | null;
+  readonly deliveryStatus?: string | null;
+  readonly moderationStatus?: string | null;
+  readonly notificationType?: string | null;
   /** Category code from the admin catalog, `OTHER` when the type has none. */
-  category?: string | null;
+  readonly category?: string | null;
+  /**
+   * Set by the backend on an `APPEAL_RESOLUTION` notice: the appeal that was closed, its
+   * verdict and the message it was about. Absent on any other notice.
+   */
+  readonly appealId?: string | null;
+  readonly messageId?: string | null;
+  readonly resolutionStatus?: 'ACCEPTED' | 'REJECTED' | null;
+  readonly isActionable?: boolean;
+  readonly actionLabel?: string | null;
+  readonly actionType?: string | null;
+  readonly actionPayload?: string | Record<string, unknown> | null;
+  readonly actionExecutedAt?: string | null;
+  readonly isActionExecuted?: boolean;
+}
+
+/** Helper to determine if an actionable notification has already been executed. */
+export function isActionExecuted(notification: UserNotification): boolean {
+  return notification.isActionExecuted === true || notification.actionExecutedAt != null;
+}
+
+/** Response returned by `POST /api/notifications/{id}/execute-action`. */
+export interface ExecuteActionResponse {
+  readonly success: boolean;
+  readonly message: string;
+  readonly notifiedCount?: number;
+  readonly executedAt: string;
+  readonly notification?: UserNotification;
 }
 
 /** One page of the notification history. */

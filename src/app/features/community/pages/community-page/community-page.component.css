@@ -1,0 +1,76 @@
+:host {
+  display: block;
+}
+
+.community-page-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 1.5rem);
+  padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.navigation-bar {
+  display: flex;
+  align-items: center;
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4, 1rem);
+  flex-wrap: wrap;
+}
+
+.title-with-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+
+.primary-action {
+  display: flex;
+  align-items: center;
+}
+
+.callout-section {
+  margin-top: var(--space-1, 0.25rem);
+}
+
+.forums-section {
+  margin-top: var(--space-2, 0.5rem);
+}
+
+.content-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 1rem);
+  min-width: 0;
+}
+
+.forum-welcome-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+}
+
+.forum-title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: var(--fs-h2);
+  color: var(--tpi-text, inherit);
+}
+
+.forum-description {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--tpi-text-secondary, inherit);
+}
+
+.forum-feed-placeholder {
+  margin: var(--space-4, 1rem) 0 0;
+  font-size: var(--fs-body);
+  color: var(--tpi-text-secondary, inherit);
+}

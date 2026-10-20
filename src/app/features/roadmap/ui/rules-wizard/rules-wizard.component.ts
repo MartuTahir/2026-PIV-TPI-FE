@@ -17,6 +17,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericInput,
   GenericRadioGroup,
   type GenericStep,
   GenericStepper,
@@ -28,8 +29,12 @@ import type { PrerequisiteMode, RuleGroup } from '../../data-access/roadmap/road
 import {
   MAX_RULE_DEPTH,
   describeRuleTree,
+  hasMinXp,
   isNestedRule,
   isRuleGroup,
+  isValidMinXp,
+  needsRuleTree,
+  parseMinXp,
   ruleDepth,
   ruleGroup,
   ruleLeaf,
@@ -87,6 +92,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericInput,
     GenericRadioGroup,
     GenericStepper,
     TPipe,
@@ -102,8 +108,8 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       @if (unsupported()) {
         <!-- A saved rule with more levels than this editor offers: shown, never rewritten. -->
         <div class="pane">
-          <generic-callout tone="warning" [title]="'rulesWizard.unsupportedTitle' | t">
-            {{ 'rulesWizard.unsupportedBody' | t }}
+          <generic-callout tone="warning" [title]="unsupportedKey('Title') | t">
+            {{ unsupportedKey('Body') | t }}
           </generic-callout>
           <p class="summary">{{ summary() }}</p>
           <div class="actions">
@@ -113,8 +119,8 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
             </generic-button>
           </div>
         </div>
-      } @else if (candidates().length === 0) {
-        <!-- Nothing before it: no steps to go through. -->
+      } @else if (candidates().length === 0 && kind() === 'node') {
+        <!-- Nothing before it: no steps to go through (a unit can still ask for XP). -->
         <div class="pane">
           <generic-callout tone="info" [title]="key('firstTitle') | t">
             {{ key('firstBody') | t }}
@@ -136,20 +142,47 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
         <!-- Step 1: what has to be completed before, and groups of it -->
         @if (activeStep() === 'prerequisites') {
           <div class="pane">
-            <fieldset class="candidates">
-              <legend>{{ key('question') | t }}</legend>
-              @for (candidate of candidates(); track candidate.id) {
-                <generic-checkbox
-                  [label]="candidate.name"
-                  [description]="
-                    candidate.misplaced ? ('rulesWizard.misplaced' | t) : (candidate.detail ?? '')
-                  "
-                  [disabled]="candidate.blocked"
-                  [checked]="isSelected(candidate.id)"
-                  (checkedChange)="toggle(candidate.id, $event)"
-                />
+            @if (candidates().length === 0) {
+              <generic-callout tone="info" [title]="key('firstTitle') | t">
+                {{ key('firstBody') | t }}
+              </generic-callout>
+            } @else {
+              @if (kind() === 'unit' && previousIds().length > 0) {
+                <div class="shortcut">
+                  <generic-button variant="secondary" size="sm" (click)="selectAllPrevious()">
+                    {{ 'rulesWizard.unit.allPrevious' | t }}
+                  </generic-button>
+                </div>
               }
-            </fieldset>
+              <fieldset class="candidates">
+                <legend>{{ key('question') | t }}</legend>
+                @for (candidate of candidates(); track candidate.id) {
+                  <generic-checkbox
+                    [label]="candidate.name"
+                    [description]="
+                      candidate.misplaced ? (misplacedKey() | t) : (candidate.detail ?? '')
+                    "
+                    [disabled]="candidate.blocked"
+                    [checked]="isSelected(candidate.id)"
+                    (checkedChange)="toggle(candidate.id, $event)"
+                  />
+                }
+              </fieldset>
+            }
+
+            @if (kind() === 'unit') {
+              <generic-input
+                class="xp-field"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [label]="'rulesWizard.unit.xpLabel' | t"
+                [hint]="'rulesWizard.unit.xpHint' | t"
+                [error]="xpInvalid() ? ('rulesWizard.unit.xpInvalid' | t) : ''"
+                [value]="xpText()"
+                (valueChange)="setXp($event)"
+              />
+            }
 
             @if (canGroup()) {
               @for (group of groupDrafts(); track group.id; let position = $index) {
@@ -304,6 +337,9 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
       margin-bottom: var(--space-1);
       font-weight: 600;
     }
+    .shortcut {
+      display: flex;
+    }
     .group {
       display: grid;
       gap: var(--space-2);
@@ -398,7 +434,10 @@ export class RulesWizardComponent {
   readonly selected = input<readonly string[]>([]);
   /** Saved mode, the starting point. */
   readonly mode = input<PrerequisiteMode>('AND');
-  /** Saved rule when it has groups; it wins over `selected` / `mode`, which cannot say it. */
+  /**
+   * Saved rule when it has groups or a minimum XP; it wins over `selected` / `mode`, which cannot
+   * say it.
+   */
   readonly rule = input<RuleGroup | undefined>(undefined);
 
   readonly completed = output<RulesChoice>();
@@ -410,18 +449,29 @@ export class RulesWizardComponent {
   private readonly picked = signal<string[] | null>(null);
   private readonly pickedMode = signal<PrerequisiteMode | null>(null);
   private readonly pickedGroups = signal<GroupDraft[] | null>(null);
+  private readonly pickedXp = signal<string | null>(null);
 
-  /** A saved rule with more levels of groups than the editor offers: it is shown, never rewritten. */
+  /**
+   * A saved rule the editor cannot say: more levels of groups than it offers, a unit rule with
+   * groups, or a node rule that asks for XP. It is shown, never rewritten.
+   */
   readonly unsupported = computed(() => {
     const saved = this.rule();
-    return !!saved && ruleDepth(saved) > MAX_RULE_DEPTH;
+    if (!saved) return false;
+    if (this.kind() === 'unit') return isNestedRule(saved);
+    return ruleDepth(saved) > MAX_RULE_DEPTH || hasMinXp(saved);
   });
 
   /** Saved rule split in what the editor handles: the nodes of the root and its groups. */
   private readonly initial = computed(() => {
     const saved = this.rule();
     if (!saved || this.unsupported()) {
-      return { ids: [...this.selected()], mode: this.mode(), groups: [] as GroupDraft[] };
+      return {
+        ids: [...this.selected()],
+        mode: this.mode(),
+        groups: [] as GroupDraft[],
+        minXp: undefined,
+      };
     }
     const groups: GroupDraft[] = [];
     const ids: string[] = [];
@@ -432,13 +482,34 @@ export class RulesWizardComponent {
         ids.push(operand.elementId);
       }
     }
-    return { ids, mode: saved.op, groups };
+    return { ids, mode: saved.op, groups, minXp: saved.minXp };
   });
 
   readonly selectedIds = computed(() => this.picked() ?? this.initial().ids);
   readonly chosenMode = computed(() => this.pickedMode() ?? this.initial().mode);
   /** The groups under the root; only a node rule has them. */
   readonly groupDrafts = computed(() => this.pickedGroups() ?? this.initial().groups);
+
+  /** The minimum XP as typed; a unit rule only. Starts from the saved one. */
+  protected readonly xpText = computed(() => this.pickedXp() ?? String(this.initial().minXp ?? ''));
+  private readonly typedXp = computed(() => parseMinXp(this.xpText()));
+  /** Whether what is typed in the minimum XP field is not a whole number of 0 or more. */
+  protected readonly xpInvalid = computed(() => {
+    const typed = this.typedXp();
+    return this.kind() === 'unit' && typed !== undefined && !isValidMinXp(typed);
+  });
+  /** The minimum XP of the rule: undefined while empty (no minimum) or invalid. */
+  readonly minXp = computed(() => {
+    const typed = this.typedXp();
+    return this.kind() === 'unit' && typed !== undefined && isValidMinXp(typed) ? typed : undefined;
+  });
+
+  /** What «todas las anteriores» picks: the candidates that come before and can be required. */
+  protected readonly previousIds = computed(() =>
+    this.candidates()
+      .filter(candidate => !candidate.blocked && !candidate.misplaced)
+      .map(candidate => candidate.id),
+  );
 
   /** Whether groups can be built: node rules only (a unit rule stays flat). */
   readonly canGroup = computed(() => this.kind() === 'node' && this.candidates().length >= 2);
@@ -523,7 +594,7 @@ export class RulesWizardComponent {
         ruleGroup(group.ids.length >= 2 ? group.op : 'AND', inOrder(group.ids).map(ruleLeaf)),
       );
     const operands = [...inOrder(this.selectedIds()).map(ruleLeaf), ...groups];
-    return ruleGroup(operands.length >= 2 ? this.chosenMode() : 'AND', operands);
+    return ruleGroup(operands.length >= 2 ? this.chosenMode() : 'AND', operands, this.minXp());
   });
 
   /** What the rule will say once saved, in words. */
@@ -535,6 +606,11 @@ export class RulesWizardComponent {
     const names = ruleLeaves(rule)
       .map(id => this.candidates().find(candidate => candidate.id === id)?.name)
       .filter((name): name is string => !!name);
+    if (this.kind() === 'unit') {
+      return describeUnitRule(names, rule.op, rule.minXp, (key, params) =>
+        this.i18n.t(key, params),
+      );
+    }
     const description = describeRule(names, rule.op, this.kind());
     return this.i18n.t(description.key, description.params);
   });
@@ -542,6 +618,20 @@ export class RulesWizardComponent {
   /** Dictionary key of a text that depends on whether it is a node or a unit rule. */
   protected key(text: string): string {
     return `rulesWizard.${this.kind()}.${text}`;
+  }
+
+  /** Dictionary key of the text for a rule the editor cannot change («Title» / «Body»). */
+  protected unsupportedKey(part: 'Title' | 'Body'): string {
+    if (this.kind() === 'unit') return `rulesWizard.unit.unsupported${part}`;
+    const saved = this.rule();
+    return saved && ruleDepth(saved) <= MAX_RULE_DEPTH && hasMinXp(saved)
+      ? `rulesWizard.xpUnsupported${part}`
+      : `rulesWizard.unsupported${part}`;
+  }
+
+  /** Why a saved prerequisite no longer comes before the subject: it is a node or a unit. */
+  protected misplacedKey(): string {
+    return this.kind() === 'unit' ? 'rulesWizard.unit.misplaced' : 'rulesWizard.misplaced';
   }
 
   /** Forward: the mode step is skipped when it does not apply. */
@@ -582,6 +672,27 @@ export class RulesWizardComponent {
     this.picked.set(
       checked ? [...new Set([...current, id])] : current.filter(selected => selected !== id),
     );
+  }
+
+  /**
+   * «Todas las anteriores»: ticks every unit before this one and chooses «todos», so the unit opens
+   * once all of them are completed. Units that cannot be required are left alone, and the focus
+   * stays on the button; the change is announced.
+   */
+  selectAllPrevious(): void {
+    const previous = this.previousIds();
+    this.picked.set(previous);
+    this.pickedMode.set('AND');
+    this.announcement.set(
+      previous.length === 1
+        ? this.i18n.t('rulesWizard.unit.allPreviousOne')
+        : this.i18n.t('rulesWizard.unit.allPreviousDone', { n: previous.length }),
+    );
+  }
+
+  /** Types in the minimum XP field. */
+  setXp(text: string): void {
+    this.pickedXp.set(text);
   }
 
   /** Adds an empty group and moves the focus to its title, so the teacher can go on from there. */
@@ -634,7 +745,7 @@ export class RulesWizardComponent {
 
   /**
    * Emits the rule in course order; with fewer than two prerequisites the mode is «todos». The
-   * tree travels only when it has groups: a flat rule keeps the flat shape.
+   * tree travels only when it has groups or a minimum XP: a flat rule keeps the flat shape.
    */
   save(): void {
     if (this.unsupported() || !this.canLeavePrerequisites()) return;
@@ -642,32 +753,38 @@ export class RulesWizardComponent {
     this.completed.emit({
       mode: rule.op,
       prerequisiteIds: ruleLeaves(rule),
-      ...(isNestedRule(rule) ? { rule } : {}),
+      ...(needsRuleTree(rule) ? { rule } : {}),
     });
   }
 
   /**
-   * Whether the choice is valid: no group left empty. Otherwise it says why and sends the focus
-   * to the first group to fix, from whichever step the teacher was.
+   * Whether the choice is valid: no group left empty and a minimum XP that is a whole number of 0
+   * or more. Otherwise it says why and sends the focus to the first thing to fix (the XP field
+   * first, then the groups), from whichever step the teacher was.
    */
   private canLeavePrerequisites(): boolean {
     const first = this.emptyGroups()[0];
-    if (first === undefined) return true;
+    if (first === undefined && !this.xpInvalid()) return true;
     this.activeStep.set('prerequisites');
     this.showIssues.set(true);
-    afterNextRender(() => this.groupTitles()[first - 1]?.nativeElement.focus(), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () =>
+        first === undefined || this.xpInvalid()
+          ? this.host.nativeElement.querySelector<HTMLElement>('.xp-field input')?.focus()
+          : this.groupTitles()[first - 1]?.nativeElement.focus(),
+      { injector: this.injector },
+    );
     return false;
   }
 
-  /** A rule with groups in words: `Requiere: A y (B o C)`. */
+  /** A rule with groups or XP in words: `Requiere: A y (B o C)`, in unit words for a unit. */
   private treeText(rule: RuleGroup): string {
     const names = new Map(this.candidates().map(candidate => [candidate.id, candidate.name]));
     return describeRuleTree(
       rule,
       id => names.get(id) ?? id,
       (key, params) => this.i18n.t(key, params),
+      this.kind(),
     );
   }
 }
@@ -688,4 +805,23 @@ export function describeRule(
     key: mode === 'OR' ? `${prefix}.requiresAny` : `${prefix}.requiresAll`,
     params: { names: names.join(', ') },
   };
+}
+
+/**
+ * The rule of a unit in words: {@link describeRule} for the units it waits for, plus the minimum XP
+ * when it asks for one («Se abre al completar: A y B · XP mínimo: 500»).
+ */
+export function describeUnitRule(
+  names: readonly string[],
+  mode: PrerequisiteMode,
+  minXp: number | undefined,
+  translate: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const units = describeRule(names, mode, 'unit');
+  if (minXp === undefined) return translate(units.key, units.params);
+  if (names.length === 0) return translate('rulesWizard.unit.onlyXp', { xp: minXp });
+  return translate('rulesWizard.unit.withXp', {
+    rule: translate(units.key, units.params),
+    xp: minXp,
+  });
 }

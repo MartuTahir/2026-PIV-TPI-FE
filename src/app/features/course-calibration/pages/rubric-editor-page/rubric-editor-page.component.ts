@@ -18,24 +18,21 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDisclosure,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
-  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
-  anchorsComplete,
   Dimension,
   DIMENSIONS,
   failureAnswer,
   isNotFound,
+  Level,
   RubricAnchor,
-  RubricAnchors,
   RubricDimension,
   weightBalance,
 } from '../../data-access/calibration.models';
@@ -44,29 +41,20 @@ import {
   CourseRubricsService,
   IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
+import {
+  balanceMessage,
+  dimensionLabel,
+  dimensionSummary,
+  emptyAnchor,
+  institutionalDimensions,
+  institutionalRubricErrors,
+  parseNumber,
+} from '../../data-access/rubric-editing';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
-
-/** Anchor levels of a dimension, low to high. */
-export const LEVELS = ['low', 'medium', 'high'] as const;
-export type Level = (typeof LEVELS)[number];
+import { RubricDimensionFieldsComponent } from '../../ui/rubric-dimension-fields/rubric-dimension-fields.component';
 
 /** A field that failed the publish check, addressed as `KEY.field` (`AUTONOMY.weight`). */
 type FieldErrors = Readonly<Record<string, string>>;
-
-const emptyAnchor = (): RubricAnchor => ({ behavior: '', reference_score: null, example: '' });
-
-/** Normalizes a dimension so every anchor level exists while editing. */
-function withAllAnchors(dimension: RubricDimension): RubricDimension {
-  const anchors: RubricAnchors = dimension.anchors ?? { low: null, medium: null, high: null };
-  return {
-    ...dimension,
-    anchors: {
-      low: anchors.low ?? emptyAnchor(),
-      medium: anchors.medium ?? emptyAnchor(),
-      high: anchors.high ?? emptyAnchor(),
-    },
-  };
-}
 
 /**
  * Course rubric editor (`/courses/:cohortId/settings/calibration/rubrics/:versionId`).
@@ -83,12 +71,11 @@ function withAllAnchors(dimension: RubricDimension): RubricDimension {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDisclosure,
     GenericEmptyState,
     GenericInput,
     GenericSkeleton,
-    GenericTextarea,
     PublishConfirmComponent,
+    RubricDimensionFieldsComponent,
     TPipe,
   ],
   templateUrl: './rubric-editor-page.component.html',
@@ -108,13 +95,6 @@ export class RubricEditorPageComponent {
   /** Route param. */
   readonly versionId = input.required<string>();
 
-  readonly levels = LEVELS;
-
-  /** @param level anchor level
-   * @returns the i18n key of its heading */
-  levelKey(level: string): string {
-    return `courses.calibration.rubricEditor.levels.${level}`;
-  }
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly rubric = this.rubrics.rubricResource(() => {
     const courseId = this.courseId();
@@ -123,15 +103,9 @@ export class RubricEditorPageComponent {
   readonly active = this.runs.activeResource(() => this.courseId());
 
   readonly name = linkedSignal(() => this.rubric.value()?.name ?? '');
-  readonly dimensions = linkedSignal<RubricDimension[]>(() => {
-    const loaded = this.rubric.value()?.dimensions ?? [];
-    return DIMENSIONS.map(key => {
-      const found = loaded.find(dimension => dimension.key === key);
-      return withAllAnchors(
-        found ?? { key, label: null, criterion: '', anchors: null, weight: null },
-      );
-    });
-  });
+  readonly dimensions = linkedSignal<RubricDimension[]>(() =>
+    institutionalDimensions(this.rubric.value()?.dimensions),
+  );
   readonly revision = linkedSignal(() => this.rubric.value()?.revision ?? 0);
   /** Which dimension disclosures are open; the first one starts open. */
   readonly openDimensions = signal<Readonly<Record<string, boolean>>>({ [DIMENSIONS[0]]: true });
@@ -172,43 +146,20 @@ export class RubricEditorPageComponent {
   );
   readonly balance = computed(() => weightBalance(this.dimensions()));
   readonly balanceText = computed(() => {
-    const { total, missing } = this.balance();
-    if (missing > 0) {
-      return this.i18n.t('courses.calibration.rubricEditor.balance.missing', { total, missing });
-    }
-    if (missing < 0) {
-      return this.i18n.t('courses.calibration.rubricEditor.balance.extra', {
-        total,
-        extra: -missing,
-      });
-    }
-    return this.i18n.t('courses.calibration.rubricEditor.balance.complete', { total });
+    this.i18n.lang();
+    const { key, params } = balanceMessage(this.dimensions());
+    return this.i18n.t(key, params);
   });
   readonly busy = computed(() => this.saving() || this.publishing() || this.creatingNext());
 
   /** @returns the dimension's label, from the template or the default name */
   labelOf(dimension: RubricDimension): string {
-    const label = dimension.label?.trim();
-    if (label) {
-      return label;
-    }
-    return this.i18n.t(`courses.calibration.rubricEditor.dimensions.${dimension.key}`);
+    return dimensionLabel(dimension, key => this.i18n.t(key));
   }
 
   /** @returns the disclosure summary: weight and whether its anchors are complete */
   summaryOf(dimension: RubricDimension): string {
-    const weight =
-      dimension.weight === null || dimension.weight === undefined
-        ? this.i18n.t('courses.calibration.rubricEditor.noWeight')
-        : `${dimension.weight} %`;
-    return anchorsComplete(dimension.anchors)
-      ? weight
-      : `${weight} · ${this.i18n.t('courses.calibration.rubricEditor.anchorsPending')}`;
-  }
-
-  /** @returns the text of a number field (empty when unset) */
-  numberText(value: number | null | undefined): string {
-    return value === null || value === undefined ? '' : String(value);
+    return dimensionSummary(dimension, key => this.i18n.t(key));
   }
 
   errorOf(field: string): string {
@@ -244,11 +195,6 @@ export class RubricEditorPageComponent {
       const next = field === 'reference_score' ? parseNumber(value) : value;
       return { ...dimension, anchors: { ...anchors, [level]: { ...current, [field]: next } } };
     });
-  }
-
-  /** @returns the anchor of a level, never null while editing */
-  anchorOf(dimension: RubricDimension, level: Level): RubricAnchor {
-    return dimension.anchors?.[level] ?? emptyAnchor();
   }
 
   reload(): void {
@@ -408,56 +354,18 @@ export class RubricEditorPageComponent {
   }
 
   /**
-   * The publish check of the backend, done first so the teacher sees where: name, five weights
-   * above 0 adding up to 100, and complete increasing anchors with whole-number scores. The first invalid field is
-   * revealed and focused.
+   * The publish check (`institutionalRubricErrors`), done first so the teacher sees where. The
+   * first invalid field is revealed and focused.
    *
    * @returns whether the rubric can be published
    */
   private validate(): boolean {
-    const errors: Record<string, string> = {};
-    if (!this.name().trim()) {
-      errors['name'] = this.i18n.t('courses.calibration.rubricEditor.errors.name');
-    }
-    for (const dimension of this.dimensions()) {
-      if (!dimension.weight || dimension.weight <= 0 || dimension.weight > 100) {
-        errors[`${dimension.key}.weight`] = this.i18n.t(
-          'courses.calibration.rubricEditor.errors.weight',
-        );
-      }
-      for (const level of LEVELS) {
-        const anchor = this.anchorOf(dimension, level);
-        if (!anchor.behavior?.trim()) {
-          errors[`${dimension.key}.${level}.behavior`] = this.i18n.t(
-            'courses.calibration.rubricEditor.errors.behavior',
-          );
-        }
-        const score = anchor.reference_score;
-        if (
-          score === null ||
-          score === undefined ||
-          !Number.isInteger(score) ||
-          score < 0 ||
-          score > 100
-        ) {
-          errors[`${dimension.key}.${level}.reference_score`] = this.i18n.t(
-            'courses.calibration.rubricEditor.errors.score',
-          );
-        }
-      }
-      const anchorFields = LEVELS.flatMap(level => [
-        `${dimension.key}.${level}.behavior`,
-        `${dimension.key}.${level}.reference_score`,
-      ]);
-      if (!anchorFields.some(field => errors[field]) && !anchorsComplete(dimension.anchors)) {
-        errors[`${dimension.key}.high.reference_score`] = this.i18n.t(
-          'courses.calibration.rubricEditor.errors.increasing',
-        );
-      }
-    }
-    if (!this.balance().valid && !Object.keys(errors).some(field => field.endsWith('.weight'))) {
-      errors[`${DIMENSIONS[0]}.weight`] = this.balanceText();
-    }
+    const errors = institutionalRubricErrors(
+      this.name(),
+      this.dimensions(),
+      key => this.i18n.t(key),
+      this.balanceText(),
+    );
     this.errors.set(errors);
     const first = Object.keys(errors)[0];
     if (first) {
@@ -495,13 +403,4 @@ export class RubricEditorPageComponent {
     this.dimensions.update(list => list.map(item => (item.key === key ? change(item) : item)));
     this.clearErrors(field => field.startsWith(`${key}.`));
   }
-}
-
-/** @returns the typed number, or null when the field is empty or not a number */
-function parseNumber(value: string): number | null {
-  if (value.trim() === '') {
-    return null;
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
 }

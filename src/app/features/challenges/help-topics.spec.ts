@@ -25,10 +25,9 @@ function textOf(dictionary: unknown, key: string): string {
 describe('CHALLENGES_HELP_TOPICS', () => {
   const topics = Object.values(CHALLENGES_HELP_TOPICS);
 
-  it('has a help for catalog, challengeForm, basicInformation, advancedSettings, myAttempts, marketplace, marketplacePreviewQuestions and studentAttempts', () => {
+  it('has a help for catalog, challengeForm, advancedSettings, myAttempts, marketplace, marketplacePreviewQuestions and studentAttempts', () => {
     expect(Object.keys(CHALLENGES_HELP_TOPICS).sort()).toEqual([
       'advancedSettings',
-      'basicInformation',
       'catalog',
       'challengeForm',
       'marketplace',

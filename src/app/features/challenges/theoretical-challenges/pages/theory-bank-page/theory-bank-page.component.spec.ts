@@ -1,8 +1,15 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
+import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -62,6 +69,14 @@ describe('TheoryBankPageComponent', () => {
   });
   const reload = vi.fn();
   const resetFilters = vi.fn();
+  const useCourse = vi.fn();
+
+  /** A route whose parent carries the course, as the course shell mounts the bank. */
+  const courseRoute = (
+    cohortId: string | null,
+  ): { pathFromRoot: { paramMap: Observable<ParamMap> }[] } => ({
+    pathFromRoot: [{ paramMap: of(convertToParamMap(cohortId ? { cohortId } : {})) }],
+  });
 
   const serviceStub = {
     selectedType,
@@ -73,6 +88,7 @@ describe('TheoryBankPageComponent', () => {
     searchStatements,
     sortBy,
     resetFilters,
+    useCourse,
     items: {
       value,
       hasValue: (): boolean => value() !== undefined,
@@ -107,11 +123,14 @@ describe('TheoryBankPageComponent', () => {
     sortBy.mockClear();
     resetFilters.mockClear();
     reload.mockClear();
+    useCourse.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: TheoryBankService, useValue: serviceStub },
+        // HU111: the bank is opened from the tab of a course.
+        { provide: ActivatedRoute, useValue: courseRoute('course-1') },
       ],
     });
   });
@@ -288,18 +307,57 @@ describe('TheoryBankPageComponent', () => {
     });
   });
 
-  it('navigates to create question and edit question routes', () => {
+  it('HU111 - lists the bank of the course and creates and edits inside it', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi
       .spyOn(router, 'navigate')
       .mockImplementation(() => Promise.resolve(true));
     const page = render();
 
+    expect(useCourse).toHaveBeenCalledWith('course-1');
+
     page.goToCreateQuestion();
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions/new']);
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'course-1',
+      'question-bank',
+      'questions',
+      'new',
+    ]);
 
     page.onRowClick({ itemId: 42 });
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', 42, 'edit']);
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'course-1',
+      'question-bank',
+      'questions',
+      '42',
+      'edit',
+    ]);
+
+    page.goToGenerator();
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/generator'], {
+      queryParams: { course: 'course-1' },
+    });
+  });
+
+  it('HU111 - outside a course it lists the whole bank and offers no way to create', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi
+      .spyOn(router, 'navigate')
+      .mockImplementation(() => Promise.resolve(true));
+    const page = render();
+
+    expect(useCourse).toHaveBeenCalledWith(undefined);
+    expect(pageText()).not.toContain('Nueva pregunta');
+    expect(pageText()).toContain('Las preguntas se crean desde el banco de cada curso.');
+
+    page.goToCreateQuestion();
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    page.onRowClick({ itemId: 42 });
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', '42', 'edit']);
   });
 
   it('keeps the header to the title, the count and the actions', () => {

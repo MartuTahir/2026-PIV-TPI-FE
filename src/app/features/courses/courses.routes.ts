@@ -7,12 +7,14 @@ import { I18nPort } from '../../core/i18n';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
+import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
+import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 
 /**
  * Routes for the courses feature.
@@ -36,13 +38,39 @@ export const COURSES_ROUTES: Routes = [
   },
   {
     path: ':cohortId/chat',
-    canActivate: [redirectChatGuard],
+    canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
+  },
+  {
+    path: ':cohortId/community',
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+  },
+  {
+    path: 'surveys',
+    loadComponent: () =>
+      import('./pages/survey-list-page/survey-list-page.component').then(
+        m => m.SurveyListPageComponent,
+      ),
+    data: {
+      title: 'surveys.list.title',
+    },
+  },
+  {
+    path: ':cohortId/survey',
+    canActivate: [cohortMembershipGuard],
+    loadComponent: () =>
+      import('./pages/survey-respond-page/survey-respond-page.component').then(
+        m => m.SurveyRespondPageComponent,
+      ),
+    data: {
+      title: 'surveys.respond.title',
+    },
   },
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortMembershipGuard],
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
@@ -228,6 +256,41 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        // HU111: the professor's question bank of this course, with its editor, inside the course shell.
+        path: 'question-bank',
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('theoryBankUi.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/theory-bank-page/theory-bank-page.component').then(
+                m => m.TheoryBankPageComponent,
+              ),
+          },
+          {
+            path: 'questions/new',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
+                m => m.QuestionEditorPageComponent,
+              ),
+          },
+          {
+            path: 'questions/:itemId/edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
+                m => m.QuestionEditorPageComponent,
+              ),
+          },
+        ],
+      },
+      {
         path: 'groups',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
@@ -336,6 +399,18 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'settings/calibration/new',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-wizard-page/calibration-wizard-page.component').then(
+            m => m.CalibrationWizardPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationWizard.title',
+          description: 'courses.routes.calibrationWizard.description',
+        },
+      },
+      {
         path: 'settings/calibration/runs/:runId',
         canActivate: [cohortProfessorGuard],
         canDeactivate: [pendingCorrectionsGuard],
@@ -402,6 +477,13 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(
             m => m.CohortSettingsPageComponent,
+          ),
+      },
+      {
+        path: 'survey',
+        loadComponent: () =>
+          import('./pages/survey-respond-page/survey-respond-page.component').then(
+            m => m.SurveyRespondPageComponent,
           ),
       },
     ],

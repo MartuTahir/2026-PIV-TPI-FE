@@ -6,7 +6,7 @@ import { GENERATOR_ENABLED } from './generator-flag';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
-import { unsavedCompositionGuard } from './data-access/unsaved-composition.guard';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 
 /**
  * Lets in only the given platform role. It reads the session claims
@@ -64,18 +64,12 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
-  {
-    path: 'questions/new',
-    canActivate: [localRoleGuard('PROFESSOR')],
-    title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
-    loadComponent: () =>
-      import('./pages/question-editor-page/question-editor-page.component').then(
-        m => m.QuestionEditorPageComponent,
-      ),
-  },
+  // HU111: no `questions/new` here. A question of the bank is created only inside a course
+  // (`/courses/:cohortId/question-bank/questions/new`); this bank lists them all and edits them.
   {
     path: 'questions/:itemId/edit',
     canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
@@ -103,7 +97,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.
     path: 'authoring/:challengeId',
     canActivate: [localRoleGuard('PROFESSOR')],
-    canDeactivate: [unsavedCompositionGuard],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('myQuiz.title'),
     loadComponent: () =>
       import('./pages/compose-quiz-page/compose-quiz-page.component').then(

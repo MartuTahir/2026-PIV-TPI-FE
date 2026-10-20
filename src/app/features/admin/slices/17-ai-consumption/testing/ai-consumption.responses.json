@@ -385,7 +385,7 @@
     "page": {
       "number": 0,
       "size": 20,
-      "total_elements": 5,
+      "total_items": 5,
       "total_pages": 1
     }
   },
@@ -428,7 +428,7 @@
     "page": {
       "number": 0,
       "size": 20,
-      "total_elements": 2,
+      "total_items": 2,
       "total_pages": 1
     }
   }

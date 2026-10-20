@@ -47,6 +47,14 @@ export const ROADMAP_ROUTES: Routes = [
                 m => m.CourseMapPageComponent,
               ),
           },
+          // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
+          {
+            path: 'roadmaps',
+            loadComponent: () =>
+              import('./pages/course-roadmaps-page/course-roadmaps-page.component').then(
+                m => m.CourseRoadmapsPageComponent,
+              ),
+          },
         ],
       },
       // Progress of the students of a group, for the teacher (HU-45, T-45.3).

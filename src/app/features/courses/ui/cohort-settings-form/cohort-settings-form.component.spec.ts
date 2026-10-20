@@ -46,7 +46,16 @@ describe('CohortSettingsFormComponent', () => {
   }
 
   function submit(): void {
-    component.submit(new Event('submit') as SubmitEvent);
+    component.submit();
+  }
+
+  function saveStatus(): string {
+    return (
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.save-status')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? ''
+    );
   }
 
   beforeEach(async () => {
@@ -58,6 +67,27 @@ describe('CohortSettingsFormComponent', () => {
     component = fixture.componentInstance;
     emitted = [];
     component.saved.subscribe(changes => emitted.push(changes));
+  });
+
+  it('explains the enrollment and the invitations inside their section', () => {
+    render();
+    const section = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-section="enrollment"]',
+    )!;
+    const labels = [...section.querySelectorAll('.help-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Inscripción', 'Ayuda: Invitaciones']);
+  });
+
+  it('shows each help next to the name of what it explains', () => {
+    render();
+    const names = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.help-row .legend-row'),
+    ].map(row => row.firstChild?.textContent?.trim());
+
+    expect(names).toEqual(['Inscripción', 'Invitaciones']);
   });
 
   it('starts with the saved configuration and no pending changes', () => {
@@ -129,6 +159,20 @@ describe('CohortSettingsFormComponent', () => {
     expect(emitted).toEqual([]);
   });
 
+  it('limits the display name to 100 characters and shows how many are used', () => {
+    render();
+    const general = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-section="general"]',
+    )!;
+    const input = general.querySelector<HTMLInputElement>('generic-input input')!;
+    const count = general.querySelector('.name-foot .count')?.textContent ?? '';
+
+    expect(input.maxLength).toBe(100);
+    expect(input.placeholder).toBe('Ej. PROGRAMACION-IV-2026');
+    expect(count).toContain('10/100');
+    expect(count).toContain('10 de 100 caracteres');
+  });
+
   it('never emits while read-only or saving', () => {
     render({ readOnly: true });
     component.displayName.set('Otra');
@@ -193,7 +237,7 @@ describe('CohortSettingsFormComponent', () => {
       settings: { ...savedSettings, invitationLinkTtlHours: null, registrationAlertDays: null },
     });
 
-    expect(component.invitationLinkTtlHours()).toBe('168');
+    expect(component.invitationLinkTtlHours()).toBe('72');
     expect(component.registrationAlertDays()).toBe('7');
     expect(component.hasChanges()).toBe(false);
   });
@@ -372,6 +416,164 @@ describe('CohortSettingsFormComponent', () => {
 
     expect(emitted[0].settings?.shortDescription).toBe('Nueva desc corta');
     expect(emitted[0].settings?.longDescription).toBe('Nueva desc larga');
+  });
+
+  it('starts with every section closed and keeps a single section open', () => {
+    render();
+    expect(component.openSection()).toBeNull();
+
+    component.toggleSection('general', true);
+    component.toggleSection('schedule', true);
+    expect(component.openSection()).toBe('schedule');
+
+    // The section that was replaced reports its close afterwards; it must not close the new one.
+    component.toggleSection('general', false);
+    expect(component.openSection()).toBe('schedule');
+
+    component.toggleSection('schedule', false);
+    expect(component.openSection()).toBeNull();
+  });
+
+  it('renders the eight sections in order', () => {
+    render();
+    const sections = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure'),
+    ).map(section => section.getAttribute('data-section'));
+
+    expect(sections).toEqual([
+      'general',
+      'appearance',
+      'schedule',
+      'enrollment',
+      'integrations',
+      'ai',
+      'advanced',
+      'danger',
+    ]);
+  });
+
+  it('summarizes each section with the values typed in the form', () => {
+    fixture.componentRef.setInput('connectedGroups', 1);
+    render();
+
+    expect(component.summaries().general).toBe('Comisión 1 · Profesores y alumnos · 2 etiquetas');
+    expect(component.summaries().appearance).toBe('Personalizado · #3A86FF');
+    expect(component.summaries().schedule).toBe('Presencial · 01/04/26–31/07/26 · 18:30–22:30');
+    expect(component.summaries().enrollment).toContain('Cupo 40');
+    expect(component.summaries().integrations).toBe('2 servicios conectados');
+    expect(component.summaries().ai).toBe('IA habilitada');
+
+    component.modality.set('HYBRID');
+    component.color.set('#f59e0b');
+
+    expect(component.summaries().schedule).toContain('Híbrida');
+    expect(component.summaries().appearance).toContain('Oro Épico · #F59E0B');
+  });
+
+  it('marks the sections that hold unsaved changes in their summary', () => {
+    render();
+    component.endDate.set('2026-08-15');
+
+    expect([...component.changedSections()]).toEqual(['schedule']);
+    expect(component.summaries().schedule).toMatch(/^Tenés cambios sin guardar · /);
+    expect(component.summaries().general).not.toContain('Tenés cambios sin guardar');
+  });
+
+  it('opens the section holding an invalid field when saving', () => {
+    render();
+    component.registrationAlertDays.set('90');
+
+    submit();
+
+    expect(component.openSection()).toBe('advanced');
+  });
+
+  it('tells in the save bar that there are unsaved changes and only then enables saving', () => {
+    const saveButton = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.save-bar .actions button',
+      )[1];
+    render();
+    expect(saveStatus()).toBe('');
+    expect(saveButton().disabled).toBe(true);
+
+    component.displayName.set('Otra');
+    fixture.detectChanges();
+
+    expect(saveStatus()).toBe('Tenés cambios sin guardar');
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('shows the save result in the save bar and hides the bar when read-only', () => {
+    fixture.componentRef.setInput('saveError', 'No tenés permiso para modificar este curso.');
+    render();
+    expect(saveStatus()).toBe('No tenés permiso para modificar este curso.');
+
+    fixture.componentRef.setInput('saveError', '');
+    fixture.componentRef.setInput('saveSuccess', true);
+    fixture.detectChanges();
+    expect(saveStatus()).toBe('Cambios guardados');
+
+    render({ readOnly: true });
+    expect((fixture.nativeElement as HTMLElement).querySelector('.save-bar')).toBeNull();
+  });
+
+  it('sends the AI switch with the save and only when it changed', () => {
+    render();
+    expect(component.aiSwitch()).toBe(true);
+
+    component.aiSwitch.set(false);
+    expect([...component.changedSections()]).toEqual(['ai']);
+    expect(component.summaries().ai).toBe('Tenés cambios sin guardar · IA deshabilitada');
+
+    submit();
+
+    expect(emitted).toEqual([{ aiEnabled: false }]);
+  });
+
+  it('lets AI be turned on without an approved calibration and shows the reminder', () => {
+    fixture.componentRef.setInput('aiEnabled', false);
+    fixture.componentRef.setInput(
+      'aiCalibrationHint',
+      'Para activar el curso, la calibración de la IA debe estar aprobada.',
+    );
+    render();
+    const hint = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-section="ai"]')?.textContent ??
+      '';
+    expect(hint()).not.toContain('la calibración de la IA debe estar aprobada');
+
+    component.aiSwitch.set(true);
+    fixture.detectChanges();
+
+    expect(hint()).toContain('la calibración de la IA debe estar aprobada');
+    submit();
+    expect(emitted).toEqual([{ aiEnabled: true }]);
+  });
+
+  it('discards a pending AI change', () => {
+    render();
+    component.aiSwitch.set(false);
+
+    component.discard();
+
+    expect(component.aiSwitch()).toBe(true);
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('disables turning AI on while it is blocked but still lets it be turned off', () => {
+    const switchDisabled = (): boolean =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '[data-section="ai"] generic-switch input',
+      )?.disabled ?? false;
+    fixture.componentRef.setInput('aiTurnOnBlocked', true);
+    fixture.componentRef.setInput('aiEnabled', false);
+    render();
+    expect(switchDisabled()).toBe(true);
+
+    fixture.componentRef.setInput('aiEnabled', true);
+    fixture.detectChanges();
+    expect(switchDisabled()).toBe(false);
   });
 
   it('edits and emits changes for gitOrganization', () => {

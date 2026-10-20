@@ -44,6 +44,8 @@ export interface ContentSummary {
   presentationMode?: PresentationMode;
   /** HU74: absent means `FREE`. */
   navigation?: NavigationMode;
+  /** HU100: whether each attempt draws its own question order; absent means `false`. */
+  shuffleQuestions?: boolean;
 }
 
 /**
@@ -84,6 +86,11 @@ export interface ComposeContentRequest {
   navigation?: NavigationMode;
   /** HU74: absent means `WALKWAY`. Only the arcade mode has a level. */
   levelKind?: LevelKind;
+  /**
+   * HU100: true draws a question order for each attempt, saved with it; false keeps the order of
+   * `items`. Absent means false.
+   */
+  shuffleQuestions?: boolean;
 }
 
 /**
@@ -126,4 +133,6 @@ export interface TeacherContent {
   levelKind?: LevelKind;
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
+  /** HU100: whether each attempt draws its own question order; absent means `false`. */
+  shuffleQuestions?: boolean;
 }

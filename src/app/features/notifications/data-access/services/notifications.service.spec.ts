@@ -10,6 +10,7 @@ import {
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import type {
   NotificationCategoriesResponse,
   UnreadCountResponse,
@@ -400,7 +401,7 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(toast.info).toHaveBeenCalledWith('Nuevo mensaje', 'Te escribieron en la sala');
+    expect(toast.info).not.toHaveBeenCalled();
     expect(service.unreadCount()).toBe(1);
     expect(http.calls.some(call => call.method === 'PATCH')).toBe(false);
   });
@@ -426,10 +427,78 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(toast.info).toHaveBeenCalledWith(
-      'Ana Paz te envió un mensaje',
-      'Te escribieron en la sala',
-    );
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  describe('appeal verdicts', () => {
+    function receiveVerdict(extra: Partial<UserNotification>): void {
+      service.connectStream();
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurredAt: '2026-09-29T12:00:00.000Z',
+          unreadCount: 1,
+          notification: {
+            ...notification('verdict-1'),
+            title: 'chat:direct:reviewer-1',
+            body: 'Dejó el mensaje bloqueado.',
+            targetUrl: '/chat/channel-101',
+            notificationType: 'APPEAL_RESOLUTION',
+            ...extra,
+          },
+        }),
+      );
+    }
+
+    it('removes only the message the rejected appeal was about', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+      reviews.markPending('m-2');
+
+      receiveVerdict({ messageId: 'm-1', appealId: 'a-1', resolutionStatus: 'REJECTED' });
+
+      expect(reviews.isRemoved('m-1')).toBe(true);
+      expect(reviews.isRemoved('m-2')).toBe(false);
+      expect(reviews.isPending('m-2')).toBe(true);
+    });
+
+    it('does not remove the message when the teacher wrote "bloqueado" in an accepted verdict', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+
+      receiveVerdict({
+        messageId: 'm-1',
+        resolutionStatus: 'ACCEPTED',
+        body: 'Dejó el mensaje en el chat. No debería haber sido bloqueado.',
+      });
+
+      expect(reviews.isRemoved('m-1')).toBe(false);
+      expect(reviews.isPending('m-1')).toBe(false);
+    });
+
+    it('touches no message when the notice does not say which one it is about', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+
+      receiveVerdict({ resolutionStatus: 'REJECTED' });
+
+      expect(reviews.isRemoved('m-1')).toBe(false);
+      expect(reviews.isPending('m-1')).toBe(true);
+    });
+
+    it('ignores the verdict fields of a notice that is not an appeal resolution', () => {
+      const reviews = TestBed.inject(AppealReviewState);
+      reviews.markPending('m-1');
+
+      receiveVerdict({
+        notificationType: 'CHAT_MESSAGE',
+        messageId: 'm-1',
+        resolutionStatus: 'REJECTED',
+      });
+
+      expect(reviews.isRemoved('m-1')).toBe(false);
+    });
   });
 
   it('closes the stream', () => {
@@ -643,6 +712,18 @@ describe('NotificationsService', () => {
       expect(http.calls.filter(call => call.endpoint.endsWith('/categories')).length).toBe(
         before + 1,
       );
+    });
+  });
+
+  describe('executeAction', () => {
+    it('calls POST /api/notifications/{id}/execute-action', () => {
+      service.executeAction('notif-123').subscribe();
+
+      const call = http.calls.find(
+        c => c.endpoint === '/api/notifications/notif-123/execute-action',
+      );
+      expect(call).toBeDefined();
+      expect(call?.method).toBe('POST');
     });
   });
 });

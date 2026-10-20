@@ -40,6 +40,10 @@ import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import {
+  ChatReplyBarComponent,
+  ChatReplyBarTarget,
+} from '../chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import { MentionSuggestionsComponent } from '../mention-suggestions/mention-suggestions.component';
 import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
@@ -77,6 +81,7 @@ let nextMentionListId = 0;
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatReplyBarComponent,
     ChatMuteToggleComponent,
     MentionSuggestionsComponent,
     PresenceOnlineCountComponent,
@@ -122,6 +127,7 @@ let nextMentionListId = 0;
                 [attr.data-message-id]="message.id"
                 [message]="message"
                 (appeal)="appeal.emit(message)"
+                (reply)="reply.emit(message)"
               />
             }
           }
@@ -144,6 +150,17 @@ let nextMentionListId = 0;
             <p>{{ message }}</p>
           </generic-callout>
         }
+
+        @if (replyingTo(); as target) {
+          <app-chat-reply-bar
+            [authorName]="target.authorName"
+            [text]="target.text"
+            (dismiss)="replyCancel.emit()"
+          />
+        }
+
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
 
         <form
           #composer
@@ -189,6 +206,7 @@ let nextMentionListId = 0;
       flex: 1 1 auto;
       flex-direction: column;
       width: 100%;
+      min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
     }
@@ -231,7 +249,9 @@ let nextMentionListId = 0;
       flex: 1 1 auto;
       align-content: start;
       gap: 0.75rem;
+      min-width: 0;
       min-height: 16rem;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -281,6 +301,7 @@ let nextMentionListId = 0;
 
     :host(.conversation-compact) .channel__feed {
       flex: 1 1 0;
+      min-width: 0;
       min-height: 0;
       padding: var(--space-1);
       border: 0;
@@ -314,12 +335,18 @@ export class CourseChannelViewComponent {
   readonly muteBusy = input(false);
   /** Members the composer may mention; empty where mentions do not apply (HU3/16). */
   readonly mentionCandidates = input<readonly MentionCandidate[]>([]);
+  /** Who the next message answers (HU3/22); null when it answers nothing. */
+  readonly replyingTo = input<ChatReplyBarTarget | null>(null);
   /** True while the feed shows the lines around an older message instead of the newest ones. */
   readonly showingOlder = input(false);
 
   readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();
   readonly appeal = output<CourseChannelMessage>();
+  /** The person picked "Responder" in this message. */
+  readonly reply = output<CourseChannelMessage>();
+  /** The person gave the reply up. */
+  readonly replyCancel = output<void>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
   /** Asks the container for the newest messages again, leaving the older window. */
@@ -373,6 +400,17 @@ export class CourseChannelViewComponent {
   private hasAutoFocused = false;
 
   constructor() {
+    // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
+    effect(() => {
+      if (this.replyingTo() !== null) {
+        afterNextRender(
+          () =>
+            this.composer()?.nativeElement.querySelector<HTMLElement>('input, textarea')?.focus(),
+          { injector: this.injector },
+        );
+      }
+    });
+
     // The kit's field does not take combobox attributes, so they are set on its native control.
     // TODO(ui-kit#145): pass them through the kit's mention/autocomplete component instead.
     effect(() => {
@@ -506,6 +544,7 @@ export class CourseChannelViewComponent {
   onComposerKeydown(event: KeyboardEvent): void {
     const options = this.suggestions();
     if (options.length === 0) {
+      this.cancelReplyOnEscape(event);
       return;
     }
     switch (event.key) {
@@ -528,6 +567,15 @@ export class CourseChannelViewComponent {
         return;
     }
     event.preventDefault();
+  }
+
+  /** Escape in the text field gives the reply up, without closing what hosts the chat. */
+  private cancelReplyOnEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.replyingTo() !== null) {
+      event.stopPropagation();
+      event.preventDefault();
+      this.replyCancel.emit();
+    }
   }
 
   /** Writes `@Name ` over the typed query and remembers who it names. */

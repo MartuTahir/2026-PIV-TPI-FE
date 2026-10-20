@@ -1,10 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
+
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { TheoryItem, TheoryItemRequest } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -106,9 +114,13 @@ describe('QuestionEditorPageComponent', () => {
     fixture.detectChanges();
   };
 
+  /** The params of the course route above the editor, as the course shell mounts it. */
+  let courseParams: BehaviorSubject<ParamMap>;
+
   const sentRequest = (spy: typeof createItem): TheoryItemRequest => {
     const lastCall = spy.mock.calls.at(-1);
-    return lastCall?.at(-1) as TheoryItemRequest;
+    // createItem(request, cohortId) and updateItem(itemId, request): the request is the object.
+    return lastCall?.find(arg => typeof arg === 'object') as TheoryItemRequest;
   };
 
   beforeEach(() => {
@@ -116,12 +128,15 @@ describe('QuestionEditorPageComponent', () => {
     createItem.mockReset().mockReturnValue(of({ ...EXISTING_ITEM, itemId: 99 }));
     updateItem.mockReset();
     deleteItem.mockReset().mockReturnValue(of(undefined));
+    courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: TheoryBankService, useValue: serviceStub },
+        // HU111: the editor is mounted inside a course, under /courses/:cohortId/question-bank.
+        { provide: ActivatedRoute, useValue: { pathFromRoot: [{ paramMap: courseParams }] } },
       ],
     });
     navigateSpy = vi
@@ -281,9 +296,20 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/bank'], {
+      expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
+    });
+
+    it('HU111 - outside a course it creates nothing, since a question belongs to a course', () => {
+      courseParams.next(convertToParamMap({}));
+      render();
+      typeInto(query('generic-textarea textarea'), 'Any statement');
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
     });
   });
 
@@ -649,8 +675,8 @@ describe('QuestionEditorPageComponent', () => {
   });
 
   describe('logical deletion (CA3)', () => {
-    const dialog = (): HTMLElement | null => host().querySelector('[role="dialog"]');
-    const openDialog = (): HTMLElement => query<HTMLElement>('[role="dialog"]');
+    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+    const openDialog = (): HTMLElement => query<HTMLElement>('[role="alertdialog"]');
 
     it('does not offer deletion for a question that is still being created', () => {
       render();
@@ -658,20 +684,24 @@ describe('QuestionEditorPageComponent', () => {
       expect(buttonsWithText('Dar de baja')).toHaveLength(0);
     });
 
-    it('offers deletion when editing an existing question', () => {
+    it('offers deletion when editing an existing question, as a destructive action', () => {
       render('7');
 
       expect(buttonsWithText('Dar de baja')).toHaveLength(1);
+      const trigger = fixture.debugElement.query(By.css('generic-button.delete-action'))
+        .componentInstance as GenericButton;
+      expect(trigger.variant()).toBe('danger');
     });
 
-    it('asks for confirmation before deleting', () => {
+    it('asks for confirmation before deleting, with the kit confirmation and no emoji', () => {
       render('7');
 
       clickButton('Dar de baja');
 
       expect(dialog()).not.toBeNull();
-      expect(dialog()?.textContent).toContain('Confirmar Baja de Pregunta');
+      expect(dialog()?.textContent).toContain('¿Dar de baja esta pregunta?');
       expect(dialog()?.textContent).toContain('What does HTTP stand for?');
+      expect(pageText()).not.toMatch(/\p{Extended_Pictographic}/u);
       expect(deleteItem).not.toHaveBeenCalled();
     });
 
@@ -689,11 +719,11 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
       clickButton('Dar de baja');
 
-      clickButton('Confirmar Baja', openDialog());
+      clickButton('Dar de baja', openDialog());
 
       expect(deleteItem).toHaveBeenCalledWith(7);
       expect(dialog()).toBeNull();
-      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/bank']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
     });
 
     it('stays on the page and shows the error when the deletion fails', () => {
@@ -703,21 +733,92 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
       clickButton('Dar de baja');
 
-      clickButton('Confirmar Baja', openDialog());
+      clickButton('Dar de baja', openDialog());
 
       expect(dialog()).toBeNull();
       expect(navigateSpy).not.toHaveBeenCalled();
       expect(query('generic-callout').textContent).toContain('Forbidden');
     });
 
-    it('does not let the modal be closed while the deletion is in progress', () => {
+    it('does not ask again while the deletion is in progress, and says so on the trigger', () => {
       const page = render('7');
-      page.openDeleteModal();
       page.isDeleting.set(true);
+      fixture.detectChanges();
 
-      page.closeDeleteModal();
+      page.openDeleteModal();
 
-      expect(page.isDeleteModalOpen()).toBe(true);
+      expect(page.isDeleteModalOpen()).toBe(false);
+      expect(buttonsWithText('Dando de baja...')).toHaveLength(1);
+    });
+  });
+
+  describe('unsaved edits (canDeactivate)', () => {
+    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+
+    it('lets the professor leave an untouched question without asking', () => {
+      const page = render('7');
+
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(dialog()).toBeNull();
+    });
+
+    it('holds the navigation and asks before dropping edits', () => {
+      const page = render('7');
+      typeInto(query('generic-textarea textarea'), 'A changed statement');
+
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(false);
+      fixture.detectChanges();
+
+      expect(dialog()?.textContent).toContain('¿Salir sin guardar los cambios?');
+    });
+
+    it('stays with the edits when the professor keeps editing', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Draft statement');
+      page.canLeave('/dashboard');
+      fixture.detectChanges();
+
+      clickButton('Seguir editando', query<HTMLElement>('[role="alertdialog"]'));
+
+      expect(dialog()).toBeNull();
+      expect(form().statement()).toBe('Draft statement');
+    });
+
+    it('resumes the held navigation once the professor confirms leaving', () => {
+      const router = TestBed.inject(Router);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Draft statement');
+      page.canLeave('/dashboard');
+      fixture.detectChanges();
+
+      clickButton('Salir sin guardar', query<HTMLElement>('[role="alertdialog"]'));
+
+      expect(navigateByUrl).toHaveBeenCalledWith('/dashboard', expect.any(Object));
+      expect(page.canLeave('/dashboard')).toBe(true);
+    });
+
+    it('does not ask after a successful creation', () => {
+      const page = render();
+      typeInto(query('generic-textarea textarea'), 'Any statement');
+
+      submitForm();
+
+      expect(navigateSpy).toHaveBeenCalled();
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+    });
+
+    it('does not ask after a saved edit, which becomes the new starting point', () => {
+      updateItem.mockReturnValue(
+        of({ ...EXISTING_ITEM, versionNumber: 2, totalVersions: 2, statement: 'Saved statement' }),
+      );
+      const page = render('7');
+      typeInto(query('generic-textarea textarea'), 'Saved statement');
+
+      submitForm();
+
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
     });
   });
 
