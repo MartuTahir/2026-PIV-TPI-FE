@@ -179,7 +179,8 @@ describe('CommunityPageComponent', () => {
       expect(store.selectedForumId()).toBe('f-2');
       expect(navigateSpy).toHaveBeenCalledWith(
         [],
-        expect.objectContaining({ queryParams: { foro: 'f-2' }, replaceUrl: true }),
+        // Another forum starts at its first page.
+        expect.objectContaining({ queryParams: { foro: 'f-2', page: null }, replaceUrl: true }),
       );
     });
 
