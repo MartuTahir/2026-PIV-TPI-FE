@@ -1061,6 +1061,22 @@ describe('AttemptPageComponent', () => {
     });
   });
 
+  it('can ask to submit again when a confirmed delivery could not run', () => {
+    const page = render();
+    page.askToSubmit();
+    expect(page.delivery()).toBe('confirm');
+
+    // Something else is already handing the attempt in when the student confirms.
+    page.submitting.set(true);
+    page.submit();
+
+    expect(page.delivery()).toBe('idle');
+    expect(service.submit).not.toHaveBeenCalled();
+    page.submitting.set(false);
+    page.askToSubmit();
+    expect(page.delivery()).toBe('confirm');
+  });
+
   it('shows the professor is grading and keeps the answers read-only (UNDER_REVIEW)', () => {
     service.result.mockReturnValue(
       of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),

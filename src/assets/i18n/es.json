@@ -11752,6 +11752,7 @@
       "confirm": "Confirmar entrega",
       "statusReadOnly": "Intento entregado: el espacio está en solo lectura.",
       "statusUnsaved": "Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.",
+      "submitNotDone": "No se entregó: el espacio cambió mientras confirmabas. Guardá y volvé a entregar.",
       "statusSaved": "Todo guardado."
     },
     "evaluation": {

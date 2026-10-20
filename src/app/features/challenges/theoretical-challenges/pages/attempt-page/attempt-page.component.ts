@@ -1809,9 +1809,20 @@ export class AttemptPageComponent {
    * deadline nothing is saved: the backend freezes what was saved before it.
    */
   submit(): void {
-    if (this.submitting() || this.submitted() || this.loading() || !this.view()) return;
-    // HU102: the engine hands in or closes this attempt itself; a submission would get a 409.
-    if (this.waitingForEngine() || this.closedByEngine()) return;
+    const blocked =
+      this.submitting() ||
+      this.submitted() ||
+      this.loading() ||
+      !this.view() ||
+      // HU102: the engine hands in or closes this attempt itself; a submission would get a 409.
+      this.waitingForEngine() ||
+      this.closedByEngine();
+    if (blocked) {
+      // The kit already closed the confirmation: leaving 'confirm' would hide the questions and
+      // keep the next "Entregar" from opening it again.
+      if (this.delivery() === 'confirm') this.delivery.set('idle');
+      return;
+    }
     const canSave = this.canAnswer();
     const attemptId = this.attemptId();
     this.submitting.set(true);

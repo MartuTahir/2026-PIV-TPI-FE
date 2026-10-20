@@ -12,6 +12,7 @@ import {
 
 import {
   GenericButton,
+  GenericCallout,
   GenericConfirmModal,
   GenericSpinner,
   GenericTabItem,
@@ -38,6 +39,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
   imports: [
     MonacoEditorComponent,
     GenericButton,
+    GenericCallout,
     GenericConfirmModal,
     GenericSpinner,
     GenericTabs,
@@ -128,6 +130,12 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         </div>
       } @else {
         <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
+      }
+
+      @if (submitNotDone()) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'practicalUi.resolution.submitNotDone' | t }}
+        </generic-callout>
       }
 
       <!--
@@ -301,6 +309,9 @@ export class ResolutionSpaceComponent {
    */
   readonly confirmOpen = signal(false);
 
+  /** Set when a confirmed entrega could not run because the snapshot changed meanwhile. */
+  readonly submitNotDone = signal(false);
+
   /**
    * Path of the file whose content is currently shown in the editor.
    */
@@ -442,6 +453,7 @@ export class ResolutionSpaceComponent {
    * Opens the entrega confirmation, only while the saved snapshot can be submitted.
    */
   requestSubmit(): void {
+    this.submitNotDone.set(false);
     if (this.canSubmit()) {
       this.confirmOpen.set(true);
     }
@@ -449,12 +461,14 @@ export class ResolutionSpaceComponent {
 
   /**
    * Confirms the entrega: the kit dialog is already closed, so this emits the
-   * whole working copy for the container to submit. The snapshot cannot change
-   * while the dialog is open; the check only guards against a stale call.
+   * whole working copy for the container to submit. If the snapshot changed
+   * while it was open (an autosave or a reset from the container), nothing is
+   * submitted and the student is told so, instead of believing it went through.
    */
   confirmSubmit(): void {
     this.confirmOpen.set(false);
     if (!this.canSubmit()) {
+      this.submitNotDone.set(true);
       return;
     }
     this.submitRequested.emit(this.files());

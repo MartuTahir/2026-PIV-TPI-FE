@@ -11733,6 +11733,7 @@
       "confirm": "Confirm submission",
       "statusReadOnly": "Attempt submitted: the workspace is read-only.",
       "statusUnsaved": "You have unsaved changes. Use Save or Ctrl+S before submitting.",
+      "submitNotDone": "Not submitted: the workspace changed while you were confirming. Save and submit again.",
       "statusSaved": "Everything saved."
     },
     "evaluation": {

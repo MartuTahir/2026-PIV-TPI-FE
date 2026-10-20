@@ -322,7 +322,7 @@ describe('ResolutionSpaceComponent', () => {
       expect(saveSpy).not.toHaveBeenCalled();
     });
 
-    it('drops a stale confirmation instead of submitting a snapshot that became unsaved', () => {
+    it('drops a stale confirmation and says the entrega did not happen', () => {
       fixture.componentRef.setInput('files', files);
       fixture.detectChanges();
       const component = fixture.componentInstance;
@@ -332,9 +332,16 @@ describe('ResolutionSpaceComponent', () => {
       component.submitRequested.subscribe(() => (emitted = true));
 
       component.confirmSubmit();
+      fixture.detectChanges();
 
       expect(emitted).toBe(false);
       expect(component.confirmOpen()).toBe(false);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('generic-callout')?.textContent).toContain('No se entregó');
+
+      component.requestSubmit();
+      fixture.detectChanges();
+      expect(component.submitNotDone()).toBe(false);
     });
 
     it('routes Ctrl+S and Cmd+S through the explicit save action', () => {
