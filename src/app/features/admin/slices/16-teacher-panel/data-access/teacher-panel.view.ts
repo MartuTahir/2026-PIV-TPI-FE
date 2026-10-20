@@ -145,6 +145,24 @@ export function countedText(count: number, singular: string, plural: string): st
 }
 
 /** One student of the table, with everything the screen prints already worked out. */
+/** Visual state of one heart icon representing a student's lives pool. */
+export interface HeartLifeView {
+  filled: boolean;
+}
+
+/** Base maximum lives per student (as defined in PAR-12). */
+export const DEFAULT_MAX_LIVES = 5;
+
+/** Experience required per level. */
+export const XP_PER_LEVEL = 500;
+
+/** Builds an array of filled and empty hearts matching lives and maxLives. */
+export function buildHeartLives(lives: number, maxLives: number): HeartLifeView[] {
+  const total = Math.max(1, maxLives);
+  const active = Math.min(Math.max(0, lives), total);
+  return Array.from({ length: total }, (_, i) => ({ filled: i < active }));
+}
+
 export interface StudentRowView {
   studentId: string;
   /** Name of the account, or a notice that the account is unknown. */
@@ -176,6 +194,13 @@ export interface StudentRowView {
   livesExhausted: number;
   /** Times the lives of the student ran out, in words: "1 vez", "3 veces". */
   livesExhaustedText: string;
+  level: number;
+  currentXp: number;
+  levelXp: number;
+  lives: number;
+  maxLives: number;
+  livesHearts: HeartLifeView[];
+  coins: number;
 }
 
 /**
@@ -194,6 +219,16 @@ export function toStudentRows(
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
     const factorList = describeRiskFactors(student.riskFactors);
+    const maxLives = student.maxLives ?? DEFAULT_MAX_LIVES;
+    const lives =
+      student.lives ??
+      (student.livesExhausted > 0 ? Math.max(0, maxLives - student.livesExhausted) : maxLives);
+    const livesHearts = buildHeartLives(lives, maxLives);
+    const xp = student.currentXp ?? student.passed * 100;
+    const level = student.level ?? Math.max(1, Math.floor(xp / XP_PER_LEVEL) + 1);
+    const levelXp = student.levelXp ?? XP_PER_LEVEL;
+    const currentXp = student.currentXp ?? xp % XP_PER_LEVEL;
+    const coins = student.coins ?? student.passed * 25;
     return {
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
@@ -217,6 +252,13 @@ export function toStudentRows(
       failedText: countedText(student.failed, 'fallido', 'fallidos'),
       livesExhausted: student.livesExhausted,
       livesExhaustedText: countedText(student.livesExhausted, 'vez', 'veces'),
+      level,
+      currentXp,
+      levelXp,
+      lives,
+      maxLives,
+      livesHearts,
+      coins,
     };
   });
 }
@@ -289,6 +331,7 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'student', header: 'Alumno' },
   { key: 'challenges', header: 'Desafíos' },
   { key: 'status', header: 'Estado académico' },
+  { key: 'gamification', header: 'Gamificación' },
 ];
 
 /** Id of the row action that opens the detail of a student. */
@@ -312,6 +355,7 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
       student: `${row.name} · ${row.email}`,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
       status: row.riskWords,
+      gamification: `Nivel ${row.level} · ${row.currentXp}/${row.levelXp} XP · ${row.lives}/${row.maxLives} vidas · ${row.coins} monedas`,
     };
   });
 }

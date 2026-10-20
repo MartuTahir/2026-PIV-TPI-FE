@@ -19,6 +19,7 @@ import {
   cohortStatusAndDates,
   toCourseHeading,
   activityText,
+  buildHeartLives,
   countedText,
   describePanelFailure,
   isAccessDenied,
@@ -357,6 +358,79 @@ describe('toStudentRows', () => {
     expect(row.progressMax).toBe(1);
   });
 
+  it('toStudentRows_gamification_calculatesDefaultStats_fromPassedAndLivesExhausted', () => {
+    // GIVEN
+    const [row] = toStudentRows([student({ passed: 4, livesExhausted: 2 })], identities());
+
+    // THEN
+    expect(row.level).toBe(1);
+    expect(row.currentXp).toBe(400);
+    expect(row.levelXp).toBe(500);
+    expect(row.maxLives).toBe(5);
+    expect(row.lives).toBe(3);
+    expect(row.coins).toBe(100);
+    expect(row.livesHearts).toEqual([
+      { filled: true },
+      { filled: true },
+      { filled: true },
+      { filled: false },
+      { filled: false },
+    ]);
+  });
+
+  it('toStudentRows_gamification_preservesExplicitGamificationStats_whenProvided', () => {
+    // GIVEN
+    const [row] = toStudentRows(
+      [
+        student({
+          level: 4,
+          currentXp: 150,
+          levelXp: 800,
+          lives: 5,
+          maxLives: 6,
+          coins: 250,
+        }),
+      ],
+      identities(),
+    );
+
+    // THEN
+    expect(row.level).toBe(4);
+    expect(row.currentXp).toBe(150);
+    expect(row.levelXp).toBe(800);
+    expect(row.maxLives).toBe(6);
+    expect(row.lives).toBe(5);
+    expect(row.coins).toBe(250);
+    expect(row.livesHearts.length).toBe(6);
+    expect(row.livesHearts.filter(h => h.filled).length).toBe(5);
+    expect(row.livesHearts[5].filled).toBe(false);
+  });
+
+  it('buildHeartLives_returnsCorrectFilledArray_clampedWithinBounds', () => {
+    // GIVEN / WHEN / THEN
+    expect(buildHeartLives(0, 5)).toEqual([
+      { filled: false },
+      { filled: false },
+      { filled: false },
+      { filled: false },
+      { filled: false },
+    ]);
+    expect(buildHeartLives(3, 5)).toEqual([
+      { filled: true },
+      { filled: true },
+      { filled: true },
+      { filled: false },
+      { filled: false },
+    ]);
+    expect(buildHeartLives(5, 5)).toEqual([
+      { filled: true },
+      { filled: true },
+      { filled: true },
+      { filled: true },
+      { filled: true },
+    ]);
+  });
+
   it('toStudentRows_severalStudents_keepsTheGivenOrder', () => {
     // GIVEN
     const students = [student({ studentId: 'b' }), student({ studentId: 'a' })];
@@ -592,6 +666,14 @@ describe('toTableRows', () => {
     // THEN
     expect(row['evolution']).toBeUndefined();
     expect(row['lastActivity']).toBeUndefined();
+  });
+
+  it('toTableRows_student_includesGamificationSummaryInRow', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ passed: 4, livesExhausted: 2 }));
+
+    // THEN
+    expect(row['gamification']).toBe('Nivel 1 · 400/500 XP · 3/5 vidas · 100 monedas');
   });
 
   it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {

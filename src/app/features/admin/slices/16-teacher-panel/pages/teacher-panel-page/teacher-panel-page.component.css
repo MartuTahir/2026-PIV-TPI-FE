@@ -97,6 +97,28 @@
   color: var(--tpi-text-secondary);
 }
 
+.table-gamification-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.table-lives {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.table-heart {
+  color: var(--tpi-danger);
+}
+
+.table-heart.empty {
+  color: var(--tpi-text-secondary);
+  opacity: 0.6;
+}
+
 .header-actions {
   display: flex;
   flex-wrap: wrap;

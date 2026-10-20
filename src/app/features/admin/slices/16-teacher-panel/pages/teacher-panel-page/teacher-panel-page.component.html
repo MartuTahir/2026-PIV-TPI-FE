@@ -187,6 +187,30 @@
               {{ row['status'] }}
             }
           </ng-template>
+
+          <ng-template genericTableCell="gamification" let-row>
+            @if (studentRow(row); as student) {
+              <div class="table-gamification-cell">
+                <generic-level-badge [level]="student.level" size="sm" />
+                <div
+                  class="table-lives"
+                  [attr.aria-label]="student.lives + ' de ' + student.maxLives + ' vidas'"
+                >
+                  @for (heart of student.livesHearts; track $index) {
+                    <generic-icon
+                      [name]="heart.filled ? 'heart' : 'heart-empty'"
+                      [size]="14"
+                      class="table-heart"
+                      [class.empty]="!heart.filled"
+                    />
+                  }
+                </div>
+                <generic-coin-counter [count]="student.coins" size="sm" />
+              </div>
+            } @else {
+              {{ row['gamification'] }}
+            }
+          </ng-template>
         </generic-table>
       }
     }

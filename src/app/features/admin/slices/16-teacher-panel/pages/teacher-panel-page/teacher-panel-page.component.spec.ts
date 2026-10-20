@@ -8,7 +8,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
-import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCoinCounter,
+  GenericIcon,
+  GenericLevelBadge,
+  GenericProgress,
+} from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
@@ -2672,6 +2678,19 @@ describe('TeacherPanelPageComponent', () => {
       failedText: '0 fallidos',
       livesExhausted: 0,
       livesExhaustedText: '0 veces',
+      level: 1,
+      currentXp: 500,
+      levelXp: 500,
+      lives: 5,
+      maxLives: 5,
+      livesHearts: [
+        { filled: true },
+        { filled: true },
+        { filled: true },
+        { filled: true },
+        { filled: true },
+      ],
+      coins: 125,
       ...overrides,
     });
 
@@ -2831,6 +2850,29 @@ describe('TeacherPanelPageComponent', () => {
       expect(bar).not.toBeNull();
       expect(bar?.querySelector('app-teacher-panel-course-form')).not.toBeNull();
       expect(bar?.querySelector('.course-heading')).not.toBeNull();
+    });
+
+    it('table_rendersGamificationCell_withLevelBadgeCoinCounterAndLives', async () => {
+      // GIVEN: course opened with students
+      openCourse();
+      await answer(panel());
+
+      // THEN: gamification cell renders GenericLevelBadge, GenericCoinCounter and hearts GenericIcon
+      const levelBadges = fixture.debugElement.queryAll(By.directive(GenericLevelBadge));
+      expect(levelBadges.length).toBe(3);
+
+      const coinCounters = fixture.debugElement.queryAll(By.directive(GenericCoinCounter));
+      expect(coinCounters.length).toBe(3);
+
+      const heartIcons = fixture.debugElement
+        .queryAll(By.directive(GenericIcon))
+        .filter(
+          icon =>
+            (icon.componentInstance as GenericIcon).name() === 'heart' ||
+            (icon.componentInstance as GenericIcon).name() === 'heart-empty',
+        );
+      // 3 students * 5 hearts = 15 hearts
+      expect(heartIcons.length).toBe(15);
     });
   });
 });

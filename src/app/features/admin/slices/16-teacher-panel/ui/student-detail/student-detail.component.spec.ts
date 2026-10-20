@@ -2,7 +2,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCoinCounter,
+  GenericIcon,
+  GenericLevelBadge,
+  GenericProgress,
+  GenericXpBar,
+} from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
@@ -35,6 +42,19 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   failedText: '6 fallidos',
   livesExhausted: 3,
   livesExhaustedText: '3 veces',
+  level: 3,
+  currentXp: 250,
+  levelXp: 500,
+  lives: 4,
+  maxLives: 5,
+  livesHearts: [
+    { filled: true },
+    { filled: true },
+    { filled: true },
+    { filled: true },
+    { filled: false },
+  ],
+  coins: 125,
   ...overrides,
 });
 
@@ -286,7 +306,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const names = sections.map(section =>
       section.querySelector(`h3#${section.getAttribute('aria-labelledby')}`)?.textContent?.trim(),
     );
-    expect(names).toEqual(['Alumno', 'Desafíos', 'Riesgo y evolución']);
+    expect(names).toEqual(['Alumno', 'Desafíos', 'Riesgo y evolución', 'Gamificación']);
   });
 
   it('should give the close button a name that says what it closes', () => {
@@ -409,5 +429,55 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     // THEN
     expect(remindedStudent).toEqual(currentStudent);
+  });
+
+  it('should render gamification section with level badge, coin counter, hearts and xp bar', () => {
+    // GIVEN
+    show(
+      student({
+        level: 5,
+        currentXp: 300,
+        levelXp: 500,
+        lives: 3,
+        maxLives: 5,
+        livesHearts: [
+          { filled: true },
+          { filled: true },
+          { filled: true },
+          { filled: false },
+          { filled: false },
+        ],
+        coins: 200,
+      }),
+    );
+
+    // WHEN
+    const levelBadge = fixture.debugElement.query(By.directive(GenericLevelBadge));
+    const coinCounter = fixture.debugElement.query(By.directive(GenericCoinCounter));
+    const xpBar = fixture.debugElement.query(By.directive(GenericXpBar));
+    const icons = fixture.debugElement.queryAll(By.directive(GenericIcon));
+
+    // THEN
+    expect(levelBadge).toBeTruthy();
+    expect((levelBadge.componentInstance as GenericLevelBadge).level()).toBe(5);
+
+    expect(coinCounter).toBeTruthy();
+    expect((coinCounter.componentInstance as GenericCoinCounter).count()).toBe(200);
+
+    expect(xpBar).toBeTruthy();
+    const xpInstance = xpBar.componentInstance as GenericXpBar;
+    expect(xpInstance.currentXp()).toBe(300);
+    expect(xpInstance.levelXp()).toBe(500);
+
+    const heartIcons = icons.filter(
+      icon =>
+        (icon.componentInstance as GenericIcon).name() === 'heart' ||
+        (icon.componentInstance as GenericIcon).name() === 'heart-empty',
+    );
+    expect(heartIcons.length).toBe(5);
+    const filledHearts = heartIcons.filter(
+      icon => (icon.componentInstance as GenericIcon).name() === 'heart',
+    );
+    expect(filledHearts.length).toBe(3);
   });
 });

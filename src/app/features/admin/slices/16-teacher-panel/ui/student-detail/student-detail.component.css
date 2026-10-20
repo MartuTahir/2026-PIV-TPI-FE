@@ -102,6 +102,39 @@ dd {
 }
 
 /* Read by screen readers, invisible on screen. */
+.gamification-row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.lives-badge-container {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.detail-hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.detail-heart {
+  color: var(--tpi-danger);
+}
+
+.detail-heart.empty {
+  color: var(--tpi-text-secondary);
+  opacity: 0.6;
+}
+
+.detail-xp {
+  margin-top: 0.75rem;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

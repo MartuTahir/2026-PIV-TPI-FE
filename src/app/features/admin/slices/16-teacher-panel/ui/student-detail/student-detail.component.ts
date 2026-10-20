@@ -4,8 +4,12 @@ import {
   GenericAvatar,
   GenericBadge,
   GenericButton,
+  GenericCoinCounter,
   GenericDrawer,
+  GenericIcon,
+  GenericLevelBadge,
   GenericProgress,
+  GenericXpBar,
 } from '@2026-p4-fe/ui';
 
 import { StudentRowView } from '../../data-access/teacher-panel.view';
@@ -25,8 +29,12 @@ import { TPipe } from '../../../../../../core/i18n';
     GenericAvatar,
     GenericBadge,
     GenericButton,
+    GenericCoinCounter,
     GenericDrawer,
+    GenericIcon,
+    GenericLevelBadge,
     GenericProgress,
+    GenericXpBar,
     TPipe,
   ],
   templateUrl: './student-detail.component.html',

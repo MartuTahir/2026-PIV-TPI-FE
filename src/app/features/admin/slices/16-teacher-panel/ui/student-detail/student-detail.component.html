@@ -88,6 +88,38 @@
         }
       </section>
 
+      <section class="block wide" aria-labelledby="detail-gamification">
+        <h3 id="detail-gamification">Gamificación</h3>
+        <div class="gamification-row">
+          <generic-level-badge [level]="student.level" size="md" />
+          <generic-coin-counter [count]="student.coins" size="md" />
+          <div
+            class="lives-badge-container"
+            [attr.aria-label]="student.lives + ' de ' + student.maxLives + ' vidas'"
+          >
+            <div class="detail-hearts">
+              @for (heart of student.livesHearts; track $index) {
+                <generic-icon
+                  [name]="heart.filled ? 'heart' : 'heart-empty'"
+                  [size]="18"
+                  class="detail-heart"
+                  [class.empty]="!heart.filled"
+                />
+              }
+            </div>
+            <span class="muted">{{ student.lives }}/{{ student.maxLives }} vidas</span>
+          </div>
+        </div>
+        <div class="detail-xp">
+          <generic-xp-bar
+            [currentXp]="student.currentXp"
+            [levelXp]="student.levelXp"
+            [level]="student.level"
+            tone="primary"
+          />
+        </div>
+      </section>
+
       <div class="detail-actions wide">
         <generic-button variant="primary" size="sm" type="button" (click)="remind.emit(student)">
           {{ 'admin.teacherPanel.notice.open' | t }}
