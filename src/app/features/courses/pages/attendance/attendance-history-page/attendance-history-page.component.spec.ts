@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -100,6 +100,8 @@ describe('AttendanceHistoryPageComponent', () => {
   }
 
   beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-14T12:00:00Z'));
     saveRecords.mockReset();
     await TestBed.configureTestingModule({
       imports: [AttendanceHistoryPageComponent],
@@ -136,6 +138,10 @@ describe('AttendanceHistoryPageComponent', () => {
     fixture = TestBed.createComponent(AttendanceHistoryPageComponent);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('shows the totals and the rule of the cohort', () => {
