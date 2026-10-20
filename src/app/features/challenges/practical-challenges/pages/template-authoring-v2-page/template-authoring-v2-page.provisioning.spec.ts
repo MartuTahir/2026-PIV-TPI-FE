@@ -90,11 +90,11 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const banner = (): HTMLElement | null => host().querySelector('#provisioning-banner');
-  const saveButton = (): HTMLElement =>
-    host().querySelector<HTMLElement>('.challenge-actions generic-button[variant="gold"]')!;
-  const saveControl = (): HTMLButtonElement =>
-    saveButton().querySelector<HTMLButtonElement>('button')!;
-  const saveDisabled = (): boolean => saveControl().disabled;
+  const saveButton = (): HTMLButtonElement =>
+    host().querySelector<HTMLButtonElement>('.challenge-actions .save-button')!;
+  const saveControl = (): HTMLButtonElement => saveButton();
+  const saveDisabled = (): boolean =>
+    saveControl().disabled || saveControl().getAttribute('aria-disabled') === 'true';
 
   const render = (options: {
     files?: WorkspaceFileDto[];
@@ -191,10 +191,16 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
-    expect(saveControl().hasAttribute('disabled')).toBe(true);
-    // The reason is visible text next to the disabled control, not a title on its host.
-    expect(host().querySelector('#save-hint')?.textContent).toContain('cuando termine de crearse');
+    // The blocked Save stays keyboard reachable and points at its persistent reason.
+    expect(saveControl().disabled).toBe(false);
+    expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+    expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+    const hint = host().querySelector<HTMLElement>('#save-hint');
+    expect(hint?.textContent).toContain('cuando termine de crearse');
+    saveControl().focus();
+    expect(document.activeElement).toBe(saveControl());
     expect(saveButton().hasAttribute('title')).toBe(false);
+    saveControl().click();
     fixture.componentInstance.save();
     expect(api.syncTemplate).not.toHaveBeenCalled();
     expect(readAuthoringDraft(storage, 'challenge-1')?.files.length).toBe(2);
@@ -721,9 +727,64 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(banner()?.querySelector('[role="status"], [role="alert"]')).toBeNull();
     });
 
-    it('explains the disabled Save with visible text, only while there is something to save', () => {
+    it('announces a creation failure that arrives while another tab is open', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
       render({ status: 'PROVISIONING' });
-      expect(host().querySelector('#save-hint')).toBeNull();
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.activeTab()).toBe('calibration');
+      expect(
+        host()
+          .querySelector<HTMLElement>('.provisioning-banners')
+          ?.closest<HTMLElement>('.tab-panel')?.hidden,
+      ).toBe(true);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sr-status')?.textContent).toContain(
+        'No pudimos crear el repositorio',
+      );
+    });
+
+    it('keeps focus in the status region when a retry is accepted', () => {
+      api.retryProvisioning.mockReturnValue(of(reply('PROVISIONING')));
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+      const retry = host().querySelector<HTMLButtonElement>('#provisioning-banner button')!;
+      retry.focus();
+      expect(document.activeElement).toBe(retry);
+
+      retry.click();
+      fixture.detectChanges();
+
+      const region = host().querySelector<HTMLElement>('.provisioning-banners');
+      expect(region).not.toBeNull();
+      expect(document.activeElement).toBe(region);
+    });
+
+    it('returns focus to the retry button when the retry request fails', () => {
+      api.retryProvisioning.mockReturnValue(throwError(() => ({ status: 500 })));
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+      const retry = host().querySelector<HTMLButtonElement>('#provisioning-banner button')!;
+      retry.focus();
+
+      retry.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.provisioning.retryFailed()).toBe(true);
+      expect(document.activeElement).toBe(
+        host().querySelector<HTMLButtonElement>('#provisioning-banner button'),
+      );
+    });
+
+    it('keeps the blocked Save reason associated even before there is something to save', () => {
+      render({ status: 'PROVISIONING' });
+
+      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
+        'cuando termine de crearse',
+      );
+      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(saveControl().getAttribute('aria-disabled')).toBe('true');
 
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
@@ -731,6 +792,20 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
         'cuando termine de crearse',
       );
+      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+    });
+
+    it('keeps the failed creation reason associated with Save while there is nothing to save', () => {
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+
+      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
+        'Reintentá la creación del repositorio',
+      );
+      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+      saveControl().focus();
+      expect(document.activeElement).toBe(saveControl());
+      expect(saveDisabled()).toBe(true);
     });
 
     it('moves focus to the retry button when the creation fails', () => {

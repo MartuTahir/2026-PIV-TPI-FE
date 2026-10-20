@@ -31,7 +31,7 @@ import { ChallengeProvisioningStatus } from '../../data-access/challenge-authori
   selector: 'app-provisioning-banners',
   imports: [GenericButton, GenericCallout, TPipe],
   template: `
-    <div class="provisioning-banners" role="status" aria-live="polite">
+    <div #banners class="provisioning-banners" role="status" aria-live="polite" tabindex="-1">
       @if (status() === 'PROVISIONING') {
         <generic-callout
           id="provisioning-banner"
@@ -69,7 +69,7 @@ import { ChallengeProvisioningStatus } from '../../data-access/challenge-authori
               variant="secondary"
               size="sm"
               [disabled]="retrying()"
-              (click)="retry.emit()"
+              (click)="requestRetry()"
             >
               {{
                 (retrying() ? 'challengeProvisioning.retrying' : 'challengeProvisioning.retry') | t
@@ -149,20 +149,47 @@ export class ProvisioningBannersComponent {
   readonly useRepository = output<void>();
 
   private readonly injector = inject(Injector);
+  private readonly banners = viewChild<ElementRef<HTMLElement>>('banners');
   private readonly retryButton = viewChild<GenericButton, ElementRef<HTMLElement>>('retryButton', {
     read: ElementRef,
   });
   private previous: ChallengeProvisioningStatus | undefined;
+  private retryRequested = false;
 
   constructor() {
     effect(() => {
       const status = this.status();
       untracked(() => {
-        const wasProvisioning = this.previous === 'PROVISIONING';
+        const previous = this.previous;
         this.previous = status;
-        if (status === 'FAILED' && wasProvisioning) this.focusRetry();
+        if (status === 'FAILED' && previous === 'PROVISIONING') this.focusRetry();
+        if (this.retryRequested && previous === 'FAILED' && status === 'PROVISIONING') {
+          this.retryRequested = false;
+          this.focusBanners();
+        }
       });
     });
+    // If the retry request fails the button is rebuilt: return focus to it instead of losing it.
+    effect(() => {
+      const retrying = this.retrying();
+      const status = this.status();
+      untracked(() => {
+        if (this.retryRequested && !retrying && status === 'FAILED') {
+          this.retryRequested = false;
+          this.focusRetry();
+        }
+      });
+    });
+  }
+
+  /** Remembers that focus was on the retry button, so it is not lost when that button goes away. */
+  protected requestRetry(): void {
+    this.retryRequested = true;
+    this.retry.emit();
+  }
+
+  private focusBanners(): void {
+    afterNextRender(() => this.banners()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private focusRetry(): void {

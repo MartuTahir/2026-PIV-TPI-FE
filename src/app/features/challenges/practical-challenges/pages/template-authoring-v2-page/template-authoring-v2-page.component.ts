@@ -62,6 +62,7 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import {
   CHALLENGE_PROVISIONING_PROBLEM,
+  ChallengeProvisioningStatus,
   TemplateSource,
 } from '../../data-access/challenge-authoring.models';
 import {
@@ -161,19 +162,24 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             >
               {{ 'practicalAuthoringV2.cancel' | t }}
             </generic-button>
-            @if (!onRubric() && isDirty() && saveHint(); as hint) {
+            @if (!onRubric() && saveHint(); as hint) {
               <span id="save-hint" class="status">{{ hint }}</span>
             }
-            <generic-button
+            <button
+              genericButton
+              type="button"
               variant="gold"
               size="md"
-              [disabled]="!headerCanSave()"
+              class="save-button"
+              [attr.aria-disabled]="!onRubric() && !headerCanSave() ? 'true' : null"
+              [attr.aria-describedby]="!onRubric() && saveHint() ? 'save-hint' : null"
+              [disabled]="saveNativeDisabled()"
               (click)="saveHeader()"
             >
               {{
                 (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
               }}
-            </generic-button>
+            </button>
           </div>
         </header>
         <generic-tabs
@@ -736,6 +742,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   readonly baselineNotice = signal(false);
   private announceReady = false;
+  private previousProvisioningStatus: ChallengeProvisioningStatus | undefined;
   private seededFor: string | undefined;
   private redirectedChallengeId: string | undefined;
   private reportedFilesError: unknown;
@@ -811,6 +818,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
   readonly headerCanSave = computed(() =>
     this.onRubric() ? (this.rubricTab()?.canSaveChanges() ?? false) : this.canSave(),
+  );
+  /** Whether the repository state itself blocks saving, so Save must stay focusable. */
+  readonly saveBlocked = computed(() => this.saveBlockedKey() !== null);
+  /**
+   * Native disabled for the header Save. A blocked Save is never natively disabled: it stays in
+   * the tab order with `aria-disabled` and points at the hint that explains why it cannot save.
+   */
+  readonly saveNativeDisabled = computed(() =>
+    this.onRubric()
+      ? !this.headerCanSave()
+      : this.headerSaving() || (!this.headerDirty() && !this.saveBlocked()),
   );
 
   readonly pendingChanges = computed(() => {
@@ -998,6 +1016,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         } else if (this.announceReady && this.seededSource() !== 'SNAPSHOT') {
           this.announceReady = false;
           this.saveMessage.set(this.i18n.t('challengeProvisioning.ready'));
+        }
+      });
+    });
+    // The banners live region sits inside the content tab, which is hidden while another tab is
+    // open. A failure that arrives then is announced through the page's own status instead.
+    effect(() => {
+      const status = this.provisioning.status();
+      untracked(() => {
+        const previous = this.previousProvisioningStatus;
+        this.previousProvisioningStatus = status;
+        if (
+          status === 'FAILED' &&
+          previous !== undefined &&
+          previous !== 'FAILED' &&
+          this.activeTab() !== 'content'
+        ) {
+          this.saveMessage.set(this.i18n.t('challengeProvisioning.failedAnnouncement'));
         }
       });
     });
