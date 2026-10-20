@@ -355,7 +355,9 @@ describe('RankingPageComponent', () => {
     const help = el.querySelector('generic-disclosure.how-promo details');
 
     expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
-    expect(help?.textContent).toContain('más insignias, menos vidas perdidas y más ejercicios');
+    expect(help?.textContent).toContain(
+      'más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero',
+    );
     // The old notes below the table repeated the help: they are gone.
     expect(el.querySelector('p.foot')).toBeNull();
   });

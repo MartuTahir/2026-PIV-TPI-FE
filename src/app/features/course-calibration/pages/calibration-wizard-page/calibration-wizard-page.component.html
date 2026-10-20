@@ -1,0 +1,187 @@
+<section class="page" aria-labelledby="calibration-wizard-title">
+  <header class="header">
+    <generic-back-link [href]="backHref()" [label]="'courses.calibration.wizard.back' | t" />
+    <h2 id="calibration-wizard-title">{{ 'courses.calibration.wizard.title' | t }}</h2>
+    <p class="intro">{{ 'courses.calibration.wizard.intro' | t }}</p>
+  </header>
+
+  @if (!canWrite()) {
+    <generic-callout tone="info" [title]="'courses.calibration.wizard.readOnlyTitle' | t">
+      {{ 'courses.calibration.wizard.readOnly' | t }}
+    </generic-callout>
+  } @else if (loading()) {
+    <div class="loading" aria-busy="true">
+      <generic-skeleton variant="text" [lines]="3" />
+    </div>
+  } @else {
+    @if (wantedMissing()) {
+      <generic-callout tone="warning" [live]="true">
+        {{ 'courses.calibration.wizard.wantedMissing' | t }}
+      </generic-callout>
+    }
+    <generic-stepper
+      [steps]="steps()"
+      [currentIndex]="stepIndex()"
+      (stepClick)="goTo($event.index)"
+    />
+
+    @switch (step()) {
+      @case ('resources') {
+        <section class="step" aria-labelledby="wizard-resources-title">
+          <h3 id="wizard-resources-title">
+            {{ 'courses.calibration.wizard.steps.resources' | t }}
+          </h3>
+          @if (rubricOptions().length === 0 || goldenSetOptions().length === 0) {
+            <generic-callout tone="warning" [title]="'courses.calibration.wizard.missingTitle' | t">
+              {{ 'courses.calibration.wizard.missing' | t }}
+            </generic-callout>
+          } @else {
+            <div class="form">
+              <generic-select
+                [label]="'courses.calibration.start.rubric' | t"
+                [options]="rubricOptions()"
+                [disabled]="busy()"
+                [(value)]="rubricId"
+              />
+              <generic-select
+                [label]="'courses.calibration.start.goldenSet' | t"
+                [options]="goldenSetOptions()"
+                [disabled]="busy()"
+                [(value)]="goldenSetId"
+              />
+            </div>
+          }
+          <div class="actions">
+            <generic-button
+              variant="primary"
+              [disabled]="busy() || !ready()"
+              (click)="saveResources()"
+            >
+              {{
+                (busy() ? 'courses.calibration.wizard.saving' : 'courses.calibration.wizard.next')
+                  | t
+              }}
+            </generic-button>
+          </div>
+        </section>
+      }
+      @case ('skills') {
+        <section class="step" aria-labelledby="wizard-skills-title">
+          <h3 id="wizard-skills-title">{{ 'courses.calibration.wizard.steps.skills' | t }}</h3>
+          <p class="muted">{{ 'courses.calibration.wizard.skillsIntro' | t }}</p>
+          @if (limits.value(); as limit) {
+            <p class="muted">
+              {{
+                'courses.calibration.wizard.skillLimits'
+                  | t
+                    : {
+                        count: limit.max_skill_count ?? '—',
+                        size: kilobytes(limit.max_skill_bytes),
+                      }
+              }}
+            </p>
+          }
+          @if (skills().length > 0) {
+            <ul class="skills" [attr.aria-label]="'courses.calibration.wizard.attached' | t">
+              @for (skill of skills(); track skill.id) {
+                <li>{{ skill.name }}</li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">{{ 'courses.calibration.wizard.noSkills' | t }}</p>
+          }
+          <div class="actions">
+            <generic-button variant="ghost" [disabled]="busy()" (click)="back()">
+              {{ 'courses.calibration.wizard.previous' | t }}
+            </generic-button>
+            <generic-import-button
+              accept=".md,text/markdown"
+              [multiple]="true"
+              variant="secondary"
+              [disabled]="busy()"
+              [label]="'courses.calibration.wizard.addSkill' | t"
+              (filesSelected)="addSkills($event)"
+            />
+            <!-- ui-review: each step is an exclusive @switch branch; only one primary shows at a time -->
+            <generic-button variant="primary" [disabled]="busy()" (click)="goTo(2)">
+              {{ 'courses.calibration.wizard.next' | t }}
+            </generic-button>
+          </div>
+        </section>
+      }
+      @case ('confirm') {
+        <section class="step" aria-labelledby="wizard-confirm-title">
+          <h3 id="wizard-confirm-title">{{ 'courses.calibration.wizard.steps.confirm' | t }}</h3>
+          <dl class="summary">
+            <div>
+              <dt>{{ 'courses.calibration.start.rubric' | t }}</dt>
+              <dd>
+                {{ selectedRubric()?.name }} ·
+                {{
+                  'courses.calibration.wizard.version'
+                    | t: { version: selectedRubric()?.version ?? '—' }
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'courses.calibration.start.goldenSet' | t }}</dt>
+              <dd>
+                {{ selectedGoldenSet()?.name }} ·
+                {{
+                  'courses.calibration.wizard.cases'
+                    | t: { count: selectedGoldenSet()?.cases?.length ?? 0 }
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'courses.calibration.wizard.skillsLabel' | t }}</dt>
+              <dd>{{ skills().length }}</dd>
+            </div>
+          </dl>
+          @if (limits.value(); as limit) {
+            <p class="muted">
+              {{
+                'courses.calibration.wizard.requestLimits'
+                  | t
+                    : {
+                        requests: limit.max_requests_per_window ?? '—',
+                        minutes: (limit.window_seconds ?? 0) / 60,
+                      }
+              }}
+            </p>
+          }
+          <p class="muted">{{ 'courses.calibration.wizard.noCancel' | t }}</p>
+          <div class="actions">
+            <generic-button variant="ghost" [disabled]="busy()" (click)="back()">
+              {{ 'courses.calibration.wizard.previous' | t }}
+            </generic-button>
+            <!-- ui-review: each step is an exclusive @switch branch; only one primary shows at a time -->
+            <generic-button variant="primary" [disabled]="busy()" (click)="launch()">
+              {{
+                (busy()
+                  ? 'courses.calibration.wizard.launching'
+                  : 'courses.calibration.wizard.launch'
+                ) | t
+              }}
+            </generic-button>
+          </div>
+        </section>
+      }
+    }
+
+    @if (error(); as message) {
+      <generic-callout tone="danger" [live]="true">
+        <p>{{ message }}</p>
+        @if (stale()) {
+          <a
+            class="link"
+            [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+            [queryParams]="{ tab: 'calibration' }"
+          >
+            {{ 'courses.calibration.wizard.backToCourse' | t }}
+          </a>
+        }
+      </generic-callout>
+    }
+  }
+</section>

@@ -1,7 +1,8 @@
-<generic-modal
+<generic-drawer
   [open]="open()"
   (openChange)="onOpenChange($event)"
-  size="lg"
+  side="right"
+  size="xl"
   [title]="'rubricAuthoring.style.dialog.title' | t"
   [subtitle]="'rubricAuthoring.style.dialog.subtitle' | t"
   [closeLabel]="'rubricAuthoring.style.dialog.close' | t"
@@ -92,4 +93,4 @@
       </generic-button>
     }
   </div>
-</generic-modal>
+</generic-drawer>

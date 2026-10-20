@@ -1,7 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-
-import { GenericModal } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
@@ -250,65 +247,101 @@ describe('ResolutionSpaceComponent', () => {
       expect(component.confirmOpen()).toBe(false);
     });
 
-    /** Footer buttons of the delivery dialog: [cancel, confirm]. */
-    const dialogButtons = (): HTMLElement[] =>
+    /** Buttons of the delivery confirmation: [cancel, confirm]. */
+    const dialogButtons = (): HTMLButtonElement[] =>
       Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-          'generic-modal [footer] generic-button',
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          'generic-confirm-modal button',
         ),
       );
 
-    /** Native button rendered by a GenericButton host. */
-    const nativeButton = (host: HTMLElement): HTMLButtonElement => host.querySelector('button')!;
-
-    it('asks for the delivery in a dialog that starts on cancel and submits once confirmed', () => {
+    it('asks for the delivery with the destructive kit confirmation and submits once confirmed', () => {
       fixture.componentRef.setInput('files', files);
       fixture.detectChanges();
       const component = fixture.componentInstance;
-      component.confirmOpen.set(true);
+      component.requestSubmit();
       fixture.detectChanges();
 
       let emitted: WorkspaceFileDto[] | undefined;
       component.submitRequested.subscribe(value => (emitted = value));
-      const modal = fixture.debugElement.query(By.directive(GenericModal))
-        .componentInstance as GenericModal;
-      expect(modal.title()).toBe('¿Entregar el intento?');
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+      expect(dialog?.textContent).toContain('¿Entregar el intento?');
+      expect(dialog?.textContent).toContain('Esta acción es irreversible');
       const [cancel, confirm] = dialogButtons();
-      expect(cancel.hasAttribute('cdkFocusInitial')).toBe(true);
-      expect(nativeButton(confirm).disabled).toBe(false);
+      expect(cancel.textContent).toContain('Cancelar');
+      expect(confirm.classList).toContain('tpi-btn-danger');
 
-      nativeButton(confirm).click();
+      confirm.click();
       fixture.detectChanges();
 
       expect(emitted).toEqual(files);
       expect(component.confirmOpen()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal'),
+      ).toBeNull();
     });
 
-    it('does not emit or close the confirmation if changes became dirty', () => {
+    it('closes without submitting when the delivery is cancelled', () => {
       fixture.componentRef.setInput('files', files);
       fixture.detectChanges();
       const component = fixture.componentInstance;
-      component.confirmOpen.set(true);
-      fixture.detectChanges();
-      fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
-      fixture.detectChanges();
-
       let emitted = false;
       component.submitRequested.subscribe(() => (emitted = true));
-      const confirm = dialogButtons()[1];
-      expect(nativeButton(confirm).disabled).toBe(true);
-      confirm.click();
-      nativeButton(confirm).click();
+      component.requestSubmit();
+      fixture.detectChanges();
+
+      dialogButtons()[0].click();
       fixture.detectChanges();
 
       expect(emitted).toBe(false);
-      expect(component.confirmOpen()).toBe(true);
-      const warning = (fixture.nativeElement as HTMLElement).querySelector(
-        'generic-modal generic-callout',
+      expect(component.confirmOpen()).toBe(false);
+    });
+
+    it('never opens the confirmation while the snapshot cannot be submitted', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+      fixture.detectChanges();
+
+      fixture.componentInstance.requestSubmit();
+
+      expect(fixture.componentInstance.confirmOpen()).toBe(false);
+    });
+
+    it('ignores Ctrl+S while the confirmation is open, so the snapshot cannot change under it', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const saveSpy = vi.spyOn(fixture.componentInstance.saveRequested, 'emit');
+      fixture.componentInstance.requestSubmit();
+
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }),
       );
-      expect(warning?.textContent).toContain(
-        'Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.',
-      );
+
+      expect(saveSpy).not.toHaveBeenCalled();
+    });
+
+    it('drops a stale confirmation and says the entrega did not happen', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.requestSubmit();
+      fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+      let emitted = false;
+      component.submitRequested.subscribe(() => (emitted = true));
+
+      component.confirmSubmit();
+      fixture.detectChanges();
+
+      expect(emitted).toBe(false);
+      expect(component.confirmOpen()).toBe(false);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('generic-callout')?.textContent).toContain('No se entregó');
+
+      component.requestSubmit();
+      fixture.detectChanges();
+      expect(component.submitNotDone()).toBe(false);
     });
 
     it('routes Ctrl+S and Cmd+S through the explicit save action', () => {

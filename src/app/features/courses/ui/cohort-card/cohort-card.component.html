@@ -58,107 +58,118 @@
     [attr.aria-labelledby]="'cohort-title-' + cohort().id"
     (keydown.enter)="onCardEnter($event)"
   >
-    <div class="row-main">
-      <div class="row-title-section">
-        <div class="row-title-group">
-          <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
-            @if (color()) {
-              <span
-                class="color-mark"
-                [style.background]="color() | visionColor"
-                aria-hidden="true"
-              ></span>
-            }
-            {{ displayName() }}
-          </h2>
-          <div class="status-badge-container">
-            <generic-badge
-              [tone]="statusInfo().tone"
-              appearance="solid"
-              size="sm"
-              [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
-            >
-              <span class="badge-content">
-                <generic-icon [name]="statusInfo().icon" [size]="14" />
-                <span class="badge-text">{{ statusInfo().label | t }}</span>
-              </span>
-            </generic-badge>
-          </div>
-        </div>
-
-        <span class="period-text" [attr.aria-label]="'courses.card.periodAria' | t">
-          <generic-icon name="clock" [size]="14" />
-          <span class="dates-text">{{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
-          @if (durationLabel()) {
-            <span class="duration-hint">{{ durationLabel() }}</span>
+    <div class="row-head">
+      <div class="row-title-group">
+        <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
+          @if (color()) {
+            <span
+              class="color-mark"
+              [style.background]="color() | visionColor"
+              aria-hidden="true"
+            ></span>
           }
-        </span>
+          {{ displayName() }}
+        </h2>
+        <div class="status-badge-container">
+          <generic-badge
+            [tone]="statusInfo().tone"
+            appearance="soft"
+            size="sm"
+            [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
+          >
+            <span class="badge-content">
+              <generic-icon [name]="statusInfo().icon" [size]="14" />
+              <span class="badge-text">{{ statusInfo().label | t }}</span>
+            </span>
+          </generic-badge>
+        </div>
       </div>
 
-      @if (shortDescription()) {
-        <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
-      }
+      <div class="row-head-side">
+        @if (cohort().invitationCode) {
+          <app-invitation-code-chip [code]="cohort().invitationCode!" layout="inline" />
+        }
 
-      <div class="row-meta">
-        <div class="row-team-group">
-          @if (tutorsList().length > 0) {
-            <app-course-team-chips [members]="tutorsList()" [showLabel]="false" />
-          } @else {
-            <span class="prof-text">{{ professorsDisplay() }}</span>
+        <div class="row-action">
+          <generic-button
+            variant="gold"
+            size="sm"
+            [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+            (click)="openRoadmap.emit(cohort())"
+          >
+            <generic-icon name="star" [size]="14" />
+            {{ 'courses.card.roadmap' | t }}
+          </generic-button>
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/ranking', cohort().id]"
+            [attr.aria-label]="'courses.card.rankingAria' | t: { name: displayName() }"
+          >
+            <generic-icon name="trophy" [size]="16" />
+            {{ 'courses.card.ranking' | t }}
+          </a>
+          <generic-button
+            variant="primary"
+            size="sm"
+            [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
+            (click)="onViewCohort()"
+          >
+            {{ 'courses.card.viewCourse' | t }}
+            <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </generic-button>
+          @if (!canMutate()) {
+            <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
           }
         </div>
-
-        @if (settings().tags && settings().tags.length > 0) {
-          <div class="row-tags-group">
-            <app-course-tags [tags]="settings().tags" />
-          </div>
-        }
       </div>
     </div>
 
-    <div class="row-side">
-      @if (cohort().invitationCode) {
-        <div class="row-code-group">
-          <app-invitation-code-chip [code]="cohort().invitationCode!" layout="inline" />
-        </div>
+    <span class="period-text" [attr.aria-label]="'courses.card.periodAria' | t">
+      <generic-icon name="clock" [size]="14" />
+      <span class="dates-text">{{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
+      @if (durationLabel()) {
+        <span class="duration-hint">{{ durationLabel() }}</span>
       }
+    </span>
 
-      <div class="row-action">
-        <generic-button
-          variant="gold"
-          size="sm"
-          [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
-          (click)="openRoadmap.emit(cohort())"
-        >
-          <generic-icon name="star" [size]="14" />
-          {{ 'courses.card.roadmap' | t }}
-        </generic-button>
-        <a
-          genericButton
-          variant="secondary"
-          size="sm"
-          [routerLink]="['/ranking', cohort().id]"
-          [attr.aria-label]="'courses.card.rankingAria' | t: { name: displayName() }"
-        >
-          <generic-icon name="trophy" [size]="16" />
-          {{ 'courses.card.ranking' | t }}
-        </a>
-        <generic-button
-          variant="primary"
-          size="sm"
-          [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
-          (click)="onViewCohort()"
-        >
-          {{ 'courses.card.viewCourse' | t }}
-          <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
-        </generic-button>
-        @if (!canMutate()) {
-          <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+    @if (shortDescription()) {
+      <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
+    }
+
+    <div class="row-meta">
+      <div class="row-team-group" [id]="'cohort-team-' + cohort().id">
+        @if (tutorsList().length > 0) {
+          <app-course-team-chips [members]="rowTeam()" [showLabel]="false" />
+          @if (extraTeamCount() > 0) {
+            <generic-button
+              variant="quiet"
+              size="sm"
+              [ariaExpanded]="teamExpanded()"
+              [ariaControls]="'cohort-team-' + cohort().id"
+              (click)="toggleTeam()"
+            >
+              {{
+                teamExpanded()
+                  ? ('courses.card.showLessTeam' | t)
+                  : ('courses.card.showMoreTeam' | t)
+              }}
+            </generic-button>
+          }
+        } @else {
+          <span class="prof-text">{{ professorsDisplay() }}</span>
         }
       </div>
+
+      @if (settings().tags && settings().tags.length > 0) {
+        <div class="row-tags-group">
+          <app-course-tags [tags]="settings().tags" />
+        </div>
+      }
     </div>
   </article>
 } @else {
