@@ -5,8 +5,10 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
+import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
@@ -2799,6 +2801,36 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(comp.selectedStudentId()).toBe('stu-1');
+    });
+
+    it('table_rendersGenericProgressAndGenericBadge_forChallengesAndStatusColumns', async () => {
+      // GIVEN: course opened with students
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const progressDebugElements = fixture.debugElement.queryAll(By.directive(GenericProgress));
+      expect(progressDebugElements.length).toBe(3);
+
+      const badgeDebugElements = fixture.debugElement.queryAll(
+        By.css('generic-table tbody tr td:nth-child(4) generic-badge'),
+      );
+      expect(badgeDebugElements.length).toBe(3);
+      expect((badgeDebugElements[0].componentInstance as GenericBadge).tone()).toBe('danger');
+      expect((badgeDebugElements[1].componentInstance as GenericBadge).tone()).toBe('gold');
+      expect((badgeDebugElements[2].componentInstance as GenericBadge).tone()).toBe('success');
+    });
+
+    it('courseSelectionBar_groupsPickerAndHeadingToEliminateDeadAreas', async () => {
+      // GIVEN: course opened
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const bar = element().querySelector('.course-selection-bar');
+      expect(bar).not.toBeNull();
+      expect(bar?.querySelector('app-teacher-panel-course-form')).not.toBeNull();
+      expect(bar?.querySelector('.course-heading')).not.toBeNull();
     });
   });
 });

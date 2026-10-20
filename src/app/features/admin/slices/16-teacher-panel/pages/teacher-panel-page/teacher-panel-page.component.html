@@ -19,19 +19,22 @@
     }
   </header>
 
-  <!-- The course is picked in the page, not in a card of its own: it is one field. -->
-  <app-teacher-panel-course-form
-    [courseId]="course()"
-    (courseSelected)="onCourseSelected($event)"
-  />
+  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
+  <div class="course-selection-bar">
+    <app-teacher-panel-course-form
+      class="course-picker-control"
+      [courseId]="course()"
+      (courseSelected)="onCourseSelected($event)"
+    />
 
-  @if (courseHeading(); as heading) {
-    <!-- The course by its name; when no name could be read it says so, never the identifier. -->
-    <div class="course-heading">
-      <generic-title [level]="3">{{ heading.name }}</generic-title>
-      <p class="course-detail">{{ heading.detail }}</p>
-    </div>
-  }
+    @if (courseHeading(); as heading) {
+      <!-- The course by its name; when no name could be read it says so, never the identifier. -->
+      <div class="course-heading">
+        <generic-title [level]="3">{{ heading.name }}</generic-title>
+        <p class="course-detail">{{ heading.detail }}</p>
+      </div>
+    }
+  </div>
 
   @if (!course()) {
     <generic-empty-state
@@ -154,7 +157,37 @@
           [searchable]="false"
           [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
-        />
+        >
+          <ng-template genericTableCell="challenges" let-row>
+            @if (studentRow(row); as student) {
+              <div class="table-challenges-cell">
+                <generic-progress
+                  size="sm"
+                  [value]="student.passed"
+                  [max]="student.progressMax"
+                  [tone]="student.progressTone"
+                  [label]="student.passed + ' de ' + student.attempts + ' aprobados'"
+                  [showPercent]="true"
+                />
+                <span class="challenges-ratio-text">
+                  {{ student.passed }}/{{ student.attempts }} aprobados
+                </span>
+              </div>
+            } @else {
+              {{ row['challenges'] }}
+            }
+          </ng-template>
+
+          <ng-template genericTableCell="status" let-row>
+            @if (studentRow(row); as student) {
+              <generic-badge [tone]="student.riskTone" size="sm">
+                {{ student.riskWords }}
+              </generic-badge>
+            } @else {
+              {{ row['status'] }}
+            }
+          </ng-template>
+        </generic-table>
       }
     }
   }

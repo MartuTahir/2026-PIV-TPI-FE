@@ -19,9 +19,11 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericInput,
+  GenericProgress,
   GenericSpinner,
   GenericTable,
   GenericTableAction,
+  GenericTableCell,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -106,8 +108,10 @@ export const SEARCH_MIN_LENGTH = 2;
     GenericCallout,
     GenericEmptyState,
     GenericInput,
+    GenericProgress,
     GenericSpinner,
     GenericTable,
+    GenericTableCell,
     GenericTitle,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
@@ -323,6 +327,12 @@ export class TeacherPanelPageComponent {
 
   /** Rows of the kit table. */
   readonly tableRows = computed(() => toTableRows(this.rows()));
+
+  /** Looks up the typed StudentRowView for a table row (Taiga #11109). */
+  studentRow(row: GenericTableRow): StudentRowView | undefined {
+    const id = typeof row['id'] === 'string' ? row['id'] : '';
+    return this.rows().find(r => r.studentId === id);
+  }
 
   readonly columns = STUDENT_TABLE_COLUMNS;
   readonly actions = STUDENT_TABLE_ACTIONS;
