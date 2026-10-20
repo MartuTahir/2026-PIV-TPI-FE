@@ -12859,8 +12859,7 @@
     "noNodes": "This unit has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",
-    "backClassesCaps": "← MY COURSES",
-    "castleWaits": "The castle awaits…",
+    "finalWaits": "The end of the path awaits…",
     "castleHint": "Complete towers and chests. Follow the road 👣",
     "materialFailed": "We could not open the material, try again",
     "finish": "Finish ✅",
@@ -12986,12 +12985,8 @@
     }
   },
   "nodeDetail": {
-    "title": "Title",
-    "type": "Type",
-    "status": "Status",
     "read": "Read",
     "pending": "Pending",
-    "mandatoryness": "Requirement",
     "mandatory": "Mandatory",
     "optional": "Optional",
     "lockedTitle": "Locked content",
@@ -13384,18 +13379,6 @@
     "day": "Day",
     "sunset": "Sunset",
     "night": "Night",
-    "biome": {
-      "desert": "Desert",
-      "snow": "Snow",
-      "lava": "Lava",
-      "space": "Moon",
-      "japan": "Japan",
-      "zombie": "Zombie",
-      "cyberpunk": "Cyberpunk",
-      "cemetery": "Cemetery",
-      "pirate": "Pirate island",
-      "meadow": "Meadow"
-    },
     "unitLocked": {
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",

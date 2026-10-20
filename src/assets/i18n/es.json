@@ -12878,8 +12878,7 @@
     "noNodes": "Esta unidad todavía no tiene nodos.",
     "completed": "¡Unidad completada!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} cofres",
-    "backClassesCaps": "← MIS CURSOS",
-    "castleWaits": "El castillo aguarda…",
+    "finalWaits": "El final del camino te espera…",
     "castleHint": "Completa torres y cofres. Sigue el camino 👣",
     "materialFailed": "No pudimos abrir el material, intentá de nuevo",
     "finish": "Finalizar ✅",
@@ -13005,12 +13004,8 @@
     }
   },
   "nodeDetail": {
-    "title": "Título",
-    "type": "Tipo",
-    "status": "Estado",
     "read": "Leído",
     "pending": "Pendiente",
-    "mandatoryness": "Obligatoriedad",
     "mandatory": "Obligatorio",
     "optional": "Opcional",
     "lockedTitle": "Contenido bloqueado",
@@ -13403,18 +13398,6 @@
     "day": "Día",
     "sunset": "Ocaso",
     "night": "Noche",
-    "biome": {
-      "desert": "Desierto",
-      "snow": "Nieve",
-      "lava": "Lava",
-      "space": "Luna",
-      "japan": "Japón",
-      "zombie": "Zombie",
-      "cyberpunk": "Cyberpunk",
-      "cemetery": "Cementerio",
-      "pirate": "Isla pirata",
-      "meadow": "Pradera"
-    },
     "unitLocked": {
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
