@@ -169,6 +169,28 @@ export interface DomainsConsumption {
   items: DomainConsumption[];
 }
 
+/**
+ * The ranking with every domain of the closed list: the service only sends the domains with calls,
+ * so the missing ones are added in zero, after the ones that came and in the order of the list.
+ *
+ * @param items domains as the service sent them, sorted by cost.
+ * @returns the same items followed by the domains without usage.
+ */
+export function withAllDomains(items: readonly DomainConsumption[]): DomainConsumption[] {
+  const present = new Set(items.map(item => item.domain));
+  const missing = AI_DOMAINS.filter(domain => !present.has(domain)).map(domain => ({
+    domain,
+    calls: 0,
+    tokensIn: 0,
+    tokensOut: 0,
+    costUsd: '0.0000',
+    avgCostPerCallUsd: '0.0000',
+    errors: 0,
+    errorRatePct: '0.00',
+  }));
+  return [...items, ...missing];
+}
+
 /** Latency of the calls of a domain, in milliseconds. */
 export interface LatencyMs {
   p50: number;
@@ -238,6 +260,9 @@ export interface UsersQuery {
   size: number;
 }
 
+/** Query of every row of a role: the screen asks for all the pages and sorts and pages them. */
+export type AllUsersQuery = Omit<UsersQuery, 'page' | 'size'>;
+
 /** Highest page size the users endpoint accepts. */
 export const USERS_MAX_PAGE_SIZE = 100;
 
@@ -261,13 +286,13 @@ export interface CoursePool {
 }
 
 /**
- * Pagination of the users screen. The 3.7.0 contract has not published its fields yet: check them
- * against the OpenAPI once it is merged.
+ * Pagination of the users screen, as llm-service answers it (`total_items`, not `total_elements`).
+ * The screen only reads `totalPages`, to ask for the rest of the pages; it counts the rows itself.
  */
 export interface UsersPage {
   number: number;
   size: number;
-  totalElements: number;
+  totalItems: number;
   totalPages: number;
 }
 

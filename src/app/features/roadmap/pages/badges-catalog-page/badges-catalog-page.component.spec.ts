@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -25,13 +25,19 @@ interface BadgesCatalogInternals {
   iconSel: WritableSignal<string | null>;
   type: WritableSignal<BadgeType>;
   criterion: WritableSignal<BadgeCriterion | null>;
-  create: (e: Event) => void;
+  submit: (e: Event) => void;
+  editing: Signal<BadgeCatalog | null>;
+  description: WritableSignal<string>;
+  startEdit: (badge: BadgeCatalog) => void;
+  cancelForm: () => void;
+  formValid: Signal<boolean>;
   icon: (i: BadgeCatalog) => unknown;
 }
 
 interface BadgesDataPortMock {
   getCatalog: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
+  update: ReturnType<typeof vi.fn>;
   getStudentBadges: ReturnType<typeof vi.fn>;
 }
 
@@ -61,6 +67,7 @@ describe('BadgesCatalogPageComponent', () => {
     badgesDataMock = {
       getCatalog: vi.fn(() => of(initialBadges)),
       create: vi.fn(() => of(SAMPLE_BADGE)),
+      update: vi.fn(() => of(SAMPLE_BADGE)),
       getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
     };
 
@@ -223,7 +230,7 @@ describe('BadgesCatalogPageComponent', () => {
     harness.detectChanges();
 
     const fakeEvent = new Event('submit');
-    comp.create(fakeEvent);
+    comp.submit(fakeEvent);
 
     expect(badgesDataMock.create).toHaveBeenCalledWith(COURSE_ID, {
       name: 'Nueva Medalla',
@@ -254,7 +261,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.criterion.set('ZONE_P90');
     harness.detectChanges();
 
-    comp.create(new Event('submit'));
+    comp.submit(new Event('submit'));
     harness.detectChanges();
 
     expect(comp.saving()).toBe(false);
@@ -282,7 +289,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.criterion.set('ZONE_P90');
     harness.detectChanges();
 
-    comp.create(new Event('submit'));
+    comp.submit(new Event('submit'));
     harness.detectChanges();
 
     const nameInput =
@@ -315,7 +322,7 @@ describe('BadgesCatalogPageComponent', () => {
     comp.criterion.set('ZONE_P90');
     harness.detectChanges();
 
-    comp.create(new Event('submit'));
+    comp.submit(new Event('submit'));
     harness.detectChanges();
 
     expect(comp.saving()).toBe(false);
@@ -342,11 +349,258 @@ describe('BadgesCatalogPageComponent', () => {
     comp.criterion.set('ZONE_P90');
     harness.detectChanges();
 
-    comp.create(new Event('submit'));
+    comp.submit(new Event('submit'));
     harness.detectChanges();
 
     const text = harness.routeNativeElement!.querySelector('[role="alert"]')?.textContent;
     expect(text).toContain('Algo falló al crear la insignia.');
     expect(text).not.toContain('Http failure');
+  });
+  describe('editing a badge of the course (HU-20, T-30.1)', () => {
+    const SYSTEM_BADGE: BadgeCatalog = {
+      badgeId: 'sys-1',
+      code: 'badge_first_try',
+      name: 'Primer intento',
+      description: 'Insignia del sistema',
+      type: 'CROSS_CUTTING',
+      origin: 'SYSTEM',
+      pendingIcon: false,
+    };
+    const PER_NODE_BADGE: BadgeCatalog = {
+      badgeId: 'b-9',
+      code: 'GENERIC_SWORD',
+      name: 'Experto en funcines',
+      description: 'Completá el desafío de Funciones.',
+      type: 'PER_NODE',
+      origin: 'TEACHER',
+      pendingIcon: false,
+      criterion: 'SPECIFIC_MANDATORY_NODE',
+      nodeId: 'node-7',
+    };
+
+    async function open(badges: BadgeCatalog[]): Promise<BadgesCatalogInternals> {
+      await setup(badges);
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+      return component as unknown as BadgesCatalogInternals;
+    }
+
+    function editButtons(): HTMLElement[] {
+      return [...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.catalog-card-edit')];
+    }
+
+    /** Button of the icon picker for this icon code (the picker's keys are lower case). */
+    function iconOption(code: string): HTMLButtonElement | null {
+      return harness.routeNativeElement!.querySelector<HTMLButtonElement>(
+        `.icon-option[aria-label="${code}"]`,
+      );
+    }
+
+    it('offers Edit only on the badges of the course, never on the system ones (DEC-006)', async () => {
+      await open([SYSTEM_BADGE, PER_NODE_BADGE]);
+
+      const buttons = editButtons();
+
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Editar la insignia Experto en funcines',
+      );
+    });
+
+    it('opens the form with the name, description and icon of the badge', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+
+      comp.startEdit(PER_NODE_BADGE);
+      harness.detectChanges();
+      const text = harness.routeNativeElement!.textContent ?? '';
+
+      expect(comp.editing()).toEqual(PER_NODE_BADGE);
+      expect(comp.name()).toBe('Experto en funcines');
+      expect(comp.description()).toBe('Completá el desafío de Funciones.');
+      // The backend sends the code in upper case: the picker still shows the badge's icon chosen.
+      expect(iconOption('generic_sword')?.getAttribute('aria-pressed')).toBe('true');
+      expect(text).toContain('Editar insignia');
+      expect(text).toContain('guardar cambios');
+      // The rule is not edited here: no type nor criterion fields.
+      expect(text).not.toContain('Tipo');
+    });
+
+    it('saves the edited name, description and icon keeping the rule, then reloads the catalog', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      comp.startEdit(PER_NODE_BADGE);
+      harness.detectChanges();
+      comp.name.set('Experto en funciones');
+      comp.description.set('Superá el desafío de Funciones.');
+      iconOption('generic_gem')!.click();
+      harness.detectChanges();
+
+      expect(iconOption('generic_gem')?.getAttribute('aria-pressed')).toBe('true');
+      expect(iconOption('generic_sword')?.getAttribute('aria-pressed')).toBe('false');
+
+      comp.submit(new Event('submit'));
+
+      expect(badgesDataMock.update).toHaveBeenCalledWith(COURSE_ID, 'b-9', {
+        name: 'Experto en funciones',
+        description: 'Superá el desafío de Funciones.',
+        icon: 'generic_gem',
+        type: 'PER_NODE',
+        criterion: 'SPECIFIC_MANDATORY_NODE',
+        valueCriterion: undefined,
+        nodeId: 'node-7',
+      });
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+      expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(2);
+      expect(comp.showForm()).toBe(false);
+      expect(comp.editing()).toBeNull();
+    });
+
+    it('takes the focus to the name field when the edit form opens', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+
+      comp.startEdit(PER_NODE_BADGE);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+
+      expect(document.activeElement).toBe(
+        harness.routeNativeElement!.querySelector('input[name="nombre"]'),
+      );
+    });
+
+    it('keeps the form open and says why when the new name is already taken (409)', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      badgesDataMock.update.mockReturnValue(
+        throwError(() => new BadgesApiError('update', 409, 'badge.duplicate-name', 'dup')),
+      );
+      comp.startEdit(PER_NODE_BADGE);
+
+      comp.submit(new Event('submit'));
+      harness.detectChanges();
+      const text = harness.routeNativeElement!.textContent ?? '';
+
+      expect(comp.showForm()).toBe(true);
+      expect(text).toContain('No se pudo guardar la insignia');
+      expect(text).toContain('Ya existe una insignia con este nombre');
+    });
+
+    it('starts a new badge clean after a cancelled edit, and creates it instead of updating the old one', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      badgesDataMock.update.mockReturnValue(
+        throwError(() => new BadgesApiError('update', 409, 'badge.duplicate-name', 'dup')),
+      );
+      comp.startEdit(PER_NODE_BADGE);
+      comp.submit(new Event('submit'));
+      comp.cancelForm();
+
+      comp.showForm.set(true);
+      harness.detectChanges();
+      const text = harness.routeNativeElement!.textContent ?? '';
+
+      expect(comp.editing()).toBeNull();
+      expect(comp.name()).toBe('');
+      expect(comp.description()).toBe('');
+      expect(text).toContain('Nueva insignia');
+      expect(text).not.toContain('Ya existe una insignia con este nombre');
+
+      comp.name.set('Maratonista');
+      comp.iconSel.set('GENERIC_GEM');
+      comp.criterion.set('ZONE_P90');
+      comp.submit(new Event('submit'));
+
+      expect(badgesDataMock.create).toHaveBeenCalledTimes(1);
+      expect(badgesDataMock.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not save an edit whose name was erased', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      comp.startEdit(PER_NODE_BADGE);
+
+      comp.name.set('   ');
+      comp.submit(new Event('submit'));
+
+      expect(comp.formValid()).toBe(false);
+      expect(badgesDataMock.update).not.toHaveBeenCalled();
+      expect(comp.showForm()).toBe(true);
+    });
+
+    it('leaves "saving" when building the request throws before it is sent', async () => {
+      const comp = await open([PER_NODE_BADGE]);
+      badgesDataMock.update.mockImplementation(() => {
+        throw new Error('Criterion is required for CROSS_CUTTING badges');
+      });
+      comp.startEdit(PER_NODE_BADGE);
+
+      comp.submit(new Event('submit'));
+      harness.detectChanges();
+
+      expect(comp.saving()).toBe(false);
+      expect(comp.showForm()).toBe(true);
+      expect(harness.routeNativeElement!.textContent).toContain(
+        'Algo falló al guardar la insignia',
+      );
+    });
+
+    it('does not close or mark the form of another badge when an earlier save answers', async () => {
+      const other: BadgeCatalog = { ...PER_NODE_BADGE, badgeId: 'b-10', name: 'Otra insignia' };
+      const comp = await open([PER_NODE_BADGE, other]);
+      const pending = new Subject<BadgeCatalog>();
+      badgesDataMock.update.mockReturnValue(pending);
+      comp.startEdit(PER_NODE_BADGE);
+      comp.submit(new Event('submit'));
+
+      comp.startEdit(other);
+      pending.error(new BadgesApiError('update', 409, 'badge.duplicate-name', 'dup'));
+      harness.detectChanges();
+
+      expect(comp.editing()).toEqual(other);
+      expect(comp.showForm()).toBe(true);
+      expect(harness.routeNativeElement!.textContent).not.toContain('Ya existe una insignia');
+    });
+
+    it('opens the edit of a badge without icon code and asks to pick one', async () => {
+      const noIcon = { ...PER_NODE_BADGE, code: undefined } as unknown as BadgeCatalog;
+      const comp = await open([noIcon]);
+
+      comp.startEdit(noIcon);
+
+      expect(comp.showForm()).toBe(true);
+      expect(comp.iconSel()).toBeNull();
+      expect(comp.formValid()).toBe(false);
+    });
+
+    it('does not let edit a cross-cutting badge that came without its criterion', async () => {
+      const noCriterion: BadgeCatalog = {
+        badgeId: 'b-11',
+        code: 'GENERIC_STAR',
+        name: 'Sin regla',
+        description: '',
+        type: 'CROSS_CUTTING',
+        origin: 'TEACHER',
+        pendingIcon: false,
+      };
+      const comp = await open([noCriterion]);
+      const note = harness.routeNativeElement!.querySelector('.catalog-card-note');
+
+      // No dead button: the reason is visible text, which a screen reader reads in the card.
+      expect(editButtons()).toHaveLength(0);
+      expect(note?.textContent).toContain('No se puede editar: a su regla le falta el criterio.');
+
+      // Reaching it another way does not open a form that could never be saved.
+      comp.startEdit(noCriterion);
+      expect(comp.showForm()).toBe(false);
+      expect(comp.editing()).toBeNull();
+    });
+
+    it('never offers Edit to a student, not even on the badges of the course', async () => {
+      await setup([PER_NODE_BADGE]);
+      (TestBed.inject(RoadmapRoleService).role as WritableSignal<'TEACHER' | 'STUDENT'>).set(
+        'STUDENT',
+      );
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+
+      // The student gets «Mis insignias» instead of the catalog (#750), never the edit action.
+      expect(harness.routeNativeElement!.textContent).toContain('Mis insignias');
+      expect(editButtons()).toHaveLength(0);
+    });
   });
 });

@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericIcon, GenericSpinner } from '@202
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -39,6 +40,7 @@ import {
   SectionSettingsEditorComponent,
 } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { ExternalContentFormValue } from '../../ui/section-resources-editor/section-resources-editor.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 function settingsErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
   const body: unknown = error.error;
@@ -77,6 +79,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
     GenericCallout,
     GenericIcon,
     GenericSpinner,
+    HelpHintComponent,
     SectionRestrictionEditorComponent,
     SectionSettingsEditorComponent,
     TPipe,
@@ -157,7 +160,10 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       @if (section()) {
         <footer class="restrictions-footer">
           <div>
-            <h2>{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+            <div class="title-row">
+              <h2>{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+              <app-help-hint [topic]="help.restrictions" />
+            </div>
             <p>{{ 'courses.sectionSettings.restrictionsBody' | t }}</p>
           </div>
           <generic-button variant="primary" size="sm" (click)="openRestrictions()">
@@ -206,6 +212,14 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
     </section>
   `,
   styles: `
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     :host {
       display: block;
     }
@@ -288,6 +302,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionSettingsPageComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly sectionsService = inject(SectionsService);
   private readonly contentService = inject(CourseContentService);
   private readonly restrictionService = inject(SectionRestrictionsService);

@@ -9,13 +9,15 @@ import {
   PROFESSOR_UUID,
   STUDENT_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
+import { UsersSort } from '../../data-access/users-sort';
 import { UsersTableComponent } from './users-table.component';
 
 describe('UsersTableComponent', () => {
   let fixture: ComponentFixture<UsersTableComponent>;
   let component: UsersTableComponent;
 
-  async function render(role: ConsumptionRole): Promise<void> {
+  /** Builds the table with one user of the role; the first render is left to the test. */
+  async function setUp(role: ConsumptionRole): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [UsersTableComponent],
       providers: [provideSpanishI18n()],
@@ -27,57 +29,61 @@ describe('UsersTableComponent', () => {
       role === 'PROFESSOR' ? [MOCK_PROFESSOR] : [MOCK_STUDENT],
     );
     fixture.componentRef.setInput('role', role);
-    fixture.detectChanges();
   }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('renders a student with real money and its abbreviated id', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('rows_studentWithoutResolvedName_showsRealMoneyAndNoId', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     const student = component.rows()[0];
-    expect(text()).toContain('Usuario 09819779\u2026');
-    expect(student['allocated']).toBe('US$ 50,00');
-    expect(student['consumed']).toBe('US$ 16,75');
-    expect(student['remaining']).toBe('US$ 33,25');
-    expect(student['calls']).toBe('12');
-    expect(student['tokens']).toBe('3000');
+    expect(text()).toContain('Usuario sin nombre');
+    expect(text()).not.toContain('09819779');
+    expect(student['allocatedLabel']).toBe('US$ 50,00');
+    expect(student['consumedLabel']).toBe('US$ 16,75');
+    expect(student['remainingLabel']).toBe('US$ 33,25');
+    expect(student['callsLabel']).toBe('12');
+    expect(student['tokensLabel']).toBe('3.000');
   });
 
-  it('shows "No aplica" for the allocated and remaining of a professor', async () => {
-    // GIVEN / WHEN
-    await render('PROFESSOR');
+  it('rows_professor_showsNoAplicaForAllocatedAndRemaining', async () => {
+    // GIVEN
+    await setUp('PROFESSOR');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     const professor = component.rows()[0];
-    expect(professor['allocated']).toBe('No aplica');
-    expect(professor['remaining']).toBe('No aplica');
-    expect(professor['consumed']).not.toBe('No aplica');
+    expect(professor['allocatedLabel']).toBe('No aplica');
+    expect(professor['remainingLabel']).toBe('No aplica');
+    expect(professor['consumedLabel']).not.toBe('No aplica');
     expect(text()).toContain('No aplica');
   });
 
-  it('keeps the unusable fields reachable through the title when there is no name', async () => {
-    // GIVEN / WHEN
-    await render('PROFESSOR');
+  it('rows_spanishLocale_printsMoneyWithItsSeparators', async () => {
+    // GIVEN
+    await setUp('STUDENT');
 
-    // THEN
-    expect(component.rows()[0]['fullId']).toBe(PROFESSOR_UUID);
-  });
-
-  it('prints money with the separators of the Spanish locale', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+    // WHEN
+    fixture.detectChanges();
 
     // THEN: the string stays exact: 16.7500 -> US$ 16,75
-    expect(String(component.rows()[0]['consumed'])).toBe('US$ 16,75');
+    expect(String(component.rows()[0]['consumedLabel'])).toBe('US$ 16,75');
   });
 
-  it('translates every column header', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('columns_spanishLocale_translatesEveryHeader', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(component.columns().map(c => c.header)).toEqual([
@@ -91,9 +97,12 @@ describe('UsersTableComponent', () => {
     ]);
   });
 
-  it('aligns the money and count columns to the right', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('columns_moneyAndCounts_alignToTheRight', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     const aligned = component
@@ -103,26 +112,33 @@ describe('UsersTableComponent', () => {
     expect(aligned).toEqual(['allocated', 'consumed', 'remaining', 'calls', 'tokens']);
   });
 
-  it('breaks a long user id into its head and an ellipsis', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
-
-    // THEN
-    expect(component.rows()[0]['id']).toBe('09819779\u2026');
-    expect(component.rows()[0]['fullId']).toBe(STUDENT_UUID);
-  });
-
-  it('abbreviates the course id to fit the table', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
-
-    // THEN
-    expect(component.rows()[0]['course']).toBe('34f19b88\u2026');
-  });
-
-  it('shows the resolved course name when courseNames has it', async () => {
+  it('rows_anyUser_neverCarryAnIdInTheRowsNorInATitle', async () => {
     // GIVEN
-    await render('STUDENT');
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(Object.values(component.rows()[0])).not.toContain(STUDENT_UUID);
+    expect(host().querySelector('[title]')).toBeNull();
+  });
+
+  it('rows_courseNameUnknown_showsCursoSinNombre', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.rows()[0]['course']).toBe('Curso sin nombre');
+  });
+
+  it('rows_courseNamesHaveTheCourse_showResolvedCourseName', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+    fixture.detectChanges();
 
     // WHEN
     fixture.componentRef.setInput(
@@ -135,33 +151,68 @@ describe('UsersTableComponent', () => {
     expect(component.rows()[0]['course']).toBe('Programación IV');
   });
 
-  it('shows the resolved user name when userNames has it', async () => {
+  it('rows_userNamesHaveTheUser_showResolvedNameWithNoId', async () => {
     // GIVEN
-    await render('STUDENT');
+    await setUp('STUDENT');
+    fixture.detectChanges();
 
     // WHEN
     fixture.componentRef.setInput('userNames', new Map([[STUDENT_UUID, 'Ana María Pérez']]));
     fixture.detectChanges();
 
-    // THEN: the name replaces the fallback, the id stays as secondary data and in the title
+    // THEN: the name replaces the fallback, with no id beside it
     const row = component.rows()[0];
     expect(row['user']).toBe('Ana María Pérez');
-    expect(row['id']).toBe('09819779\u2026');
-    expect(row['fullId']).toBe(STUDENT_UUID);
+    expect(row['unnamed']).toBe(false);
     expect(text()).toContain('Ana María Pérez');
-    expect(text()).not.toContain('Usuario 09819779');
-    expect(host().querySelector('.user-cell')?.getAttribute('title')).toBe(STUDENT_UUID);
+    expect(text()).not.toContain('Usuario sin nombre');
+    expect(text()).not.toContain('09819779');
   });
 
-  it('keeps the fallback for a user whose name is not resolved', async () => {
+  it('rows_userNamesOnlyHaveAnotherUser_keepTheFallback', async () => {
     // GIVEN
-    await render('STUDENT');
+    await setUp('STUDENT');
+    fixture.detectChanges();
 
     // WHEN: the map only has another user
     fixture.componentRef.setInput('userNames', new Map([[PROFESSOR_UUID, 'Luis Gómez']]));
     fixture.detectChanges();
 
     // THEN
-    expect(component.rows()[0]['user']).toBe('Usuario 09819779\u2026');
+    expect(component.rows()[0]['user']).toBe('Usuario sin nombre');
+    expect(component.rows()[0]['unnamed']).toBe(true);
+  });
+  it('columns_everyColumn_hasASortArrow', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.columns().every(column => column.sortable)).toBe(true);
+    expect(host().querySelectorAll('th button').length).toBe(7);
+  });
+
+  it('sortChange_adminClicksTheConsumedHeader_reportsAscendingThenDescending', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+    fixture.detectChanges();
+    const sorts: UsersSort[] = [];
+    component.sortChange.subscribe(sort => sorts.push(sort));
+    const consumed = Array.from(host().querySelectorAll<HTMLButtonElement>('th button')).find(
+      button => button.textContent?.includes('Consumido'),
+    )!;
+
+    // WHEN
+    consumed.click();
+    fixture.detectChanges();
+    consumed.click();
+
+    // THEN: the page sorts every row with it, from the smallest and then from the largest
+    expect(sorts).toEqual([
+      { key: 'consumed', direction: 'asc' },
+      { key: 'consumed', direction: 'desc' },
+    ]);
   });
 });

@@ -64,6 +64,8 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     path: 'setup/:challengeId',
     title: () => inject(I18nPort).t('challengeForm.practical.title'),
     canMatch: [permissionGuard('authorChallenges')],
+    // The files survive in the local draft, but an edited statement only lives in the page.
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/challenge-content-page/challenge-content-page.component').then(
         m => m.ChallengeContentPageComponent,

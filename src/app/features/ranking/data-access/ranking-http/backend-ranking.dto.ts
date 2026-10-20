@@ -20,6 +20,8 @@ export interface BackendRankingStats {
   mandatoryPassed?: number;
   /** Mandatory challenges of the cohort (0 = none); absent while the backend does not send it yet. */
   mandatoryTotal?: number;
+  /** Average of the best score of each challenge (0..100); null when none attempted (T-45.11). */
+  avgScore?: number | null;
   /** Criterion that settled the XP tie of the row; null when the row is not tied on XP. */
   tiebreak: BackendTiebreak | null;
 }
@@ -40,6 +42,10 @@ interface BackendDataState {
   dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
   generatedAt?: string;
   availableGroups?: { id: string; name: string }[];
+  /** Ranking order criterion (XP or SCORE, T-45.11). */
+  rankingOrder?: 'XP' | 'SCORE';
+  /** Roadmap that stores the ranking order setting (T-45.11). */
+  roadmapId?: string;
 }
 
 export interface BackendStudentRankingView extends BackendDataState {

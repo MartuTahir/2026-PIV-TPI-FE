@@ -142,13 +142,45 @@ describe('LaunchShortCommandComponent', () => {
     expect(text(fixture)).toContain(i18n.t('attemptLaunch.shortCommand.linuxExperimental'));
   });
 
-  it('defaults to macOS with the unsupported message and no command', () => {
+  it('defaults to macOS with setup guidance and the Unix command', () => {
     const fixture = render({ windows: WINDOWS, unix: UNIX, platform: 'MacIntel' });
+    const content = text(fixture);
+    const install = host(fixture).querySelector('[data-testid="short-macos-install"]');
+    const setup = host(fixture).querySelector('[data-testid="short-macos-setup"]');
 
-    expect(host(fixture).querySelector('[data-testid="short-command-code"]')).toBeNull();
+    expect(
+      host(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
+    ).toContain(UNIX);
+    expect(install?.textContent).toContain('brew install --cask xquartz');
+    expect(install?.querySelector('button')).not.toBeNull();
+    expect(setup?.textContent).toContain('/opt/X11/bin/xhost +localhost');
+    expect(install?.compareDocumentPosition(setup!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macosInstall'));
+    expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macosManualInstall'));
+    expect(content).toContain(i18n.t('attemptLaunch.shortCommand.macosSetup'));
+    expect(
+      host(fixture).querySelector<HTMLAnchorElement>('a[href="https://www.xquartz.org/"]'),
+    ).not.toBeNull();
     expect(host(fixture).querySelector('[data-testid="short-macos"]')?.textContent).toContain(
-      i18n.t('attemptLaunch.shortCommand.macosUnsupported'),
+      i18n.t('attemptLaunch.shortCommand.macosExperimental'),
     );
+  });
+
+  it('shows only the unavailable state on macOS when the Unix command is missing', () => {
+    const detected = render({ windows: WINDOWS, platform: 'MacIntel' });
+    expect(host(detected).querySelector('[data-testid="short-unavailable"]')).not.toBeNull();
+    expect(host(detected).querySelector('[data-testid="short-command-code"]')).toBeNull();
+    expect(host(detected).querySelector('[data-testid="short-macos"]')).toBeNull();
+    expect(host(detected).querySelector('[data-testid="short-macos-install"]')).toBeNull();
+    expect(host(detected).querySelector('[data-testid="short-macos-setup"]')).toBeNull();
+
+    TestBed.resetTestingModule();
+    const selected = render({ windows: WINDOWS, platform: 'Win32' });
+    pick(selected, i18n.t('attemptLaunch.shortCommand.os.macos'));
+    expect(host(selected).querySelector('[data-testid="short-unavailable"]')).not.toBeNull();
+    expect(host(selected).querySelector('[data-testid="short-macos"]')).toBeNull();
+    expect(host(selected).querySelector('[data-testid="short-macos-install"]')).toBeNull();
+    expect(host(selected).querySelector('[data-testid="short-macos-setup"]')).toBeNull();
   });
 
   it('lets the student switch the system', () => {
