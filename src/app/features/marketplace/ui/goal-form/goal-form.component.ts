@@ -213,6 +213,14 @@ function parseAmount(raw: string): number | undefined {
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="selectedOfferIdStr"
                   />
+                  @if (offerStatusNotice()) {
+                    <generic-callout
+                      tone="danger"
+                      density="compact"
+                      [live]="true"
+                      [title]="offerStatusNotice()"
+                    />
+                  }
                 }
               } @else {
                 <generic-select
@@ -873,10 +881,15 @@ export class GoalFormComponent {
   /** Locked-policy help plus the explanation for a paused, expired or missing selected offer. */
   readonly offerSelectHint = computed(() => {
     this.i18n.lang();
+    return this.hasContributions()
+      ? this.i18n.t('marketplace.goals.manage.form.restrictedLockedHelp')
+      : '';
+  });
+
+  /** Status of the selected reward offer (paused, expired or gone), shown as a danger notice under the select. */
+  readonly offerStatusNotice = computed(() => {
+    this.i18n.lang();
     const parts: string[] = [];
-    if (this.hasContributions()) {
-      parts.push(this.i18n.t('marketplace.goals.manage.form.restrictedLockedHelp'));
-    }
     const selectedId = Number(this.selectedOfferIdStr());
     const state = this.offerStates().get(selectedId);
     if (state && state !== 'ACTIVE') {

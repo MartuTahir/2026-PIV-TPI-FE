@@ -883,12 +883,28 @@ describe('GoalFormComponent', () => {
 
     it('explains that a paused or expired selection is still copied', () => {
       component.selectedOfferIdStr.set('12');
-      expect(component.offerSelectHint()).toBe('');
+      expect(component.offerStatusNotice()).toBe('');
       component.selectedOfferIdStr.set('10');
-      expect(component.offerSelectHint()).toContain('pausada');
-      expect(component.offerSelectHint()).toContain('copiará');
+      expect(component.offerStatusNotice()).toContain('pausada');
+      expect(component.offerStatusNotice()).toContain('copiará');
       component.selectedOfferIdStr.set('13');
-      expect(component.offerSelectHint()).toContain('vencida');
+      expect(component.offerStatusNotice()).toContain('vencida');
+    });
+
+    it('shows the offer status as a danger notice under the select, not as its hint', () => {
+      component.selectedOfferIdStr.set('10');
+      fixture.detectChanges();
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout[tone="danger"]',
+      );
+      expect(callout?.textContent).toContain('pausada');
+      expect(component.offerSelectHint()).toBe('');
+
+      component.selectedOfferIdStr.set('12');
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="danger"]'),
+      ).toBeNull();
     });
 
     it('keeps a draft goal offer that became paused selected and labelled', () => {
@@ -898,7 +914,7 @@ describe('GoalFormComponent', () => {
       expect(component.offerSelectOptions().find(o => o.value === '10')?.label).toContain(
         '(pausada)',
       );
-      expect(component.offerSelectHint()).toContain('pausada');
+      expect(component.offerStatusNotice()).toContain('pausada');
     });
 
     it('falls back to the stored copy name when the offer left the catalog', () => {
@@ -907,7 +923,7 @@ describe('GoalFormComponent', () => {
       expect(component.selectedOfferIdStr()).toBe('99');
       const missing = component.offerSelectOptions().find(o => o.value === '99');
       expect(missing?.label).toBe('Copia guardada (ya no está en la vitrina)');
-      expect(component.offerSelectHint()).toContain('ya no está en la vitrina');
+      expect(component.offerStatusNotice()).toContain('ya no está en la vitrina');
     });
 
     it('renders the stored offer instead of the empty warning when the catalog is empty', () => {
@@ -924,7 +940,7 @@ describe('GoalFormComponent', () => {
       fixture.detectChanges();
       component.selectedOfferIdStr.set('12');
       expect(component.offerSelectOptions().some(o => o.value === '99')).toBe(true);
-      expect(component.offerSelectHint()).toBe('');
+      expect(component.offerStatusNotice()).toBe('');
     });
 
     it('relabels an offer whose deadline passes while the form is open', () => {
