@@ -102,7 +102,10 @@ describe('ChatModerationCardComponent', () => {
 
   it('showsLoadingAndAFailureWithRetry', () => {
     const host = render({ loading: true });
-    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('[aria-busy="true"]')?.getAttribute('aria-label')).toBe(
+      'Cargando los proveedores de moderación',
+    );
 
     fixture.componentRef.setInput('loading', false);
     fixture.componentRef.setInput('failed', true);

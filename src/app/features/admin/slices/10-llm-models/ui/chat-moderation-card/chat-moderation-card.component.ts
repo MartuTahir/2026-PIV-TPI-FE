@@ -5,7 +5,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
@@ -23,7 +23,7 @@ type BadgeTone = 'success' | 'gold' | 'danger' | 'neutral';
  */
 @Component({
   selector: 'app-chat-moderation-card',
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericCard, GenericSpinner, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCallout, GenericCard, GenericSkeleton, TPipe],
   templateUrl: './chat-moderation-card.component.html',
   styleUrl: './chat-moderation-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

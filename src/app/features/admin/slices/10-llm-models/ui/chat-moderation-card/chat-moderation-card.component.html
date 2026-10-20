@@ -10,7 +10,13 @@
 
     <div class="body">
       @if (loading() && !status()) {
-        <generic-spinner [label]="'admin.llm.chatModeration.loading' | t" />
+        <div
+          class="loading"
+          aria-busy="true"
+          [attr.aria-label]="'admin.llm.chatModeration.loading' | t"
+        >
+          <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+        </div>
       } @else if (failed()) {
         <generic-callout tone="danger" [title]="'admin.llm.chatModeration.loadError' | t">
           <generic-button variant="link" size="sm" (click)="retry.emit()">
