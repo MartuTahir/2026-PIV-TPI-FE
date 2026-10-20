@@ -214,6 +214,19 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('va a coordinar la entrega de «Clase de consulta»');
   });
 
+  it('draws a long title smaller, keeping all of it', () => {
+    const longTitle = 'Escudo para el parcial integrador '.repeat(3).trim();
+    show({ title: longTitle });
+    const title = native().querySelector('.page-title');
+    expect(title?.textContent.trim()).toBe(longTitle);
+    expect(title?.classList).toContain('is-long');
+  });
+
+  it('keeps the page heading size for a short title', () => {
+    show({});
+    expect(native().querySelector('.page-title')?.classList).not.toContain('is-long');
+  });
+
   it('tells a contributor of a failed refund goal that the coins came back', () => {
     show({
       status: 'FAILED',

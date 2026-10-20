@@ -27,6 +27,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -220,12 +221,12 @@ const CLOCK_TICK_MS = 30_000;
                 <div class="amounts">
                   <span class="confirmed">
                     <generic-icon name="coin" [size]="16" />
-                    <strong>{{ g.confirmedAmount }}</strong>
-                    <span class="target">/ {{ g.targetAmount }}</span>
+                    <strong>{{ coins(g.confirmedAmount) }}</strong>
+                    <span class="target">/ {{ coins(g.targetAmount) }}</span>
                   </span>
                   @if (g.committedAmount > 0) {
                     <span class="committed">
-                      ({{ g.committedAmount }}
+                      ({{ coins(g.committedAmount) }}
                       {{ 'marketplace.goals.manage.goalDetails.committed' | t }})
                     </span>
                   }
@@ -251,7 +252,7 @@ const CLOCK_TICK_MS = 30_000;
                     <span>
                       {{
                         'marketplace.goals.manage.goalDetails.minContribution'
-                          | t: { amount: g.minContribution }
+                          | t: { amount: coins(g.minContribution) }
                       }}
                     </span>
                   }
@@ -259,7 +260,7 @@ const CLOCK_TICK_MS = 30_000;
                     <span>
                       {{
                         'marketplace.goals.manage.goalDetails.maxPerStudent'
-                          | t: { amount: g.maxPerStudent }
+                          | t: { amount: coins(g.maxPerStudent) }
                       }}
                     </span>
                   }
@@ -267,7 +268,7 @@ const CLOCK_TICK_MS = 30_000;
                   <span>
                     {{
                       'marketplace.goals.manage.goalDetails.fixedAmount'
-                        | t: { amount: g.fixedAmount }
+                        | t: { amount: coins(g.fixedAmount) }
                     }}
                   </span>
                 }
@@ -379,6 +380,10 @@ export class GoalDetailManagePageComponent {
   readonly goalId = input.required<string>();
 
   readonly numericGoalId = computed(() => Number(this.goalId()));
+
+  coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
 
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());

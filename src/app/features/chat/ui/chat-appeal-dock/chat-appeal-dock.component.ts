@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AppealReviewState } from '../../data-access/appeal-review-state.service';
 import { ChatService } from '../../data-access/chat.service';
 import { LocalChatMessage } from '../../data-access/chat.models';
 import {
@@ -35,6 +36,7 @@ export class ChatAppealDockComponent {
   private readonly chat = inject(ChatService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly reviews = inject(AppealReviewState);
 
   readonly message = signal<LocalChatMessage | null>(null);
   readonly submitting = signal(false);
@@ -42,7 +44,11 @@ export class ChatAppealDockComponent {
   private readonly pending = signal<readonly string[]>([]);
 
   isPending(messageId: string): boolean {
-    return this.pending().includes(messageId);
+    return this.pending().includes(messageId) || this.reviews.isPending(messageId);
+  }
+
+  isRemoved(messageId: string): boolean {
+    return this.reviews.isRemoved(messageId);
   }
 
   open(messageId: string): void {
@@ -78,6 +84,7 @@ export class ChatAppealDockComponent {
         this.pending.update(ids =>
           ids.includes(payload.messageId) ? ids : [...ids, payload.messageId],
         );
+        this.reviews.markPending(payload.messageId);
         this.toast.success(this.i18n.t('chat.appeal.successToast'));
         this.message.set(null);
         this.submitting.set(false);

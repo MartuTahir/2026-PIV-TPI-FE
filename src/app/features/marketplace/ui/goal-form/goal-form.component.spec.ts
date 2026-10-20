@@ -397,6 +397,82 @@ describe('GoalFormComponent', () => {
       });
     });
 
+    it.each([
+      ['1e3', 'El monto objetivo debe ser un número entero de monedas.'],
+      ['-5', 'El monto objetivo debe ser un número entero de monedas.'],
+      ['1.5', 'El monto objetivo debe ser un número entero de monedas.'],
+      ['10000000000', 'El monto objetivo no puede superar las 9.999.999.999 monedas.'],
+    ])('flags the target %j instead of coercing it (G11)', (typed, message) => {
+      const target = inputLabelled('Meta total de monedas');
+      typeInto(target, typed);
+      clickButton('Publicar meta');
+
+      expect(target.value).toBe(typed);
+      expect(descriptionOf(target)).toContain(message);
+    });
+
+    it('accepts the cap and refuses non-digit insertions in every amount (G11)', () => {
+      const fields = [
+        'Meta total de monedas',
+        'Aporte mínimo por alumno (opcional)',
+        'Aporte máximo por alumno (opcional)',
+      ];
+      fields.forEach(label => typeInto(inputLabelled(label), '9999999999'));
+      clickButton('Publicar meta');
+
+      const init = { bubbles: true, cancelable: true };
+      const key = (k: string): Event => new KeyboardEvent('keydown', { key: k, ...init });
+      const typed = (data: string): Event =>
+        new InputEvent('beforeinput', { data, inputType: 'insertText', ...init });
+      const paste = (text: string): Event =>
+        Object.assign(new Event('paste', init), { clipboardData: { getData: () => text } });
+      // Fresh events per field: a dispatched event keeps its canceled flag.
+      const insertions = (): [Event, boolean][] => [
+        ...['e', '-', '.', '+', '5'].map((k): [Event, boolean] => [key(k), k !== '5']),
+        ...['e', '1.5', '7'].map((d): [Event, boolean] => [typed(d), d !== '7']),
+        [paste('1e3'), true],
+        [paste(' 12\n'), false],
+      ];
+      for (const label of fields) {
+        const input = inputLabelled(label);
+        expect(input.getAttribute('aria-invalid')).not.toBe('true');
+        for (const [event, refused] of insertions()) {
+          input.dispatchEvent(event);
+          expect([event.type, event.defaultPrevented]).toEqual([event.type, refused]);
+        }
+      }
+    });
+
+    it('leaves invalid text for validation in a goal with contributions (G11)', () => {
+      editContributed();
+      const target = inputLabelled('Meta total de monedas');
+      typeInto(target, '1e3');
+      leave(target);
+      clickButton('Guardar cambios');
+
+      expect(target.value).toBe('1e3');
+      expect(descriptionOf(target)).toContain(
+        'El monto objetivo debe ser un número entero de monedas.',
+      );
+    });
+
+    it('shows the fixed quota cap error in Spanish (G11)', () => {
+      component.onContributionModeChange('FIXED');
+      fixture.detectChanges();
+      const fixed = inputLabelled('Monto fijo por alumno');
+      typeInto(fixed, '10000000000');
+      clickButton('Publicar meta');
+
+      expect(descriptionOf(fixed)).toContain(
+        'La cuota fija no puede superar las 9.999.999.999 monedas.',
+      );
+    });
+
+    it('groups the thousands of an offer price in its option label (G11)', () => {
+      fixture.componentRef.setInput('courseOffers', [{ ...mockOffers[0], coinPrice: 1500 }]);
+      expect(component.offerSelectOptions()[0].label).toBe('Escudo Oferta (1.500 monedas)');
+    });
+
     it('clamps the target between the committed and the original amount on leaving the field', () => {
       editContributed();
       const target = inputLabelled('Meta total de monedas');

@@ -4,6 +4,8 @@ import {
   goalMaxClosesAt,
   isRewardItemAllowed,
   isWholeCoin,
+  MAX_GOAL_COIN_AMOUNT,
+  parseGoalAmountText,
   toDateTimeLocalValue,
   validateGoalCreate,
   validateGoalUpdate,
@@ -681,6 +683,79 @@ describe('course-goals-manage-rules', () => {
       };
       const res = validateGoalCreate(shieldNoCharges, fixedNow);
       expect(res['rewardCharges']).toBe('marketplace.goals.validation.chargesPositive');
+    });
+  });
+
+  describe('coin amount cap (G11)', () => {
+    const CAP = MAX_GOAL_COIN_AMOUNT;
+    const fixedNow = new Date('2026-10-18T12:00:00Z');
+    // Only what the amount rules read; the rest of the view does not take part.
+    const draft = {
+      contributionMode: 'FREE',
+      targetAmount: 500,
+      committedAmount: 0,
+      hasContributions: false,
+    } as GoalProfessorView;
+    const fields = [
+      ['targetAmount', 'FREE'],
+      ['minContribution', 'FREE'],
+      ['maxPerStudent', 'FREE'],
+      ['fixedAmount', 'FIXED'],
+    ] as const;
+    const amounts = (
+      field: string,
+      mode: 'FREE' | 'FIXED',
+      amount: number,
+    ): Partial<GoalCreateRequest> => ({
+      contributionMode: mode,
+      targetAmount: CAP,
+      [field]: amount,
+    });
+
+    it('matches the back-end ceiling of ten whole digits', () => {
+      expect(CAP).toBe(9_999_999_999);
+    });
+
+    it.each(fields)('accepts %s at the cap and rejects anything above it', (field, mode) => {
+      const overflow = parseGoalAmountText('9'.repeat(400))!; // Infinity
+      const results = [CAP, CAP + 1, overflow].flatMap(amount => [
+        validateGoalCreate(amounts(field, mode, amount), fixedNow)[field],
+        validateGoalUpdate(draft, amounts(field, mode, amount), fixedNow)[field],
+      ]);
+      const max = `marketplace.goals.validation.${field}Max`;
+      expect(results).toEqual([undefined, undefined, max, max, max, max]);
+    });
+
+    it('a goal with contributions can raise the cap per student up to the ceiling only', () => {
+      const contributed = { ...draft, maxPerStudent: 200, committedAmount: 300 };
+      const raise = (maxPerStudent: number): string | undefined =>
+        validateRestrictedUpdate(contributed, { maxPerStudent })['maxPerStudent'];
+
+      expect(raise(CAP)).toBeUndefined();
+      expect(raise(CAP + 1)).toBe('marketplace.goals.validation.maxPerStudentMax');
+    });
+  });
+
+  describe('parseGoalAmountText (G11)', () => {
+    it.each([
+      ['1', 1, true],
+      ['9999999999', 9_999_999_999, true],
+      [' 12', 12, true],
+      ['1000\n', 1000, true],
+      ['10000000000', 10_000_000_000, false],
+      ['0', 0, false],
+      ['', undefined, false],
+      ['  ', undefined, false],
+      ['1e3', NaN, false],
+      ['-5', NaN, false],
+      ['1.5', NaN, false],
+      ['1 000', NaN, false],
+      ['+7', NaN, false],
+      ['0x10', NaN, false],
+    ])('reads %j as %s (a valid target: %s)', (text, parsed, valid) => {
+      const errors = validateGoalCreate({ targetAmount: parseGoalAmountText(text) });
+      expect(parseGoalAmountText(text)).toBe(parsed);
+      expect(errors['targetAmount'] === undefined).toBe(valid);
     });
   });
 });

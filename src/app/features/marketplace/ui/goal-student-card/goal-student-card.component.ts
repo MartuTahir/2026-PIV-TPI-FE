@@ -7,6 +7,7 @@ import {
   GenericCard,
   GenericIcon,
   GenericProgress,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -28,6 +29,7 @@ import { GOAL_STATUS_TONE } from '../goal-card/goal-card.component';
     GenericCard,
     GenericIcon,
     GenericProgress,
+    GenericTooltip,
     TPipe,
   ],
   template: `
@@ -45,7 +47,9 @@ import { GOAL_STATUS_TONE } from '../goal-card/goal-card.component';
           </generic-badge>
         </div>
 
-        <h3 class="goal-title" [id]="titleId()">{{ goal().title }}</h3>
+        <generic-tooltip class="title-tip" [text]="goal().title" position="top">
+          <h3 class="goal-title" [id]="titleId()">{{ goal().title }}</h3>
+        </generic-tooltip>
 
         <div class="progress-block">
           <div class="progress-labels">
