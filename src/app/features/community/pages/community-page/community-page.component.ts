@@ -51,7 +51,13 @@ export class CommunityPageComponent {
 
   readonly helpTopic = COMMUNITY_HELP_TOPICS.community;
 
-  readonly cohortId = computed(() => this.store.currentCohortId() ?? '');
+  readonly cohortId = computed(
+    () =>
+      this.store.currentCohortId() ??
+      this.route.parent?.snapshot.paramMap.get('cohortId') ??
+      this.route.snapshot.paramMap.get('cohortId') ??
+      '',
+  );
   readonly community = this.store.community;
   readonly me = this.store.me;
   readonly forums = this.store.forums;
