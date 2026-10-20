@@ -10,7 +10,7 @@ import {
 } from './authoring-parameters.testing';
 import { FieldHelpService, HelpField } from './field-help.service';
 
-const BASIC_FIELDS: HelpField[] = ['retries', 'approvalThreshold', 'difficulty'];
+const BASIC_FIELDS: HelpField[] = ['type', 'retries', 'approvalThreshold', 'difficulty'];
 
 const ADVANCED_FIELDS: HelpField[] = [
   'timeLimitMinutes',
@@ -35,6 +35,16 @@ const ADVANCED_FIELDS: HelpField[] = [
   'resultsVisibility',
 ];
 
+/** Options rewritten as a plain explanation instead of the "Qué hace / Cuándo / Ojo" outline. */
+const REWRITTEN_FIELDS: HelpField[] = [
+  'timeLimitMinutes',
+  'onTimeLimit',
+  'gradingMode',
+  'scoreRounding',
+  'coins',
+  'itemsAllowed',
+];
+
 describe('FieldHelpService', () => {
   function setup(initial: AuthoringParameters | null = FAKE_AUTHORING_PARAMETERS): {
     help: FieldHelpService;
@@ -51,17 +61,24 @@ describe('FieldHelpService', () => {
     };
   }
 
-  it('explains every field with what it does, what to watch out for and no loose placeholder', () => {
+  it('explains every field with no loose placeholder', () => {
     const { help } = setup(null);
 
-    // The basic fields and experience use plain, friendly wording (see the tests below).
-    const fields = ADVANCED_FIELDS.filter(field => field !== 'xpMultiplier');
-
-    expect(fields.filter(field => !help.text(field).includes('Qué hace:'))).toEqual([]);
-    expect(fields.filter(field => !help.text(field).includes('Ojo:'))).toEqual([]);
     expect(
       [...BASIC_FIELDS, ...ADVANCED_FIELDS].filter(field => help.text(field).includes('{{')),
     ).toEqual([]);
+  });
+
+  it('keeps the three-part outline only for the options that still use it', () => {
+    const { help } = setup(null);
+
+    const outlined = ADVANCED_FIELDS.filter(
+      field => field !== 'xpMultiplier' && !REWRITTEN_FIELDS.includes(field),
+    );
+
+    expect(outlined.filter(field => !help.text(field).includes('Qué hace:'))).toEqual([]);
+    expect(outlined.filter(field => !help.text(field).includes('Cuándo:'))).toEqual([]);
+    expect(outlined.filter(field => !help.text(field).includes('Ojo:'))).toEqual([]);
   });
 
   it('explains the basic fields in plain words, without parameter codes', () => {
@@ -76,14 +93,48 @@ describe('FieldHelpService', () => {
     ]);
   });
 
-  it('says when to use each advanced option, not only what it is', () => {
+  it('says when to use each option that keeps the outline, not only what it is', () => {
     const { help } = setup(null);
 
     expect(
       ADVANCED_FIELDS.filter(
-        field => field !== 'xpMultiplier' && !help.text(field).includes('Cuándo:'),
+        field =>
+          field !== 'xpMultiplier' &&
+          !REWRITTEN_FIELDS.includes(field) &&
+          !help.text(field).includes('Cuándo:'),
       ),
     ).toEqual([]);
+  });
+
+  it('explains the type as theory versus practice, and that it cannot change later', () => {
+    const { help } = setup();
+
+    expect(help.steps('type')).toEqual([
+      'El tipo define la modalidad de resolución: un desafío Teórico consta de preguntas y cuestionarios en la plataforma, mientras que uno Práctico requiere escribir y probar código de programación.',
+      'Elegilo con atención: una vez guardado el borrador inicial, el tipo de desafío no puede modificarse.',
+    ]);
+  });
+
+  it('explains the rewritten options in short steps, without the old labels', () => {
+    const { help } = setup();
+
+    const twoStepFields = REWRITTEN_FIELDS.filter(field => field !== 'onTimeLimit');
+
+    expect(twoStepFields.filter(field => help.steps(field).length !== 2)).toEqual([]);
+    expect(help.steps('onTimeLimit').length).toBe(3);
+    expect(
+      REWRITTEN_FIELDS.filter(field => /Qué hace:|Cuándo:|Ojo:/.test(help.text(field))),
+    ).toEqual([]);
+  });
+
+  it('compares round up and round down with a concrete grade', () => {
+    const { help } = setup();
+
+    const example = help.steps('scoreRounding')[1];
+    expect(example).toContain('el redondeo estándar sube a 71 y aprueba al superar el mínimo');
+    expect(example).toContain(
+      "'Hacia abajo' deja la nota en 70 y, con la regla por defecto, no alcanza para aprobar",
+    );
   });
 
   it('tells the retries ceiling as its own last step', () => {
@@ -104,8 +155,8 @@ describe('FieldHelpService', () => {
     const { help } = setup();
 
     expect(help.steps('xpMultiplier')).toEqual([
-      'Puntos de experiencia que otorgará el desafío al alumno; con 0 puntos no otorgará experiencia.',
-      'Por defecto trae los puntos que Backoffice define para la dificultad elegida.',
+      'Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.',
+      'Si lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.',
     ]);
   });
 
@@ -156,6 +207,7 @@ describe('FieldHelpService', () => {
     const { help } = setup(null);
 
     expect(help.label('retries')).toBe('Ayuda sobre: Reintentos permitidos');
+    expect(help.label('type')).toBe('Ayuda sobre: Tipo de desafío');
     expect(help.label('approvalThreshold')).toBe('Ayuda sobre: Puntaje mínimo de aprobación');
     expect(help.label('timeLimitMinutes')).toBe('Ayuda sobre: Límite de tiempo (minutos)');
   });
