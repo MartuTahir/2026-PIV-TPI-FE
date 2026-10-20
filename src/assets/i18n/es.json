@@ -182,6 +182,17 @@
         "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
         "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
         "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+      },
+      "technicalRubric": {
+        "title": "Rúbrica técnica",
+        "step1": "Es el conjunto de criterios usado para evaluar la calidad técnica de tu código.",
+        "step2": "Muestra los pesos y las comprobaciones disponibles para este intento."
+      },
+      "aiEvaluation": {
+        "title": "Evaluación del uso de IA",
+        "step1": "Es la valoración del uso del tutor de IA durante este intento.",
+        "step2": "Muestra el puntaje original y las explicaciones por criterio; si hubo una revisión docente, su puntaje aparece por separado.",
+        "step3": "No es la calidad técnica del código."
       }
     },
     "title": "Revisión del intento",
@@ -338,8 +349,23 @@
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms."
     },
+    "aiEvaluation": {
+      "title": "Evaluación del uso de IA",
+      "scope": "Este resultado corresponde al uso del tutor de IA en este intento; no es la calidad técnica del código.",
+      "originalScore": "Puntaje original del evaluador",
+      "currentScore": "Puntaje vigente tras revisión docente",
+      "originalCriteria": "Los criterios y sus explicaciones corresponden a la evaluación original, no a la revisión docente.",
+      "evaluatedAt": "Evaluación original: {{ date }}",
+      "weight": "Peso en el resultado: {{ weight }} %",
+      "noJustification": "El evaluador no publicó una explicación para este criterio.",
+      "noCriteria": "No hay un desglose de criterios disponible.",
+      "loading": "Cargando la evaluación del uso de IA…",
+      "unavailable": "No hay una evaluación del uso de IA publicada para este intento. Esto no indica un puntaje de cero.",
+      "failed": "No se pudo consultar la evaluación del uso de IA",
+      "failedBody": "La revisión técnica sigue disponible. Intentá consultar esta evaluación nuevamente."
+    },
     "rubric": {
-      "title": "Cómo se evaluó este intento",
+      "title": "Rúbrica de la evaluación técnica",
       "mode": {
         "preset": "Esquema predefinido",
         "custom": "Rúbrica personalizada"
@@ -2090,7 +2116,6 @@
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
-      "wallet": "Billetera",
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
@@ -2115,6 +2140,12 @@
     }
   },
   "auth": {
+    "help": {
+      "rememberDevice": {
+        "title": "Recordar este dispositivo",
+        "step1": "No te vamos a pedir el código en este navegador durante 10 días. No lo uses en equipos compartidos."
+      }
+    },
     "acceptTerms": {
       "title": "Términos y condiciones",
       "lead": "Para continuar, tenés que aceptar o rechazar los términos y condiciones vigentes.",
@@ -2176,6 +2207,8 @@
       "back": "Volver a ingresar",
       "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
       "sentToSecondary": "Enviamos el código al correo secundario.",
+      "rememberDeviceLabel": "Recordar este dispositivo",
+      "rememberDeviceNotSaved": "No pudimos recordar este dispositivo. Entraste igual; la próxima vez te vamos a pedir el código.",
       "sendSecondary": "Enviar al secundario",
       "sendInstitutional": "Enviar al institucional",
       "errors": {
@@ -2777,6 +2810,52 @@
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
     },
+    "trustedDevices": {
+      "title": "Dispositivos de confianza",
+      "lead": "En estos navegadores no te pedimos el código de verificación al iniciar sesión. Siempre te pedimos la contraseña.",
+      "maxHint": "Máximo {{ max }} dispositivos.",
+      "disabledByAdmin": "Esta función está desactivada por el administrador: no se pueden recordar dispositivos.",
+      "trimmed": "Se quitaron {{ count }} dispositivos antiguos porque el máximo ahora es {{ max }}.",
+      "loading": "Cargando dispositivos de confianza",
+      "loadErrorTitle": "No pudimos cargar tus dispositivos",
+      "loadErrorText": "Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "emptyTitle": "No tenés dispositivos de confianza",
+      "emptyText": "Podés recordar un dispositivo al verificar tu código cuando iniciás sesión.",
+      "listLabel": "Dispositivos de confianza",
+      "current": "Este dispositivo",
+      "lastUsed": "Último ingreso",
+      "revoke": "Revocar",
+      "revokeAll": "Revocar todos",
+      "cancel": "Cancelar",
+      "confirmOneTitle": "¿Revocar este dispositivo?",
+      "confirmOnePrefix": "Vas a quitar",
+      "confirmOneSuffix": "de tus dispositivos de confianza. La próxima vez que inicies sesión desde ahí te vamos a pedir el código de verificación.",
+      "confirmOne": "Revocar",
+      "confirmAllTitle": "¿Revocar todos los dispositivos?",
+      "trimmedOne": "Se quitó 1 dispositivo antiguo porque el máximo ahora es {{ max }}.",
+      "confirmAllTextOne": "Vas a quitar tu único dispositivo de confianza, que es este equipo. La próxima vez que inicies sesión te vamos a pedir el código de verificación.",
+      "details": "Detalles de {{ name }}",
+      "ipLabel": "IP: {{ ip }}",
+      "addedOn": "Agregado el {{ date }}",
+      "rename": "Renombrar",
+      "renameLabel": "Nombre del dispositivo",
+      "renameHint": "Por ejemplo, \"Notebook de casa\". Dejalo vacío para quitar el nombre.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "renamed": "Nombre guardado",
+      "nameTooLong": "El nombre puede tener hasta 40 caracteres.",
+      "nameInvalid": "Ese nombre no es válido. Usá hasta 40 caracteres, sin caracteres de control.",
+      "confirmAllText": "Vas a quitar {{ count }} dispositivos de confianza, incluido este equipo. La próxima vez que inicies sesión desde cualquiera te vamos a pedir el código de verificación.",
+      "confirmAll": "Revocar todos",
+      "revokedOne": "Dispositivo revocado",
+      "revokedAll": "Dispositivos revocados",
+      "errors": {
+        "notFound": "Ese dispositivo ya no estaba en la lista. Actualizamos los datos.",
+        "renameFailed": "No pudimos guardar el nombre. Probá de nuevo.",
+        "unknown": "No pudimos revocar el dispositivo. Probá de nuevo."
+      }
+    },
     "totp": {
       "title": "Authenticator",
       "loading": "Cargando…",
@@ -2880,6 +2959,10 @@
         "title": "Cerrar sesión",
         "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
         "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta."
+      },
+      "trustedDevices": {
+        "title": "Dispositivos de confianza",
+        "step1": "En estos navegadores no te pedimos el código de verificación al iniciar sesión."
       }
     }
   },
@@ -3947,8 +4030,6 @@
       "items": "Ítems"
     },
     "header": {
-      "courseSelect": "Curso",
-      "noOtherCourses": "No tenés otros cursos",
       "tabs": {
         "store": "Tienda",
         "chests": "Cofres"
@@ -3969,7 +4050,8 @@
       "auctionDescription": "Cuando haya una subasta en este curso, la vas a encontrar acá.",
       "communityDescription": "Juntá monedas con tu curso para desbloquear objetos que ayudan a todos.",
       "chestsDescription": "Abrí cofres con tus monedas y descubrí qué objetos te tocan.",
-      "comingSoon": "Próximamente"
+      "comingSoon": "Próximamente",
+      "viewGoals": "Ver metas"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -4059,6 +4141,15 @@
         "contributorsCount": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
         "remainingSeconds": "{{ seconds }}s restantes",
+        "deadline": {
+          "closingSoon": "Cierra pronto",
+          "closing": "Cierre en proceso",
+          "closingHint": "La fecha de cierre ya pasó. La meta se está cerrando y en unos segundos va a mostrar si se financió o falló."
+        },
+        "overTarget": {
+          "label": "Objetivo superado",
+          "hint": "Se confirmaron más monedas que el objetivo de la meta."
+        },
         "status": {
           "ALL": "Todas",
           "OPEN": "Abierta",
@@ -4295,6 +4386,173 @@
         "cannotAddMaxPerStudent": "No se puede restringir el tope por estudiante cuando la meta ya tiene aportes.",
         "maxPerStudentOnlyUpward": "El tope por estudiante solo puede aumentarse en una meta con aportes.",
         "rewardCustomDescriptionRequired": "Falta la descripción del ítem de la plantilla."
+      },
+      "student": {
+        "title": "Metas del curso",
+        "subtitle": "Juntá monedas con tu curso para desbloquear un beneficio. Cada alumno decide si aporta y cuánto.",
+        "backToHub": "Volver al mercado del curso",
+        "backToGoals": "Volver a las metas",
+        "loading": "Cargando las metas...",
+        "loadingDetail": "Cargando la meta...",
+        "loadFailedTitle": "No pudimos cargar las metas",
+        "loadFailedDetailTitle": "No pudimos cargar la meta",
+        "loadFailed": "Probá de nuevo en unos segundos.",
+        "retry": "Reintentar",
+        "notFoundTitle": "No encontramos esta meta",
+        "notFoundDescription": "Puede que la hayan borrado o que sea de otro curso.",
+        "tabs": {
+          "inProgress": "Abiertas",
+          "finished": "Terminadas"
+        },
+        "empty": {
+          "inProgressTitle": "No hay metas abiertas",
+          "inProgressDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá.",
+          "finishedTitle": "Todavía no hay metas terminadas",
+          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas."
+        },
+        "status": {
+          "OPEN": "Abierta",
+          "SETTLING": "Confirmando cobro",
+          "FORFEITING": "Cerrando",
+          "FUNDED": "Cumplida",
+          "FAILED": "No alcanzada",
+          "CANCELLED": "Cancelada",
+          "DRAFT": "Borrador"
+        },
+        "benefitType": {
+          "ITEM": "Ítem para quienes aportan",
+          "EXTERNAL": "Beneficio para el curso"
+        },
+        "mode": {
+          "FREE": "Monto libre",
+          "FIXED": "Cuota fija"
+        },
+        "progress": "{{ confirmed }} de {{ target }} monedas",
+        "progressValue": "{{ confirmed }} de {{ target }} monedas ({{ percent }}%)",
+        "progressLabel": "Progreso de la meta",
+        "contributors": "{{ count }} aportantes",
+        "closesAt": "Cierra el {{ date }}",
+        "closedAt": "Cerró el {{ date }}",
+        "remaining": {
+          "days": "quedan {{ count }} días",
+          "oneDay": "queda 1 día",
+          "hours": "quedan {{ count }} h",
+          "lessThanHour": "queda menos de 1 h"
+        },
+        "table": {
+          "title": "Meta",
+          "status": "Estado",
+          "progress": "Progreso",
+          "contributors": "Aportantes",
+          "closesAt": "Cierre",
+          "actions": "Acciones"
+        },
+        "card": {
+          "myContribution": "Tu aporte: {{ amount }} monedas",
+          "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
+          "viewDetail": "Ver meta",
+          "viewDetailFor": "Ver la meta {{ title }}"
+        },
+        "detail": {
+          "benefitTitle": "Beneficio",
+          "benefitItemNote": "Si se cumple la meta, cada alumno que aportó recibe una unidad de este ítem.",
+          "benefitExternalNote": "Si se cumple la meta, el profesor entrega este beneficio por su cuenta.",
+          "progressTitle": "Progreso",
+          "rulesTitle": "Reglas de aporte",
+          "rules": {
+            "modeFree": "Monto libre: aportás lo que quieras y podés sumar más después.",
+            "modeFixed": "Cuota fija: cada alumno aporta {{ amount }} monedas, una sola vez.",
+            "minContribution": "Tu primer aporte tiene que ser de al menos {{ amount }} monedas.",
+            "maxPerStudent": "Podés aportar hasta {{ amount }} monedas en total.",
+            "lastPaysRemainder": "Si falta menos que tu aporte, pagás solo lo que falta para completar la meta.",
+            "noWithdraw": "Los aportes no se pueden retirar.",
+            "onFailureRefund": "Si la meta no se completa antes del {{ date }}, te devolvemos las monedas.",
+            "onFailureForfeit": "Si la meta no se completa antes del {{ date }}, perdés las monedas que aportaste."
+          },
+          "mineTitle": "Tu aporte",
+          "mine": {
+            "confirmed": "Confirmado",
+            "pending": "En proceso",
+            "allowance": "Podés aportar hasta",
+            "coins": "{{ amount }} monedas"
+          },
+          "terminal": {
+            "settlingTitle": "La meta llegó al monto",
+            "settlingDescription": "Estamos confirmando el cobro de los aportes. En unos minutos se actualiza.",
+            "forfeitingTitle": "La meta no llegó al monto",
+            "forfeitingDescription": "Estamos cerrando la meta. Según sus reglas, las monedas aportadas se pierden.",
+            "fundedTitle": "¡Meta cumplida!",
+            "fundedItemContributor": "Como aportaste, el ítem se acredita en tu inventario.",
+            "fundedItemNonContributor": "El ítem es solo para quienes aportaron.",
+            "fundedExternal": "El profesor va a coordinar la entrega de «{{ title }}».",
+            "failedTitle": "La meta no llegó al monto",
+            "failedRefundContributor": "Te devolvimos las monedas que aportaste.",
+            "failedForfeitContributor": "Según las reglas de la meta, perdiste las monedas que aportaste.",
+            "failedRefundGeneric": "Las monedas aportadas se devolvieron.",
+            "failedForfeitGeneric": "Según las reglas de la meta, las monedas aportadas se perdieron.",
+            "cancelledTitle": "Meta cancelada",
+            "cancelledContributor": "El profesor canceló la meta y te devolvimos las monedas que aportaste.",
+            "cancelledGeneric": "El profesor canceló la meta. A quienes aportaron se les devolvió todo."
+          }
+        },
+        "contribute": {
+          "amountLabel": "Monedas a aportar",
+          "amountHint": "Podés aportar hasta {{ cap }} monedas.",
+          "amountHintMinimum": "Podés aportar entre {{ min }} y {{ cap }} monedas.",
+          "clamped": "Lo ajustamos a {{ amount }} monedas, lo máximo que podés aportar ahora.",
+          "errors": {
+            "required": "Escribí cuántas monedas querés aportar.",
+            "belowMinimum": "Tu primer aporte tiene que ser de al menos {{ min }} monedas.",
+            "goalAlreadyFunded": "La meta ya se completó, así que no hace falta que aportes.",
+            "goalNotOpen": "La meta ya no recibe aportes.",
+            "contributionInProgress": "Ya tenés un aporte en proceso. Esperá a que se confirme para aportar de nuevo.",
+            "contributionAboveStudentMax": "Ya llegaste al tope de aporte por alumno.",
+            "fixedContributionAlreadyMade": "Ya pagaste tu cuota en esta meta.",
+            "contributionBelowMinimum": "Tu primer aporte no llega al mínimo de la meta. Aumentá el monto y probá de nuevo.",
+            "goalNotFound": "No encontramos esta meta. Puede que la hayan borrado.",
+            "idempotencyConflict": "No pudimos registrar el aporte. Probá de nuevo.",
+            "uncertain": "No sabemos si tu aporte llegó. Reintentá: si ya se había registrado, no se cobra dos veces.",
+            "generic": "No pudimos hacer el aporte. Probá de nuevo en unos segundos."
+          },
+          "fixed": "Tu aporte es de {{ amount }} monedas.",
+          "fixedRemainder": "Tu aporte es de {{ amount }} monedas (lo que falta).",
+          "submit": "Aportar",
+          "submitAmount": "Aportar {{ amount }} monedas",
+          "submitting": "Aportando...",
+          "blocked": {
+            "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
+            "fixedPaid": "Ya pagaste tu cuota.",
+            "maxReached": "Llegaste al tope de aporte por alumno.",
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+          },
+          "confirm": {
+            "title": "Confirmar aporte",
+            "amount": "Vas a aportar {{ amount }} monedas. Podés terminar pagando menos si otro alumno completa la meta antes.",
+            "forfeit": "Si la meta no se completa antes del {{ date }}, perdés estas monedas.",
+            "noWithdraw": "Los aportes no se pueden retirar.",
+            "accept": "Aportar {{ amount }} monedas",
+            "cancel": "Cancelar"
+          },
+          "status": {
+            "sendingTitle": "Enviando tu aporte",
+            "sending": "Estamos enviando tu aporte de {{ amount }} monedas.",
+            "trackingTitle": "Aporte en proceso",
+            "tracking": "Estamos reservando tus {{ amount }} monedas. Se confirma en unos segundos.",
+            "adjusted": "Pediste {{ requested }} monedas, pero solo podías aportar {{ amount }}: es lo que vamos a reservar.",
+            "slowTitle": "Tu aporte sigue en proceso",
+            "slow": "Reservar tus {{ amount }} monedas está tardando más de lo normal. No hace falta que vuelvas a aportar: actualizá en un rato.",
+            "confirmedTitle": "¡Aporte confirmado!",
+            "confirmed": "Aportaste {{ amount }} monedas a la meta.",
+            "rejectedTitle": "No pudimos reservar tus monedas",
+            "rejected": "El aporte de {{ amount }} monedas no se hizo y no se te cobró nada. Revisá que tengas saldo suficiente y probá de nuevo.",
+            "releasedTitle": "La meta cerró antes de confirmar tu aporte",
+            "released": "Te devolvemos las {{ amount }} monedas.",
+            "failedTitle": "No pudimos hacer el aporte",
+            "retry": "Reintentar",
+            "refresh": "Actualizar",
+            "dismiss": "Cerrar"
+          }
+        }
       }
     }
   },
@@ -6472,8 +6730,14 @@
       },
       "fields": {
         "institutionalDomain": {
-          "label": "Dominio institucional",
-          "hint": "Dominio de correo electrónico institucional de la plataforma."
+          "label": "Dominios institucionales",
+          "hint": "Podés configurar uno o varios dominios permitidos (por ejemplo institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
+          "addInputLabel": "Agregar nuevo dominio",
+          "addPlaceholder": "ej. frc.utn.edu.ar, gmail.com",
+          "addHint": "Ingresá un dominio o varios separados por coma.",
+          "add": "Agregar",
+          "remove": "Eliminar dominio {{ domain }}",
+          "configuredList": "Dominios institucionales configurados"
         },
         "language": {
           "label": "Idioma predeterminado",
@@ -6530,7 +6794,7 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Vista previa",
-        "institutionalDomain": "Dominio institucional",
+        "institutionalDomain": "Dominios institucionales",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "date": "Fecha y hora",
@@ -6556,8 +6820,9 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
-        "domainRequired": "El dominio institucional es obligatorio.",
-        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu).",
+        "domainRequired": "Tenés que configurar al menos un dominio institucional.",
+        "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",
+        "domainAlreadyAdded": "Ese dominio ya está en la lista.",
         "days": "Ingresá un número entero de días entre 1 y {{ max }}.",
         "minAboveDefault": "El mínimo no puede ser mayor que el período por defecto.",
         "defaultBelowMin": "El período por defecto no puede ser menor que el mínimo.",
@@ -7148,7 +7413,6 @@
       "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
       "wallet": "Billetera",
       "inventory": "Inventario",
-      "course": "Curso",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
@@ -7257,20 +7521,15 @@
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
-      "reservedTitle": "En uso en un desafío",
-      "reservedHint": "Quedan reservados hasta que termine el desafío.",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "searchIn": "Buscar en {{ scope }}",
-      "noMatch": "Ningún ítem coincide con \"{{ query }}\".",
-      "poolEmpty": "Sin ítems disponibles",
       "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · 3 por fila",
       "rowHint": "{{ scope }} o de todos los desafíos",
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a su grupo o usá Quitar.",
+      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
@@ -7285,9 +7544,41 @@
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
       },
-      "page": "{{ page }} / {{ total }}",
-      "previousPage": "Página anterior de {{ scope }}",
-      "nextPage": "Página siguiente de {{ scope }}"
+      "filters": {
+        "title": "Ítems disponibles",
+        "search": "Buscar ítems por nombre",
+        "scopes": "Filtrar por alcance",
+        "kinds": "Filtrar por tipo",
+        "fitsNow": "Solo los que entran en la mochila ahora",
+        "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
+        "sortTrigger": "Ordenar: {{ sort }}",
+        "sort": {
+          "name": "Nombre",
+          "units": "Más unidades",
+          "usesLeft": "Menos usos restantes"
+        },
+        "results": "{{ count }} de {{ total }} ítems disponibles",
+        "clear": "Limpiar filtros",
+        "noMatchTitle": "Ningún ítem coincide con tus filtros",
+        "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
+        "noun": "ítems"
+      },
+      "detailTitle": "Ítem seleccionado",
+      "kindDescriptions": {
+        "SHIELD": "Absorbe fallos en desafíos.",
+        "LIFE": "Devuelve vidas perdidas.",
+        "BOOST_XP": "Multiplica la XP que ganás por un tiempo.",
+        "BOOST_COINS": "Multiplica las monedas que ganás."
+      },
+      "kinds": {
+        "SHIELD": "Escudos",
+        "LIFE": "Vidas",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Monedas",
+        "STREAK_FREEZE": "Rachas",
+        "LOOT_CHEST": "Cofres",
+        "OTHER": "Otros"
+      }
     },
     "slot": {
       "units": "unidades",
@@ -12118,7 +12409,6 @@
     "backToWorlds": "◀ Mundos",
     "progressTitle": "Nodos visitados: {{ visited }} de {{ total }} · Lecturas obligatorias: {{ reading }}",
     "settings": "⚙️ Ajustes",
-    "settingsCamera": "🎥 Cámara: {{ mode }}",
     "settingsAvatar": "Personaje: {{ name }}",
     "controlsHelp": "Controles del mundo",
     "worlds": "Mundos",
@@ -12126,10 +12416,14 @@
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",
     "list": "📋 Ver en lista",
     "avatarTitle": "Tu personaje del editor de avatar",
-    "cameraTitle": "Cambiar cámara (V): Tercera → Primera → Libre",
-    "camThird": "3ª",
-    "camFirst": "1ª",
-    "camFree": "Libre",
+    "cameraHelpTitle": "Cambiar de cámara",
+    "camFirstFull": "Primera persona",
+    "camThirdFull": "Tercera persona",
+    "camFreeFull": "Libre (orbital)",
+    "cameraCycle": "Alternar cámara",
+    "cam1Title": "Cámara 1: Primera persona [1]",
+    "cam2Title": "Cámara 2: Tercera persona [2]",
+    "cam3Title": "Cámara 3: Libre orbital [3]",
     "fxOffTitle": "Desactivar efectos visuales (clima, volcanes, fauna) [X]",
     "fxOnTitle": "Activar efectos visuales (clima, volcanes, fauna) [X]",
     "fxOn": "FX: ON",
@@ -12141,8 +12435,8 @@
     "inventoryLoading": "Cargando inventario",
     "retry": "Reintentar",
     "hintLine": "{{ hint }} · arrastrar cámara · rueda zoom",
-    "hintThird": "W/S avanzar · A/D girar · Shift correr · V cámara · X efectos · entra en las 🏠",
-    "hintOther": "WASD/flechas moverse · Shift correr · V cámara · X efectos · entra en las 🏠",
+    "hintThird": "W/S avanzar · A/D girar · Shift correr · 1-3/V cámara · X efectos · entra en las 🏠",
+    "hintOther": "WASD/flechas moverse · Shift correr · 1-3/V cámara · X efectos · entra en las 🏠",
     "contents": "Nodos de la unidad",
     "contentsLoading": "Cargando contenidos de la unidad",
     "contentsErrorTitle": "No se pudieron cargar los contenidos",
@@ -12727,6 +13021,11 @@
     "sectionRemoved": "Unidad eliminada",
     "sectionRemoveFailed": "No se pudo eliminar la unidad",
     "orderSaved": "Orden guardado",
+    "orderSavedUnlinked": {
+      "one": "Orden guardado. Se quitó 1 restricción que quedaba hacia adelante.",
+      "many": "Orden guardado. Se quitaron {{ count }} restricciones que quedaban hacia adelante."
+    },
+    "unlinkAfterMoveFailed": "Orden guardado, pero no se pudieron quitar las restricciones que quedaron hacia adelante. Revisalas a mano.",
     "nameLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "sectionMoveFailed": "No se pudo reordenar la unidad",
     "nodeAdded": "Contenido agregado",
@@ -14246,6 +14545,9 @@
       "serviceUnavailable": "El servicio no está disponible en este momento. Intente más tarde.",
       "generic": "Ocurrió un error al cargar los intentos de los alumnos."
     }
+  },
+  "courseSwitcher": {
+    "label": "Curso"
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",

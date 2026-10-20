@@ -25,6 +25,8 @@ import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
+import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
+import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -71,15 +73,8 @@ export const MARKETPLACE_ROUTES: Routes = [
       icon: 'clock',
     },
   },
-  {
-    path: 'course/:courseId/goals',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.misc.comingSoon.goalsTitle',
-      description: 'marketplace.misc.comingSoon.goalsDescription',
-      icon: 'users',
-    },
-  },
+  { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
+  { path: 'course/:courseId/goals/:goalId', component: GoalDetailStudentPageComponent },
   {
     path: 'course/:courseId/chests',
     component: CourseMarketComingSoonPageComponent,

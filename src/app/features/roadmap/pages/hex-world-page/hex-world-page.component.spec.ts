@@ -52,6 +52,7 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     setGuideNode: vi.fn(),
     refreshVisibility: vi.fn(),
     toggleView: vi.fn().mockReturnValue('third' as const),
+    setView: vi.fn().mockImplementation((v: unknown) => v),
     startReading: vi.fn(),
     finishReading: vi.fn(),
     destroy: vi.fn(),
@@ -852,6 +853,7 @@ describe('PlayComponent', () => {
       destroy: vi.fn(),
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
+      setView: vi.fn().mockImplementation((v: unknown) => v),
     };
 
     await TestBed.configureTestingModule({
@@ -2547,6 +2549,91 @@ describe('PlayComponent', () => {
       expect(page.view()).toBe('third');
       expect(navigate).not.toHaveBeenCalled();
       expect(before).toBe('free');
+    });
+
+    it('switches camera view using 1, 2, and 3 keys', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const page = fixture.componentInstance as unknown as { view(): string };
+      const toggle = toggleButton(fixture);
+      toggle.focus();
+
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true }),
+      );
+      fixture.detectChanges();
+      expect(page.view()).toBe('first');
+
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '2', code: 'Digit2', bubbles: true }),
+      );
+      fixture.detectChanges();
+      expect(page.view()).toBe('third');
+
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '3', code: 'Digit3', bubbles: true }),
+      );
+      fixture.detectChanges();
+      expect(page.view()).toBe('free');
+    });
+
+    it('does not change camera on modified number keys and still toggles effects with X', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const page = fixture.componentInstance as unknown as { view(): string };
+      const toggle = toggleButton(fixture);
+      toggle.focus();
+
+      const before = page.view();
+      for (const mod of [
+        { ctrlKey: true },
+        { altKey: true },
+        { shiftKey: true },
+        { metaKey: true },
+      ]) {
+        toggle.dispatchEvent(
+          new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, ...mod }),
+        );
+      }
+      fixture.detectChanges();
+      expect(page.view()).toBe(before);
+
+      // Numpad path still works.
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { code: 'Numpad2', bubbles: true }));
+      fixture.detectChanges();
+      expect(page.view()).toBe('third');
+
+      // X still toggles effects (regression guard for the shortcut swallowing bug).
+      const world3d = (
+        fixture.componentInstance as unknown as {
+          world3d: { setEffectsEnabled: ReturnType<typeof vi.fn> };
+        }
+      ).world3d;
+      world3d.setEffectsEnabled.mockClear();
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+      fixture.detectChanges();
+      expect(world3d.setEffectsEnabled).toHaveBeenCalled();
+    });
+
+    it('includes camera option in settings dropdown', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const comp = fixture.componentInstance as unknown as {
+        settingsItems(): { id: string; label: string }[];
+      };
+      const cameraItems = comp.settingsItems().filter(item => item.id.startsWith('camera:'));
+      expect(cameraItems.length).toBe(3);
+      expect(cameraItems.some(item => item.id === 'camera:first')).toBe(true);
+    });
+
+    it('sets the camera view from the settings dropdown', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const comp = fixture.componentInstance as unknown as {
+        onSetting(item: { id: string }): void;
+        view(): string;
+        world3d: { setView: ReturnType<typeof vi.fn> };
+      };
+      comp.onSetting({ id: 'camera:first' });
+      fixture.detectChanges();
+      expect(comp.world3d.setView).toHaveBeenCalledWith('first');
+      expect(comp.view()).toBe('first');
     });
 
     it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {
