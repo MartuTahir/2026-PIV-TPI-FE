@@ -1,7 +1,7 @@
-<generic-modal
+<generic-drawer
   [open]="isOpen()"
   (openChange)="onOpenChange($event)"
-  tone="danger"
+  side="right"
   size="lg"
   [title]="gate()?.topic ?? ''"
   [subtitle]="'sokoban.gate.subtitle' | t"
@@ -54,4 +54,4 @@
       {{ (submitting() ? 'sokoban.gate.submitting' : 'sokoban.gate.submit') | t }}
     </generic-button>
   </div>
-</generic-modal>
+</generic-drawer>

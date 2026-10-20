@@ -446,6 +446,12 @@
     "publishNow": "Publicar y abrir ahora",
     "publishKeepOpening": "Publicar y mantener la apertura el {{ date }}",
     "publishScheduledHint": "Este desafío tiene una apertura programada. Elegí si se abre ahora o recién en esa fecha.",
+    "publishConfirm": {
+      "title": "¿Publicar «{{ title }}»?",
+      "message": "Los alumnos van a poder verlo y resolverlo. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
+      "messageScheduled": "Los alumnos van a poder verlo y resolverlo desde el {{ date }}. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
+      "confirm": "Publicar desafío"
+    },
     "saveBlockedOpening": "No pudimos leer la fecha de apertura: recargá la página para poder guardar sin perderla.",
     "openingLoading": "Estamos consultando la fecha de apertura para que puedas guardar sin perderla.",
     "publishBlockedUnsaved": "Tenés cambios sin guardar: guardalos para poder publicar.",
@@ -514,7 +520,7 @@
       "invalidId": "Identificador de desafío no válido.",
       "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
       "update": "Ocurrió un error al intentar actualizar el desafío.",
-      "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
+      "delete": "Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.",
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
@@ -531,13 +537,10 @@
     },
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
-      "title": "Eliminar desafío",
-      "subtitle": "Confirmación de acción",
-      "question": "¿Deseás eliminar este desafío?",
-      "warning": "Esta acción no se puede deshacer.",
-      "confirm": "Eliminar desafío",
-      "deleting": "Eliminando...",
-      "error": "No se pudo eliminar el desafío"
+      "title": "¿Archivar «{{ title }}»?",
+      "message": "El desafío pasa a Archivados: vas a poder consultar su definición y su historial, pero ya no se podrá editar, publicar ni compartir. La plataforma no permite desarchivarlo.",
+      "confirm": "Archivar desafío",
+      "success": "«{{ title }}» se archivó. Lo encontrás en la pestaña Archivados."
     },
     "advancedSettings": {
       "optionalNote": "Todo es opcional: si no tocás nada, se usan los valores estándar.",
@@ -1517,9 +1520,14 @@
         "unconfirmed": "No se pudo compartir «{{ title }}» porque Teóricos todavía no confirmó el contenido. Probá de nuevo en unos minutos."
       },
       "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
-      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo."
+      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo.",
+      "confirmWithdraw": {
+        "title": "¿Dejar de compartir «{{ title }}»?",
+        "message": "Sale del catálogo compartido y otros profesores ya no lo van a encontrar ahí. Podés volver a compartirlo cuando quieras.",
+        "confirm": "Dejar de compartir"
+      }
     },
-    "removeNamed": "Eliminar {{ title }}",
+    "removeNamed": "Archivar {{ title }}",
     "columns": {
       "title": "Título",
       "difficulty": "Dificultad",
@@ -1583,7 +1591,7 @@
       "empty": "No tenés cursos disponibles",
       "emptyHint": "Necesitás ser profesor o gestor de un curso para ver sus intentos."
     },
-    "remove": "Eliminar",
+    "remove": "Archivar",
     "loadContent": "Cargar contenido",
     "create": "Crear desafío",
     "marketplace": "Catálogo compartido",
@@ -1662,12 +1670,13 @@
     "annul": "Anular intento",
     "annulFor": "Anular intento de {{ name }}",
     "close": "Cerrar",
-    "annulExplanation": "El intento se cerrará como anulado. El motivo quedará registrado en el Motor de desafíos.",
+    "annulConfirmTitle": "¿Anular el intento de {{ name }}?",
+    "annulExplanation": "El intento se cerrará como anulado y esta acción no se puede deshacer. El motivo quedará registrado en el Motor de desafíos.",
     "reason": "Motivo obligatorio",
     "reasonRequired": "Ingresá el motivo de la anulación.",
     "cancel": "Cancelar",
     "saving": "Anulando…",
-    "confirmAnnul": "Confirmar anulación",
+    "confirmAnnul": "Anular intento",
     "annulled": "Intento anulado correctamente.",
     "closedError": "El intento ya está cerrado. Cerrá este diálogo y actualizá la página para consultar su estado.",
     "annulError": "No se pudo anular el intento. El cambio no fue confirmado. Conservamos el motivo para que puedas reintentar.",
@@ -3026,6 +3035,12 @@
       },
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
+      "discardEdit": {
+        "title": "¿Descartar los cambios de la pregunta?",
+        "message": "Lo que escribiste en esta pregunta se pierde. El resto del cuestionario no cambia.",
+        "confirm": "Descartar cambios",
+        "stay": "Seguir editando"
+      },
       "addToQuiz": "Agregar al cuestionario",
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
@@ -4842,8 +4857,8 @@
         "backToRoadmap": "Volver al roadmap"
       },
       "modeChoice": {
-        "title": "¿Cómo desea ver el desafío?",
-        "hint": "Puede cambiar de vista mientras responde.",
+        "title": "¿Cómo querés ver el desafío?",
+        "hint": "Podés cambiar de vista mientras respondés.",
         "start": "Empezar"
       },
       "modeSwitch": {
@@ -4867,7 +4882,7 @@
         "unansweredOne": "Te quedó 1 pregunta sin responder.",
         "unansweredMany": "Te quedaron {{ count }} preguntas sin responder.",
         "keep": "Seguir respondiendo",
-        "confirm": "Sí, entregar",
+        "confirm": "Entregar",
         "noteLate": "Venció el plazo: se toman las respuestas que guardaste antes. No se puede revertir."
       },
       "sent": {
@@ -4914,9 +4929,6 @@
       },
       "result": {
         "title": "Resultado",
-        "gradeLabel": "Tu nota",
-        "outOf": "sobre {{ scale }}",
-        "correctCount": "{{ correct }} de {{ total }} correctas",
         "pendingTitle": "En corrección",
         "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección.",
         "noAnswersTitle": "Entregado sin respuestas",
@@ -4924,7 +4936,6 @@
         "expiredTitle": "Venció el plazo de corrección",
         "expiredText": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
-        "close": "Cerrar",
         "showDetail": "Ver detalle en esta pantalla",
         "closedTitle": "El intento se cerró",
         "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
@@ -5084,6 +5095,29 @@
       "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
       "importHint": "Se importan las {{ count }} preguntas aprobadas. Si una ya estaba importada, no se duplica.",
       "importButton": "Importar al banco",
+      "confirm": {
+        "cancel": "Cancelar",
+        "approvePending": {
+          "title": "¿Aprobar {{ count }} preguntas pendientes?",
+          "message": "Pasan a aprobadas todas las pendientes que se pueden aprobar. Después podés volver cada una a pendiente.",
+          "confirm": "Aprobar {{ count }}"
+        },
+        "approveSet": {
+          "title": "¿Aprobar la versión {{ version }}?",
+          "message": "Quedan {{ approved }} aprobadas y {{ discarded }} descartadas. La versión no se puede cambiar después: para corregirla vas a tener que abrir una nueva.",
+          "confirm": "Aprobar la versión"
+        },
+        "forceApprove": {
+          "title": "¿Aprobar con material retirado?",
+          "message": "Algunas preguntas salen de material que ya se retiró del curso. Se aprueba la versión igual, con {{ approved }} aprobadas, y no se puede cambiar después.",
+          "confirm": "Aprobar igual"
+        },
+        "import": {
+          "title": "¿Importar {{ count }} preguntas a tu banco?",
+          "message": "Las preguntas aprobadas se agregan a tu banco de preguntas. Las que ya estaban importadas no se duplican.",
+          "confirm": "Importar {{ count }}"
+        }
+      },
       "importProgress": "Importando {{ current }} de {{ total }}…",
       "createdCount": "{{ count }} creadas en tu banco.",
       "existingCount": "{{ count }} ya estaban importadas. Si querés cambiarlas, editalas en tu banco.",
@@ -11818,13 +11852,11 @@
     "pending": {
       "reset": {
         "title": "¿Restablecer los archivos originales?",
-        "subtitle": "Vas a volver a los archivos iniciales del desafío.",
         "message": "El editor va a mostrar los archivos originales del desafío y se descartan los cambios locales sin guardar. La versión guardada no se modifica hasta que guardes.",
         "confirm": "Restablecer originales"
       },
       "discard": {
         "title": "¿Descartar los cambios sin guardar?",
-        "subtitle": "Vas a volver a la última versión guardada.",
         "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
         "confirm": "Descartar cambios"
       }
@@ -11896,6 +11928,7 @@
       "confirm": "Confirmar entrega",
       "statusReadOnly": "Intento entregado: el espacio está en solo lectura.",
       "statusUnsaved": "Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.",
+      "submitNotDone": "No se entregó: el espacio cambió mientras confirmabas. Guardá y volvé a entregar.",
       "statusSaved": "Todo guardado."
     },
     "evaluation": {
@@ -11913,7 +11946,13 @@
       "subtitle": "Encontramos un borrador local que difiere de la última versión guardada.",
       "lead": "Si continuás con el borrador, vas a seguir editando desde tus cambios locales. Si lo descartás, el editor vuelve a la última versión guardada. La versión guardada no se modifica hasta que guardes.",
       "discard": "Descartar borrador",
-      "keep": "Conservar borrador"
+      "keep": "Conservar borrador",
+      "discardConfirm": {
+        "title": "¿Descartar tu borrador local?",
+        "message": "Se pierden los cambios del borrador y el editor vuelve a la última versión guardada. No se puede deshacer.",
+        "confirm": "Descartar borrador",
+        "cancel": "Volver"
+      }
     },
     "diff": {
       "emptyTitle": "Sin diferencias",
@@ -12183,6 +12222,26 @@
     "emptyGroupDescription": "Agregá archivos con el formulario «Agregar archivo».",
     "loadingEditor": "Preparando el editor…",
     "removeFile": "Eliminar archivo",
+    "removeConfirm": {
+      "title": "¿Eliminar el archivo {{ name }}?",
+      "message": "Se quita {{ path }} del borrador. Si ya estaba guardado, se retira de la plantilla cuando guardes el contenido.",
+      "warning": "Si es un archivo nuevo, se pierde lo que escribiste en él.",
+      "confirm": "Eliminar archivo",
+      "cancel": "Conservar archivo"
+    },
+    "unsavedLeave": {
+      "title": "¿Salir sin guardar los cambios?",
+      "message": {
+        "statement": "La consigna tiene cambios sin guardar.",
+        "saving": "Hay un guardado en curso que todavía no terminó."
+      },
+      "warning": {
+        "statement": "La consigna no se guarda sola: si salís ahora, se pierden sus cambios. Los archivos conservan un borrador local en este navegador.",
+        "saving": "Si salís ahora, puede que el guardado no se complete."
+      },
+      "stay": "Seguir editando",
+      "confirm": "Salir sin guardar"
+    },
     "contentFailedTitle": "No se pudo guardar el contenido",
     "contentSaved": "Contenido guardado.",
     "saveContent": "Guardar contenido",
@@ -12265,8 +12324,8 @@
     "exitMissingOne": "Te falta 1 pregunta por responder.",
     "exitMissingMany": "Te faltan {{ count }} preguntas por responder.",
     "exitNote": "Después no vas a poder cambiar las respuestas.",
-    "yes": "Sí",
-    "no": "No",
+    "exitConfirm": "Entregar",
+    "exitCancel": "Seguir jugando",
     "speedTitle": "Cambiar la velocidad del personaje",
     "answered": "Respondidas {{ answered }}/{{ total }}",
     "talk": "Hablar",
@@ -12461,6 +12520,10 @@
     "secondsShort": "seg",
     "demo": "Demo (Informática)",
     "clearAll": "Limpiar todo",
+    "clearConfirm": {
+      "title": "¿Limpiar las {{ count }} letras?",
+      "message": "Se borran las pistas y las respuestas de todas las letras. No se puede deshacer."
+    },
     "wheelTitle": "Rueda de El Rosco",
     "wheelSubtitle": "Hacé clic en una letra para seleccionarla",
     "wheelAria": "Rueda circular de El Rosco",
@@ -13849,15 +13912,12 @@
       "saving": "Guardando...",
       "saveAs": "Guardar como v{{ number }}",
       "create": "Crear pregunta",
-      "confirmTitle": "Confirmar Baja de Pregunta",
-      "identifier": "Identificador #{{ id }}",
-      "warningStrong": "Atención:",
-      "warningBefore": "Esta acción dará de",
-      "warningLogical": "baja lógica",
-      "warningAfter": "la pregunta del banco pedagógico.",
-      "detail": "La pregunta ya no estará disponible para nuevos cuestionarios, pero se preservarán intactas todas las versiones anteriores y entregas de alumnos asociadas.",
+      "discardConfirm": {
+        "title": "¿Dar de baja esta pregunta?",
+        "message": "Deja de estar disponible para cuestionarios nuevos. Se conservan sus versiones anteriores y las entregas de los alumnos.",
+        "confirm": "Dar de baja"
+      },
       "discarding": "Dando de baja...",
-      "confirm": "Confirmar Baja",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
@@ -14209,6 +14269,16 @@
       "confirm": "Salir sin guardar"
     },
     "discarded": "Cambios descartados",
+    "discardConfirm": {
+      "title": "¿Descartar los cambios sin guardar?",
+      "message": {
+        "files": "Los archivos vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
+        "rubric": "La rúbrica vuelve a la última versión guardada. Cambios pendientes: {{ count }}."
+      },
+      "irreversible": "Esta acción no se puede deshacer.",
+      "confirm": "Descartar cambios",
+      "cancel": "Seguir editando"
+    },
     "saved": "Cambios guardados",
     "saveError": "No se pudieron guardar los cambios",
     "saveErrorTitle": "No se pudieron guardar los cambios",
@@ -14306,9 +14376,8 @@
     "resetConfirm": {
       "title": "¿Reiniciar el nivel?",
       "body": "Vos y la caja vuelven al inicio y los bloques resueltos se bloquean de nuevo. No se puede deshacer.",
-      "confirm": "Sí, reiniciar",
-      "cancel": "Seguir jugando",
-      "close": "Cerrar"
+      "confirm": "Reiniciar nivel",
+      "cancel": "Seguir jugando"
     },
     "victory": {
       "title": "¡Nivel completado!",
