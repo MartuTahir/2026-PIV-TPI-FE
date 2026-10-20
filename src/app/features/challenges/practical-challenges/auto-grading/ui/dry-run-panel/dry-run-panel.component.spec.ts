@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { DryRunError } from '../../data-access/dry-run/dry-run-error';
@@ -84,6 +87,14 @@ describe('DryRunPanelComponent', () => {
     expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
   });
 
+  it('isASecondaryActionBecausePublishIsTheOnlyPrimary', () => {
+    render({ disabledReason: null });
+
+    const button = fixture.debugElement.query(By.directive(GenericButton))
+      .componentInstance as GenericButton;
+    expect(button.variant()).toBe('secondary');
+  });
+
   it.each<[DryRunDisabledReason, string]>([
     ['noProfile', 'Elegí un perfil de ejecución'],
     ['yamlInvalid', 'Corregí el archivo grading.yml'],
@@ -148,9 +159,10 @@ describe('DryRunPanelComponent', () => {
   });
 
   it.each<[DryRunStatus, string]>([
-    ['TIMEOUT', 'superó el tiempo límite'],
-    ['MEMORY_LIMIT', 'superó el límite de memoria'],
-    ['INTERNAL_ERROR', 'No pudimos completar la prueba'],
+    ['TIMEOUT', 'La solución modelo superó el tiempo máximo'],
+    ['MEMORY_LIMIT', 'La solución modelo superó la memoria máxima'],
+    // A platform failure must not read as a failure of the teacher's configuration.
+    ['INTERNAL_ERROR', 'por un problema de la plataforma, no de tu configuración'],
   ])('showsTextForTheTerminalStatus %s', (status, expected) => {
     render({ phase: 'done', result: result(status) });
 

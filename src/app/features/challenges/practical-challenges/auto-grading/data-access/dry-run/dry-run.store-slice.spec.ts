@@ -390,19 +390,33 @@ describe('withDryRun (without TestBed)', () => {
   });
 
   it('a429ThroughTheAuthInterceptorKeepsTheRetryAfterOfTheProblem', async () => {
-    const problem: ProblemDetails = {
+    // The auth interceptor drops the headers; the Sandbox also sends the wait in
+    // `params.retryAfterSeconds` (DryRunChallengeLimitIntegrationTest in tpi-sandbox).
+    const problem: ProblemDetails & { params: Record<string, unknown> } = {
       type: 'https://errors.example/sandbox-dry-run-rate-limited',
       title: 'Too many',
       status: 429,
       detail: 'Hourly dry-run limit reached; try again later.',
       instance: '/x',
       requestId: 'r',
-      retryAfterSeconds: 90,
+      params: { retryAfterSeconds: 90 },
     };
     service.start.mockReturnValue(throwError(() => new ApiError(problem, null)));
     await startAndWaitForThePost();
 
     expect(store.dryRun().error).toEqual({ kind: 'rateLimited', retryAfterSeconds: 90 });
+  });
+
+  it('aFailedHashMovesToFailedInsteadOfStayingInFlight', async () => {
+    // `crypto.subtle` rejects outside a secure context (plain http on a non-localhost host).
+    vi.spyOn(crypto.subtle, 'digest').mockRejectedValueOnce(new Error('insecure context'));
+    store.start();
+    await until(() => store.dryRun().phase !== 'submitting');
+
+    expect(store.dryRun().phase).toBe('failed');
+    expect(store.dryRun().error).toEqual({ kind: 'unavailable' });
+    expect(service.start).not.toHaveBeenCalled();
+    expect(store.dryRunDisabledReason()).toBeNull();
   });
 
   it('a403MeansNoPermissionAndA503MeansTryAgain', async () => {

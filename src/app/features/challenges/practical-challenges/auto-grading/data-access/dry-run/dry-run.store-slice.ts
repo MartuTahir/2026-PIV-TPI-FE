@@ -239,25 +239,34 @@ export function withDryRun(deps: DryRunDependencies) {
           });
 
           const current = (submission = new Subscription());
-          void sha256Hex(gradingConfig).then(sentConfigHash => {
-            if (current.closed) {
-              return;
-            }
-            patch({ sentConfigHash });
-            current.add(
-              service.start({ gradingConfig, ...dryRunTarget }).subscribe({
-                next: accepted => {
-                  patch({
-                    phase: 'polling',
-                    dryRunId: accepted.dryRunId,
-                    startedAt: Date.now(),
-                  });
-                  poll(accepted.dryRunId);
-                },
-                error: (error: unknown) => patch({ phase: 'failed', error: toDryRunError(error) }),
-              }),
-            );
-          });
+          void sha256Hex(gradingConfig).then(
+            sentConfigHash => {
+              if (current.closed) {
+                return;
+              }
+              patch({ sentConfigHash });
+              current.add(
+                service.start({ gradingConfig, ...dryRunTarget }).subscribe({
+                  next: accepted => {
+                    patch({
+                      phase: 'polling',
+                      dryRunId: accepted.dryRunId,
+                      startedAt: Date.now(),
+                    });
+                    poll(accepted.dryRunId);
+                  },
+                  error: (error: unknown) =>
+                    patch({ phase: 'failed', error: toDryRunError(error) }),
+                }),
+              );
+            },
+            // Without a hash nothing is sent: leave `submitting` so the button is enabled again.
+            () => {
+              if (!current.closed) {
+                patch({ phase: 'failed', error: { kind: 'unavailable' } });
+              }
+            },
+          );
         },
 
         /**

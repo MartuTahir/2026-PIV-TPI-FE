@@ -78,8 +78,12 @@ export function toDryRunError(error: unknown): DryRunError {
     return { kind: 'permission' };
   }
   if (status === 429) {
+    // The auth interceptor rethrows an `ApiError` without the headers, so the body copy in
+    // `params.retryAfterSeconds` is the one that usually arrives.
     const retryAfterSeconds =
-      secondsOf(http?.headers.get('Retry-After')) ?? secondsOf(problem['retryAfterSeconds']);
+      secondsOf(http?.headers.get('Retry-After')) ??
+      secondsOf(asRecord(problem['params'])['retryAfterSeconds']) ??
+      secondsOf(problem['retryAfterSeconds']);
     return { kind: 'rateLimited', ...(retryAfterSeconds !== undefined && { retryAfterSeconds }) };
   }
   return { kind: 'unavailable' };

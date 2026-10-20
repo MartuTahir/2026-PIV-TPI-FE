@@ -15248,9 +15248,9 @@
         "completed": "{{ earned }} de {{ max }} puntos",
         "completedNoScore": "La prueba terminó sin puntaje",
         "compilationFailed": "La solución modelo no compila",
-        "timeout": "La prueba superó el tiempo límite",
-        "memoryLimit": "La prueba superó el límite de memoria",
-        "internalError": "No pudimos completar la prueba. Probá de nuevo."
+        "timeout": "La solución modelo superó el tiempo máximo",
+        "memoryLimit": "La solución modelo superó la memoria máxima",
+        "internalError": "No se pudo ejecutar la prueba por un problema de la plataforma, no de tu configuración. Probá de nuevo."
       },
       "stale": "Este resultado es de una configuración anterior. Probá de nuevo para actualizarlo.",
       "timedOut": {

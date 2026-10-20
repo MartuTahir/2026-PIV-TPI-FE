@@ -15248,9 +15248,9 @@
         "completed": "{{ earned }} of {{ max }} points",
         "completedNoScore": "The run finished without a score",
         "compilationFailed": "The model solution does not compile",
-        "timeout": "The run exceeded the time limit",
-        "memoryLimit": "The run exceeded the memory limit",
-        "internalError": "We could not complete the run. Try again."
+        "timeout": "The model solution exceeded the maximum time",
+        "memoryLimit": "The model solution exceeded the maximum memory",
+        "internalError": "The run could not be executed because of a platform problem, not your configuration. Try again."
       },
       "stale": "This result is from an earlier configuration. Try again to refresh it.",
       "timedOut": {
