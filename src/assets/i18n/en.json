@@ -4585,7 +4585,8 @@
       "cancel": "Cancel",
       "submit": "Send review",
       "submitting": "Sending...",
-      "pendingLabel": "Under teacher review",
+      "pendingLabel": "Message under review",
+      "removedLabel": "Message removed because it breaks the community rules.",
       "successToast": "Your appeal request was sent to the teacher in charge",
       "errorTitle": "Could not request review",
       "errorTooShort": "Write at least 10 characters.",
@@ -5640,7 +5641,29 @@
         "empty": "No consumption in the range",
         "emptyHint": "Try another date range, another domain or including the courses without AI.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
-        "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
+        "view": {
+          "label": "View as",
+          "chart": "Chart",
+          "table": "Table"
+        },
+        "legend": {
+          "label": "Chart key",
+          "closed": "the period is over and adds all its days.",
+          "partial": "the period is still running: its amount can still grow.",
+          "clipped": "the period starts or ends outside the range and only adds the days inside it.",
+          "upcoming": "the period has not started yet: its zero is not a closed result."
+        },
+        "table": {
+          "columns": {
+            "period": "Period",
+            "cost": "Exact cost",
+            "calls": "Calls",
+            "average": "Cost per call",
+            "tokensIn": "Input tokens",
+            "tokensOut": "Output tokens",
+            "status": "Status"
+          }
+        },
         "showDetail": "See detail",
         "hideDetail": "Hide detail",
         "detail": {
@@ -5803,7 +5826,8 @@
           "calls": "Calls",
           "tokens": "Tokens"
         },
-        "userNameless": "User {{ id }}",
+        "userNameless": "Unnamed user",
+        "courseUnnamed": "Unnamed course",
         "noApplicable": "Not applicable",
         "pools": {
           "title": "Course pools of this page",
@@ -5821,9 +5845,43 @@
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
-          "nav": "Users pagination",
+          "nav": "Pagination of",
+          "pageButton": "Page",
+          "professorsNoun": "professors per course",
           "showing": "Showing",
           "of": "of"
+        },
+        "professors": {
+          "caption": "AI consumption of each professor per course, from highest to lowest cost",
+          "unnamed": "Unnamed professor",
+          "detail": "View detail",
+          "detailFor": "View detail of {{ name }}",
+          "columns": {
+            "professor": "Professor",
+            "course": "Course",
+            "cost": "Cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "detail": "Detail"
+          },
+          "drawer": {
+            "subtitle": "AI consumption per course. Amounts are estimated.",
+            "close": "Close detail",
+            "totals": "Totals",
+            "cost": "Total cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "courses": "Courses",
+            "byCourse": "Per course",
+            "share": "{{ percent }} of their cost",
+            "usage": "{{ calls }} calls · {{ tokens }} tokens",
+            "partial": "The service returned only part of the courses. Filter by course to see the rest.",
+            "history": "Monthly history",
+            "historyPendingTitle": "No monthly history yet",
+            "historyPendingDescription": "The AI service only reports each professor's total per course. The month-by-month breakdown will show here once it publishes it.",
+            "emptyTitle": "No consumption to show",
+            "emptyDescription": "This professor no longer shows in the consumption for the chosen course."
+          }
         },
         "setBudget": "Set course total",
         "saving": "Saving…",
@@ -5985,6 +6043,88 @@
           "caption": "Global parameters catalog",
           "retry": "Retry",
           "rowActionsAria": "Actions for {{ key }}"
+        },
+        "create": {
+          "button": "Create parameter",
+          "title": "New dynamic parameter",
+          "subtitle": "Registers a new definition in the global catalog",
+          "errorTitle": "Could not create parameter",
+          "errorFallback": "An unexpected error occurred while registering the parameter.",
+          "forbidden": "You do not have permissions to create parameter definitions.",
+          "conflict": "A parameter definition with this key already exists.",
+          "successToast": "Parameter {{ key }} was created successfully.",
+          "keyLabel": "Unique key",
+          "keyHint": "Alphanumeric identifier (e.g. t10.unit.characters_limit)",
+          "keyPlaceholder": "e.g. t10.unit.characters_limit",
+          "nameLabel": "Descriptive name",
+          "nameHint": "Human-readable name for the panel",
+          "namePlaceholder": "e.g. Character limit per unit",
+          "descriptionLabel": "Functional description",
+          "descriptionHint": "Explains the purpose of this parameter",
+          "descriptionPlaceholder": "Explains the parameter purpose and its impact...",
+          "defaultValueLabel": "Default factory value",
+          "defaultValueHint": "Initial factory value for the parameter",
+          "defaultValuePlaceholder": "e.g. 250",
+          "placeholderString": "Text",
+          "placeholderBoolean": "true / false",
+          "serviceLabel": "Responsible module",
+          "serviceHint": "Platform module governing this rule",
+          "paramTypeLabel": "Classification",
+          "paramTypeHint": "Course if overridable per cohort, System if global",
+          "valueTypeLabel": "Data type",
+          "valueTypeHint": "Type of value allowed by the rule",
+          "rulesTitle": "Validation constraints (optional)",
+          "noRulesHint": "This data type does not require additional constraints.",
+          "jsonRulesLabel": "JSON validation structure",
+          "jsonRulesHint": "Declarative schema with expected keys or constraints",
+          "jsonRulesPlaceholder": "{\"required_keys\": [\"enabled\"]}",
+          "minLabel": "Minimum value",
+          "minPlaceholder": "No minimum",
+          "maxLabel": "Maximum value",
+          "maxPlaceholder": "No maximum",
+          "submit": "Create parameter",
+          "saving": "Saving...",
+          "cancel": "Cancel",
+          "services": {
+            "t01": "Users and Authentication",
+            "t02": "Courses and Cohorts",
+            "t03": "Code Challenges",
+            "t05": "Practicals",
+            "t07": "AI Evaluation and Feedback",
+            "t08": "Bank and Lives",
+            "t09": "Marketplace and Store",
+            "t10": "Roadmap and Modules",
+            "t12": "Backoffice and Governance"
+          },
+          "paramTypes": {
+            "course": "Course",
+            "system": "System"
+          },
+          "valueTypes": {
+            "integer": "Integer",
+            "decimal": "Decimal",
+            "boolean": "Boolean",
+            "string": "Text",
+            "object": "JSON Structure",
+            "array": "List / Array"
+          },
+          "validation": {
+            "keyRequired": "Key is required.",
+            "keyMaxLength": "Key cannot exceed 50 characters.",
+            "keyPattern": "Only letters, numbers, dots, hyphens, and underscores.",
+            "nameRequired": "Name is required.",
+            "nameMaxLength": "Name cannot exceed 100 characters.",
+            "defaultValueRequired": "Default value is required.",
+            "defaultValueInvalidInteger": "Must be a valid integer.",
+            "defaultValueInvalidDecimal": "Must be a valid decimal number.",
+            "defaultValueOutOfRange": "Default value must respect minimum and maximum bounds.",
+            "defaultValueInvalidJson": "Invalid JSON format for default value.",
+            "defaultValueInvalidBoolean": "Value must be true or false.",
+            "jsonRulesInvalid": "Rules JSON format must be a valid object.",
+            "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
+            "numericMinInvalid": "Minimum value is not a valid number.",
+            "numericMaxInvalid": "Maximum value is not a valid number."
+          }
         }
       },
       "home": {
@@ -7026,6 +7166,16 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "order": {
+      "label": "Order criterion",
+      "xp": "XP",
+      "score": "Grades",
+      "saving": "Saving...",
+      "errorTitle": "Could not change the order",
+      "errorDescription": "An error occurred while updating the ranking order criterion. You can retry or cancel.",
+      "retry": "Retry",
+      "cancel": "Cancel"
+    },
     "panel": {
       "noCourseTitle": "No course specified",
       "noCourseDescription": "A course is required to view the ranking."
@@ -7035,7 +7185,8 @@
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
       "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order.",
+      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives and more completed exercises, in that order (XP does not apply)."
     },
     "picker": {
       "loading": "Loading your courses...",
@@ -7085,15 +7236,25 @@
         "risk": "You are in the risk zone"
       },
       "meXp": "{{ xp }} XP",
+      "meScore": "Average grade: {{ score }}",
       "meLevel": "Level {{ level }}",
       "meBar": "Progress to the next position",
       "meBarValue": "{{ xp }} of {{ target }} XP",
+      "meBarScore": "Progress to the next position",
+      "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "goToMe": "Go to my position",
+      "noScore": "No grade",
+      "order": {
+        "label": "Order",
+        "activeXp": "Order: XP",
+        "activeScore": "Order: Grades"
+      },
       "col": {
         "staffStudent": "Student",
         "student": "Student",
         "level": "Level",
         "xp": "XP",
+        "score": "Grade",
         "state": "Status",
         "badges": "Badges",
         "fileNumber": "File number",
@@ -7124,7 +7285,9 @@
       },
       "gap": {
         "behind": "{{ xp }} XP to reach position {{ position }}",
+        "behindScore": "{{ score }} grade points to reach position {{ position }}",
         "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
       },
       "course": {
@@ -7143,6 +7306,10 @@
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
       "levelXp": "Level {{ level }} · XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "scoreHint": "Best grade of each challenge",
+      "noScoreHint": "No challenges attempted",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -7162,7 +7329,9 @@
       "nextPosition": "Next position",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
+        "behindScore": "{{ score }} grade points behind position {{ position }}",
         "tied": "Tied on XP with position {{ position }}",
+        "tiedScore": "Tied on grade with position {{ position }}",
         "top": "First place"
       },
       "checklist": {
@@ -14244,6 +14413,7 @@
     "loading": "Loading notifications",
     "loadMore": "Load more",
     "unread": "Unread",
+    "untitled": "Notification",
     "empty": {
       "title": "No notifications",
       "description": "New notices will show up here.",

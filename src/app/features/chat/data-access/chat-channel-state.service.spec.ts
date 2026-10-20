@@ -593,4 +593,59 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.pendingReviewCount()).toBe(0);
     });
   });
+
+  describe('Publishing a blocked message after an appeal', () => {
+    function blockMessage(): void {
+      service.initializeChannel('channel-101');
+      const correlationId = service.sendMessage('user-99', 'Texto bloqueado');
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        messageId: 'blocked-msg-1',
+        channelId: 'channel-101',
+        clientMessageId: correlationId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Tu mensaje no fue enviado.',
+        timestamp: '2026-10-08T12:10:00Z',
+      });
+    }
+
+    function broadcast(extra: { body?: string; authorId?: string }): void {
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'blocked-msg-1',
+        channelId: 'channel-101',
+        authorId: 'user-99',
+        body: 'Texto liberado por el docente',
+        createdAt: '2026-10-08T12:20:00Z',
+        ...extra,
+      });
+    }
+
+    it('publishes the text the server released', () => {
+      blockMessage();
+
+      broadcast({});
+
+      const message = service.messages()[0];
+      expect(message.status).toBe('DELIVERED');
+      expect(message.moderationStatus).toBe('ALLOWED');
+      expect(message.text).toBe('Texto liberado por el docente');
+    });
+
+    it('keeps the block when the broadcast carries no text', () => {
+      blockMessage();
+
+      broadcast({ body: '' });
+
+      const message = service.messages()[0];
+      expect(message.status).toBe('BLOCKED');
+      expect(message.text).toBe('Texto bloqueado');
+    });
+
+    it('keeps the block when the broadcast comes from another author', () => {
+      blockMessage();
+
+      broadcast({ authorId: 'user-7' });
+
+      expect(service.messages()[0].status).toBe('BLOCKED');
+    });
+  });
 });
