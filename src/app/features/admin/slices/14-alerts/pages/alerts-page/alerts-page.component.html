@@ -7,11 +7,13 @@
       </p>
     </div>
 
-    <div class="header-actions">
-      <generic-button variant="primary" size="md" (click)="openCreateModal()">
-        Nuevo umbral
-      </generic-button>
-    </div>
+    @if (activeTab() === 'thresholds') {
+      <div class="header-actions">
+        <generic-button variant="primary" size="md" (click)="openCreateModal()">
+          Nuevo umbral
+        </generic-button>
+      </div>
+    }
   </header>
 
   @if (feedbackSuccess(); as success) {
@@ -51,6 +53,7 @@
         <app-alert-threshold-table
           [thresholds]="thresholds()"
           [courseNames]="courses.names()"
+          (create)="openCreateModal()"
           (edit)="openEditModal($event)"
           (delete)="requestDeleteThreshold($event)"
         />

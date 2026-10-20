@@ -1,37 +1,41 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericCheckbox, GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
+import { GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
 import {
+  AiDomain,
   ConsumptionFilters,
+  isAiDomain,
   normalizeConsumptionFilters,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainCostShareChartComponent } from '../../ui/domain-cost-share-chart/domain-cost-share-chart.component';
+import { DomainDetailDrawerComponent } from '../../ui/domain-detail-drawer/domain-detail-drawer.component';
 import { DomainsRankingCardsComponent } from '../../ui/domains-ranking-cards/domains-ranking-cards.component';
 import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/domains-ranking-table.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 
 /**
- * Container page for the AI consumption ranking by functional domain (Prompt 3).
- * Manages query parameters, reactive filters and delegates visual presentation
- * to presentational components (chart, table, cards, states).
+ * Container page for the AI consumption ranking by functional domain.
+ * Manages query parameters, 1-week default date filters with validations,
+ * view toggling, and opening domain details in an accessible drawer.
  */
 @Component({
   selector: 'app-domains-ranking-page',
   standalone: true,
   imports: [
-    GenericCheckbox,
     GenericViewToggle,
     TPipe,
     ConsumptionStateComponent,
     DomainCostShareChartComponent,
+    DomainDetailDrawerComponent,
     DomainsRankingCardsComponent,
     DomainsRankingTableComponent,
     EstimatedAmountsNoteComponent,
@@ -72,8 +76,8 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
             id="filter-from"
             type="date"
             class="filter-input"
-            [value]="from() ?? ''"
-            [max]="to() ?? ''"
+            [value]="from()"
+            [max]="to()"
             (change)="onFromChange($event)"
           />
         </div>
@@ -86,17 +90,10 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
             id="filter-to"
             type="date"
             class="filter-input"
-            [value]="to() ?? ''"
-            [min]="from() ?? ''"
+            [value]="to()"
+            [min]="from()"
+            [max]="today"
             (change)="onToChange($event)"
-          />
-        </div>
-
-        <div class="filter-checkbox-field">
-          <generic-checkbox
-            [label]="'admin.aiConsumption.domainsRanking.includeNonAi' | t"
-            [checked]="includeNonAi()"
-            (checkedChange)="onIncludeNonAiChange($event)"
           />
         </div>
       </div>
@@ -118,14 +115,26 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
             [items]="items()"
             [filters]="filters()"
             [viewMode]="viewMode()"
+            (detailRequested)="openDetail($event)"
           />
         } @else {
           <app-domains-ranking-cards
             [items]="items()"
             [filters]="filters()"
             [viewMode]="viewMode()"
+            (detailRequested)="openDetail($event)"
           />
         }
+
+        <app-domain-detail-drawer
+          [open]="isDrawerOpen()"
+          [domain]="selectedDomain()"
+          [detail]="detailData()"
+          [loading]="detailQuery.isLoading()"
+          [problem]="detailProblem()"
+          (closed)="closeDrawer()"
+          (retry)="detailQuery.reload()"
+        />
       </app-consumption-state>
     </section>
   `,
@@ -196,11 +205,6 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
       outline: 2px solid var(--tpi-primary, #60a5fa);
       outline-offset: 1px;
     }
-    .filter-checkbox-field {
-      display: flex;
-      align-items: center;
-      padding-bottom: 0.45rem;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -211,9 +215,11 @@ export class DomainsRankingPageComponent {
 
   private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  readonly from = computed(() => this.queryParamMap().get('from') ?? undefined);
-  readonly to = computed(() => this.queryParamMap().get('to') ?? undefined);
-  readonly includeNonAi = computed(() => this.queryParamMap().get('include_non_ai') === 'true');
+  readonly today = todayIsoDate();
+  readonly defaultFrom = weekAgoIsoDate();
+
+  readonly from = computed(() => this.queryParamMap().get('from') ?? this.defaultFrom);
+  readonly to = computed(() => this.queryParamMap().get('to') ?? this.today);
   readonly viewMode = computed<ViewMode>(() => {
     const v = this.queryParamMap().get('view');
     return v === 'cards' ? 'cards' : 'list';
@@ -223,7 +229,7 @@ export class DomainsRankingPageComponent {
     return normalizeConsumptionFilters({
       from: this.from(),
       to: this.to(),
-      includeNonAi: this.includeNonAi(),
+      includeNonAi: false,
     });
   });
 
@@ -236,6 +242,35 @@ export class DomainsRankingPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
+  /** Drawer state for domain detail */
+  readonly selectedDomain = signal<AiDomain | null>(null);
+  readonly isDrawerOpen = signal<boolean>(false);
+
+  private readonly targetDomainSignal = computed(() => this.selectedDomain() ?? undefined);
+
+  readonly detailQuery = this.service.domainDetailResource(this.targetDomainSignal, this.filters);
+
+  readonly detailData = computed(() =>
+    this.detailQuery.hasValue() ? this.detailQuery.value() : null,
+  );
+
+  readonly detailProblem = computed(() => {
+    const error = this.detailQuery.error();
+    return error ? toConsumptionProblem(error) : null;
+  });
+
+  openDetail(domain: string): void {
+    if (isAiDomain(domain)) {
+      this.selectedDomain.set(domain);
+      this.isDrawerOpen.set(true);
+    }
+  }
+
+  closeDrawer(): void {
+    this.isDrawerOpen.set(false);
+    this.selectedDomain.set(null);
+  }
+
   onViewModeChange(mode: ViewMode): void {
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -246,14 +281,23 @@ export class DomainsRankingPageComponent {
   }
 
   onFromChange(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
+    let val = (event.target as HTMLInputElement).value;
+    if (!val) {
+      return;
+    }
+    if (val > this.today) {
+      val = this.today;
+    }
     const currentTo = this.to();
-    const newTo = val && currentTo && val > currentTo ? val : currentTo;
+    let newTo = currentTo;
+    if (val > currentTo) {
+      newTo = val;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        from: val ? val : null,
-        ...(newTo !== currentTo ? { to: newTo } : {}),
+        from: val,
+        to: newTo,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
@@ -261,21 +305,24 @@ export class DomainsRankingPageComponent {
   }
 
   onToChange(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
+    let val = (event.target as HTMLInputElement).value;
+    if (!val) {
+      return;
+    }
+    if (val > this.today) {
+      val = this.today;
+    }
     const currentFrom = this.from();
-    const newTo = val && currentFrom && currentFrom > val ? currentFrom : val;
+    let newFrom = currentFrom;
+    if (val < currentFrom) {
+      newFrom = val;
+    }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { to: newTo ? newTo : null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
-  }
-
-  onIncludeNonAiChange(checked: boolean): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { include_non_ai: checked ? 'true' : null },
+      queryParams: {
+        from: newFrom,
+        to: val,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

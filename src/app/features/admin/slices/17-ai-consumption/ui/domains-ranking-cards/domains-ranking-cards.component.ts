@@ -1,13 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericCard, ViewMode } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { ConsumptionFilters, DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
-import { toFilterParams } from '../../data-access/ai-consumption.service';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /**
@@ -17,7 +15,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 @Component({
   selector: 'app-domains-ranking-cards',
   standalone: true,
-  imports: [GenericBadge, GenericCard, RouterLink, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCard, TPipe],
   template: `
     <ul class="cards-grid" role="list">
       @for (item of cards(); track item.domain) {
@@ -48,17 +46,17 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
             </dl>
 
             <footer class="card-footer">
-              <a
-                class="detail-link"
-                [routerLink]="['/admin/ai-consumption/domains', item.domain]"
-                [queryParams]="queryParams()"
-                [attr.aria-label]="
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [ariaLabel]="
                   'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: item.label }
                 "
+                (click)="detailRequested.emit(item.domain)"
               >
                 {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
                 <span aria-hidden="true">&rarr;</span>
-              </a>
+              </generic-button>
             </footer>
           </generic-card>
         </li>
@@ -123,19 +121,6 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       border-top: 1px solid var(--tpi-border, #282f3d);
       padding-top: 0.75rem;
     }
-    .detail-link {
-      color: var(--tpi-primary, #60a5fa);
-      text-decoration: none;
-      font-size: 0.875rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-    .detail-link:hover,
-    .detail-link:focus-visible {
-      text-decoration: underline;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -144,17 +129,10 @@ export class DomainsRankingCardsComponent {
   readonly filters = input<ConsumptionFilters>({ includeNonAi: false });
   readonly viewMode = input<ViewMode>('cards');
 
-  private readonly i18n = inject(I18nPort);
+  /** Emitted when the user requests the detail drawer for a domain. */
+  readonly detailRequested = output<string>();
 
-  protected readonly queryParams = computed(() => {
-    const params: Record<string, string | number | boolean> = {
-      ...toFilterParams(this.filters()),
-    };
-    if (this.viewMode() === 'cards') {
-      params['view'] = 'cards';
-    }
-    return params;
-  });
+  private readonly i18n = inject(I18nPort);
 
   protected readonly cards = computed(() => {
     const locale = this.i18n.locale();

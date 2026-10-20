@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+﻿import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -497,5 +497,16 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackError()).toBe(
       'Error al enviar la notificación a los alumnos afectados.',
     );
+  });
+
+  it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
+    component.activeTab.set('thresholds');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.header-actions generic-button')).not.toBeNull();
+
+    component.activeTab.set('alerts');
+    fixture.detectChanges();
+    expect(root.querySelector('.header-actions generic-button')).toBeNull();
   });
 });

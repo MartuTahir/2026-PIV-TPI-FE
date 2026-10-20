@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
-import { DomainsConsumption } from '../../data-access/ai-consumption.models';
+import { DomainDetail, DomainsConsumption } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { DomainsRankingPageComponent } from './domains-ranking-page.component';
 
@@ -53,6 +53,22 @@ const MOCK_DOMAINS_DATA: DomainsConsumption = {
   ],
 };
 
+const MOCK_DETAIL: DomainDetail = {
+  domain: 'tutor',
+  calls: 1000,
+  tokensIn: 40000,
+  tokensOut: 15000,
+  costUsd: '70.0000',
+  avgCostPerCallUsd: '0.0700',
+  errors: 0,
+  errorRatePct: '0.00',
+  period: { from: '2026-10-01', to: '2026-10-10' },
+  includeNonAi: false,
+  estimated: true,
+  latencyMs: { p50: 100, p95: 250 },
+  models: [],
+};
+
 describe('DomainsRankingPageComponent', () => {
   let harness: RouterTestingHarness;
   let mockService: Partial<AiConsumptionService>;
@@ -66,6 +82,8 @@ describe('DomainsRankingPageComponent', () => {
     mockService = {
       domainsResource: (): HttpResourceRef<DomainsConsumption | undefined> =>
         createMockResource(currentResponse, currentError),
+      domainDetailResource: (): HttpResourceRef<DomainDetail | undefined> =>
+        createMockResource(MOCK_DETAIL, null),
     };
 
     TestBed.configureTestingModule({
@@ -92,44 +110,30 @@ describe('DomainsRankingPageComponent', () => {
     expect(host.querySelector('app-domains-ranking-cards')).toBeNull();
   });
 
-  it('initializes filters from route query parameters', async () => {
-    harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl(
-      '/admin/ai-consumption/domains?from=2026-09-01&to=2026-09-30&include_non_ai=true&view=cards',
-      DomainsRankingPageComponent,
-    );
-
-    expect(component.from()).toBe('2026-09-01');
-    expect(component.to()).toBe('2026-09-30');
-    expect(component.includeNonAi()).toBe(true);
-    expect(component.viewMode()).toBe('cards');
-
-    const host = harness.routeNativeElement!;
-    expect(host.querySelector('app-domains-ranking-cards')).not.toBeNull();
-    expect(host.querySelector('app-domains-ranking-table')).toBeNull();
-  });
-
-  it('reactively updates filters and view mode when URL query parameters change', async () => {
+  it('initializes filters from route query parameters or defaults to 1 week', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
       '/admin/ai-consumption/domains',
       DomainsRankingPageComponent,
     );
 
-    expect(component.from()).toBeUndefined();
-    expect(component.to()).toBeUndefined();
-    expect(component.includeNonAi()).toBe(false);
+    // Default to one week
+    expect(component.from()).toBe(component.defaultFrom);
+    expect(component.to()).toBe(component.today);
     expect(component.viewMode()).toBe('list');
 
     await harness.navigateByUrl(
-      '/admin/ai-consumption/domains?from=2026-10-01&to=2026-10-10&include_non_ai=true&view=cards',
+      '/admin/ai-consumption/domains?from=2026-09-01&to=2026-09-30&view=cards',
       DomainsRankingPageComponent,
     );
 
-    expect(component.from()).toBe('2026-10-01');
-    expect(component.to()).toBe('2026-10-10');
-    expect(component.includeNonAi()).toBe(true);
+    expect(component.from()).toBe('2026-09-01');
+    expect(component.to()).toBe('2026-09-30');
     expect(component.viewMode()).toBe('cards');
+
+    const host = harness.routeNativeElement!;
+    expect(host.querySelector('app-domains-ranking-cards')).not.toBeNull();
+    expect(host.querySelector('app-domains-ranking-table')).toBeNull();
   });
 
   it('navigates merging query parameters on filter changes and view mode change', async () => {
@@ -146,18 +150,30 @@ describe('DomainsRankingPageComponent', () => {
     expect(router.url).toContain('from=2026-10-01');
     expect(router.url).toContain('view=cards');
 
-    component.onIncludeNonAiChange(true);
-    await harness.fixture.whenStable();
-    expect(router.url).toContain('from=2026-10-01');
-    expect(router.url).toContain('view=cards');
-    expect(router.url).toContain('include_non_ai=true');
-
     const host = harness.routeNativeElement!;
     const toInput = host.querySelector<HTMLInputElement>('#filter-to')!;
     toInput.value = '2026-10-15';
     toInput.dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
     expect(router.url).toContain('to=2026-10-15');
+  });
+
+  it('opens and closes the domain detail drawer', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+
+    expect(component.isDrawerOpen()).toBe(false);
+
+    component.openDetail('tutor');
+    expect(component.isDrawerOpen()).toBe(true);
+    expect(component.selectedDomain()).toBe('tutor');
+
+    component.closeDrawer();
+    expect(component.isDrawerOpen()).toBe(false);
+    expect(component.selectedDomain()).toBeNull();
   });
 
   it('renders empty state when there are no domain items', async () => {
@@ -182,19 +198,6 @@ describe('DomainsRankingPageComponent', () => {
     expect(host.textContent).toContain('No se pudo cargar el consumo');
     expect(host.textContent).toContain('El servicio de IA no responde en este momento.');
     expect(host.querySelector('generic-button')).not.toBeNull();
-  });
-
-  it('normalizes inverted date range when navigating to invalid URL parameters', async () => {
-    harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl(
-      '/admin/ai-consumption/domains?from=2026-04-30&to=2026-04-01',
-      DomainsRankingPageComponent,
-    );
-
-    expect(component.from()).toBe('2026-04-30');
-    expect(component.to()).toBe('2026-04-01');
-    expect(component.filters().from).toBe('2026-04-30');
-    expect(component.filters().to).toBe('2026-04-30');
   });
 
   it('clamps to date to avoid inverted range in URL when from change exceeds current to', async () => {

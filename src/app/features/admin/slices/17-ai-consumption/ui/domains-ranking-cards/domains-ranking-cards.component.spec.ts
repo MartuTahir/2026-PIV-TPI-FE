@@ -31,6 +31,7 @@ const SAMPLE_ITEMS: DomainConsumption[] = [
 
 describe('DomainsRankingCardsComponent', () => {
   let fixture: ComponentFixture<DomainsRankingCardsComponent>;
+  let component: DomainsRankingCardsComponent;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -38,6 +39,7 @@ describe('DomainsRankingCardsComponent', () => {
       providers: [provideRouter([]), provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(DomainsRankingCardsComponent);
+    component = fixture.componentInstance;
   });
 
   it('renders a card for each domain with formatted metrics', () => {
@@ -54,20 +56,19 @@ describe('DomainsRankingCardsComponent', () => {
     expect(cards[1].textContent).toContain('US$ 15,00');
   });
 
-  it('generates detail links preserving filters', () => {
+  it('emits detailRequested when clicking the detail button', () => {
     fixture.componentRef.setInput('items', SAMPLE_ITEMS);
-    fixture.componentRef.setInput('filters', {
-      from: '2026-09-01',
-      to: '2026-09-30',
-      includeNonAi: false,
-    });
     fixture.detectChanges();
 
+    let emitted: string | undefined;
+    component.detailRequested.subscribe(domain => {
+      emitted = domain;
+    });
+
     const host = fixture.nativeElement as HTMLElement;
-    const link = host.querySelector<HTMLAnchorElement>('a.detail-link');
-    expect(link?.getAttribute('href')).toContain('/admin/ai-consumption/domains/tutor');
-    expect(link?.getAttribute('href')).toContain('from=2026-09-01');
-    expect(link?.getAttribute('href')).toContain('to=2026-09-30');
-    expect(link?.getAttribute('href')).toContain('view=cards');
+    const btn = host.querySelector<HTMLElement>('footer generic-button button');
+    btn?.click();
+
+    expect(emitted).toBe('tutor');
   });
 });

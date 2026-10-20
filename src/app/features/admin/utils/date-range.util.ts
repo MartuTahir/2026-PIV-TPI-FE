@@ -24,6 +24,12 @@ export function todayIsoDate(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Date one week (7 days) before now as a `yyyy-MM-dd` value for a native `date` input, in local time. */
+export function weekAgoIsoDate(now: Date = new Date()): string {
+  const past = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+  return todayIsoDate(past);
+}
+
 /** Current instant as a `yyyy-MM-ddTHH:mm` value for a native `datetime-local` input, in local time. */
 export function nowLocalDateTime(now: Date = new Date()): string {
   const hours = `${now.getHours()}`.padStart(2, '0');
