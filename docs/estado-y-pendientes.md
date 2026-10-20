@@ -19,6 +19,9 @@
   proxy de desarrollo tiene la ruta `/api/llm` con identidad de docente.
 - `86b4efeb1` documenta el estado y el runbook (este documento y `generador-e2e-local.md`).
 - Estos cambios van en la misma ventana de despliegue que el LLM en 4.0.0.
+- **Alcance de tipos (decisión del 2026-10-20):** el generador produce 4 de los 15 tipos del banco
+  (`MULTIPLE_CHOICE`, `TRUE_FALSE`, `SHORT_ANSWER`, `OPEN_ANSWER`). Los demás tipos del banco no se
+  generan por ahora; el banco sí los maneja en sus propias pantallas.
 
 ### 1.2 Sin commitear
 
