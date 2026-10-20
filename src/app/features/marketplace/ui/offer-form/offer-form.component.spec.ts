@@ -399,6 +399,54 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('unsaved changes tracking (US-11556)', () => {
+    const loaded: CourseCatalogManageOffer = {
+      id: 7,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: 'Escudo Rúnico',
+      customDescription: 'Protege',
+      coinPrice: 350,
+      totalStock: 10,
+      unitsSold: 2,
+      availableStock: 8,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    };
+
+    it('is clean when created and dirty once a field changes', () => {
+      expect(component.isDirty()).toBe(false);
+
+      component.customName.set('Escudo nuevo');
+      expect(component.isDirty()).toBe(true);
+
+      component.customName.set('');
+      expect(component.isDirty()).toBe(false);
+    });
+
+    it('is clean with the loaded offer and dirty only when it differs from it', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', loaded);
+      fixture.detectChanges();
+      expect(component.isDirty()).toBe(false);
+
+      component.coinPrice.set('400');
+      expect(component.isDirty()).toBe(true);
+
+      component.coinPrice.set('350');
+      expect(component.isDirty()).toBe(false);
+    });
+
+    it('stops being dirty after markSaved', () => {
+      component.customName.set('Escudo nuevo');
+      expect(component.isDirty()).toBe(true);
+
+      component.markSaved();
+      expect(component.isDirty()).toBe(false);
+    });
+  });
+
   describe('buildConfiguration', () => {
     it('builds a SHIELD configuration without inventing a consumptionRule fallback', () => {
       component.itemType.set('SHIELD');
