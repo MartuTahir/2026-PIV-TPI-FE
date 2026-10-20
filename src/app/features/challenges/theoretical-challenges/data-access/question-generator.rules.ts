@@ -7,6 +7,7 @@ import {
   GenerationDocumentReference,
   GenerationMaterialDocument,
   GenerationRequest,
+  GenerationRequestParameters,
   GenerationRequestPayload,
   GeneratorProblem,
   TypePercent,
@@ -264,6 +265,30 @@ const NON_RETRYABLE_FAILURES: readonly string[] = ['INSUFFICIENT_MATERIAL', 'INV
 export const isRetryableFailure = (failureCode: string | undefined): boolean =>
   !NON_RETRYABLE_FAILURES.includes(failureCode ?? '');
 
+/** A request's parameters, read in English whatever the case of the wire. The case converter keeps the snake_case key of each percent map, so both keys are accepted. */
+type WireParameters = GenerationRequestParameters & {
+  type_percent?: TypePercent;
+  difficulty_percent?: DifficultyPercent;
+};
+
+/**
+ * The parameters of a request with their percent maps under `typePercent` and `difficultyPercent`.
+ * @param request a request as E1, E2 or E3 return it
+ * @returns the parameters, or undefined when the service did not return them
+ */
+export const parametersOf = (
+  request: GenerationRequest,
+): GenerationRequestParameters | undefined => {
+  const wire: WireParameters | undefined = request.parameters;
+  if (!wire) {
+    return undefined;
+  }
+  return {
+    ...wire,
+    typePercent: wire.typePercent ?? wire.type_percent,
+    difficultyPercent: wire.difficultyPercent ?? wire.difficulty_percent,
+  };
+};
 /**
  * Builds the body of E1 that asks again for a request, from what the service
  * returned for it (HU92 CA4).
@@ -273,7 +298,7 @@ export const isRetryableFailure = (failureCode: string | undefined): boolean =>
 export const toRetryPayload = (
   request: GenerationRequest,
 ): GenerationRequestPayload | undefined => {
-  const { parameters } = request;
+  const parameters = parametersOf(request);
   if (!parameters) {
     return undefined;
   }
@@ -347,7 +372,7 @@ export const toAdjustedForm = (
   request: GenerationRequest,
   material: GenerationMaterialDocument[],
 ): AdjustedRequest | undefined => {
-  const { parameters } = request;
+  const parameters = parametersOf(request);
   if (!parameters) {
     return undefined;
   }

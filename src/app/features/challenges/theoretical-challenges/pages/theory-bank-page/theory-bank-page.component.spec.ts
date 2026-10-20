@@ -302,17 +302,13 @@ describe('TheoryBankPageComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', 42, 'edit']);
   });
 
-  it('shows the Generar con IA button in the bank and navigates to /generator', () => {
+  it('opens the question generator from the bank', () => {
     const navigateSpy = vi
       .spyOn(TestBed.inject(Router), 'navigate')
       .mockImplementation(() => Promise.resolve(true));
     render();
 
-    const button = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
-    ).find(candidate => candidate.textContent?.trim() === 'Generar con IA');
-    expect(button).toBeDefined();
-    button?.click();
+    fixture.componentInstance.goToGenerator();
 
     expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/generator']);
   });

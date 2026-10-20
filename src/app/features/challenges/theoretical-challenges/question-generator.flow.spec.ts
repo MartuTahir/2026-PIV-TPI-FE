@@ -9,7 +9,7 @@ import { caseConverterInterceptor } from '../../../core/interceptors/case-conver
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
-import { THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
+import { GENERATOR_ROUTES, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 /**
  * HU92, task 8465: the professor walks the generator end to end. Nothing of the
@@ -82,7 +82,12 @@ describe('Question generator, from the request to the bank (HU92)', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter(
-          [{ path: 'challenges/theoretical', children: THEORETICAL_CHALLENGES_ROUTES }],
+          [
+            {
+              path: 'challenges/theoretical',
+              children: [...THEORETICAL_CHALLENGES_ROUTES, ...GENERATOR_ROUTES],
+            },
+          ],
           withComponentInputBinding(),
         ),
         { provide: TokenStoreService, useValue: { hasAnyRole: (): boolean => true } },
@@ -137,6 +142,17 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       throw new Error(`There is no button "${label}"`);
     }
     return button;
+  };
+
+  /** Presses a button of the confirmation that a bulk action opens (develop asks before it runs). */
+  const answerDialog = (label: string): void => {
+    const button = Array.from(
+      page().querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button'),
+    ).find(candidate => candidate.textContent?.trim() === label);
+    if (!button) {
+      throw new Error(`No confirmation button "${label}"`);
+    }
+    button.click();
   };
 
   const card = (position: number): HTMLElement => {
@@ -362,6 +378,10 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       const status = outcome[position];
       buttonByText(status === 'APPROVED' ? 'Aprobar' : 'Descartar', card(position)).click();
       await settle();
+      if (status === 'DISCARDED') {
+        answerDialog('Descartar');
+        await settle();
+      }
       const review = http.expectOne(
         request =>
           request.method === 'PUT' && request.url === `${DRAFT_URL}/questions/q-${position}/review`,
@@ -375,6 +395,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     // E8: the whole set is approved; the draft is frozen.
     buttonByText('Aprobar el conjunto').click();
     await settle();
+    answerDialog('Aprobar la versión');
+    await settle();
     const approval = http.expectOne(
       request => request.method === 'POST' && request.url === `${DRAFT_URL}/approval`,
     );
@@ -385,6 +407,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
 
     // Import: exactly one POST /items per approved question, in position order.
     buttonByText('Importar al banco').click();
+    await settle();
+    answerDialog('Importar 3');
     await settle();
     const imported: unknown[] = [];
     for (const position of [1, 2, 3]) {
