@@ -57,6 +57,7 @@
       "invitation-locked": "You ran out of attempts. Request a new invitation to try again.",
       "course-unavailable": "The courses service is not available. Wait a moment and try again: no attempt is consumed.",
       "edit-conflict": "Another change modified the challenge. Reload the page and try again.",
+      "conflict": "Someone else changed this at the same time. Reload and try again.",
       "validation-failed": "Check the data you entered.",
       "invalid-state-transition": "That state change is not allowed.",
       "incomplete-challenge": "The challenge does not have its content confirmed yet.",
@@ -6714,7 +6715,8 @@
         "organization": "Organization",
         "region": "Language and region",
         "formats": "Formats",
-        "reports": "Report period"
+        "reports": "Report period",
+        "gitLink": "Repository linking"
       },
       "fields": {
         "institutionalDomain": {
@@ -6754,6 +6756,10 @@
         "maxDays": {
           "label": "Maximum",
           "hint": "Days of the longest period."
+        },
+        "gitLinkRequired": {
+          "label": "Require linking a repository provider",
+          "hint": "When off, onboarding ends with the tour and each student can link their account later from the profile."
         }
       },
       "languages": {
@@ -6788,7 +6794,10 @@
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
-        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})"
+        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})",
+        "gitLink": "Repository linking",
+        "gitLinkRequired": "Required",
+        "gitLinkOptional": "Optional"
       },
       "actions": {
         "save": "Save changes",
@@ -6862,7 +6871,20 @@
           "title": "Report period",
           "step1": "A report's period is the number of days its data covers.",
           "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days."
+        },
+        "gitLink": {
+          "title": "Repository linking",
+          "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
+          "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
+          "step3": "It is on by default, and while no provider is configured nobody has to link."
         }
+      },
+      "gitLink": {
+        "lastChange": "Last change: {{ by }}, {{ date }}.",
+        "unknownAuthor": "an administrator",
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again.",
+        "conflict": "Someone else changed this option at the same time. Showing the current value."
       }
     }
   },

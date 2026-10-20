@@ -57,6 +57,7 @@
       "invitation-locked": "Se agotaron los intentos. Pedí una invitación nueva para volver a intentar.",
       "course-unavailable": "El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.",
       "edit-conflict": "Otro cambio modificó el desafío. Recargá la página y volvé a intentar.",
+      "conflict": "Otra persona cambió esto al mismo tiempo. Recargá y volvé a intentar.",
       "validation-failed": "Revisá los datos ingresados.",
       "invalid-state-transition": "Ese cambio de estado no está permitido.",
       "incomplete-challenge": "El desafío todavía no tiene el contenido confirmado.",
@@ -6715,7 +6716,8 @@
         "organization": "Organización",
         "region": "Idioma y región",
         "formats": "Formatos",
-        "reports": "Período de los reportes"
+        "reports": "Período de los reportes",
+        "gitLink": "Vinculación de repositorios"
       },
       "fields": {
         "institutionalDomain": {
@@ -6755,6 +6757,10 @@
         "maxDays": {
           "label": "Máximo",
           "hint": "Días del período más largo."
+        },
+        "gitLinkRequired": {
+          "label": "Exigir vincular un proveedor de repositorios",
+          "hint": "Si está apagado, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil."
         }
       },
       "languages": {
@@ -6789,7 +6795,10 @@
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",
-        "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})"
+        "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})",
+        "gitLink": "Vinculación de repositorios",
+        "gitLinkRequired": "Obligatoria",
+        "gitLinkOptional": "Opcional"
       },
       "actions": {
         "save": "Guardar cambios",
@@ -6863,7 +6872,20 @@
           "title": "Período de los reportes",
           "step1": "El período de un reporte es la cantidad de días que abarcan sus datos.",
           "step2": "El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días."
+        },
+        "gitLink": {
+          "title": "Vinculación de repositorios",
+          "step1": "Define si cada estudiante tiene que vincular su cuenta de GitHub o Bitbucket para terminar el onboarding.",
+          "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
+          "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
         }
+      },
+      "gitLink": {
+        "lastChange": "Último cambio: {{ by }}, {{ date }}.",
+        "unknownAuthor": "un administrador",
+        "loadError": "No se pudo cargar esta opción.",
+        "saveError": "No se pudo guardar. Intentá de nuevo.",
+        "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
       }
     }
   },
