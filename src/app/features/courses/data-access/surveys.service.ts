@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
@@ -15,6 +15,9 @@ export class SurveysService {
   /** Active list of pending surveys for the current student. */
   readonly pendingSurveys = signal<PendingSurvey[]>([]);
 
+  /** Last error that occurred while fetching pending surveys. */
+  readonly loadError = signal<unknown>(null);
+
   /** Whether the student currently has at least one pending survey blocking progression. */
   readonly hasPendingSurveys = computed(() => this.pendingSurveys().length > 0);
 
@@ -27,13 +30,18 @@ export class SurveysService {
 
   /**
    * Refreshes the cached pending surveys signal from the backend.
+   * Preserves errors and does NOT fail open when the backend request fails.
    */
   refreshPendingSurveys(): Observable<PendingSurvey[]> {
     return this.getPendingSurveys().pipe(
-      tap(surveys => this.pendingSurveys.set(surveys ?? [])),
-      catchError(() => {
-        this.pendingSurveys.set([]);
-        return of([]);
+      tap({
+        next: surveys => {
+          this.loadError.set(null);
+          this.pendingSurveys.set(surveys ?? []);
+        },
+        error: err => {
+          this.loadError.set(err);
+        },
       }),
     );
   }
@@ -70,5 +78,6 @@ export class SurveysService {
    */
   clearPendingSurveys(): void {
     this.pendingSurveys.set([]);
+    this.loadError.set(null);
   }
 }

@@ -14924,6 +14924,11 @@
         "sinImportancia": "Sin importancia",
         "noDeseaContestar": "No desea contestar"
       }
+    },
+    "error": {
+      "loadTitle": "Error al verificar encuestas obligatorias",
+      "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
+      "retry": "Reintentar verificación"
     }
   }
 }

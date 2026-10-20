@@ -36,6 +36,6 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
       // Proactively route student to the first pending survey
       return router.createUrlTree(['/courses', pending[0].cohortId, 'survey']);
     }),
-    catchError(() => of(true)),
+    catchError(() => of(router.parseUrl('/courses/access-denied'))),
   );
 };

@@ -168,4 +168,35 @@ describe('SurveyModalComponent', () => {
     expect(component.open()).toBe(false);
     expect(submittedEmitted).toBe(true);
   });
+
+  it('enforces modal to remain open and prevents dismissal when survey is mandatory', () => {
+    setSignalInput(component.survey, samplePending);
+    component.open.set(true);
+
+    let closedEmitted = false;
+    component.closed.subscribe(() => {
+      closedEmitted = true;
+    });
+
+    component.onModalClosed();
+
+    expect(component.isMandatory()).toBe(true);
+    expect(component.open()).toBe(true);
+    expect(closedEmitted).toBe(false);
+  });
+
+  it('allows dismissal when mandatory is explicitly false and no pending survey', () => {
+    setSignalInput(component.mandatory, false);
+    setSignalInput(component.survey, null);
+
+    let closedEmitted = false;
+    component.closed.subscribe(() => {
+      closedEmitted = true;
+    });
+
+    component.onModalClosed();
+
+    expect(component.isMandatory()).toBe(false);
+    expect(closedEmitted).toBe(true);
+  });
 });

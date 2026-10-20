@@ -97,7 +97,18 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   template: `
     @if (isStudentView()) {
       <section class="course-page">
-        @if (pendingSurvey(); as survey) {
+        @if (surveyLoadError()) {
+          <div class="pending-survey-banner">
+            <generic-callout tone="danger" [title]="'surveys.error.loadTitle' | t">
+              <div class="survey-banner-content">
+                <p>{{ 'surveys.error.loadDescription' | t }}</p>
+                <generic-button variant="primary" size="sm" (click)="checkPendingSurveys()">
+                  {{ 'surveys.error.retry' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          </div>
+        } @else if (pendingSurvey(); as survey) {
           <div class="pending-survey-banner">
             <generic-callout tone="warning" [title]="'surveys.banner.title' | t">
               <div class="survey-banner-content">
@@ -507,6 +518,7 @@ export class CourseListPageComponent {
 
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
   readonly isSurveyModalOpen = signal(false);
+  readonly surveyLoadError = signal(false);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -593,13 +605,20 @@ export class CourseListPageComponent {
   }
 
   checkPendingSurveys(): void {
-    this.surveysService.refreshPendingSurveys().subscribe(surveys => {
-      if (surveys && surveys.length > 0) {
-        this.pendingSurvey.set(surveys[0]);
-        this.isSurveyModalOpen.set(true);
-      } else {
-        this.pendingSurvey.set(null);
-      }
+    this.surveyLoadError.set(false);
+    this.surveysService.refreshPendingSurveys().subscribe({
+      next: surveys => {
+        this.surveyLoadError.set(false);
+        if (surveys && surveys.length > 0) {
+          this.pendingSurvey.set(surveys[0]);
+          this.isSurveyModalOpen.set(true);
+        } else {
+          this.pendingSurvey.set(null);
+        }
+      },
+      error: () => {
+        this.surveyLoadError.set(true);
+      },
     });
   }
 

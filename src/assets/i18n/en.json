@@ -14905,6 +14905,11 @@
         "sinImportancia": "Not important",
         "noDeseaContestar": "Prefer not to say"
       }
+    },
+    "error": {
+      "loadTitle": "Error checking mandatory surveys",
+      "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
+      "retry": "Retry check"
     }
   }
 }

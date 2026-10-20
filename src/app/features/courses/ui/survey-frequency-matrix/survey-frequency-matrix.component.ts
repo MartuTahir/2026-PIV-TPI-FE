@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
+  GenericButton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -31,7 +32,7 @@ export const FREQUENCY_OPTIONS: FrequencyOption[] = [
 @Component({
   selector: 'app-survey-frequency-matrix',
   standalone: true,
-  imports: [GenericTable, GenericTableCell, TPipe],
+  imports: [GenericButton, GenericTable, GenericTableCell, TPipe],
   template: `
     <div
       class="matrix-wrapper"
@@ -58,18 +59,15 @@ export const FREQUENCY_OPTIONS: FrequencyOption[] = [
         @for (opt of options; track opt.code) {
           <ng-template [genericTableCell]="opt.code" let-row>
             <div class="cell-option">
-              <!-- ui-kit#165: matrix cell button -->
-              <button
-                type="button"
-                class="option-pill"
-                [class.is-selected]="isSelected(row.questionId, opt.code)"
-                [attr.aria-label]="row.prompt + ': ' + (opt.labelKey | t)"
+              <generic-button
+                [variant]="isSelected(row.questionId, opt.code) ? 'primary' : 'ghost'"
+                size="sm"
+                [ariaLabel]="row.prompt + ': ' + (opt.labelKey | t)"
                 [attr.aria-pressed]="isSelected(row.questionId, opt.code)"
                 (click)="selectOption(row.questionId, opt.code)"
               >
-                <span class="pill-indicator"></span>
-                <span class="pill-code">{{ opt.shortLabel }}</span>
-              </button>
+                {{ opt.shortLabel }}
+              </generic-button>
             </div>
           </ng-template>
         }

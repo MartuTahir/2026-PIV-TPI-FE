@@ -41,53 +41,9 @@
   width: 100%;
 }
 
-/* ui-review: 1-10 NPS rating custom segmented layout */
-:host ::ng-deep .nps-segmented {
+.nps-segmented {
   width: 100%;
-  display: flex;
-}
-
-/* ui-review: 1-10 NPS rating custom segmented layout */
-:host ::ng-deep .nps-segmented .tpi-seg {
-  width: 100%;
-  display: flex;
-  background: var(--bg-surface-alt, var(--bg-surface));
-  border: var(--border-width, 1px) solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-/* ui-review: 1-10 NPS rating custom segmented layout */
-:host ::ng-deep .nps-segmented .tpi-seg button {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-lead);
-  font-weight: 700;
-  color: var(--text-primary);
-  transition: all 0.15s ease;
-  border-right: 1px solid var(--border-subtle);
-}
-
-/* ui-review: 1-10 NPS rating custom segmented layout */
-:host ::ng-deep .nps-segmented .tpi-seg button:last-child {
-  border-right: none;
-}
-
-/* ui-review: 1-10 NPS rating custom segmented layout */
-:host ::ng-deep .nps-segmented .tpi-seg button:hover {
-  background: var(--bg-surface-alt);
-}
-
-/* ui-review: 1-10 NPS rating custom segmented layout */
-:host ::ng-deep .nps-segmented .tpi-seg button[aria-pressed='true'] {
-  background: var(--accent-primary-fill);
-  color: var(--on-accent-primary);
-  font-weight: 800;
-  box-shadow: var(--shadow-card);
+  display: block;
 }
 
 .nps-legend {
@@ -97,18 +53,4 @@
   font-weight: 600;
   color: var(--text-muted);
   padding: 0 var(--space-1);
-}
-
-@media (width <= 640px) {
-  /* ui-review: responsive 2-row layout on mobile */
-  :host ::ng-deep .nps-segmented .tpi-seg {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-  }
-
-  /* ui-review: responsive 2-row layout on mobile */
-  :host ::ng-deep .nps-segmented .tpi-seg button {
-    height: 38px;
-    border-bottom: 1px solid var(--border-subtle);
-  }
 }

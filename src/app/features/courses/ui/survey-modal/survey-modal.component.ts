@@ -70,7 +70,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
       [title]="modalTitle()"
       [subtitle]="modalSubtitle()"
       size="lg"
-      [dismissable]="true"
+      [dismissable]="!isMandatory()"
       [closeLabel]="'common.close' | t"
       (closed)="onModalClosed()"
     >
@@ -235,6 +235,11 @@ export class SurveyModalComponent {
   readonly open = model<boolean>(false);
   readonly survey = input<PendingSurvey | null>(null);
   readonly cohortId = input<string>('');
+  readonly mandatory = input<boolean>(true);
+
+  readonly isMandatory = computed(() => {
+    return this.mandatory() || !!this.survey();
+  });
 
   readonly submitted = output<void>();
   readonly closed = output<void>();
@@ -426,6 +431,10 @@ export class SurveyModalComponent {
   }
 
   onModalClosed(): void {
+    if (this.isMandatory()) {
+      this.open.set(true);
+      return;
+    }
     this.closed.emit();
   }
 

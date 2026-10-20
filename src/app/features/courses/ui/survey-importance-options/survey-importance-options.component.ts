@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { TPipe } from '../../../../core/i18n';
+import { GenericRadioGroup, GenericRadioOption } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../core/i18n';
 import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models';
 
 export interface ImportanceOption {
@@ -17,43 +19,30 @@ export const IMPORTANCE_OPTIONS: ImportanceOption[] = [
 ];
 
 /**
- * Option selector for Importance scale questions.
+ * Option selector for Importance scale questions using GenericRadioGroup from the UI kit.
  */
 @Component({
   selector: 'app-survey-importance-options',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericRadioGroup],
   template: `
     <div class="importance-question" [class.is-answered]="isAnswered()">
-      <div class="question-header">
-        <span class="prompt-text">{{ question().questionText }}</span>
-        @if (question().required) {
-          <span class="required-star" aria-hidden="true">*</span>
-        }
-      </div>
-
-      <div class="options-pills" role="radiogroup" [attr.aria-label]="question().questionText">
-        @for (opt of options; track opt.code) {
-          <!-- ui-kit#165: custom pill radio button -->
-          <button
-            type="button"
-            class="pill-btn"
-            role="radio"
-            [class.is-selected]="isSelected(opt.code)"
-            [attr.aria-checked]="isSelected(opt.code)"
-            (click)="selectOption(opt.code)"
-          >
-            <span class="pill-radio-dot"></span>
-            <span class="pill-text">{{ opt.labelKey | t }}</span>
-          </button>
-        }
-      </div>
+      <generic-radio-group
+        [name]="'importance_' + question().questionId"
+        [label]="question().questionText"
+        [required]="question().required"
+        [options]="radioOptions()"
+        [value]="selectedOption() ?? undefined"
+        (valueChange)="onValueChange($event)"
+      />
     </div>
   `,
   styleUrl: './survey-importance-options.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyImportanceOptionsComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly question = input.required<FormQuestion>();
   readonly selectedOption = input<string | null>(null);
 
@@ -61,18 +50,23 @@ export class SurveyImportanceOptionsComponent {
 
   readonly options = IMPORTANCE_OPTIONS;
 
+  readonly radioOptions = computed<GenericRadioOption[]>(() => {
+    return this.options.map(opt => ({
+      value: opt.code,
+      label: this.i18n.t(opt.labelKey),
+    }));
+  });
+
   isAnswered(): boolean {
     return !!this.selectedOption();
   }
 
-  isSelected(code: string): boolean {
-    return this.selectedOption() === code;
-  }
-
-  selectOption(code: string): void {
-    this.answerSelected.emit({
-      questionId: this.question().questionId,
-      selectedOption: code,
-    });
+  onValueChange(val: string | undefined): void {
+    if (val) {
+      this.answerSelected.emit({
+        questionId: this.question().questionId,
+        selectedOption: val,
+      });
+    }
   }
 }

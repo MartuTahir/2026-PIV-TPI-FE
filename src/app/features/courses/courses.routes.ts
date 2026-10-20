@@ -7,6 +7,7 @@ import { I18nPort } from '../../core/i18n';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
+import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
@@ -36,7 +37,7 @@ export const COURSES_ROUTES: Routes = [
   },
   {
     path: ':cohortId/chat',
-    canActivate: [redirectChatGuard],
+    canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
   },
   {
@@ -63,7 +64,8 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortMembershipGuard],
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
