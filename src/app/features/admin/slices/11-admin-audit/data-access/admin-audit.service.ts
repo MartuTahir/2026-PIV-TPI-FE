@@ -43,6 +43,10 @@ interface ExportProgress {
  * `toAuditPage`, so the keys inside the payload and the before/after values
  * reach the screen as they were stored (S3-17). The resource must be created
  * from an injection context, e.g. a component field initializer.
+ *
+ * Skipping the converter also leaves the error body in snake_case: today
+ * `describeAuditError` reads only `status` and `message`, but a compound field
+ * of the error (e.g. `retry_after`) has to be read by its wire name.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminAuditService {
