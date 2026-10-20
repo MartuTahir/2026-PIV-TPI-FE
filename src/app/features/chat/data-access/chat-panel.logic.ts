@@ -322,12 +322,9 @@ function existingConversationId(
 }
 
 /**
- * Lower-cased, accent-insensitive form of a text, for the panel search comparisons.
- * Decomposes the ligatures (NFD) and drops the combining marks, so `Pérez` and
- * `perez` match the same query. It lives here, not in `course-people.logic`, because
- * only the floating panel matches accents this way.
+ * A room with no course id counts for the person it is with, so it is found when that
+ * person is on the roster. It does not make the room part of every course.
  */
-/** A room with no course id still belongs to the course the panel is showing. */
 function sameCourse(args: SearchPeopleArgs, conversation: Conversation): boolean {
   if (args.actor.role === 'ADMIN') return true;
   if (!conversation.courseId) return true;
@@ -336,7 +333,9 @@ function sameCourse(args: SearchPeopleArgs, conversation: Conversation): boolean
 
 /**
  * People who already have a room in this course but are missing from the roster,
- * so the professor tab can open a chat the notification already opened.
+ * so the professor tab can open a chat the notification already opened. Only a room
+ * the backend filed under this course qualifies: one with no course would show up in
+ * the panel of every course.
  */
 function roomsOutsideRoster(
   args: SearchPeopleArgs,
@@ -345,7 +344,8 @@ function roomsOutsideRoster(
   const known = new Set(listed.map(person => person.userId));
   const extras: CourseChatPerson[] = [];
   for (const conversation of args.conversations) {
-    if (conversation.kind === 'GROUP' || !sameCourse(args, conversation)) continue;
+    if (conversation.kind === 'GROUP') continue;
+    if (args.actor.role !== 'ADMIN' && conversation.courseId !== args.courseId) continue;
     const peerId = conversation.memberIds.find(memberId => memberId !== args.actor.id);
     if (!peerId || known.has(peerId)) continue;
     if (args.actor.role === 'STUDENT' && conversation.kind !== 'STUDENT_TEACHER') continue;
@@ -363,6 +363,12 @@ function roomsOutsideRoster(
   return extras;
 }
 
+/**
+ * Lower-cased, accent-insensitive form of a text, for the panel search comparisons.
+ * Decomposes the ligatures (NFD) and drops the combining marks, so `Pérez` and
+ * `perez` match the same query. It lives here, not in `course-people.logic`, because
+ * only the floating panel matches accents this way.
+ */
 function normaliseSearch(value: string): string {
   return value
     .normalize('NFD')

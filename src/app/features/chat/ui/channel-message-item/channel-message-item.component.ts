@@ -11,7 +11,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericIcon,
+  GenericPopover,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -79,6 +85,7 @@ export interface CourseChannelMessage {
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
+    GenericPopover,
     InstitutionalMessageBadgeComponent,
     ResolvedPersonNameComponent,
     VisionColorPipe,
@@ -180,42 +187,37 @@ export interface CourseChannelMessage {
       }
       @if (hasMenu()) {
         <div class="message__actions">
-          <button
-            genericButton
-            type="button"
-            variant="quiet"
-            size="sm"
-            class="message__menu-trigger"
-            aria-haspopup="dialog"
-            [attr.aria-label]="menuLabel()"
-            [attr.aria-expanded]="menuOpen()"
-            [attr.aria-controls]="menuOpen() ? menuDomId() : null"
-            (click)="toggleMenu()"
+          <generic-popover
+            placement="bottom"
+            alignment="end"
+            [width]="168"
+            [triggerLabel]="menuLabel()"
+            [panelLabel]="menuLabel()"
+            [open]="menuOpen()"
+            (openChange)="menuOpen.set($event)"
           >
-            <span class="message__chevron" aria-hidden="true">
+            <span popoverTrigger class="message__chevron" aria-hidden="true">
               <generic-icon name="chevron" [size]="14" />
             </span>
-          </button>
+            <ul class="message-menu" role="list">
+              @for (item of menuItems(); track item.id) {
+                <li class="message-menu__row" [class.message-menu__row--danger]="item.danger">
+                  <button
+                    genericButton
+                    type="button"
+                    variant="quiet"
+                    size="sm"
+                    class="message-menu__item"
+                    [class.message-menu__item--danger]="item.danger"
+                    (click)="onMenuSelect(item)"
+                  >
+                    {{ item.label }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </generic-popover>
         </div>
-        @if (menuOpen()) {
-          <ul class="message-menu" role="list" [id]="menuDomId()">
-            @for (item of menuItems(); track item.id) {
-              <li class="message-menu__row" [class.message-menu__row--danger]="item.danger">
-                <button
-                  genericButton
-                  type="button"
-                  variant="quiet"
-                  size="sm"
-                  class="message-menu__item"
-                  [class.message-menu__item--danger]="item.danger"
-                  (click)="onMenuSelect(item)"
-                >
-                  {{ item.label }}
-                </button>
-              </li>
-            }
-          </ul>
-        }
       }
     </article>
   `,
@@ -306,41 +308,13 @@ export interface CourseChannelMessage {
       transform: rotate(90deg);
     }
 
-    .message__menu-trigger {
-      display: inline-flex;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      border-radius: var(--radius-control);
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-    }
-
-    .message__menu-trigger:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-
-    /* The menu stays inside the bubble, so it cannot leave the chat frame. */
     .message-menu {
-      position: absolute;
-      z-index: 2;
-      top: 2rem;
-      right: 0.35rem;
       display: flex;
       flex-direction: column;
-      box-sizing: border-box;
       gap: var(--space-1);
-      width: min(10.5rem, calc(100% - 0.7rem));
       margin: 0;
       padding: var(--space-1);
       list-style: none;
-      border: var(--border-width) solid var(--border-subtle);
-      border-radius: var(--radius-card);
-      background: var(--bg-surface);
-      box-shadow: var(--shadow-card);
-      color: var(--text-primary);
     }
 
     .message-menu__item {
@@ -571,14 +545,6 @@ export class ChannelMessageItemComponent {
   });
 
   protected readonly menuOpen = signal(false);
-
-  protected menuDomId(): string {
-    return `message-menu-${this.message().id || 'local'}`;
-  }
-
-  protected toggleMenu(): void {
-    this.menuOpen.update(open => !open);
-  }
 
   protected readonly menuItems = computed<MessageMenuItem[]>(() => {
     this.i18n.lang();

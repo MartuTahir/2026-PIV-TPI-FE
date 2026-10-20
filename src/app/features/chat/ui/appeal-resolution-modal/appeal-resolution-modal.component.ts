@@ -429,15 +429,18 @@ export class AppealResolutionModalComponent {
   }
 }
 
-function isAsciiText(detail: string): boolean {
-  return [...detail].every(char => char.charCodeAt(0) <= 127);
-}
+/** A Java exception name or package that leaked into the message, not a sentence for people. */
+const RAW_EXCEPTION = /\b(?:java|javax|org|com)\.[a-z]+\.[\w.]*|\w+Exception\b/;
 
+/**
+ * Turns the backend errors that are not meant for people into a sentence. Any other
+ * message, such as a permission error, reaches the teacher as the backend wrote it.
+ */
 function readableAppealError(detail: string): string {
   if (/cannot resolve an appeal that is not in pending/i.test(detail)) {
     return 'Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.';
   }
-  if (isAsciiText(detail) && /cannot|exception|status|error/i.test(detail)) {
+  if (RAW_EXCEPTION.test(detail)) {
     return 'No se pudo enviar el dictamen. Probá de nuevo en unos segundos.';
   }
   return detail;

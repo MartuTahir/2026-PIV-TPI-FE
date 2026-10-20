@@ -10,6 +10,15 @@ export function isPlaceholderPersonName(value: string | null | undefined): boole
   return /^(participante|un usuario|desconocido)$/i.test(name);
 }
 
+/**
+ * What stays on screen when a profile cannot be read: the text already there, unless it
+ * carries a raw id, and the neutral label when there is nothing to keep.
+ */
+export function unresolvedPersonLabel(given: string | null | undefined, neutral: string): string {
+  const text = given?.trim() ?? '';
+  return text && !UUID_TEXT.test(text) ? text : neutral;
+}
+
 /** First and last name, or null when the profile has no real name. */
 export function joinedPersonName(
   firstNames: string | null | undefined,
