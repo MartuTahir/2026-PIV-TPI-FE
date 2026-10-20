@@ -5804,6 +5804,8 @@
         "noModels": "No hay modelos registrados para este dominio en el período."
       },
       "users": {
+        "disabledTitle": "Vista por usuario deshabilitada",
+        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Dominios y Evolución.",
         "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
