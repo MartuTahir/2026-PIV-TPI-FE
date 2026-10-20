@@ -5,8 +5,10 @@ import {
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -102,9 +104,24 @@ export class CohortGradesPageComponent {
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
-  private readonly cohortId = computed<string | undefined>(() => {
+  readonly cohortId = computed<string | undefined>(() => {
     const id = this.facade.cohort()?.id?.trim();
     return id?.length ? id : undefined;
+  });
+  readonly studentId = input<string>();
+  readonly challengeId = input<string>();
+
+  /** A direct return from telemetry restores the student even on a later roster page. */
+  private readonly restoreSelection = effect(() => {
+    const id = this.studentId();
+    const rows = this.visibleRows();
+    const index = rows.findIndex(row => row.student.userId === id);
+    if (id && index >= 0) {
+      untracked(() => {
+        this.page.set(Math.floor(index / this.pageSize));
+        this.selectedStudentId.set(id);
+      });
+    }
   });
 
   readonly gradebook = this.gradesService.gradebook(() => {

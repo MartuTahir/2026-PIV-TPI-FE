@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { RankingView } from './ranking.models';
+import { RankingOrder, RankingView } from './ranking.models';
 
 /** Why the ranking could not be read; the page has one message per cause (T-45.7). */
 export type RankingFailure = 'forbidden' | 'notFound' | 'unavailable' | 'network' | 'unknown';
@@ -41,4 +41,20 @@ export abstract class RankingDataPort {
    * source has no value.
    */
   abstract getCurrentLives(courseCohortId: string, studentId: string): Observable<number | null>;
+
+  /**
+   * Most lives a student can have in the course (PAR-12), as Backoffice sets it for that course.
+   * Read from the student's account; `isOwn` picks the student's own account or, for staff, the
+   * student's. Null when the source has no value: the detail then shows the lives alone.
+   */
+  abstract getMaxLives(
+    courseCohortId: string,
+    studentId: string,
+    isOwn: boolean,
+  ): Observable<number | null>;
+
+  /**
+   * Updates the ordering criterion (XP vs SCORE) of the roadmap (T-45.11).
+   */
+  abstract updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void>;
 }

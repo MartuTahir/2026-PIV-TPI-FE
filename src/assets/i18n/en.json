@@ -2,8 +2,9 @@
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
-    "viewFull": "View full terms",
-    "viewFullWithVersion": "View full terms (version {{ version }})",
+    "viewFull": "View current terms",
+    "viewFullWithVersion": "View current terms ({{ version }})",
+    "viewFullSummary": "Full text of the Terms and Conditions in force on the platform today.",
     "acceptLabel": "I accept the Terms and Conditions"
   },
   "termsHistory": {
@@ -15,15 +16,9 @@
     "entryTitle": "Version {{ version }}",
     "noun": "versions"
   },
-  "termsNotice": {
-    "title": "There's a new version of the Terms and Conditions",
-    "simple": "We published a new version. Accepting it isn't mandatory yet.",
-    "withDeadline": "Starting {{ date }} you'll have to accept the new terms.",
-    "acceptNow": "Accept now",
-    "dismiss": "Got it",
-    "actionFailed": "We couldn't process that action. Please try again."
-  },
   "myTermsHistory": {
+    "title": "Acceptance history",
+    "summary": "A log of when you accepted or revoked each version.",
     "loading": "Loading your history…",
     "loadError": "We couldn't load your history. Try again in a few seconds.",
     "empty": "You haven't accepted or revoked any terms yet.",
@@ -62,6 +57,7 @@
       "invitation-locked": "You ran out of attempts. Request a new invitation to try again.",
       "course-unavailable": "The courses service is not available. Wait a moment and try again: no attempt is consumed.",
       "edit-conflict": "Another change modified the challenge. Reload the page and try again.",
+      "conflict": "Someone else changed this at the same time. Reload and try again.",
       "validation-failed": "Check the data you entered.",
       "invalid-state-transition": "That state change is not allowed.",
       "incomplete-challenge": "The challenge does not have its content confirmed yet.",
@@ -175,10 +171,40 @@
     }
   },
   "practicalReview": {
+    "help": {
+      "grade": {
+        "title": "How to interpret your grade",
+        "step1": "The attempt grade shows the result after the retry penalty when available; if only the original grade is known, it is labeled accordingly.",
+        "step2": "The grade that counts toward the challenge appears under “More details” and may differ from the selected attempt’s grade.",
+        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution."
+      },
+      "review": {
+        "title": "What this review shows",
+        "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
+        "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
+        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade."
+      },
+      "technicalRubric": {
+        "title": "Technical rubric",
+        "step1": "This is the set of criteria used to evaluate the technical quality of your code.",
+        "step2": "It shows the weights and checks available for this attempt."
+      },
+      "aiEvaluation": {
+        "title": "AI-use evaluation",
+        "step1": "This is the assessment of how the AI tutor was used during this attempt.",
+        "step2": "It shows the original score and explanations for each criterion; if a teacher reviewed it, that score appears separately.",
+        "step3": "It is not the technical quality of the code."
+      }
+    },
     "title": "Attempt review",
     "fallbackTitle": "Practical challenge",
     "back": "Back to my attempts",
     "retry": "Try again",
+    "refresh": "Refresh result",
+    "details": {
+      "title": "More details",
+      "summary": "Technical quality, timing and grading"
+    },
     "header": {
       "attemptOf": "Attempt {{ number }} of {{ total }}",
       "attempt": "Attempt {{ number }}",
@@ -190,7 +216,10 @@
       "unnumbered": "Attempt",
       "score": "Score",
       "noScore": "No score",
-      "current": "You are viewing this attempt"
+      "current": "You are viewing this attempt",
+      "previous": "Previous attempt",
+      "next": "Next attempt",
+      "all": "View all attempts"
     },
     "states": {
       "loading": "Loading the attempt review",
@@ -321,8 +350,23 @@
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "{{ count }} more cases did not pass either.",
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms."
     },
+    "aiEvaluation": {
+      "title": "AI-use evaluation",
+      "scope": "This result covers AI tutor use in this attempt; it is not the technical quality of the code.",
+      "originalScore": "Original evaluator score",
+      "currentScore": "Current score after teacher review",
+      "originalCriteria": "The criteria and explanations describe the original evaluation, not the teacher review.",
+      "evaluatedAt": "Original evaluation: {{ date }}",
+      "weight": "Weight in the result: {{ weight }}%",
+      "noJustification": "The evaluator did not publish an explanation for this criterion.",
+      "noCriteria": "No criterion breakdown is available.",
+      "loading": "Loading the AI-use evaluation…",
+      "unavailable": "No AI-use evaluation has been published for this attempt. This does not mean a score of zero.",
+      "failed": "Could not retrieve the AI-use evaluation",
+      "failedBody": "The technical review is still available. Try retrieving this evaluation again."
+    },
     "rubric": {
-      "title": "How this attempt was evaluated",
+      "title": "Technical evaluation rubric",
       "mode": {
         "preset": "Preset scheme",
         "custom": "Custom rubric"
@@ -357,6 +401,15 @@
     }
   },
   "challengeForm": {
+    "practical": {
+      "title": "Practical challenge settings",
+      "preparing": "Preparing content…",
+      "retry": "Continue to content",
+      "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
+      "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
+      "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
+    },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
     "editTitle": "Challenge editing",
@@ -399,7 +452,7 @@
     "fields": {
       "retriesHint": "Suggested: 2. With 0 there is a single attempt.",
       "retriesSingleHint": "A single attempt: no wait or penalty to configure.",
-      "thresholdHint": "Suggested: 70.",
+      "thresholdHint": "Suggested: 60.",
       "title": "Challenge title",
       "titlePlaceholder": "E.g. Introduction to algorithms",
       "titleHint": "Maximum 100 characters.",
@@ -409,7 +462,7 @@
       "typeLockedHint": "Modality set by the course section",
       "difficulty": "Difficulty",
       "retries": "Allowed retries",
-      "threshold": "Passing score (0 to {{ maximum }})",
+      "threshold": "Minimum passing score",
       "mandatory": "Required challenge",
       "mandatoryHint": "Students must complete it to advance. It also sets the standard coins.",
       "deadline": "Submission deadline",
@@ -490,7 +543,7 @@
       "optionalNote": "Everything is optional: if you change nothing, the standard values apply.",
       "customizedCount": "Customized values: {{ count }}",
       "allStandard": "Everything on standard values",
-      "sectionsTitle": "Advanced settings",
+      "sectionsTitle": "Settings",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "switchLabel": "Advanced configuration",
@@ -506,6 +559,14 @@
     }
   },
   "evidencePanel": {
+    "help": {
+      "capture": {
+        "title": "What evidence records",
+        "step1": "Evidence brings together the available activity records for this attempt.",
+        "step2": "Depending on the source, it may include file changes, editor and terminal activity, runs, submissions and tutor interactions reported by the agent, editor and platform services.",
+        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct."
+      }
+    },
     "telemetry": {
       "statesTitle": "Projected session states",
       "statesHelp": "These intervals come from the server projection. An offline or unknown interval is not proof of inactivity or misconduct. Capture states remain client reports.",
@@ -1781,18 +1842,18 @@
   "challengeHelp": {
     "ariaLabel": "Help about: {{ field }}",
     "names": {
-      "approvalThreshold": "Approval threshold"
+      "approvalThreshold": "Minimum passing score"
     },
     "live": {
-      "retries": "Today in Backoffice (PAR-13): at most {{ max }} retries.",
-      "xp": "Today in Backoffice (PAR-01), base XP: easy {{ easy }} · medium {{ medium }} · hard {{ hard }}.",
+      "retries": "You can allow up to {{ max }} retries.",
+      "xp": "Today, passing gives {{ easy }} points on Easy, {{ medium }} on Medium and {{ hard }} on Hard.",
       "quality": "Today in Backoffice (PAR-04): variation of up to {{ percent }} %.",
       "ai": "Today in Backoffice (PAR-05): bonus or penalty of {{ percent }} %.",
       "llm": "Today in Backoffice (PAR-02), XP by complexity: low {{ low }} · medium {{ medium }} · high {{ high }}."
     },
-    "retries": "What it does: how many more times a student may try after the first attempt (total attempts = 1 + retries). When: 0 for a single chance. Watch out: with 0 there is no wait or penalty to set; Backoffice sets the ceiling.",
-    "approvalThreshold": "What it does: minimum score to pass, within the scale you set under Grading. Watch out: by default it has to be exceeded: with a threshold of 70, a 70 fails unless you tick \"Inclusive threshold\".",
-    "difficulty": "What it does: labels the difficulty and sets the base experience a student gets on approval. Watch out: changing it changes the challenge base XP.",
+    "retries": "How many more times the student may try if they do not pass on the first attempt.\nWith 0, the student gets a single chance.",
+    "approvalThreshold": "Score the student has to exceed to pass, from 0 to 100.\nFor example, with 60 they pass from 61: exactly 60 is not enough.",
+    "difficulty": "How hard the challenge is.\nThe experience a student earns for passing depends on it: if you change it, the experience below changes too.",
     "mandatory": "What it does: tells whether students must complete it to advance. Watch out: it also sets the standard coins, higher when mandatory.",
     "timeLimitMinutes": "What it does: limits how long each attempt may last once opened (1 to 10080 min, up to 7 days). When: timed tests. Empty = no limit. Watch out: a short time cuts the student off mid-way and the action below applies.",
     "onTimeLimit": "What it does: decides what happens when time runs out: Submit (what exists is sent), Close (the attempt is closed as expired) or Mark as late (stays open, flagged). When: only with a time limit. Watch out: Close prevents continuing; Mark as late does not cut the student off.",
@@ -1806,7 +1867,7 @@
     "countedAttempt": "What it does: which attempt sets the result when there are several: Best (highest score), Last (most recent) or First passed. When: Last to evaluate the final state. Watch out: with Last, a worse attempt lowers the grade. It does not apply with a single attempt.",
     "retryPenaltyPercent": "What it does: discount (0 to 100 %) applied to the score for each retry. When: to discourage trial and error. Watch out: it has no effect with a single attempt.",
     "coins": "What it does: coins the student receives on approval (0 to 100000). When: to reward more demanding challenges. Empty = standard amount, which depends on the challenge being mandatory or optional. Watch out: high amounts unbalance the course economy.",
-    "xpMultiplier": "What it does: multiplies the challenge base experience, from 0.00 to 10.00. When: for example 1.5 for an especially demanding one. Empty = base XP unchanged. Watch out: high values speed up levelling; with 0 the challenge gives no experience.",
+    "xpMultiplier": "Experience points the challenge gives the student; with 0 points it gives no experience.\nBy default it brings the points Backoffice sets for the chosen difficulty.",
     "qualityVariationEnabled": "What it does: applies the quality and resolution-time variation to the reward. When: active to reward good, fast work. Watch out: turning it off gives everyone the base reward, regardless of quality or time.",
     "aiAdjustmentEnabled": "What it does: applies the AI-use bonus or penalty to the reward. When: turn it on if AI use should have consequences. Watch out: turning it off ignores how AI was used.",
     "itemsAllowed": "What it does: lets students use inventory items in this challenge. When: turn it off in assessments where you want no help. Watch out: turning it off clears the allowed effects and the maximum per attempt.",
@@ -1835,7 +1896,7 @@
       "retryPenaltyPercent": "0 (no penalty)",
       "coinsMandatory": "Standard for a mandatory challenge",
       "coinsOptional": "Standard for an optional challenge",
-      "xpMultiplier": "E.g., 1.5 adds 50% XP",
+      "xpMultiplier": "Choose the difficulty",
       "maxItemsPerAttempt": "No limit",
       "coinsStandard": "Engine standard"
     },
@@ -1866,6 +1927,7 @@
     "validation": {
       "range": "Enter a value between {{ min }} and {{ max }}.",
       "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
+      "xpPoints": "Enter between 0 and {{ maximum }} points.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
       "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
@@ -1882,13 +1944,13 @@
     "rewards": {
       "title": "Rewards",
       "coins": "Coins on approval",
-      "xpMultiplier": "Experience multiplier",
+      "xpMultiplier": "Experience",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
       "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
     },
     "items": {
       "title": "Items",
-      "itemsAllowed": "Allow items",
+      "itemsAllowed": "Allow item use",
       "allowedItemEffects": "Allowed effects",
       "effectsHint": "If none is checked, every effect is allowed.",
       "unknownEffects": "This challenge limited items to effects that no longer exist ({{ effects }}). Check the effects to allow before saving.",
@@ -2048,11 +2110,13 @@
     "home": "TUP, go home",
     "skipToContent": "Skip to content",
     "account": {
+      "themeLightShort": "Light theme",
+      "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
+      "termsPending": "There is news in the Terms and Conditions",
       "profile": "My profile",
       "character": "My character",
       "inventory": "Inventory",
-      "wallet": "Wallet",
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
@@ -2061,7 +2125,9 @@
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "signOutConfirmTitle": "Sign out?",
+      "signOutConfirmText": "Are you sure you want to sign out?"
     },
     "roles": {
       "STUDENT": "Student",
@@ -2075,6 +2141,12 @@
     }
   },
   "auth": {
+    "help": {
+      "rememberDevice": {
+        "title": "Remember this device",
+        "step1": "We won't ask for the code on this browser for 10 days. Don't use it on shared computers."
+      }
+    },
     "acceptTerms": {
       "title": "Terms and conditions",
       "lead": "To continue, you have to accept or reject the current terms and conditions.",
@@ -2136,6 +2208,8 @@
       "back": "Back to sign in",
       "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
       "sentToSecondary": "We sent the code to your backup email.",
+      "rememberDeviceLabel": "Remember this device",
+      "rememberDeviceNotSaved": "We couldn't remember this device. You're signed in anyway; next time we'll ask for the code.",
       "sendSecondary": "Send to the backup address",
       "sendInstitutional": "Send to the institutional address",
       "errors": {
@@ -2249,10 +2323,18 @@
   },
   "profile": {
     "loading": "Loading your profile…",
+    "busy": {
+      "verifying": "Verifying…",
+      "confirming": "Confirming…",
+      "disabling": "Turning off…",
+      "sending": "Sending…",
+      "saving": "Saving…",
+      "accepting": "Accepting…",
+      "withdrawing": "Withdrawing…",
+      "loadingProviders": "Loading linked providers…"
+    },
     "googleAccount": {
       "title": "Sign in with Google",
-      "emptyTitle": "No Google account linked",
-      "emptyDescription": "Link your Google account to sign in without a password.",
       "link": "Link Google",
       "linked": "Linked",
       "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
@@ -2289,8 +2371,6 @@
       "resend": "Resend verification",
       "pending": "Pending",
       "verified": "Verified",
-      "emptyTitle": "No backup email",
-      "emptyDescription": "Add a personal email as a backup.",
       "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
       "modalTitle": "Backup email",
       "emailLabel": "Personal email",
@@ -2432,6 +2512,11 @@
         "unlinkFailed": "We couldn't unlink the account. Try again."
       }
     },
+    "linkedProviders": {
+      "unlinkTitle": "Unlink provider",
+      "unlinkText": "Are you sure you want to unlink {{ provider }}?",
+      "unlink": "Unlink"
+    },
     "appearance": {
       "title": "Personalization and appearance",
       "lead": "Choose the visual modes of the platform. They are saved in this browser.",
@@ -2439,7 +2524,6 @@
       "theme": "Visual theme",
       "vision": "Visual accessibility",
       "colorblind": "Color blind mode",
-      "colorblindHint": "Swaps the green and red of states for colors that stay distinct with any type of color blindness.",
       "dyslexia": "Dyslexia mode",
       "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
@@ -2456,12 +2540,11 @@
       "eyedropper": "System colour picker",
       "reset": "Reset",
       "save": "Save",
-      "saved": "Colour saved: {{ hex }}",
+      "saved": "Colour saved",
       "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",
-      "lead": "Manage the password of your institutional account.",
       "password": "Password",
       "changePassword": "Change password",
       "sessionsTitle": "Active sessions",
@@ -2529,7 +2612,6 @@
     "terms": {
       "title": "Terms and conditions",
       "lead": "Academic code of conduct and use of the virtual campus.",
-      "accepted": "Accepted (version {{ version }})",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
       "close": "Close terms",
@@ -2540,13 +2622,18 @@
       "graceBody": "From {{ date }} on, you'll need to accept the new terms to keep using the platform: {{ summary }}",
       "graceAccept": "Accept now",
       "graceAcceptFailed": "We couldn't record your acceptance. Try again in a few seconds.",
+      "currentNoticeTitle": "New version in force ({{ version }})",
+      "currentNoticeBody": "This version is already in force and does not block your use. You can read it below, accept it or mark it as seen.",
+      "currentNoticeDismiss": "Got it",
+      "currentNoticeAccept": "Accept now",
+      "currentNoticeFailed": "We couldn't process that action. Try again in a few seconds.",
       "cancelledNoticeTitle": "Launch cancelled",
       "cancelledNoticeBody": "The launch of version {{ cancelled }} was cancelled. You're staying on the current version ({{ continuing }}).",
       "cancelledNoticeBodyNoContinuing": "The launch of version {{ cancelled }} was cancelled. Nothing changes in your terms.",
       "cancelledNoticeDismiss": "Got it",
       "cancelledNoticeDismissFailed": "We couldn't record that you saw it. Try again in a few seconds.",
-      "upcomingTitle": "Next version",
-      "upcoming": "Version {{ version }} is already scheduled: {{ summary }}",
+      "upcomingTitle": "Next version ({{ version }}): takes effect on {{ date }}",
+      "upcomingTitleDeadline": "Next version ({{ version }}): effective {{ date }} · accept it before {{ deadline }}",
       "upcomingRead": "Read",
       "upcomingHide": "Hide",
       "upcomingAccept": "Accept now",
@@ -2557,6 +2644,8 @@
       "upcomingDismissFailed": "We couldn't mark it as seen. Try again in a few seconds.",
       "upcomingWithdraw": "Withdraw my acceptance",
       "upcomingWithdrawFailed": "We couldn't withdraw your acceptance. Try again in a few seconds.",
+      "upcomingWithdrawConfirmTitle": "Withdraw your early acceptance?",
+      "upcomingWithdrawConfirmText": "You will have to accept the new version again before it takes effect.",
       "revoke": "Withdraw my acceptance",
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
@@ -2573,7 +2662,9 @@
     },
     "error": {
       "title": "We couldn't load your profile",
-      "description": "Try reloading the page in a few seconds."
+      "description": "Try reloading the page in a few seconds.",
+      "notFoundTitle": "We couldn't find this profile.",
+      "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
     },
     "breadcrumb": "Breadcrumb",
     "banner": {
@@ -2603,7 +2694,8 @@
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
-      }
+      },
+      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards."
     },
     "photo": {
       "change": "Change photo",
@@ -2619,7 +2711,8 @@
         "failed": "We could not upload the photo. Try again.",
         "removeFailed": "We could not remove the photo. Try again."
       },
-      "add": "Add photo"
+      "add": "Add photo",
+      "hint": "JPG, PNG or WebP · up to 5 MB"
     },
     "bio": {
       "label": "Your description",
@@ -2718,13 +2811,58 @@
         "failed": "We could not save the changes. Try again."
       }
     },
+    "trustedDevices": {
+      "title": "Trusted devices",
+      "lead": "On these browsers we don't ask for the verification code when you sign in. We always ask for your password.",
+      "maxHint": "Up to {{ max }} devices.",
+      "disabledByAdmin": "This feature is turned off by the administrator: devices can't be remembered.",
+      "trimmed": "{{ count }} older devices were removed because the maximum is now {{ max }}.",
+      "loading": "Loading trusted devices",
+      "loadErrorTitle": "We couldn't load your devices",
+      "loadErrorText": "Try again in a few seconds.",
+      "retry": "Retry",
+      "emptyTitle": "You have no trusted devices",
+      "emptyText": "You can remember a device when you verify your code at sign-in.",
+      "listLabel": "Trusted devices",
+      "current": "This device",
+      "lastUsed": "Last sign-in",
+      "revoke": "Revoke",
+      "revokeAll": "Revoke all",
+      "cancel": "Cancel",
+      "confirmOneTitle": "Revoke this device?",
+      "confirmOnePrefix": "You are about to remove",
+      "confirmOneSuffix": "from your trusted devices. Next time you sign in from there we'll ask for the verification code.",
+      "confirmOne": "Revoke",
+      "confirmAllTitle": "Revoke all devices?",
+      "trimmedOne": "1 older device was removed because the maximum is now {{ max }}.",
+      "confirmAllTextOne": "You are about to remove your only trusted device, which is this one. Next time you sign in we'll ask for the verification code.",
+      "details": "Details of {{ name }}",
+      "ipLabel": "IP: {{ ip }}",
+      "addedOn": "Added on {{ date }}",
+      "rename": "Rename",
+      "renameLabel": "Device name",
+      "renameHint": "For example, \"Home laptop\". Leave it empty to remove the name.",
+      "save": "Save",
+      "saving": "Saving…",
+      "renamed": "Name saved",
+      "nameTooLong": "The name can have up to 40 characters.",
+      "nameInvalid": "That name is not valid. Use up to 40 characters, with no control characters.",
+      "confirmAllText": "You are about to remove {{ count }} trusted devices, including this one. Next time you sign in from any of them we'll ask for the verification code.",
+      "confirmAll": "Revoke all",
+      "revokedOne": "Device revoked",
+      "revokedAll": "Devices revoked",
+      "errors": {
+        "notFound": "That device was no longer in the list. We refreshed the data.",
+        "renameFailed": "We couldn't save the name. Try again.",
+        "unknown": "We couldn't revoke the device. Try again."
+      }
+    },
     "totp": {
-      "title": "Authenticator app",
+      "title": "Authenticator",
       "loading": "Loading…",
       "on": "On",
       "off": "Off",
       "onHint": "When you sign in we ask for the 6-digit code from your app instead of mailing it.",
-      "offHint": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
       "codesLeft": "Recovery codes available: {{ count }}.",
       "lowTitle": "You are running low on recovery codes",
       "lowText": "Generate new codes before you run out.",
@@ -2776,6 +2914,57 @@
         "setupConflict": "Something changed at the same time. Try again.",
         "unknown": "We could not complete the action. Try again."
       }
+    },
+    "help": {
+      "password": {
+        "title": "Password",
+        "step1": "Manage the password of your institutional account.",
+        "step2": "It is the key you use to sign in to the platform with your institutional email.",
+        "step3": "Change it if you suspect someone else knows it."
+      },
+      "google": {
+        "title": "Google account",
+        "step1": "Link your Google account to sign in without a password.",
+        "step2": "To link it you confirm a code we send to your institutional email."
+      },
+      "secondaryEmail": {
+        "title": "Secondary email",
+        "step1": "Add a personal email as a backup.",
+        "step2": "It is an alternative email where you can also receive platform notices.",
+        "step3": "You have to verify it with a code before it counts."
+      },
+      "totp": {
+        "title": "Two-step verification",
+        "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
+        "step2": "It asks for a code from your authenticator app besides the password when you sign in.",
+        "step3": "Keep the recovery codes: they work if you lose access to the app."
+      },
+      "sessions": {
+        "title": "Active sessions",
+        "step1": "They are the devices where your account is signed in right now.",
+        "step2": "Close the ones you do not recognise."
+      },
+      "colorblind": {
+        "title": "Color blind mode",
+        "step1": "Swaps the green and red of states for colors that stay distinct with any type of color blindness."
+      },
+      "dyslexia": {
+        "title": "Dyslexia mode",
+        "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
+      },
+      "notifications": {
+        "title": "Access request notifications",
+        "step1": "Choose which request updates you want to receive."
+      },
+      "signOut": {
+        "title": "Sign out",
+        "step1": "Sign out on this device when you use public or shared computers.",
+        "step2": "Your progress and coins stay saved in your account."
+      },
+      "trustedDevices": {
+        "title": "Trusted devices",
+        "step1": "On these browsers we do not ask for the verification code when you sign in."
+      }
     }
   },
   "levelHud": {
@@ -2786,13 +2975,14 @@
   },
   "myQuiz": {
     "composer": {
+      "lockShort": "Fix",
+      "unlockShort": "Release",
       "settingsLabel": "Quiz settings",
       "presentation": "Presentation",
       "scaleLabel": "Grade scale",
       "scaleOption": "0 to {{ scale }}",
       "scoreLabel": "Score assigned out of {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "quizHint": "Drag to reorder. Scores split themselves; type one and it stays fixed.",
       "splitEvenly": "Split evenly",
       "newQuestion": "New question",
       "moveQuestion": "Move question {{ position }}",
@@ -2824,14 +3014,13 @@
         "DRAG_AND_DROP_MARKERS": "Drags markers into place.",
         "DRAG_AND_DROP_IMAGE": "Drags markers onto an image."
       },
-      "typeSoon": "Coming soon",
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
       "addToQuiz": "Add to quiz",
       "keepChanges": "Save changes",
       "pendingBankWrite": "Saved to the bank",
       "lockPoints": "Fix the score of question {{ position }}",
-      "unlockPoints": "Return question {{ position }} to the automatic split",
+      "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
       "automatic": "Auto",
       "editQuestion": "Edit question {{ position }}",
@@ -2878,17 +3067,8 @@
       "shuffle": "Shuffle questions",
       "shuffleTitle": "Put the questions in a random order; each keeps its points",
       "gameMode": {
-        "title": "Game mode",
-        "hint": "Choose how this quiz is played. Then you build its questions.",
-        "continue": "Continue",
-        "soon": "Coming soon",
         "STANDARD": {
-          "title": "Classic",
-          "description": "The questions one after another, with their points. The student answers and gets a grade."
-        },
-        "WIZARD": {
-          "title": "Wizard",
-          "description": "A duel against the wizard: every answer is a spell."
+          "title": "Classic"
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
@@ -2897,7 +3077,6 @@
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
         "label": "Steps to create the quiz",
-        "mode": "Game mode",
         "compose": "Questions",
         "review": "Review and save"
       },
@@ -3851,8 +4030,6 @@
       "items": "Items"
     },
     "header": {
-      "courseSelect": "Course",
-      "noOtherCourses": "You don't have other courses",
       "tabs": {
         "store": "Store",
         "chests": "Chests"
@@ -3873,7 +4050,8 @@
       "auctionDescription": "When this course has an auction, you will find it here.",
       "communityDescription": "Pool coins with your course to unlock items that help everyone.",
       "chestsDescription": "Open chests with your coins and find out which items you get.",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "viewGoals": "View goals"
     },
     "orders": {
       "statusLabel": "Status",
@@ -3963,6 +4141,15 @@
         "contributorsCount": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
         "remainingSeconds": "{{ seconds }}s remaining",
+        "deadline": {
+          "closingSoon": "Closing soon",
+          "closing": "Closing in progress",
+          "closingHint": "The closing date has passed. The goal is being closed and will show within seconds whether it was funded or failed."
+        },
+        "overTarget": {
+          "label": "Target exceeded",
+          "hint": "More coins were confirmed than the goal target."
+        },
         "status": {
           "ALL": "All",
           "OPEN": "Open",
@@ -4037,6 +4224,7 @@
         "detail": {
           "titleFallback": "Goal detail",
           "noContributors": "No contributions recorded for this goal yet.",
+          "unnamedStudent": "Unnamed student",
           "contributorsTab": "Contributors ({{ count }})",
           "nonContributorsTab": "Non-contributors ({{ count }})",
           "nonContributorsUnavailable": "Courses service unavailable",
@@ -4050,7 +4238,6 @@
           "loadingContributors": "Loading contributions...",
           "table": {
             "student": "Student",
-            "id": "Student ID",
             "status": "Contribution status",
             "amount": "Contributed amount"
           },
@@ -4199,6 +4386,173 @@
         "cannotAddMaxPerStudent": "Cannot add a maximum cap when the goal already has contributions.",
         "maxPerStudentOnlyUpward": "Maximum cap per student can only be increased when the goal has contributions.",
         "rewardCustomDescriptionRequired": "The template item description is missing."
+      },
+      "student": {
+        "title": "Course goals",
+        "subtitle": "Pool coins with your course to unlock a benefit. Each student decides whether and how much to contribute.",
+        "backToHub": "Back to the course market",
+        "backToGoals": "Back to goals",
+        "loading": "Loading goals...",
+        "loadingDetail": "Loading the goal...",
+        "loadFailedTitle": "We could not load the goals",
+        "loadFailedDetailTitle": "We could not load the goal",
+        "loadFailed": "Try again in a few seconds.",
+        "retry": "Retry",
+        "notFoundTitle": "We could not find this goal",
+        "notFoundDescription": "It may have been deleted or belong to another course.",
+        "tabs": {
+          "inProgress": "Open",
+          "finished": "Finished"
+        },
+        "empty": {
+          "inProgressTitle": "No open goals",
+          "inProgressDescription": "When your professor publishes a goal, you will be able to contribute from here.",
+          "finishedTitle": "No finished goals yet",
+          "finishedDescription": "Funded goals, goals that did not reach the amount and cancelled goals show up here."
+        },
+        "status": {
+          "OPEN": "Open",
+          "SETTLING": "Confirming charge",
+          "FORFEITING": "Closing",
+          "FUNDED": "Funded",
+          "FAILED": "Not reached",
+          "CANCELLED": "Cancelled",
+          "DRAFT": "Draft"
+        },
+        "benefitType": {
+          "ITEM": "Item for contributors",
+          "EXTERNAL": "Benefit for the course"
+        },
+        "mode": {
+          "FREE": "Free amount",
+          "FIXED": "Fixed quota"
+        },
+        "progress": "{{ confirmed }} of {{ target }} coins",
+        "progressValue": "{{ confirmed }} of {{ target }} coins ({{ percent }}%)",
+        "progressLabel": "Goal progress",
+        "contributors": "{{ count }} contributors",
+        "closesAt": "Closes on {{ date }}",
+        "closedAt": "Closed on {{ date }}",
+        "remaining": {
+          "days": "{{ count }} days left",
+          "oneDay": "1 day left",
+          "hours": "{{ count }} h left",
+          "lessThanHour": "less than 1 h left"
+        },
+        "table": {
+          "title": "Goal",
+          "status": "Status",
+          "progress": "Progress",
+          "contributors": "Contributors",
+          "closesAt": "Closes",
+          "actions": "Actions"
+        },
+        "card": {
+          "myContribution": "Your contribution: {{ amount }} coins",
+          "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
+          "viewDetail": "View goal",
+          "viewDetailFor": "View the goal {{ title }}"
+        },
+        "detail": {
+          "benefitTitle": "Benefit",
+          "benefitItemNote": "If the goal is funded, each student who contributed gets one unit of this item.",
+          "benefitExternalNote": "If the goal is funded, the professor hands out this benefit on their own.",
+          "progressTitle": "Progress",
+          "rulesTitle": "Contribution rules",
+          "rules": {
+            "modeFree": "Free amount: contribute what you want and add more later.",
+            "modeFixed": "Fixed quota: each student contributes {{ amount }} coins, only once.",
+            "minContribution": "Your first contribution must be at least {{ amount }} coins.",
+            "maxPerStudent": "You can contribute up to {{ amount }} coins in total.",
+            "lastPaysRemainder": "If less than your contribution is missing, you only pay what completes the goal.",
+            "noWithdraw": "Contributions cannot be withdrawn.",
+            "onFailureRefund": "If the goal is not completed before {{ date }}, your coins are returned.",
+            "onFailureForfeit": "If the goal is not completed before {{ date }}, you lose the coins you contributed."
+          },
+          "mineTitle": "Your contribution",
+          "mine": {
+            "confirmed": "Confirmed",
+            "pending": "In progress",
+            "allowance": "You can contribute up to",
+            "coins": "{{ amount }} coins"
+          },
+          "terminal": {
+            "settlingTitle": "The goal reached its amount",
+            "settlingDescription": "We are confirming the charge of the contributions. It updates in a few minutes.",
+            "forfeitingTitle": "The goal did not reach its amount",
+            "forfeitingDescription": "We are closing the goal. Under its rules, the contributed coins are lost.",
+            "fundedTitle": "Goal funded!",
+            "fundedItemContributor": "Since you contributed, the item is credited to your inventory.",
+            "fundedItemNonContributor": "The item is only for those who contributed.",
+            "fundedExternal": "The professor will arrange the delivery of “{{ title }}”.",
+            "failedTitle": "The goal did not reach its amount",
+            "failedRefundContributor": "We returned the coins you contributed.",
+            "failedForfeitContributor": "Under the goal rules, you lost the coins you contributed.",
+            "failedRefundGeneric": "The contributed coins were returned.",
+            "failedForfeitGeneric": "Under the goal rules, the contributed coins were lost.",
+            "cancelledTitle": "Goal cancelled",
+            "cancelledContributor": "The professor cancelled the goal and we returned the coins you contributed.",
+            "cancelledGeneric": "The professor cancelled the goal. Everyone who contributed got everything back."
+          }
+        },
+        "contribute": {
+          "amountLabel": "Coins to contribute",
+          "amountHint": "You can contribute up to {{ cap }} coins.",
+          "amountHintMinimum": "You can contribute between {{ min }} and {{ cap }} coins.",
+          "clamped": "We set it to {{ amount }} coins, the most you can contribute now.",
+          "errors": {
+            "required": "Type how many coins you want to contribute.",
+            "belowMinimum": "Your first contribution must be at least {{ min }} coins.",
+            "goalAlreadyFunded": "The goal is already funded, so there is no need to contribute.",
+            "goalNotOpen": "The goal no longer takes contributions.",
+            "contributionInProgress": "You already have a contribution in progress. Wait for it to be confirmed to contribute again.",
+            "contributionAboveStudentMax": "You already reached the per-student contribution cap.",
+            "fixedContributionAlreadyMade": "You already paid your quota in this goal.",
+            "contributionBelowMinimum": "Your first contribution is below the goal minimum. Raise the amount and try again.",
+            "goalNotFound": "We could not find this goal. It may have been deleted.",
+            "idempotencyConflict": "We could not register the contribution. Try again.",
+            "uncertain": "We do not know whether your contribution arrived. Retry: if it was already registered, it is not charged twice.",
+            "generic": "We could not make the contribution. Try again in a few seconds."
+          },
+          "fixed": "Your contribution is {{ amount }} coins.",
+          "fixedRemainder": "Your contribution is {{ amount }} coins (what is missing).",
+          "submit": "Contribute",
+          "submitAmount": "Contribute {{ amount }} coins",
+          "submitting": "Contributing...",
+          "blocked": {
+            "inFlight": "You have a contribution in progress. Once it is confirmed you can contribute again.",
+            "fixedPaid": "You already paid your quota.",
+            "maxReached": "You reached the per-student contribution cap.",
+            "goalCommitted": "Contributions in progress already cover the goal amount."
+          },
+          "confirm": {
+            "title": "Confirm contribution",
+            "amount": "You are about to contribute {{ amount }} coins. You may end up paying less if another student completes the goal first.",
+            "forfeit": "If the goal is not completed before {{ date }}, you lose these coins.",
+            "noWithdraw": "Contributions cannot be withdrawn.",
+            "accept": "Contribute {{ amount }} coins",
+            "cancel": "Cancel"
+          },
+          "status": {
+            "sendingTitle": "Sending your contribution",
+            "sending": "We are sending your contribution of {{ amount }} coins.",
+            "trackingTitle": "Contribution in progress",
+            "tracking": "We are holding your {{ amount }} coins. It is confirmed in a few seconds.",
+            "adjusted": "You asked for {{ requested }} coins, but you could only contribute {{ amount }}: that is what we hold.",
+            "slowTitle": "Your contribution is still in progress",
+            "slow": "Holding your {{ amount }} coins is taking longer than usual. There is no need to contribute again: refresh in a while.",
+            "confirmedTitle": "Contribution confirmed!",
+            "confirmed": "You contributed {{ amount }} coins to the goal.",
+            "rejectedTitle": "We could not hold your coins",
+            "rejected": "The contribution of {{ amount }} coins was not made and nothing was charged. Check that you have enough balance and try again.",
+            "releasedTitle": "The goal closed before confirming your contribution",
+            "released": "We are returning the {{ amount }} coins.",
+            "failedTitle": "We could not make the contribution",
+            "retry": "Retry",
+            "refresh": "Refresh",
+            "dismiss": "Close"
+          }
+        }
       }
     }
   },
@@ -4213,6 +4567,11 @@
       "statusFailed": "Delivery error",
       "actionAppeal": "Request an appeal",
       "actionReport": "Report",
+      "actionReply": "Reply",
+      "actionCopy": "Copy",
+      "menuLabel": "Actions for the message of {{ name }}",
+      "copied": "Message copied",
+      "copyFailed": "The message could not be copied",
       "statusPendingReview": "Under moderation review"
     },
     "appeal": {
@@ -4226,7 +4585,8 @@
       "cancel": "Cancel",
       "submit": "Send review",
       "submitting": "Sending...",
-      "pendingLabel": "Under teacher review",
+      "pendingLabel": "Message under review",
+      "removedLabel": "Message removed because it breaks the community rules.",
       "successToast": "Your appeal request was sent to the teacher in charge",
       "errorTitle": "Could not request review",
       "errorTooShort": "Write at least 10 characters.",
@@ -4315,7 +4675,8 @@
       "course": {
         "label": "Course",
         "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others"
+        "otherUnread": "+{{ count }} in others",
+        "unread": "{{ count }} unread"
       },
       "tabs": {
         "aria": "Chat type",
@@ -4381,8 +4742,20 @@
       },
       "mutedIndicator": "Muted"
     },
+    "reply": {
+      "inReplyTo": "In reply to",
+      "participant": "Participant",
+      "you": "You",
+      "unavailable": "Message not available",
+      "replyingTo": "Replying to {{ name }}",
+      "replyingToSomeone": "Replying to a participant",
+      "barLabel": "Reply in progress",
+      "cancel": "Cancel reply",
+      "parentGone": "The message you are replying to is no longer available."
+    },
     "mute": {
-      "switchLabel": "Mute chat",
+      "actionMute": "Mute chat",
+      "actionUnmute": "Unmute chat",
       "stateMuted": "Chat muted",
       "stateActive": "Chat with alerts",
       "error": "The chat mute setting could not be changed. Try again."
@@ -4535,6 +4908,7 @@
         "saved": "Saved {{ time }}"
       },
       "timer": {
+        "show": "Show time",
         "label": "Time left",
         "noLimit": "No time limit",
         "aria": "Time left: {{ time }}",
@@ -4551,6 +4925,8 @@
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
       },
       "side": {
+        "foldShort": "Hide",
+        "unfoldShort": "Show",
         "label": "Questions",
         "fold": "Hide the questions",
         "unfold": "Show the questions"
@@ -4829,6 +5205,11 @@
       "suspiciousHint": "This excerpt appears to contain embedded instructions. Review the question carefully.",
       "approve": "Approve",
       "discard": "Discard",
+      "discardConfirm": {
+        "title": "Discard question {{ number }}?",
+        "message": "The question is discarded and does not go to the bank. You can set it back to pending later.",
+        "confirm": "Discard"
+      },
       "pending": "Mark as pending",
       "edit": "Edit",
       "limit": "This question has used all 3 regenerations.",
@@ -5003,6 +5384,15 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "reportBuilder": {
+      "rowsNoun": "rows",
+      "resultsCaption": "Report results"
+    },
+    "parameterEditor": {
+      "removeAria": "Delete {{ name }}",
+      "newOption": "the new option"
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",
@@ -5016,6 +5406,10 @@
       "required": "required"
     },
     "legalTerms": {
+      "cancellingSchedule": "Cancelling…",
+      "deleting": "Deleting…",
+      "scheduling": "Scheduling…",
+      "saving": "Saving…",
       "title": "Terms and conditions",
       "lead": "Publish, schedule and withdraw Terms and Conditions versions.",
       "loading": "Loading versions…",
@@ -5044,6 +5438,7 @@
       "versionCodeHint": "Format X.Y.Z (e.g. 1.2.0). It has to be higher than the current version, and you can't skip a major number (e.g. from v1.x.x to v3.x.x) - but going straight to v2.x.x, or raising minor/patch freely, is fine. Can't be changed after the version is created.",
       "changeSummary": "Change summary",
       "locale": "Language",
+      "readingRegion": "Text of version {{ version }} for {{ role }}",
       "role": "Role",
       "close": "Close",
       "missingLocales": "Missing content in: {{ locales }}. The fallback language will show until you fill it in.",
@@ -5110,7 +5505,14 @@
         "email": "Enter a valid email."
       }
     },
+    "userRole": {
+      "closeLabel": "Close role panel"
+    },
+    "usersList": {
+      "rowActionsAria": "Actions for {{ name }}"
+    },
     "whitelist": {
+      "rejecting": "Rejecting…",
       "inviteLabel": "Invite by email",
       "inviteHint": "The person will receive a link to complete registration.",
       "invite": "Invite",
@@ -5239,7 +5641,29 @@
         "empty": "No consumption in the range",
         "emptyHint": "Try another date range, another domain or including the courses without AI.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
-        "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
+        "view": {
+          "label": "View as",
+          "chart": "Chart",
+          "table": "Table"
+        },
+        "legend": {
+          "label": "Chart key",
+          "closed": "the period is over and adds all its days.",
+          "partial": "the period is still running: its amount can still grow.",
+          "clipped": "the period starts or ends outside the range and only adds the days inside it.",
+          "upcoming": "the period has not started yet: its zero is not a closed result."
+        },
+        "table": {
+          "columns": {
+            "period": "Period",
+            "cost": "Exact cost",
+            "calls": "Calls",
+            "average": "Cost per call",
+            "tokensIn": "Input tokens",
+            "tokensOut": "Output tokens",
+            "status": "Status"
+          }
+        },
         "showDetail": "See detail",
         "hideDetail": "Hide detail",
         "detail": {
@@ -5378,6 +5802,7 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
         "tabLabel": "Choose which role to see",
@@ -5401,7 +5826,8 @@
           "calls": "Calls",
           "tokens": "Tokens"
         },
-        "userNameless": "User {{ id }}",
+        "userNameless": "Unnamed user",
+        "courseUnnamed": "Unnamed course",
         "noApplicable": "Not applicable",
         "pools": {
           "title": "Course pools of this page",
@@ -5419,9 +5845,43 @@
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
-          "nav": "Users pagination",
+          "nav": "Pagination of",
+          "pageButton": "Page",
+          "professorsNoun": "professors per course",
           "showing": "Showing",
           "of": "of"
+        },
+        "professors": {
+          "caption": "AI consumption of each professor per course, from highest to lowest cost",
+          "unnamed": "Unnamed professor",
+          "detail": "View detail",
+          "detailFor": "View detail of {{ name }}",
+          "columns": {
+            "professor": "Professor",
+            "course": "Course",
+            "cost": "Cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "detail": "Detail"
+          },
+          "drawer": {
+            "subtitle": "AI consumption per course. Amounts are estimated.",
+            "close": "Close detail",
+            "totals": "Totals",
+            "cost": "Total cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "courses": "Courses",
+            "byCourse": "Per course",
+            "share": "{{ percent }} of their cost",
+            "usage": "{{ calls }} calls · {{ tokens }} tokens",
+            "partial": "The service returned only part of the courses. Filter by course to see the rest.",
+            "history": "Monthly history",
+            "historyPendingTitle": "No monthly history yet",
+            "historyPendingDescription": "The AI service only reports each professor's total per course. The month-by-month breakdown will show here once it publishes it.",
+            "emptyTitle": "No consumption to show",
+            "emptyDescription": "This professor no longer shows in the consumption for the chosen course."
+          }
         },
         "setBudget": "Set course total",
         "saving": "Saving…",
@@ -5448,6 +5908,7 @@
         "setBudgetEmpty": "No course to edit"
       },
       "providers": {
+        "tableCaption": "Balance by provider",
         "title": "Balance by provider",
         "subtitle": "Financial status, accumulated consumption, and funds contributed to each AI provider.",
         "includeNonAi": "Include courses without AI",
@@ -5513,10 +5974,12 @@
       }
     },
     "backoffice": {
+      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
-        "location": "Location in the Backoffice"
+        "location": "Location in the Backoffice",
+        "sections": "Sections of the group"
       },
       "groups": {
         "accounts": "Accounts",
@@ -5529,7 +5992,7 @@
       "sections": {
         "users": "Users",
         "whitelist": "Access requests",
-        "parameters": "Parameters",
+        "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
         "providers": "LLM providers",
         "models": "LLM models",
@@ -5545,7 +6008,7 @@
         "kpis": "Survey KPIs",
         "reportBuilder": "Report builder",
         "audit": "Audit",
-        "settings": "System"
+        "settings": "System settings"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -5578,7 +6041,90 @@
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
-          "retry": "Retry"
+          "retry": "Retry",
+          "rowActionsAria": "Actions for {{ key }}"
+        },
+        "create": {
+          "button": "Create parameter",
+          "title": "New dynamic parameter",
+          "subtitle": "Registers a new definition in the global catalog",
+          "errorTitle": "Could not create parameter",
+          "errorFallback": "An unexpected error occurred while registering the parameter.",
+          "forbidden": "You do not have permissions to create parameter definitions.",
+          "conflict": "A parameter definition with this key already exists.",
+          "successToast": "Parameter {{ key }} was created successfully.",
+          "keyLabel": "Unique key",
+          "keyHint": "Alphanumeric identifier (e.g. t10.unit.characters_limit)",
+          "keyPlaceholder": "e.g. t10.unit.characters_limit",
+          "nameLabel": "Descriptive name",
+          "nameHint": "Human-readable name for the panel",
+          "namePlaceholder": "e.g. Character limit per unit",
+          "descriptionLabel": "Functional description",
+          "descriptionHint": "Explains the purpose of this parameter",
+          "descriptionPlaceholder": "Explains the parameter purpose and its impact...",
+          "defaultValueLabel": "Default factory value",
+          "defaultValueHint": "Initial factory value for the parameter",
+          "defaultValuePlaceholder": "e.g. 250",
+          "placeholderString": "Text",
+          "placeholderBoolean": "true / false",
+          "serviceLabel": "Responsible module",
+          "serviceHint": "Platform module governing this rule",
+          "paramTypeLabel": "Classification",
+          "paramTypeHint": "Course if overridable per cohort, System if global",
+          "valueTypeLabel": "Data type",
+          "valueTypeHint": "Type of value allowed by the rule",
+          "rulesTitle": "Validation constraints (optional)",
+          "noRulesHint": "This data type does not require additional constraints.",
+          "jsonRulesLabel": "JSON validation structure",
+          "jsonRulesHint": "Declarative schema with expected keys or constraints",
+          "jsonRulesPlaceholder": "{\"required_keys\": [\"enabled\"]}",
+          "minLabel": "Minimum value",
+          "minPlaceholder": "No minimum",
+          "maxLabel": "Maximum value",
+          "maxPlaceholder": "No maximum",
+          "submit": "Create parameter",
+          "saving": "Saving...",
+          "cancel": "Cancel",
+          "services": {
+            "t01": "Users and Authentication",
+            "t02": "Courses and Cohorts",
+            "t03": "Code Challenges",
+            "t05": "Practicals",
+            "t07": "AI Evaluation and Feedback",
+            "t08": "Bank and Lives",
+            "t09": "Marketplace and Store",
+            "t10": "Roadmap and Modules",
+            "t12": "Backoffice and Governance"
+          },
+          "paramTypes": {
+            "course": "Course",
+            "system": "System"
+          },
+          "valueTypes": {
+            "integer": "Integer",
+            "decimal": "Decimal",
+            "boolean": "Boolean",
+            "string": "Text",
+            "object": "JSON Structure",
+            "array": "List / Array"
+          },
+          "validation": {
+            "keyRequired": "Key is required.",
+            "keyMaxLength": "Key cannot exceed 50 characters.",
+            "keyPattern": "Only letters, numbers, dots, hyphens, and underscores.",
+            "nameRequired": "Name is required.",
+            "nameMaxLength": "Name cannot exceed 100 characters.",
+            "defaultValueRequired": "Default value is required.",
+            "defaultValueInvalidInteger": "Must be a valid integer.",
+            "defaultValueInvalidDecimal": "Must be a valid decimal number.",
+            "defaultValueOutOfRange": "Default value must respect minimum and maximum bounds.",
+            "defaultValueInvalidJson": "Invalid JSON format for default value.",
+            "defaultValueInvalidBoolean": "Value must be true or false.",
+            "jsonRulesInvalid": "Rules JSON format must be a valid object.",
+            "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
+            "numericMinInvalid": "Minimum value is not a valid number.",
+            "numericMaxInvalid": "Maximum value is not a valid number."
+          }
         }
       },
       "home": {
@@ -5746,6 +6292,7 @@
           "system": "System"
         },
         "table": {
+          "caption": "Administrative audit history",
           "columns": {
             "occurredAt": "When",
             "event": "Event",
@@ -6086,6 +6633,7 @@
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "profile": {
+        "loading": "Loading the calibration profile…",
         "title": "Institutional calibration profile",
         "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
         "unavailableTitle": "Calibration unavailable",
@@ -6102,6 +6650,7 @@
         }
       },
       "runs": {
+        "tableCaption": "Calibration runs",
         "title": "Calibration runs",
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
@@ -6208,6 +6757,7 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "tableCaption": "Students of the course",
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",
@@ -6224,6 +6774,7 @@
       }
     },
     "calibrationGovernance": {
+      "searching": "Searching…",
       "link": "Audit, drafts and verification",
       "title": "Calibration governance",
       "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",
@@ -6312,11 +6863,23 @@
         "retry": "Try again"
       },
       "groups": {
+        "organization": "Organization",
         "region": "Language and region",
         "formats": "Formats",
-        "reports": "Report period"
+        "reports": "Report period",
+        "gitLink": "Repository linking"
       },
       "fields": {
+        "institutionalDomain": {
+          "label": "Institutional domains",
+          "hint": "You can configure one or more allowed domains (for example institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
+          "addInputLabel": "Add new domain",
+          "addPlaceholder": "e.g. frc.utn.edu.ar, gmail.com",
+          "addHint": "Enter a domain or multiple separated by commas.",
+          "add": "Add",
+          "remove": "Remove domain {{ domain }}",
+          "configuredList": "Configured institutional domains"
+        },
         "language": {
           "label": "Default language",
           "hint": "The one people see when they have not chosen another in their browser."
@@ -6344,6 +6907,10 @@
         "maxDays": {
           "label": "Maximum",
           "hint": "Days of the longest period."
+        },
+        "gitLinkRequired": {
+          "label": "Require linking a repository provider",
+          "hint": "When off, onboarding ends with the tour and each student can link their account later from the profile."
         }
       },
       "languages": {
@@ -6372,12 +6939,16 @@
       "numberLocaleOption": "{{ name }} · {{ sample }}",
       "preview": {
         "title": "Preview",
+        "institutionalDomain": "Institutional domains",
         "language": "Default language",
         "timeZone": "Official time zone",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
-        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})"
+        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})",
+        "gitLink": "Repository linking",
+        "gitLinkRequired": "Required",
+        "gitLinkOptional": "Optional"
       },
       "actions": {
         "save": "Save changes",
@@ -6397,6 +6968,9 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "domainRequired": "You must configure at least one institutional domain.",
+        "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",
+        "domainAlreadyAdded": "That domain is already in the list.",
         "days": "Enter a whole number of days between 1 and {{ max }}.",
         "minAboveDefault": "The minimum cannot be longer than the default period.",
         "defaultBelowMin": "The default period cannot be shorter than the minimum.",
@@ -6429,6 +7003,11 @@
           "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
           "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
         },
+        "organization": {
+          "title": "Organization",
+          "step1": "Sets the default institutional email domain for the platform.",
+          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
+        },
         "region": {
           "title": "Language and region",
           "step1": "The default language is the language the platform opens in; each person can change it and their choice is saved in their browser.",
@@ -6443,7 +7022,20 @@
           "title": "Report period",
           "step1": "A report's period is the number of days its data covers.",
           "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days."
+        },
+        "gitLink": {
+          "title": "Repository linking",
+          "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
+          "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
+          "step3": "It is on by default, and while no provider is configured nobody has to link."
         }
+      },
+      "gitLink": {
+        "lastChange": "Last change: {{ by }}, {{ date }}.",
+        "unknownAuthor": "an administrator",
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again.",
+        "conflict": "Someone else changed this option at the same time. Showing the current value."
       }
     }
   },
@@ -6574,6 +7166,16 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "order": {
+      "label": "Order criterion",
+      "xp": "XP",
+      "score": "Grades",
+      "saving": "Saving...",
+      "errorTitle": "Could not change the order",
+      "errorDescription": "An error occurred while updating the ranking order criterion. You can retry or cancel.",
+      "retry": "Retry",
+      "cancel": "Cancel"
+    },
     "panel": {
       "noCourseTitle": "No course specified",
       "noCourseDescription": "A course is required to view the ranking."
@@ -6583,7 +7185,8 @@
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
       "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order.",
+      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives and more completed exercises, in that order (XP does not apply)."
     },
     "picker": {
       "loading": "Loading your courses...",
@@ -6633,15 +7236,25 @@
         "risk": "You are in the risk zone"
       },
       "meXp": "{{ xp }} XP",
+      "meScore": "Average grade: {{ score }}",
       "meLevel": "Level {{ level }}",
       "meBar": "Progress to the next position",
       "meBarValue": "{{ xp }} of {{ target }} XP",
+      "meBarScore": "Progress to the next position",
+      "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "goToMe": "Go to my position",
+      "noScore": "No grade",
+      "order": {
+        "label": "Order",
+        "activeXp": "Order: XP",
+        "activeScore": "Order: Grades"
+      },
       "col": {
         "staffStudent": "Student",
         "student": "Student",
         "level": "Level",
         "xp": "XP",
+        "score": "Grade",
         "state": "Status",
         "badges": "Badges",
         "fileNumber": "File number",
@@ -6672,7 +7285,9 @@
       },
       "gap": {
         "behind": "{{ xp }} XP to reach position {{ position }}",
+        "behindScore": "{{ score }} grade points to reach position {{ position }}",
         "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
       },
       "course": {
@@ -6690,6 +7305,11 @@
       "level": "Current level",
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
+      "levelXp": "Level {{ level }} · XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "scoreHint": "Best grade of each challenge",
+      "noScoreHint": "No challenges attempted",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -6709,17 +7329,20 @@
       "nextPosition": "Next position",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
+        "behindScore": "{{ score }} grade points behind position {{ position }}",
         "tied": "Tied on XP with position {{ position }}",
+        "tiedScore": "Tied on grade with position {{ position }}",
         "top": "First place"
       },
       "checklist": {
         "title": "Promotion conditions",
-        "zone": "Be in the promotion zone (P90)",
+        "zone": "Be in the top 10 % of the course (P90)",
         "zoneOff": "The zones turn on with 10 or more enrolled",
         "lostLives": "Lose no lives",
         "lostLivesValue": "{{ n }} lost",
         "mandatory": "Pass every mandatory item",
         "mandatoryValue": "{{ pct }} % passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
@@ -6980,7 +7603,6 @@
       "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
       "wallet": "Wallet",
       "inventory": "Inventory",
-      "course": "Course",
       "loadingCourses": "Loading your courses...",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
@@ -7089,20 +7711,15 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
-      "reservedTitle": "In use by a challenge",
-      "reservedHint": "They stay reserved until the challenge ends.",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "searchIn": "Search in {{ scope }}",
-      "noMatch": "No item matches \"{{ query }}\".",
-      "poolEmpty": "No available items",
       "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
       "rowHint": "{{ scope }} or any-challenge items",
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
-      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to its group or use Remove.",
+      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to the item list or use Remove.",
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
@@ -7117,9 +7734,41 @@
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed."
       },
-      "page": "{{ page }} / {{ total }}",
-      "previousPage": "Previous page of {{ scope }}",
-      "nextPage": "Next page of {{ scope }}"
+      "filters": {
+        "title": "Available items",
+        "search": "Search items by name",
+        "scopes": "Filter by scope",
+        "kinds": "Filter by type",
+        "fitsNow": "Only what fits the backpack now",
+        "fitsNowHint": "Hides the items with no free slot in their row.",
+        "sortTrigger": "Sort: {{ sort }}",
+        "sort": {
+          "name": "Name",
+          "units": "Most units",
+          "usesLeft": "Fewest uses left"
+        },
+        "results": "{{ count }} of {{ total }} available items",
+        "clear": "Clear filters",
+        "noMatchTitle": "No item matches your filters",
+        "noMatchDescription": "Try another search or clear the filters to see all your items.",
+        "noun": "items"
+      },
+      "detailTitle": "Selected item",
+      "kindDescriptions": {
+        "SHIELD": "Absorbs failures in challenges.",
+        "LIFE": "Gives back lost lives.",
+        "BOOST_XP": "Multiplies the XP you earn for a while.",
+        "BOOST_COINS": "Multiplies the coins you earn."
+      },
+      "kinds": {
+        "SHIELD": "Shields",
+        "LIFE": "Lives",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Coins",
+        "STREAK_FREEZE": "Streaks",
+        "LOOT_CHEST": "Chests",
+        "OTHER": "Other"
+      }
     },
     "slot": {
       "units": "units",
@@ -7151,12 +7800,10 @@
       "clearFilters": "Clear filters",
       "more": "More info",
       "detail": {
-        "kind": "Type",
         "date": "Date and time",
-        "amount": "Change",
-        "origin": "Origin",
-        "reversal": "Reverts an earlier movement",
-        "id": "Operation ID"
+        "amount": "Amount",
+        "status": "Status",
+        "reversed": "Reverted"
       },
       "resource": "Resource",
       "resources": {
@@ -7164,8 +7811,8 @@
         "coins": "Coins",
         "lives": "Lives"
       },
-      "searchLabel": "Challenge or class",
-      "searchPlaceholder": "Search by name",
+      "searchLabel": "Movement type",
+      "searchPlaceholder": "Purchase, challenge, life…",
       "period": "Period",
       "periods": {
         "1": "Last month",
@@ -7207,18 +7854,22 @@
         "lifeOther": "lives"
       },
       "kinds": {
+        "otherCoins": "Other coins movement",
+        "otherLives": "Other lives movement",
         "coins": {
-          "CHALLENGE_CREDIT": "Challenge",
-          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
-          "AUCTION_WIN_DEBIT": "Market · Auction",
-          "COINS_REVERSAL": "Reversal"
+          "CHALLENGE_CREDIT": "Challenge completed",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
+          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
+          "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
+          "COINS_REVERSAL": "Reversal of a movement"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
-          "CHALLENGE_DEDUCT": "Challenge",
-          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
-          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
-          "LIFE_REVERSAL": "Reversal"
+          "CHALLENGE_DEDUCT": "Life lost in a challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
+          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_REVERSAL": "Reversal of a movement"
         }
       }
     },
@@ -7485,6 +8136,7 @@
       }
     },
     "card": {
+      "ranking": "Ranking",
       "statusAria": "Course status: {{ status }}",
       "subject": "Subject: {{ name }}",
       "teachingTeam": "Teaching team",
@@ -7699,7 +8351,7 @@
       "addSelf": "+ Add me as professor",
       "assignedAria": "Assigned professors",
       "autoAssignHint": "Automatically assigned to the logged-in professor (or pick professors below).",
-      "removeProfessor": "Remove professor",
+      "removeProfessor": "Delete the professor {{ name }}",
       "profPlaceholder": "Search and add professors by name or email...",
       "profToggle": "Show professor options",
       "profEmpty": "No available professors found.",
@@ -7869,6 +8521,7 @@
     },
     "nav": {
       "aria": "Course navigation",
+      "myAttempts": "My attempts",
       "general": "General",
       "chat": "Chat",
       "participants": "Participants",
@@ -7876,6 +8529,13 @@
       "grades": "Grades",
       "groups": "Groups",
       "settings": "Settings"
+    },
+    "attempts": {
+      "description": "Review your attempts in this course and open the feedback for each graded challenge.",
+      "count": "{{ count }} challenges with attempts",
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
     },
     "accessDenied": {
       "title": "Access denied",
@@ -8251,6 +8911,13 @@
       "lockedPrerequisites": "Complete these first: {{ titles }}.",
       "lockedUnavailable": "This content is not available yet.",
       "activities": "{{ count }} activities",
+      "activitiesOne": "1 activity",
+      "subsectionsOne": "1 subsection",
+      "subsectionsMany": "{{ count }} subsections",
+      "resourcesOne": "1 resource",
+      "resourcesMany": "{{ count }} resources",
+      "challengesOne": "1 challenge",
+      "challengesMany": "{{ count }} challenges",
       "format": "{{ style }} format",
       "styles": {
         "BANNER": "Banner",
@@ -8389,6 +9056,9 @@
     },
     "sectionSettings": {
       "title": "Section settings",
+      "nodeDraftTitle": "You are creating new content",
+      "nodeDraftBody": "Upload the resource here. When you go back, the content opens again with what you typed and the new resource already chosen.",
+      "nodeDraftBack": "Back to the new content",
       "back": "← Back to General",
       "savedTitle": "Settings saved",
       "loading": "Loading section settings...",
@@ -9808,6 +10478,9 @@
         "optional": "Optional",
         "summaryScore": "{{ score }} · {{ state }}",
         "noAttempts": "No attempts yet.",
+        "telemetry": "View telemetry",
+        "telemetryNamed": "View telemetry for {{ attempt }} in {{ challenge }}",
+        "backToStudent": "Back to the student's breakdown",
         "empty": "This student has no graded challenges yet.",
         "counted": "Counts toward the grade",
         "attempt": "Attempt {{ number }}",
@@ -9825,6 +10498,7 @@
           "STARTED": "In progress",
           "SUBMITTED": "Submitted",
           "EVALUATING": "Being graded",
+          "PENDING_MANUAL": "Awaiting teacher correction",
           "COMPLETED": "Graded",
           "FAILED": "Closed without a grade"
         },
@@ -11076,12 +11750,12 @@
     "negativeSum": "Marking all the wrong ones subtracts {{ sum }} %",
     "splitEvenly": "Split evenly",
     "weightLabel": "Weight (%):",
-    "removeOption": "Remove option",
+    "removeOption": "Remove option {{ n }}",
     "addOption": "+ Add option",
     "addOptionLower": "+ Add option",
     "matchingColumns": "Matching columns",
     "leftColumn": "Left column (Concepts)",
-    "remove": "Remove",
+    "removeConcept": "Remove concept {{ n }}",
     "addConcept": "+ Add concept",
     "rightColumn": "Right column (Definitions / Options)",
     "pairsTitle": "Correct pair assignment",
@@ -11089,9 +11763,9 @@
     "selectMatch": "-- Select the matching answer --",
     "orderingTitle": "Items to order",
     "orderingHelp": "In the correct order: the student sees them shuffled.",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "removeItem": "Remove item",
+    "moveUp": "Move item {{ n }} up",
+    "moveDown": "Move item {{ n }} down",
+    "removeItem": "Remove item {{ n }}",
     "addItem": "+ Add item",
     "acceptedAnswers": "Accepted answers",
     "addVariant": "+ Add variant",
@@ -11128,7 +11802,7 @@
     "markCorrectOption": "Mark as the correct option",
     "blankCorrectAnswer": "Correct answer of the blank",
     "acceptedAny": "Any of these answers is accepted, ignoring case.",
-    "removeAnswer": "Remove answer",
+    "removeAnswer": "Remove answer {{ n }}",
     "addAcceptedAnswer": "+ Add accepted answer",
     "expectedValue": "Expected value",
     "variables": "Variables",
@@ -11137,7 +11811,7 @@
     "varMin": "Minimum",
     "varMax": "Maximum",
     "varType": "Type",
-    "removeVariable": "Remove variable",
+    "removeVariable": "Remove variable {{ n }}",
     "addVariable": "+ Add variable",
     "formulaDistractors": "Formula and distractors",
     "formulaTolerance": "Formula and tolerance",
@@ -11459,7 +12133,7 @@
       "CHICKEN": "Chicken",
       "FOX": "Fox",
       "DEMON": "Flying demon",
-      "FLYING_DEMON": "Flying demon",
+      "OVNI": "UFO",
       "PENGUIN": "Penguin",
       "SNOWMAN": "Snowman",
       "YETI": "Yeti",
@@ -11478,7 +12152,6 @@
       "ROBOT": "Robot",
       "ROBOT_V2": "Robot v2",
       "DEMON_WALK": "Demon",
-      "UFO": "UFO",
       "ALPAKING": "Flying alien",
       "CACTORO": "Cactus man"
     },
@@ -11656,107 +12329,107 @@
         "Rogue_Hooded": "Hooded"
       },
       "HAIR_OPTIONS": {
-        "default": "👤 Original / Default",
-        "mage": "🧙 Mage (Long)",
-        "ranger": "🏹 Ranger (Wavy)",
-        "knight": "🛡️ Knight (Short)",
-        "rogue": "🗡️ Rogue (Messy)",
-        "none": "🚫 None (Shaved)"
+        "default": "Original / Default",
+        "mage": "Mage (Long)",
+        "ranger": "Ranger (Wavy)",
+        "knight": "Knight (Short)",
+        "rogue": "Rogue (Messy)",
+        "none": "None (Shaved)"
       },
       "BEARD_OPTIONS": {
-        "none": "🚫 None",
-        "long": "🧔 Long beard",
-        "short": "🧔 Short beard",
-        "mask": "🥷 Face mask"
+        "none": "None",
+        "long": "Long beard",
+        "short": "Short beard",
+        "mask": "Face mask"
       },
       "SHOES_OPTIONS": {
         "sneakers": "Urban Sneakers"
       },
       "BACK_OPTIONS": {
-        "none": "🚫 None",
-        "cape": "🧣 Cape",
-        "backpack": "🎒 Backpack",
-        "keyboard_back": "⌨️ Gamer Keyboard",
-        "giant_usb": "💾 Giant USB",
-        "guitar": "🎸 Guitar",
-        "shield_badge_gltf": "🛡️ Emblem Shield",
-        "shield_badge_color_gltf": "🛡️ Emblem Shield (Color)",
-        "shield_round_gltf": "🛡️ Round Shield",
-        "shield_round_barbarian_gltf": "🛡️ Barbarian Shield",
-        "shield_round_color_gltf": "🛡️ Round Shield (Color)",
-        "shield_spikes_gltf": "🛡️ Spiked Shield",
-        "shield_spikes_color_gltf": "🛡️ Spiked Shield (Color)",
-        "shield_square_gltf": "🛡️ Square Shield",
-        "shield_square_color_gltf": "🛡️ Square Shield (Color)",
-        "Skeleton_Shield_Large_A_gltf": "🛡️ Large Shield A",
-        "Skeleton_Shield_Large_B_gltf": "🛡️ Large Shield B",
-        "Skeleton_Shield_Small_A_gltf": "🛡️ Small Shield A",
-        "Skeleton_Shield_Small_B_gltf": "🛡️ Small Shield B"
+        "none": "None",
+        "cape": "Cape",
+        "backpack": "Backpack",
+        "keyboard_back": "⌨ Gamer Keyboard",
+        "giant_usb": "Giant USB",
+        "guitar": "Guitar",
+        "shield_badge_gltf": "Emblem Shield",
+        "shield_badge_color_gltf": "Emblem Shield (Color)",
+        "shield_round_gltf": "Round Shield",
+        "shield_round_barbarian_gltf": "Barbarian Shield",
+        "shield_round_color_gltf": "Round Shield (Color)",
+        "shield_spikes_gltf": "Spiked Shield",
+        "shield_spikes_color_gltf": "Spiked Shield (Color)",
+        "shield_square_gltf": "Square Shield",
+        "shield_square_color_gltf": "Square Shield (Color)",
+        "Skeleton_Shield_Large_A_gltf": "Large Shield A",
+        "Skeleton_Shield_Large_B_gltf": "Large Shield B",
+        "Skeleton_Shield_Small_A_gltf": "Small Shield A",
+        "Skeleton_Shield_Small_B_gltf": "Small Shield B"
       },
       "HEAD_ITEM_OPTIONS": {
-        "none": "🚫 None",
-        "headphones": "🎧 Gamer Headphones",
-        "propeller_hat": "🚁 Propeller Cap",
-        "saiyan_scouter": "👁️ Saiyan Scouter",
-        "gamer_glasses": "👓 Gamer Glasses",
-        "bear_hat": "🐻 Bear Hat",
-        "helmet": "🪖 Helmet",
-        "skel_helmet": "🪖 Skeleton Helmet",
-        "skel_mage_hat": "🧙 Skeleton Hat",
-        "skel_hood": "🥷 Skeleton Hood",
-        "star_orbit": "⭐ Little Stars",
-        "flower_antennae": "🌸 Flower Antennae"
+        "none": "None",
+        "headphones": "Gamer Headphones",
+        "propeller_hat": "Propeller Cap",
+        "saiyan_scouter": "Saiyan Scouter",
+        "gamer_glasses": "Gamer Glasses",
+        "bear_hat": "Bear Hat",
+        "helmet": "Helmet",
+        "skel_helmet": "Skeleton Helmet",
+        "skel_mage_hat": "Skeleton Hat",
+        "skel_hood": "Skeleton Hood",
+        "star_orbit": "Little Stars",
+        "flower_antennae": "Flower Antennae"
       },
       "PET_OPTIONS": {
-        "none": "🚫 None",
-        "ovni": "🛸 UFO",
-        "drone": "🤖 Drone",
-        "owl": "🦉 Owl",
-        "bat": "🦇 Bat",
-        "ghost": "👻 Ghost",
-        "demon": "😈 Imp",
-        "alpaking": "🦙 Flying alien",
-        "dragon": "🐉 Dragon",
-        "chicken": "🐔 Chicken",
-        "fox": "🦊 Fox",
-        "robot": "🤖 Robot",
-        "alien": "👽 Alien",
-        "cactoro": "🌵 Cactoro",
-        "demon_walk": "👹 Walking demon",
-        "ninja": "🥷 Ninja",
-        "penguin": "🐧 Penguin",
-        "robot_v2": "🦾 Robot V2",
-        "snowman": "⛄ Snowman",
-        "yeti": "❄️ Yeti",
-        "zombie": "🧟 Zombie"
+        "none": "None",
+        "ovni": "UFO",
+        "drone": "Drone",
+        "owl": "Owl",
+        "bat": "Bat",
+        "ghost": "Ghost",
+        "demon": "Imp",
+        "alpaking": "Flying alien",
+        "dragon": "Dragon",
+        "chicken": "Chicken",
+        "fox": "Fox",
+        "robot": "Robot",
+        "alien": "Alien",
+        "cactoro": "Cactoro",
+        "demon_walk": "Walking demon",
+        "ninja": "Ninja",
+        "penguin": "Penguin",
+        "robot_v2": "Robot V2",
+        "snowman": "Snowman",
+        "yeti": "Yeti",
+        "zombie": "Zombie"
       },
       "HAND_BASE": {
-        "none": "🚫 None",
-        "mouse_gamer": "🖱️ Gamer Mouse",
-        "rubber_duck": "🦆 Rubber Duck",
-        "mate_argentino": "🧉 Mate",
-        "energy_can": "⚡ Red Bull",
-        "pokeball": "🔴 Pokéball",
-        "keyboard_gamer": "⌨️ Gamer Keyboard"
+        "none": "None",
+        "mouse_gamer": "Gamer Mouse",
+        "rubber_duck": "Rubber Duck",
+        "mate_argentino": "Mate",
+        "energy_can": "Red Bull",
+        "pokeball": "Pokéball",
+        "keyboard_gamer": "⌨ Gamer Keyboard"
       },
       "HAND_WEAPONS": {
-        "sword_1handed_gltf": "🗡️ Sword 1H",
-        "sword_2handed_gltf": "⚔️ Sword 2H",
-        "axe_1handed_gltf": "🪓 Axe 1H",
-        "axe_2handed_gltf": "🪓 Axe 2H",
-        "dagger_gltf": "🗡️ Dagger",
-        "staff_gltf": "🪄 Staff",
-        "wand_gltf": "✨ Wand",
-        "bow_withString_gltf": "🏹 Bow",
-        "crossbow_1handed_gltf": "🎯 Crossbow",
-        "Skeleton_Blade_gltf": "🗡️ Skeleton Blade",
-        "Skeleton_Axe_gltf": "🪓 Skeleton Axe",
-        "Skeleton_Staff_gltf": "🪄 Skeleton Staff",
-        "Skeleton_Crossbow_gltf": "🎯 Skeleton Crossbow",
-        "mug_full_gltf": "🍺 Full Mug",
-        "mug_empty_gltf": "🍺 Empty Mug",
-        "smokebomb_gltf": "💨 Smoke Bomb",
-        "puzzlecube_complete_gltf": "🧩 Rubik Cube"
+        "sword_1handed_gltf": "Sword 1H",
+        "sword_2handed_gltf": "Sword 2H",
+        "axe_1handed_gltf": "Axe 1H",
+        "axe_2handed_gltf": "Axe 2H",
+        "dagger_gltf": "Dagger",
+        "staff_gltf": "Staff",
+        "wand_gltf": "Wand",
+        "bow_withString_gltf": "Bow",
+        "crossbow_1handed_gltf": "Crossbow",
+        "Skeleton_Blade_gltf": "Skeleton Blade",
+        "Skeleton_Axe_gltf": "Skeleton Axe",
+        "Skeleton_Staff_gltf": "Skeleton Staff",
+        "Skeleton_Crossbow_gltf": "Skeleton Crossbow",
+        "mug_full_gltf": "Full Mug",
+        "mug_empty_gltf": "Empty Mug",
+        "smokebomb_gltf": "Smoke Bomb",
+        "puzzlecube_complete_gltf": "Rubik Cube"
       },
       "WITH_HOOD": {
         "Rogue_Hooded": "Hooded"
@@ -11908,18 +12581,21 @@
     "backToWorlds": "◀ Worlds",
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
     "settings": "⚙️ Settings",
-    "settingsCamera": "🎥 Camera: {{ mode }}",
-    "settingsAvatar": "🧍 Character: {{ name }}",
+    "settingsAvatar": "Character: {{ name }}",
     "controlsHelp": "World controls",
     "worlds": "Worlds",
     "readingTitle": "Mandatory reading progress of the unit",
     "listToggleTitle": "Show or hide the list of nodes of the unit",
     "list": "📋 View as list",
     "avatarTitle": "Your character from the avatar editor",
-    "cameraTitle": "Switch camera (V): Third → First → Free",
-    "camThird": "3rd",
-    "camFirst": "1st",
-    "camFree": "Free",
+    "cameraHelpTitle": "Switch camera",
+    "camFirstFull": "First person",
+    "camThirdFull": "Third person",
+    "camFreeFull": "Free (orbital)",
+    "cameraCycle": "Cycle camera",
+    "cam1Title": "Camera 1: First person [1]",
+    "cam2Title": "Camera 2: Third person [2]",
+    "cam3Title": "Camera 3: Free orbital [3]",
     "fxOffTitle": "Turn off visual effects (weather, volcanoes, fauna) [X]",
     "fxOnTitle": "Turn on visual effects (weather, volcanoes, fauna) [X]",
     "fxOn": "FX: ON",
@@ -11931,8 +12607,8 @@
     "inventoryLoading": "Loading inventory",
     "retry": "Retry",
     "hintLine": "{{ hint }} · drag to move the camera · wheel to zoom",
-    "hintThird": "W/S move · A/D turn · Shift run · V camera · X effects · enter the 🏠",
-    "hintOther": "WASD/arrows move · Shift run · V camera · X effects · enter the 🏠",
+    "hintThird": "W/S move · A/D turn · Shift run · 1-3/V camera · X effects · enter the 🏠",
+    "hintOther": "WASD/arrows move · Shift run · 1-3/V camera · X effects · enter the 🏠",
     "contents": "Nodes of the unit",
     "contentsLoading": "Loading the contents of the unit",
     "contentsErrorTitle": "The contents could not be loaded",
@@ -11959,6 +12635,8 @@
     "previewNotice": "Teacher preview: you can see the details, but not solve them.",
     "reread": "Read again 🔁",
     "read": "Read 📖",
+    "viewContent": "View content 📖",
+    "closePreview": "Close",
     "alreadyRead": "✅ Already read",
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
@@ -12054,6 +12732,7 @@
       "node_unavailable": "This node is not available",
       "course_archived": "The course is archived",
       "not_enrolled": "You are not enrolled in this course",
+      "group_restricted": "This unit is not open for your group",
       "unknown": "Not available for now",
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
@@ -12322,6 +13001,16 @@
     "materialHintNone": "This unit has no files in Subjects. Upload them in its section to be able to link them.",
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
+    "materialSourceLabel": "Where does the content come from?",
+    "materialSourceUnit": "Choose a material of the unit",
+    "materialSourceUnitHint": "A file already in the section.",
+    "materialSourceNew": "Upload a new resource",
+    "materialSourceNewHint": "Upload it now and, when you come back, it is linked to the node.",
+    "linkedResourceMark": "Resource linked",
+    "linkedResourceToast": "Resource linked successfully",
+    "missingResourceTitle": "We could not find the new resource",
+    "missingResourceBody": "If it is still being processed, wait a moment and press «Refresh list»; you can also pick another material of the unit.",
+    "refreshList": "Refresh list",
     "challengeMandatory": "Mandatory challenge",
     "challengeMandatoryHint": "It counts to complete the unit and to promote in the ranking.",
     "sections": {
@@ -12365,8 +13054,6 @@
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
     "link": "↗ link",
-    "moveUp": "Move node up",
-    "moveDown": "Move node down",
     "edit": "Edit",
     "rules": "Rules",
     "noNodes": "There are no nodes in this unit yet.",
@@ -12392,14 +13079,26 @@
     "newTab": "in a new tab",
     "editAria": "Edit the node {{ name }}",
     "rulesAria": "Rules of the node {{ name }}",
-    "removeAria": "Remove the node {{ name }}",
+    "removeAria": "Delete the node {{ name }}",
     "challengeUnavailable": "Challenge archived",
     "removePendingAria": "{{ name }} is not a node yet: there is nothing to remove",
-    "removeResourceAria": "Remove the material {{ name }}",
+    "removeResourceAria": "Delete the material {{ name }}",
     "noNodeYet": "Reading not set up",
     "newChallengeHeading": "New challenge",
+    "newContentHeading": "New content",
     "biome": "Unit biome",
-    "dragHint": "Drag a node to change its order in the unit.",
+    "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
+    "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
+    "moveMenuAria": "Move the node {{ name }}",
+    "dependency": {
+      "title": "Depends on",
+      "modeAll": "all",
+      "modeAny": "any one",
+      "modeCombined": "combined rule",
+      "prerequisite": "Prerequisite",
+      "inUnit": "{{ name }} ({{ unit }})",
+      "otherUnits": "In other units: {{ list }}"
+    },
     "removeConfirmTitle": "Delete this node?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
@@ -12416,10 +13115,17 @@
     "docking": "⛵ DOCKING AT THE PORT...",
     "hoverCta": "⛵ Click to sail and dock",
     "towers": "{{ n }} {{ word }}",
+    "contents": "{{ n }} {{ word }}",
+    "contentOne": "content",
+    "contentMany": "contents",
     "locked": "🔒 Locked",
     "lockedTitle": "Complete the required units to enter"
   },
   "worldsPage": {
+    "groupLabel": "Group",
+    "groupPlaceholder": "Pick a group",
+    "groupPickTitle": "Pick your group",
+    "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
     "title": "🌍 {{ name }} Archipelago",
@@ -12487,6 +13193,11 @@
     "sectionRemoved": "Unit removed",
     "sectionRemoveFailed": "The unit could not be removed",
     "orderSaved": "Order saved",
+    "orderSavedUnlinked": {
+      "one": "Order saved. 1 prerequisite that pointed forward was removed.",
+      "many": "Order saved. {{ count }} prerequisites that pointed forward were removed."
+    },
+    "unlinkAfterMoveFailed": "Order saved, but the prerequisites that now point forward could not be removed. Review them by hand.",
     "nameLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "sectionMoveFailed": "The unit could not be reordered",
     "nodeAdded": "Content added",
@@ -12553,14 +13264,28 @@
       "subtitle": "Which units the student has to complete (all their mandatory nodes) before entering this one.",
       "question": "Which units have to be completed before?",
       "firstTitle": "It is the first unit",
-      "firstBody": "There are no units before it: it is open from the start of the course.",
+      "firstBody": "There are no units before it to require: without another requirement it is open from the start of the course.",
       "reviewSubject": "Unit",
       "open": "Unit open from the start",
       "requiresOne": "Opens on completing: {{ name }}",
       "requiresAll": "Opens on completing: {{ names }} (all)",
-      "requiresAny": "Opens on completing: {{ names }} (any)"
+      "requiresAny": "Opens on completing: {{ names }} (any)",
+      "requiresTree": "Opens on completing: {{ rule }}",
+      "onlyXp": "Opens with at least {{ xp }} XP",
+      "withXp": "{{ rule }} · Minimum XP: {{ xp }}",
+      "misplaced": "It no longer comes before this unit: untick it to take it out of the rule.",
+      "allPrevious": "Pick all the previous ones",
+      "allPreviousOne": "The previous unit was ticked and «all» was chosen: it opens once it is completed.",
+      "allPreviousDone": "The {{ n }} previous units were ticked and «all» was chosen: it opens once every one is completed.",
+      "xpLabel": "Minimum XP (optional)",
+      "xpHint": "Leave it empty if you do not ask for a minimum. A whole number, 0 or more.",
+      "xpInvalid": "Type a whole number of 0 or more, without sign or decimals.",
+      "unsupportedTitle": "This rule has groups",
+      "unsupportedBody": "Unit rules are made of units and a minimum XP. The saved rule is shown, but it cannot be changed from here."
     },
     "combinedHint": "This node has combined rules (with groups): edit them from the node rules editor.",
+    "xpUnsupportedTitle": "This rule asks for a minimum XP",
+    "xpUnsupportedBody": "The node editor does not change the minimum XP yet. The saved rule is shown, but it cannot be changed from here.",
     "unsupportedTitle": "This rule has more levels of groups",
     "unsupportedBody": "The editor only builds one level of groups for now. The saved rule is shown, but it cannot be changed from here.",
     "group": {
@@ -12578,7 +13303,8 @@
       "errorsTitle": "Some groups are incomplete",
       "empty": "Group {{ n }} is empty: tick at least one node or remove it.",
       "and": "and",
-      "or": "or"
+      "or": "or",
+      "atLeastXp": "at least {{ xp }} XP"
     }
   },
   "inventoryRm": {
@@ -12987,6 +13713,7 @@
     "choose": "Choose",
     "number": "Number",
     "choosePair": "Choose the match",
+    "pairFor": "Match for {{ item }}",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "gap": "Gap {{ n }}",
@@ -13300,6 +14027,9 @@
     "useRepository": "Use the repository version"
   },
   "practicalAuthoringV2": {
+    "fromTemplateShort": "From template",
+    "collapseExplorerShort": "Hide explorer",
+    "expandExplorerShort": "Show explorer",
     "setupRequired": "Complete the challenge setup first.",
     "unsaved": "Unsaved changes",
     "pendingChange": "{{ count }} change pending save.",
@@ -13325,12 +14055,22 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
-    "rubricLeave": {
-      "title": "Leave without saving the rubric?",
-      "description": "If you leave now, the rubric changes you have not saved will be lost.",
-      "warning": "Rubric changes are not saved automatically.",
+    "unsavedLeave": {
+      "title": "Leave without saving your changes?",
+      "message": {
+        "files": "There are unsaved changes in the files: {{ files }}.",
+        "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
+        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "saving": "A save is still in progress."
+      },
+      "warning": {
+        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "saving": "If you leave now, the save may not complete."
+      },
       "stay": "Keep editing",
-      "confirm": "Leave and discard"
+      "confirm": "Leave without saving"
     },
     "discarded": "Changes discarded",
     "saved": "Changes saved",
@@ -13459,6 +14199,46 @@
     }
   },
   "common": {
+    "actions": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "retry": "Retry",
+      "clearFilters": "Clear filters",
+      "clearFiltersCount": "Clear filters ({{ count }})",
+      "back": "Back",
+      "close": "Close",
+      "confirm": "Confirm",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "resetZoom": "Reset",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "states": {
+      "loading": "Loading…",
+      "filtered": {
+        "title": "No results match these filters",
+        "description": "Try other filters or clear them to see everything."
+      },
+      "loadError": {
+        "title": "We couldn't load the information",
+        "description": "Try again in a few seconds."
+      }
+    },
+    "filters": {
+      "regionLabel": "Filters",
+      "search": "Search",
+      "all": "All",
+      "results": "{{ count }} results",
+      "resultsOne": "1 result",
+      "more": "More filters"
+    },
     "pagination": {
       "showing": "Showing",
       "of": "of",
@@ -13692,6 +14472,7 @@
     "loading": "Loading notifications",
     "loadMore": "Load more",
     "unread": "Unread",
+    "untitled": "Notification",
     "empty": {
       "title": "No notifications",
       "description": "New notices will show up here.",
@@ -13709,6 +14490,7 @@
     },
     "page": {
       "lead": "Notice history of your account.",
+      "searchRegion": "Search and filter notifications",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",
@@ -13801,12 +14583,118 @@
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
     "image": "Base image",
+    "configure": "Configure",
+    "drawerSubtitle": "Choose the execution profile and its limits.",
+    "done": "Done",
+    "notConfigured": "Not configured",
+    "summary": {
+      "seconds": "{{ value }} s",
+      "megabytes": "{{ value }} MB",
+      "notSet": "—"
+    },
+    "help": {
+      "profile": {
+        "title": "Execution profile",
+        "step1": "A profile is the environment where your challenge's tests run.",
+        "step2": "It sets the image, the time and memory limits and the test types you can add."
+      },
+      "image": {
+        "title": "Base image",
+        "step1": "It is the image of the environment where the code runs.",
+        "step2": "It is set by the profile you chose, so it cannot be changed here."
+      }
+    },
     "timeout": "Time limit",
     "timeoutUnit": "{{ n }} s",
     "memory": "Memory limit",
     "memoryUnit": "{{ n }} MB",
     "validation": {
       "profileRequired": "A profile must be selected"
+    },
+    "totals": {
+      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · Score: {{ p }} of 100 ({{ status }})",
+      "complete": "complete",
+      "missing": "{{ n }} missing",
+      "over": "{{ n }} over",
+      "overlaps": "Overlaps: {{ value }}",
+      "overlapsNotValidated": "not validated",
+      "overlapsNotValidatedTitle": "Overlaps not validated",
+      "overlapsNotValidatedDescription": "It has not been checked yet whether the same test is in more than one card. It is verified when the configuration is validated against the Sandbox.",
+      "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
+      "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
+      "splitEvenly": "Split points evenly",
+      "splitNoCards": "Add at least one test to split the points.",
+      "splitTooMany": "At most 100 tests (each one is worth at least 1 point)"
+    },
+    "testTree": {
+      "classLabel": "Test class",
+      "classPlaceholder": "Choose a class",
+      "foundInRepo": "Found in the test repository.",
+      "manualNotice": "The template has no private test classes (tests/src/test/java); type the names by hand.",
+      "classManualHint": "Binary name, for example ar.edu.utn.GraphTest",
+      "methodsLabel": "Methods",
+      "methodsManualHint": "Comma separated, for example testOne, testTwo",
+      "methodGone": "{{ name }} (no longer in the class)",
+      "methodsChosen": "{{ n }} of {{ total }} chosen",
+      "errors": {
+        "classRequired": "Enter the test class.",
+        "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
+        "classNotInTree": "The class is no longer in the test repository",
+        "methodsRequired": "Choose at least one method",
+        "invalidName": "\"{{ name }}\" is not a valid method name.",
+        "duplicate": "\"{{ name }}\" is repeated.",
+        "tooMany": "At most 100 methods per test."
+      }
+    },
+    "cards": {
+      "sectionTitle": "2. Tests",
+      "defaultName": "Test {{ n }}",
+      "copySuffix": " (copy)",
+      "add": "Add test",
+      "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
+      "addNeedsProfile": "Choose an execution profile to add tests.",
+      "empty": "There are no tests yet. Add the first one with \"Add test\".",
+      "header": "Test {{ i }} of {{ n }}: {{ name }}",
+      "points": "{{ n }} pts",
+      "pointsUnset": "no score",
+      "errorCount": "{{ n }} errors",
+      "errorCountOne": "1 error",
+      "typeUnavailable": "type not available",
+      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
+      "actions": {
+        "collapse": "Collapse {{ name }}",
+        "expand": "Expand {{ name }}",
+        "moveUp": "Move {{ name }} up",
+        "moveDown": "Move {{ name }} down",
+        "more": "More actions for {{ name }}",
+        "duplicate": "Duplicate",
+        "remove": "Remove"
+      },
+      "fields": {
+        "name": "Name",
+        "id": "ID",
+        "idHint": "Generated from the name; once you edit it, it stops following it.",
+        "points": "Score",
+        "scoring": "Scoring mode"
+      },
+      "scoring": {
+        "proportional": "Proportional",
+        "all_or_nothing": "All or nothing"
+      },
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "idRequired": "Enter an ID.",
+        "idTooLong": "The ID allows up to 64 characters.",
+        "idFormat": "The ID starts with a letter or digit and only allows letters, digits, dot, dash and underscore.",
+        "idTrailingDot": "The ID cannot end with a dot.",
+        "idDuplicate": "Another test already has this ID.",
+        "pointsRequired": "Enter the score.",
+        "pointsNotInteger": "The score must be a whole number.",
+        "pointsMin": "The minimum score is 1.",
+        "scoringRequired": "Choose a scoring mode.",
+        "scoringInvalid": "Choose a valid scoring mode.",
+        "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
+      }
     }
   },
   "studentAttempts": {
@@ -13916,6 +14804,9 @@
       "generic": "An error occurred while loading student attempts."
     }
   },
+  "courseSwitcher": {
+    "label": "Course"
+  },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
     "panel": "Mini profile of {{ name }}",
@@ -13924,5 +14815,69 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "homeSummary": {
+    "unavailable": "Unavailable for now",
+    "openCourse": "Open course",
+    "attendance": {
+      "mine": "My attendance",
+      "alerts": "Course attendance",
+      "noClasses": "No classes recorded",
+      "alert": "At risk",
+      "flaggedCount": "{{ count }} at risk"
+    },
+    "student": {
+      "subtitle": "Your courses, attendance and recent results in one place.",
+      "activeCourses": "Active courses",
+      "results": "Recent results",
+      "resultsHint": "Among your latest attempts",
+      "inProgress": "Started attempts",
+      "attendanceTitle": "Attendance by course",
+      "resultsTitle": "Results and attempts",
+      "viewAttempts": "View my attempts",
+      "noCourses": "You have no active courses yet.",
+      "noAttempts": "You have no attempts to show yet.",
+      "untitled": "Untitled challenge",
+      "completed": "Graded attempt",
+      "continue": "Continue attempt",
+      "scoreNote": "These are attempt scores, not your final course grade."
+    },
+    "professor": {
+      "subtitle": "Keep track of your courses and what needs attention.",
+      "activeCourses": "Active courses",
+      "flagged": "Students with alerts",
+      "pending": "Pending requests",
+      "visibleHint": "In the courses shown",
+      "coursesTitle": "My active courses",
+      "noCourses": "You have no active courses assigned yet.",
+      "attendance": "Students with attendance alerts",
+      "pendingRequests": "Pending enrollments",
+      "grades": "View grades and corrections",
+      "nextSteps": "Teaching shortcuts",
+      "nextStepsHint": "Open a course to review full attendance and its gradebook.",
+      "reviewAttendance": "View attendance",
+      "reviewGrades": "View grades"
+    },
+    "manager": {
+      "pendingAccess": "Access requests",
+      "pendingAccounts": "Pending accounts",
+      "activeCourses": "My active courses",
+      "accessTitle": "Whitelist requests",
+      "viewWhitelist": "Open whitelist",
+      "noRequests": "No pending requests.",
+      "accessRequest": "Access request",
+      "pending": "Pending",
+      "accountsTitle": "Accounts to complete",
+      "viewUsers": "View users",
+      "pendingEmail": "Pending email",
+      "pendingCourse": "Pending course",
+      "coursesTitle": "My active courses",
+      "noCourses": "You have no active courses in your list."
+    }
+  },
+  "iaGovernance": {
+    "alerts": {
+      "noun": "alerts"
+    }
   }
 }

@@ -80,26 +80,8 @@
   color: var(--tpi-text, #1a1a2e);
 }
 
-.pager-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 1rem;
-}
-
-.pager-summary {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
-  font-variant-numeric: tabular-nums;
-}
-
-.pager-summary b {
-  color: var(--tpi-text, #1a1a2e);
-}
-
 /* List first, pagination right below it. Rows have a fixed height and the list always holds a
-   full page (header + 8 rows), so the pagination never moves up on a short last page or search. */
+   full page (header + 10 rows), so the pagination never moves up on a short last page or search. */
 .results {
   display: flex;
   flex-direction: column;
@@ -109,7 +91,7 @@
   --row-height: 3.5rem;
 
   flex: 0 1 auto;
-  min-height: calc(9 * var(--row-height) + 0.5rem);
+  min-height: calc(11 * var(--row-height) + 0.5rem);
 }
 
 .results .list tr {
@@ -224,22 +206,6 @@ td.actions-cell {
   td {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  .pager-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .pager-summary {
-    font-size: 0.75rem;
-    white-space: nowrap;
-    flex-shrink: 0;
   }
 }
 

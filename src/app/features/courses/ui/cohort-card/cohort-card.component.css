@@ -29,6 +29,18 @@
   gap: 0.75rem;
 }
 
+.cohort-card.summary-card {
+  min-height: 16rem;
+}
+
+.summary-body {
+  gap: var(--space-2);
+}
+
+.summary-foot {
+  margin-top: auto;
+}
+
 .status-active {
   --tile-accent: var(--accent-success-fill);
 }

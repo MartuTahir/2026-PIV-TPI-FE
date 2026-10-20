@@ -67,7 +67,7 @@
   background: var(--tpi-surface);
 }
 
-/* The title block is centred against the two rows of buttons, not stuck to the top. */
+/* The title block is centred against the buttons, not stuck to the top. */
 .quiz-head {
   display: flex;
   flex-wrap: wrap;
@@ -96,30 +96,28 @@
   font-weight: 600;
 }
 
-/* The main buttons, and under them how the list is shown: both flush right. */
-.quiz-head-actions {
-  display: grid;
+/* The buttons of the header, flush right, with air between them. */
+.head-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: 0.75rem;
-  justify-items: end;
 }
 
-.head-buttons,
-.editor-actions,
-.leave-actions {
+.editor-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
 }
 
-/* Spread under the main buttons: it starts where they start and ends where they end. */
-.list-tools {
+/* Above the list, flush right under the header: how the list is shown. */
+.list-bar {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  justify-self: stretch;
-  gap: 0.75rem;
-  align-items: center;
+  flex: none;
+  justify-content: flex-end;
+  padding: 0.75rem 1.25rem 0;
 }
 
 .quiz-list-frame {
@@ -207,6 +205,17 @@
  * The question editor needs more room than the kit's largest modal (960px): the answers of
  * each type go in the right column and got cramped. Wider, up to almost the whole window.
  */
+.type-picker ::ng-deep .tpi-tpl-grid {
+  /* 12 types in 6 columns: two even rows, instead of a row of seven and one of five. */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (width <= 900px) {
+  .type-picker ::ng-deep .tpi-tpl-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .editor-modal ::ng-deep .panel.size-xl {
   width: min(1280px, 94vw);
   max-width: none;
@@ -225,10 +234,6 @@
 
   .quiz-panel {
     max-height: 36rem;
-  }
-
-  .quiz-head-actions {
-    justify-items: start;
   }
 }
 

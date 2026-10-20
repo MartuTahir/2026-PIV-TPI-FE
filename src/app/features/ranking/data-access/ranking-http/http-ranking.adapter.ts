@@ -10,12 +10,14 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import type { PublicProfile } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { ACCOUNTING_ENDPOINTS } from '../../../accounting/data-access/accounting-http/accounting-endpoints';
+import type { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import type { CohortParticipant as GroupParticipant } from '../../../courses/data-access/cohort-groups.models';
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-participant.models';
 import type { EnrollmentPageResponse } from '../../../courses/data-access/enrollment.models';
 import { AvatarService } from '../../../roadmap/data-access/avatar/avatar.service';
 import { RankingDataPort, RankingFailure, RankingLoadError } from '../ranking-data.port';
-import { RankingView } from '../ranking.models';
+import { RankingOrder, RankingView } from '../ranking.models';
 import { BackendRankingView } from './backend-ranking.dto';
 import { SelfProfile, StudentIdentity, toRankingView } from './ranking-mapper';
 
@@ -251,6 +253,34 @@ export class HttpRankingAdapter extends RankingDataPort {
         quiet(),
       )
       .pipe(map(response => response.data?.currentLives ?? null));
+  }
+
+  /** PAR-12 of the course, from the student's Accounting account (raw body, no envelope). */
+  override getMaxLives(
+    courseCohortId: string,
+    studentId: string,
+    isOwn: boolean,
+  ): Observable<number | null> {
+    const url = isOwn
+      ? ACCOUNTING_ENDPOINTS.myAccount(courseCohortId)
+      : ACCOUNTING_ENDPOINTS.studentAccount(courseCohortId, studentId);
+    return this.http.get<Pick<BackendAccountState, 'maxLives'>>(url, quiet()).pipe(
+      map(account => (account?.maxLives && account.maxLives > 0 ? account.maxLives : null)),
+      catchError(() => of(null)),
+    );
+  }
+
+  /**
+   * Updates the ordering criterion (XP vs SCORE) of the roadmap (T-45.11).
+   */
+  override updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void> {
+    return this.http
+      .patch<ApiResponse<unknown>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`,
+        { rankingOrder: order },
+        quiet(),
+      )
+      .pipe(map((): void => undefined));
   }
 
   /** The own row shows the session's name and the "My character" avatar. */

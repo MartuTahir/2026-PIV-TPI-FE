@@ -192,7 +192,7 @@ function todayIso(): string {
     .manual {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: var(--page-gap);
     }
 
     .toolbar {

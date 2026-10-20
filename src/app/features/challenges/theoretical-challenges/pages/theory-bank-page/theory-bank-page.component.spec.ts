@@ -341,13 +341,13 @@ describe('TheoryBankPageComponent', () => {
   });
 
   describe('stale-while-revalidate loading and error states', () => {
-    it('shows spinner on initial load when no cached data exists', () => {
+    it('shows skeleton rows on initial load when no cached data exists', () => {
       value.set(undefined);
       loading.set(true);
       render();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.querySelector('.bank-skeleton')).not.toBeNull();
       expect(host.querySelector('generic-table')).toBeNull();
     });
 
@@ -363,7 +363,7 @@ describe('TheoryBankPageComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelector('generic-table')).not.toBeNull();
-      expect(host.querySelector('generic-spinner')).toBeNull();
+      expect(host.querySelector('.bank-skeleton')).toBeNull();
     });
 
     it('keeps table rendered seamlessly even when httpResource temporarily resets value to undefined during refetch', () => {
@@ -380,7 +380,7 @@ describe('TheoryBankPageComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelector('generic-table')).not.toBeNull();
-      expect(host.querySelector('generic-spinner')).toBeNull();
+      expect(host.querySelector('.bank-skeleton')).toBeNull();
     });
 
     it('shows update error callout while keeping stale data if re-fetching fails', () => {

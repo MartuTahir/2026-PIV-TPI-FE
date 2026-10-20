@@ -239,6 +239,23 @@ describe('NotificationsPageComponent', () => {
     expect((extras['queryParams'] as Record<string, unknown>)['unread']).toBeNull();
   });
 
+  it('offers one clear button with the number of active filters, in the results bar', () => {
+    http.items = [notification('a')];
+    create({ unread: '1' });
+
+    const clear = host().querySelector('app-list-filter-bar .clear');
+    expect(clear?.textContent).toContain('(1)');
+    // The filters panel no longer carries its own clear button.
+    expect(host().querySelector('app-notification-filters .filters-clear')).toBeNull();
+  });
+
+  it('groups the filters in one panel', () => {
+    http.items = [notification('a')];
+    create();
+
+    expect(host().querySelector('.history-filters-panel app-notification-filters')).not.toBeNull();
+  });
+
   it('shows the plain empty state when there are no filters', () => {
     create();
 
@@ -266,7 +283,15 @@ describe('NotificationsPageComponent', () => {
     create();
 
     expect(host().querySelector('.category-badge')?.textContent).toContain('Mensajes');
-    expect(host().querySelector('[role="status"]')?.textContent).toContain('1 notificaciones');
+    // The count is a chip next to the title, not a line under the filters.
+    expect(host().querySelector('.history-header .history-count')?.textContent).toContain(
+      '1 resultado',
+    );
+    expect(host().querySelector('app-list-filter-bar .results-count')?.textContent).toBe('');
+    // The filters and the view toggle sit inside the shared filter bar, in its search region.
+    const bar = host().querySelector('app-list-filter-bar [role="search"]');
+    expect(bar?.querySelector('app-notification-filters')).not.toBeNull();
+    expect(bar?.querySelector('generic-view-toggle')).not.toBeNull();
   });
 
   describe('onNotificationSelected (single owner of navigation)', () => {

@@ -111,7 +111,13 @@ export class CameraController {
 
   /** Toggles in order Free → Third → First; returns the active view. */
   toggleView(): View {
-    this.view = this.view === 'free' ? 'third' : this.view === 'third' ? 'first' : 'free';
+    const next = this.view === 'free' ? 'third' : this.view === 'third' ? 'first' : 'free';
+    return this.setView(next);
+  }
+
+  /** Sets a specific camera view; returns the active view. */
+  setView(view: View): View {
+    this.view = view;
     return this.view;
   }
 

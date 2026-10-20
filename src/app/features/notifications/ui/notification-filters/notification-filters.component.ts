@@ -16,7 +16,6 @@ import {
   GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
-  GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -49,15 +48,7 @@ interface CategoryChoice {
  */
 @Component({
   selector: 'app-notification-filters',
-  imports: [
-    GenericButton,
-    GenericCheckbox,
-    GenericInput,
-    GenericSearchField,
-    GenericSelect,
-    GenericSwitch,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericCheckbox, GenericInput, GenericSearchField, GenericSelect, TPipe],
   templateUrl: './notification-filters.component.html',
   styleUrl: './notification-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,6 +62,8 @@ export class NotificationFiltersComponent {
   /** Categories the user has notifications in, with their counters. */
   readonly categories = input<readonly NotificationCategorySummary[]>([]);
   readonly variant = input<'compact' | 'full'>('full');
+  /** Whether the full version carries its own clear button; a host with a results bar hides it. */
+  readonly showClear = input(true);
 
   /** New filters picked by the user. */
   readonly filtersChange = output<NotificationFilters>();

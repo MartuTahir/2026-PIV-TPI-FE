@@ -14,6 +14,8 @@ import { ButtonVariant, GenericButton, GenericCallout, GenericModal } from '@202
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
+import { isPlaceholderPersonName } from '../../data-access/person-name';
+import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
 /**
  * Accessible dialog component enforcing mandatory pedagogical justification (5-500 chars)
@@ -22,7 +24,13 @@ import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/
 @Component({
   selector: 'app-appeal-resolution-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericModal, GenericButton, GenericCallout],
+  imports: [
+    OverlayFocusDirective,
+    GenericModal,
+    GenericButton,
+    GenericCallout,
+    ResolvedPersonNameComponent,
+  ],
   template: `
     <generic-modal
       [open]="open()"
@@ -37,7 +45,7 @@ import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/
         <!-- Error Alert if API call fails -->
         @if (errorMessage()) {
           <div class="resolution-modal__alert">
-            <generic-callout tone="red" title="Error al enviar el dictamen">
+            <generic-callout tone="danger" title="Error al enviar el dictamen">
               <p>{{ errorMessage() }}</p>
             </generic-callout>
           </div>
@@ -53,7 +61,14 @@ import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/
             <div class="resolution-modal__summary-row">
               <span class="resolution-modal__summary-label">Estudiante:</span>
               <strong class="resolution-modal__summary-val">
-                {{ item.studentName }} (Legajo {{ item.studentLegajo }})
+                @if (isPlaceholderPersonName(item.studentName)) {
+                  <app-resolved-person-name
+                    [userId]="item.studentId"
+                    [fallback]="item.studentName"
+                  />
+                } @else {
+                  {{ item.studentName }}
+                }
               </strong>
             </div>
             <div class="resolution-modal__summary-row">
@@ -255,6 +270,7 @@ import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppealResolutionModalComponent {
+  protected readonly isPlaceholderPersonName = isPlaceholderPersonName;
   private readonly appealsService = inject(AppealsService);
 
   /** Two-way bindable visibility of the modal dialog. */
@@ -372,20 +388,28 @@ export class AppealResolutionModalComponent {
       return;
     }
 
+    const comment = this.comment().trim();
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
     this.appealsService
       .resolveAppeal(appealItem.appealId, {
         resolutionStatus: resolutionAction,
-        resolutionComment: this.comment().trim(),
+        resolutionComment: comment,
       })
       .subscribe({
         next: (result: AppealResolutionResult) => {
           this.isSubmitting.set(false);
           this.open.set(false);
           this.resetState();
-          this.resolved.emit(result);
+          const fromServer = result?.resolutionComment?.trim();
+          let resolutionComment = comment;
+          if (fromServer) resolutionComment = fromServer;
+          this.resolved.emit({
+            ...result,
+            status: result?.status ?? resolutionAction,
+            resolutionComment,
+          });
         },
         error: (err: { message?: string; error?: { message?: string } }) => {
           this.isSubmitting.set(false);
@@ -393,7 +417,7 @@ export class AppealResolutionModalComponent {
             err.error?.message ??
             err.message ??
             'Ocurrió un error inesperado al procesar el dictamen.';
-          this.errorMessage.set(detail);
+          this.errorMessage.set(readableAppealError(detail));
         },
       });
   }
@@ -403,4 +427,21 @@ export class AppealResolutionModalComponent {
     this.errorMessage.set(null);
     this.isSubmitting.set(false);
   }
+}
+
+/** A Java exception name or package that leaked into the message, not a sentence for people. */
+const RAW_EXCEPTION = /\b(?:java|javax|org|com)\.[a-z]+\.[\w.]*|\w+Exception\b/;
+
+/**
+ * Turns the backend errors that are not meant for people into a sentence. Any other
+ * message, such as a permission error, reaches the teacher as the backend wrote it.
+ */
+function readableAppealError(detail: string): string {
+  if (/cannot resolve an appeal that is not in pending/i.test(detail)) {
+    return 'Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.';
+  }
+  if (RAW_EXCEPTION.test(detail)) {
+    return 'No se pudo enviar el dictamen. Probá de nuevo en unos segundos.';
+  }
+  return detail;
 }

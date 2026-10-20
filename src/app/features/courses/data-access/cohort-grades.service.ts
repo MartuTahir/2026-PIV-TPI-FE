@@ -1,4 +1,4 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable, ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
@@ -73,6 +73,21 @@ export class CohortGradesService {
     return rxResource({
       params: () => ({ context: context() }),
       stream: ({ params }) => (params.context ? this.loadBreakdown(params.context) : of(undefined)),
+    });
+  }
+
+  /** Own course history; Motor resolves the student from the authenticated session. */
+  ownBreakdown(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CourseGradeBreakdown | undefined> {
+    return this.http.resource<CourseGradeBreakdown>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: `/engine-challenge/courses/${encodeURIComponent(id)}/students/me/grade/breakdown`,
+            context: this.quiet(),
+          }
+        : undefined;
     });
   }
 

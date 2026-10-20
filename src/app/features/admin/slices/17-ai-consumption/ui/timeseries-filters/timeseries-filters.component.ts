@@ -1,13 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import {
-  GenericCheckbox,
-  GenericInput,
-  GenericSegmented,
-  GenericSegmentedOption,
-  GenericSelect,
-  GenericSelectOption,
-} from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericInput, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 
@@ -19,26 +12,22 @@ import { TPipe } from '../../../../../../core/i18n';
 @Component({
   selector: 'app-timeseries-filters',
   standalone: true,
-  imports: [GenericCheckbox, GenericInput, GenericSegmented, GenericSelect, TPipe],
+  imports: [GenericCheckbox, GenericInput, GenericSelect, TPipe],
   template: `
     <div
       class="filters"
       role="group"
       [attr.aria-label]="'admin.aiConsumption.timeseries.filters.label' | t"
     >
-      <!-- GenericSegmented only names its group for screen readers; the visible label, styled like
-           the other fields (kit .tpi-field), keeps the four filters aligned on one row. -->
-      <div class="tpi-field granularity">
-        <span aria-hidden="true">
-          {{ 'admin.aiConsumption.timeseries.filters.granularity' | t }}
-        </span>
-        <generic-segmented
-          [label]="'admin.aiConsumption.timeseries.filters.granularity' | t"
-          [options]="granularityOptions()"
-          [value]="granularity()"
-          (valueChange)="granularityChange.emit($event)"
-        />
-      </div>
+      <!-- A select like the domain one, not GenericSegmented: the segmented buttons are shorter
+           than the form controls, so the four filters would not share one height. -->
+      <generic-select
+        class="granularity"
+        [label]="'admin.aiConsumption.timeseries.filters.granularity' | t"
+        [options]="granularityOptions()"
+        [value]="granularity()"
+        (valueChange)="granularityChange.emit($event)"
+      />
       <generic-select
         class="domain"
         [label]="'admin.aiConsumption.timeseries.filters.domain' | t"
@@ -51,6 +40,7 @@ import { TPipe } from '../../../../../../core/i18n';
         type="date"
         [label]="'admin.aiConsumption.timeseries.filters.from' | t"
         [hint]="'admin.aiConsumption.timeseries.filters.fromHint' | t"
+        [max]="to() || undefined"
         [value]="from()"
         [error]="fromError()"
         (valueChange)="fromChange.emit($event)"
@@ -60,6 +50,7 @@ import { TPipe } from '../../../../../../core/i18n';
         type="date"
         [label]="'admin.aiConsumption.timeseries.filters.to' | t"
         [hint]="'admin.aiConsumption.timeseries.filters.rangeHint' | t"
+        [min]="from() || undefined"
         [value]="to()"
         [error]="toError()"
         (valueChange)="toChange.emit($event)"
@@ -77,13 +68,15 @@ import { TPipe } from '../../../../../../core/i18n';
     /* Granularity, domain, from and to share one row; the checkbox goes below. */
     .filters {
       display: grid;
-      grid-template-columns: auto repeat(3, minmax(10rem, 1fr));
+      grid-template-columns: repeat(4, minmax(10rem, 1fr));
       gap: 1rem;
       align-items: start;
     }
 
+    /* Its own row, but only as wide as its text: a row-wide label made the whole line clickable. */
     .non-ai {
       grid-column: 1 / -1;
+      justify-self: start;
     }
 
     @media (max-width: 56rem) {
@@ -95,8 +88,8 @@ import { TPipe } from '../../../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesFiltersComponent {
-  /** Options of the granularity switch, already translated. */
-  readonly granularityOptions = input.required<GenericSegmentedOption[]>();
+  /** Options of the granularity select, already translated. */
+  readonly granularityOptions = input.required<GenericSelectOption[]>();
 
   /** Options of the domain select, already translated; the empty value means every domain. */
   readonly domainOptions = input.required<GenericSelectOption[]>();

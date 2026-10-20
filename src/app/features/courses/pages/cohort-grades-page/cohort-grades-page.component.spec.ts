@@ -223,6 +223,23 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.pageRows()).toHaveLength(10);
   });
 
+  it('restores the student and roster page when returning from attempt telemetry', async () => {
+    const students = Array.from({ length: 25 }, (_, index) => ({
+      userId: 'u' + index,
+      fullName: 'Alumno ' + String(index).padStart(2, '0'),
+      studentNumber: null,
+      groupIds: [],
+    }));
+    load = () => of(snapshot({ students }));
+    await render();
+    fixture.componentRef.setInput('studentId', 'u24');
+    fixture.componentRef.setInput('challengeId', 'c1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.page()).toBe(2);
+    expect(fixture.componentInstance.selectedStudentId()).toBe('u24');
+    expect(fixture.componentInstance.challengeId()).toBe('c1');
+  });
+
   it('shows only the challenges of the chosen section, keeping each cell under its column', async () => {
     const base = snapshot();
     load = () =>

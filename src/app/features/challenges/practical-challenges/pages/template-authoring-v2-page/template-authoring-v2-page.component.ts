@@ -21,21 +21,21 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericIconButton,
+  GenericPageLoading,
   GenericInput,
   GenericMenuItem,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
   AUTHORING_TEMPLATE_PATHS,
@@ -103,13 +103,13 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericPageLoading,
     GenericSpinner,
-    GenericIconButton,
+    GenericTitle,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
     GenericTabs,
-    OverlayFocusDirective,
     RubricAuthoringTabComponent,
     AutoGradingPageComponent,
     ChallengeCalibrationPanelComponent,
@@ -140,7 +140,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
               {{ backLabelKey() | t }}
             </a>
-            <h1>{{ challengeTitle() }}</h1>
+            <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
           </div>
           <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
             <span class="status" [class.status-dirty]="headerDirty()">
@@ -168,7 +168,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             <button
               genericButton
               type="button"
-              variant="gold"
+              variant="primary"
               size="md"
               class="save-button"
               [attr.aria-disabled]="!onRubric() && !headerCanSave() ? 'true' : null"
@@ -235,19 +235,21 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             (useRepository)="useRepositoryVersions()"
           />
           @if (saveError(); as error) {
-            <generic-callout tone="red" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
             </generic-callout>
           }
+          <generic-page-loading
+            [title]="'practicalAuthoringV2.loading' | t"
+            [level]="2"
+            [loading]="filesResource.isLoading()"
+          />
           @if (filesResource.isLoading()) {
-            <section class="state state-loading" aria-live="polite">
-              <generic-spinner [label]="'practicalAuthoringV2.loading' | t" />
-              <p>{{ 'practicalAuthoringV2.loading' | t }}</p>
-            </section>
+            <!-- The page loading above covers the first load. -->
           } @else if (service.challenge.error() || filesResource.error()) {
             <generic-callout
               class="state"
-              tone="red"
+              tone="danger"
               [title]="'practicalAuthoringV2.loadError' | t"
             >
               <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
@@ -282,49 +284,53 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
                   <h2>{{ 'practicalAuthoringV2.explorerTitle' | t }}</h2>
                   <div class="explorer-actions">
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
                       [title]="'practicalAuthoringV2.newFile' | t"
                       (click)="beginCreation('file')"
                     >
                       <i class="codicon codicon-new-file" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFile' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
                       [title]="'practicalAuthoringV2.newFolder' | t"
                       (click)="beginCreation('folder')"
                     >
                       <i class="codicon codicon-new-folder" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.newFolder' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
                       [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
                       [title]="'practicalAuthoringV2.fromTemplate' | t"
                       (click)="beginCreation('template')"
                     >
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.fromTemplateShort' | t }}
                     </button>
                     <button
-                      genericIconButton
+                      genericButton
+                      variant="ghost"
                       size="sm"
                       type="button"
-                      [attr.aria-label]="'practicalAuthoringV2.collapseExplorer' | t"
                       [title]="'practicalAuthoringV2.collapseExplorer' | t"
                       aria-controls="authoring-explorer"
                       aria-expanded="true"
                       (click)="toggleExplorer()"
                     >
                       <i class="codicon codicon-layout-sidebar-left-off" aria-hidden="true"></i>
+                      {{ 'practicalAuthoringV2.collapseExplorerShort' | t }}
                     </button>
                   </div>
                 </div>
@@ -439,6 +445,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
               <app-auto-grading-page
                 [challengeId]="challengeId()"
                 [gradingYaml]="file.content"
+                [testFiles]="draftFiles()"
                 (gradingYamlChange)="editContent($event, file.path)"
               />
             } @else {
@@ -469,56 +476,40 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           />
         }
         @if (deleteTarget(); as target) {
-          <generic-modal
-            tone="danger"
-            size="sm"
+          <generic-confirm-modal
+            destructive
             [open]="true"
             [title]="'practicalAuthoringV2.deleteTitle' | t"
-            [subtitle]="target.path"
-            [closeLabel]="'practicalAuthoringV2.cancelDelete' | t"
-            (closed)="cancelDeletion()"
+            [message]="
+              (target.isFolder
+                ? 'practicalAuthoringV2.deleteFolderConfirmation'
+                : 'practicalAuthoringV2.deleteFileConfirmation'
+              ) | t: { path: target.path }
+            "
+            [confirmLabel]="'practicalAuthoringV2.delete' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmDeletion()"
+            (cancelled)="cancelDeletion()"
           >
-            <p>
-              {{
-                (target.isFolder
-                  ? 'practicalAuthoringV2.deleteFolderConfirmation'
-                  : 'practicalAuthoringV2.deleteFileConfirmation'
-                ) | t: { path: target.path }
-              }}
-            </p>
             <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
-            <div footer class="creation-actions">
-              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelDeletion()">
-                {{ 'practicalAuthoringV2.cancel' | t }}
-              </generic-button>
-              <generic-button variant="danger" size="sm" (click)="confirmDeletion()">
-                {{ 'practicalAuthoringV2.delete' | t }}
-              </generic-button>
-            </div>
-          </generic-modal>
+          </generic-confirm-modal>
         }
         @if (pendingLeave()) {
-          <generic-modal
-            size="sm"
+          <generic-confirm-modal
+            destructive
             [open]="true"
-            [title]="'practicalAuthoringV2.rubricLeave.title' | t"
-            [subtitle]="'practicalAuthoringV2.rubricLeave.description' | t"
-            [closeLabel]="'practicalAuthoringV2.rubricLeave.stay' | t"
-            (closed)="cancelLeave()"
+            [title]="'practicalAuthoringV2.unsavedLeave.title' | t"
+            [message]="
+              'practicalAuthoringV2.unsavedLeave.message.' + leaveScope()
+                | t: { files: pendingChanges(), rubric: rubricPending() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.unsavedLeave.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.unsavedLeave.stay' | t"
+            (confirmed)="confirmLeave()"
+            (cancelled)="cancelLeave()"
           >
-            <generic-callout
-              tone="warning"
-              [title]="'practicalAuthoringV2.rubricLeave.warning' | t"
-            />
-            <div footer class="creation-actions">
-              <generic-button cdkFocusInitial variant="ghost" size="sm" (click)="cancelLeave()">
-                {{ 'practicalAuthoringV2.rubricLeave.stay' | t }}
-              </generic-button>
-              <generic-button variant="danger" size="sm" (click)="confirmLeave()">
-                {{ 'practicalAuthoringV2.rubricLeave.confirm' | t }}
-              </generic-button>
-            </div>
-          </generic-modal>
+            <p>{{ 'practicalAuthoringV2.unsavedLeave.warning.' + leaveScope() | t }}</p>
+          </generic-confirm-modal>
         }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
       </section>
@@ -581,6 +572,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
   /** What a held-back departure was heading to: another URL or another tab of this page. */
   readonly pendingLeave = signal<{ url: string } | { tab: string } | null>(null);
+  /**
+   * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
+   * the leave guard lets that navigation through.
+   */
   private leaveConfirmed = false;
   /**
    * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
@@ -809,6 +804,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
   /** The header acts on the rubric while its tab is open and on the files otherwise. */
   protected readonly onRubric = computed(() => this.activeTab() === 'rubric');
+  /** Edits of the rubric not saved yet, as the rubric tab counts them. */
+  readonly rubricPending = computed(() => this.rubricTab()?.pendingChanges() ?? 0);
+  /**
+   * The one condition behind every leave notice: unsaved files, unsaved rubric edits, or a save
+   * still in flight, which is not over until the backend answers.
+   */
+  readonly hasUnsavedChanges = computed(
+    () => this.rubricDirty() || this.isDirty() || this.saving() || !!this.rubricTab()?.saving(),
+  );
+  /**
+   * What the confirmation tells the student is at stake. Leaving for another tab only loses the
+   * rubric, because the files live in this page; leaving the page loses whatever is unsaved.
+   */
+  readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'saving'>(() => {
+    const pending = this.pendingLeave();
+    if (pending && 'tab' in pending) return 'rubric';
+    const files = this.isDirty();
+    const rubric = this.rubricDirty();
+    if (files && rubric) return 'both';
+    if (rubric) return 'rubric';
+    return files ? 'files' : 'saving';
+  });
   readonly headerDirty = computed(() => (this.onRubric() ? this.rubricDirty() : this.isDirty()));
   readonly headerPending = computed(() =>
     this.onRubric() ? (this.rubricTab()?.pendingChanges() ?? 0) : this.pendingChanges(),
@@ -845,10 +862,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   constructor() {
-    // The browser asks before the tab is closed or reloaded with an unsaved rubric. In-app
-    // navigation is covered by the leave guard and the tab switch by selectTab.
+    // The browser asks before the tab is closed or reloaded with unsaved changes. In-app
+    // navigation is covered by the leave guard and the rubric tab switch by selectTab.
     effect(onCleanup => {
-      if (!this.rubricDirty() || typeof window === 'undefined') return;
+      if (!this.hasUnsavedChanges() || typeof window === 'undefined') return;
       const handler = (event: BeforeUnloadEvent): void => {
         event.preventDefault();
         event.returnValue = '';
@@ -942,10 +959,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
       const context = this.authoringContext();
       const navigation = Object.keys(context).length
-        ? this.router.navigate(['/challenges/practical/setup', id], {
-            queryParams: { ...context },
-          })
-        : this.router.navigate(['/challenges/practical/setup', id]);
+        ? this.runUnguarded(() =>
+            this.router.navigate(['/challenges/practical/setup', id], {
+              queryParams: { ...context },
+            }),
+          )
+        : this.runUnguarded(() => this.router.navigate(['/challenges/practical/setup', id]));
       void navigation.catch(() => undefined);
     });
     // The template read skips the global error toast (a missing challenge is redirected above),
@@ -971,14 +990,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         return;
       }
       this.redirectedChallengeId = id;
-      void this.router
-        .navigate(['/challenges/practical/setup', id], {
+      void this.runUnguarded(() =>
+        this.router.navigate(['/challenges/practical/setup', id], {
           replaceUrl: true,
           ...(Object.keys(this.authoringContext()).length
             ? { queryParams: { ...this.authoringContext() } }
             : {}),
-        })
-        .catch(() => undefined);
+        }),
+      ).catch(() => undefined);
     });
     // Learns the repository state from the create response, the challenge detail or the
     // template headers. Every source may be absent: then the repository is READY.
@@ -1125,7 +1144,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   selectTab(id: string): void {
-    if (this.activeTab() === 'rubric' && id !== 'rubric' && this.holdForRubric({ tab: id })) {
+    if (this.activeTab() === 'rubric' && id !== 'rubric' && this.holdTab(id)) {
       this.shownTab.set('rubric');
       return;
     }
@@ -1149,41 +1168,55 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Asked by the route guard before any navigation leaves the page. Unsaved rubric edits hold it
-   * back and open the confirmation; the files keep their own local draft and do not.
+   * Asked by the route guard before any navigation leaves the page. Any unsaved change (files or
+   * rubric) holds it back and opens the confirmation. The page's own redirects pass through.
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
-    return !this.holdForRubric({ url: targetUrl });
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+    if (!this.pendingLeave()) this.pendingLeave.set({ url: targetUrl });
+    return false;
   }
 
-  /** Leaves through the held-back navigation or tab switch, dropping the rubric edits. */
+  /** Leaves through the held-back navigation or tab switch, dropping what was not saved. */
   confirmLeave(): void {
     const pending = this.pendingLeave();
     this.pendingLeave.set(null);
     if (!pending) return;
-    this.leaveConfirmed = true;
     if ('tab' in pending) {
+      this.leaveConfirmed = true;
       this.selectTab(pending.tab);
       this.leaveConfirmed = false;
       return;
     }
-    // The flag clears once the resumed navigation settles, so a second guard run inside the
-    // same navigation still sees it.
-    void this.router.navigateByUrl(pending.url).finally(() => {
-      this.leaveConfirmed = false;
-    });
+    void this.runUnguarded(() => this.router.navigateByUrl(pending.url));
   }
 
-  /** Stays on the page; the rubric edits are untouched. */
+  /** Stays on the page; nothing that was edited is touched. */
   cancelLeave(): void {
     this.pendingLeave.set(null);
   }
 
-  private holdForRubric(target: { url: string } | { tab: string }): boolean {
+  /**
+   * Leaving the rubric tab destroys it, so only unsaved rubric edits hold a tab switch. The files
+   * live in this page and survive any switch.
+   */
+  private holdTab(id: string): boolean {
     if (this.leaveConfirmed || !this.rubricDirty()) return false;
-    if (!this.pendingLeave()) this.pendingLeave.set(target);
+    if (!this.pendingLeave()) this.pendingLeave.set({ tab: id });
     return true;
+  }
+
+  /**
+   * Runs a navigation the page starts itself (a confirmed departure or a redirect) without the
+   * leave guard asking. The flag clears once it settles, so a second guard run inside the same
+   * navigation still sees it.
+   */
+  private runUnguarded(navigate: () => Promise<boolean>): Promise<boolean> {
+    this.leaveConfirmed = true;
+    return navigate().finally(() => {
+      this.leaveConfirmed = false;
+    });
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;
@@ -1436,7 +1469,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   confirmDeletion(): void {
     const target = this.deleteTarget();
-    if (!target || this.saving()) return;
+    // The kit dialog closes itself before emitting `confirmed`; clear the target so a click that
+    // lands while saving does not leave a closed dialog that `[open]="true"` can never reopen.
+    if (!target || this.saving()) {
+      this.deleteTarget.set(null);
+      return;
+    }
     const removes = (path: string): boolean =>
       path === target.path || (target.isFolder && path.startsWith(`${target.path}/`));
     const remainingFiles = this.draftFiles().filter(file => !removes(file.path));

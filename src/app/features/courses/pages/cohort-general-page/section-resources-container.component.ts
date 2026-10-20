@@ -30,12 +30,9 @@ import {
 } from '../../ui/section-resource-list/section-resource-list.component';
 import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
-import {
-  XP_BY_DIFFICULTY,
-  type Activity,
-} from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -130,19 +127,10 @@ export class SectionResourcesContainerComponent {
     return node.type === 'practical-challenge' ? 'swords' : 'quiz';
   }
 
+  /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    const parts: string[] = [];
-    parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
-    if (node.difficulty) {
-      parts.push(
-        this.i18n.t('courseBuilder.xp', {
-          label: DIFFICULTY_LABEL[node.difficulty],
-          xp: XP_BY_DIFFICULTY[node.difficulty],
-        }),
-      );
-    }
-    return parts.join(' · ');
+    return this.i18n.t(NODE_TYPE_LABEL[node.type]);
   }
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),
@@ -176,6 +164,32 @@ export class SectionResourcesContainerComponent {
   /** «Añadir contenido → Desafío»: opens the node dialog of the section's roadmap nodes. */
   addChallenge(): void {
     this.nodes()?.addChallenge();
+  }
+
+  /**
+   * «Añadir contenido → Actividad o recurso»: opens the node dialog on a new reading. False when
+   * the section is not a roadmap unit yet, so the card falls back to the resources page.
+   */
+  addContent(): boolean {
+    return this.nodes()?.addContent() ?? false;
+  }
+
+  /**
+   * Takes the teacher to the resources of the section to upload the one a new reading needs, with
+   * the way back to this page, where the node dialog opens again with the draft.
+   */
+  openSectionResources(): void {
+    void this.router.navigate(
+      [
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        'sections',
+        this.courseSectionId(),
+        'settings',
+      ],
+      { queryParams: { tab: 'resources', returnUrl: this.router.url } },
+    );
   }
 
   /** Opens the rules of the section's roadmap unit, as its own unit head used to. */

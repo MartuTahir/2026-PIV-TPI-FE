@@ -23,7 +23,9 @@ import {
   VisibilityConfig,
   visibilityConfig,
 } from '../../data-access/section.models';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -110,10 +112,32 @@ export class GeneralSectionCardComponent {
     });
   }
 
+  /**
+   * Courses section where a new reading waits for the teacher, back from uploading its resource.
+   * Read once: the draft is taken as soon as the node editor of that section shows up.
+   */
+  private readonly waitingDraftSectionId = inject(NodeDraftStorage).waitingCourseSectionId();
+
+  /**
+   * Whether this section, or one of its subsections at any depth, holds the waiting reading: it
+   * opens on its own, since its node editor (which reopens the dialog) only exists while open.
+   */
+  private readonly holdsWaitingDraft = computed(() => {
+    const waiting = this.waitingDraftSectionId;
+    if (!waiting) return false;
+    const pending = [this.section().id];
+    while (pending.length > 0) {
+      const id = pending.pop()!;
+      if (id === waiting) return true;
+      pending.push(...this.subsectionsByParent()(id).map(child => child.id));
+    }
+    return false;
+  });
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
-      defaultExpanded: false,
+      defaultExpanded: this.holdsWaitingDraft(),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -128,10 +152,81 @@ export class GeneralSectionCardComponent {
     return section.accessState === 'LOCKED';
   }
 
+  private readonly store = inject(RoadmapStore, { optional: true });
+
   /** Number of active activities of a unit, shown in its summary row. */
   activityCount(section: SectionResponse): number {
     return section.activeActivityCount ?? 0;
   }
+
+  /** Descriptive stats list for the section (subsections, resources, challenges). */
+  readonly statsList = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    const stats: string[] = [];
+
+    const subsectionsCount = this.subsections().length;
+    if (subsectionsCount > 0) {
+      stats.push(
+        this.i18n.t(
+          subsectionsCount === 1
+            ? 'courses.sectionCard.subsectionsOne'
+            : 'courses.sectionCard.subsectionsMany',
+          { count: subsectionsCount },
+        ),
+      );
+    }
+
+    const unit = this.store?.unitOfCourseSection(this.section().title);
+    if (unit) {
+      const theoryNodes = unit.activities.filter(a => a.type === 'theory');
+      const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
+      const materials = this.store?.materialChoicesOf(unit.id);
+      const unlinkedMaterials =
+        materials?.status === 'ready'
+          ? materials.materials.filter(m => !linkedContentIds.has(m.contentId))
+          : [];
+      const resourcesCount = theoryNodes.length + unlinkedMaterials.length;
+
+      const challengesCount = unit.activities.filter(
+        a =>
+          a.type === 'theoretical-challenge' ||
+          a.type === 'practical-challenge' ||
+          a.type === 'boss',
+      ).length;
+
+      if (resourcesCount > 0) {
+        stats.push(
+          this.i18n.t(
+            resourcesCount === 1
+              ? 'courses.sectionCard.resourcesOne'
+              : 'courses.sectionCard.resourcesMany',
+            { count: resourcesCount },
+          ),
+        );
+      }
+
+      if (challengesCount > 0) {
+        stats.push(
+          this.i18n.t(
+            challengesCount === 1
+              ? 'courses.sectionCard.challengesOne'
+              : 'courses.sectionCard.challengesMany',
+            { count: challengesCount },
+          ),
+        );
+      }
+    } else if (this.section().activeActivityCount > 0) {
+      const count = this.section().activeActivityCount;
+      stats.push(
+        this.i18n.t(
+          count === 1 ? 'courses.sectionCard.activitiesOne' : 'courses.sectionCard.activities',
+          { count },
+        ),
+      );
+    }
+
+    return stats;
+  });
 
   isCompletionPending(section: SectionResponse): boolean {
     return this.completingSectionId() === section.id;
@@ -225,8 +320,8 @@ export class GeneralSectionCardComponent {
   }
 
   /**
-   * An entry of "+ Add content": a challenge opens the node dialog of the section's roadmap nodes,
-   * right here; the rest is handled by the page.
+   * An entry of "+ Add content": a challenge or a resource opens the node dialog of the section's
+   * roadmap nodes, right here; the rest is handled by the page.
    */
   onContentAction(
     section: SectionResponse,
@@ -237,6 +332,8 @@ export class GeneralSectionCardComponent {
       resources.addChallenge();
       return;
     }
+    // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
+    if (item.id === 'add-resource' && resources.addContent()) return;
     this.action.emit({ section, item });
   }
 

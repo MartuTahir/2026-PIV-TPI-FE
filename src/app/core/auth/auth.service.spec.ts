@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
+import { SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
 import { AuthService } from './auth.service';
 
@@ -181,5 +182,47 @@ describe('AuthService launch handoff isolation', () => {
     expect(handoff.lateAttempt()).toBeNull();
     handoff.announceLate({ attemptId: 'att-2', queryParams: { alumnoId: 'stu-2' } });
     expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-2']);
+  });
+
+  it('clears the previous account handoff when a trusted device signs in', () => {
+    adopt('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    auth.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe();
+    httpMock.expectOne(API.login).flush({ expiresIn: 900, trustedDevice: true });
+    httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), id: 'stu-2' });
+
+    expect(auth.currentUser()?.id).toBe('stu-2');
+    expect(handoff.lateAttempt()).toBeNull();
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+  });
+});
+
+describe('AuthService.me', () => {
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('shows errors as usual by default', () => {
+    auth.me().subscribe({ error: () => undefined });
+
+    expect(httpMock.expectOne(API.me).request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+  });
+
+  it('asks the interceptor for no error toast on a silent background read', () => {
+    auth.me({ silent: true }).subscribe({ error: () => undefined });
+
+    expect(httpMock.expectOne(API.me).request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

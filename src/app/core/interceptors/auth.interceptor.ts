@@ -58,6 +58,8 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'secondary-not-found',
   'pending-mismatch',
   'secondary-not-verified',
+  // Trusted devices: the panel explains it and reloads its list.
+  'trusted-device-not-found',
   // Google account: the screen that asked shows these (a toast, or the notice that asks first).
   'replacement-required',
   'google-unlink-required',

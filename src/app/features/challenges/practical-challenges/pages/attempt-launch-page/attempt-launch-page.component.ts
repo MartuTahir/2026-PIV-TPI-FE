@@ -134,7 +134,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
         <div class="launch-cols">
           <div class="launch-flow">
             @if (failure(); as fail) {
-              <generic-callout tone="red" [title]="'attemptLaunch.requestFailedTitle' | t">
+              <generic-callout tone="danger" [title]="'attemptLaunch.requestFailedTitle' | t">
                 <p>{{ fail.message }}</p>
               </generic-callout>
             }

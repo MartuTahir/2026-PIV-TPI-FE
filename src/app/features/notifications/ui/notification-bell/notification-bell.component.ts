@@ -2,11 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
-  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -14,16 +12,24 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericEmptyState,
   GenericIcon,
+  GenericPopover,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { isPlaceholderPersonName, joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
-import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
+import {
+  chatNotificationAuthorId,
+  chatNotificationTitle,
+  visibleNoticeBody,
+} from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
 import {
@@ -38,7 +44,8 @@ const PANEL_PAGE_SIZE = 20;
 const HISTORY_ROUTE = '/notifications';
 
 /**
- * Bell trigger and floating history panel, with the compact filters.
+ * Bell trigger and floating history panel, with the compact filters. The kit GenericPopover
+ * anchors the panel and handles Escape, outside clicks and the focus return to the bell.
  * Mount it from the shell when the navbar is allowed to change.
  */
 @Component({
@@ -48,15 +55,15 @@ const HISTORY_ROUTE = '/notifications';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericEmptyState,
+    GenericPopover,
     GenericSpinner,
+    CountBubbleDirective,
     NotificationFiltersComponent,
     TPipe,
   ],
   providers: [UserLookupService],
-  host: {
-    '(document:keydown)': 'onEscape($event)',
-  },
   templateUrl: './notification-bell.component.html',
   styleUrl: './notification-bell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,7 +74,6 @@ export class NotificationBellComponent {
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
-  private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
 
   /**
    * Chat notices stay in the list only for a role that has the panel. Anyone else
@@ -119,24 +125,24 @@ export class NotificationBellComponent {
     return this.service.isPanelOpen();
   }
 
-  /** Closes the open panel and returns focus to the bell (BDD scenario 3). */
-  onEscape(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || !this.isPanelOpen()) {
-      return;
-    }
-    event.preventDefault();
-    this.service.closePanel();
-    this.bellButton().nativeElement.focus();
-  }
-
-  toggle(): void {
-    if (this.service.isPanelOpen()) {
+  /**
+   * Follows the popover: opening loads the first page and the categories; closing (the bell,
+   * Escape or a click outside, which also returns the focus to the bell) closes the panel.
+   */
+  onOpenChange(open: boolean): void {
+    if (!open) {
       this.service.closePanel();
       return;
     }
+    if (this.service.isPanelOpen()) return;
     this.service.openPanel();
     this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
     this.service.fetchCategories();
+  }
+
+  /** Asks again for the first page after a failed load. */
+  retry(): void {
+    this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
   }
 
   loadMore(): void {
@@ -157,14 +163,17 @@ export class NotificationBellComponent {
     void this.router.navigateByUrl(HISTORY_ROUTE);
   }
 
+  itemBody(item: UserNotification): string {
+    return visibleNoticeBody(item.body);
+  }
+
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
-    if (!authorId) {
-      return item.title;
-    }
-    const person = this.names.users().get(authorId);
-    const name = person ? `${person.firstNames} ${person.lastNames}`.trim() : null;
-    return chatNotificationTitle(item.title, name);
+    const person = authorId ? this.names.users().get(authorId) : undefined;
+    const name = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    const title = chatNotificationTitle(item.title, name, item.notificationType);
+    if (name && isPlaceholderPersonName(title)) return name;
+    return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
 
   /** Category name of an item, or null while the categories are not loaded. */

@@ -21,7 +21,8 @@ interface DomainShareItem extends GenericTableRow {
   readonly label: string;
   readonly costUsd: string;
   readonly costFormatted: string;
-  readonly percentNumber: number;
+  /** Unrounded share, so the donut total adds up to exactly 100 instead of 99.99… or 100.01. */
+  readonly percentExact: number;
   readonly percentFormatted: string;
 }
 
@@ -46,6 +47,7 @@ interface DomainShareItem extends GenericTableRow {
               type="donut"
               [caption]="'admin.aiConsumption.domainsRanking.shareChartCaption' | t"
               [data]="chartPoints()"
+              [valueFormat]="formatShare"
             />
           </div>
 
@@ -59,6 +61,7 @@ interface DomainShareItem extends GenericTableRow {
               [rows]="shares()"
               [searchable]="false"
               [pageSize]="shares().length"
+              [caption]="'admin.aiConsumption.domainsRanking.shareList' | t"
             >
               <ng-template genericTableCell="domain" let-row>
                 <span>{{ row.label }}</span>
@@ -169,7 +172,7 @@ export class DomainCostShareChartComponent {
         label: this.i18n.t(domainLabelKey(item.domain)),
         costUsd: item.costUsd,
         costFormatted: formatUsd(item.costUsd, locale),
-        percentNumber: Math.round(pct * 100) / 100,
+        percentExact: pct,
         percentFormatted: formatPercent(pct, locale),
       };
     });
@@ -181,10 +184,13 @@ export class DomainCostShareChartComponent {
 
   protected readonly chartPoints = computed<GenericChartPoint[]>(() => {
     return this.shares()
-      .filter(item => item.percentNumber > 0)
+      .filter(item => item.percentExact > 0)
       .map(item => ({
         label: item.label,
-        value: item.percentNumber,
+        value: item.percentExact,
       }));
   });
+
+  protected readonly formatShare = (value: number): string =>
+    formatPercent(value, this.i18n.locale());
 }

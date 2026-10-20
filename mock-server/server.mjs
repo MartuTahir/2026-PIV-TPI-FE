@@ -43,6 +43,7 @@ import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
+import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -152,6 +153,9 @@ app.use((req, res, next) => {
   next();
 });
 
+// Trusted devices (US 9766): hooks used by the login and the code check below.
+const trustedDevices = registerTrustedDevicesMock(app, { requireSession, sendProblem });
+
 // --- Auth: login -> 2FA -> session -------------------------------------
 
 app.post('/api/users/public/auth/login', (req, res) => {
@@ -163,14 +167,24 @@ app.post('/api/users/public/auth/login', (req, res) => {
     return;
   }
 
+  // A trusted-device cookie skips the code, unless a step-up flow forces it.
+  if (req.body?.force_challenge !== true && trustedDevices.tryConsume(req, res, user)) {
+    issueSession(res, user.id);
+    res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: true });
+    return;
+  }
+
   const challengeId = randomUUID();
   const code = String(Math.floor(100000 + Math.random() * 900000));
   challenges.set(challengeId, { userId: user.id, code });
 
   console.log(`🔐 2FA code for ${user.email}: ${code}  (or use bypass ${BYPASS_2FA_CODE})`);
-  res
-    .status(200)
-    .json({ challengeId, challenge_id: challengeId, message: 'Te enviamos un código por email.' });
+  res.status(200).json({
+    challengeId,
+    challenge_id: challengeId,
+    message: 'Te enviamos un código por email.',
+    remember_device_allowed: trustedDevices.rememberAllowed(),
+  });
 });
 
 app.post('/api/users/public/auth/2fa/verify', (req, res) => {
@@ -185,7 +199,9 @@ app.post('/api/users/public/auth/2fa/verify', (req, res) => {
 
   challenges.delete(challenge_id);
   issueSession(res, challenge.userId);
-  res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
+  const user = db.users.find(u => u.id === challenge.userId);
+  const remembered = req.body?.remember_device === true && trustedDevices.register(req, res, user);
+  res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
 });
 
 app.post('/api/users/public/auth/refresh', (req, res) => {
