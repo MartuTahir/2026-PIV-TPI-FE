@@ -1,17 +1,21 @@
-import { DOCUMENT, formatDate } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   linkedSignal,
-  LOCALE_ID,
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericBackLink,
+  GenericButton,
+  GenericCallout,
+  GenericSkeleton,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -24,16 +28,7 @@ import {
 import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-health-badge.component';
 
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
-export const FRESHNESS_REFRESH_MS = 60_000;
-
-/** A read that is done and answered fine: not loading, not failed, with a value. */
-function readFine(resource: {
-  hasValue: () => boolean;
-  isLoading: () => boolean;
-  error: () => unknown;
-}): boolean {
-  return resource.hasValue() && !resource.isLoading() && !resource.error();
-}
+export const FRESHNESS_REFRESH_MS = 5_000;
 
 /**
  * Ingestion monitor (S7, HU08/HU10) in two views: first one card per source with
@@ -45,6 +40,7 @@ function readFine(resource: {
   selector: 'app-ingestion-monitor-page',
   standalone: true,
   imports: [
+    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
@@ -55,8 +51,15 @@ function readFine(resource: {
   ],
   template: `
     <section class="ingestion-monitor-page">
-      <!-- The tab above already names the screen: the title stays for screen readers only. -->
-      <generic-title class="visually-hidden" [level]="2">Monitor de datos</generic-title>
+      <header class="page-head">
+        <div>
+          <generic-title [level]="2">Monitor de datos</generic-title>
+          <p class="page-description">
+            Monitoreo en tiempo real de la frescura e ingesta de eventos de los diferentes temas y
+            servicios.
+          </p>
+        </div>
+      </header>
 
       @if (refreshFailed()) {
         <generic-callout tone="warning" [title]="'Sin actualizar'">
@@ -70,14 +73,11 @@ function readFine(resource: {
       @if (selectedSourceTeam(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <generic-button variant="ghost" size="sm" (click)="closeSource()">← Temas</generic-button>
+          <generic-back-link label="Temas" (click)="$event.preventDefault(); closeSource()" />
           <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
             <span class="view-age">{{ ageOf(stats) }}</span>
-          }
-          @if (updatedAtText(); as updated) {
-            <span class="view-updated">{{ updated }}</span>
           }
         </div>
 
@@ -109,10 +109,12 @@ function readFine(resource: {
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
-          <h3>Temas</h3>
-          @if (updatedAtText(); as updated) {
-            <span class="view-updated">{{ updated }}</span>
-          }
+          <div>
+            <h3>Temas</h3>
+            <p class="view-description">
+              Fuentes y servicios productores de eventos monitoreados por el Backoffice.
+            </p>
+          </div>
         </div>
 
         @if (hasFreshness()) {
@@ -151,7 +153,21 @@ function readFine(resource: {
       .ingestion-monitor-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap);
+        gap: var(--page-gap, 1.5rem);
+      }
+
+      .page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .page-description {
+        margin: 0.25rem 0 0;
+        font-size: 0.9375rem;
+        color: var(--tpi-text-secondary);
       }
 
       .view-head {
@@ -167,24 +183,15 @@ function readFine(resource: {
         font-size: 1.125rem;
       }
 
+      .view-description {
+        margin: 0.125rem 0 0;
+        font-size: 0.875rem;
+        color: var(--tpi-text-secondary);
+      }
+
       .view-age {
         font-size: 0.875rem;
         color: var(--tpi-text-secondary);
-      }
-
-      .view-updated {
-        margin-left: auto;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
       }
     `,
   ],
@@ -194,7 +201,6 @@ export class IngestionMonitorPageComponent {
   private readonly service = inject(IngestionMonitorService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
-  private readonly locale = inject(LOCALE_ID);
   private timer: ReturnType<typeof setInterval> | undefined;
   /** True when a minute was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
@@ -254,27 +260,6 @@ export class IngestionMonitorPageComponent {
   readonly selectedStats = computed(() =>
     this.sourceStats().find(stats => stats.sourceTeam === this.selectedSourceTeam()),
   );
-
-  /**
-   * When everything on screen last read fine: the freshness and, with a source open, its events.
-   * A failed read leaves it where it was, next to the "Sin actualizar" note.
-   */
-  readonly updatedAt = signal<Date | null>(null);
-
-  /** "Actualizado 14:05 · se actualiza cada minuto", once something loaded. */
-  readonly updatedAtText = computed(() => {
-    const at = this.updatedAt();
-    return at
-      ? `Actualizado ${formatDate(at, 'HH:mm', this.locale)} · se actualiza cada minuto`
-      : '';
-  });
-
-  private readonly markUpdated = effect(() => {
-    const eventsRead = this.selectedSourceTeam() === '' || readFine(this.eventsResource);
-    if (readFine(this.freshnessResource) && eventsRead) {
-      this.updatedAt.set(new Date());
-    }
-  });
 
   protected readonly sourceName = sourceLabel;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
