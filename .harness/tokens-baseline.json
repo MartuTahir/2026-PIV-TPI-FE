@@ -212,6 +212,9 @@
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
     "color": 10
   },
+  "src/app/features/roadmap/pages/course-map-page/course-map-page.component.css": {
+    "font-size": 8
+  },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
     "font-size": 16
   },
