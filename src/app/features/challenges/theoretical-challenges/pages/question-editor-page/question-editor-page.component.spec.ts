@@ -770,7 +770,7 @@ describe('QuestionEditorPageComponent', () => {
 
       clickButton('Salir sin guardar', query<HTMLElement>('[role="alertdialog"]'));
 
-      expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
+      expect(navigateByUrl).toHaveBeenCalledWith('/dashboard', expect.any(Object));
       expect(page.canLeave('/dashboard')).toBe(true);
     });
 

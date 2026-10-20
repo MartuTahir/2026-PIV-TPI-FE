@@ -876,7 +876,7 @@ describe('ChallengeContentPageComponent', () => {
       fixture.componentInstance.confirmLeave();
 
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
-      expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+      expect(navigateByUrl.mock.calls[0]?.[0]).toBe('/challenges');
     });
 
     it('stays on the page with the statement intact when the student cancels', () => {

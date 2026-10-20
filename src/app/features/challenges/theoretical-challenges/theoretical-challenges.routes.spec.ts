@@ -6,7 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
-import { unsavedCompositionGuard } from './data-access/unsaved-composition.guard';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 const EXPECTED_TITLES: Record<string, string> = {
@@ -119,7 +119,7 @@ describe('theoretical challenge authorization', () => {
     for (const path of ['questions/new', 'questions/:itemId/edit']) {
       const route = THEORETICAL_CHALLENGES_ROUTES.find(candidate => candidate.path === path);
 
-      expect(route?.canDeactivate).toEqual([unsavedCompositionGuard]);
+      expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
     }
   });
 });

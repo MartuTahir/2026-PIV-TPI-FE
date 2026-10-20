@@ -74,6 +74,7 @@ import {
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { injectHeldNavigation } from '../../../data-access/held-navigation';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 /**
@@ -1511,14 +1512,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** File whose removal is waiting for confirmation, or null. */
   readonly pendingRemoval = signal<string | null>(null);
 
+  /** Holds the navigation that leaves the page while its confirmation is open. */
+  private readonly leave = injectHeldNavigation();
+
   /** Navigation held back by the leave guard while its confirmation is open. */
-  readonly pendingLeave = signal<{ url: string } | null>(null);
+  readonly pendingLeave = this.leave.pending;
 
   /** What the leave confirmation says is at stake. */
   readonly leaveScope = signal<'statement' | 'saving'>('statement');
-
-  /** Lets the page's own navigations through the leave guard. */
-  private leaveConfirmed = false;
 
   constructor() {
     this.teaching.load();
@@ -1830,36 +1831,21 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.hasUnsavedWork()) return true;
-    if (!this.pendingLeave()) {
+    if (this.leave.isBypassed() || !this.hasUnsavedWork()) return true;
+    if (this.leave.hold(targetUrl)) {
       this.leaveScope.set(this.savingContent() ? 'saving' : 'statement');
-      this.pendingLeave.set({ url: targetUrl });
     }
     return false;
   }
 
   /** Leaves through the held-back navigation, dropping the unsaved statement. */
   confirmLeave(): void {
-    const pending = this.pendingLeave();
-    this.pendingLeave.set(null);
-    if (!pending) return;
-    void this.runUnguarded(() => this.router.navigateByUrl(pending.url)).catch(() => undefined);
+    this.leave.confirm();
   }
 
   /** Stays on the page; nothing that was edited is touched. */
   cancelLeave(): void {
-    this.pendingLeave.set(null);
-  }
-
-  /**
-   * Runs a navigation the page starts itself (a redirect or the return after a save) without the
-   * leave guard asking. The flag clears once it settles.
-   */
-  private runUnguarded(navigate: () => Promise<boolean>): Promise<boolean> {
-    this.leaveConfirmed = true;
-    return navigate().finally(() => {
-      this.leaveConfirmed = false;
-    });
+    this.leave.cancel();
   }
 
   /**
@@ -1903,11 +1889,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.commitContent(() => {
       const returnUrl = this.authoringContext().returnUrl;
       if (returnUrl) {
-        void this.runUnguarded(() =>
+        void this.leave.runUnguarded(() =>
           this.router.navigateByUrl(returnUrl, { state: this.backState() }),
-        ).catch(() => undefined);
+        );
       } else {
-        void this.runUnguarded(() => this.router.navigate(['/challenges'])).catch(() => undefined);
+        void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
       }
     });
   }
@@ -2015,14 +2001,13 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         // Inline challenges keep their answer key editor on this page.
         if (!isInlineType(type)) {
           const context = this.authoringContext();
-          const navigation = this.runUnguarded(() =>
+          void this.leave.runUnguarded(() =>
             Object.keys(context).length
               ? this.router.navigate(['/challenges/practical/edit', id], {
                   queryParams: { ...context },
                 })
               : this.router.navigate(['/challenges/practical/edit', id]),
           );
-          void navigation.catch(() => undefined);
         }
       },
       error: (error: unknown) => {
@@ -2085,9 +2070,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       courseId: course,
       ...(cohort ? { cohortId: cohort } : {}),
     };
-    void this.runUnguarded(() =>
+    void this.leave.runUnguarded(() =>
       this.router.navigate([], { queryParams: nextQueryParams, replaceUrl: true }),
-    ).catch(() => undefined);
+    );
   }
 
   /**

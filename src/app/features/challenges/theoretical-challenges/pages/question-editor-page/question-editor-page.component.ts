@@ -32,7 +32,8 @@ import {
   EDITABLE_THEORY_ITEM_TYPES,
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
-import { LeaveConfirmable } from '../../data-access/unsaved-composition.guard';
+import { injectHeldNavigation } from '../../../data-access/held-navigation';
+import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
@@ -90,11 +91,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** Whether the form holds edits that were not saved yet; merely opening a question is none. */
   readonly hasUnsavedChanges = computed(() => !this.isLoading() && !!this.form()?.dirty());
 
-  /** The URL a navigation was heading to when the guard held it back for unsaved edits. */
-  readonly pendingNavigation = signal<string | null>(null);
+  /** Holds the navigation that leaves the page while its confirmation is open. */
+  private readonly leave = injectHeldNavigation();
 
-  /** Set while a navigation the professor already confirmed (or a finished save) leaves the page. */
-  private leaveConfirmed = false;
+  /** The navigation the guard held back for unsaved edits, or null. */
+  readonly pendingNavigation = this.leave.pending;
 
   // Error feedback state (HU59 #3022)
   readonly fieldErrors = signal<FieldErrors>({});
@@ -178,7 +179,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         next: response => {
           this.isSaving.set(false);
           // Saved: the professor leaves with nothing to lose, so the guard does not ask.
-          this.leaveWith(
+          void this.leave.runUnguarded(() =>
             this.router.navigate(['/challenges/theoretical/bank'], {
               queryParams: { created: response.itemId },
             }),
@@ -229,7 +230,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       next: () => {
         this.isDeleting.set(false);
         // The question is gone: pending edits have nothing left to be saved into.
-        this.leaveWith(this.router.navigate(['/challenges/theoretical/bank']));
+        void this.leave.runUnguarded(() => this.router.navigate(['/challenges/theoretical/bank']));
       },
 
       error: err => {
@@ -251,32 +252,20 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    * @returns whether the page can be left right away
    */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.hasUnsavedChanges()) {
+    if (this.leave.isBypassed() || !this.hasUnsavedChanges()) {
       return true;
     }
-    if (this.pendingNavigation() === null) {
-      this.pendingNavigation.set(targetUrl);
-    }
+    this.leave.hold(targetUrl);
     return false;
   }
 
   /** Leaves through the held navigation; the edits are dropped with the page. */
   confirmLeave(): void {
-    const url = this.pendingNavigation();
-    this.pendingNavigation.set(null);
-    if (url !== null) {
-      this.leaveWith(this.router.navigateByUrl(url));
-    }
+    this.leave.confirm();
   }
 
   /** Stays on the page with the edits untouched. */
   cancelLeave(): void {
-    this.pendingNavigation.set(null);
-  }
-
-  /** Lets one navigation through the leave guard, whatever its outcome. */
-  private leaveWith(navigation: Promise<boolean>): void {
-    this.leaveConfirmed = true;
-    void navigation.finally(() => (this.leaveConfirmed = false));
+    this.leave.cancel();
   }
 }

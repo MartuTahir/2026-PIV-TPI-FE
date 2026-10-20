@@ -12,7 +12,7 @@ import { caseConverterInterceptor } from '../../../../../core/interceptors/case-
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
+import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
@@ -1004,12 +1004,7 @@ describe('ComposeQuizPageComponent', () => {
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       const leaveTo = (url: string): unknown =>
         TestBed.runInInjectionContext(() =>
-          unsavedCompositionGuard(
-            page,
-            null as never,
-            null as never,
-            { url } as RouterStateSnapshot,
-          ),
+          unsavedChangesGuard(page, null as never, null as never, { url } as RouterStateSnapshot),
         );
 
       expect(leaveTo('/dashboard')).toBe(true);
