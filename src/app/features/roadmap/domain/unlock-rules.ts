@@ -237,10 +237,24 @@ export function blockReasonOf(
   );
 }
 
-/** Units the student still has to complete before entering a unit, and whether all or any. */
+/**
+ * What the student still needs before entering a unit: the units to complete (all or any) and the
+ * XP missing to reach the unit's minimum (HU-58, T-58.4); 0 when it has no minimum or it is reached.
+ */
 export interface UnitLock {
   readonly mode: PrerequisiteMode;
   readonly pendingNames: string[];
+  readonly missingXp: number;
+}
+
+/**
+ * XP the student still lacks for the unit's minimum (`min_xp` of its rule). The backend compares the
+ * minimum with the same XP the progress reports (`xp_total`, by the roadmap's XP scope), so this is
+ * the gap it locks the unit for.
+ */
+function missingXpOf(section: Section, progress: Progress): number {
+  const minXp = section.rule?.minXp;
+  return minXp === undefined ? 0 : Math.max(0, minXp - progress.xpTotal);
 }
 
 /** A unit is complete once every mandatory node is passed. */
@@ -251,9 +265,10 @@ function unitComplete(unit: Section, completed: ReadonlySet<string>): boolean {
 }
 
 /**
- * The units a unit still waits for, derived from its own rules (`prerequisiteSectionIds`) and the
- * progress, or null when the rule is met or the unit has none. `mode` 'AND' needs every required
- * unit complete, 'OR' just one.
+ * What a unit still waits for, derived from its own rules (`prerequisiteSectionIds` and the
+ * `min_xp` of its rule) and the progress, or null when the rule is met or the unit has none. `mode`
+ * 'AND' needs every required unit complete, 'OR' just one; the minimum XP is needed on top, as the
+ * backend evaluates it (units met and no XP missing).
  */
 function pendingUnitPrerequisites(
   section: Section,
@@ -261,20 +276,26 @@ function pendingUnitPrerequisites(
   progress: Progress,
 ): UnitLock | null {
   const requiredIds = section.prerequisiteSectionIds ?? [];
-  if (requiredIds.length === 0) return null;
+  const missingXp = missingXpOf(section, progress);
+  const mode = section.prerequisiteMode ?? 'AND';
+  if (requiredIds.length === 0) {
+    // A unit that only asks for XP (the first one can): locked while the minimum is not reached.
+    return missingXp > 0 ? { mode, pendingNames: [], missingXp } : null;
+  }
   const completed = completedNodeIds(progress);
   const required = sections.filter(candidate => requiredIds.includes(candidate.id));
-  const mode = section.prerequisiteMode ?? 'AND';
   const met =
     required.length === requiredIds.length &&
     (mode === 'OR'
       ? required.some(unit => unitComplete(unit, completed))
       : required.every(unit => unitComplete(unit, completed)));
-  if (met) return null;
+  if (met && missingXp === 0) return null;
   const pending = required.filter(unit => !unitComplete(unit, completed));
   return {
     mode,
-    pendingNames: (pending.length > 0 ? pending : required).map(unit => unit.name),
+    // Units already met leave only the XP to ask for.
+    pendingNames: met ? [] : (pending.length > 0 ? pending : required).map(unit => unit.name),
+    missingXp,
   };
 }
 
@@ -307,6 +328,7 @@ export function unitLockOf(
   return {
     mode: section.prerequisiteMode ?? 'AND',
     pendingNames: (pending.length > 0 ? pending : required).map(unit => unit.name),
+    missingXp: missingXpOf(section, progress),
   };
 }
 
@@ -394,12 +416,24 @@ export function sectionLockState(
   return { locked: true, reason: reasons[0] ?? 'prerequisite_pending' };
 }
 
-/** The lock of a unit in words: which units to complete before entering, all or any of them. */
+/**
+ * The lock of a unit in words (HU-58, T-58.4): which units to complete before entering, all or any
+ * of them, and how much XP is missing for its minimum. Only XP missing, only units, or both.
+ */
 export function unitLockMessage(lock: UnitLock): { key: string; params: Record<string, string> } {
   const names = lock.pendingNames;
-  if (names.length === 1) return { key: 'worldsPage.unitLocked.one', params: { name: names[0] } };
+  const xp = lock.missingXp > 0 ? { xp: String(lock.missingXp) } : null;
+  if (names.length === 0) {
+    return xp
+      ? { key: 'worldsPage.unitLocked.xp', params: xp }
+      : { key: 'worldsPage.unitLocked.generic', params: {} };
+  }
+  const suffix = xp ? 'Xp' : '';
+  if (names.length === 1) {
+    return { key: `worldsPage.unitLocked.one${suffix}`, params: { name: names[0], ...xp } };
+  }
   return {
-    key: lock.mode === 'OR' ? 'worldsPage.unitLocked.any' : 'worldsPage.unitLocked.all',
-    params: { names: names.join(', ') },
+    key: `worldsPage.unitLocked.${lock.mode === 'OR' ? 'any' : 'all'}${suffix}`,
+    params: { names: names.join(', '), ...xp },
   };
 }
