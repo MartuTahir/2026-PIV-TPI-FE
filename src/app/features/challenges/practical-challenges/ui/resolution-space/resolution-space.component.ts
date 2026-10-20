@@ -10,7 +10,14 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericModal,
+  GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
@@ -30,7 +37,16 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 @Component({
   selector: 'app-resolution-space',
   standalone: true,
-  imports: [OverlayFocusDirective, MonacoEditorComponent, GenericButton, GenericModal, TPipe],
+  imports: [
+    OverlayFocusDirective,
+    MonacoEditorComponent,
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericSpinner,
+    GenericTabs,
+    TPipe,
+  ],
   template: `
     <section class="resolution-space">
       <header class="resolution-space__header">
@@ -44,6 +60,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
             <generic-button
               variant="ghost"
               size="sm"
+              destructive
               [disabled]="!hasUnsavedChanges() || saving() || submitting() || resetting()"
               (click)="discardRequested.emit()"
             >
@@ -58,7 +75,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
               {{ 'practicalUi.resolution.reset' | t }}
             </generic-button>
             <generic-button
-              variant="green"
+              variant="secondary"
               size="sm"
               [disabled]="saving() || submitting() || resetting() || files().length === 0"
               (click)="requestSave()"
@@ -66,7 +83,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
               {{ (saving() ? 'practicalUi.resolution.saving' : 'practicalUi.resolution.save') | t }}
             </generic-button>
             <generic-button
-              variant="gold"
+              variant="primary"
               size="sm"
               [disabled]="!canSubmit()"
               (click)="confirmOpen.set(true)"
@@ -83,56 +100,75 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
       </header>
 
       @if (files().length > 0) {
-        <div class="resolution-space__tabs" role="tablist">
-          @for (file of files(); track file.path) {
-            <button
-              type="button"
-              class="resolution-space__tab"
-              [class.resolution-space__tab--active]="file.path === activePath()"
-              [title]="file.path"
-              (click)="selectFile(file.path)"
-            >
-              {{ basename(file.path) }}
-              @if (isDirty(file.path)) {
-                <span
-                  class="resolution-space__dot"
-                  [attr.aria-label]="'practicalUi.resolution.unsavedDot' | t"
-                  [title]="'practicalUi.resolution.unsavedDot' | t"
-                ></span>
-              }
-            </button>
+        <generic-tabs
+          #fileTabsRef
+          [tabs]="fileTabs()"
+          [activeId]="activePath() ?? ''"
+          (tabChange)="selectFile($event.id)"
+        />
+
+        <div
+          role="tabpanel"
+          [id]="fileTabsRef.panelId(activePath() ?? '')"
+          [attr.aria-labelledby]="fileTabsRef.tabId(activePath() ?? '')"
+        >
+          @defer {
+            <app-monaco-editor
+              class="resolution-space__editor"
+              [value]="activeContent()"
+              (valueChange)="onContentChange($event)"
+              [language]="language()"
+              [readOnly]="readOnly()"
+            />
+          } @placeholder {
+            <div class="resolution-space__editor-loading">
+              <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
+            </div>
+          } @loading {
+            <div class="resolution-space__editor-loading">
+              <generic-spinner size="sm" [label]="'practicalUi.resolution.loadingEditor' | t" />
+            </div>
           }
         </div>
-
-        @defer {
-          <app-monaco-editor
-            class="resolution-space__editor"
-            [value]="activeContent()"
-            (valueChange)="onContentChange($event)"
-            [language]="language()"
-            [readOnly]="readOnly()"
-          />
-        } @placeholder {
-          <div class="resolution-space__editor-loading">
-            {{ 'practicalUi.resolution.loadingEditor' | t }}
-          </div>
-        }
       } @else {
         <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
       }
 
+      <!--
+        GenericModal instead of GenericConfirmModal: the kit confirmation closes itself before
+        emitting and has no disabled confirm, so it would close without submitting when a file
+        became unsaved. This dialog stays open, disables the confirm and says why.
+      -->
       <generic-modal
-        [open]="confirmOpen()"
-        (openChange)="confirmOpen.set($event)"
+        size="sm"
+        [(open)]="confirmOpen"
         [title]="'practicalUi.resolution.confirmTitle' | t"
         [subtitle]="'practicalUi.resolution.confirmSubtitle' | t"
+        [closeLabel]="'practicalUi.resolution.cancel' | t"
       >
-        <p>{{ 'practicalUi.resolution.confirmBody' | t }}</p>
+        <p class="resolution-space__confirm-body">
+          {{ 'practicalUi.resolution.confirmBody' | t }}
+        </p>
+        @if (hasUnsavedChanges()) {
+          <generic-callout tone="warning" density="compact">
+            {{ 'practicalUi.resolution.statusUnsaved' | t }}
+          </generic-callout>
+        }
         <div footer class="resolution-space__modal-actions">
-          <generic-button variant="ghost" size="sm" (click)="confirmOpen.set(false)">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            cdkFocusInitial
+            (click)="confirmOpen.set(false)"
+          >
             {{ 'practicalUi.resolution.cancel' | t }}
           </generic-button>
-          <generic-button variant="gold" size="sm" (click)="confirmSubmit()">
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="!canSubmit()"
+            (click)="confirmSubmit()"
+          >
             {{ 'practicalUi.resolution.confirm' | t }}
           </generic-button>
         </div>
@@ -167,8 +203,13 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         gap: 0.5rem;
       }
 
+      .resolution-space__confirm-body {
+        margin: 0 0 0.75rem;
+      }
+
       .resolution-space__modal-actions {
         display: flex;
+        flex-wrap: wrap;
         justify-content: flex-end;
         gap: 0.5rem;
       }
@@ -190,40 +231,6 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
       .resolution-space__hint {
         color: var(--tpi-text-secondary, #4b5563);
         font-size: 0.875rem;
-      }
-
-      .resolution-space__tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-      }
-
-      .resolution-space__tab {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        padding: 0.375rem 0.75rem;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        background: transparent;
-        border: 1px solid transparent;
-        border-bottom: none;
-        border-radius: var(--tpi-radius-sm) var(--tpi-radius-sm) 0 0;
-        cursor: pointer;
-      }
-
-      .resolution-space__tab--active {
-        color: var(--tpi-text, #111827);
-        background: var(--tpi-surface-alt);
-        border-color: var(--tpi-border, #e5e7eb);
-      }
-
-      .resolution-space__dot {
-        width: 0.5rem;
-        height: 0.5rem;
-        border-radius: 9999px;
-        background: var(--tpi-warning);
       }
 
       .resolution-space__editor {
@@ -332,6 +339,18 @@ export class ResolutionSpaceComponent {
    * Path of the file whose content is currently shown in the editor.
    */
   readonly activePath = signal<string | undefined>(undefined);
+
+  /** One tab per file; a file with unsaved changes says so in its label, not by color alone. */
+  readonly fileTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const unsaved = this.i18n.t('practicalUi.resolution.unsavedDot');
+    return this.files().map(file => ({
+      id: file.path,
+      label: this.isDirty(file.path)
+        ? `${this.basename(file.path)} · ${unsaved}`
+        : this.basename(file.path),
+    }));
+  });
 
   /**
    * Content of the active file, resolved from the working copy.
@@ -454,7 +473,8 @@ export class ResolutionSpaceComponent {
 
   /**
    * Confirms the entrega from the modal: closes it and emits the whole working
-   * copy for the container to submit.
+   * copy for the container to submit. When the snapshot is no longer
+   * submittable (e.g. a file became unsaved) the dialog stays open and shows why.
    */
   confirmSubmit(): void {
     if (!this.canSubmit()) {

@@ -1,22 +1,13 @@
 :host {
   display: block;
-  padding: var(--space-5);
   background-color: var(--bg-app);
   min-height: 100vh;
   color: var(--text-primary);
 }
 
-/* ponytail: the redesigned shell's main.content already pads the page like the mock;
-   drop this and the host padding once that shell lands in core. */
-:host-context(main.content) {
-  padding: 0;
-}
-
 .catalog-manage-page {
   display: grid;
-  gap: var(--space-5);
-  max-width: 75rem;
-  margin-inline: auto;
+  gap: var(--page-gap);
 }
 
 .page-header {

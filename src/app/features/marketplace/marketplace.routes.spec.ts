@@ -231,20 +231,29 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
 });
 
 describe('MARKETPLACE_ROUTES · course market sections', () => {
-  it.each(['auctions', 'goals'])('resolves /marketplace/course/:courseId/%s', async section => {
+  it('resolves /marketplace/course/:courseId/auctions', async () => {
     const router = setup(['STUDENT']);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(`/marketplace/course/c-1/${section}`);
+    await harness.navigateByUrl('/marketplace/course/c-1/auctions');
 
-    expect(router.url).toBe(`/marketplace/course/c-1/${section}`);
+    expect(router.url).toBe('/marketplace/course/c-1/auctions');
     const matched = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(matched?.routeConfig?.path).toBe(`course/:courseId/${section}`);
-    expect(matched?.data['title']).toBe(
-      section === 'auctions'
-        ? 'marketplace.misc.comingSoon.auctionsTitle'
-        : 'marketplace.misc.comingSoon.goalsTitle',
-    );
-    expect(matched?.data['icon']).toBe(section === 'auctions' ? 'clock' : 'users');
+    expect(matched?.routeConfig?.path).toBe('course/:courseId/auctions');
+    expect(matched?.data['title']).toBe('marketplace.misc.comingSoon.auctionsTitle');
+    expect(matched?.data['icon']).toBe('clock');
+  });
+
+  it.each([
+    ['/marketplace/course/c-1/goals', 'course/:courseId/goals'],
+    ['/marketplace/course/c-1/goals/42', 'course/:courseId/goals/:goalId'],
+  ])('resolves %s to %s', async (url, expectedPath) => {
+    const router = setup(['STUDENT']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+
+    expect(router.url).toBe(url);
+    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
+    expect(matched?.routeConfig?.path).toBe(expectedPath);
   });
 });
 

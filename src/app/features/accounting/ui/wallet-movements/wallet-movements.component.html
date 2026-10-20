@@ -135,7 +135,7 @@
                 </span>
                 <div class="main">
                   <p class="name">{{ movement.title }}</p>
-                  <p class="meta">{{ time(movement) }} · {{ movement.kindLabel }}</p>
+                  <p class="meta">{{ time(movement) }}</p>
                 </div>
                 <p
                   class="amount"
@@ -160,35 +160,36 @@
                 </button>
               </div>
               @if (openId() === movement.id) {
-                <dl class="detail" [id]="'movement-' + movement.id">
-                  <div>
-                    <dt>{{ 'accounting.movements.detail.kind' | t }}</dt>
-                    <dd>{{ movement.kindLabel }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'accounting.movements.detail.date' | t }}</dt>
-                    <dd>{{ when(movement) }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'accounting.movements.detail.amount' | t }}</dt>
-                    <dd>
-                      <b class="num">{{ signed(movement.amount) }}</b>
-                      {{ unit(movement) }}
-                    </dd>
-                  </div>
-                  @if (movement.reversal) {
+                <!-- The title already says what the movement was and where it comes from. -->
+                <div class="detail" [id]="'movement-' + movement.id">
+                  <dl class="fields">
                     <div>
-                      <dt>{{ 'accounting.movements.detail.origin' | t }}</dt>
-                      <dd>{{ 'accounting.movements.detail.reversal' | t }}</dd>
+                      <dt>{{ 'accounting.movements.detail.date' | t }}</dt>
+                      <dd>{{ when(movement) }}</dd>
                     </div>
-                  }
-                  <div class="id">
-                    <dt>{{ 'accounting.movements.detail.id' | t }}</dt>
-                    <dd>
-                      <code>{{ movement.id }}</code>
-                    </dd>
-                  </div>
-                </dl>
+                    @if (movement.reversed) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.status' | t }}</dt>
+                        <dd>{{ 'accounting.movements.detail.reversed' | t }}</dd>
+                      </div>
+                    }
+                  </dl>
+                  <dl class="amount-field">
+                    <div>
+                      <dt>{{ 'accounting.movements.detail.amount' | t }}</dt>
+                      <dd>
+                        <b
+                          class="num"
+                          [class.loss]="movement.amount < 0"
+                          [class.up]="movement.amount > 0"
+                        >
+                          {{ signed(movement.amount) }}
+                        </b>
+                        {{ unit(movement) }}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
               }
             </li>
           }

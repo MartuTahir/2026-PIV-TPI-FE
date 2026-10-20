@@ -45,8 +45,8 @@ import { ProfessorsTableComponent } from '../../ui/professors-table/professors-t
 import { SetCourseBudgetDrawerComponent } from '../../ui/set-course-budget-drawer/set-course-budget-drawer.component';
 import { UsersTableComponent } from '../../ui/users-table/users-table.component';
 
-/** Rows per page of both tabs: eight rows fit the table without scrolling past it. */
-export const USERS_PAGE_SIZE = 8;
+/** Rows per page of both tabs: the kit's default and the size of every Backoffice table. */
+export const USERS_PAGE_SIZE = 10;
 
 /** Prefix of the ids that link the role tabs to their panels. */
 const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
@@ -141,10 +141,8 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           }
         </div>
 
-        <!-- Centered under the list (list-views skill). Squeezed in a space-between row the pager
-             measured 0px wide and stacked its arrows; on its own row it takes the width it needs. -->
         @if (data.page.totalPages > 1) {
-          <div class="pagination">
+          <div class="pager-row">
             <generic-pagination
               [noun]="pagerNounKey() | t"
               [page]="page()"
@@ -212,7 +210,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   styles: `
     :host {
       display: grid;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
     .lede {
       margin: 0;
@@ -239,15 +237,10 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       outline: 2px solid var(--tpi-primary);
       outline-offset: 4px;
     }
-    .pagination {
-      display: flex;
-      justify-content: center;
-    }
-    /* The kit's pager is a centered grid whose controls wrap: left to size itself it measured 0px
-       and stacked its buttons. Full width keeps them in a row; the kit centers them inside. */
-    .pagination generic-pagination {
-      width: 100%;
-      min-width: 0;
+    /* A plain block: the pager measures its own box to choose its layout, and a flex parent
+       that shrinks it to its content makes it stack the page numbers vertically. */
+    .pager-row {
+      display: block;
     }
     .budget-actions {
       display: flex;

@@ -54,11 +54,11 @@ describe('AppealCardComponent', () => {
     expect(component.severityLabel()).toBe('Severidad Media');
   });
 
-  it('computes severity tone as red for HIGH severity', () => {
+  it('computes severity tone as danger for HIGH severity', () => {
     fixture.componentRef.setInput('appeal', { ...mockAppeal, severity: 'HIGH' });
     fixture.detectChanges();
 
-    expect(component.severityTone()).toBe('red');
+    expect(component.severityTone()).toBe('danger');
     expect(component.severityLabel()).toBe('Severidad Alta');
   });
 

@@ -26,6 +26,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-groups.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -66,6 +67,7 @@ interface DeskCourse {
     GenericBadge,
     GenericButton,
     GenericSpinner,
+    CountBubbleDirective,
     CourseChannelPageComponent,
   ],
   template: `
@@ -82,7 +84,9 @@ interface DeskCourse {
             routerLinkActive="rail__appeals--active"
           >
             <span>Bandeja de apelaciones</span>
-            <generic-badge tone="red" size="sm">{{ pendingAppeals() }}</generic-badge>
+            <generic-badge tone="danger" size="sm" appCountBubble>
+              {{ pendingAppeals() }}
+            </generic-badge>
           </a>
         }
 

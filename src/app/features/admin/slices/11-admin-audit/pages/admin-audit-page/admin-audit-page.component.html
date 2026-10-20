@@ -41,7 +41,7 @@
     </div>
   } @else {
     @if (failure(); as error) {
-      <generic-callout tone="danger" title="No se pudo cargar la auditoría">
+      <generic-callout tone="danger" [title]="'No se pudo cargar la auditoría'">
         <p>{{ error.message }}</p>
         @if (error.detail) {
           <p class="detail">{{ error.detail }}</p>
@@ -52,12 +52,12 @@
       </generic-callout>
     } @else {
       @if (exportNotice(); as notice) {
-        <generic-callout tone="warning" title="Exportación parcial">
+        <generic-callout tone="warning" [title]="'Exportación parcial'">
           <p>{{ notice }}</p>
         </generic-callout>
       }
       @if (exportFailure(); as error) {
-        <generic-callout tone="danger" title="No se pudo exportar la auditoría">
+        <generic-callout tone="danger" [title]="'No se pudo exportar la auditoría'">
           <p>{{ error.message }}</p>
           @if (error.detail) {
             <p class="detail">{{ error.detail }}</p>
@@ -69,17 +69,23 @@
         [names]="personNames()"
         [resolving]="userLookup.pending()"
       />
-      @if (entries().length > 0) {
-        <generic-pagination
-          noun="registros"
-          [summaryText]="rangeLabel()"
-          navLabel="Paginación de la auditoría"
-          [page]="pageIndex()"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[]"
-          [total]="pagerTotal()"
-          (pageChange)="goToPage($event)"
-        />
+      <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
+      <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
+           summary left and the page numbers centred in one row, and stacks them only when its own
+           box is narrow. The summary is the page's own, since the backend may not send a total. -->
+      @if (pagerTotal() > pageSize) {
+        <div class="pager-row">
+          <generic-pagination
+            noun="registros"
+            navLabel="Paginación de la auditoría"
+            [summaryText]="rangeLabel()"
+            [page]="pageIndex()"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [total]="pagerTotal()"
+            (pageChange)="goToPage($event)"
+          />
+        </div>
       }
     }
   }

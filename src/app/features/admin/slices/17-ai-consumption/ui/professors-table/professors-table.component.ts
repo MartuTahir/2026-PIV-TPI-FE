@@ -21,7 +21,7 @@ const KEYS = 'admin.aiConsumption.users.professors';
  * pages them (highest cost first). It drops the allocated and remaining columns of the students
  * table on purpose: a professor never has an allocation, so those columns only repeated "No
  * aplica". The order is the service's, highest cost first across every page; no header sorts on
- * the client, because with 8 rows per page it would only reorder the page on screen and hide the
+ * the client, because with 10 rows per page it would only reorder the page on screen and hide the
  * cheapest professors, who live in the last pages. Each row offers "Ver detalle",
  * named after the professor for screen readers, which the page answers with the detail drawer.
  * Professors and courses show their names, or an "unnamed" text: a UUID is never shown.
@@ -94,7 +94,7 @@ export class ProfessorsTableComponent {
   readonly professors = input.required<UserConsumption[]>();
 
   /** Rows per page; mirrors the query size, so the table never paginates on its own. */
-  readonly pageSize = input(8);
+  readonly pageSize = input(10);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());

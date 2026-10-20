@@ -1,6 +1,6 @@
-<generic-dropdown
-  [label]="buttonLabel()"
-  [items]="items()"
-  align="right"
-  (itemSelect)="onSelect($event)"
+<generic-select
+  [label]="label()"
+  [options]="selectOptions()"
+  [value]="value()"
+  (valueChange)="chosen.emit($event)"
 />

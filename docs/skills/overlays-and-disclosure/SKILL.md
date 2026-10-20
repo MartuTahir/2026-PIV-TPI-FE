@@ -20,7 +20,7 @@ A modal blocks the whole app, hides context, is hard on small screens and is the
 | 3   | Optional secondary info or a small form inside a page                              | **Inline**: `GenericDisclosure` (see §2) or an inline panel/`GenericCard`.                                                           |
 | 4   | Result or status feedback                                                          | `GenericToast` (non-critical) or `GenericCallout` (persistent, in context). Never a modal "OK".                                      |
 | 5   | Help / explanation                                                                 | `GenericTooltip` for a short hint, `GenericDisclosure` or `GenericCallout` for more.                                                 |
-| 6   | Destructive confirmation or blocking decision → **only allowed exceptions** (§1.1) | `GenericModal`, see §1.2.                                                                                                            |
+| 6   | Destructive confirmation or blocking decision → **only allowed exceptions** (§1.1) | `GenericConfirmModal` for a confirmation, `GenericModal` for anything longer; see §1.2.                                              |
 
 ### 1.1 Allowed exceptions (modal is permitted)
 
@@ -30,11 +30,13 @@ A modal blocks the whole app, hides context, is hard on small screens and is the
 
 Everything else — forms, "create X", "edit X", history, detail, file pickers wrapping long flows — must NOT be a modal. Existing modals (admin accounts, challenge create/history, profile cards, alert thresholds, report config…) are **migration debt**: when you touch one for any reason, move it to a page or drawer; do not add new ones.
 
-### 1.2 If you must use `GenericModal`
+### 1.2 If you must use `GenericConfirmModal` or `GenericModal`
+
+- **Confirmations use `GenericConfirmModal`** (since kit 0.10): an `alertdialog` with `title`, `message`, `confirmLabel`, `cancelLabel` and `(confirmed)`/`(cancelled)`. It moves the focus in by itself (no `OverlayFocusDirective`). Add `destructive` for an irreversible or global action: the confirm button turns red and the focus starts on cancel. It has no disabled state, so do not open it while the action is already running.
 
 - Short: one question, one primary action, one cancel. If it scrolls, it is not a modal.
 - Title says the action (“Delete challenge ‘X’?”), not “Warning”. Body states the consequence in plain language and whether it can be undone (Nielsen: _error prevention_, _match with the real world_).
-- Two `GenericButton`s: the safe action is the visual default (`variant="secondary"`/`ghost`), the destructive one is `variant="danger"` with a verb label (“Delete”, not “Yes”). Never a lone “OK”.
+- `GenericModal` (longer content): two `GenericButton`s, the safe action is the visual default (`variant="secondary"`/`ghost`), the destructive one is `variant="danger"` with a verb label (“Delete”, not “Yes”). Never a lone “OK”.
 - Never open on page load or on a timer. Never stack modals.
 - Keep `dismissable` true unless the decision is truly blocking; `Esc`, backdrop and the close button must all work.
 - Accessibility (mandatory, see `accessibility` [§1.2](../accessibility/SKILL.md#12-keyboard-navigation-tabbing) and [§2.2](../accessibility/SKILL.md#22-overlays-and-disclosures-see-overlays-and-disclosure)): focus moves in, is trapped, `Esc` closes, focus returns to the trigger, title is the accessible name, background is inert.

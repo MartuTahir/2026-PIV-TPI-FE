@@ -26,6 +26,8 @@ export const API = {
   logout: `${API_BASE}/api/users/auth/logout`,
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
+  trustedDevices: `${API_BASE}/api/users/auth/trusted-devices`,
+  trustedDevice: (id: string) => `${API_BASE}/api/users/auth/trusted-devices/${id}`,
   passwordChange: `${API_BASE}/api/users/auth/password/change`,
   passwordReset: `${API_BASE}/api/users/public/auth/password/reset`,
   passwordResetConfirm: `${API_BASE}/api/users/public/auth/password/reset/confirm`,
@@ -70,6 +72,7 @@ export const API = {
   adminTermsVersionCancel: (id: string) =>
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
+  adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,

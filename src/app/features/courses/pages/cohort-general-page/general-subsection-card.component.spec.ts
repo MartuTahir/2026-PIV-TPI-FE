@@ -142,4 +142,11 @@ describe('GeneralSubsectionCardComponent', () => {
     expect(text('.badge-content')).toContain('Bloqueada');
     expect(text('.locked-message')).toContain('Completá primero: Unidad 1.');
   });
+
+  it('displays descriptive stats for subsection and fallback activities', () => {
+    fixture.detectChanges();
+
+    const stats = text('.subsection-stats');
+    expect(stats).toContain('1 actividad');
+  });
 });

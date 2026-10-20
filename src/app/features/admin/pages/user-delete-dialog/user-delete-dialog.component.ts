@@ -13,6 +13,7 @@ import { catchError, of } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OtpInput } from '../../ui/otp-input/otp-input';
 import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
@@ -95,10 +96,19 @@ export class UserDeleteDialogComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.authService
-      .login({ email: adminEmail, password: this.confirmForm.controls.password.value })
+      .login({
+        email: adminEmail,
+        password: this.confirmForm.controls.password.value,
+        forceChallenge: true,
+      })
       .subscribe({
-        next: () => {
+        next: response => {
           this.loading.set(false);
+          // A session instead of a challenge means no code was sent: never ask for one.
+          if (!isLoginChallenge(response)) {
+            this.errorMessage.set('No pudimos enviar el código de verificación.');
+            return;
+          }
           this.step.set('code');
         },
         error: (error: unknown) => {

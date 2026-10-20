@@ -1,28 +1,24 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
-
-/** Mark put before the chosen option: the kit menu does not show which item is selected. */
-const SELECTED_MARK = '✓ ';
+import { GenericMenuItem, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 /** Id of the item that lifts the filter and shows everyone. */
 const ALL = 'ALL';
 
 /**
- * Filter of the teacher panel (HU12) as a drop-down menu, so it takes one button of room instead of
- * a whole group of options. The button names what is filtered and the choice in force, and the menu
- * marks the choice. The panel uses one for the risk level and another for the evolution.
+ * Filter of the teacher panel (HU12): it holds a value, so it is a `GenericSelect` with a visible
+ * label (not an action menu). The panel uses one for the risk level and another for the evolution.
  */
 @Component({
   selector: 'app-teacher-panel-filter-menu',
-  imports: [GenericDropdown],
+  imports: [GenericSelect],
   templateUrl: './filter-menu.component.html',
   styleUrl: './filter-menu.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TeacherPanelFilterMenuComponent {
-  /** What the menu filters by, e.g. "Riesgo"; it starts the text of the button. */
-  readonly title = input.required<string>();
+  /** What the select filters by, e.g. "Riesgo"; its visible label. */
+  readonly label = input.required<string>();
 
   /** One item per choice: everyone first, with its student count. */
   readonly options = input.required<GenericMenuItem[]>();
@@ -33,21 +29,15 @@ export class TeacherPanelFilterMenuComponent {
   /** Emits the id of the choice the user made. */
   readonly chosen = output<string>();
 
-  /** Text of the button: what is filtered and the choice in force. */
-  readonly buttonLabel = computed(() => {
-    const current = this.options().find(option => option.id === this.selected());
-    return `${this.title()}: ${current?.label ?? 'Todos'}`;
-  });
-
-  readonly items = computed(() =>
-    this.options().map(option =>
-      option.id === this.selected()
-        ? { ...option, label: `${SELECTED_MARK}${option.label}` }
-        : option,
-    ),
+  readonly selectOptions = computed<GenericSelectOption[]>(() =>
+    this.options().map(option => ({ value: option.id, label: option.label })),
   );
 
-  onSelect(item: GenericMenuItem): void {
-    this.chosen.emit(item.id);
-  }
+  /** The choice in force, or the first option (everyone) when it is not among the options. */
+  readonly value = computed(() => {
+    const options = this.options();
+    return options.some(option => option.id === this.selected())
+      ? this.selected()
+      : (options[0]?.id ?? ALL);
+  });
 }

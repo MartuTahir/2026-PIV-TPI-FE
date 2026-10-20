@@ -183,7 +183,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   const detailQuery = (): UsersQuery | undefined =>
     (usersResourceSpy.mock.calls[1][0] as () => UsersQuery | undefined)();
 
-  it('render_firstVisit_readsStudentsTabWithEightRowsPerPage', async () => {
+  it('render_firstVisit_readsStudentsTabWithTenRowsPerPage', async () => {
     // GIVEN
     const data = answer();
 
@@ -193,7 +193,7 @@ describe('AiConsumptionUsersPageComponent', () => {
     // THEN
     expect(component.role()).toBe('STUDENT');
     expect(component.query().role).toBe('STUDENT');
-    expect(component.query().size).toBe(8);
+    expect(component.query().size).toBe(10);
     expect(component.query().includeNonAi).toBe(false);
     // The page and the professor detail; the detail holds its request until it is opened.
     expect(usersResourceSpy).toHaveBeenCalledTimes(2);
@@ -301,7 +301,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       fixture.detectChanges();
     }
 
-    it('selectRole_professors_pagesEightRowsLikeTheStudentsTab', async () => {
+    it('selectRole_professors_pagesTenRowsLikeTheStudentsTab', async () => {
       // GIVEN
       await renderWithProfessors();
 
@@ -310,7 +310,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN
       expect(component.pageSize()).toBe(USERS_PAGE_SIZE);
-      expect(component.query().size).toBe(8);
+      expect(component.query().size).toBe(10);
     });
 
     it('selectRole_professors_showsProfessorsTableWithoutAllocationColumns', async () => {
@@ -408,7 +408,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     it('setPage_anotherPage_movesFocusToTheStartOfTheList', async () => {
       // GIVEN
-      await renderWithProfessors({ page: { number: 0, size: 8, totalItems: 20, totalPages: 3 } });
+      await renderWithProfessors({ page: { number: 0, size: 10, totalItems: 30, totalPages: 3 } });
       showProfessors();
 
       // WHEN
@@ -461,15 +461,15 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.loading()).toBe(true);
   });
 
-  it('render_moreRowsThanOnePage_showsCenteredPagerWithTranslatedLabels', async () => {
+  it('render_moreRowsThanOnePage_showsPagerWithTranslatedLabels', async () => {
     // GIVEN: more rows than one page
-    const data = answer({ page: { number: 0, size: 50, totalItems: 120, totalPages: 3 } });
+    const data = answer({ page: { number: 0, size: 10, totalItems: 120, totalPages: 12 } });
 
     // WHEN
     await render(data);
 
     // THEN: the kit draws its own summary in the user's language (no duplicate, no en/es mix)
-    const pager = host().querySelector('.pagination generic-pagination');
+    const pager = host().querySelector('.pager-row generic-pagination');
     expect(pager).not.toBeNull();
     expect(text()).toContain('Mostrando');
     expect(text()).toContain('120');
@@ -478,13 +478,13 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   it('render_answerWithTotalElementsInsteadOfTotalItems_keepsPagerAndItsTotal', async () => {
     // GIVEN: the usual Spring shape instead of the contract's total_items
-    const springPage = { number: 0, size: 8, totalElements: 30, totalPages: 4 };
+    const springPage = { number: 0, size: 10, totalElements: 30, totalPages: 4 };
 
     // WHEN
     await render(answer({ page: springPage as unknown as UsersPage }));
 
     // THEN: the pager follows the page count, and the summary never reads NaN
-    expect(host().querySelector('.pagination generic-pagination')).not.toBeNull();
+    expect(host().querySelector('.pager-row generic-pagination')).not.toBeNull();
     expect(component.pageTotal()).toBe(30);
     expect(text()).toContain('30');
     expect(text()).not.toContain('NaN');
