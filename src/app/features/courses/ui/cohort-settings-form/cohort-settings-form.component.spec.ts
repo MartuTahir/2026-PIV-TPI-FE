@@ -69,6 +69,27 @@ describe('CohortSettingsFormComponent', () => {
     component.saved.subscribe(changes => emitted.push(changes));
   });
 
+  it('explains the enrollment and the invitations inside their section', () => {
+    render();
+    const section = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-section="enrollment"]',
+    )!;
+    const labels = [...section.querySelectorAll('.help-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Inscripción', 'Ayuda: Invitaciones']);
+  });
+
+  it('shows each help next to the name of what it explains', () => {
+    render();
+    const names = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.help-row .legend-row'),
+    ].map(row => row.firstChild?.textContent?.trim());
+
+    expect(names).toEqual(['Inscripción', 'Invitaciones']);
+  });
+
   it('starts with the saved configuration and no pending changes', () => {
     render();
 

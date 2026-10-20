@@ -27,6 +27,16 @@ describe('AttendanceStudentLayoutPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('explains the attendance percentage next to the title, not inside it', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = [...host.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Porcentaje de asistencia']);
+    expect(host.querySelector('generic-title app-help-hint')).toBeNull();
+  });
+
   it('shows the title and the two sections a student can open', () => {
     const host = fixture.nativeElement as HTMLElement;
     const links = Array.from(host.querySelectorAll('nav.tabs a'));

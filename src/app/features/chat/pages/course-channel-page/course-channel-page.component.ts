@@ -92,8 +92,9 @@ const PRESENCE_OWNER = 'course-channel';
         (appeal)="appeals.open($event.id)"
         (mutedChange)="setMuted($event)"
         (jumpToLatest)="aroundMessageId.set(null)"
-      />
-      <app-chat-appeal-dock #appeals />
+      >
+        <app-chat-appeal-dock #appeals chatComposerTop />
+      </app-course-channel-view>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -251,6 +252,7 @@ export class CourseChannelPageComponent {
       status: message.status,
       displayMessage: message.displayMessage,
       appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
+      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,

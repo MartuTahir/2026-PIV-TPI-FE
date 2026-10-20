@@ -20,8 +20,15 @@ import {
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import {
+  MIN_PERIOD_DAYS,
+  defaultPeriodStartIsoDate,
+  periodDays as countPeriodDays,
+  todayIsoDate,
+} from '../../../../utils/date-range.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService, courseKpiCsvFileName } from '../../data-access/kpi-dashboard.service';
 import {
@@ -32,46 +39,6 @@ import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.compo
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
-
-/**
- * Returns ISO date string (YYYY-MM-DD) for a Date object.
- */
-function toIsoDateString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-/**
- * Default date range: 30 days up to today (HU22 / SYS-05).
- */
-export function defaultKpiDateRange(): { from: string; to: string } {
-  const today = new Date();
-  const past = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
-  return {
-    from: toIsoDateString(past),
-    to: toIsoDateString(today),
-  };
-}
-
-/**
- * Calculates calendar days between two ISO date strings (inclusive difference).
- */
-export function calculateDateDifferenceDays(
-  fromStr: string | null | undefined,
-  toStr: string | null | undefined,
-): number {
-  if (!fromStr || !toStr) {
-    return 0;
-  }
-  const fromTime = new Date(fromStr).getTime();
-  const toTime = new Date(toStr).getTime();
-  if (isNaN(fromTime) || isNaN(toTime) || toTime < fromTime) {
-    return -1;
-  }
-  return Math.round((toTime - fromTime) / (1000 * 60 * 60 * 24));
-}
 
 /**
  * KPI dashboard page (HU13 / #322, HU22 / S3-26): the CSAT cards with the sample-insufficient
@@ -139,34 +106,31 @@ export class KpiDashboardPageComponent {
       null,
   );
 
-  /** Initial 30-day default period (HU22 / SYS-05). */
-  private readonly initialDateRange = defaultKpiDateRange();
-
-  /** Start date filter for CSV export. */
-  readonly fromDate = signal<string>(this.initialDateRange.from);
+  /** Start date filter for CSV export: the default period is the last 30 days (S3-24). */
+  readonly fromDate = signal<string>(defaultPeriodStartIsoDate());
 
   /** End date filter for CSV export. */
-  readonly toDate = signal<string>(this.initialDateRange.to);
+  readonly toDate = signal<string>(todayIsoDate());
 
-  /** Difference in calendar days for the selected period. */
-  readonly periodDays = computed(() => calculateDateDifferenceDays(this.fromDate(), this.toDate()));
+  /** Calendar days of the selected period, both ends included, as the backend counts them. */
+  readonly periodDays = computed(() => countPeriodDays(this.fromDate(), this.toDate()));
 
   /** Validation error message for the selected period, or null when valid. */
   readonly periodError = computed<string | null>(() => {
     if (!this.fromDate() || !this.toDate()) {
       return 'Debe ingresar las fechas Desde y Hasta.';
     }
-    const days = this.periodDays();
-    if (days < 0) {
+    if (this.toDate() < this.fromDate()) {
+      // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
       return 'La fecha Desde no puede ser posterior a la fecha Hasta.';
     }
-    if (days < 7) {
-      return 'El período mínimo es de 7 días (SYS-05).';
+    if (this.periodDays() < MIN_PERIOD_DAYS) {
+      return REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT;
     }
     return null;
   });
 
-  /** Whether the current date range is invalid (SYS-05). */
+  /** Whether the current date range is invalid. */
   readonly isPeriodInvalid = computed(() => this.periodError() !== null);
 
   /** Whether a CSV download request is currently executing. */

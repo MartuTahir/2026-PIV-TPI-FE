@@ -35,6 +35,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
@@ -496,7 +497,7 @@ export class CourseGoalsManagePageComponent {
       rawStatus: g.status,
       title: g.title,
       status: this.statusText(g, now),
-      progress: `${g.confirmedAmount} / ${g.targetAmount} (${goalOverTargetPercent(g) ?? g.progressPercent}%)`,
+      progress: `${formatCoinAmount(this.i18n, g.confirmedAmount)} / ${formatCoinAmount(this.i18n, g.targetAmount)} (${goalOverTargetPercent(g) ?? g.progressPercent}%)`,
       contributors: String(g.contributorsCount),
       closesAt:
         parseMarketDateTime(g.closesAt)?.toLocaleString(this.i18n.locale(), {

@@ -55,6 +55,34 @@ describe('badges-mapper', () => {
       expect(result.criterionValue).toBe(500);
       expect(result.iconCode).toBe('GENERIC_STAR');
     });
+
+    it('sends the description the teacher wrote on an edit, trimmed (T-30.1)', () => {
+      const edited: NewBadge = {
+        name: 'Gran Experto',
+        description: '  Llegá a 500 de XP en el curso.  ',
+        icon: 'GENERIC_STAR',
+        type: 'CROSS_CUTTING',
+        criterion: 'MIN_XP',
+        valueCriterion: 500,
+      };
+
+      expect(toBackendBadgeRequest(edited).description).toBe('Llegá a 500 de XP en el curso.');
+    });
+
+    it('falls back to the description built from the rule when the edited one is left blank (T-30.1)', () => {
+      const base: NewBadge = {
+        name: 'Gran Experto',
+        icon: 'GENERIC_STAR',
+        type: 'CROSS_CUTTING',
+        criterion: 'MIN_XP',
+        valueCriterion: 500,
+      };
+      const built = toBackendBadgeRequest(base).description;
+
+      expect(built).not.toBe('');
+      expect(toBackendBadgeRequest({ ...base, description: '' }).description).toBe(built);
+      expect(toBackendBadgeRequest({ ...base, description: '   ' }).description).toBe(built);
+    });
   });
 
   describe('backendStudentBadgeToStudentBadge', () => {

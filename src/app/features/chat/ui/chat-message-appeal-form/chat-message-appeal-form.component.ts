@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -8,14 +10,15 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericTextarea } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LocalChatMessage } from '../../data-access/chat.models';
 
 const MIN_REASON_LENGTH = 10;
 const MAX_REASON_LENGTH = 500;
+
+let nextFormId = 0;
 
 /** Payload emitted when a student asks for professor review of a blocked message. */
 export interface ChatMessageAppealPayload {
@@ -23,28 +26,27 @@ export interface ChatMessageAppealPayload {
   readonly reason: string;
 }
 
-/** Modal for requesting professor review of a blocked chat message. */
+/**
+ * Form for requesting professor review of a blocked chat message. It sits in the conversation,
+ * right above the composer, instead of a modal: the chat stays in sight while the student writes.
+ */
 @Component({
-  selector: 'app-chat-message-appeal-modal',
+  selector: 'app-chat-message-appeal-form',
   standalone: true,
-  imports: [
-    OverlayFocusDirective,
-    TPipe,
-    GenericButton,
-    GenericCallout,
-    GenericModal,
-    GenericTextarea,
-  ],
+  imports: [TPipe, GenericButton, GenericCallout, GenericTextarea],
   template: `
-    <generic-modal
-      [open]="true"
-      [title]="'chat.appeal.title' | t"
-      [subtitle]="'chat.appeal.subtitle' | t"
-      size="md"
-      [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
-    >
-      <form class="appeal-form" (submit)="submit($event)" novalidate>
+    <section class="appeal-form" [attr.aria-labelledby]="titleId">
+      <div class="appeal-form__heading">
+        <h3 class="appeal-form__title" [id]="titleId">{{ 'chat.appeal.title' | t }}</h3>
+        <p class="appeal-form__subtitle">{{ 'chat.appeal.subtitle' | t }}</p>
+      </div>
+
+      <form
+        class="appeal-form__body"
+        novalidate
+        (submit)="submit($event)"
+        (keydown.escape)="onEscape($event)"
+      >
         <generic-callout tone="warning" [title]="'chat.appeal.reviewNoticeTitle' | t">
           <p>{{ 'chat.appeal.reviewNotice' | t }}</p>
         </generic-callout>
@@ -58,7 +60,7 @@ export interface ChatMessageAppealPayload {
         <generic-textarea
           [label]="'chat.appeal.reasonLabel' | t"
           [placeholder]="'chat.appeal.reasonPlaceholder' | t"
-          [rows]="5"
+          [rows]="4"
           [showCount]="true"
           [maxLength]="maxLength"
           [error]="reasonError()"
@@ -71,12 +73,12 @@ export interface ChatMessageAppealPayload {
           {{ 'chat.appeal.help' | t }}
         </p>
 
-        <div class="appeal-form__actions" footer>
+        <div class="appeal-form__actions">
           <generic-button
             type="button"
             variant="ghost"
             [disabled]="submitting()"
-            (click)="cancelled.emit()"
+            (click)="cancel()"
           >
             {{ 'chat.appeal.cancel' | t }}
           </generic-button>
@@ -85,10 +87,35 @@ export interface ChatMessageAppealPayload {
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </section>
   `,
   styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+
     .appeal-form {
+      display: grid;
+      gap: 0.75rem;
+      padding: 1rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-control);
+      background: var(--tpi-surface);
+    }
+
+    .appeal-form__heading {
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .appeal-form__title {
+      margin: 0;
+      font-size: var(--fs-ui);
+      color: var(--tpi-text);
+    }
+
+    .appeal-form__body {
       display: grid;
       gap: 1rem;
     }
@@ -97,9 +124,10 @@ export interface ChatMessageAppealPayload {
       margin: 0;
     }
 
+    .appeal-form__subtitle,
     .appeal-form__help {
-      color: var(--tpi-text-secondary, #4b5563);
-      font-size: 0.875rem;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
       line-height: 1.35;
     }
 
@@ -118,8 +146,12 @@ export interface ChatMessageAppealPayload {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChatMessageAppealModalComponent {
+export class ChatMessageAppealFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Id of the heading that names the form. */
+  protected readonly titleId = `chat-appeal-form-title-${nextFormId++}`;
 
   readonly message = input.required<LocalChatMessage>();
   readonly submitting = input(false);
@@ -155,6 +187,24 @@ export class ChatMessageAppealModalComponent {
   submit(event: SubmitEvent): void {
     event.preventDefault();
     this.submitReason();
+  }
+
+  constructor() {
+    // The form opens from the "Apelar" action of a message: the focus follows it to the reason.
+    afterNextRender(() => {
+      this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+    });
+  }
+
+  cancel(): void {
+    if (this.submitting()) return;
+    this.cancelled.emit();
+  }
+
+  /** Escape closes the form only, not the chat panel around it. */
+  onEscape(event: Event): void {
+    event.stopPropagation();
+    this.cancel();
   }
 
   submitFromShortcut(event: Event): void {

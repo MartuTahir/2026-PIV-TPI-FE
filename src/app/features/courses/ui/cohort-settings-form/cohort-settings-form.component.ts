@@ -25,6 +25,7 @@ import {
 
 import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
   CLASSROOM_MAX_LENGTH,
@@ -47,6 +48,7 @@ import {
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-general-links.component';
 
 /** Collapsible sections of the settings screen, in display order. */
@@ -120,6 +122,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -300,6 +303,18 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('enrollment', $event)"
         >
           <div class="group">
+            <!-- The section title is plain text in GenericDisclosure, so the help sits here. -->
+            <div class="help-row">
+              <span class="legend-row">
+                {{ 'courses.settingsForm.enrollment' | t }}
+                <app-help-hint [topic]="help.enrollment" />
+              </span>
+              <span class="legend-row">
+                {{ 'cohort.settings.invitations.legend' | t }}
+                <app-help-hint [topic]="help.invitations" />
+              </span>
+            </div>
+
             <div class="two-columns">
               <generic-input
                 [label]="'courses.settingsForm.enrollmentStart' | t"
@@ -529,6 +544,22 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
       justify-items: start;
     }
 
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .help-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-4);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
     .hint {
       margin: 0.25rem 0 0;
       font-size: 0.8rem;
@@ -675,6 +706,9 @@ export class CohortSettingsFormComponent {
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
+
+  /** Help of the enrollment and invitation fields, beside their legends. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly minInvitationLinkTtlHours = MIN_INVITATION_LINK_TTL_HOURS;
   readonly maxInvitationLinkTtlHours = MAX_INVITATION_LINK_TTL_HOURS;
   readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;

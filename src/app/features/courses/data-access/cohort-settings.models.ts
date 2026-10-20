@@ -17,8 +17,8 @@ export const MAX_STUDENTS_LIMIT = 350;
 
 /**
  * Hours an invitation link stays valid when the cohort configures none.
- * 72 h is the value the Courses backend resolves missing settings to
- * (`CohortInvitationRules.DEFAULT_LINK_TTL_HOURS`); keep both in sync.
+ * 72 h is the default of the Courses backend (CohortInvitationRules), which
+ * resolves missing settings to this same value.
  */
 export const DEFAULT_INVITATION_LINK_TTL_HOURS = 72;
 
