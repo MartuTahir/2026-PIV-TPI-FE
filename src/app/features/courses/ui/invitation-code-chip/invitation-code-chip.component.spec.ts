@@ -8,6 +8,16 @@ describe('InvitationCodeChipComponent', () => {
   let component: InvitationCodeChipComponent;
   let host: HTMLElement;
 
+  /** The real clipboard descriptor, restored after each test so the mock never leaks. */
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard');
+
+  function stubClipboard(writeText: (text: string) => Promise<void>): void {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+  }
+
   function render(code: string, layout: 'inline' | 'box' = 'inline'): void {
     fixture.componentRef.setInput('code', code);
     fixture.componentRef.setInput('layout', layout);
@@ -23,6 +33,14 @@ describe('InvitationCodeChipComponent', () => {
     fixture = TestBed.createComponent(InvitationCodeChipComponent);
     component = fixture.componentInstance;
     host = fixture.nativeElement as HTMLElement;
+  });
+
+  afterEach(() => {
+    if (clipboardDescriptor) {
+      Object.defineProperty(Navigator.prototype, 'clipboard', clipboardDescriptor);
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
   });
 
   it('shows the code with its caption and copy button', () => {
@@ -44,13 +62,9 @@ describe('InvitationCodeChipComponent', () => {
   it('copies the code to the clipboard', async () => {
     render('FRONT-2026');
     let copiedText = '';
-    Object.assign(navigator, {
-      clipboard: {
-        writeText: (text: string) => {
-          copiedText = text;
-          return Promise.resolve();
-        },
-      },
+    stubClipboard((text: string) => {
+      copiedText = text;
+      return Promise.resolve();
     });
 
     await component.copy();
@@ -61,9 +75,7 @@ describe('InvitationCodeChipComponent', () => {
 
   it('handles a clipboard failure gracefully', async () => {
     render('FRONT-2026');
-    Object.assign(navigator, {
-      clipboard: { writeText: () => Promise.reject(new Error('Permission denied')) },
-    });
+    stubClipboard(() => Promise.reject(new Error('Permission denied')));
 
     await component.copy();
 
