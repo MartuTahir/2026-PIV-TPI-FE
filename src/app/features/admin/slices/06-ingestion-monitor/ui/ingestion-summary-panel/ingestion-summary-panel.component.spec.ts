@@ -300,4 +300,107 @@ describe('IngestionSummaryPanelComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[role="tooltip"]')?.textContent,
     ).toBe('Atrasado: más de 15 min sin recibir eventos.');
   });
+
+  it('viewMode_initiallyCards_rendersCardsGrid', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.viewMode()).toBe('cards');
+    expect(element.querySelector('.source-grid')).not.toBeNull();
+    expect(element.querySelector('generic-table')).toBeNull();
+    expect(element.querySelector('generic-view-toggle')).not.toBeNull();
+  });
+
+  it('viewMode_switchedToList_rendersGenericTableWithColumns', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({
+        sourceTeam: 'T03',
+        eventsProcessed: 10,
+        deadLettered: 2,
+        errorRatio: 0.2,
+        healthStatus: 'DEGRADED',
+      }),
+    ]);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.viewMode.set('list');
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.source-grid')).toBeNull();
+    expect(element.querySelector('generic-table')).not.toBeNull();
+  });
+
+  it('table_actionClick_emitsSourceTeam', () => {
+    // GIVEN
+    const opened: string[] = [];
+    fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
+    fixture.componentRef.setInput('stats', [buildStats({ sourceTeam: 'T03' })]);
+    fixture.componentInstance.viewMode.set('list');
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.onTableAction({
+      row: { team: 'T03', name: 'Desafíos' },
+      action: { id: 'view-events', label: 'Ver eventos' },
+    });
+
+    // THEN
+    expect(opened).toEqual(['T03']);
+  });
+
+  it('table_sourceButtonClick_emitsSourceTeam', () => {
+    // GIVEN
+    const opened: string[] = [];
+    fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
+    fixture.componentRef.setInput('stats', [buildStats({ sourceTeam: 'T03' })]);
+    fixture.componentInstance.viewMode.set('list');
+    fixture.detectChanges();
+
+    // WHEN
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.table-source-button',
+    );
+    button?.click();
+
+    // THEN
+    expect(opened).toEqual(['T03']);
+  });
+
+  it('tableRows_computesFormattedFieldsAndErrorRatio', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({
+        sourceTeam: 'T03',
+        eventsProcessed: 20,
+        duplicatesDiscarded: 5,
+        deadLettered: 2,
+        errorRatio: 0.1,
+        eventsLastHour: 7,
+        healthStatus: 'HEALTHY',
+      }),
+    ]);
+    fixture.detectChanges();
+
+    // WHEN
+    const rows = fixture.componentInstance.tableRows();
+
+    // THEN
+    expect(rows.length).toBe(1);
+    expect(rows[0]['team']).toBe('T03');
+    expect(rows[0]['name']).toBe('Desafíos');
+    expect(rows[0]['processed']).toBe(20);
+    expect(rows[0]['duplicates']).toBe(5);
+    expect(rows[0]['deadLettered']).toBe(2);
+    expect(rows[0]['errorRatio']).toBe('10 %');
+    expect(rows[0]['eventsLastHour']).toBe(7);
+  });
 });

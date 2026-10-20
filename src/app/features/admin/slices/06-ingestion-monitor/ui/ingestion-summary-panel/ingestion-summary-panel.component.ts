@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 
-import { GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericEmptyState,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTableAction,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
 
 import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
@@ -51,16 +60,39 @@ export function describeAge(minutes: number | null): string {
   return `hace ${Math.floor(minutes / (24 * 60))} d`;
 }
 
+/** Columns of the sources summary table in list view. */
+export const SUMMARY_TABLE_COLUMNS: GenericTableColumn[] = [
+  { key: 'name', header: 'Tema', sortable: true },
+  { key: 'health', header: 'Estado' },
+  { key: 'age', header: 'Último evento', sortable: true },
+  { key: 'eventsLastHour', header: 'Última hora', sortable: true },
+  { key: 'processed', header: 'Procesados', sortable: true },
+  { key: 'duplicates', header: 'Duplicados', sortable: true },
+  { key: 'deadLettered', header: 'Errores', sortable: true },
+  { key: 'errorRatio', header: 'Tasa de error', sortable: true },
+];
+
+/** Row actions for the sources summary table. */
+export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
+  { id: 'view-events', label: 'Ver eventos' },
+];
+
 /**
- * Overview of the ingestion monitor (S7, HU08/HU10/HU21): one card per source, the ones
- * that need attention first, each with its health light, the age of its last event, its
- * events in the last hour and error ratio (when the backend sends them) and its
- * processed / duplicate / failed counters. A card opens that source's events.
+ * Overview of the ingestion monitor (S7, HU08/HU10/HU21, Taiga #11107): dual view (cards and table)
+ * of event producer sources, with their health light, age of last event, events per hour,
+ * processed/duplicate/failed counters and explicit error ratio column.
  */
 @Component({
   selector: 'app-ingestion-summary-panel',
   standalone: true,
-  imports: [DatePipe, GenericEmptyState, SourceHealthBadgeComponent],
+  imports: [
+    DatePipe,
+    GenericEmptyState,
+    GenericTable,
+    GenericTableCell,
+    GenericViewToggle,
+    SourceHealthBadgeComponent,
+  ],
   template: `
     @if (cards().length === 0) {
       <generic-empty-state
@@ -68,79 +100,124 @@ export function describeAge(minutes: number | null): string {
         description="El backend no informó ninguna fuente de eventos."
       />
     } @else {
-      <p class="sources-summary" [class.needs-attention]="attentionCount() > 0" aria-live="polite">
-        {{ summaryLabel() }}
-      </p>
+      <div class="panel-header">
+        <p
+          class="sources-summary"
+          [class.needs-attention]="attentionCount() > 0"
+          aria-live="polite"
+        >
+          {{ summaryLabel() }}
+        </p>
+        <generic-view-toggle
+          [mode]="viewMode()"
+          (modeChange)="viewMode.set($event)"
+          cardsTitle="Ver como tarjetas"
+          listTitle="Ver como tabla"
+        />
+      </div>
 
-      <!-- The card opens through its button, stretched over the whole card; the health light
-           stays above it as its own control, since a tooltip trigger cannot sit inside a button. -->
-      <ul class="source-grid">
-        @for (card of cards(); track card.stats.sourceTeam) {
-          <li
-            class="source-card"
-            [class.is-late]="card.health === 'STALE'"
-            [class.is-degraded]="card.health === 'DEGRADED'"
-          >
-            <span class="source-top">
-              <button
-                type="button"
-                class="source-open"
-                [attr.aria-label]="'Ver eventos de ' + card.name"
-                (click)="sourceSelect.emit(card.stats.sourceTeam)"
-              >
-                <span class="source-name">{{ card.name }}</span>
-              </button>
-              <app-source-health-badge class="source-health" [stats]="card.stats" />
-            </span>
-            <time
-              class="last-event"
-              [attr.datetime]="card.stats.lastEventAt"
-              [attr.title]="
-                card.stats.lastEventAt
-                  ? 'Último evento: ' + (card.stats.lastEventAt | date: 'dd/MM/yyyy HH:mm:ss')
-                  : null
-              "
+      @if (viewMode() === 'cards') {
+        <!-- The card opens through its button, stretched over the whole card; the health light
+             stays above it as its own control, since a tooltip trigger cannot sit inside a button. -->
+        <ul class="source-grid">
+          @for (card of cards(); track card.stats.sourceTeam) {
+            <li
+              class="source-card"
+              [class.is-late]="card.health === 'STALE'"
+              [class.is-degraded]="card.health === 'DEGRADED'"
             >
-              Último evento {{ card.age }}
-            </time>
-            @if (card.eventsLastHour !== null || card.errorRatio !== null) {
-              <span class="counters">
-                @if (card.eventsLastHour !== null) {
-                  <span>
-                    <b>{{ card.eventsLastHour }}</b>
-                    en la última hora
-                  </span>
-                }
-                @if (card.errorRatio !== null) {
-                  <span [class.has-dead-letters]="card.health === 'DEGRADED'">
-                    <b>{{ card.errorRatio }}</b>
-                    de errores (histórico)
-                  </span>
-                }
+              <span class="source-top">
+                <button
+                  type="button"
+                  class="source-open"
+                  [attr.aria-label]="'Ver eventos de ' + card.name"
+                  (click)="sourceSelect.emit(card.stats.sourceTeam)"
+                >
+                  <span class="source-name">{{ card.name }}</span>
+                </button>
+                <app-source-health-badge class="source-health" [stats]="card.stats" />
               </span>
-            }
-            <span class="counters">
-              <span>
-                <b>{{ card.stats.eventsProcessed }}</b>
-                procesados
-              </span>
-              <span>
-                <b>{{ card.stats.duplicatesDiscarded }}</b>
-                duplicados
-              </span>
-              <span
-                class="dead-letters"
-                [class.has-dead-letters]="card.stats.deadLettered > 0"
-                title="Eventos que no se pudieron procesar"
+              <time
+                class="last-event"
+                [attr.datetime]="card.stats.lastEventAt"
+                [attr.title]="
+                  card.stats.lastEventAt
+                    ? 'Último evento: ' + (card.stats.lastEventAt | date: 'dd/MM/yyyy HH:mm:ss')
+                    : null
+                "
               >
-                <b>{{ card.stats.deadLettered }}</b>
-                con error
+                Último evento {{ card.age }}
+              </time>
+              @if (card.eventsLastHour !== null || card.errorRatio !== null) {
+                <span class="counters">
+                  @if (card.eventsLastHour !== null) {
+                    <span>
+                      <b>{{ card.eventsLastHour }}</b>
+                      en la última hora
+                    </span>
+                  }
+                  @if (card.errorRatio !== null) {
+                    <span [class.has-dead-letters]="card.health === 'DEGRADED'">
+                      <b>{{ card.errorRatio }}</b>
+                      de errores (histórico)
+                    </span>
+                  }
+                </span>
+              }
+              <span class="counters">
+                <span>
+                  <b>{{ card.stats.eventsProcessed }}</b>
+                  procesados
+                </span>
+                <span>
+                  <b>{{ card.stats.duplicatesDiscarded }}</b>
+                  duplicados
+                </span>
+                <span
+                  class="dead-letters"
+                  [class.has-dead-letters]="card.stats.deadLettered > 0"
+                  title="Eventos que no se pudieron procesar"
+                >
+                  <b>{{ card.stats.deadLettered }}</b>
+                  con error
+                </span>
               </span>
+              <span class="open-hint" aria-hidden="true">Ver eventos →</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <generic-table
+          [columns]="tableColumns"
+          [rows]="tableRows()"
+          [actions]="tableActions"
+          [pageSize]="10"
+          [searchable]="false"
+          caption="Resumen de fuentes de ingesta"
+          (actionClick)="onTableAction($event)"
+        >
+          <ng-template genericTableCell="health" let-row>
+            @if (rowHealth(row); as stats) {
+              <app-source-health-badge [stats]="stats" />
+            }
+          </ng-template>
+          <ng-template genericTableCell="name" let-row>
+            <button
+              type="button"
+              class="table-source-button"
+              [attr.aria-label]="'Ver eventos de ' + row.name"
+              (click)="onSourceClick(row)"
+            >
+              {{ row.name }}
+            </button>
+          </ng-template>
+          <ng-template genericTableCell="errorRatio" let-row>
+            <span [class.table-error-highlight]="row.isDegraded">
+              {{ row.errorRatio }}
             </span>
-            <span class="open-hint" aria-hidden="true">Ver eventos →</span>
-          </li>
-        }
-      </ul>
+          </ng-template>
+        </generic-table>
+      }
 
       <p class="threshold-note">
         Atrasado: más de {{ thresholdMinutes() }} min sin recibir eventos.
@@ -152,6 +229,31 @@ export function describeAge(minutes: number | null): string {
       :host {
         display: grid;
         gap: 0.75rem;
+      }
+
+      .panel-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .table-source-button {
+        all: unset;
+        cursor: pointer;
+        color: var(--tpi-primary);
+        font-weight: 600;
+        text-decoration: underline;
+      }
+
+      .table-source-button:hover {
+        color: var(--tpi-primary-hover, var(--tpi-primary));
+      }
+
+      .table-error-highlight {
+        color: var(--tpi-danger);
+        font-weight: 600;
       }
 
       .sources-summary {
@@ -300,6 +402,48 @@ export class IngestionSummaryPanelComponent {
   readonly stats = input.required<SourceIngestionStats[]>();
   /** Emits the source team whose events the admin wants to see. */
   readonly sourceSelect = output<string>();
+
+  /** Current layout mode: cards grid or structured table. */
+  readonly viewMode = signal<ViewMode>('cards');
+
+  readonly tableColumns = SUMMARY_TABLE_COLUMNS;
+  readonly tableActions = SUMMARY_TABLE_ACTIONS;
+
+  /** Rows for the summary table view, enriched with formatted numbers and health stats. */
+  readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.cards().map(card => ({
+      team: card.stats.sourceTeam,
+      name: card.name,
+      health: card.health,
+      age: card.age,
+      eventsLastHour: card.eventsLastHour ?? '—',
+      processed: card.stats.eventsProcessed,
+      duplicates: card.stats.duplicatesDiscarded,
+      deadLettered: card.stats.deadLettered,
+      errorRatio: card.errorRatio ?? '0 %',
+      isDegraded: card.health === 'DEGRADED',
+    })),
+  );
+
+  /** Extracts the typed SourceIngestionStats from a table row for the health badge. */
+  rowHealth(row: GenericTableRow): SourceIngestionStats | null {
+    const team = typeof row['team'] === 'string' ? row['team'] : '';
+    return this.stats().find(s => s.sourceTeam === team) ?? null;
+  }
+
+  /** Emits the selected source team when clicking the topic name button. */
+  onSourceClick(row: GenericTableRow): void {
+    if (typeof row['team'] === 'string') {
+      this.sourceSelect.emit(row['team']);
+    }
+  }
+
+  /** Emits the selected source team when an action button is clicked in the table. */
+  onTableAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    if (typeof event.row['team'] === 'string') {
+      this.sourceSelect.emit(event.row['team']);
+    }
+  }
 
   /** Sources that need attention first (late or never published, then with errors), then by name. */
   readonly cards = computed<SourceSummaryCard[]>(() =>
