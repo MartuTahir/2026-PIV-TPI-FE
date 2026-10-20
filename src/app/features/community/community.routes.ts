@@ -14,6 +14,12 @@ export const COMMUNITY_ROUTES: Routes = [
     component: CommunityPageComponent,
   },
   {
+    path: 'posts/:postId',
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/thread-page/thread-page.component').then(m => m.ThreadPageComponent),
+  },
+  {
     path: 'access-denied',
     component: CommunityAccessDeniedPageComponent,
   },
