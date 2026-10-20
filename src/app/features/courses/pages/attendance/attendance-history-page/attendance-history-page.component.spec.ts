@@ -246,15 +246,15 @@ describe('AttendanceHistoryPageComponent', () => {
     expect(saveStudentObservation).toHaveBeenCalledWith('cohort-1', 's2', 'Justificó por salud');
   });
 
-  it('explains in a "?" next to the title of the alerts that the notes reach the student', () => {
+  it('explains the absence alert next to the title of the alerts, not inside it', () => {
     const alerts = openAlerts();
-    const help = fixture.debugElement
-      .queryAll(By.directive(AttendanceHelpComponent))
-      .find(element => alerts.contains(element.nativeElement as Node))!
-      .componentInstance as AttendanceHelpComponent;
+    const labels = [...alerts.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
 
-    expect(alerts.querySelector('.title-row app-attendance-help')).not.toBeNull();
-    expect(help.text()).toContain('se le muestra al alumno');
+    expect(labels).toEqual(['Ayuda: Alerta por faltas']);
+    expect(alerts.querySelector('h2 app-help-hint')).toBeNull();
+    expect(alerts.querySelector('app-attendance-help')).toBeNull();
   });
 
   it('lists only the flagged students in the alerts', () => {

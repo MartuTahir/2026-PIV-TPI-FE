@@ -17,7 +17,7 @@ import type { CohortParticipantPageResponse } from '../../../courses/data-access
 import type { EnrollmentPageResponse } from '../../../courses/data-access/enrollment.models';
 import { AvatarService } from '../../../roadmap/data-access/avatar/avatar.service';
 import { RankingDataPort, RankingFailure, RankingLoadError } from '../ranking-data.port';
-import { RankingView } from '../ranking.models';
+import { RankingOrder, RankingView } from '../ranking.models';
 import { BackendRankingView } from './backend-ranking.dto';
 import { SelfProfile, StudentIdentity, toRankingView } from './ranking-mapper';
 
@@ -268,6 +268,19 @@ export class HttpRankingAdapter extends RankingDataPort {
       map(account => (account?.maxLives && account.maxLives > 0 ? account.maxLives : null)),
       catchError(() => of(null)),
     );
+  }
+
+  /**
+   * Updates the ordering criterion (XP vs SCORE) of the roadmap (T-45.11).
+   */
+  override updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void> {
+    return this.http
+      .patch<ApiResponse<unknown>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`,
+        { rankingOrder: order },
+        quiet(),
+      )
+      .pipe(map((): void => undefined));
   }
 
   /** The own row shows the session's name and the "My character" avatar. */
