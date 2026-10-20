@@ -178,6 +178,51 @@ function defaultFilesFor(id) {
       path: 'tests/grading.yml',
       content: yaml,
     },
+    {
+      path: 'tests/src/test/java/ar/edu/utn/dijkstra/BasicDijkstraTest.java',
+      content: `package ar.edu.utn.dijkstra;
+
+import org.junit.jupiter.api.Test;
+
+public class BasicDijkstraTest {
+    @Test
+    void testCaminoDirectoDosNodos() {}
+
+    @Test
+    void testGrafoLineaSimple() {}
+}
+`,
+    },
+    {
+      path: 'tests/src/test/java/ar/edu/utn/dijkstra/ComplexGraphTest.java',
+      content: `package ar.edu.utn.dijkstra;
+
+import org.junit.jupiter.api.Test;
+
+public class ComplexGraphTest {
+    @Test
+    void testGrafoConCiclosPonderados() {}
+
+    @Test
+    void testGrafoDesconexoInfinito() {}
+}
+`,
+    },
+    {
+      path: 'tests/src/test/java/ar/edu/utn/dijkstra/StressPerformanceTest.java',
+      content: `package ar.edu.utn.dijkstra;
+
+import org.junit.jupiter.api.Test;
+
+public class StressPerformanceTest {
+    @Test
+    void testGrafoMilNodos() {}
+
+    @Test
+    void testMatrizAdyacenciaGigante() {}
+}
+`,
+    },
   ];
 }
 

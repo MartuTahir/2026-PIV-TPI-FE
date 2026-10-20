@@ -61,6 +61,20 @@ export class TestTotalsComponent {
 
   readonly validating = computed(() => this.validationStatus() === 'validating');
 
+  readonly displayedServerErrors = computed(() =>
+    this.serverErrors().filter(error => error.rule !== 'POINTS_SUM'),
+  );
+
+  readonly validateDisabled = computed(() => this.validating() || this.totals().points !== 100);
+
+  readonly validateDisabledReason = computed(() => {
+    this.i18n.lang();
+    if (this.totals().points !== 100) {
+      return this.i18n.t('autoGrading.totals.validateNeeds100');
+    }
+    return '';
+  });
+
   /** Overlaps indicator of T7: not validated, none, or the number of `OVERLAP` errors. */
   readonly overlapsText = computed(() => {
     this.i18n.lang();
@@ -99,24 +113,25 @@ export class TestTotalsComponent {
   readonly limitErrors = computed(() => totalsLimitErrors(this.totals()));
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
 
-  readonly summary = computed(() => {
+  readonly countsText = computed(() => {
     this.i18n.lang();
-    const { tests, methods, points } = this.totals();
-    const { kind, amount } = this.status();
-    const statusText =
-      kind === 'complete'
-        ? this.i18n.t('autoGrading.totals.complete', { p: points })
-        : this.i18n.t(
-            amount === 1 ? `autoGrading.totals.${kind}One` : `autoGrading.totals.${kind}`,
-            { n: amount, p: points },
-          );
-    return this.i18n.t('autoGrading.totals.summary', {
-      n: tests,
-      m: methods,
-
-      status: statusText,
-    });
+    const { tests, methods } = this.totals();
+    return this.i18n.t('autoGrading.totals.counts', { n: tests, m: methods });
   });
+
+  readonly pointsStatusText = computed(() => {
+    this.i18n.lang();
+    const { points } = this.totals();
+    const { kind, amount } = this.status();
+    return kind === 'complete'
+      ? this.i18n.t('autoGrading.totals.complete', { p: points })
+      : this.i18n.t(amount === 1 ? `autoGrading.totals.${kind}One` : `autoGrading.totals.${kind}`, {
+          n: amount,
+          p: points,
+        });
+  });
+
+  readonly summary = computed(() => `${this.countsText()} · ${this.pointsStatusText()}`);
 
   /** Why the split button is disabled, or an empty string when it is enabled. */
   readonly splitDisabledReason = computed(() => {

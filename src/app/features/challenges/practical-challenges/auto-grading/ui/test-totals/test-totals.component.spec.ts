@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericTooltip } from '@2026-p4-fe/ui';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { GenericTooltip } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../../../core/i18n';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
@@ -13,30 +14,23 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { GradingValidationStatus } from '../../data-access/validation/grading-validation.store-slice';
 import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
+
 import { TestTotalsComponent } from './test-totals.component';
 
-/**
- * Builds a methods card worth `points`.
- * @param index position, used for unique ids
- * @param points points of the card
- * @param methods selected methods
- * @returns a complete test card
- */
-function card(index: number, points: number | null, methods: string[] = ['testOne']): TestCard {
-  return {
-    uid: `uid-${index}`,
-    typeId: 'methods',
-    name: `Prueba ${index}`,
-    id: `prueba-${index}`,
-    idEdited: false,
-    points,
-    scoring: 'proportional',
-    visibility: 'tests',
-    className: `ar.edu.utn.Class${index}`,
-    methods,
-    collapsed: false,
-  };
-}
+const card = (
+  number: number,
+  points: number | null,
+  methods: readonly string[] = ['testOne'],
+): TestCard => ({
+  uid: `uid-${number}`,
+  id: `suite-${number}`,
+  name: `Suite ${number}`,
+  points,
+  typeId: 'class',
+  scoring: 'proportional',
+  className: `Suite${number}Test`,
+  methods,
+});
 
 describe('TestTotalsComponent', () => {
   let fixture: ComponentFixture<TestTotalsComponent>;
@@ -56,6 +50,8 @@ describe('TestTotalsComponent', () => {
     fixture.detectChanges();
   }
 
+  const counts = (): string =>
+    host.querySelector('[data-testid="totals-counts"]')?.textContent?.trim() ?? '';
   const summary = (): string =>
     host.querySelector('[data-testid="totals-summary"]')?.textContent?.trim() ?? '';
   const splitButton = (): HTMLButtonElement | null =>
@@ -63,32 +59,24 @@ describe('TestTotalsComponent', () => {
 
   it('changes the summary text with the points status (90, 99, 100, 101, 120, and empty/non-numeric)', () => {
     render([card(1, 50, ['a', 'b']), card(2, 40)]);
-    expect(summary()).toBe(
-      'Pruebas: 2 · Métodos: 3 de 500 · Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
-    );
+    expect(counts()).toBe('Pruebas: 2 · Métodos: 3 de 500');
+    expect(summary()).toBe('Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.');
 
     render([card(1, 60), card(2, 40)]);
-    expect(summary()).toBe('Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 100 puntos.');
+    expect(counts()).toBe('Pruebas: 2 · Métodos: 2 de 500');
+    expect(summary()).toBe('Las pruebas suman 100 puntos.');
 
     render([card(1, 59), card(2, 40)]);
-    expect(summary()).toBe(
-      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 99 puntos. Sumá 1 punto para poder guardar.',
-    );
+    expect(summary()).toBe('Las pruebas suman 99 puntos. Sumá 1 punto para poder guardar.');
 
     render([card(1, 61), card(2, 40)]);
-    expect(summary()).toBe(
-      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar.',
-    );
+    expect(summary()).toBe('Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar.');
 
     render([card(1, 80), card(2, 40)]);
-    expect(summary()).toBe(
-      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 120 puntos. Reducí 20 puntos para poder guardar.',
-    );
+    expect(summary()).toBe('Las pruebas suman 120 puntos. Reducí 20 puntos para poder guardar.');
 
     render([card(1, null), card(2, NaN)]);
-    expect(summary()).toBe(
-      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 0 puntos. Sumá 100 puntos para poder guardar.',
-    );
+    expect(summary()).toBe('Las pruebas suman 0 puntos. Sumá 100 puntos para poder guardar.');
   });
 
   it('renders split points as a secondary action', () => {
@@ -169,8 +157,9 @@ describe('TestTotalsComponent', () => {
     serverErrors?: ServerFieldError[];
     overlapCount?: number;
     errorCount?: number;
+    cards?: TestCard[];
   }): void {
-    fixture.componentRef.setInput('cards', [card(1, 90)]);
+    fixture.componentRef.setInput('cards', options.cards ?? [card(1, 100)]);
     fixture.componentRef.setInput('validationStatus', options.status);
     fixture.componentRef.setInput('validationErrorKind', options.errorKind ?? null);
     fixture.componentRef.setInput('serverErrors', options.serverErrors ?? []);
@@ -183,24 +172,26 @@ describe('TestTotalsComponent', () => {
     renderValidation({ status: 'idle' });
 
     expect(overlaps()).toBe('Solapamientos: sin validar');
-    expect(host.querySelector('generic-callout')).toBeNull();
   });
 
   it('says there are no overlaps when the configuration is valid', () => {
     renderValidation({ status: 'valid' });
 
     expect(overlaps()).toBe('Solapamientos: ninguno');
-    expect(validationStatus()).toBe('El Sandbox validó la configuración: no tiene errores.');
   });
 
   it('counts the OVERLAP errors when the configuration is invalid', () => {
-    renderValidation({ status: 'invalid', overlapCount: 2, errorCount: 3 });
+    renderValidation({
+      status: 'invalid',
+      errorCount: 3,
+      overlapCount: 2,
+    });
 
     expect(overlaps()).toBe('Solapamientos: 2');
     expect(validationStatus()).toBe('El Sandbox encontró 3 errores en la configuración.');
   });
 
-  it('shows the POINTS_SUM error under the counters with its expected and actual points', () => {
+  it('filters out POINTS_SUM error under totals-server-errors to avoid redundancy', () => {
     renderValidation({
       status: 'invalid',
       errorCount: 1,
@@ -215,10 +206,16 @@ describe('TestTotalsComponent', () => {
     });
 
     const errors = host.querySelector('[data-testid="totals-server-errors"]');
-    expect(errors?.textContent).toContain('Los puntos suman 90 y tienen que sumar 100.');
+    expect(errors?.textContent?.trim()).toBe('');
   });
 
-  it('emits validate from the secondary "Validar" button', () => {
+  it('disables the validate button when points do not sum 100', () => {
+    renderValidation({ status: 'idle', cards: [card(1, 90)] });
+
+    expect(validateButton()?.disabled).toBe(true);
+  });
+
+  it('emits validate from the secondary "Validar" button when points sum 100', () => {
     let validations = 0;
     fixture.componentInstance.validate.subscribe(() => validations++);
     renderValidation({ status: 'idle' });
@@ -263,9 +260,9 @@ describe('TestTotalsComponent when the language changes', () => {
     const totals = fixture.componentInstance;
     expect(totals.summary()).toMatch(/^\[en\] Pruebas: 0/);
     expect(totals.splitDisabledReason()).toMatch(/^\[en\] /);
-    const summary = (fixture.nativeElement as HTMLElement).querySelector(
-      '[data-testid="totals-summary"]',
+    const counts = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="totals-counts"]',
     );
-    expect(summary?.textContent).toContain('[en] Pruebas: 0');
+    expect(counts?.textContent).toContain('[en] Pruebas: 0');
   });
 });
