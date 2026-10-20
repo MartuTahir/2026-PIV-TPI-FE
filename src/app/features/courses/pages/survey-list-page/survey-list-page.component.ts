@@ -3,10 +3,11 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -24,10 +25,11 @@ import { SurveysService } from '../../data-access/surveys.service';
   imports: [
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     TPipe,
   ],
@@ -39,8 +41,9 @@ import { SurveysService } from '../../data-access/surveys.service';
       </header>
 
       @if (loading()) {
-        <div class="loading-state">
-          <generic-spinner [label]="'surveys.list.loading' | t" />
+        <div class="surveys-grid" aria-busy="true">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
         </div>
       } @else if (error()) {
         <generic-callout tone="danger" [title]="'surveys.list.errorTitle' | t">
@@ -70,12 +73,13 @@ import { SurveysService } from '../../data-access/surveys.service';
                 </div>
 
                 <div class="card-actions">
-                  <generic-button
+                  <a
+                    genericButton
                     variant="primary"
                     [routerLink]="['/courses', survey.cohortId, 'survey']"
                   >
                     {{ 'surveys.list.startSurvey' | t }}
-                  </generic-button>
+                  </a>
                 </div>
               </div>
             </generic-card>
@@ -84,85 +88,7 @@ import { SurveysService } from '../../data-access/surveys.service';
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem 0;
-    }
-
-    .surveys-list-page {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-      max-width: 900px;
-      margin: 0 auto;
-    }
-
-    .page-header {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .page-subtitle {
-      margin: 0;
-      color: var(--tpi-text-muted, #64748b);
-      font-size: 0.9375rem;
-    }
-
-    .loading-state {
-      display: flex;
-      justify-content: center;
-      padding: 3rem 1rem;
-    }
-
-    .surveys-grid {
-      display: grid;
-      gap: 1rem;
-    }
-
-    .card-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      padding: 1.25rem;
-    }
-
-    .card-titles {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .subject-badge {
-      display: inline-block;
-      align-self: flex-start;
-      padding: 0.25rem 0.5rem;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      background: var(--accent-primary-fill, #e0f2fe);
-      color: var(--tpi-primary, #0284c7);
-      border-radius: var(--radius-control, 4px);
-    }
-
-    .survey-card-title {
-      margin: 0;
-      font-size: 1.125rem;
-    }
-
-    .survey-card-desc {
-      margin: 0;
-      font-size: 0.875rem;
-      color: var(--tpi-text-muted, #64748b);
-    }
-
-    .card-actions {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `,
+  styleUrl: './survey-list-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyListPageComponent implements OnInit {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GenericCallout, GenericTitle } from '@2026-p4-fe/ui';
 
@@ -21,7 +21,7 @@ import { TPipe } from '../../../../core/i18n';
 
       <div class="survey-titles">
         <generic-title [level]="1" class="survey-main-title">
-          {{ title() || ('surveys.header.defaultTitle' | t) }}
+          {{ effectiveTitle() || ('surveys.header.defaultTitle' | t) }}
         </generic-title>
         <div class="survey-meta">
           <span class="meta-item">
@@ -36,82 +36,13 @@ import { TPipe } from '../../../../core/i18n';
       </generic-callout>
     </header>
   `,
-  styles: `
-    :host {
-      display: block;
-      margin-bottom: 2rem;
-    }
-
-    .survey-header {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .institution-branding {
-      display: flex;
-      flex-direction: column;
-      gap: 0.125rem;
-      border-bottom: 2px solid var(--tpi-border, #e2e8f0);
-      padding-bottom: 0.75rem;
-    }
-
-    .institution-name {
-      font-size: 0.8125rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--tpi-primary, #0284c7);
-    }
-
-    .institution-faculty {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: var(--tpi-text-muted, #64748b);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .survey-titles {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .survey-main-title {
-      margin: 0;
-    }
-
-    .survey-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      font-size: 0.9375rem;
-    }
-
-    .meta-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      padding: 0.25rem 0.625rem;
-      background: var(--tpi-surface-variant, #f1f5f9);
-      border-radius: var(--radius-control, 6px);
-      border: 1px solid var(--tpi-border, #cbd5e1);
-    }
-
-    .meta-label {
-      font-weight: 600;
-      color: var(--tpi-text-muted, #64748b);
-    }
-
-    .meta-value {
-      font-weight: 700;
-      color: var(--tpi-text, #0f172a);
-    }
-  `,
+  styleUrl: './survey-header.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyHeaderComponent {
+  readonly surveyTitle = input<string>('');
   readonly title = input<string>('');
   readonly subjectName = input<string>('');
+
+  readonly effectiveTitle = computed(() => this.surveyTitle() || this.title());
 }

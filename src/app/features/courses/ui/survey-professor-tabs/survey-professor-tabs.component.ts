@@ -58,62 +58,7 @@ export interface ProfessorTabItem {
       }
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-      width: 100%;
-    }
-
-    .professor-eval-container {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .tabs-wrapper {
-      margin-bottom: 0.5rem;
-    }
-
-    .active-professor-card {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .professor-info-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      padding: 0.875rem 1rem;
-      background: var(--tpi-surface-variant, #f8fafc);
-      border: 1px solid var(--tpi-border, #cbd5e1);
-      border-radius: var(--radius-control, 6px);
-    }
-
-    .prof-identity {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    .prof-name {
-      font-weight: 700;
-      color: var(--tpi-text, #0f172a);
-    }
-
-    .prof-role {
-      font-size: 0.8125rem;
-      font-weight: 600;
-      padding: 0.125rem 0.5rem;
-      background: var(--tpi-surface, #ffffff);
-      border: 1px solid var(--tpi-border, #cbd5e1);
-      border-radius: var(--radius-control, 4px);
-      color: var(--tpi-primary, #0284c7);
-    }
-  `,
+  styleUrl: './survey-professor-tabs.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyProfessorTabsComponent {

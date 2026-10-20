@@ -15,7 +15,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericModal,
-  GenericSpinner,
+  GenericSkeleton,
   GenericStep,
   GenericStepper,
   GenericTextarea,
@@ -53,7 +53,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
     GenericButton,
     GenericBadge,
     GenericCallout,
-    GenericSpinner,
+    GenericSkeleton,
     GenericStepper,
     GenericTextarea,
     GenericTitle,
@@ -76,8 +76,8 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
     >
       <div class="survey-modal-content">
         @if (loading()) {
-          <div class="modal-loading-state">
-            <generic-spinner [label]="'surveys.respond.loading' | t" />
+          <div class="modal-loading-state" aria-busy="true">
+            <generic-skeleton variant="card" />
           </div>
         } @else if (loadError()) {
           <generic-callout tone="danger" [title]="'surveys.respond.errorTitle' | t">
@@ -93,7 +93,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
             </generic-callout>
 
             @if (steps().length > 1) {
-              <div class="stepper-container">
+              <div class="wizard-nav">
                 <generic-stepper
                   [steps]="steps()"
                   [currentIndex]="currentStepIndex()"
@@ -124,7 +124,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
                       />
                     } @else {
                       <generic-callout
-                        tone="neutral"
+                        tone="info"
                         [title]="'surveys.respond.noProfessorsTitle' | t"
                       >
                         <p>{{ 'surveys.respond.noProfessorsText' | t }}</p>
@@ -224,106 +224,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
       </div>
     </generic-modal>
   `,
-  styles: `
-    :host {
-      display: contents;
-    }
-
-    :host ::ng-deep .overlay {
-      align-items: flex-start !important;
-      padding-top: 2rem !important;
-      padding-bottom: 2rem !important;
-    }
-
-    :host ::ng-deep .panel {
-      max-height: calc(100vh - 4rem) !important;
-      display: flex !important;
-      flex-direction: column !important;
-      overflow: hidden !important;
-    }
-
-    :host ::ng-deep .tpi-modal-body {
-      overflow-y: auto !important;
-      max-height: calc(100vh - 13rem) !important;
-      padding-right: 0.5rem;
-    }
-
-    .survey-modal-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .modal-loading-state {
-      display: flex;
-      justify-content: center;
-      padding: 3rem 1rem;
-    }
-
-    .survey-body {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .stepper-container {
-      margin-bottom: 0.25rem;
-    }
-
-    .section-container {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .section-head {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: 1.0625rem;
-    }
-
-    .section-desc {
-      margin: 0;
-      font-size: 0.8125rem;
-      color: var(--tpi-text-muted, #64748b);
-    }
-
-    .section-questions {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .text-question-wrapper {
-      width: 100%;
-    }
-
-    .survey-modal-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-
-    .footer-progress {
-      display: flex;
-      align-items: center;
-    }
-
-    .footer-buttons {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-left: auto;
-    }
-  `,
+  styleUrl: './survey-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyModalComponent {

@@ -12,7 +12,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericSpinner,
+  GenericSkeleton,
   GenericStep,
   GenericStepper,
   GenericTextarea,
@@ -47,7 +47,7 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
     GenericButton,
     GenericBadge,
     GenericCallout,
-    GenericSpinner,
+    GenericSkeleton,
     GenericStepper,
     GenericTextarea,
     GenericTitle,
@@ -62,8 +62,9 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
   template: `
     <div class="survey-respond-page">
       @if (loading()) {
-        <div class="loading-state">
-          <generic-spinner [label]="'surveys.respond.loading' | t" />
+        <div class="loading-state" aria-busy="true">
+          <generic-skeleton variant="title" />
+          <generic-skeleton variant="card" />
         </div>
       } @else if (loadError()) {
         <generic-callout tone="danger" [title]="'surveys.respond.errorTitle' | t">
@@ -73,10 +74,13 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
           </generic-button>
         </generic-callout>
       } @else if (form(); as surveyForm) {
-        <app-survey-header [title]="surveyForm.title" [subjectName]="surveyForm.subjectName" />
+        <app-survey-header
+          [surveyTitle]="surveyForm.title"
+          [subjectName]="surveyForm.subjectName"
+        />
 
         @if (steps().length > 1) {
-          <div class="stepper-bar">
+          <div class="wizard-nav">
             <generic-stepper
               [steps]="steps()"
               [currentIndex]="currentStepIndex()"
@@ -106,7 +110,7 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
                     (answerSelected)="onAnswerSelected($event)"
                   />
                 } @else {
-                  <generic-callout tone="neutral" [title]="'surveys.respond.noProfessorsTitle' | t">
+                  <generic-callout tone="info" [title]="'surveys.respond.noProfessorsTitle' | t">
                     <p>{{ 'surveys.respond.noProfessorsText' | t }}</p>
                   </generic-callout>
                 }
@@ -210,94 +214,7 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
       }
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-      padding-bottom: 5rem;
-    }
-
-    .survey-respond-page {
-      max-width: 960px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-
-    .loading-state {
-      display: flex;
-      justify-content: center;
-      padding: 4rem 1rem;
-    }
-
-    .stepper-bar {
-      margin-bottom: 0.5rem;
-    }
-
-    .section-card {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-      padding: 1.5rem;
-      border: 1px solid var(--tpi-border, #cbd5e1);
-      border-radius: var(--radius-card, 8px);
-      background: var(--tpi-surface, #ffffff);
-    }
-
-    .section-header {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: 1.125rem;
-    }
-
-    .section-description {
-      margin: 0;
-      font-size: 0.875rem;
-      color: var(--tpi-text-muted, #64748b);
-    }
-
-    .section-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .text-question-card {
-      width: 100%;
-    }
-
-    .survey-action-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: var(--tpi-surface, #ffffff);
-      border-top: 1px solid var(--tpi-border, #cbd5e1);
-      padding: 0.875rem 1.5rem;
-      box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.05);
-      z-index: 100;
-    }
-
-    .action-bar-inner {
-      max-width: 960px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-
-    .step-controls {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-  `,
+  styleUrl: './survey-respond-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyRespondPageComponent implements OnInit {

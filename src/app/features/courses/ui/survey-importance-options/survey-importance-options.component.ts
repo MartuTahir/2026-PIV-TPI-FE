@@ -28,12 +28,13 @@ export const IMPORTANCE_OPTIONS: ImportanceOption[] = [
       <div class="question-header">
         <span class="prompt-text">{{ question().questionText }}</span>
         @if (question().required) {
-          <span class="required-star" [attr.title]="'surveys.matrix.required' | t">*</span>
+          <span class="required-star" aria-hidden="true">*</span>
         }
       </div>
 
       <div class="options-pills" role="radiogroup" [attr.aria-label]="question().questionText">
         @for (opt of options; track opt.code) {
+          <!-- ui-kit#165: custom pill radio button -->
           <button
             type="button"
             class="pill-btn"
@@ -49,88 +50,7 @@ export const IMPORTANCE_OPTIONS: ImportanceOption[] = [
       </div>
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-      width: 100%;
-    }
-
-    .importance-question {
-      padding: 1rem;
-      border: 1px solid var(--tpi-border, #cbd5e1);
-      border-radius: var(--radius-card, 8px);
-      background: var(--tpi-surface, #ffffff);
-      display: flex;
-      flex-direction: column;
-      gap: 0.875rem;
-    }
-
-    .question-header {
-      font-size: 0.9375rem;
-      font-weight: 600;
-      color: var(--tpi-text, #0f172a);
-      line-height: 1.4;
-      display: flex;
-      align-items: baseline;
-      gap: 0.25rem;
-    }
-
-    .required-star {
-      color: var(--tpi-danger, #ef4444);
-    }
-
-    .options-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .pill-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem 0.875rem;
-      border: 1px solid var(--tpi-border, #cbd5e1);
-      border-radius: var(--radius-control, 6px);
-      background: var(--tpi-surface-variant, #f8fafc);
-      color: var(--tpi-text, #0f172a);
-      font-size: 0.875rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .pill-btn:hover {
-      background: var(--tpi-surface-variant, #e2e8f0);
-      border-color: var(--tpi-primary, #0284c7);
-    }
-
-    .pill-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary, #0284c7);
-      outline-offset: 1px;
-    }
-
-    .pill-radio-dot {
-      width: 0.875rem;
-      height: 0.875rem;
-      border-radius: 50%;
-      border: 2px solid var(--tpi-border, #94a3b8);
-      background: transparent;
-      transition: all 0.15s ease;
-    }
-
-    .pill-btn.is-selected {
-      background: var(--accent-primary-fill, #e0f2fe);
-      border-color: var(--tpi-primary, #0284c7);
-      color: var(--tpi-primary, #0284c7);
-      font-weight: 600;
-    }
-
-    .pill-btn.is-selected .pill-radio-dot {
-      border-color: var(--tpi-primary, #0284c7);
-      background: var(--tpi-primary, #0284c7);
-      box-shadow: inset 0 0 0 2px var(--tpi-surface, #ffffff);
-    }
-  `,
+  styleUrl: './survey-importance-options.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyImportanceOptionsComponent {

@@ -20,7 +20,7 @@ import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models'
         <div class="header-left">
           <span class="prompt-text">{{ question().questionText }}</span>
           @if (question().required) {
-            <span class="required-star" [attr.title]="'surveys.matrix.required' | t">*</span>
+            <span class="required-star" aria-hidden="true">*</span>
           }
         </div>
 
@@ -45,113 +45,7 @@ import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models'
       </footer>
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-      width: 100%;
-    }
-
-    .nps-box {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    .nps-header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
-    .header-left {
-      display: flex;
-      align-items: baseline;
-      gap: 0.25rem;
-      flex: 1;
-    }
-
-    .prompt-text {
-      font-size: 0.9375rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      line-height: 1.45;
-    }
-
-    .required-star {
-      color: var(--accent-danger, #ef4444);
-      margin-left: 0.25rem;
-      font-weight: 700;
-    }
-
-    .nps-segmented-container {
-      width: 100%;
-    }
-
-    :host ::ng-deep .nps-segmented {
-      width: 100%;
-      display: flex;
-    }
-
-    :host ::ng-deep .nps-segmented .tpi-seg {
-      width: 100%;
-      display: flex;
-      background: var(--bg-surface-elevated, var(--bg-surface));
-      border: var(--border-width, 1px) solid var(--border-subtle);
-      border-radius: var(--radius-control);
-    }
-
-    :host ::ng-deep .nps-segmented .tpi-seg button {
-      flex: 1;
-      min-width: 0;
-      height: 44px;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      transition: all 0.15s ease;
-      border-right: 1px solid var(--border-subtle, rgba(125, 125, 125, 0.2));
-    }
-
-    :host ::ng-deep .nps-segmented .tpi-seg button:last-child {
-      border-right: none;
-    }
-
-    :host ::ng-deep .nps-segmented .tpi-seg button:hover {
-      background: var(--hover-fill, rgba(125, 125, 125, 0.12));
-    }
-
-    :host ::ng-deep .nps-segmented .tpi-seg button[aria-pressed='true'] {
-      background: var(--accent-primary-fill) !important;
-      color: var(--on-accent-primary) !important;
-      font-weight: 800;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-    }
-
-    .nps-legend {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      padding: 0 0.25rem;
-    }
-
-    @media (max-width: 640px) {
-      :host ::ng-deep .nps-segmented .tpi-seg {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-      }
-      :host ::ng-deep .nps-segmented .tpi-seg button {
-        height: 38px;
-        border-bottom: 1px solid var(--border-subtle, rgba(125, 125, 125, 0.2));
-      }
-    }
-  `,
+  styleUrl: './survey-nps.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyNpsComponent {
