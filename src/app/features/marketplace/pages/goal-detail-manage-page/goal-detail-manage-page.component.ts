@@ -1,11 +1,16 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -23,7 +28,7 @@ import {
   ItemKind,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { OverlayFocusDirective, overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -82,7 +87,9 @@ const CLOCK_TICK_MS = 30_000;
 
           <header class="page-head">
             <div class="head-text">
-              <h1>{{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}</h1>
+              <h1 #pageHeading tabindex="-1">
+                {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
+              </h1>
               <p class="subtitle">{{ courseName() ?? '' }}</p>
             </div>
             <div class="head-tools">
@@ -91,7 +98,7 @@ const CLOCK_TICK_MS = 30_000;
                   <generic-button
                     variant="primary"
                     [disabled]="actionInFlight()"
-                    (click)="publishModalOpen.set(true)"
+                    (click)="openPublishModal()"
                   >
                     {{ 'marketplace.goals.manage.actions.publish' | t }}
                   </generic-button>
@@ -101,7 +108,7 @@ const CLOCK_TICK_MS = 30_000;
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
-                    (click)="discardModalOpen.set(true)"
+                    (click)="openDiscardModal()"
                   >
                     {{ 'marketplace.goals.manage.actions.discard' | t }}
                   </generic-button>
@@ -112,7 +119,7 @@ const CLOCK_TICK_MS = 30_000;
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
-                    (click)="cancelModalOpen.set(true)"
+                    (click)="openCancelModal()"
                   >
                     {{ 'marketplace.goals.manage.actions.cancel' | t }}
                   </generic-button>
@@ -325,6 +332,7 @@ const CLOCK_TICK_MS = 30_000;
         [confirmLabel]="'marketplace.goals.manage.modals.publishConfirm' | t"
         [cancelLabel]="'marketplace.goals.manage.modals.publishKeep' | t"
         (confirmed)="onPublishDraft()"
+        (cancelled)="dismissDialog()"
       />
 
       <!-- Cancel Confirmation Modal -->
@@ -334,8 +342,9 @@ const CLOCK_TICK_MS = 30_000;
         [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
         [message]="'marketplace.goals.manage.modals.cancelBody' | t"
         [confirmLabel]="'marketplace.goals.manage.modals.cancelConfirm' | t"
-        [cancelLabel]="'marketplace.goals.manage.modals.keep' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keepGoal' | t"
         (confirmed)="confirmCancel()"
+        (cancelled)="dismissDialog()"
       />
 
       <!-- Discard Confirmation Modal -->
@@ -345,8 +354,9 @@ const CLOCK_TICK_MS = 30_000;
         [title]="'marketplace.goals.manage.modals.discardTitle' | t"
         [message]="'marketplace.goals.manage.modals.discardBody' | t"
         [confirmLabel]="'marketplace.goals.manage.modals.discardConfirm' | t"
-        [cancelLabel]="'marketplace.goals.manage.modals.keep' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keepDraft' | t"
         (confirmed)="confirmDiscard()"
+        (cancelled)="dismissDialog()"
       />
     }
   `,
@@ -354,7 +364,14 @@ const CLOCK_TICK_MS = 30_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalDetailManagePageComponent {
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  /** The control that opened the current dialog, to return focus to it if the action fails. */
+  private opener: HTMLElement | null = null;
+  /** The responses of a mutation may arrive after the user left the page: no focus work then. */
+  private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('pageHeading');
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -477,7 +494,10 @@ export class GoalDetailManagePageComponent {
 
   constructor() {
     const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      this.destroyed = true;
+    });
   }
 
   statusTone(status: string): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
@@ -506,9 +526,67 @@ export class GoalDetailManagePageComponent {
     this.contributorsResource.reload();
   }
 
+  /** The dialog was dismissed (button or Esc): nothing was sent, focus goes back to the trigger. */
+  dismissDialog(): void {
+    this.restoreFocus();
+  }
+
+  openPublishModal(): void {
+    if (this.readOnly() || this.actionInFlight()) return;
+    this.opener = overlayTrigger(this.document);
+    this.publishModalOpen.set(true);
+  }
+
+  openCancelModal(): void {
+    if (this.readOnly() || this.actionInFlight()) return;
+    this.opener = overlayTrigger(this.document);
+    this.cancelModalOpen.set(true);
+  }
+
+  openDiscardModal(): void {
+    if (this.readOnly() || this.actionInFlight()) return;
+    this.opener = overlayTrigger(this.document);
+    this.discardModalOpen.set(true);
+  }
+
+  /**
+   * The kit removes the focused dialog on confirm and the trigger is disabled while the request
+   * runs, so focus would sit on <body> until the response. Focus moves to a stable page target
+   * right away and stays there when the request succeeds.
+   */
+  private focusStableTarget(): void {
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (!this.destroyed) this.heading()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Returns focus to the recorded trigger when it is still there and enabled (the dialog was
+   * dismissed or the request failed; it re-enables once the in-flight state clears), otherwise to
+   * the stable page target.
+   */
+  private restoreFocus(): void {
+    const opener = this.opener;
+    this.opener = null;
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (this.destroyed) return;
+        if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
+        else this.heading()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   onPublishDraft(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.focusStableTarget();
     this.goalsService.publish(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
@@ -517,6 +595,7 @@ export class GoalDetailManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );
@@ -527,6 +606,7 @@ export class GoalDetailManagePageComponent {
   confirmCancel(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.focusStableTarget();
     this.goalsService.cancel(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
@@ -536,6 +616,7 @@ export class GoalDetailManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );
@@ -546,6 +627,7 @@ export class GoalDetailManagePageComponent {
   confirmDiscard(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.focusStableTarget();
     this.goalsService.discard(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
@@ -555,6 +637,7 @@ export class GoalDetailManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );
