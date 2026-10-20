@@ -922,6 +922,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       ...(createdChallenge.type === 'PRACTICAL' && destination
         ? { courseCohortId: destination.cohortId }
         : {}),
+      // The language travels with the hand-off so a later materialization never falls back to Java.
+      ...(createdChallenge.type === 'PRACTICAL' &&
+      this.programmingLanguage() !== String(ProgrammingLanguage.Java)
+        ? { language: this.programmingLanguage() }
+        : {}),
     };
     return Object.keys(queryParams).length > 0
       ? this.router.navigate(path, { queryParams })

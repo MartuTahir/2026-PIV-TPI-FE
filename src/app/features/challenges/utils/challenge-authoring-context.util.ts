@@ -16,10 +16,15 @@ export interface ChallengeAuthoringContext {
   readonly returnUrl?: string;
   /** Roadmap unit whose new challenge node waits for this challenge: created back on the course. */
   readonly nodeUnitId?: string;
+  /** Programming language chosen when the challenge was created; absent means the default (Java). */
+  readonly language?: string;
 }
 
 /** Canonical UUID form: eight-four-four-four-twelve hexadecimal digits. */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Language code as the catalog writes it (`JAVA`, `JAVASCRIPT`): the backend decides whether it is served. */
+const LANGUAGE_PATTERN = /^[A-Z][A-Z0-9_]{0,31}$/;
 
 /** Plain identifier: roadmap ids are opaque, so only their character set is checked. */
 const ID_PATTERN = /^[\w-]{1,64}$/;
@@ -46,6 +51,7 @@ export function readChallengeAuthoringContext(
   const courseCohortId = readUuid(params, 'courseCohortId');
   const sectionId = readUuid(params, 'sectionId');
   const nodeUnitId = params.get('nodeUnitId')?.trim() ?? '';
+  const language = params.get('language')?.trim().toUpperCase() ?? '';
   let returnUrl = safeReturnUrl(params.get('returnUrl'));
   if (returnUrl) {
     try {
@@ -61,6 +67,7 @@ export function readChallengeAuthoringContext(
     ...(sectionId ? { sectionId } : {}),
     ...(returnUrl ? { returnUrl } : {}),
     ...(ID_PATTERN.test(nodeUnitId) ? { nodeUnitId } : {}),
+    ...(LANGUAGE_PATTERN.test(language) ? { language } : {}),
   };
 }
 

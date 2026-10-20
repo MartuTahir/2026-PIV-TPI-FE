@@ -1499,5 +1499,10 @@ describe('ChallengeCreatePageComponent', () => {
       DESTINATION_COHORT_ID,
       'JAVASCRIPT',
     ]);
+    // The authoring screen and the setup hand-off learn the language from the query string.
+    expect(navigate.mock.calls.at(-1)?.[1]?.queryParams).toEqual({
+      courseCohortId: DESTINATION_COHORT_ID,
+      language: 'JAVASCRIPT',
+    });
   });
 });

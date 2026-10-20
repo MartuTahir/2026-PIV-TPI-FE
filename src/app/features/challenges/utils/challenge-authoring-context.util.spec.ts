@@ -21,6 +21,15 @@ describe('readChallengeAuthoringContext', () => {
     ).toEqual({});
   });
 
+  it('reads the creation language, normalized, and drops anything that is not a language code', () => {
+    expect(readChallengeAuthoringContext(convertToParamMap({ language: ' javascript ' }))).toEqual({
+      language: 'JAVASCRIPT',
+    });
+    for (const junk of ['', 'java script', '../x', '1JAVA', 'a'.repeat(40)]) {
+      expect(readChallengeAuthoringContext(convertToParamMap({ language: junk }))).toEqual({});
+    }
+  });
+
   it('reads the course context allowlisted fields', () => {
     expect(
       readChallengeAuthoringContext(
