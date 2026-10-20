@@ -22,6 +22,28 @@
 - **Alcance de tipos (decisión del 2026-10-20):** el generador produce 4 de los 15 tipos del banco
   (`MULTIPLE_CHOICE`, `TRUE_FALSE`, `SHORT_ANSWER`, `OPEN_ANSWER`). Los demás tipos del banco no se
   generan por ahora; el banco sí los maneja en sus propias pantallas.
+- `39c91c9c9` `fix(G04): no volver a pedir con los mismos datos despues de un 400 (HU92)`. Ver §1.3.
+
+### 1.3 Reintento y ajuste de pedidos fallidos
+
+Qué ofrece la pantalla del generador ante un pedido `FAILED`:
+
+| Caso                                                                             | Botón "Volver a pedir con los mismos datos" | Botón "Ajustar el pedido"    |
+| -------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------- |
+| Fallo reintentable (`GENERATION_FAILED`, `ATTEMPTS_EXHAUSTED` o un código nuevo) | Sí                                          | No                           |
+| Fallo no reintentable (`INSUFFICIENT_MATERIAL`, `INVALID_REQUEST`)               | No                                          | Sí                           |
+| El reintento respondió 400                                                       | **No** (se oculta)                          | Sí, dentro de la explicación |
+
+- Un 400 al reintentar es un rechazo de validación: el cuerpo que se mandó tiene algo que ya no es
+  válido (por ejemplo, un documento retirado del curso). Repetir el mismo cuerpo da el mismo 400,
+  así que no se ofrece.
+- "Ajustar el pedido" carga el formulario con los parámetros del pedido, quita los documentos y los
+  rangos de página que ya no existen, y avisa qué se quitó. El envío posterior crea un pedido nuevo,
+  con una clave de idempotencia nueva.
+- La regla de "reintentable" está en `NON_RETRYABLE_FAILURES` (`question-generator.rules.ts`). Es una
+  lista: un código nuevo del LLM cae como reintentable por defecto.
+- Un reintento que se rechaza con 400 no se vuelve a ofrecer para ese pedido. Si el profesor sigue
+  otro pedido, la explicación se limpia.
 
 ### 1.2 Sin commitear
 
@@ -39,13 +61,14 @@ Nada. Todo el código del front está en la rama.
 
 ## 2. Qué está verificado y qué no
 
-| Verificación                              | Resultado                                                                                                                                                                                                                                                                                                                             | Fuente                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `npm run verify`, última corrida completa | **FALLA** (exit 1). Lint: 0 errores y 47 warnings. Prettier, `check:tokens`, `check:ui-kit` y `check:commits`: OK. Tests: 10.731 pasan y **4 fallan**, todos en `courses/pages/attendance/attendance-history-page/attendance-history-page.component.spec.ts`. **No son de este cambio**; ese archivo no tiene modificaciones nuestras | `fe-verify-5.log`                     |
-| `launch-flow-short-command.spec.ts`       | Inestable: falló en una corrida y pasó en la siguiente                                                                                                                                                                                                                                                                                | `fe-verify-4.log` / `fe-verify-5.log` |
-| Specs tocados en esta última tanda        | `question-import.spec.ts` y `question-generator.flow.spec.ts` **pasan** (`ng test --no-watch --include …`)                                                                                                                                                                                                                            | Corrida dirigida, 2 archivos          |
-| Prettier                                  | En verde sobre los archivos tocados                                                                                                                                                                                                                                                                                                   | Corrida dirigida                      |
-| Cruce de validadores con el banco         | 55 tests en verde en teóricos (ver §4)                                                                                                                                                                                                                                                                                                | `teoricos-cross.log`                  |
+| Verificación                                                         | Resultado                                                                                                                                                                                                                                                                                                                             | Fuente                                |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `npm run verify`, última corrida completa                            | **FALLA** (exit 1). Lint: 0 errores y 47 warnings. Prettier, `check:tokens`, `check:ui-kit` y `check:commits`: OK. Tests: 10.731 pasan y **4 fallan**, todos en `courses/pages/attendance/attendance-history-page/attendance-history-page.component.spec.ts`. **No son de este cambio**; ese archivo no tiene modificaciones nuestras | `fe-verify-5.log`                     |
+| `launch-flow-short-command.spec.ts`                                  | Inestable: falló en una corrida y pasó en la siguiente                                                                                                                                                                                                                                                                                | `fe-verify-4.log` / `fe-verify-5.log` |
+| Specs tocados en esta última tanda                                   | `question-import.spec.ts` y `question-generator.flow.spec.ts` **pasan** (`ng test --no-watch --include …`)                                                                                                                                                                                                                            | Corrida dirigida, 2 archivos          |
+| Prettier                                                             | En verde sobre los archivos tocados                                                                                                                                                                                                                                                                                                   | Corrida dirigida                      |
+| Cruce de validadores con el banco                                    | 55 tests en verde en teóricos (ver §4)                                                                                                                                                                                                                                                                                                | `teoricos-cross.log`                  |
+| Specs de la página del generador y de la revisión (tras `39c91c9c9`) | **75 de 75 pasan** (`ng test --no-watch --include …`, 2 archivos). Prettier en verde sobre los archivos tocados                                                                                                                                                                                                                       | Corrida dirigida, `fix-final.log`     |
 
 **Nota:** la corrida completa de `npm run verify` es anterior a la última tanda de cambios. Hay
 que volver a correrla. Los 4 tests de attendance fallan igual que antes, y no los tocamos.
@@ -58,6 +81,13 @@ que volver a correrla. Los 4 tests de attendance fallan igual que antes, y no lo
    y el front se despliegan juntos.
 3. **E2E** con el runbook `docs/generador-e2e-local.md`. Nadie lo corrió todavía.
 4. **Servicio de cursos (Tema 02):** sin él no hay cohortes en el front. Es un repo aparte.
+5. **"Ajustar el pedido" no aparece sin documentos cargados.** `adjustableRequest` exige que el
+   pedido tenga parámetros y que el curso tenga documentos. Si el curso no tiene documentos, después
+   de un 400 no hay ni reintento ni ajuste: el profesor solo puede armar un pedido desde el formulario.
+   Es un caso raro, pero existe. Hay que decidir si el ajuste se ofrece igual.
+6. **Test lento de `question-generator.flow.spec.ts`:** en una corrida completa de los specs dio
+   timeout de 5 s (lo reportó la review de Carrión). Corrido solo pasa, y no lo pudimos reproducir.
+   No se sube el timeout para taparlo: hay que ver qué espera el test.
 
 ## 4. Lo que no se probó de punta a punta
 
