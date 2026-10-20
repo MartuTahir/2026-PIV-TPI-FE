@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import {
   EvaluationRubricRequest,
   EvaluationRubricResponse,
@@ -522,5 +523,41 @@ describe('RubricEditorComponent', () => {
 
       expect(emitted).toEqual([]);
     });
+  });
+  it('zeros and disables non-applicable dimensions and only sends catalog criteria', () => {
+    render({
+      ...introductory,
+      language: 'JAVASCRIPT',
+      mode: 'custom',
+      applicableDimensions: ['correctness'],
+      availableStyleChecks: [],
+      defaultStyleChecks: [],
+      styleChecks: [],
+    });
+    fixture.componentInstance.changeWeight('complexity', 90);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.displayedWeights()).toEqual({
+      correctness: 100,
+      performance: 0,
+      complexity: 0,
+      style: 0,
+    });
+    expect(fixture.componentInstance.normalized()).toEqual({
+      correctness: 100,
+      performance: 0,
+      complexity: 0,
+      style: 0,
+    });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este lenguaje no evalúa esta dimensión',
+    );
+    fixture.componentInstance.save();
+    expect(emitted[0].weights).toEqual({
+      correctness: 100,
+      performance: 0,
+      complexity: 0,
+      style: 0,
+    });
+    expect(emitted[0].styleChecks).toEqual([]);
   });
 });
