@@ -135,3 +135,24 @@ sentConfigHash, result, error, startedAt }`; methods `start()`, `resume()`, `res
     `--max-old-space-size=8192`.
   - Open: no dev provider for `DRY_RUN_TARGET`, so the button stays disabled locally; the dev proxy
     sends `/api/v1/sandbox` while the store uses `/api/sandbox` (pre-existing).
+- L5 (20/10/2026, review of T1-T4). Correction to L4 (8): the 429 body carries the wait in
+  `params.retryAfterSeconds` (`DryRunChallengeLimitIntegrationTest`, `$.params.retryAfterSeconds`),
+  not `retry_after_seconds` at the root. Four fixes, each RED then GREEN:
+  - The auth interceptor rethrows an `ApiError` without headers, so `Retry-After` never reached the
+    screen; the spec built the problem with the wait at the root. RED: `{ kind: 'rateLimited' }`
+    without the wait. Fix: read `params.retryAfterSeconds`.
+  - A rejected `sha256Hex` left the phase in `submitting` (button disabled as in flight, no way
+    out). RED: phase stayed `submitting` plus an unhandled rejection. Fix: reject handler → `failed`
+    with `unavailable`.
+  - The button was `primary`; the task makes "Publicar" the only primary action. RED:
+    `expected 'primary' to be 'secondary'`.
+  - Timeout, memory and internal error texts restored to the task copy ("La solución modelo
+    superó…", "…por un problema de la plataforma, no de tu configuración"). RED on the three texts.
+  - GREEN: slice 19/19, panel 28/28; the whole `auto-grading` folder plus `dictionaries.spec` in one
+    run, 25 files, 297 tests passed. `check:fast` OK.
+  - Node updated to 24.20.0 (winget `OpenJS.NodeJS.LTS`), so the `process.version` preload of L4 (9)
+    is no longer needed.
+  - `npm run verify`: 2 pre-existing failures on `develop` (`2c519febc`), reproduced there in the
+    same environment: `cohort-settings-page` 40/40 (`ctx.rulesResource.error is not a function`) and
+    `student-course-card` 1/14. The other 5 files of L4 failed only in the full run, which had
+    overlapped with a second run; alone on this branch they pass (10 files, 452 tests).
