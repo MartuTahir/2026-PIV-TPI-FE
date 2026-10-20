@@ -131,6 +131,18 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/llm": {
+    "_tema": "Tema 07 - Evaluación LLM (Generador de preguntas teóricas, pedidos y borradores). Identidad fija de docente de desarrollo: el generador exige PROFESSOR y un UUID en X-User-Id.",
+    "target": "http://localhost:8007",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "3f0c2a7e-6d1b-4b8e-9a52-1c7d4e9f0a11",
+      "X-User-Roles": "PROFESSOR"
+    }
+  },
 
   "/api/v1/bank": {
     "_tema": "Tema 08 - Banco (Ledger Contable, Monedas, XP, Vidas)",

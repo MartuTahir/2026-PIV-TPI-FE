@@ -17,6 +17,8 @@ import { ITEMS_PATH } from './theory-bank.service';
 export interface ItemOrigin {
   generationRequestId: string;
   position: number;
+  /** Cohort of the request. Optional for the bank, but without it the open answers get no correction suggestion (HU91). */
+  courseCohortId?: string;
 }
 
 /** Body of `POST /items` for an imported question: the item plus its origin. */
@@ -37,13 +39,15 @@ export interface ImportedItem {
  * see; the difficulty and the source fragment are not imported.
  * @param question an approved question of an approved draft
  * @param generationRequestId the request the draft belongs to
+ * @param courseCohortId the cohort the request belongs to (HU91)
  * @returns the body of `POST /items`, or undefined for a type the bank cannot hold
  */
 export const toImportedItem = (
   question: DraftQuestion,
   generationRequestId: string,
+  courseCohortId?: string,
 ): ImportedItemRequest | undefined => {
-  const origin: ItemOrigin = { generationRequestId, position: question.position };
+  const origin: ItemOrigin = { generationRequestId, position: question.position, courseCohortId };
   const item = (
     type: TheoryItemType,
     payload: unknown,
@@ -65,7 +69,12 @@ export const toImportedItem = (
     case 'TRUE_FALSE':
       return item('TRUE_FALSE', {}, { correctValue: question.correctAnswer });
     case 'SHORT_ANSWER':
-      return item('SHORT_ANSWER', {}, { answers: [question.expectedAnswer ?? ''] });
+      // Without an answer the list is empty, so the bank rejects it with its own message (answers_min_size).
+      return item(
+        'SHORT_ANSWER',
+        {},
+        { answers: question.expectedAnswer ? [question.expectedAnswer] : [] },
+      );
     case 'OPEN_ANSWER':
       // OPEN_ANSWER needs a prompt: the generator only writes the statement, so it is also the
       // prompt, and the guide answer stays as the professor's rubric.

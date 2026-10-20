@@ -397,9 +397,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     }
 
     expect(imported).toEqual([
-      { generation_request_id: REQUEST, position: 1 },
-      { generation_request_id: REQUEST, position: 2 },
-      { generation_request_id: REQUEST, position: 3 },
+      { generation_request_id: REQUEST, position: 1, course_cohort_id: COHORT },
+      { generation_request_id: REQUEST, position: 2, course_cohort_id: COHORT },
+      { generation_request_id: REQUEST, position: 3, course_cohort_id: COHORT },
     ]);
     // Nothing else goes to the bank: the discarded ones (4 and 5) never leave the draft.
     expect(pending(ITEMS_URL, 'POST')).toHaveLength(0);

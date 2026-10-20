@@ -577,6 +577,7 @@ export class DraftReviewPageComponent {
   protected importApproved(): void {
     const questions = this.importable();
     const generationRequestId = this.requestId();
+    const courseCohortId = this.cohortId();
     if (questions.length === 0 || this.importing()) {
       return;
     }
@@ -586,7 +587,7 @@ export class DraftReviewPageComponent {
     from(questions)
       .pipe(
         concatMap(question => {
-          const request = toImportedItem(question, generationRequestId);
+          const request = toImportedItem(question, generationRequestId, courseCohortId);
           const result: Observable<ImportResult> = request
             ? this.importer.importItem(request).pipe(
                 map(({ created }): ImportResult => ({

@@ -65,6 +65,21 @@ describe('toImportedItem (HU87, contract section 9)', () => {
     ).toMatchObject({ type: 'SHORT_ANSWER', payload: {}, criterion: { answers: ['pila'] } });
   });
 
+  it('SHORT_ANSWER without an answer sends an empty list, so the bank rejects it with its own message', () => {
+    expect(
+      toImportedItem(
+        question({ type: 'SHORT_ANSWER', options: undefined, expectedAnswer: undefined }),
+        'req-1',
+      ),
+    ).toMatchObject({ criterion: { answers: [] } });
+  });
+
+  it('HU91 - carries the cohort of the request in the origin when the page knows it', () => {
+    expect(toImportedItem(question({ position: 2 }), 'req-1', 'c-1')).toMatchObject({
+      origin: { generationRequestId: 'req-1', position: 2, courseCohortId: 'c-1' },
+    });
+  });
+
   it('OPEN_ANSWER: the statement is the prompt and the guide answer the rubric', () => {
     expect(
       toImportedItem(
@@ -160,8 +175,8 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 
   afterEach(() => http.verify());
 
-  it('sends the item in snake_case with its origin', () => {
-    service.importItem(toImportedItem(question({ position: 3 }), 'req-1')!).subscribe();
+  it('sends the item in snake_case with its origin and cohort', () => {
+    service.importItem(toImportedItem(question({ position: 3 }), 'req-1', 'c-1')!).subscribe();
 
     const request = http.expectOne('/api/theoretical-challenge/items');
     expect(request.request.method).toBe('POST');
@@ -170,7 +185,7 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
       type: 'MULTIPLE_CHOICE',
       payload: { options: ['FIFO', 'LIFO', 'Aleatoria', 'Por prioridad'] },
       criterion: { correct_index: 1 },
-      origin: { generation_request_id: 'req-1', position: 3 },
+      origin: { generation_request_id: 'req-1', position: 3, course_cohort_id: 'c-1' },
     });
     request.flush({ item_id: 10 }, { status: 201, statusText: 'Created' });
   });
