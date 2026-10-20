@@ -195,21 +195,30 @@
           <ng-template genericTableCell="gamification" let-row>
             @if (studentRow(row); as student) {
               <div class="table-gamification-cell">
-                <generic-level-badge [level]="student.level" size="sm" />
-                <div
-                  class="table-lives"
-                  [attr.aria-label]="student.lives + ' de ' + student.maxLives + ' vidas'"
-                >
-                  @for (heart of student.livesHearts; track $index) {
-                    <generic-icon
-                      [name]="heart.filled ? 'heart' : 'heart-empty'"
-                      [size]="14"
-                      class="table-heart"
-                      [class.empty]="!heart.filled"
-                    />
-                  }
-                </div>
-                <generic-coin-counter [count]="student.coins" size="sm" />
+                @if (student.level !== null) {
+                  <generic-level-badge [level]="student.level!" size="sm" />
+                }
+                @if (student.lives !== null) {
+                  <div
+                    class="table-lives"
+                    [attr.aria-label]="student.lives + ' de ' + (student.maxLives ?? 5) + ' vidas'"
+                  >
+                    @for (heart of student.livesHearts; track $index) {
+                      <generic-icon
+                        [name]="heart.filled ? 'heart' : 'heart-empty'"
+                        [size]="14"
+                        class="table-heart"
+                        [class.empty]="!heart.filled"
+                      />
+                    }
+                  </div>
+                }
+                @if (student.coins !== null) {
+                  <generic-coin-counter [count]="student.coins!" size="sm" />
+                }
+                @if (student.level === null && student.lives === null && student.coins === null) {
+                  <span class="muted">—</span>
+                }
               </div>
             } @else {
               {{ row['gamification'] }}

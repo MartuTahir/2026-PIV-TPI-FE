@@ -11,7 +11,7 @@ import {
   GenericXpBar,
 } from '@2026-p4-fe/ui';
 
-import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { TeacherPanelStudentDetailComponent } from './student-detail.component';
 
@@ -105,11 +105,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherPanelStudentDetailComponent],
-      providers: [
-        provideFakeI18n({
-          'admin.teacherPanel.notice.open': 'Enviar recordatorio',
-        }),
-      ],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(TeacherPanelStudentDetailComponent);
     closedTimes = 0;
@@ -548,7 +544,9 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('inlineNotice_whenReasonTyped_updatesValidityAndEmitsOnSubmit', () => {
     // GIVEN
     let emittedNotice: { student: StudentRowView; reason: string } | null = null;
+    let emittedRemind: StudentRowView | null = null;
     fixture.componentInstance.sendNotice.subscribe(val => (emittedNotice = val));
+    fixture.componentInstance.remind.subscribe(val => (emittedRemind = val));
     const currentStudent = student();
     show(currentStudent);
     fixture.componentInstance.toggleNoticeForm();
@@ -570,8 +568,28 @@ describe('TeacherPanelStudentDetailComponent', () => {
       student: currentStudent,
       reason: 'Por favor entrega el TP 1',
     });
+    // Luciano review: submitting inline notice must NOT trigger remind event or open modal
+    expect(emittedRemind).toBeNull();
     expect(fixture.componentInstance.showNoticeForm()).toBe(false);
     expect(fixture.componentInstance.noticeReason()).toBe('');
+  });
+
+  it('gamification_whenAllFieldsNull_rendersNotAvailableMessage', () => {
+    // GIVEN
+    show(
+      student({
+        level: null,
+        currentXp: null,
+        levelXp: null,
+        lives: null,
+        maxLives: null,
+        livesHearts: [],
+        coins: null,
+      }),
+    );
+
+    // THEN
+    expect(text()).toContain('Dato no disponible');
   });
 
   it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {

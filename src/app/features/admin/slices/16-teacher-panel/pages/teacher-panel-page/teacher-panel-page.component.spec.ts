@@ -2855,9 +2855,25 @@ describe('TeacherPanelPageComponent', () => {
     });
 
     it('table_rendersGamificationCell_withLevelBadgeCoinCounterAndLives', async () => {
-      // GIVEN: course opened with students
+      // GIVEN: course opened with students providing gamification stats
       openCourse();
-      await answer(panel());
+      await answer(
+        panel({
+          students: [
+            student({ studentId: 'green-01', riskLevel: 'GREEN', level: 2, coins: 50, lives: 4 }),
+            student({
+              studentId: 'red-0001',
+              riskLevel: 'RED',
+              previousRiskLevel: 'YELLOW',
+              riskFactors: 'INACTIVITY_GT_10_DAYS',
+              level: 1,
+              coins: 20,
+              lives: 3,
+            }),
+            student({ studentId: 'yellow01', riskLevel: 'YELLOW', level: 3, coins: 80, lives: 5 }),
+          ],
+        }),
+      );
 
       // THEN: gamification cell renders GenericLevelBadge, GenericCoinCounter and hearts GenericIcon
       const levelBadges = fixture.debugElement.queryAll(By.directive(GenericLevelBadge));
@@ -2905,6 +2921,8 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
       expect(comp.remindSending()).toBe(false);
+      // Luciano review: confirm modal remains closed and single POST occurs
+      expect(comp.remindModalOpen()).toBe(false);
     });
 
     it('openComparator_opensComparatorDrawer', async () => {

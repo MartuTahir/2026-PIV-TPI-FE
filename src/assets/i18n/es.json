@@ -3820,7 +3820,6 @@
       "readOnlyTitle": "Solo lectura",
       "readOnlyPublish": "Sos profesor de solo lectura de este curso: solo el titular puede publicar ofertas.",
       "cohortFailedTitle": "No pudimos cargar el curso",
-
       "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
       "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
       "loadingTemplates": "Cargando plantillas...",
@@ -5418,7 +5417,9 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Umbrales de alerta configurados" },
+    "alerts": {
+      "thresholdsCaption": "Umbrales de alerta configurados"
+    },
     "reportBuilder": {
       "rowsNoun": "filas",
       "resultsCaption": "Resultados del reporte"
@@ -6010,7 +6011,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Últimos eventos de ingesta del tema" },
+      "ingestion": {
+        "eventsCaption": "Últimos eventos de ingesta del tema"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Resumen",
@@ -6833,6 +6836,55 @@
         "failed": "No pudimos enviar el recordatorio.",
         "close": "Cerrar el recordatorio",
         "cancel": "Cancelar"
+      },
+      "gamificationNotAvailable": "Dato no disponible",
+      "comparator": {
+        "title": "Comparador de Alumnos",
+        "subtitle": "Compara el rendimiento académico, nivel de gamificación y trayectoria entre dos alumnos",
+        "closeLabel": "Cerrar el comparador",
+        "selectAriaLabel": "Selección de alumnos a comparar",
+        "firstStudent": "Primer alumno",
+        "secondStudent": "Segundo alumno",
+        "swapStudents": "Intercambiar alumnos",
+        "studentAData": "Datos del primer alumno",
+        "studentBData": "Datos del segundo alumno",
+        "legajoPrefix": "Legajo: ",
+        "gamification": "Gamificación",
+        "academicPerformance": "Rendimiento Académico",
+        "recentActions": "Últimas Acciones",
+        "noRecentActions": "Sin acciones recientes.",
+        "attempts": "intentos",
+        "livesExhaustedPrefix": "Vidas agotadas: ",
+        "emptyPrompt": "Selecciona dos alumnos en los controles superiores para ver la comparación detallada."
+      },
+      "detail": {
+        "closeLabel": "Cerrar el detalle del alumno",
+        "studentSection": "Alumno",
+        "legajo": "Legajo",
+        "lastActivity": "Última actividad",
+        "noAccount": "No se encontró la cuenta de este alumno en el directorio. Identificador:",
+        "challengesSection": "Desafíos",
+        "totalAttempts": "intentos en total",
+        "livesExhaustedPrefix": "Se quedó sin vidas ",
+        "riskSection": "Riesgo y evolución",
+        "movedTo": "pasó a",
+        "comparedPrefix": "Comparado con la medición anterior. Calculado el ",
+        "noRiskFactors": "Sin motivos registrados.",
+        "gamificationSection": "Gamificación",
+        "livesSuffix": "vidas",
+        "actionsHistorySection": "Historial de acciones",
+        "noActions": "Sin acciones recientes registradas.",
+        "challengesTrackingSection": "Seguimiento de desafíos",
+        "noChallengeHistory": "Sin desafíos registrados para este alumno.",
+        "attemptsPrefix": "Intentos: ",
+        "lastAttemptPrefix": "Último: ",
+        "noticeSection": "Recordatorio pedagógico",
+        "composeNotice": "Redactar recordatorio",
+        "noticeHelp": "Envía un aviso pedagógico o recordatorio directo al alumno sin salir de este panel.",
+        "noticeReasonLabel": "Motivo del recordatorio",
+        "cancel": "Cancelar",
+        "confirmSend": "Confirmar y enviar",
+        "sending": "Enviando..."
       }
     },
     "calibrationGovernance": {
@@ -8024,26 +8076,26 @@
   },
   "courses": {
     "parameters": {
-      "title": "Par\u00e1metros del curso",
+      "title": "Parámetros del curso",
       "subtitle": "Valores actuales del curso y ajustes personalizados.",
-      "revision": "Revisi\u00f3n {{ revision }}",
-      "loading": "Cargando par\u00e1metros...",
-      "errorTitle": "No pudimos cargar los par\u00e1metros",
+      "revision": "Revisión {{ revision }}",
+      "loading": "Cargando parámetros...",
+      "errorTitle": "No pudimos cargar los parámetros",
       "retry": "Reintentar",
-      "listLabel": "Par\u00e1metros configurables",
-      "tableLabel": "Tabla de par\u00e1metros del curso",
+      "listLabel": "Parámetros configurables",
+      "tableLabel": "Tabla de parámetros del curso",
       "tableKey": "Clave",
-      "tableParameter": "Par\u00e1metro",
+      "tableParameter": "Parámetro",
       "tableValue": "Valor vigente",
       "tableActions": "Acciones",
       "actionsFor": "Acciones de {{ key }}",
-      "searchPlaceholder": "Buscar por clave, nombre o descripci\u00f3n",
-      "empty": "Ning\u00fan par\u00e1metro coincide con la b\u00fasqueda.",
+      "searchPlaceholder": "Buscar por clave, nombre o descripción",
+      "empty": "Ningún parámetro coincide con la búsqueda.",
       "editAria": "Editar {{ name }}",
-      "editTitle": "Modificar par\u00e1metro",
+      "editTitle": "Modificar parámetro",
       "saveErrorTitle": "No se pudo guardar el cambio",
       "nonRetroactiveTitle": "Este cambio no es retroactivo",
-      "nonRetroactiveDescription": "La modificaci\u00f3n entra en vigencia al guardarse y no afecta registros hist\u00f3ricos.",
+      "nonRetroactiveDescription": "La modificación entra en vigencia al guardarse y no afecta registros históricos.",
       "currentValueVersion": "Valor vigente actual (v{{ version }})",
       "default": "Default global",
       "overridden": "Personalizado",
@@ -8053,25 +8105,25 @@
       "newValue": "Nuevo valor",
       "booleanLabel": "Valor habilitado",
       "jsonValue": "Nuevo valor estructurado",
-      "jsonHint": "Us\u00e1 JSON v\u00e1lido.",
-      "selectHint": "Eleg\u00ed un par\u00e1metro para editarlo.",
+      "jsonHint": "Usá JSON válido.",
+      "selectHint": "Elegí un parámetro para editarlo.",
       "save": "Guardar cambio",
       "saving": "Guardando...",
       "restore": "Restaurar default",
-      "invalidTitle": "Revis\u00e1 el valor",
-      "invalidJson": "El valor debe ser un JSON v\u00e1lido.",
+      "invalidTitle": "Revisá el valor",
+      "invalidJson": "El valor debe ser un JSON válido.",
       "errors": {
-        "generic": "No pudimos guardar los par\u00e1metros. Prob\u00e1 de nuevo.",
-        "invalid": "El backend rechaz\u00f3 uno de los valores.",
-        "forbidden": "No ten\u00e9s permisos para modificar estos par\u00e1metros.",
-        "conflict": "La configuraci\u00f3n cambi\u00f3. Revis\u00e1 los valores y guard\u00e1 de nuevo.",
-        "revisionRequired": "Recargamos la configuraci\u00f3n. Revis\u00e1 y reintent\u00e1.",
-        "unavailable": "Los defaults globales no est\u00e1n disponibles. Reintent\u00e1 m\u00e1s tarde."
+        "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
+        "invalid": "El backend rechazó uno de los valores.",
+        "forbidden": "No tenés permisos para modificar estos parámetros.",
+        "conflict": "La configuración cambió. Revisá los valores y guardá de nuevo.",
+        "revisionRequired": "Recargamos la configuración. Revisá y reintentá.",
+        "unavailable": "Los defaults globales no están disponibles. Reintentá más tarde."
       },
       "fields": {
-        "easy": "F\u00e1cil",
+        "easy": "Fácil",
         "medium": "Medio",
-        "hard": "Dif\u00edcil",
+        "hard": "Difícil",
         "low": "Baja",
         "high": "Alta",
         "mandatory": "Obligatorio",
@@ -8082,7 +8134,7 @@
         "level_4": "Nivel 4",
         "level_5": "Nivel 5",
         "initial_lives": "Vidas iniciales",
-        "max_lives": "Vidas m\u00e1ximas"
+        "max_lives": "Vidas máximas"
       },
       "items": {
         "PAR01": {
@@ -8091,36 +8143,42 @@
         },
         "PAR02": {
           "name": "XP por complejidad",
-          "description": "Experiencia seg\u00fan complejidad."
+          "description": "Experiencia según complejidad."
         },
         "PAR03": {
-          "name": "Monedas por desaf\u00edo",
-          "description": "Monedas por completar un desaf\u00edo."
+          "name": "Monedas por desafío",
+          "description": "Monedas por completar un desafío."
         },
         "PAR04": {
-          "name": "Variaci\u00f3n por calidad",
-          "description": "Margen de variaci\u00f3n por calidad."
+          "name": "Variación por calidad",
+          "description": "Margen de variación por calidad."
         },
         "PAR05": {
           "name": "Ajuste por IA",
-          "description": "Ajuste de la evaluaci\u00f3n asistida."
+          "description": "Ajuste de la evaluación asistida."
         },
-        "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por el curso." },
-        "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
+        "PAR08": {
+          "name": "Valor de experiencia",
+          "description": "Valor usado por el curso."
+        },
+        "PAR09": {
+          "name": "Curva de niveles",
+          "description": "Experiencia necesaria por nivel."
+        },
         "PAR12": {
-          "name": "Vidas iniciales y m\u00e1ximo",
-          "description": "Cantidad inicial y l\u00edmite de vidas."
+          "name": "Vidas iniciales y máximo",
+          "description": "Cantidad inicial y límite de vidas."
         },
         "PAR13": {
-          "name": "Intentos m\u00e1ximos",
-          "description": "Cantidad m\u00e1xima de intentos."
+          "name": "Intentos máximos",
+          "description": "Cantidad máxima de intentos."
         },
         "PAR19": {
-          "name": "Porcentaje de aprobaci\u00f3n",
+          "name": "Porcentaje de aprobación",
           "description": "Porcentaje requerido para aprobar."
         },
         "PAR20": {
-          "name": "Tiempo de resoluci\u00f3n",
+          "name": "Tiempo de resolución",
           "description": "Tiempo permitido para resolver."
         }
       }
@@ -13138,13 +13196,21 @@
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
-      "columns": { "title": "Título", "type": "Tipo", "difficulty": "Dificultad" },
+      "columns": {
+        "title": "Título",
+        "type": "Tipo",
+        "difficulty": "Dificultad"
+      },
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
       "selected": "Desafío elegido: {{ title }}",
       "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
-      "types": { "ALL": "Todos", "THEORETICAL": "Teórico", "PRACTICAL": "Práctico" }
+      "types": {
+        "ALL": "Todos",
+        "THEORETICAL": "Teórico",
+        "PRACTICAL": "Práctico"
+      }
     },
     "createChallenge": "Crear un desafío nuevo",
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",

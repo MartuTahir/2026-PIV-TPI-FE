@@ -24,6 +24,7 @@ import {
 
 import { StudentRowView, UNKNOWN_STUDENT_NAME } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../../core/i18n';
 
 /**
  * Cross-student comparator (HU16 / Taiga #11598):
@@ -44,6 +45,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
     GenericProgress,
     GenericSelect,
     GenericXpBar,
+    TPipe,
   ],
   templateUrl: './student-comparator.component.html',
   styleUrl: './student-comparator.component.css',

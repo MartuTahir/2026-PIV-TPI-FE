@@ -106,7 +106,6 @@ export class TeacherPanelStudentDetailComponent {
       return;
     }
     this.sendNotice.emit({ student, reason });
-    this.remind.emit(student);
     this.noticeReason.set('');
     this.showNoticeForm.set(false);
   }

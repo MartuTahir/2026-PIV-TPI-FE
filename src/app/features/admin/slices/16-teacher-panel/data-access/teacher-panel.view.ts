@@ -158,6 +158,31 @@ export const DEFAULT_MAX_LIVES = 5;
 /** Experience required per level. */
 export const XP_PER_LEVEL = 500;
 
+/**
+ * PAR-09 level curve: accumulated XP needed to reach each level (index 0 = level 1),
+ * as published in the Backoffice contract (CONTRATO_T10_BACKOFFICE).
+ */
+export const LEVEL_CURVE: readonly number[] = [
+  0, 500, 1200, 2200, 3500, 5200, 7300, 9800, 13000, 17000,
+];
+
+/** Level, XP inside it and XP it spans for an accumulated `totalXp`. */
+export function levelFromXp(totalXp: number): {
+  level: number;
+  currentXp: number;
+  levelXp: number;
+} {
+  const level = Math.max(LEVEL_CURVE.filter(required => totalXp >= required).length, 1);
+  const start = LEVEL_CURVE[level - 1];
+  const next = LEVEL_CURVE[level];
+  const currentXp = Math.max(totalXp - start, 0);
+  return {
+    level,
+    currentXp,
+    levelXp: next === undefined ? Math.max(currentXp, 1) : next - start,
+  };
+}
+
 /** Builds an array of filled and empty hearts matching lives and maxLives. */
 export function buildHeartLives(lives: number, maxLives: number): HeartLifeView[] {
   const total = Math.max(1, maxLives);
@@ -196,13 +221,13 @@ export interface StudentRowView {
   livesExhausted: number;
   /** Times the lives of the student ran out, in words: "1 vez", "3 veces". */
   livesExhaustedText: string;
-  level: number;
-  currentXp: number;
-  levelXp: number;
-  lives: number;
-  maxLives: number;
+  level: number | null;
+  currentXp: number | null;
+  levelXp: number | null;
+  lives: number | null;
+  maxLives: number | null;
   livesHearts: HeartLifeView[];
-  coins: number;
+  coins: number | null;
   actions: StudentActionItem[];
   challengeHistory: StudentChallengeHistoryItem[];
 }
@@ -277,43 +302,9 @@ export function buildStudentActions(
 export function buildStudentChallenges(
   student: StudentActivitySummary,
 ): StudentChallengeHistoryItem[] {
-  const items: StudentChallengeHistoryItem[] = [];
-  const time = student.lastActivityAt
-    ? activityText(student.lastActivityAt)
-    : activityText(student.riskComputedAt);
-
-  if (student.passed > 0) {
-    for (let i = 1; i <= Math.min(student.passed, 5); i++) {
-      items.push({
-        id: `ch-pass-${student.studentId}-${i}`,
-        title: `Desafío Práctico #${i}`,
-        status: 'COMPLETED',
-        statusLabel: 'Aprobado',
-        statusTone: 'success',
-        attempts: 1,
-        lastAttemptAt: time,
-        xpEarned: 100,
-      });
-    }
-  }
-
-  if (student.failed > 0) {
-    const failedStart = student.passed + 1;
-    for (let i = 0; i < Math.min(student.failed, 3); i++) {
-      items.push({
-        id: `ch-fail-${student.studentId}-${failedStart + i}`,
-        title: `Desafío Práctico #${failedStart + i}`,
-        status: 'FAILED',
-        statusLabel: 'Fallido',
-        statusTone: 'danger',
-        attempts: 2,
-        lastAttemptAt: time,
-        xpEarned: 0,
-      });
-    }
-  }
-
-  return items;
+  // If the backend report provides detailed challenge tracking, use it;
+  // otherwise do not fabricate synthetic numbered challenges (#1, #2) from aggregate counts.
+  return (student as { challenges?: StudentChallengeHistoryItem[] }).challenges ?? [];
 }
 
 export function toStudentRows(
@@ -324,16 +315,24 @@ export function toStudentRows(
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
     const factorList = describeRiskFactors(student.riskFactors);
-    const maxLives = student.maxLives ?? DEFAULT_MAX_LIVES;
-    const lives =
-      student.lives ??
-      (student.livesExhausted > 0 ? Math.max(0, maxLives - student.livesExhausted) : maxLives);
-    const livesHearts = buildHeartLives(lives, maxLives);
-    const xp = student.currentXp ?? student.passed * 100;
-    const level = student.level ?? Math.max(1, Math.floor(xp / XP_PER_LEVEL) + 1);
-    const levelXp = student.levelXp ?? XP_PER_LEVEL;
-    const currentXp = student.currentXp ?? xp % XP_PER_LEVEL;
-    const coins = student.coins ?? student.passed * 25;
+    // Gamification fields: only use verified contract values or authoritatively derive from LEVEL_CURVE.
+    // Never fabricate arbitrary balances or fake step calculations when omitted by the backend.
+    const lives = student.lives ?? null;
+    const maxLives = student.maxLives ?? (lives !== null ? DEFAULT_MAX_LIVES : null);
+    const livesHearts = lives !== null && maxLives !== null ? buildHeartLives(lives, maxLives) : [];
+
+    let level: number | null = student.level ?? null;
+    let currentXp: number | null = student.currentXp ?? null;
+    let levelXp: number | null = student.levelXp ?? null;
+
+    if (level === null && currentXp !== null) {
+      const derived = levelFromXp(currentXp);
+      level = derived.level;
+      currentXp = derived.currentXp;
+      levelXp = derived.levelXp;
+    }
+
+    const coins = student.coins ?? null;
     const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name);
     const challengeHistory = buildStudentChallenges(student);
     return {
@@ -464,7 +463,10 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
       student: `${row.name} · ${row.email}`,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
       status: row.riskWords,
-      gamification: `Nivel ${row.level} · ${row.currentXp}/${row.levelXp} XP · ${row.lives}/${row.maxLives} vidas · ${row.coins} monedas`,
+      gamification:
+        row.level !== null
+          ? `Nivel ${row.level} · ${row.currentXp}/${row.levelXp} XP · ${row.lives}/${row.maxLives} vidas · ${row.coins} monedas`
+          : '—',
     };
   });
 }

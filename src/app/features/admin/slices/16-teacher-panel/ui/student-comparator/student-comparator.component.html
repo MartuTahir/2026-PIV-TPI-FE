@@ -1,17 +1,20 @@
 <generic-drawer
   [open]="open()"
-  title="Comparador de Alumnos"
-  subtitle="Compara el rendimiento académico, nivel de gamificación y trayectoria entre dos alumnos"
+  [title]="'admin.teacherPanel.comparator.title' | t"
+  [subtitle]="'admin.teacherPanel.comparator.subtitle' | t"
   size="xl"
-  closeLabel="Cerrar el comparador"
+  [closeLabel]="'admin.teacherPanel.comparator.closeLabel' | t"
   (closed)="closed.emit()"
 >
   <div class="comparator-layout">
     <!-- Selector toolbar -->
-    <div class="comparator-selectors" aria-label="Selección de alumnos a comparar">
+    <div
+      class="comparator-selectors"
+      [attr.aria-label]="'admin.teacherPanel.comparator.selectAriaLabel' | t"
+    >
       <div class="selector-item">
         <generic-select
-          label="Primer alumno"
+          [label]="'admin.teacherPanel.comparator.firstStudent' | t"
           [options]="optionsForA()"
           [value]="selectedStudentAId()"
           (valueChange)="onStudentAChange($event)"
@@ -23,7 +26,7 @@
           variant="secondary"
           size="sm"
           type="button"
-          aria-label="Intercambiar alumnos"
+          [attr.aria-label]="'admin.teacherPanel.comparator.swapStudents' | t"
           (click)="swapStudents()"
         >
           <generic-icon name="sort" tone="primary" />
@@ -32,7 +35,7 @@
 
       <div class="selector-item">
         <generic-select
-          label="Segundo alumno"
+          [label]="'admin.teacherPanel.comparator.secondStudent' | t"
           [options]="optionsForB()"
           [value]="selectedStudentBId()"
           (valueChange)="onStudentBChange($event)"
@@ -43,44 +46,77 @@
     @if (studentA() && studentB(); as pair) {
       <div class="comparison-grid">
         <!-- Student A Panel -->
-        <div class="student-column" aria-label="Datos del primer alumno">
+        <div
+          class="student-column"
+          [attr.aria-label]="'admin.teacherPanel.comparator.studentAData' | t"
+        >
           <div class="student-header">
             <generic-avatar [name]="studentA()!.name" size="md" />
             <div class="student-info">
               <h4 class="student-name">{{ studentA()!.name }}</h4>
               <p class="muted">{{ studentA()!.email }}</p>
-              <p class="muted">Legajo: {{ studentA()!.legajo }}</p>
+              <p class="muted">
+                {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentA()!.legajo }}
+              </p>
             </div>
           </div>
 
           <!-- Gamification comparison -->
           <div class="metric-block" aria-labelledby="heading-gamif-a">
-            <h5 id="heading-gamif-a">Gamificación</h5>
-            <div class="gamif-metrics">
-              <generic-level-badge [level]="studentA()!.level" size="md" />
-              <generic-coin-counter [count]="studentA()!.coins" size="md" />
-              <div class="hearts-row" [attr.aria-label]="studentA()!.lives + ' vidas'">
-                @for (heart of studentA()!.livesHearts; track $index) {
-                  <generic-icon
-                    [name]="heart.filled ? 'heart' : 'heart-empty'"
-                    [size]="16"
-                    class="heart-icon"
-                    [class.empty]="!heart.filled"
-                  />
+            <h5 id="heading-gamif-a">{{ 'admin.teacherPanel.comparator.gamification' | t }}</h5>
+            @if (
+              studentA()!.level !== null ||
+              studentA()!.lives !== null ||
+              studentA()!.coins !== null ||
+              studentA()!.currentXp !== null
+            ) {
+              <div class="gamif-metrics">
+                @if (studentA()!.level !== null) {
+                  <generic-level-badge [level]="studentA()!.level!" size="md" />
+                }
+                @if (studentA()!.coins !== null) {
+                  <generic-coin-counter [count]="studentA()!.coins!" size="md" />
+                }
+                @if (studentA()!.lives !== null) {
+                  <div
+                    class="hearts-row"
+                    [attr.aria-label]="
+                      studentA()!.lives + ' ' + ('admin.teacherPanel.detail.livesSuffix' | t)
+                    "
+                  >
+                    @for (heart of studentA()!.livesHearts; track $index) {
+                      <generic-icon
+                        [name]="heart.filled ? 'heart' : 'heart-empty'"
+                        [size]="16"
+                        class="heart-icon"
+                        [class.empty]="!heart.filled"
+                      />
+                    }
+                  </div>
                 }
               </div>
-            </div>
-            <generic-xp-bar
-              [currentXp]="studentA()!.currentXp"
-              [levelXp]="studentA()!.levelXp"
-              [level]="studentA()!.level"
-              tone="primary"
-            />
+              @if (
+                studentA()!.currentXp !== null &&
+                studentA()!.levelXp !== null &&
+                studentA()!.level !== null
+              ) {
+                <generic-xp-bar
+                  [currentXp]="studentA()!.currentXp!"
+                  [levelXp]="studentA()!.levelXp!"
+                  [level]="studentA()!.level!"
+                  tone="primary"
+                />
+              }
+            } @else {
+              <p class="muted">{{ 'admin.teacherPanel.gamificationNotAvailable' | t }}</p>
+            }
           </div>
 
           <!-- Academic Performance -->
           <div class="metric-block" aria-labelledby="heading-perf-a">
-            <h5 id="heading-perf-a">Rendimiento Académico</h5>
+            <h5 id="heading-perf-a">
+              {{ 'admin.teacherPanel.comparator.academicPerformance' | t }}
+            </h5>
             <div class="perf-row">
               <generic-badge [tone]="studentA()!.riskTone">
                 {{ studentA()!.riskWords }}
@@ -98,14 +134,19 @@
             <p class="chips">
               <generic-badge tone="success">{{ studentA()!.passedText }}</generic-badge>
               <generic-badge tone="danger">{{ studentA()!.failedText }}</generic-badge>
-              <span class="muted">{{ studentA()!.attempts }} intentos</span>
+              <span class="muted">
+                {{ studentA()!.attempts }} {{ 'admin.teacherPanel.comparator.attempts' | t }}
+              </span>
             </p>
-            <p class="muted">Vidas agotadas: {{ studentA()!.livesExhaustedText }}</p>
+            <p class="muted">
+              {{ 'admin.teacherPanel.comparator.livesExhaustedPrefix' | t
+              }}{{ studentA()!.livesExhaustedText }}
+            </p>
           </div>
 
           <!-- Recent Actions -->
           <div class="metric-block" aria-labelledby="heading-actions-a">
-            <h5 id="heading-actions-a">Últimas Acciones</h5>
+            <h5 id="heading-actions-a">{{ 'admin.teacherPanel.comparator.recentActions' | t }}</h5>
             @if (studentA()!.actions.length > 0) {
               <ul class="mini-timeline">
                 @for (action of studentA()!.actions; track action.id) {
@@ -118,50 +159,83 @@
                 }
               </ul>
             } @else {
-              <p class="muted">Sin acciones recientes.</p>
+              <p class="muted">{{ 'admin.teacherPanel.comparator.noRecentActions' | t }}</p>
             }
           </div>
         </div>
 
         <!-- Student B Panel -->
-        <div class="student-column" aria-label="Datos del segundo alumno">
+        <div
+          class="student-column"
+          [attr.aria-label]="'admin.teacherPanel.comparator.studentBData' | t"
+        >
           <div class="student-header">
             <generic-avatar [name]="studentB()!.name" size="md" />
             <div class="student-info">
               <h4 class="student-name">{{ studentB()!.name }}</h4>
               <p class="muted">{{ studentB()!.email }}</p>
-              <p class="muted">Legajo: {{ studentB()!.legajo }}</p>
+              <p class="muted">
+                {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentB()!.legajo }}
+              </p>
             </div>
           </div>
 
           <!-- Gamification comparison -->
           <div class="metric-block" aria-labelledby="heading-gamif-b">
-            <h5 id="heading-gamif-b">Gamificación</h5>
-            <div class="gamif-metrics">
-              <generic-level-badge [level]="studentB()!.level" size="md" />
-              <generic-coin-counter [count]="studentB()!.coins" size="md" />
-              <div class="hearts-row" [attr.aria-label]="studentB()!.lives + ' vidas'">
-                @for (heart of studentB()!.livesHearts; track $index) {
-                  <generic-icon
-                    [name]="heart.filled ? 'heart' : 'heart-empty'"
-                    [size]="16"
-                    class="heart-icon"
-                    [class.empty]="!heart.filled"
-                  />
+            <h5 id="heading-gamif-b">{{ 'admin.teacherPanel.comparator.gamification' | t }}</h5>
+            @if (
+              studentB()!.level !== null ||
+              studentB()!.lives !== null ||
+              studentB()!.coins !== null ||
+              studentB()!.currentXp !== null
+            ) {
+              <div class="gamif-metrics">
+                @if (studentB()!.level !== null) {
+                  <generic-level-badge [level]="studentB()!.level!" size="md" />
+                }
+                @if (studentB()!.coins !== null) {
+                  <generic-coin-counter [count]="studentB()!.coins!" size="md" />
+                }
+                @if (studentB()!.lives !== null) {
+                  <div
+                    class="hearts-row"
+                    [attr.aria-label]="
+                      studentB()!.lives + ' ' + ('admin.teacherPanel.detail.livesSuffix' | t)
+                    "
+                  >
+                    @for (heart of studentB()!.livesHearts; track $index) {
+                      <generic-icon
+                        [name]="heart.filled ? 'heart' : 'heart-empty'"
+                        [size]="16"
+                        class="heart-icon"
+                        [class.empty]="!heart.filled"
+                      />
+                    }
+                  </div>
                 }
               </div>
-            </div>
-            <generic-xp-bar
-              [currentXp]="studentB()!.currentXp"
-              [levelXp]="studentB()!.levelXp"
-              [level]="studentB()!.level"
-              tone="primary"
-            />
+              @if (
+                studentB()!.currentXp !== null &&
+                studentB()!.levelXp !== null &&
+                studentB()!.level !== null
+              ) {
+                <generic-xp-bar
+                  [currentXp]="studentB()!.currentXp!"
+                  [levelXp]="studentB()!.levelXp!"
+                  [level]="studentB()!.level!"
+                  tone="primary"
+                />
+              }
+            } @else {
+              <p class="muted">{{ 'admin.teacherPanel.gamificationNotAvailable' | t }}</p>
+            }
           </div>
 
           <!-- Academic Performance -->
           <div class="metric-block" aria-labelledby="heading-perf-b">
-            <h5 id="heading-perf-b">Rendimiento Académico</h5>
+            <h5 id="heading-perf-b">
+              {{ 'admin.teacherPanel.comparator.academicPerformance' | t }}
+            </h5>
             <div class="perf-row">
               <generic-badge [tone]="studentB()!.riskTone">
                 {{ studentB()!.riskWords }}
@@ -179,14 +253,19 @@
             <p class="chips">
               <generic-badge tone="success">{{ studentB()!.passedText }}</generic-badge>
               <generic-badge tone="danger">{{ studentB()!.failedText }}</generic-badge>
-              <span class="muted">{{ studentB()!.attempts }} intentos</span>
+              <span class="muted">
+                {{ studentB()!.attempts }} {{ 'admin.teacherPanel.comparator.attempts' | t }}
+              </span>
             </p>
-            <p class="muted">Vidas agotadas: {{ studentB()!.livesExhaustedText }}</p>
+            <p class="muted">
+              {{ 'admin.teacherPanel.comparator.livesExhaustedPrefix' | t
+              }}{{ studentB()!.livesExhaustedText }}
+            </p>
           </div>
 
           <!-- Recent Actions -->
           <div class="metric-block" aria-labelledby="heading-actions-b">
-            <h5 id="heading-actions-b">Últimas Acciones</h5>
+            <h5 id="heading-actions-b">{{ 'admin.teacherPanel.comparator.recentActions' | t }}</h5>
             @if (studentB()!.actions.length > 0) {
               <ul class="mini-timeline">
                 @for (action of studentB()!.actions; track action.id) {
@@ -199,7 +278,7 @@
                 }
               </ul>
             } @else {
-              <p class="muted">Sin acciones recientes.</p>
+              <p class="muted">{{ 'admin.teacherPanel.comparator.noRecentActions' | t }}</p>
             }
           </div>
         </div>
@@ -207,7 +286,7 @@
     } @else {
       <div class="empty-comparator">
         <p class="muted">
-          Selecciona dos alumnos en los controles superiores para ver la comparación detallada.
+          {{ 'admin.teacherPanel.comparator.emptyPrompt' | t }}
         </p>
       </div>
     }

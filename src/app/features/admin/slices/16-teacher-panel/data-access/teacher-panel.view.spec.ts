@@ -358,24 +358,29 @@ describe('toStudentRows', () => {
     expect(row.progressMax).toBe(1);
   });
 
-  it('toStudentRows_gamification_calculatesDefaultStats_fromPassedAndLivesExhausted', () => {
+  it('toStudentRows_gamification_omittedByBackend_leavesFieldsAsNullWithoutFabricating', () => {
     // GIVEN
     const [row] = toStudentRows([student({ passed: 4, livesExhausted: 2 })], identities());
 
+    // THEN: never fabricate XP, level, lives or coins when omitted by backend (Luciano review)
+    expect(row.level).toBeNull();
+    expect(row.currentXp).toBeNull();
+    expect(row.levelXp).toBeNull();
+    expect(row.maxLives).toBeNull();
+    expect(row.lives).toBeNull();
+    expect(row.coins).toBeNull();
+    expect(row.livesHearts).toEqual([]);
+    expect(row.challengeHistory).toEqual([]);
+  });
+
+  it('toStudentRows_gamification_derivesLevelFromAuthoritativeCurve_whenOnlyXpProvided', () => {
+    // GIVEN: 1500 total XP corresponds to Level 3 on PAR-09 LEVEL_CURVE [0, 500, 1200, 2200, ...] (1500 - 1200 = 300 currentXp, 1000 levelXp)
+    const [row] = toStudentRows([student({ currentXp: 1500 })], identities());
+
     // THEN
-    expect(row.level).toBe(1);
-    expect(row.currentXp).toBe(400);
-    expect(row.levelXp).toBe(500);
-    expect(row.maxLives).toBe(5);
-    expect(row.lives).toBe(3);
-    expect(row.coins).toBe(100);
-    expect(row.livesHearts).toEqual([
-      { filled: true },
-      { filled: true },
-      { filled: true },
-      { filled: false },
-      { filled: false },
-    ]);
+    expect(row.level).toBe(3);
+    expect(row.currentXp).toBe(300);
+    expect(row.levelXp).toBe(1000);
   });
 
   it('toStudentRows_gamification_preservesExplicitGamificationStats_whenProvided', () => {
@@ -670,10 +675,36 @@ describe('toTableRows', () => {
 
   it('toTableRows_student_includesGamificationSummaryInRow', () => {
     // GIVEN / WHEN
-    const [row] = toTableRows(rowOf({ passed: 4, livesExhausted: 2 }));
+    const [row] = toTableRows(
+      rowOf({
+        level: 1,
+        currentXp: 400,
+        levelXp: 500,
+        lives: 3,
+        maxLives: 5,
+        coins: 100,
+      }),
+    );
 
     // THEN
     expect(row['gamification']).toBe('Nivel 1 · 400/500 XP · 3/5 vidas · 100 monedas');
+  });
+
+  it('toTableRows_student_whenGamificationNull_showsEmDash', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(
+      rowOf({
+        level: null,
+        currentXp: null,
+        levelXp: null,
+        lives: null,
+        maxLives: null,
+        coins: null,
+      }),
+    );
+
+    // THEN
+    expect(row['gamification']).toBe('—');
   });
 
   it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {
