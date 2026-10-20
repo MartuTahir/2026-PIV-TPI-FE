@@ -31,6 +31,7 @@ import type { UserNotification } from '../../data-access/models/notification.mod
 import { categoryLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
+  activeFilterCount,
   filtersFromQuery,
   filtersToQuery,
   hasActiveFilters,
@@ -89,6 +90,11 @@ export class NotificationsPageComponent {
   readonly page = computed(() => this.state().page);
   readonly viewMode = signal<ViewMode>(readHistoryView());
   protected readonly isFiltered = computed(() => hasActiveFilters(this.filters()));
+  protected readonly activeCount = computed(() => activeFilterCount(this.filters()));
+  /** Total shown in the header chip; null while the page is loading. */
+  protected readonly resultCount = computed(() =>
+    this.feed.isLoading() ? null : this.feed.total(),
+  );
 
   /** Chat notices are listed only when this role can open them in the panel. */
   protected readonly visibleItems = computed(() => {

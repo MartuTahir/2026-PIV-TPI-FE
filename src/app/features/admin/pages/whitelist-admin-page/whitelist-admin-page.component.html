@@ -170,25 +170,17 @@
         </p>
 
         @if (showPager()) {
+          <!-- Full width on purpose: the kit lays the summary left and the page numbers centred in
+               one row, and stacks them only when its own box is narrow. -->
           <div class="pager-row">
-            <p class="pager-summary">
-              Mostrando
-              <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
-              de
-              <b>{{ totalElements() }}</b>
-              emails
-            </p>
-            <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
             <generic-pagination
               noun="emails"
-              summaryText=" "
               [page]="page()"
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
               [total]="totalElements()"
               (pageChange)="goToPage($event)"
             />
-            <span></span>
           </div>
         }
       </div>

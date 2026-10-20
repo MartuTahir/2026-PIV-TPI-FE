@@ -8,7 +8,7 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * spec reads, so it does not travel in the bundle.
  */
 export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
-  Record<'overview' | 'organization' | 'region' | 'formats' | 'reportPeriod', HelpTopic>
+  Record<'overview' | 'organization' | 'region' | 'formats' | 'reportPeriod' | 'gitLink', HelpTopic>
 > = {
   overview: {
     id: 'overview',
@@ -34,5 +34,14 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
     id: 'reportPeriod',
     titleKey: 'admin.settings.help.reportPeriod.title',
     stepKeys: ['admin.settings.help.reportPeriod.step1', 'admin.settings.help.reportPeriod.step2'],
+  },
+  gitLink: {
+    id: 'gitLink',
+    titleKey: 'admin.settings.help.gitLink.title',
+    stepKeys: [
+      'admin.settings.help.gitLink.step1',
+      'admin.settings.help.gitLink.step2',
+      'admin.settings.help.gitLink.step3',
+    ],
   },
 };

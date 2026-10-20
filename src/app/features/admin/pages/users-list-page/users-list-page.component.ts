@@ -47,10 +47,9 @@ const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
  *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
 export const SEARCH_DEBOUNCE_MS = 350;
 /** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
- *  8 rows fit the screen next to the toolbar without scrolling, so the pagination below the
- *  list stays visible in the viewport. */
-const DEFAULT_PAGE_SIZE = 8;
-const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+ *  10 rows per page, the same default as every other Backoffice table. */
+const DEFAULT_PAGE_SIZE = 10;
+const SKELETON_ROWS: readonly number[] = Array.from({ length: DEFAULT_PAGE_SIZE }, (_, i) => i);
 
 type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
 type SortDir = 'asc' | 'desc';
@@ -121,8 +120,8 @@ function statusValues(raw: string | undefined): string[] {
 /**
  * Users directory of the Backoffice. Lists every platform account with its role and status,
  * lets the ADMIN filter by role and status (multi-select) and sort by user, email, creation
- * date, role or status. Pagination is fixed at 8 rows: the pager lets the ADMIN flip pages
- * but not change how many rows it shows.
+ * date, role or status. Pagination is fixed at 10 rows: the pager shows up once there are more
+ * and lets the ADMIN flip pages but not change how many rows it shows.
  */
 @Component({
   selector: 'app-users-list-page',
@@ -288,19 +287,13 @@ export class UsersListPageComponent {
     return Math.min(this.pageIndex(), last);
   });
 
-  /** First and last row number of the current page, for the "Mostrando 1–10 de 33" line. */
-  protected readonly rangeFrom = computed(() => this.visiblePageIndex() * DEFAULT_PAGE_SIZE + 1);
-  protected readonly rangeTo = computed(() =>
-    Math.min((this.visiblePageIndex() + 1) * DEFAULT_PAGE_SIZE, this.filtered().length),
-  );
-
   protected readonly pageRows = computed(() => {
     const start = this.visiblePageIndex() * DEFAULT_PAGE_SIZE;
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
-  /** The pagination stays visible with any result set, so its position never changes. */
-  protected readonly showPager = computed(() => this.filtered().length > 0);
+  /** The pagination only shows up when the results do not fit in one page. */
+  protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelPendingSearch());

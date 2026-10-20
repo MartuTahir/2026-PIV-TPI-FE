@@ -33,8 +33,14 @@ import {
   SectionSyncState,
   sortOrderOf,
 } from './roadmap.models';
-import { combinedRuleOf, replaceElement, ruleLeaves } from '../../domain/rule-tree';
-import { prerequisitesOf } from '../../domain/unlock-rules';
+import {
+  asFlatRule,
+  combinedRuleOf,
+  replaceElement,
+  ruleLeaves,
+  withoutElement,
+} from '../../domain/rule-tree';
+import { prerequisitesBrokenByMove, prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -908,12 +914,62 @@ export class RoadmapStore {
       onError();
       return;
     }
+    // A rule can only look backwards: the edges this move leaves pointing forward are unlinked after
+    // the order is saved, in one batch with a single reload and a single toast.
+    const broken = prerequisitesBrokenByMove(
+      activities,
+      this.connections(),
+      activityId,
+      targetActivityId,
+      before,
+    );
+    const count = [...broken.values()].reduce((sum, origins) => sum + origins.length, 0);
     this.port
       .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
+      .pipe(
+        switchMap(() => {
+          const unlinks: Observable<unknown>[] = [];
+          for (const [nodeId, origins] of broken) {
+            const node = activities.find(activity => activity.id === nodeId);
+            if (!node) continue;
+            const grouped = combinedRuleOf(node);
+            if (grouped) {
+              const rule = origins.reduce((pruned, id) => withoutElement(pruned, id), grouped);
+              // A tree left flat (or empty) goes back to the flat body, as `saveRules` does.
+              const flat = asFlatRule(rule);
+              unlinks.push(
+                flat
+                  ? this.port.updateRules(courseCohortId, nodeId, flat.mode, flat.prerequisiteIds)
+                  : this.port.updateRuleTree(courseCohortId, nodeId, rule),
+              );
+            } else {
+              const remaining = prerequisitesOf(this.connections(), nodeId).filter(
+                id => !origins.includes(id),
+              );
+              unlinks.push(
+                this.port.updateRules(courseCohortId, nodeId, prerequisiteModeOf(node), remaining),
+              );
+            }
+          }
+          return unlinks.length
+            ? forkJoin(unlinks).pipe(
+                map(() => true),
+                catchError(() => of(false)),
+              )
+            : of(true);
+        }),
+      )
       .subscribe({
-        next: () => {
+        next: pruned => {
           this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+          if (!pruned) this.feedback.error(this.i18n.t('roadmapStore.unlinkAfterMoveFailed'));
+          else if (count > 0) {
+            const key =
+              count === 1
+                ? 'roadmapStore.orderSavedUnlinked.one'
+                : 'roadmapStore.orderSavedUnlinked.many';
+            this.feedback.ok(this.i18n.t(key, { count }));
+          } else this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
           onOk();
         },
         error: err => {
@@ -1049,19 +1105,60 @@ export class RoadmapStore {
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port
-      .updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds)
-      .subscribe({
-        next: () => {
-          this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
-          onOk();
-        },
-        error: err => {
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
-          onError(err);
-        },
-      });
+    this.finishUnitRules(
+      this.port.updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds),
+      onOk,
+      onError,
+    );
+  }
+
+  /**
+   * Saves a unit rule that a flat one cannot say (HU-58): units plus a minimum XP. Same feedback as
+   * {@link updateSectionRules}.
+   */
+  updateSectionRuleTree(
+    sectionId: string,
+    rule: RuleGroup,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.finishUnitRules(
+      this.port.updateSectionRuleTree(courseCohortId, sectionId, rule),
+      onOk,
+      onError,
+    );
+  }
+
+  /** Saves what the rules editor produced for a unit: the tree with a minimum XP, the flat rule otherwise. */
+  saveUnitRules(
+    sectionId: string,
+    choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    if (choice.rule) this.updateSectionRuleTree(sectionId, choice.rule, onOk, onError);
+    else this.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, onOk, onError);
+  }
+
+  /** Reloads and tells the teacher when a unit rule was saved, or why it was not. */
+  private finishUnitRules(
+    request: Observable<void>,
+    onOk: () => void,
+    onError: (err: unknown) => void,
+  ): void {
+    request.subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
+        onError(err);
+      },
+    });
   }
 
   /**

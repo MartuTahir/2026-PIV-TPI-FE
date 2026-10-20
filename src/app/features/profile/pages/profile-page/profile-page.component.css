@@ -154,8 +154,19 @@ app-accent-picker {
 .security-row > app-linked-providers,
 .security-row > app-google-account-panel,
 .security-row > app-secondary-email-panel,
-.security-row > app-totp-panel {
+.security-row > app-totp-panel,
+.security-row > app-trusted-devices-panel {
   display: grid;
+}
+
+/* The devices list is taller than the account cards: it takes its own full-width row. */
+.security-row > app-trusted-devices-panel {
+  grid-column: 1 / -1;
+}
+
+/* Limit 0 hides the card: an empty host must not leave a blank row (and its gap) behind. */
+.security-row > app-trusted-devices-panel:empty {
+  display: none;
 }
 
 /* The stretched password card keeps its action at the bottom, like the others. */

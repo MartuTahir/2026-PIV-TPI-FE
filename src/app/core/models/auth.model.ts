@@ -20,11 +20,15 @@ export interface SessionClaims {
   newerTermsAvailable: boolean;
   /** `enforcementDate` of the currently active terms version, or null if it never blocks. */
   termsEnforcementDate: string | null;
+  /** This account must link a git provider to finish onboarding (always false outside students). */
+  gitLinkRequired: boolean;
 }
 
 export interface LoginRequest {
   email: string;
   password: string;
+  /** Step-up flows set it so a trusted-device cookie never skips the second factor. */
+  forceChallenge?: boolean;
 }
 
 /** How the second step of the login is answered. */
@@ -39,6 +43,8 @@ export interface LoginChallengeResponse {
   alternateAvailable: boolean;
   /** Absent in answers from a backend that predates TOTP, which means e-mail. */
   secondFactor?: SecondFactorMethod;
+  /** True when the administrator allows remembering the device after the code. Absent means off. */
+  rememberDeviceAllowed?: boolean;
 }
 
 export interface AlternateCodeRequest {
@@ -60,6 +66,8 @@ export interface SecondaryResetResponse {
 export interface Verify2faRequest {
   challengeId: string;
   code: string;
+  /** Asks the server to trust this browser so the next login skips the second factor. */
+  rememberDevice?: boolean;
 }
 
 /**
@@ -68,6 +76,19 @@ export interface Verify2faRequest {
  */
 export interface SessionResponse {
   expiresIn: number;
+  /**
+   * Login: true when a trusted-device cookie skipped the second factor.
+   * Code verification: true only when the device was actually remembered.
+   */
+  trustedDevice?: boolean;
+}
+
+/** Password step answer: a second-factor challenge, or a session when a trusted device skips it. */
+export type LoginResponse = LoginChallengeResponse | SessionResponse;
+
+/** Narrows a login answer to the second-factor challenge. */
+export function isLoginChallenge(response: LoginResponse): response is LoginChallengeResponse {
+  return 'challengeId' in response && typeof response.challengeId === 'string';
 }
 
 export interface StudentRegistrationRequest {
@@ -209,6 +230,8 @@ export interface MeResponse {
   mustChangePassword: boolean;
   firstLogin: boolean;
   guidedTourCompleted: boolean;
+  /** Absent in answers from a backend that predates the switch, which means required. */
+  gitLinkRequired?: boolean;
   githubUsername?: string;
   avatarRef?: string | null;
   /** Presigned GET url (valid ~1h), or null when the user has no photo. */
