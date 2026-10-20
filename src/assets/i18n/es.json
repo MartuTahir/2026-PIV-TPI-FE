@@ -7413,13 +7413,11 @@
     "waitNote": "El bazar del mercader medieval te aguarda"
   },
   "market": {
-    "title": "Mercado",
-    "open": "ABIERTO",
     "pressAction": "Pulsa",
     "enterShop": "o pulsa para entrar al Mercado",
     "openMarket": "o pulsa para abrir el Mercado",
-    "enterCta": "Entrar a la tienda 🏪",
-    "openCta": "Ir al Mercado 🏪"
+    "enterCta": "Entrar a la tienda",
+    "openCta": "Ir al Mercado"
   },
   "salesSummary": {
     "open": "Resumen de ventas",
@@ -13187,7 +13185,7 @@
     },
     "talk": {
       "next": "Seguir ▶",
-      "bye": "Chau 👋",
+      "bye": "Chau",
       "later": "Después",
       "notYet": "Todavía no",
       "annexOne": "{{ n }} anexo",
@@ -13205,7 +13203,8 @@
       "towerOpen": "Ya viste todo lo que necesitás. La torre «{{ title }}» está abierta: ¡andá a resolverla! ⚔️",
       "toTower": "Voy a la torre ⚔️",
       "quizPassed": "Mi desafío ya lo superaste. ¡Bien hecho! Si querés, podés intentarlo de nuevo.",
-      "retry": "Intentarlo de nuevo 🔁",
+      "retry": "Intentarlo de nuevo",
+      "annexAgain": "Releer {{ title }}",
       "quizOpen": "Ya viste todo lo que necesitás. ¿Te animás a resolver «{{ title }}»?",
       "toQuiz": "Ir al desafío 🚀",
       "kindTheoretical": "teórico",
@@ -13295,10 +13294,10 @@
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
     "towerPassed": "Torre superada ✅",
-    "repeat": "Repetir 🔁",
+    "repeat": "Repetir",
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
-    "talk": "Hablar 💬",
+    "talk": "Hablar",
     "worldLoading": "Cargando…",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "noMandatory": "sin lecturas obligatorias",
@@ -13326,10 +13325,6 @@
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap"
-  },
-  "npcDialogue": {
-    "talkWith": "Charla con {{ name }}",
-    "close": "Esc ✕"
   },
   "roadmapLabels": {
     "biome": {
