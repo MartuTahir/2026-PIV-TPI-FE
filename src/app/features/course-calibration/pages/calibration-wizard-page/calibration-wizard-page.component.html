@@ -14,6 +14,11 @@
       <generic-skeleton variant="text" [lines]="3" />
     </div>
   } @else {
+    @if (wantedMissing()) {
+      <generic-callout tone="warning" [live]="true">
+        {{ 'courses.calibration.wizard.wantedMissing' | t }}
+      </generic-callout>
+    }
     <generic-stepper
       [steps]="steps()"
       [currentIndex]="stepIndex()"

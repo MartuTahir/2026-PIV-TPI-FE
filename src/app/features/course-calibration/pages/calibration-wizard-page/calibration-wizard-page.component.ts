@@ -163,13 +163,32 @@ export class CalibrationWizardPageComponent {
       (this.goldenSets.isLoading() && !this.goldenSets.value()),
   );
   readonly ready = computed(() => !!this.rubricId() && !!this.goldenSetId());
+  /** The versions the draft holds: the later steps show and run them, never unsaved ones. */
+  private readonly savedSelection = signal<{ rubric: string; goldenSet: string } | null>(null);
+  /** Whether the versions on screen are the ones the draft holds. */
+  readonly selectionSaved = computed(() => {
+    const saved = this.savedSelection();
+    return !!saved && saved.rubric === this.rubricId() && saved.goldenSet === this.goldenSetId();
+  });
+  /** A version asked for in the URL that cannot be calibrated with, so another one is preselected. */
+  readonly wantedMissing = computed(() => {
+    if (!this.rubrics.value() || !this.goldenSets.value()) {
+      return false;
+    }
+    const rubric = this.rubricVersionId();
+    const goldenSet = this.goldenSetVersionId();
+    return (
+      (!!rubric && !this.publishedRubrics().some(item => item.id === rubric)) ||
+      (!!goldenSet && !this.publishedGoldenSets().some(item => item.id === goldenSet))
+    );
+  });
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
     return WIZARD_STEPS.map((id, index) => ({
       id,
       label: this.i18n.t(`courses.calibration.wizard.steps.${id}`),
-      // A later step needs the draft, which the first step creates.
-      locked: index > 0 && !this.draft(),
+      // A later step needs the draft, which the first step creates, holding the versions on screen.
+      locked: index > 0 && (!this.draft() || !this.selectionSaved()),
     }));
   });
   readonly backHref = computed(
@@ -203,6 +222,11 @@ export class CalibrationWizardPageComponent {
       this.error.set(this.i18n.t('courses.calibration.wizard.errors.resources'));
       return;
     }
+    // Nothing changed: the draft keeps its versions and the skills already attached.
+    if (this.draft() && this.selectionSaved()) {
+      this.goTo(1);
+      return;
+    }
     const selection = {
       rubric_version_id: this.rubricId(),
       golden_set_version_id: this.goldenSetId(),
@@ -217,6 +241,10 @@ export class CalibrationWizardPageComponent {
       ),
       saved => {
         this.draft.set(saved);
+        this.savedSelection.set({
+          rubric: selection.rubric_version_id,
+          goldenSet: selection.golden_set_version_id,
+        });
         this.stepIndex.set(1);
       },
     );
@@ -256,7 +284,7 @@ export class CalibrationWizardPageComponent {
   launch(): void {
     const courseId = this.courseId();
     const draft = this.draft();
-    if (!courseId || !draft) {
+    if (!courseId || !draft || !this.selectionSaved()) {
       return;
     }
     this.run(

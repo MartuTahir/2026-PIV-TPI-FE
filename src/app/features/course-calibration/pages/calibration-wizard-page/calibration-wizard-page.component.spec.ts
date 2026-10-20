@@ -170,6 +170,49 @@ describe('CalibrationWizardPageComponent', () => {
     );
   });
 
+  it('locks the later steps again while the versions on screen are not saved', () => {
+    render();
+    page.saveResources();
+
+    page.goTo(0);
+    page.rubricId.set('r1');
+
+    expect(page.steps().map(step => step.locked)).toEqual([false, true, true]);
+    page.launch();
+    expect(drafts.startRun).not.toHaveBeenCalled();
+
+    page.saveResources();
+
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+  });
+
+  it('moves on without saving when the versions did not change, keeping the attached skills', () => {
+    render();
+    page.saveResources();
+    page.addSkills([new File(['# a'], 'a.md')]);
+
+    page.goTo(0);
+    page.saveResources();
+
+    expect(drafts.updateResources).not.toHaveBeenCalled();
+    expect(page.step()).toBe('skills');
+    expect(page.skills().length).toBe(1);
+  });
+
+  it('warns when the version the URL asks for cannot be calibrated with', () => {
+    const element = render({ goldenSetVersionId: 'g0' });
+
+    expect(page.wantedMissing()).toBe(true);
+    expect(page.goldenSetId()).toBe('g2');
+    expect(element.textContent).toContain('courses.calibration.wizard.wantedMissing');
+  });
+
+  it('does not warn when the versions the URL asks for are available', () => {
+    render({ rubricVersionId: 'r1', goldenSetVersionId: 'g1' });
+
+    expect(page.wantedMissing()).toBe(false);
+  });
+
   it('attaches Markdown skills within the limits and keeps the new revision', () => {
     render();
     page.saveResources();

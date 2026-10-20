@@ -10671,6 +10671,7 @@
         "backToCourse": "Volver a la calibración del curso",
         "recalibrate": "Calibrar de nuevo con cambios",
         "recalibrateHint": "Una corrida no se edita: arrancás una nueva con estas versiones elegidas.",
+        "wantedMissing": "La versión con la que llegaste no se puede usar para calibrar (no está publicada o su Golden Set tiene pocos casos), así que se eligió otra. Revisá la selección antes de seguir.",
         "entryHint": "¿Querés sumar skills o retomar más tarde?",
         "entry": "Calibrar con borrador",
         "errors": {

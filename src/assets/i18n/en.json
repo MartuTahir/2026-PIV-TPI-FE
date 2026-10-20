@@ -10652,6 +10652,7 @@
         "backToCourse": "Back to the course calibration",
         "recalibrate": "Calibrate again with changes",
         "recalibrateHint": "A run is not edited: you start a new one with these versions selected.",
+        "wantedMissing": "The version you came with cannot be used to calibrate (it is not published or its Golden Set has too few cases), so another one is selected. Check the selection before continuing.",
         "entryHint": "Want to add skills or come back later?",
         "entry": "Calibrate with a draft",
         "errors": {
