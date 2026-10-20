@@ -6,8 +6,8 @@
       { value: 'XP', label: ('ranking.order.xp' | t) },
       { value: 'SCORE', label: ('ranking.order.score' | t) },
     ]"
-    [value]="currentOrder()"
-    [disabled]="disabled() || saving()"
+    [(value)]="selected"
+    [disabled]="saving()"
     (valueChange)="onOrderSelect($event)"
   />
 
@@ -32,13 +32,7 @@
         >
           {{ 'ranking.order.retry' | t }}
         </generic-button>
-        <generic-button
-          action
-          variant="ghost"
-          size="sm"
-          [disabled]="saving()"
-          (click)="cancelled.emit()"
-        >
+        <generic-button action variant="ghost" size="sm" [disabled]="saving()" (click)="onCancel()">
           {{ 'ranking.order.cancel' | t }}
         </generic-button>
       </generic-empty-state>

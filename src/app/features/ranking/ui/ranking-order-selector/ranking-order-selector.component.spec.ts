@@ -93,4 +93,25 @@ describe('RankingOrderSelectorComponent', () => {
     actionButton(1).click();
     expect(wasCancelled).toBe(true);
   });
+
+  it('resets GenericSelect value back to currentOrder and emits cancelled on error cancel', () => {
+    let wasCancelled = false;
+    component.cancelled.subscribe(() => {
+      wasCancelled = true;
+    });
+
+    selectOption('SCORE');
+    fixture.componentRef.setInput('error', true);
+    fixture.detectChanges();
+
+    const select = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    expect(select.value()).toBe('SCORE');
+
+    actionButton(1).click();
+    fixture.detectChanges();
+
+    expect(select.value()).toBe('XP');
+    expect(wasCancelled).toBe(true);
+  });
 });

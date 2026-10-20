@@ -58,7 +58,7 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     mandatoryPassed: row.stats.mandatoryPassed ?? null,
     mandatoryTotal: row.stats.mandatoryTotal ?? null,
     avgScore:
-      typeof row.stats.avgScore === 'number' ? row.stats.avgScore : (row.stats.avgScore ?? null),
+      typeof row.stats.avgScore === 'number' ? Math.round(row.stats.avgScore * 10) / 10 : null,
     tiebreak: row.stats.tiebreak ? TIEBREAKS[row.stats.tiebreak] : null,
   };
 }

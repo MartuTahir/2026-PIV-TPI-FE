@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, linkedSignal, output } from '@angular/core';
 
 import { GenericButton, GenericEmptyState, GenericSelect } from '@2026-p4-fe/ui';
 
@@ -18,7 +18,6 @@ import type { RankingOrder } from '../../data-access/ranking.models';
 })
 export class RankingOrderSelectorComponent {
   readonly currentOrder = input<RankingOrder>('XP');
-  readonly disabled = input<boolean>(false);
   readonly saving = input<boolean>(false);
   readonly error = input<boolean>(false);
 
@@ -26,9 +25,16 @@ export class RankingOrderSelectorComponent {
   readonly retry = output<void>();
   readonly cancelled = output<void>();
 
+  protected readonly selected = linkedSignal(() => this.currentOrder());
+
   protected onOrderSelect(value: string): void {
     if (value !== 'XP' && value !== 'SCORE') return;
     if (value === this.currentOrder()) return;
     this.orderSelected.emit(value);
+  }
+
+  protected onCancel(): void {
+    this.selected.set(this.currentOrder());
+    this.cancelled.emit();
   }
 }

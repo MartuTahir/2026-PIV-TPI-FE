@@ -42,9 +42,9 @@ interface BackendDataState {
   dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
   generatedAt?: string;
   availableGroups?: { id: string; name: string }[];
-  /** Criterio de orden del ranking (XP o SCORE, T-45.11). */
+  /** Ranking order criterion (XP or SCORE, T-45.11). */
   rankingOrder?: 'XP' | 'SCORE';
-  /** Roadmap que guarda el ajuste de orden del ranking (T-45.11). */
+  /** Roadmap that stores the ranking order setting (T-45.11). */
   roadmapId?: string;
 }
 

@@ -256,6 +256,31 @@ describe('toRankingView — staff view', () => {
     expect(view.rows[0].avgScore).toBe(92.0);
     expect(view.rows[1].avgScore).toBeNull();
   });
+
+  it('rounds avgScore to 1 decimal place and keeps null as null (T-45.11)', () => {
+    const rawStaff: BackendStaffRankingView = {
+      ...staff,
+      rows: [
+        {
+          ...staff.rows[0],
+          stats: {
+            ...staff.rows[0].stats,
+            avgScore: 86.66666666666667,
+          },
+        },
+        {
+          ...staff.rows[1],
+          stats: {
+            ...staff.rows[1].stats,
+            avgScore: null,
+          },
+        },
+      ],
+    };
+    const view = toRankingView(rawStaff, SELF) as StaffRankingView;
+    expect(view.rows[0].avgScore).toBe(86.7);
+    expect(view.rows[1].avgScore).toBeNull();
+  });
 });
 
 describe('mapped rows against the ranking rules', () => {

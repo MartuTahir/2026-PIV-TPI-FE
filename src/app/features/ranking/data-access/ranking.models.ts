@@ -88,9 +88,9 @@ interface RankingDataState {
   /** ISO instant the view was built; on `STALE`, the original one. */
   generatedAt?: string;
   availableGroups?: RankingGroup[];
-  /** Criterio de orden del ranking (XP o SCORE, T-45.11). Defaults to 'XP'. */
+  /** Ranking order criterion (XP or SCORE, T-45.11). Defaults to 'XP'. */
   rankingOrder?: RankingOrder;
-  /** Roadmap que guarda el ajuste de orden del ranking (T-45.11). */
+  /** Roadmap that stores the ranking order setting (T-45.11). */
   roadmapId?: string;
 }
 

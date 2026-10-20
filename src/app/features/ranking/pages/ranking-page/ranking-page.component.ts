@@ -481,7 +481,7 @@ export class RankingPageComponent {
 
   /**
    * RF-RNK-09: with fewer than 10 enrolled there are no P90/P10 zones, so the table drops the zone
-   * headers and the state column and only orders by XP.
+   * headers and the state column and only orders by the active criterion (XP or score).
    */
   protected readonly zonesActive = computed(() => activeCutoffs(this.total()));
 
