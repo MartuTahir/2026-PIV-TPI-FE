@@ -34,6 +34,7 @@ import { ChatUnreadPollingService } from '../../../features/chat/data-access/cha
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { TopbarSlotService } from './topbar-slot.service';
 
 /** Who is signed in, as the topbar shows it. */
@@ -66,6 +67,7 @@ export interface TopbarUser {
     AccountPreferencesComponent,
     NotificationBellComponent,
     NoticeDotComponent,
+    OrganizationBrandComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

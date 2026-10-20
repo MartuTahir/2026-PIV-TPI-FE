@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { AuthService } from '../../auth/auth.service';
+import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -47,6 +48,7 @@ describe('MainLayoutComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         {
           // The bell in the top bar opens an SSE stream on creation; jsdom has no EventSource.
           provide: NOTIFICATION_EVENT_SOURCE_FACTORY,

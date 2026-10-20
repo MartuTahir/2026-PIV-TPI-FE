@@ -2,6 +2,8 @@ import { formatDate } from '@angular/common';
 
 import {
   INSTITUTIONAL_DOMAIN_PATTERN,
+  MAX_ORGANIZATION_LOGO_BYTES,
+  ORGANIZATION_LOGO_TYPES,
   ReportLimits,
   SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
@@ -124,6 +126,8 @@ export type ReportLimitsDraft = Record<ReportLimitField, string>;
 
 /** Everything the form edits. */
 export interface SystemSettingsDraft {
+  /** Base64 data URL of the organization logo; empty when none is configured. */
+  organizationLogo: string;
   language: string;
   timeZone: string;
   dateTimeFormat: string;
@@ -147,6 +151,7 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
   const { minDays, defaultDays, maxDays } = settings.reportLimits;
   const domains = settings.institutionalDomains.map(d => normalizeDomainString(d));
   return {
+    organizationLogo: settings.organizationLogo ?? '',
     language: settings.language,
     timeZone: settings.timeZone,
     dateTimeFormat: settings.dateTimeFormat,
@@ -320,6 +325,37 @@ export function validateInstitutionalDomain(domain: string): string | null {
   return null;
 }
 
+/**
+ * Client-side check of a picked logo, mirroring what the model accepts: an SVG, PNG or
+ * WebP file of at most `MAX_ORGANIZATION_LOGO_BYTES`. UX only: the model validates again
+ * whatever the backend returns.
+ */
+export function validateOrganizationLogoFile(file: File): string | null {
+  if (!(ORGANIZATION_LOGO_TYPES as readonly string[]).includes(file.type)) {
+    return 'admin.settings.errors.logoFormat';
+  }
+  if (file.size > MAX_ORGANIZATION_LOGO_BYTES) {
+    return 'admin.settings.errors.logoTooLarge';
+  }
+  return null;
+}
+
+/** Reads a picked logo as a base64 data URL, the form the setting is persisted in. */
+export function readOrganizationLogo(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('The logo could not be read as a data URL.'));
+      }
+    };
+    reader.onerror = (): void => reject(reader.error ?? new Error('The logo could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 /** One pending PUT: the key and the value it sends. */
 export interface SettingChange<K extends SystemSettingKey = SystemSettingKey> {
   key: K;
@@ -336,6 +372,13 @@ export function changedSettings(
   saved: SystemSettings,
 ): SettingChange[] {
   const changes: SettingChange[] = [];
+  if (draft.organizationLogo !== (saved.organizationLogo ?? '')) {
+    changes.push({
+      key: SYSTEM_SETTING_KEYS.organizationLogo,
+      field: 'organizationLogo',
+      value: draft.organizationLogo || null,
+    });
+  }
   if (draft.language !== saved.language) {
     changes.push({
       key: SYSTEM_SETTING_KEYS.language,
@@ -390,6 +433,7 @@ export function dirtyFields(
 ): (keyof SystemSettingsDraft)[] {
   const savedDraft = toDraft(saved);
   const fields: (keyof SystemSettingsDraft)[] = [];
+  if (draft.organizationLogo !== savedDraft.organizationLogo) fields.push('organizationLogo');
   if (draft.language !== savedDraft.language) fields.push('language');
   if (draft.timeZone !== savedDraft.timeZone) fields.push('timeZone');
   if (draft.dateTimeFormat !== savedDraft.dateTimeFormat) fields.push('dateTimeFormat');

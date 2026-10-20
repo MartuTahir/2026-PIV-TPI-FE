@@ -3,6 +3,7 @@ import { Component } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { SidebarComponent } from './sidebar.component';
@@ -25,6 +26,7 @@ describe('SidebarComponent', () => {
           { path: 'admin/audit', component: PageStub },
           { path: 'admin/whitelist', component: PageStub },
         ]),
+        provideSystemSettingsTesting(),
         provideFakeI18n({
           'navbar.mainNav': 'Navegación principal',
           'navbar.items.courses': 'Cursos',
@@ -61,7 +63,7 @@ describe('SidebarComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación principal');
-    expect(host().querySelector('a.brand')?.getAttribute('href')).toBe('/admin');
+    expect(host().querySelector('app-organization-brand a')?.getAttribute('href')).toBe('/admin');
   });
 
   it('marks the group of the current screen and the overview only on its own screens', async () => {

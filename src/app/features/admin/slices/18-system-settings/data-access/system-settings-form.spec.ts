@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  MAX_ORGANIZATION_LOGO_BYTES,
   SUPPORTED_NUMBER_LOCALES,
   SystemSettings,
   toSystemSettings,
@@ -22,12 +23,14 @@ import {
   formatNumberPreview,
   isDirty,
   parseDomainInputs,
+  readOrganizationLogo,
   rebaseDraft,
   sameDomains,
   toDraft,
   validateInstitutionalDomain,
   validateInstitutionalDomains,
   validateNewDomainInput,
+  validateOrganizationLogoFile,
   validateReportLimits,
   withCurrent,
   zoneOffset,
@@ -66,6 +69,7 @@ describe('system settings form', () => {
 
   it('starts the draft from the saved settings, with the limits as text', () => {
     expect(toDraft(DEFAULT_SYSTEM_SETTINGS)).toEqual({
+      organizationLogo: '',
       language: 'es',
       timeZone: 'America/Argentina/Cordoba',
       dateTimeFormat: 'dd/MM/yyyy HH:mm',
@@ -286,5 +290,45 @@ describe('system settings form', () => {
         value: ['nueva-institucion.edu', 'gmail.com'],
       },
     ]);
+  });
+
+  it('saves the organization logo as SYS-07 and clears it with null', () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgo=';
+    const draft = { ...toDraft(DEFAULT_SYSTEM_SETTINGS), organizationLogo: logo };
+
+    expect(dirtyFields(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual(['organizationLogo']);
+    expect(changedSettings(draft, DEFAULT_SYSTEM_SETTINGS)).toEqual([
+      { key: 'SYS-07', field: 'organizationLogo', value: logo },
+    ]);
+
+    const saved: SystemSettings = { ...DEFAULT_SYSTEM_SETTINGS, organizationLogo: logo };
+    expect(dirtyFields(toDraft(saved), saved)).toEqual([]);
+    expect(changedSettings(toDraft(DEFAULT_SYSTEM_SETTINGS), saved)).toEqual([
+      { key: 'SYS-07', field: 'organizationLogo', value: null },
+    ]);
+  });
+
+  it('accepts only SVG, PNG and WebP logos up to 512 KB', () => {
+    const file = (name: string, type: string, size?: number): File => {
+      const picked = new File(['x'], name, { type });
+      if (size !== undefined) Object.defineProperty(picked, 'size', { value: size });
+      return picked;
+    };
+
+    expect(validateOrganizationLogoFile(file('logo.svg', 'image/svg+xml'))).toBeNull();
+    expect(validateOrganizationLogoFile(file('logo.png', 'image/png'))).toBeNull();
+    expect(validateOrganizationLogoFile(file('logo.webp', 'image/webp'))).toBeNull();
+    expect(validateOrganizationLogoFile(file('logo.gif', 'image/gif'))).toBe(
+      'admin.settings.errors.logoFormat',
+    );
+    expect(
+      validateOrganizationLogoFile(file('logo.png', 'image/png', MAX_ORGANIZATION_LOGO_BYTES + 1)),
+    ).toBe('admin.settings.errors.logoTooLarge');
+  });
+
+  it('reads a picked logo as a base64 data URL', async () => {
+    await expect(
+      readOrganizationLogo(new File(['png'], 'logo.png', { type: 'image/png' })),
+    ).resolves.toMatch(/^data:image\/png;base64,/);
   });
 });

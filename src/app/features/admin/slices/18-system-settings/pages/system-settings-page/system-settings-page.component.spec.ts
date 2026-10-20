@@ -5,6 +5,7 @@ import { Observable, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  MAX_ORGANIZATION_LOGO_BYTES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettingsService,
@@ -47,9 +48,19 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
-  const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
+  /** Text and number controls; the logo picker's hidden file input is not one of them. */
+  const inputs = (): HTMLInputElement[] =>
+    Array.from(element.querySelectorAll('input')).filter(input => input.type !== 'file');
   const domainInput = (): HTMLInputElement => inputs()[0];
   const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
+  const logoInput = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
+  const pickLogo = async (file: File): Promise<void> => {
+    const input = logoInput();
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+  };
   const domainBadges = (): HTMLElement[] =>
     Array.from(element.querySelectorAll('.domain-badge-item'));
   const button = (text: string): HTMLButtonElement =>
@@ -301,6 +312,52 @@ describe('SystemSettingsPageComponent', () => {
       'Tenés que configurar al menos un dominio institucional.',
     );
     expect(button('Guardar cambios').disabled).toBe(false);
+  });
+
+  it('previews a picked logo and saves it under SYS-07', async () => {
+    const update = vi.spyOn(settings, 'update');
+
+    await pickLogo(new File(['png'], 'logo.png', { type: 'image/png' }));
+    await vi.waitFor(() =>
+      expect(element.querySelector('.logo-preview img')?.getAttribute('src')).toMatch(
+        /^data:image\/png;base64,/,
+      ),
+    );
+    expect(button('Guardar cambios').disabled).toBe(false);
+
+    await submit();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][0]).toBe('SYS-07');
+    expect(update.mock.calls[0][1]).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('rejects a logo that is not SVG, PNG or WebP, or that exceeds 512 KB', async () => {
+    const update = vi.spyOn(settings, 'update');
+
+    await pickLogo(new File(['gif'], 'logo.gif', { type: 'image/gif' }));
+    expect(element.textContent).toContain('El archivo debe ser SVG, PNG o WebP.');
+
+    const oversized = new File(['png'], 'logo.png', { type: 'image/png' });
+    Object.defineProperty(oversized, 'size', { value: MAX_ORGANIZATION_LOGO_BYTES + 1 });
+    await pickLogo(oversized);
+    expect(element.textContent).toContain('El archivo supera el tamaño máximo de 512 KB.');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('removes the configured logo and saves null', async () => {
+    settings.settings.set({
+      ...settings.settings(),
+      organizationLogo: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+    fixture.detectChanges();
+    const update = vi.spyOn(settings, 'update');
+
+    button('Quitar logotipo').click();
+    await settle();
+    expect(element.querySelector('.logo-preview img')).toBeNull();
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-07', null]]);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {

@@ -6718,6 +6718,14 @@
         "reports": "Período de los reportes"
       },
       "fields": {
+        "organizationLogo": {
+          "label": "Logotipo de la organización",
+          "hint": "SVG, PNG o WebP, hasta 512 KB. Se muestra en la barra lateral y en la barra superior.",
+          "upload": "Subir logotipo",
+          "change": "Cambiar logotipo",
+          "remove": "Quitar logotipo",
+          "previewAlt": "Logotipo actual de la organización"
+        },
         "institutionalDomain": {
           "label": "Dominios institucionales",
           "hint": "Podés configurar uno o varios dominios permitidos (por ejemplo institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -6815,6 +6823,9 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
+        "logoFormat": "El archivo debe ser SVG, PNG o WebP.",
+        "logoTooLarge": "El archivo supera el tamaño máximo de 512 KB.",
+        "logoReadFailed": "No se pudo leer el archivo. Intentá de nuevo.",
         "domainRequired": "Tenés que configurar al menos un dominio institucional.",
         "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",
         "domainAlreadyAdded": "Ese dominio ya está en la lista.",
@@ -6852,8 +6863,8 @@
         },
         "organization": {
           "title": "Organización",
-          "step1": "Configura el dominio institucional de correo electrónico de la plataforma.",
-          "step2": "Debe ser un dominio válido (por ejemplo, institucion.edu) y solo un administrador puede modificarlo."
+          "step1": "El logotipo identifica a la organización en la barra lateral y en la barra superior; se aceptan archivos SVG, PNG o WebP de hasta 512 KB.",
+          "step2": "Los dominios institucionales son los correos que la plataforma acepta al registrarse; deben ser dominios válidos (por ejemplo, institucion.edu)."
         },
         "region": {
           "title": "Idioma y región",

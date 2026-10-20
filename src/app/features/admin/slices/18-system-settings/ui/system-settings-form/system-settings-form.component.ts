@@ -7,6 +7,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -19,13 +20,17 @@ import {
   GenericCard,
   GenericIcon,
   GenericIconButton,
+  GenericImportButton,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { normalizeDomainString } from '../../../../../../core/config/system-settings';
+import {
+  ORGANIZATION_LOGO_ACCEPT,
+  normalizeDomainString,
+} from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -38,13 +43,21 @@ import {
   applyTimeCycle,
   extractTimeCycle,
   parseDomainInputs,
+  readOrganizationLogo,
   validateNewDomainInput,
+  validateOrganizationLogoFile,
 } from '../../data-access/system-settings-form';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
-/** A change to one of the select-backed or text-backed settings. */
+/** A change to one of the select-backed, text-backed or file-backed settings. */
 export interface SettingFieldChange {
-  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale' | 'institutionalDomain';
+  field:
+    | 'organizationLogo'
+    | 'language'
+    | 'timeZone'
+    | 'dateTimeFormat'
+    | 'numberLocale'
+    | 'institutionalDomain';
   value: string;
 }
 
@@ -82,6 +95,7 @@ export interface ReportLimitChange {
     GenericCard,
     GenericIcon,
     GenericIconButton,
+    GenericImportButton,
     GenericInput,
     GenericSelect,
     GenericTitle,
@@ -134,6 +148,18 @@ export class SystemSettingsFormComponent {
     ];
   });
 
+  /** `accept` of the logo picker: SVG, PNG and WebP. */
+  readonly logoAccept = ORGANIZATION_LOGO_ACCEPT;
+
+  /**
+   * Problem of the last picked logo, as a translation key. It resets when the draft's logo
+   * changes, so a kept or discarded pick never leaves a stale error behind.
+   */
+  protected readonly logoError = linkedSignal<string, string | null>({
+    source: () => this.draft().organizationLogo,
+    computation: () => null,
+  });
+
   /** Candidate domain typed into the add-domain input. */
   readonly newDomain = signal('');
   readonly newDomainError = signal<string | null>(null);
@@ -154,6 +180,24 @@ export class SystemSettingsFormComponent {
   protected onTimeCycleChange(newCycle: string): void {
     const updated = applyTimeCycle(this.draft().dateTimeFormat, newCycle as TimeCycle);
     this.fieldChange.emit({ field: 'dateTimeFormat', value: updated });
+  }
+
+  protected onLogoSelected(files: File[]): void {
+    const file = files[0];
+    if (!file) return;
+    const error = validateOrganizationLogoFile(file);
+    if (error) {
+      this.logoError.set(error);
+      return;
+    }
+    this.logoError.set(null);
+    void readOrganizationLogo(file)
+      .then(dataUrl => this.fieldChange.emit({ field: 'organizationLogo', value: dataUrl }))
+      .catch(() => this.logoError.set('admin.settings.errors.logoReadFailed'));
+  }
+
+  protected removeLogo(): void {
+    this.fieldChange.emit({ field: 'organizationLogo', value: '' });
   }
 
   protected onNewDomainInput(value: string): void {

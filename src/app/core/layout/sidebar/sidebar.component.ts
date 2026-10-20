@@ -9,6 +9,7 @@ import {
   NavItem,
   RoleNavigation,
 } from '../navigation/navigation';
+import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 
 /**
  * Full-height icon rail of the shell (desktop): brand, the role's main destinations and,
@@ -18,11 +19,11 @@ import {
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, TPipe],
+  imports: [NgTemplateOutlet, OrganizationBrandComponent, RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
-      <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+      <app-organization-brand class="brand" [homePath]="homePath()" />
 
       <ul class="group" role="list">
         @for (item of navigation().primary; track item.path) {

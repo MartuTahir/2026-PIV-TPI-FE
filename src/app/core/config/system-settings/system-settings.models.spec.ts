@@ -4,8 +4,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  MAX_ORGANIZATION_LOGO_BYTES,
   SUPPORTED_NUMBER_LOCALES,
   SystemSetting,
+  isOrganizationLogo,
   toSystemSettings,
 } from './system-settings.models';
 
@@ -25,6 +27,7 @@ describe('toSystemSettings', () => {
       entry('SYS-04', 'en-US'),
       entry('SYS-05', { minDays: 1, defaultDays: 14, maxDays: 90 }),
       entry('SYS-06', ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com']),
+      entry('SYS-07', 'data:image/png;base64,iVBORw0KGgo='),
     ]);
 
     expect(settings).toEqual({
@@ -35,6 +38,7 @@ describe('toSystemSettings', () => {
       reportLimits: { minDays: 1, defaultDays: 14, maxDays: 90 },
       institutionalDomains: ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com'],
       institutionalDomain: 'institucion.edu',
+      organizationLogo: 'data:image/png;base64,iVBORw0KGgo=',
     });
   });
 
@@ -176,4 +180,27 @@ describe('toSystemSettings', () => {
       );
     });
   }
+
+  it('keeps a valid organization logo and falls back to none for anything else', () => {
+    const logo = 'data:image/webp;base64,UklGRg==';
+    expect(toSystemSettings([entry('SYS-07', logo)]).organizationLogo).toBe(logo);
+    expect(toSystemSettings([entry('SYS-07', null)]).organizationLogo).toBeNull();
+
+    for (const value of [
+      'https://cdn.example/logo.png',
+      'data:image/gif;base64,R0lGODlh',
+      'data:image/png,not-base64',
+      'javascript:alert(1)',
+      '',
+      'not a logo',
+    ]) {
+      expect(toSystemSettings([entry('SYS-07', value)]).organizationLogo).toBeNull();
+    }
+  });
+
+  it('rejects a logo larger than 512 KB', () => {
+    const oversized = `data:image/png;base64,${'A'.repeat(Math.ceil(MAX_ORGANIZATION_LOGO_BYTES / 3) * 4)}`;
+    expect(isOrganizationLogo(oversized)).toBe(false);
+    expect(toSystemSettings([entry('SYS-07', oversized)]).organizationLogo).toBeNull();
+  });
 });

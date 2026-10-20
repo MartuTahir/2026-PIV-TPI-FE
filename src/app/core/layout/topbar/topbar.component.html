@@ -1,5 +1,5 @@
 <header class="tpi-topbar topbar">
-  <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+  <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
 
   @if (slot.content(); as pageContent) {
     <div class="page-slot">
