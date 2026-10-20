@@ -24,12 +24,15 @@ const card = (
 ): TestCard => ({
   uid: `uid-${number}`,
   id: `suite-${number}`,
+  idEdited: false,
   name: `Suite ${number}`,
   points,
-  typeId: 'class',
+  typeId: 'methods',
   scoring: 'proportional',
   className: `Suite${number}Test`,
   methods,
+  visibility: 'tests',
+  collapsed: false,
 });
 
 describe('TestTotalsComponent', () => {
@@ -110,7 +113,7 @@ describe('TestTotalsComponent', () => {
     render([card(1, 10), card(2, null)]);
 
     const tooltip = fixture.debugElement
-      .query(By.directive(GenericTooltip))
+      .queryAll(By.directive(GenericTooltip))[1]
       .injector.get(GenericTooltip);
     expect(fixture.componentInstance.splitDisabledReason()).toBe('');
     expect(tooltip.disabled()).toBe(true);
@@ -120,7 +123,7 @@ describe('TestTotalsComponent', () => {
     render([]);
 
     const tooltip = fixture.debugElement
-      .query(By.directive(GenericTooltip))
+      .queryAll(By.directive(GenericTooltip))[1]
       .injector.get(GenericTooltip);
     expect(tooltip.disabled()).toBe(false);
     expect(tooltip.text()).toContain('Agregá al menos una prueba');

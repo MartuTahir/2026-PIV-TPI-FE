@@ -130,6 +130,7 @@ describe('TestCardsSectionComponent', () => {
   it('marks all touched when validating from totals', async () => {
     await loadProfiles();
     store.addCard('methods', 'Prueba 1');
+    store.updateCard(store.cards()[0].uid, { points: 100 });
     fixture.detectChanges();
 
     expect(store.allTouched()).toBe(false);
@@ -305,7 +306,7 @@ describe('TestCardsSectionComponent', () => {
       store.addCard('class', 'Dos');
       // Both select the same class, so the overlap has no local error hiding it.
       for (const card of store.cards()) {
-        store.updateCard(card.uid, { className: 'ar.edu.utn.SharedTest' });
+        store.updateCard(card.uid, { className: 'ar.edu.utn.SharedTest', points: 50 });
       }
       store.resetValidation('yaml-1');
       fixture.detectChanges();
@@ -319,11 +320,11 @@ describe('TestCardsSectionComponent', () => {
 
     const cards = (): HTMLElement[] => Array.from(host.querySelectorAll('app-test-card'));
 
-    it('shows POINTS_SUM under the counters and the overlap on the right card', async () => {
+    it('shows the overlap on the right card and filters redundant POINTS_SUM under totals-server-errors', async () => {
       await validateWith422();
 
-      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent).toContain(
-        'Los puntos suman 90 y tienen que sumar 100.',
+      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent?.trim()).toBe(
+        '',
       );
       expect(cards()[0].textContent).not.toContain('Se solapa');
       expect(cards()[1].textContent).toContain('Se solapa con la prueba 1');
@@ -357,7 +358,9 @@ describe('TestCardsSectionComponent', () => {
 
       expect(cards()[1].textContent).not.toContain('Se solapa');
       expect(store.cards()[1].className).toBe('ar.edu.utn.OtherTest');
-      expect(host.textContent).toContain('Los puntos suman 90 y tienen que sumar 100.');
+      expect(host.querySelector('[data-testid="general-server-errors"]')?.textContent).toContain(
+        'schemaVersion',
+      );
     });
   });
 });
