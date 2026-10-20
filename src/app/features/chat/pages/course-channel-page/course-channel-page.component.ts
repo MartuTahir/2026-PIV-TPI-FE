@@ -229,6 +229,7 @@ export class CourseChannelPageComponent {
       status: message.status,
       displayMessage: message.displayMessage,
       appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
+      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
     })),

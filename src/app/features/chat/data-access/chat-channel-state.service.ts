@@ -406,7 +406,23 @@ export class ChatChannelStateService {
       return;
     }
 
-    if (this.messages().some(message => message.id === broadcast.messageId)) {
+    const existing = this.messages().find(message => message.id === broadcast.messageId);
+    if (existing) {
+      if (existing.status !== 'BLOCKED' && existing.moderationStatus !== 'BLOCKED') {
+        return;
+      }
+      this.messages.update(list =>
+        list.map(message =>
+          message.id === broadcast.messageId
+            ? {
+                ...message,
+                text: broadcast.body || message.text,
+                status: 'DELIVERED',
+                moderationStatus: 'ALLOWED',
+              }
+            : message,
+        ),
+      );
       return;
     }
 

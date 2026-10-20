@@ -1,14 +1,33 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
+import type { GenericTabItem } from '@2026-p4-fe/ui';
 
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
+import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { AppealCardComponent } from '../../ui/appeal-card/appeal-card.component';
 import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal/appeal-resolution-modal.component';
+import { ResolvedPersonNameComponent } from '../../ui/resolved-person-name/resolved-person-name.component';
+
+type AppealInboxTab = 'pending' | 'history';
 
 /**
  * Smart container component displaying the teacher's pending moderation appeals queue
@@ -22,31 +41,19 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
+    GenericTabs,
     AppealCardComponent,
     AppealResolutionModalComponent,
+    ResolvedPersonNameComponent,
   ],
   template: `
     <section
       class="appeals-inbox"
       [class.appeals-inbox--compact]="compact()"
-      aria-labelledby="inbox-title"
+      aria-label="Apelaciones"
     >
-      <!-- Section Header -->
-      <header class="appeals-inbox__header">
-        <div>
-          <h2 id="inbox-title" class="appeals-inbox__title">
-            Bandeja de Apelaciones de Moderación
-          </h2>
-          @if (!compact()) {
-            <p class="appeals-inbox__subtitle">
-              Revise los mensajes bloqueados por la IA, el descargo de los estudiantes y el contexto
-              inmediato para dictaminar si habilita el mensaje o confirma la sanción.
-            </p>
-          }
-        </div>
-
-        @if (showsCourseField()) {
-          <!-- Course Selector / Filter bar -->
+      @if (showsCourseField()) {
+        <header class="appeals-inbox__header">
           <div class="appeals-inbox__course-bar">
             <label for="course-id-input" class="appeals-inbox__course-label">
               ID del Curso / Comisión:
@@ -70,8 +77,8 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
               </generic-button>
             </div>
           </div>
-        }
-      </header>
+        </header>
+      }
 
       <!-- RBAC Security Check (BR-01) -->
       @if (!isAuthorized()) {
@@ -91,57 +98,119 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
             description="Ingrese el identificador del curso arriba para consultar su cola de apelaciones pendientes."
           />
         </div>
-      } @else if (appealsResource.isLoading()) {
-        <!-- Loading State -->
-        <div class="appeals-inbox__state-container">
-          <generic-spinner label="Cargando apelaciones de moderación..." />
-        </div>
-      } @else if (appealsResource.error()) {
-        <!-- Error State -->
-        <div class="appeals-inbox__state-container">
-          <generic-callout tone="danger" title="Error al cargar la cola de apelaciones">
-            <p>
-              No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que el
-              servicio de chat esté disponible y que posea permisos de docente sobre la comisión.
-            </p>
-            @if (appealErrorDetail(); as detail) {
-              <p>{{ detail }}</p>
-            }
-            <div class="appeals-inbox__retry-row">
-              <generic-button variant="ghost" size="sm" type="button" (click)="refreshAppeals()">
-                Reintentar
-              </generic-button>
-            </div>
-          </generic-callout>
-        </div>
-      } @else if (pendingAppeals().length === 0) {
-        <!-- Empty State -->
-        <div class="appeals-inbox__state-container">
-          <generic-empty-state
-            title="Sin apelaciones pendientes"
-            description="¡Al día! No hay mensajes bloqueados que requieran dictamen pedagógico en esta comisión."
-          />
-        </div>
       } @else {
-        <!-- Appeals List -->
-        <div class="appeals-inbox__stats-bar">
-          <span class="appeals-inbox__badge-count">
-            <strong>{{ pendingAppeals().length }}</strong>
-            {{ pendingAppeals().length === 1 ? 'apelación pendiente' : 'apelaciones pendientes' }}
-          </span>
-        </div>
+        <generic-tabs
+          idPrefix="appeals-inbox"
+          [tabs]="tabItems()"
+          [activeId]="tab()"
+          (tabChange)="onTabChange($event)"
+        />
 
-        <ul class="appeals-inbox__list" role="list">
-          @for (item of pendingAppeals(); track item.appealId) {
-            <li class="appeals-inbox__item">
-              <app-appeal-card
-                [appeal]="item"
-                (accept)="onAcceptAppeal(item)"
-                (reject)="onRejectAppeal(item)"
+        <div
+          class="appeals-panel"
+          role="tabpanel"
+          [id]="panelIdFor(tab())"
+          [attr.aria-labelledby]="tabIdFor(tab())"
+        >
+          @if (activeError() && shownCount() === 0) {
+            <div class="appeals-inbox__state-container">
+              <generic-callout tone="danger" title="Error al cargar la cola de apelaciones">
+                <p>
+                  No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que
+                  el servicio de chat esté disponible y que posea permisos de docente sobre la
+                  comisión.
+                </p>
+                @if (appealErrorDetail(); as detail) {
+                  <p>{{ detail }}</p>
+                }
+                <div class="appeals-inbox__retry-row">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="refreshAppeals()"
+                  >
+                    Reintentar
+                  </generic-button>
+                </div>
+              </generic-callout>
+            </div>
+          } @else if (activeLoading() && shownCount() === 0) {
+            <div class="appeals-inbox__state-container">
+              <generic-spinner label="Cargando apelaciones de moderación..." />
+            </div>
+          } @else if (tab() === 'pending' && pendingAppeals().length === 0) {
+            <div class="appeals-inbox__state-container">
+              <generic-empty-state
+                title="Sin apelaciones pendientes"
+                description="¡Al día! No hay mensajes bloqueados que requieran dictamen pedagógico en esta comisión."
               />
-            </li>
+            </div>
+          } @else if (tab() === 'pending') {
+            <div class="appeals-inbox__stats-bar">
+              <span class="appeals-inbox__badge-count">
+                <strong>{{ pendingAppeals().length }}</strong>
+                {{
+                  pendingAppeals().length === 1 ? 'apelación pendiente' : 'apelaciones pendientes'
+                }}
+              </span>
+            </div>
+
+            <ul class="appeals-inbox__list" role="list">
+              @for (item of pendingAppeals(); track item.appealId) {
+                <li class="appeals-inbox__item">
+                  <app-appeal-card
+                    [appeal]="item"
+                    (accept)="onAcceptAppeal(item)"
+                    (reject)="onRejectAppeal(item)"
+                  />
+                </li>
+              }
+            </ul>
+          } @else if (historyAppeals().length === 0) {
+            <div class="appeals-inbox__state-container">
+              <generic-empty-state
+                title="Sin apelaciones cerradas"
+                description="Cuando aceptes o bloquees un mensaje, el resultado queda acá."
+              />
+            </div>
+          } @else {
+            <ul class="appeals-inbox__list" role="list">
+              @for (item of historyAppeals(); track item.appealId) {
+                <li class="appeals-inbox__item">
+                  <article
+                    class="history-row"
+                    [class.history-row--pass]="item.status === 'ACCEPTED'"
+                    [class.history-row--block]="item.status === 'REJECTED'"
+                  >
+                    <header class="history-row__header">
+                      <h3 class="history-row__name">
+                        @if (placeholderName(item.studentName)) {
+                          <app-resolved-person-name
+                            [userId]="item.studentId"
+                            [fallback]="item.studentName"
+                          />
+                        } @else {
+                          {{ item.studentName }}
+                        }
+                      </h3>
+                      <span
+                        class="history-row__status"
+                        [class.history-row__status--pass]="item.status === 'ACCEPTED'"
+                        [class.history-row__status--block]="item.status === 'REJECTED'"
+                      >
+                        {{ item.status === 'ACCEPTED' ? 'Pasó' : 'No pasó' }}
+                      </span>
+                    </header>
+                    @if (item.resolutionComment) {
+                      <p class="history-row__comment">{{ item.resolutionComment }}</p>
+                    }
+                  </article>
+                </li>
+              }
+            </ul>
           }
-        </ul>
+        </div>
       }
 
       <!-- Appeal Resolution Modal (T06) -->
@@ -164,13 +233,76 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
 
     .appeals-inbox {
       display: grid;
-      align-content: center;
-      justify-items: center;
-      gap: 1.25rem;
+      align-content: start;
+      justify-items: stretch;
+      gap: 0.85rem;
       width: 100%;
       min-height: 100%;
-      padding: 1.5rem;
-      text-align: center;
+      padding: 1rem;
+      text-align: start;
+    }
+
+    .appeals-panel {
+      display: grid;
+      gap: 0.75rem;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .history-row {
+      display: grid;
+      gap: 0.4rem;
+      padding: 0.7rem 0.8rem;
+      border: 1px solid var(--border-subtle, var(--tpi-border));
+      border-left-width: 4px;
+      border-radius: var(--radius-card, 0.5rem);
+      background: var(--bg-surface, var(--tpi-surface));
+    }
+
+    .history-row--pass {
+      border-left-color: #22c55e;
+    }
+
+    .history-row--block {
+      border-left-color: #ef4444;
+    }
+
+    .history-row__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .history-row__name {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .history-row__status {
+      flex: 0 0 auto;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .history-row__status--pass {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+    }
+
+    .history-row__status--block {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+    }
+
+    .history-row__comment {
+      margin: 0;
+      color: var(--text-muted, var(--tpi-text-secondary));
+      font-size: 0.85rem;
+      line-height: 1.4;
     }
 
     .appeals-inbox__header,
@@ -295,6 +427,10 @@ export class ProfessorAppealsInboxComponent {
   private readonly appealsService = inject(AppealsService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly route = inject(ActivatedRoute);
+  private readonly tabs = viewChild(GenericTabs);
+  private readonly pendingStatus = signal('PENDING');
+  private readonly acceptedStatus = signal('ACCEPTED');
+  private readonly rejectedStatus = signal('REJECTED');
 
   /** Optional input when embedding component with predefined course. */
   readonly courseIdInput = input<string | null>(null);
@@ -333,19 +469,85 @@ export class ProfessorAppealsInboxComponent {
     return roles.includes('PROFESSOR') || roles.includes('ADMIN');
   });
 
+  readonly tab = signal<AppealInboxTab>('pending');
+
+  /** Verdicts from this session, so the comment is visible before the queue reloads. */
+  private readonly localClosures = signal<readonly AppealQueueItem[]>([]);
+
   /** Declarative reactive resource fetching appeals via httpResource. */
-  readonly appealsResource = this.appealsService.getAppealsResource(this.activeCourseId);
+  readonly pendingResource = this.appealsService.getAppealsResource(
+    this.activeCourseId,
+    this.pendingStatus,
+  );
+  readonly acceptedResource = this.appealsService.getAppealsResource(
+    this.activeCourseId,
+    this.acceptedStatus,
+  );
+  readonly rejectedResource = this.appealsService.getAppealsResource(
+    this.activeCourseId,
+    this.rejectedStatus,
+  );
+
+  readonly tabItems = computed<GenericTabItem[]>(() => {
+    const count = this.pendingAppeals().length;
+    return [
+      { id: 'pending', label: 'Pendientes', count: count > 0 ? count : undefined },
+      { id: 'history', label: 'Historial' },
+    ];
+  });
 
   /** Filtered list of pending appeals. */
-  readonly pendingAppeals = computed(() => {
-    if (this.appealsResource.error()) return [];
-    const value = this.appealsResource.value();
-    return Array.isArray(value) ? value : [];
+  readonly pendingAppeals = computed(() =>
+    this.itemsOf(this.pendingResource).filter(item => item.status === 'PENDING' || !item.status),
+  );
+
+  /** Closed appeals, newest first, with the comment written in this session if the queue omits it. */
+  readonly historyAppeals = computed(() => {
+    const byId = new Map<string, AppealQueueItem>();
+    for (const item of [
+      ...this.itemsOf(this.acceptedResource),
+      ...this.itemsOf(this.rejectedResource),
+    ]) {
+      if (item.status === 'ACCEPTED' || item.status === 'REJECTED') {
+        byId.set(item.appealId, item);
+      }
+    }
+    for (const item of this.localClosures()) {
+      const saved = byId.get(item.appealId);
+      const savedComment = saved?.resolutionComment?.trim();
+      let resolutionComment = item.resolutionComment;
+      if (savedComment) resolutionComment = savedComment;
+      byId.set(item.appealId, {
+        ...(saved ?? item),
+        status: item.status,
+        resolutionComment,
+        resolvedAt: saved?.resolvedAt ?? item.resolvedAt,
+      });
+    }
+    return [...byId.values()].sort((left, right) =>
+      (right.resolvedAt ?? right.createdAt).localeCompare(left.resolvedAt ?? left.createdAt),
+    );
   });
+
+  readonly shownCount = computed(() =>
+    this.tab() === 'pending' ? this.pendingAppeals().length : this.historyAppeals().length,
+  );
+
+  readonly activeLoading = computed(() =>
+    this.tab() === 'pending'
+      ? this.pendingResource.isLoading()
+      : this.acceptedResource.isLoading() || this.rejectedResource.isLoading(),
+  );
+
+  readonly activeError = computed(() =>
+    this.tab() === 'pending'
+      ? this.pendingResource.error()
+      : (this.acceptedResource.error() ?? this.rejectedResource.error()),
+  );
 
   /** Status the server returned when the queue could not be loaded. */
   readonly appealErrorDetail = computed(() => {
-    const error = this.appealsResource.error();
+    const error = this.activeError();
     if (!error) return '';
     if (error instanceof HttpErrorResponse) {
       const body = typeof error.error === 'string' ? error.error : error.message;
@@ -369,9 +571,30 @@ export class ProfessorAppealsInboxComponent {
     this.selectedCourseId.set(target.value.trim() || null);
   }
 
-  /** Reloads the appeals queue resource. */
+  /** Reloads the pending queue and the closed history. */
   refreshAppeals(): void {
-    this.appealsResource.reload();
+    const seen = new Set<HttpResourceRef<AppealQueueItem[] | undefined>>();
+    for (const resource of [this.pendingResource, this.acceptedResource, this.rejectedResource]) {
+      if (seen.has(resource)) continue;
+      seen.add(resource);
+      resource.reload();
+    }
+  }
+
+  onTabChange(item: GenericTabItem): void {
+    this.tab.set(item.id === 'history' ? 'history' : 'pending');
+  }
+
+  panelIdFor(tabId: string): string {
+    return this.tabs()?.panelId(tabId) ?? `appeals-inbox-panel-${tabId}`;
+  }
+
+  tabIdFor(tabId: string): string {
+    return this.tabs()?.tabId(tabId) ?? `appeals-inbox-tab-${tabId}`;
+  }
+
+  placeholderName(name: string): boolean {
+    return isPlaceholderPersonName(name);
   }
 
   /**
@@ -395,10 +618,32 @@ export class ProfessorAppealsInboxComponent {
   }
 
   /** Callback when appeal is successfully resolved. */
-  onAppealResolved(_result: AppealResolutionResult): void {
+  onAppealResolved(result: AppealResolutionResult): void {
+    const appeal = this.selectedAppeal();
+    if (appeal) {
+      const closed: AppealQueueItem = {
+        ...appeal,
+        status: result.status,
+        resolutionComment: result.resolutionComment ?? '',
+        resolvedAt: result.resolvedAt,
+      };
+      this.localClosures.update(list => [
+        closed,
+        ...list.filter(item => item.appealId !== closed.appealId),
+      ]);
+    }
     this.selectedAppeal.set(null);
     this.selectedAction.set(null);
+    this.tab.set('history');
     this.refreshAppeals();
+  }
+
+  private itemsOf(
+    resource: HttpResourceRef<AppealQueueItem[] | undefined>,
+  ): readonly AppealQueueItem[] {
+    if (resource.error()) return [];
+    const value = resource.value();
+    return Array.isArray(value) ? value : [];
   }
 
   /** Callback when modal is cancelled or closed. */

@@ -50,7 +50,7 @@ describe('AppealResolutionModalComponent', () => {
   it('renders student details and blocked message context when open', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Sofia Gómez');
-    expect(compiled.textContent).toContain('54321');
+    expect(compiled.textContent).not.toContain('54321');
     expect(compiled.textContent).toContain('Mensaje bloqueado de prueba');
   });
 
@@ -137,6 +137,7 @@ describe('AppealResolutionModalComponent', () => {
       appealId: 'app-123',
       status: 'ACCEPTED',
       resolvedAt: '2026-10-09T20:00:00Z',
+      resolutionComment: 'Se acepta el descargo del estudiante por contexto válido.',
     };
     appealsServiceMock.resolveAppeal.mockReturnValue(of(mockResult));
 

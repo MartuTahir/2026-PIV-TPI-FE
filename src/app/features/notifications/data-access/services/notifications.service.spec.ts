@@ -400,7 +400,7 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(toast.info).toHaveBeenCalledWith('Nuevo mensaje', 'Te escribieron en la sala');
+    expect(toast.info).not.toHaveBeenCalled();
     expect(service.unreadCount()).toBe(1);
     expect(http.calls.some(call => call.method === 'PATCH')).toBe(false);
   });
@@ -426,10 +426,7 @@ describe('NotificationsService', () => {
       }),
     );
 
-    expect(toast.info).toHaveBeenCalledWith(
-      'Ana Paz te envió un mensaje',
-      'Te escribieron en la sala',
-    );
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it('closes the stream', () => {

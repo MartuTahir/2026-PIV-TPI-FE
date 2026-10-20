@@ -145,7 +145,7 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
     expect(compiled.textContent).toContain('Error al cargar la cola de apelaciones');
 
     component.refreshAppeals();
-    expect(appealsService.reloadCallCount).toBe(1);
+    expect(appealsService.reloadCallCount).toBe(3);
   });
 
   it('opens resolution modal with ACCEPTED verdict when onAcceptAppeal is triggered', async () => {
@@ -178,7 +178,7 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
 
     expect(component.selectedAppeal()).toBeNull();
     expect(component.selectedAction()).toBeNull();
-    expect(appealsService.reloadCallCount).toBe(1);
+    expect(appealsService.reloadCallCount).toBe(3);
   });
 
   it('keeps the course field in the compact inbox when no course is bound', async () => {
@@ -199,6 +199,43 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('#course-id-input')).toBeNull();
+  });
+
+  it('moves an accepted appeal to the history with the teacher comment', async () => {
+    await createComponent(true);
+    component.onAcceptAppeal(sampleAppeal);
+
+    component.onAppealResolved({
+      appealId: 'app-1',
+      status: 'ACCEPTED',
+      resolvedAt: '2026-10-09T20:00:00Z',
+      resolutionComment: 'El contexto era de la clase.',
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const row = compiled.querySelector('.history-row--pass');
+    expect(row?.textContent).toContain('Lucas Rojo');
+    expect(row?.textContent).toContain('Pasó');
+    expect(row?.textContent).toContain('El contexto era de la clase.');
+    expect(compiled.querySelector('.history-row__status--pass')).not.toBeNull();
+  });
+
+  it('marks a rejected appeal in red in the history', async () => {
+    await createComponent(true);
+    component.onRejectAppeal(sampleAppeal);
+
+    component.onAppealResolved({
+      appealId: 'app-1',
+      status: 'REJECTED',
+      resolvedAt: '2026-10-09T20:00:00Z',
+      resolutionComment: 'Sigue fuera de lugar.',
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.history-row--block')?.textContent).toContain('No pasó');
+    expect(compiled.querySelector('.history-row__status--block')).not.toBeNull();
   });
 
   it('resets selected state when modal cancellation is received', async () => {

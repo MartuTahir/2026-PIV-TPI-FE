@@ -11,13 +11,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  GenericPopover,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -27,7 +21,9 @@ import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
+import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
+import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -55,6 +51,8 @@ export interface CourseChannelMessage {
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
   readonly appealPending?: boolean;
+  /** The teacher kept the block after the review. */
+  readonly appealRemoved?: boolean;
   /** Names of the people the message mentions, marked in the text (HU3/16). */
   readonly mentions?: readonly string[];
   /** The message a mention notification opened the room on. */
@@ -78,8 +76,8 @@ export interface CourseChannelMessage {
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
-    GenericPopover,
     InstitutionalMessageBadgeComponent,
+    ResolvedPersonNameComponent,
     VisionColorPipe,
     UserMiniProfileComponent,
   ],
@@ -99,11 +97,15 @@ export interface CourseChannelMessage {
     >
       <div class="message__meta">
         @if (miniProfileUserId(); as userId) {
-          <app-user-mini-profile [userId]="userId" [name]="heading()">
-            <span class="message__name">{{ heading() }}</span>
+          <app-user-mini-profile [userId]="userId" [name]="heading() || userId">
+            @if (heading(); as name) {
+              <span class="message__name">{{ name }}</span>
+            } @else {
+              <app-resolved-person-name [userId]="userId" />
+            }
           </app-user-mini-profile>
-        } @else {
-          <span class="message__name">{{ heading() }}</span>
+        } @else if (heading(); as name) {
+          <span class="message__name">{{ name }}</span>
         }
         @if (roleLabelKey(); as key) {
           <span class="message__sr-only">{{ key | t }}</span>
@@ -118,15 +120,18 @@ export interface CourseChannelMessage {
         }
       </div>
       @if (isBlocked()) {
-        <p class="message__text">{{ 'chat.channel.blockedNotice' | t }}</p>
-        @if (canAppeal()) {
-          @if (message().appealPending) {
-            <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
-          } @else {
-            <generic-button variant="danger" size="sm" type="button" (click)="appeal.emit()">
-              {{ 'chat.channel.actionAppeal' | t }}
-            </generic-button>
-          }
+        <p class="message__text">
+          {{
+            (message().appealRemoved ? 'chat.appeal.removedLabel' : 'chat.channel.blockedNotice')
+              | t
+          }}
+        </p>
+        @if (message().appealPending) {
+          <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
+        } @else if (canAppeal() && !message().appealRemoved) {
+          <generic-button variant="danger" size="sm" type="button" (click)="appeal.emit()">
+            {{ 'chat.channel.actionAppeal' | t }}
+          </generic-button>
         }
       } @else {
         <p class="message__text">
@@ -155,49 +160,56 @@ export interface CourseChannelMessage {
             <span aria-hidden="true">🕒</span>
             {{ 'chat.channel.statusPendingReview' | t }}
           </span>
-        } @else if (message().appealPending) {
-          <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
         }
       }
       @if (hasMenu()) {
         <div class="message__actions">
-          <generic-popover
-            placement="bottom"
-            alignment="end"
-            [width]="168"
-            [triggerLabel]="menuLabel()"
-            [panelLabel]="menuLabel()"
-            [open]="menuOpen()"
-            (openChange)="menuOpen.set($event)"
+          <button
+            genericButton
+            type="button"
+            variant="quiet"
+            size="sm"
+            class="message__menu-trigger"
+            aria-haspopup="dialog"
+            [attr.aria-label]="menuLabel()"
+            [attr.aria-expanded]="menuOpen()"
+            [attr.aria-controls]="menuOpen() ? menuDomId() : null"
+            (click)="toggleMenu()"
           >
-            <span popoverTrigger class="message__chevron" aria-hidden="true">
+            <span class="message__chevron" aria-hidden="true">
               <generic-icon name="chevron" [size]="14" />
             </span>
-            <ul class="message-menu" role="list">
-              @for (item of menuItems(); track item.id) {
-                <li class="message-menu__row" [class.message-menu__row--danger]="item.danger">
-                  <button
-                    genericButton
-                    type="button"
-                    variant="quiet"
-                    size="sm"
-                    class="message-menu__item"
-                    [class.message-menu__item--danger]="item.danger"
-                    (click)="onMenuSelect(item)"
-                  >
-                    {{ item.label }}
-                  </button>
-                </li>
-              }
-            </ul>
-          </generic-popover>
+          </button>
         </div>
+        @if (menuOpen()) {
+          <ul class="message-menu" role="list" [id]="menuDomId()">
+            @for (item of menuItems(); track item.id) {
+              <li class="message-menu__row" [class.message-menu__row--danger]="item.danger">
+                <button
+                  genericButton
+                  type="button"
+                  variant="quiet"
+                  size="sm"
+                  class="message-menu__item"
+                  [class.message-menu__item--danger]="item.danger"
+                  (click)="onMenuSelect(item)"
+                >
+                  {{ item.label }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
       }
     </article>
   `,
   styles: `
     :host {
       display: flex;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     :host:has(.message--me) {
@@ -207,8 +219,9 @@ export interface CourseChannelMessage {
     .message {
       position: relative;
       display: grid;
+      box-sizing: border-box;
       gap: 0.35rem;
-      max-width: min(36rem, 85%);
+      max-width: min(36rem, 100%);
       padding: 0.8rem 1rem;
       border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
@@ -277,13 +290,41 @@ export interface CourseChannelMessage {
       transform: rotate(90deg);
     }
 
+    .message__menu-trigger {
+      display: inline-flex;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-control);
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .message__menu-trigger:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
+
+    /* The menu stays inside the bubble, so it cannot leave the chat frame. */
     .message-menu {
+      position: absolute;
+      z-index: 2;
+      top: 2rem;
+      right: 0.35rem;
       display: flex;
       flex-direction: column;
+      box-sizing: border-box;
       gap: var(--space-1);
+      width: min(10.5rem, calc(100% - 0.7rem));
       margin: 0;
       padding: var(--space-1);
       list-style: none;
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-card);
+      color: var(--text-primary);
     }
 
     .message-menu__item {
@@ -470,6 +511,7 @@ export class ChannelMessageItemComponent {
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       !this.message().appealPending &&
+      !this.message().appealRemoved &&
       SERVER_MESSAGE_ID.test(this.message().id),
   );
 
@@ -482,6 +524,14 @@ export class ChannelMessageItemComponent {
   });
 
   protected readonly menuOpen = signal(false);
+
+  protected menuDomId(): string {
+    return `message-menu-${this.message().id || 'local'}`;
+  }
+
+  protected toggleMenu(): void {
+    this.menuOpen.update(open => !open);
+  }
 
   protected readonly menuItems = computed<MessageMenuItem[]>(() => {
     this.i18n.lang();
@@ -527,8 +577,8 @@ export class ChannelMessageItemComponent {
 
   readonly heading = computed(() => {
     const name = this.message().authorName?.trim();
-    if (name) return name;
+    if (name && !isPlaceholderPersonName(name)) return name;
     if (this.message().from === 'me') return 'Vos';
-    return 'Participante';
+    return '';
   });
 }

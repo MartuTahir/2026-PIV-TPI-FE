@@ -169,6 +169,7 @@ export class DirectConversationPageComponent {
       status: message.status,
       displayMessage: message.displayMessage,
       appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
+      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
     })),
   );
 

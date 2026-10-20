@@ -7,9 +7,8 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { ToastService } from '../../../../core/services/toast.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
-import { chatNotificationTitle } from '../chat-bell-title';
+import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import {
   isNotificationStreamEvent,
   type NotificationCategoriesResponse,
@@ -66,7 +65,7 @@ type NotificationBroadcastMessage =
 export class NotificationsService {
   private readonly http = inject(HttpGenericService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly reviews = inject(AppealReviewState);
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
@@ -372,14 +371,22 @@ export class NotificationsService {
   }
 
   private handleReceivedNotification(notification: UserNotification): void {
+    if (this.isKeptBlocked(notification)) {
+      this.reviews.markPendingRemoved();
+    }
     if (!this.isChatNotification(notification)) {
       return;
     }
     if (this.isActiveFocusedChat(notification)) {
       this.markAsRead(notification.id);
-      return;
     }
-    this.toast.info(chatNotificationTitle(notification.title, null), notification.body);
+  }
+
+  /** The teacher kept the appealed message blocked. */
+  private isKeptBlocked(notification: UserNotification): boolean {
+    const type = notification.notificationType?.trim().toUpperCase() ?? '';
+    if (type !== 'APPEAL_RESOLUTION') return false;
+    return /bloqueado/i.test(`${notification.title} ${notification.body}`);
   }
 
   private isChatNotification(notification: UserNotification): boolean {
