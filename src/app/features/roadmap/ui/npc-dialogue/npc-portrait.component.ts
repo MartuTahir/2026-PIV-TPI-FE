@@ -224,7 +224,7 @@ export class NpcPortraitComponent {
     const center = box.getCenter(new THREE.Vector3());
 
     // Focus on head (upper 35% of avatar model)
-    const headTargetY = box.max.y - size.y * 0.16;
+    const headTargetY = box.max.y - size.y * 0.28;
     const distance = (size.y * 0.28) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
 
     this.camera.position.set(center.x, headTargetY, center.z + distance);
