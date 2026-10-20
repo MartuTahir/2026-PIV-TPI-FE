@@ -551,10 +551,19 @@ export class AttemptLaunchPageComponent {
       onCleanup(() => this.clearWait());
     });
     // Coming from the preparing screen the student has already asked to start: the code is
-    // requested once, without another click. A reload or a direct visit never does it.
+    // requested once, without another click. A reload or a direct visit never does it. A late
+    // attempt is armed only once the router confirms its navigation, which may happen after this
+    // page is created: watching the armed attempt keeps that lifecycle without spending a request
+    // for a navigation that is still pending or that ends up failing.
     effect(() => {
       const attemptId = this.attemptId();
-      if (!this.validAttempt() || attemptId === undefined || !this.isDesktop()) {
+      const armedAttemptId = this.handoff.codeRequestAttemptId();
+      if (
+        !this.validAttempt() ||
+        attemptId === undefined ||
+        !this.isDesktop() ||
+        armedAttemptId !== attemptId
+      ) {
         return;
       }
       untracked(() => {

@@ -92,9 +92,22 @@ export class PracticalLaunchHandoff {
   /** The oldest late attempt of the current student, or null when there is none. */
   readonly lateAttempt = computed<LateAttempt | null>(() => this.lateAttempts()[0] ?? null);
 
+  /**
+   * Attempt whose automatic code request is armed for the student signed in right now, or null.
+   * The attempt page watches it: a late attempt is armed only after the router confirms the
+   * navigation, so a page created while the navigation is still in flight never spends the request
+   * (and never sends a pairing-code POST) for a navigation that may yet fail.
+   */
+  readonly codeRequestAttemptId = computed<string | null>(() => {
+    const request = this.codeRequest();
+    return request !== null && this.belongsToCurrentSession(request.ownerId)
+      ? request.attemptId
+      : null;
+  });
+
   private handlers: PracticalLaunchHandlers | null = null;
-  private codeRequest: CodeRequest | null = null;
-  /** Code request armed for a late navigation that is still waiting for the router's verdict. */
+  private readonly codeRequest = signal<CodeRequest | null>(null);
+  /** Late attempt whose navigation is still waiting for the router's verdict. */
   private stagedLateOpen: CodeRequest | null = null;
 
   /**
@@ -112,7 +125,7 @@ export class PracticalLaunchHandoff {
     this.session.set({ known: true, userId });
     this.handlers = null;
     this.pending.set(null);
-    this.codeRequest = null;
+    this.codeRequest.set(null);
     this.stagedLateOpen = null;
     if (pending !== null) {
       // The request outlives the session: tell the starter so a late answer is announced
@@ -163,7 +176,7 @@ export class PracticalLaunchHandoff {
     const current = this.pending();
     this.handlers = null;
     this.pending.set(null);
-    this.codeRequest = { attemptId, ownerId: current?.ownerId ?? null };
+    this.codeRequest.set({ attemptId, ownerId: current?.ownerId ?? null });
   }
 
   /** The student asked to try again after a failure. */
@@ -211,8 +224,8 @@ export class PracticalLaunchHandoff {
       return;
     }
     this.lateState.update(current => current.filter(item => item.attemptId !== target.attemptId));
-    if (this.codeRequest?.attemptId === target.attemptId) {
-      this.codeRequest = null;
+    if (this.codeRequest()?.attemptId === target.attemptId) {
+      this.codeRequest.set(null);
     }
     if (this.stagedLateOpen?.attemptId === target.attemptId) {
       this.stagedLateOpen = null;
@@ -234,11 +247,11 @@ export class PracticalLaunchHandoff {
   }
 
   /**
-   * Stages opening a late attempt without consuming its notice yet. The attempt page may request
-   * the pairing code as soon as it is created, so the request is armed before navigating; the
-   * notice is only forgotten once navigation is confirmed (see {@link confirmLateOpen}). A refused
-   * navigation must release it with {@link cancelLateOpen}, so the attempt stays recoverable and
-   * no code request is spent on a page the student never saw.
+   * Stages opening a late attempt without consuming its notice or arming its code request yet.
+   * The notice is only forgotten, and the request only armed, once the router confirms the
+   * navigation (see {@link confirmLateOpen}). A refused navigation releases the stage with
+   * {@link cancelLateOpen}, so the attempt stays recoverable and no code request is spent on a
+   * page the student never saw.
    * @param attemptId attempt to open; the oldest one when omitted
    * @returns the attempt to open, or null when there is none
    */
@@ -247,57 +260,46 @@ export class PracticalLaunchHandoff {
     if (target === null) {
       return null;
     }
-    const request = { attemptId: target.attemptId, ownerId: target.ownerId };
-    this.codeRequest = request;
-    this.stagedLateOpen = request;
+    this.stagedLateOpen = { attemptId: target.attemptId, ownerId: target.ownerId };
     return { attemptId: target.attemptId, queryParams: target.queryParams };
   }
 
   /**
-   * The router confirmed the navigation: the late attempt was opened, so its notice is gone. Only
-   * a notice that still belongs to the signed-in student is consumed; one quarantined by a session
-   * change stays recoverable for its own student.
+   * The router confirmed the navigation: the late attempt was opened, so its notice is gone and
+   * the page may request the pairing code. Only a notice that still belongs to the signed-in
+   * student is consumed; one quarantined by a session change stays recoverable for its own student.
    * @param attemptId attempt whose navigation succeeded
    */
   confirmLateOpen(attemptId: string): void {
-    const target = this.pickVisibleLateAttempt(attemptId);
     this.stagedLateOpen = null;
+    const target = this.pickVisibleLateAttempt(attemptId);
     if (target === null) {
       return;
     }
+    this.codeRequest.set({ attemptId, ownerId: target.ownerId });
     this.lateState.update(current => current.filter(item => item.attemptId !== attemptId));
   }
 
   /**
-   * The router refused or failed the navigation: the notice is kept and the staged code request
-   * is released, because the attempt page was never opened for it. If the attempt page had already
-   * spent that one-shot request while the navigation was in flight, the still-visible notice gets
-   * it back so the student can try again without losing the automatic request.
+   * The router refused or failed the navigation: the notice is kept and no code request was ever
+   * armed, because the attempt page was not confirmed. Releasing the stage is enough for the
+   * student to try again without losing the automatic request.
    * @param attemptId attempt whose navigation did not happen
    */
   cancelLateOpen(attemptId: string): void {
-    const staged = this.stagedLateOpen;
-    this.stagedLateOpen = null;
-    if (staged?.attemptId !== attemptId) {
-      return;
-    }
-    if (this.codeRequest?.attemptId === attemptId) {
-      this.codeRequest = null;
-      return;
-    }
-    const stillVisible = this.pickVisibleLateAttempt(attemptId) !== null;
-    if (stillVisible && this.belongsToCurrentSession(staged.ownerId)) {
-      this.codeRequest = staged;
+    if (this.stagedLateOpen?.attemptId === attemptId) {
+      this.stagedLateOpen = null;
     }
   }
 
   /**
    * Whether the attempt screen must request the pairing code by itself. True once per start.
    * @param attemptId attempt the screen was opened for
-   * @returns true only for the attempt that was just created from the preparing screen
+   * @returns true only for the attempt that was just created from the preparing screen and, for a
+   * late attempt, only after the router confirmed its navigation
    */
   consumeCodeRequest(attemptId: string): boolean {
-    const request = this.codeRequest;
+    const request = this.codeRequest();
     if (request?.attemptId !== attemptId) {
       return false;
     }
@@ -305,7 +307,7 @@ export class PracticalLaunchHandoff {
     if (session.known && (session.userId === null || request.ownerId !== session.userId)) {
       return false;
     }
-    this.codeRequest = null;
+    this.codeRequest.set(null);
     return true;
   }
 
