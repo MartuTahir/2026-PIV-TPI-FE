@@ -8084,6 +8084,119 @@
         "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
       }
     },
+    "help": {
+      "restrictions": {
+        "title": "Access restrictions",
+        "step1": "Access restrictions are conditions a student must meet to enter this section; teachers can always enter.",
+        "step2": "You choose whether they must meet all of them or just one, and whether the section is shown locked or hidden while they do not meet them.",
+        "step3": "If you add no conditions, the section is available according to its visibility."
+      },
+      "conditions": {
+        "title": "Conditions",
+        "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
+        "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
+        "step3": "With a previous section, the student must have completed that other section first."
+      },
+      "importMetrics": {
+        "title": "Metrics",
+        "step1": "Processed are the rows of the file that had content, not counting the header or empty rows.",
+        "step2": "Added are the emails that joined the roster; duplicated and rejected rows are not loaded."
+      },
+      "skippedRows": {
+        "title": "Skipped rows",
+        "step1": "Skipped rows are the ones that were not added to the roster, each with its row number in the file.",
+        "step2": "A row is a duplicate if the email was already in the roster or repeats in the file, and rejected if the email is empty or not valid.",
+        "step3": "Fix the rejected rows and upload only those again."
+      },
+      "cohortStatus": {
+        "title": "Course status",
+        "step1": "The course status tells which stage it is in: Draft, Active or Archived.",
+        "step2": "A Draft course is prepared before it starts; activating it creates its invitation code and students can enroll.",
+        "step3": "An Archived course is read-only: it can be consulted but no longer changed."
+      },
+      "sectionVisibility": {
+        "title": "Section visibility",
+        "step1": "Each section is Visible or Hidden: students only see the visible ones and the teaching team sees all of them.",
+        "step2": "A new section is created hidden, unless you turn on “Visible to students” when you create it.",
+        "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone."
+      },
+      "lockedSections": {
+        "title": "Locked sections",
+        "step1": "A locked section is one you can see but cannot open yet.",
+        "step2": "It opens when you meet its conditions: a date, belonging to a group or completing another section first.",
+        "step3": "If a section is a requirement of another one, you mark it here with “Mark as completed”."
+      },
+      "participants": {
+        "title": "Participants",
+        "step1": "Participants are the people of the course, each with a role: Manager, Professor, Read-only professor or Student.",
+        "step2": "The Manager and the Professor can change the course; the Read-only professor and the Student can only consult it.",
+        "step3": "A Pending student enrolled with the code but is not on the roster, and an Inactive one was withdrawn and their record is kept."
+      },
+      "invitationCode": {
+        "title": "Invitation code",
+        "step1": "The invitation code is what a student enters, together with their student ID, to enroll in the course.",
+        "step2": "If they are on the roster they are enrolled; otherwise their enrollment stays Pending.",
+        "step3": "If you regenerate or customize it, the previous code stops working; students already enrolled are not affected."
+      },
+      "groups": {
+        "title": "Groups",
+        "step1": "A group brings together students of this course, and a student can be in several groups.",
+        "step2": "It is used to restrict sections: you can make a section open only for the students of a group.",
+        "step3": "Groups can only be created while the course is active, and a group used by a restriction cannot be deleted."
+      },
+      "enrollment": {
+        "title": "Enrollment",
+        "step1": "The enrollment period is the dates when a student can enroll with the invitation code.",
+        "step2": "The maximum number of students limits how many take a place: enrolled and pending students count.",
+        "step3": "If you leave a field empty, that limit does not apply; the maximum cannot go below the students the course already has."
+      },
+      "invitations": {
+        "title": "Invitations",
+        "step1": "The link lifetime is how many hours the invitation link that roster students receive by email works; the default is 72.",
+        "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet."
+      },
+      "archiveCohort": {
+        "title": "Archive course",
+        "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",
+        "step2": "An archived course can be consulted, but nobody can change it or enroll with a code.",
+        "step3": "A blocking quiz is one that every student has to submit before the course can be archived."
+      },
+      "attendancePercent": {
+        "title": "Attendance percentage",
+        "step1": "The attendance percentage is the share of the counted classes in which the student was present; each class without a present is an absence.",
+        "step2": "A QR class starts counting only when the teacher closes it."
+      },
+      "attendanceStatuses": {
+        "title": "Attendance statuses",
+        "step1": "In each class the student is Present or Absent; if nobody marked them, it counts as Absent.",
+        "step2": "The other statuses, such as “Arrived late”, are tags that go with the mark and do not change the absences or the percentage.",
+        "step3": "You can have up to 6 statuses counting Present and Absent, which cannot be removed."
+      },
+      "absenceAlert": {
+        "title": "Absence alert",
+        "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
+        "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
+        "step3": "The note you write on each alert is shown to the student."
+      },
+      "attendanceRanking": {
+        "title": "Attendance ranking",
+        "step1": "The ranking orders the students of the course by attendance percentage, from highest to lowest.",
+        "step2": "If two have the same percentage they share the position; whoever has no percentage yet goes last.",
+        "step3": "The teaching team and the students of the course can see it."
+      },
+      "qrAttendance": {
+        "title": "QR attendance",
+        "step1": "With the QR, each student scans the projected code and confirms from their phone with their account; only then are they Present.",
+        "step2": "The code changes every few seconds and each scan works for a single student.",
+        "step3": "If the teacher already gave them another mark, confirming does not change it."
+      },
+      "suspicionAlerts": {
+        "title": "Suspicion alerts",
+        "step1": "Suspicion alerts warn when a student confirmed the QR from another network or from an unusual device; they never stop the student from registering.",
+        "step2": "Each type has a level and you can hide it; hidden alerts are still recorded.",
+        "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark."
+      }
+    },
     "common": {
       "retry": "Retry",
       "loading": "Loading...",
@@ -8208,7 +8321,7 @@
       "roles": {
         "manager": "Academic Manager / Lead",
         "professor": "Lead Professor",
-        "readOnly": "Professor (Read Only)",
+        "readOnly": "Read-only professor",
         "assigned": "Assigned Professor"
       },
       "rankingAria": "View the {{ name }} ranking"
@@ -8487,7 +8600,7 @@
     "roles": {
       "manager": "Manager",
       "student": "Student",
-      "readOnlyProfessor": "Read-only Professor",
+      "readOnlyProfessor": "Read-only professor",
       "professor": "Professor"
     },
     "layout": {
@@ -8805,7 +8918,7 @@
       "enrollmentDeadline": "Enrollment deadline",
       "maxStudents": "Maximum number of students",
       "maxStudentsPlaceholder": "No limit",
-      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active (up to {{ max }}).",
+      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active. If you leave the maximum empty there is no limit; you can set up to {{ max }}.",
       "errors": {
         "maxLength": "Use at most {{ max }} characters.",
         "datesRequired": "Fill in the start and end dates.",
@@ -9305,7 +9418,7 @@
     },
     "participantRole": {
       "PROFESSOR": "Professor",
-      "PROFESSOR_READ_ONLY": "Professor (Read only)",
+      "PROFESSOR_READ_ONLY": "Read-only professor",
       "GESTOR": "Manager",
       "STUDENT": "Student"
     },
@@ -9333,7 +9446,7 @@
       "allRoles": "All roles",
       "students": "Students",
       "professors": "Lead/Assistant Professors",
-      "observers": "Observer Professors",
+      "observers": "Read-only professors",
       "managers": "Managers",
       "group": "Group",
       "allGroups": "All groups",
@@ -9419,7 +9532,7 @@
       "roles": {
         "STUDENT": "Student",
         "PROFESSOR": "Lead/Assistant Professor",
-        "PROFESSOR_READ_ONLY": "Observer Professor (Read only)",
+        "PROFESSOR_READ_ONLY": "Read-only professor",
         "GESTOR": "Manager"
       }
     },
@@ -9599,7 +9712,8 @@
       "errors": {
         "forbidden": "You don't have permission to manage groups in this course.",
         "notFound": "The course, group or student is no longer available.",
-        "conflict": "There's already an active group with that name."
+        "conflict": "There's already an active group with that name.",
+        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again."
       },
       "singleGroupBadge": "Viewing group",
       "edit": "Edit group",
@@ -9609,7 +9723,7 @@
       "deleted": "The group was deleted successfully.",
       "deleteError": "Couldn't delete the group.",
       "deleteConfirmTitle": "Delete group?",
-      "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will have no group assigned.",
+      "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will leave it; their other groups do not change.",
       "deleteConfirmAction": "Delete group"
     },
     "groupCreate": {
@@ -9828,10 +9942,10 @@
         "RESERVED_NEXT_KEY": "That key is reserved. Pick another.",
         "NEXT_KEY_USED_BY_STATUS": "A status already uses that key. Pick another.",
         "INVALID_NEXT_KEY": "That key cannot be used.",
-        "INVALID_THRESHOLD_COUNT": "The number of absences must be between 1 and 30.",
+        "INVALID_THRESHOLD_COUNT": "The number of absences must be 1 or more.",
         "INVALID_THRESHOLD_PERCENT": "The percentage of absences must be between 1 and 100.",
         "FUTURE_CLASS_DATE": "The class date cannot be in the future.",
-        "LABEL_TOO_LONG": "The label is too long (30 characters at most).",
+        "LABEL_TOO_LONG": "The label is too long (20 characters at most).",
         "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
         "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
         "TICKET_ALREADY_USED": "This scan was already used by another student. Scan the QR on the projector with your own phone.",
@@ -9903,7 +10017,7 @@
         "legendAria": "Statuses and number of students with each one",
         "helpLabel": "Help about the class list",
         "hintKeys": "Click a student to pick them and use the keys: the letter of Present or Absent marks them and moves to the next one, the letter of another tag adds or removes it, Delete leaves them absent with no tags, and the arrows move you around the list. Click the note to write it.",
-        "hintChecks": "Tick “Present” for each student who came; if it is not ticked, the student is absent. The other boxes add a tag to the present one, for example “Arrived late”. Click the note to write it (up to 200 characters) and save the attendance when you are done.",
+        "hintChecks": "Tick “Present” for each student who came; if it is not ticked, the student is absent. The other boxes add a tag to the mark, for example “Arrived late”. Click the note to write it (up to 200 characters) and save the attendance when you are done.",
         "pastClass": "Record changed: who changed it and when stays saved.",
         "save": "Save attendance",
         "saving": "Saving…",
@@ -9940,8 +10054,6 @@
         "alerts": {
           "title": "Absence alerts",
           "noteOf": "Note about the absences of {{ student }}",
-          "helpLabel": "Help about the absence alerts",
-          "noteHelp": "The note of each alert is shown to the student.",
           "noteSaved": "Note saved.",
           "emptyTitle": "Nobody reached the absence limit.",
           "emptyBody": "When a student does, they will show up in this list.",
@@ -10006,7 +10118,7 @@
         },
         "statuses": {
           "title": "Attendance statuses",
-          "help": "Present and Absent are always there: a student is one or the other. The other statuses add to the present one, for example “Arrived late” or “Left early”, and do not change the percentage or the absences.",
+          "help": "Present and Absent are always there: a student is one or the other. The other statuses are tags that go with the mark, for example “Arrived late” or “Left early”, and do not change the percentage or the absences.",
           "empty": "There are no statuses yet.",
           "preview": "Preview",
           "name": "Name",

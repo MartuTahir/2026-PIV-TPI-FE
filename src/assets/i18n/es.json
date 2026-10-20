@@ -8103,6 +8103,119 @@
         }
       }
     },
+    "help": {
+      "restrictions": {
+        "title": "Restricciones de acceso",
+        "step1": "Las restricciones de acceso son condiciones que el estudiante tiene que cumplir para entrar a esta sección; los docentes entran siempre.",
+        "step2": "Elegís si tiene que cumplir todas o alcanza con una, y si la sección se le muestra bloqueada o se le oculta mientras no las cumpla.",
+        "step3": "Si no agregás condiciones, la sección queda disponible según su visibilidad."
+      },
+      "conditions": {
+        "title": "Condiciones",
+        "step1": "Cada condición es una fecha, un grupo o una sección previa, y podés agregar hasta 10.",
+        "step2": "Con una fecha, la sección se habilita dentro de ese rango; con un grupo, solo entran los estudiantes de ese grupo.",
+        "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección."
+      },
+      "importMetrics": {
+        "title": "Métricas",
+        "step1": "Procesados son las filas del archivo que tenían contenido, sin contar el encabezado ni las filas vacías.",
+        "step2": "Agregados son los emails que se sumaron al padrón; los duplicados y los rechazados no se cargan."
+      },
+      "skippedRows": {
+        "title": "Filas omitidas",
+        "step1": "Las filas omitidas son las que no se sumaron al padrón, cada una con su número de fila en el archivo.",
+        "step2": "Una fila es duplicada si el email ya estaba en el padrón o se repite en el archivo, y rechazada si el email está vacío o no es válido.",
+        "step3": "Corregí las filas rechazadas y volvé a subir solo esas."
+      },
+      "cohortStatus": {
+        "title": "Estado del curso",
+        "step1": "El estado del curso indica en qué etapa está: Borrador, Activo o Archivado.",
+        "step2": "Un curso en Borrador se prepara antes de empezar; al activarlo se genera su código de invitación y los alumnos pueden inscribirse.",
+        "step3": "Un curso Archivado queda en solo lectura: se puede consultar, pero ya no se modifica."
+      },
+      "sectionVisibility": {
+        "title": "Visibilidad de las secciones",
+        "step1": "Cada sección está Visible u Oculta: los alumnos solo ven las visibles y el equipo docente ve todas.",
+        "step2": "Una sección nueva se crea oculta, salvo que actives «Visible para estudiantes» al crearla.",
+        "step3": "«Fuera del índice» solo cambia cómo se presenta la sección; no le quita el acceso a nadie."
+      },
+      "lockedSections": {
+        "title": "Secciones bloqueadas",
+        "step1": "Una sección bloqueada es una que podés ver pero todavía no podés abrir.",
+        "step2": "Se habilita cuando cumplís sus condiciones: una fecha, pertenecer a un grupo o completar antes otra sección.",
+        "step3": "Si una sección es requisito de otra, la marcás desde acá con «Marcar como completada»."
+      },
+      "participants": {
+        "title": "Participantes",
+        "step1": "Los participantes son las personas del curso, cada una con un rol: Gestor, Profesor, Profesor de solo lectura o Estudiante.",
+        "step2": "El Gestor y el Profesor pueden modificar el curso; el Profesor de solo lectura y el Estudiante solo pueden consultarlo.",
+        "step3": "Un alumno Pendiente se inscribió con el código pero no figura en el padrón, y uno Inactivo fue dado de baja y su registro se conserva."
+      },
+      "invitationCode": {
+        "title": "Código de invitación",
+        "step1": "El código de invitación es el que el alumno ingresa, junto con su legajo, para inscribirse en el curso.",
+        "step2": "Si figura en el padrón queda inscripto; si no, su inscripción queda Pendiente.",
+        "step3": "Si lo regenerás o lo personalizás, el código anterior deja de funcionar; los alumnos ya inscriptos no se ven afectados."
+      },
+      "groups": {
+        "title": "Grupos",
+        "step1": "Un grupo reúne a alumnos de este curso, y un alumno puede estar en varios grupos.",
+        "step2": "Sirve para restringir secciones: podés hacer que una sección solo la abran los alumnos de un grupo.",
+        "step3": "Solo se crean grupos con el curso activo, y no se puede eliminar un grupo que usa una restricción."
+      },
+      "enrollment": {
+        "title": "Inscripción",
+        "step1": "El período de inscripción son las fechas en que un alumno puede inscribirse con el código de invitación.",
+        "step2": "El cupo máximo limita cuántos alumnos ocupan lugar: cuentan los inscriptos y los pendientes.",
+        "step3": "Si dejás un campo vacío, ese límite no se aplica; el cupo no puede quedar por debajo de los alumnos que ya tiene el curso."
+      },
+      "invitations": {
+        "title": "Invitaciones",
+        "step1": "La vigencia del link es cuántas horas sirve el link de invitación que reciben por email los alumnos del padrón; por defecto son 72.",
+        "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse."
+      },
+      "archiveCohort": {
+        "title": "Archivar curso",
+        "step1": "Archivar cierra la cursada: el curso queda en solo lectura y no se puede deshacer.",
+        "step2": "Un curso archivado se puede consultar, pero nadie puede modificarlo ni inscribirse con un código.",
+        "step3": "Un cuestionario bloqueante es uno que todos los alumnos tienen que entregar antes de poder archivar el curso."
+      },
+      "attendancePercent": {
+        "title": "Porcentaje de asistencia",
+        "step1": "El porcentaje de asistencia es la parte de las clases contadas en la que el alumno estuvo presente; cada clase sin presente es una falta.",
+        "step2": "Una clase con QR empieza a contar recién cuando el docente la cierra."
+      },
+      "attendanceStatuses": {
+        "title": "Estados de asistencia",
+        "step1": "En cada clase el alumno queda Presente o Ausente; si nadie lo marcó, cuenta como Ausente.",
+        "step2": "Los demás estados, como «Llegó tarde», son etiquetas que acompañan la marca y no cambian las faltas ni el porcentaje.",
+        "step3": "Podés tener hasta 6 estados contando Presente y Ausente, que no se pueden quitar."
+      },
+      "absenceAlert": {
+        "title": "Alerta por faltas",
+        "step1": "Un alumno queda en alerta cuando sus faltas llegan al límite del curso, medido en cantidad de faltas o en porcentaje de clases.",
+        "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
+        "step3": "La observación que escribís en cada alerta la ve el alumno."
+      },
+      "attendanceRanking": {
+        "title": "Ranking de asistencias",
+        "step1": "El ranking ordena a los alumnos del curso por porcentaje de asistencia, de mayor a menor.",
+        "step2": "Si dos tienen el mismo porcentaje comparten el puesto; quien todavía no tiene porcentaje va al final.",
+        "step3": "Lo ven el equipo docente y los alumnos del curso."
+      },
+      "qrAttendance": {
+        "title": "Asistencia con QR",
+        "step1": "Con el QR, cada alumno escanea el código proyectado y confirma desde su celular con su cuenta; recién ahí queda Presente.",
+        "step2": "El código cambia cada pocos segundos y cada escaneo sirve para un solo alumno.",
+        "step3": "Si el docente ya le puso otra marca, confirmar no la cambia."
+      },
+      "suspicionAlerts": {
+        "title": "Alertas de sospecha",
+        "step1": "Las alertas de sospecha avisan si un alumno confirmó el QR desde otra red o desde un dispositivo poco habitual; nunca le impiden registrarse.",
+        "step2": "Cada tipo tiene un nivel y lo podés ocultar; las alertas ocultas se siguen registrando.",
+        "step3": "«Confirmar presente» solo la da por revisada; «Pasar a ausente» le cambia la marca."
+      }
+    },
     "common": {
       "retry": "Reintentar",
       "loading": "Cargando...",
@@ -8227,7 +8340,7 @@
       "roles": {
         "manager": "Gestor Académico / Titular",
         "professor": "Profesor Titular",
-        "readOnly": "Profesor (Solo Lectura)",
+        "readOnly": "Profesor de solo lectura",
         "assigned": "Profesor Asignado"
       },
       "rankingAria": "Ver el ranking de {{ name }}"
@@ -8506,7 +8619,7 @@
     "roles": {
       "manager": "Gestor",
       "student": "Estudiante",
-      "readOnlyProfessor": "Profesor Solo Lectura",
+      "readOnlyProfessor": "Profesor de solo lectura",
       "professor": "Profesor"
     },
     "layout": {
@@ -8824,7 +8937,7 @@
       "enrollmentDeadline": "Fecha límite de inscripción",
       "maxStudents": "Cupo máximo de alumnos",
       "maxStudentsPlaceholder": "Sin límite",
-      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo (hasta {{ max }}).",
+      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo. Si dejás el cupo vacío no hay límite; como máximo podés poner {{ max }}.",
       "errors": {
         "maxLength": "Usá como máximo {{ max }} caracteres.",
         "datesRequired": "Completá la fecha de inicio y la de fin.",
@@ -9133,7 +9246,7 @@
       "courseFallback": "Curso",
       "breadcrumbSettings": "Configuración",
       "contentLoadError": "No se pudieron cargar los recursos publicados. Podés intentar publicar uno igualmente.",
-      "groupsLoadError": "No se pudieron cargar las comisiones disponibles. Reintentá abriendo nuevamente el editor.",
+      "groupsLoadError": "No se pudieron cargar los grupos disponibles. Reintentá abriendo nuevamente el editor.",
       "sectionsLoadError": "No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.",
       "restrictionsServiceError": "No se pudo conectar con el servicio de restricciones.",
       "filePublished": "El archivo se publicó correctamente.",
@@ -9249,7 +9362,7 @@
       "conditions": "Condiciones",
       "configuredCount": "{{ count }} de 10 configuradas",
       "addDate": "+ Fecha",
-      "addGroup": "+ Comisión",
+      "addGroup": "+ Grupo",
       "addSection": "+ Sección previa",
       "emptyTitle": "Sin restricciones propias",
       "emptyBody": "La sección estará disponible según su visibilidad general.",
@@ -9257,11 +9370,11 @@
       "remove": "Quitar",
       "from": "Disponible desde (opcional)",
       "until": "Disponible hasta (opcional)",
-      "group": "Comisión requerida",
-      "groupPlaceholder": "Seleccioná una comisión",
-      "loadingGroups": "Cargando comisiones disponibles…",
-      "noGroups": "No hay comisiones activas disponibles en este curso.",
-      "groupsHint": "Solo se muestran comisiones activas de este curso. El estudiante debe pertenecer a la comisión seleccionada.",
+      "group": "Grupo requerido",
+      "groupPlaceholder": "Seleccioná un grupo",
+      "loadingGroups": "Cargando grupos disponibles…",
+      "noGroups": "No hay grupos activos disponibles en este curso.",
+      "groupsHint": "Solo se muestran grupos activos de este curso. El estudiante debe pertenecer al grupo seleccionado.",
       "section": "Sección que debe completar primero",
       "sectionPlaceholder": "Seleccioná una sección",
       "loadingSections": "Cargando secciones disponibles…",
@@ -9285,18 +9398,18 @@
       "summaryLocked": "se mostrará bloqueada",
       "summaryHidden": "se ocultará",
       "summaryText": "El estudiante debe cumplir {{ combination }} de las {{ count }} condiciones. Si no cumple, la sección {{ result }}.",
-      "configuredGroup": "Comisión configurada ({{ id }})",
+      "configuredGroup": "Grupo configurado ({{ id }})",
       "configuredSection": "Sección configurada ({{ id }})",
       "labels": {
         "DATE": "FECHA",
-        "GROUP": "COMISIÓN",
+        "GROUP": "GRUPO",
         "SECTION_COMPLETED": "SECCIÓN PREVIA"
       },
       "errors": {
         "dateRequired": "Cada condición de fecha necesita apertura, cierre o ambos.",
         "dateOrder": "La fecha de apertura debe ser anterior a la fecha de cierre.",
-        "groupUuid": "Cada condición de comisión necesita un UUID válido.",
-        "groupInactive": "La comisión debe estar activa y pertenecer a este curso.",
+        "groupUuid": "Cada condición de grupo necesita un UUID válido.",
+        "groupInactive": "El grupo debe estar activo y pertenecer a este curso.",
         "sectionRequired": "Cada condición de sección previa necesita una sección.",
         "sectionUuid": "La sección previa seleccionada debe tener un UUID válido.",
         "sectionInactive": "La sección previa debe estar activa y pertenecer a este curso."
@@ -9324,7 +9437,7 @@
     },
     "participantRole": {
       "PROFESSOR": "Profesor",
-      "PROFESSOR_READ_ONLY": "Profesor (Lectura)",
+      "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
       "GESTOR": "Gestor",
       "STUDENT": "Estudiante"
     },
@@ -9352,7 +9465,7 @@
       "allRoles": "Todos los roles",
       "students": "Estudiantes",
       "professors": "Profesores Titulares/Adjuntos",
-      "observers": "Profesores Observadores",
+      "observers": "Profesores de solo lectura",
       "managers": "Gestores",
       "group": "Grupo",
       "allGroups": "Todos los grupos",
@@ -9438,7 +9551,7 @@
       "roles": {
         "STUDENT": "Estudiante",
         "PROFESSOR": "Profesor Titular/Adjunto",
-        "PROFESSOR_READ_ONLY": "Profesor Observador (Solo Lectura)",
+        "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
         "GESTOR": "Gestor"
       }
     },
@@ -9618,7 +9731,8 @@
       "errors": {
         "forbidden": "No tenés permisos para administrar grupos en este curso.",
         "notFound": "El curso, el grupo o el estudiante ya no está disponible.",
-        "conflict": "Ya existe un grupo activo con ese nombre."
+        "conflict": "Ya existe un grupo activo con ese nombre.",
+        "usedByRestriction": "No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar."
       },
       "singleGroupBadge": "Grupo en visualización",
       "edit": "Editar grupo",
@@ -9628,7 +9742,7 @@
       "deleted": "El grupo se eliminó correctamente.",
       "deleteError": "No se pudo eliminar el grupo.",
       "deleteConfirmTitle": "¿Eliminar grupo?",
-      "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes quedarán sin grupo asignado.",
+      "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes dejarán de pertenecer a él; sus otros grupos no cambian.",
       "deleteConfirmAction": "Eliminar grupo"
     },
     "groupCreate": {
@@ -9688,7 +9802,7 @@
       "roles": {
         "PROFESSOR": "Profesor de escritura",
         "PROFESSOR_DESC": "Puede editar el contenido y gestionar el curso.",
-        "PROFESSOR_READ_ONLY": "Profesor de lectura",
+        "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
         "PROFESSOR_READ_ONLY_DESC": "Solo puede visualizar el contenido del curso."
       },
       "candidateRoles": {
@@ -9715,7 +9829,7 @@
       "roles": {
         "GESTOR": "Gestor",
         "PROFESSOR": "Profesor con escritura",
-        "PROFESSOR_READ_ONLY": "Profesor solo lectura"
+        "PROFESSOR_READ_ONLY": "Profesor de solo lectura"
       },
       "unknownUser": "Usuario …{{ id }}",
       "you": "{{ name }} (tú)"
@@ -9847,10 +9961,10 @@
         "RESERVED_NEXT_KEY": "Esa tecla está reservada. Elegí otra.",
         "NEXT_KEY_USED_BY_STATUS": "Esa tecla ya la usa un estado. Elegí otra.",
         "INVALID_NEXT_KEY": "Esa tecla no se puede usar.",
-        "INVALID_THRESHOLD_COUNT": "La cantidad de faltas debe estar entre 1 y 30.",
+        "INVALID_THRESHOLD_COUNT": "La cantidad de faltas tiene que ser 1 o más.",
         "INVALID_THRESHOLD_PERCENT": "El porcentaje de faltas debe estar entre 1 y 100.",
         "FUTURE_CLASS_DATE": "La fecha de la clase no puede ser futura.",
-        "LABEL_TOO_LONG": "La etiqueta es demasiado larga (máximo 30 caracteres).",
+        "LABEL_TOO_LONG": "La etiqueta es demasiado larga (máximo 20 caracteres).",
         "TOKEN_EXPIRED": "El código venció. Volvé a escanear el QR del proyector.",
         "TICKET_INVALID": "El escaneo venció. Volvé a escanear el QR del proyector.",
         "TICKET_ALREADY_USED": "Este escaneo ya lo usó otro estudiante. Escaneá el QR del proyector con tu propio celular.",
@@ -9922,7 +10036,7 @@
         "legendAria": "Estados y cantidad de alumnos con cada uno",
         "helpLabel": "Ayuda sobre la lista de la clase",
         "hintKeys": "Hacé clic en un alumno para elegirlo y usá las teclas: la letra de Presente o Ausente lo marca y pasa al siguiente, la letra de otra etiqueta se la suma o se la quita, Supr lo deja ausente y sin etiquetas, y las flechas te mueven por la lista. Hacé clic en la observación para escribirla.",
-        "hintChecks": "Tildá «Presente» en cada alumno que vino; si no está tildado, queda ausente. Las otras casillas suman una etiqueta al presente, por ejemplo «Llegó tarde». Hacé clic en la observación para escribirla (hasta 200 caracteres) y guardá la asistencia al terminar.",
+        "hintChecks": "Tildá «Presente» en cada alumno que vino; si no está tildado, queda ausente. Las otras casillas le agregan una etiqueta a la marca, por ejemplo «Llegó tarde». Hacé clic en la observación para escribirla (hasta 200 caracteres) y guardá la asistencia al terminar.",
         "pastClass": "Registro modificado: queda guardado quién y cuándo lo cambió.",
         "save": "Guardar asistencia",
         "saving": "Guardando…",
@@ -9959,8 +10073,6 @@
         "alerts": {
           "title": "Alertas de faltas",
           "noteOf": "Observación sobre las faltas de {{ student }}",
-          "helpLabel": "Ayuda sobre las alertas de faltas",
-          "noteHelp": "La observación de cada alerta se le muestra al alumno.",
           "noteSaved": "Observación guardada.",
           "emptyTitle": "Nadie llegó al límite de faltas.",
           "emptyBody": "Cuando un alumno lo alcance, va a aparecer en esta lista.",
@@ -10025,7 +10137,7 @@
         },
         "statuses": {
           "title": "Estados de asistencia",
-          "help": "Presente y Ausente vienen siempre: el alumno es una cosa o la otra. Los demás estados se suman al presente, por ejemplo «Llegó tarde» o «Se fue antes», y no cambian el porcentaje ni las faltas.",
+          "help": "Presente y Ausente vienen siempre: el alumno es una cosa o la otra. Los demás estados son etiquetas que acompañan la marca, por ejemplo «Llegó tarde» o «Se fue antes», y no cambian el porcentaje ni las faltas.",
           "empty": "Todavía no hay estados.",
           "preview": "Vista",
           "name": "Nombre",
