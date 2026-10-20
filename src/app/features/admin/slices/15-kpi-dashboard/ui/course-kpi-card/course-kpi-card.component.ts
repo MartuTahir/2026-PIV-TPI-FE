@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import {
@@ -9,14 +10,13 @@ import {
   CourseCsvDownloadRequest,
 } from '../course-csv-button/course-csv-button.component';
 
-/** Title shown while the name of the course is unknown: the id is never shown instead. */
-export const UNNAMED_COURSE_TITLE = 'Curso sin nombre';
-
 /** One KPI row of the card: every course shows the same four. */
 interface KpiItem {
-  label: string;
+  /** Translation key of the name of the KPI. */
+  labelKey: string;
   value: string;
-  hint: string;
+  /** Translation key of the clarification under the value. */
+  hintKey: string;
 }
 
 /**
@@ -27,7 +27,7 @@ interface KpiItem {
  */
 @Component({
   selector: 'app-course-kpi-card',
-  imports: [CourseCsvButtonComponent, GenericCard, GenericTitle],
+  imports: [CourseCsvButtonComponent, GenericCard, GenericTitle, TPipe],
   templateUrl: './course-kpi-card.component.html',
   styleUrl: './course-kpi-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,8 +57,8 @@ export class CourseKpiCardComponent {
   /** Emitted when the user asks for the CSV of this course. */
   readonly download = output<CourseCsvDownloadRequest>();
 
-  /** Title of the card: the course name, or a neutral text while it is unknown. */
-  readonly title = computed(() => this.courseName().trim() || UNNAMED_COURSE_TITLE);
+  /** The course name without blanks; empty while it is unknown, and then the card says so. */
+  readonly name = computed(() => this.courseName().trim());
 
   /** Whether the CSV button is blocked: the period is invalid or another download is running. */
   readonly downloadBlocked = computed(() => this.periodInvalid() || this.disabled());
@@ -74,20 +74,24 @@ export class CourseKpiCardComponent {
     const kpi = this.kpi();
     return [
       {
-        label: 'Satisfacción (4-5)',
+        labelKey: 'admin.kpiDashboard.kpi.satisfaction.label',
         value: formatPercent(kpi.satisfiedPct),
-        hint: 'Sobre respuestas emitidas',
+        hintKey: 'admin.kpiDashboard.kpi.satisfaction.hint',
       },
       {
-        label: 'Detractores (1-2)',
+        labelKey: 'admin.kpiDashboard.kpi.detractors.label',
         value: formatPercent(kpi.detractorPct),
-        hint: 'Sobre respuestas emitidas',
+        hintKey: 'admin.kpiDashboard.kpi.detractors.hint',
       },
-      { label: 'Respuestas', value: kpi.responses.toString(), hint: 'Sin abstención' },
       {
-        label: 'Abstenciones',
+        labelKey: 'admin.kpiDashboard.kpi.responses.label',
+        value: kpi.responses.toString(),
+        hintKey: 'admin.kpiDashboard.kpi.responses.hint',
+      },
+      {
+        labelKey: 'admin.kpiDashboard.kpi.abstentions.label',
         value: formatCount(kpi.abstentions),
-        hint: 'Se informan aparte',
+        hintKey: 'admin.kpiDashboard.kpi.abstentions.hint',
       },
     ];
   });

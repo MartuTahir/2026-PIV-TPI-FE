@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { CourseCsvDownloadRequest } from '../course-csv-button/course-csv-button.component';
 import { CourseKpiCardComponent } from './course-kpi-card.component';
@@ -33,6 +34,7 @@ describe('CourseKpiCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CourseKpiCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CourseKpiCardComponent);
@@ -145,6 +147,45 @@ describe('CourseKpiCardComponent', () => {
 
       expect(csvButton()?.textContent).toContain('Descargando...');
       expect(nativeButton()?.disabled).toBe(true);
+    });
+  });
+
+  describe('in English', () => {
+    beforeEach(async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [CourseKpiCardComponent],
+        providers: [provideEnglishI18n()],
+      }).compileComponents();
+
+      fixture = TestBed.createComponent(CourseKpiCardComponent);
+      fixture.componentRef.setInput('kpi', HIDDEN_KPI);
+      fixture.detectChanges();
+    });
+
+    it('translates the title fallback, the KPIs, the notice and the CSV button', () => {
+      expect(title()).toBe('Unnamed course');
+      expect(items().map(item => [text(item, 'dt'), text(item, '.kpi-hint')])).toEqual([
+        ['Satisfaction (4-5)', 'Of the answers given'],
+        ['Detractors (1-2)', 'Of the answers given'],
+        ['Responses', 'Without abstentions'],
+        ['Abstentions', 'Reported separately'],
+      ]);
+      expect(text(host(), '.kpi-notice')).toBe('Insufficient sample: percentages are not shown.');
+      expect(host().querySelector('app-course-csv-button')?.textContent).toContain('Download CSV');
+    });
+
+    it('translates the notice of a course whose values wait for the close', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        insufficientSample: false,
+        availableAfterCourseClose: true,
+      });
+      fixture.detectChanges();
+
+      expect(text(host(), '.kpi-notice')).toBe(
+        'Available when the course closes: percentages are enabled once the course closes.',
+      );
     });
   });
 

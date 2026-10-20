@@ -1,23 +1,21 @@
 <generic-card class="course-card" padding="md">
   <div class="card-body">
-    <generic-title [level]="3">{{ title() }}</generic-title>
+    <generic-title [level]="3">{{ name() || ('admin.courseCatalog.unnamed' | t) }}</generic-title>
 
     @if (insufficientSample()) {
-      <p class="kpi-notice">Muestra insuficiente: no se muestran los porcentajes.</p>
+      <p class="kpi-notice">{{ 'admin.kpiDashboard.card.insufficientSample' | t }}</p>
     }
 
     @if (availableAfterCourseClose()) {
-      <p class="kpi-notice">
-        Disponible al cierre del curso: los porcentajes se habilitan cuando el curso cierra.
-      </p>
+      <p class="kpi-notice">{{ 'admin.kpiDashboard.card.availableAfterClose' | t }}</p>
     }
 
     <dl class="kpi-list">
-      @for (item of items(); track item.label) {
+      @for (item of items(); track item.labelKey) {
         <div class="kpi-item">
-          <dt class="kpi-label">{{ item.label }}</dt>
+          <dt class="kpi-label">{{ item.labelKey | t }}</dt>
           <dd class="kpi-value">{{ item.value }}</dd>
-          <dd class="kpi-hint">{{ item.hint }}</dd>
+          <dd class="kpi-hint">{{ item.hintKey | t }}</dd>
         </div>
       }
     </dl>

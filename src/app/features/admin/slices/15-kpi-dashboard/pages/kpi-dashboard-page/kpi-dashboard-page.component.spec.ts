@@ -1,10 +1,10 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
@@ -61,7 +61,8 @@ describe('KpiDashboardPageComponent', () => {
 
   const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
-  beforeEach(async () => {
+  /** Mounts the page with the given i18n provider, so a spec can run it in another language. */
+  async function setup(i18n: Provider): Promise<void> {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
     isLoading = signal(false);
@@ -74,7 +75,7 @@ describe('KpiDashboardPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
-        provideSpanishI18n(),
+        i18n,
         {
           provide: KpiDashboardService,
           useValue: {
@@ -134,7 +135,9 @@ describe('KpiDashboardPageComponent', () => {
     fixture = TestBed.createComponent(KpiDashboardPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  }
+
+  beforeEach(() => setup(provideSpanishI18n()));
 
   it('renders the consolidated KPI cards', () => {
     const text = host().textContent ?? '';
@@ -444,6 +447,76 @@ describe('KpiDashboardPageComponent', () => {
         expect(courseCards().length).toBe(2);
         expect(courseCards()[0].textContent).toContain('Muestra insuficiente');
         expect(courseCards()[1].textContent).not.toContain('Muestra insuficiente');
+      });
+    });
+
+    describe('in English', () => {
+      beforeEach(async () => {
+        TestBed.resetTestingModule();
+        await setup(provideEnglishI18n());
+        courseKpis.set([COURSE_KPI, OTHER_COURSE_KPI]);
+        fixture.detectChanges();
+      });
+
+      it('translates the tabs and the KPI cards of General', () => {
+        expect(tabs().map(tab => tab.textContent?.trim())).toEqual(['General', 'Courses']);
+        const text = host().textContent ?? '';
+        expect(text).toContain('Satisfaction (4-5)');
+        expect(text).toContain('Of the answers given');
+        expect(text).toContain('Abstentions');
+      });
+
+      it('translates the empty state of Courses', () => {
+        courseKpis.set([]);
+        fixture.detectChanges();
+
+        openTab('Courses');
+
+        expect(host().textContent).toContain('No courses with KPIs');
+      });
+
+      it('translates the success toast and names the course in it', () => {
+        component.downloadCourseCsv({ courseId: 'C-101' });
+
+        expect(toastServiceMock.success).toHaveBeenCalledWith(
+          'Report downloaded',
+          'The CSV of the course Programación IV was downloaded',
+        );
+      });
+
+      it('translates the failure toasts', () => {
+        downloadCourseKpisCsvMock.mockReturnValue(of(new Blob([], { type: 'text/csv' })));
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Download failed',
+          'The CSV report is empty.',
+        );
+
+        downloadCourseKpisCsvMock.mockReturnValue(
+          of(new Blob(['{"error":"x"}'], { type: 'application/json' })),
+        );
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Download failed',
+          'The CSV report could not be generated.',
+        );
+
+        downloadCourseKpisCsvMock.mockReturnValue(throwError(() => new Error('boom')));
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Download failed',
+          'The CSV report could not be downloaded',
+        );
+
+        downloadCourseKpisCsvMock.mockReturnValue(of(validBlob));
+        exportServiceMock.saveBlob.mockImplementation(() => {
+          throw new Error('boom');
+        });
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Could not save',
+          'The file could not be saved in the browser.',
+        );
       });
     });
 

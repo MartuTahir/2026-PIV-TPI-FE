@@ -34,7 +34,7 @@
 
   <generic-tabs
     idPrefix="kpi-dashboard"
-    [tabs]="tabs"
+    [tabs]="tabs()"
     [activeId]="activeTab()"
     (activeIdChange)="selectTab($event)"
   />
@@ -74,8 +74,8 @@
         </ul>
       } @else {
         <generic-empty-state
-          [title]="'Sin cursos con KPIs'"
-          description="Todavía no hay cursos con métricas de satisfacción para mostrar."
+          [title]="'admin.kpiDashboard.emptyCourses.title' | t"
+          [description]="'admin.kpiDashboard.emptyCourses.description' | t"
         />
       }
     } @else {
@@ -118,24 +118,24 @@
       @if (kpi(); as kpi) {
         <div class="kpi-cards">
           <app-kpi-stat-card
-            label="Satisfacción (4-5)"
+            [label]="'admin.kpiDashboard.kpi.satisfaction.label' | t"
             [value]="formatPercent(kpi.satisfiedPct)"
-            hint="Sobre respuestas emitidas"
+            [hint]="'admin.kpiDashboard.kpi.satisfaction.hint' | t"
           />
           <app-kpi-stat-card
-            label="Detractores (1-2)"
+            [label]="'admin.kpiDashboard.kpi.detractors.label' | t"
             [value]="formatPercent(kpi.detractorPct)"
-            hint="Sobre respuestas emitidas"
+            [hint]="'admin.kpiDashboard.kpi.detractors.hint' | t"
           />
           <app-kpi-stat-card
-            label="Respuestas"
+            [label]="'admin.kpiDashboard.kpi.responses.label' | t"
             [value]="kpi.responses.toString()"
-            hint="Sin abstención"
+            [hint]="'admin.kpiDashboard.kpi.responses.hint' | t"
           />
           <app-kpi-stat-card
-            label="Abstenciones"
+            [label]="'admin.kpiDashboard.kpi.abstentions.label' | t"
             [value]="formatCount(kpi.abstentions)"
-            hint="Se informan aparte"
+            [hint]="'admin.kpiDashboard.kpi.abstentions.hint' | t"
           />
         </div>
 

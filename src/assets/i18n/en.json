@@ -5426,6 +5426,58 @@
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option"
     },
+    "kpiDashboard": {
+      "tabs": {
+        "general": "General",
+        "courses": "Courses"
+      },
+      "kpi": {
+        "satisfaction": {
+          "label": "Satisfaction (4-5)",
+          "hint": "Of the answers given"
+        },
+        "detractors": {
+          "label": "Detractors (1-2)",
+          "hint": "Of the answers given"
+        },
+        "responses": {
+          "label": "Responses",
+          "hint": "Without abstentions"
+        },
+        "abstentions": {
+          "label": "Abstentions",
+          "hint": "Reported separately"
+        }
+      },
+      "card": {
+        "insufficientSample": "Insufficient sample: percentages are not shown.",
+        "availableAfterClose": "Available when the course closes: percentages are enabled once the course closes."
+      },
+      "emptyCourses": {
+        "title": "No courses with KPIs",
+        "description": "There are no courses with satisfaction metrics to show yet."
+      },
+      "csv": {
+        "download": "Download CSV",
+        "downloading": "Downloading..."
+      },
+      "toast": {
+        "downloaded": {
+          "title": "Report downloaded",
+          "body": "The CSV of the course {{ course }} was downloaded"
+        },
+        "downloadFailed": {
+          "title": "Download failed",
+          "emptyFile": "The CSV report is empty.",
+          "notCsv": "The CSV report could not be generated.",
+          "requestFailed": "The CSV report could not be downloaded"
+        },
+        "saveFailed": {
+          "title": "Could not save",
+          "body": "The file could not be saved in the browser."
+        }
+      }
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",

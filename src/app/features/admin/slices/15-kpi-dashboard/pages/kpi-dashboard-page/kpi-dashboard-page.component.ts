@@ -20,6 +20,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
@@ -47,10 +48,8 @@ const STAR_KEYS = ['1', '2', '3', '4', '5'];
 /** Tabs of the page: the consolidated view and one card per course (HU22 / S3-25). */
 export type KpiTab = 'general' | 'courses';
 
-const KPI_TABS: GenericTabItem[] = [
-  { id: 'general', label: 'General' },
-  { id: 'courses', label: 'Cursos' },
-];
+/** Ids of the tabs, in order; each one has its label under `admin.kpiDashboard.tabs`. */
+const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
 
 /**
  * KPI dashboard page (HU13 / #322, HU22 / S3-25 and S3-26): the CSAT cards with the
@@ -74,6 +73,7 @@ const KPI_TABS: GenericTabItem[] = [
     GenericTabs,
     GenericTitle,
     KpiStatCardComponent,
+    TPipe,
   ],
   providers: [CourseLookupService],
   templateUrl: './kpi-dashboard-page.component.html',
@@ -85,6 +85,7 @@ export class KpiDashboardPageComponent {
   private readonly courses = inject(CourseLookupService);
   private readonly exportService = inject(ExportService);
   private readonly toastService = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Star keys of the distribution. */
@@ -94,8 +95,10 @@ export class KpiDashboardPageComponent {
   readonly formatPercent = formatPercent;
   readonly formatCount = formatCount;
 
-  /** Tabs of the page. */
-  readonly tabs = KPI_TABS;
+  /** Tabs of the page, named in the language on screen. */
+  readonly tabs = computed<GenericTabItem[]>(() =>
+    KPI_TAB_IDS.map(id => ({ id, label: this.i18n.t(`admin.kpiDashboard.tabs.${id}`) })),
+  );
 
   /** Tab on screen: the page opens on the consolidated KPIs. */
   readonly activeTab = signal<KpiTab>('general');
@@ -243,26 +246,28 @@ export class KpiDashboardPageComponent {
         next: blob => {
           if (!blob || blob.size === 0) {
             this.finishDownload();
-            this.toastService.error('Error al descargar', 'El reporte CSV está vacío.');
+            this.downloadFailed('emptyFile');
             return;
           }
 
           if (blob.type.includes('application/json') || blob.type.includes('text/json')) {
             this.finishDownload();
-            this.toastService.error('Error al descargar', 'No se pudo generar el reporte CSV.');
+            this.downloadFailed('notCsv');
             return;
           }
 
           try {
             this.exportService.saveBlob(blob, filename);
             this.toastService.success(
-              'Reporte descargado',
-              `Se descargó el CSV del curso ${this.courseName(courseId)}`,
+              this.i18n.t('admin.kpiDashboard.toast.downloaded.title'),
+              this.i18n.t('admin.kpiDashboard.toast.downloaded.body', {
+                course: this.courseName(courseId),
+              }),
             );
           } catch {
             this.toastService.error(
-              'Error al guardar',
-              'No se pudo guardar el archivo en el navegador.',
+              this.i18n.t('admin.kpiDashboard.toast.saveFailed.title'),
+              this.i18n.t('admin.kpiDashboard.toast.saveFailed.body'),
             );
           } finally {
             this.finishDownload();
@@ -270,7 +275,7 @@ export class KpiDashboardPageComponent {
         },
         error: () => {
           this.finishDownload();
-          this.toastService.error('Error al descargar', 'No se pudo descargar el reporte CSV');
+          this.downloadFailed('requestFailed');
         },
       });
   }
@@ -280,6 +285,18 @@ export class KpiDashboardPageComponent {
    */
   reload(): void {
     this.service.platformKpis.reload();
+  }
+
+  /**
+   * Tells the user that the CSV could not be downloaded.
+   *
+   * @param reason which failure it was; its text lives under `admin.kpiDashboard.toast.downloadFailed`.
+   */
+  private downloadFailed(reason: 'emptyFile' | 'notCsv' | 'requestFailed'): void {
+    this.toastService.error(
+      this.i18n.t('admin.kpiDashboard.toast.downloadFailed.title'),
+      this.i18n.t(`admin.kpiDashboard.toast.downloadFailed.${reason}`),
+    );
   }
 
   /**
