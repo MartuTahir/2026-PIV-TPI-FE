@@ -1,7 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
-import { describeAge, IngestionSummaryPanelComponent } from './ingestion-summary-panel.component';
+import {
+  describeAge,
+  IngestionSummaryPanelComponent,
+  sourceStatusLabel,
+} from './ingestion-summary-panel.component';
 
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
   return {
@@ -24,6 +28,14 @@ describe('describeAge', () => {
     expect(describeAge(60)).toBe('hace 1 h');
     expect(describeAge(79)).toBe('hace 1 h 19 min');
     expect(describeAge(3 * 24 * 60 + 5)).toBe('hace 3 d');
+  });
+});
+
+describe('sourceStatusLabel', () => {
+  it('sourceStatusLabel_mapsAllHealthStates', () => {
+    expect(sourceStatusLabel('HEALTHY')).toBe('Saludable');
+    expect(sourceStatusLabel('DEGRADED')).toBe('Con errores');
+    expect(sourceStatusLabel('STALE')).toBe('Sin actividad');
   });
 });
 
@@ -92,7 +104,7 @@ describe('IngestionSummaryPanelComponent', () => {
     ]);
     expect(
       cards.map(card => card.querySelector('.source-open')?.getAttribute('aria-label')),
-    ).toEqual(['Ver eventos de Banco', 'Ver eventos de T99']);
+    ).toEqual(['Ver eventos de Banco (Saludable)', 'Ver eventos de T99 (Saludable)']);
     expect((fixture.nativeElement as HTMLElement).innerHTML).not.toContain('Dead Letter');
   });
 
@@ -200,6 +212,26 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // THEN
     expect(opened).toEqual(['T02']);
+  });
+
+  it('render_cardOpenHint_showsEventStatus', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY' }),
+      buildStats({ sourceTeam: 'T03', healthStatus: 'DEGRADED', errorRatio: 0.2 }),
+      buildStats({ sourceTeam: 'T08', healthStatus: 'STALE', stale: true }),
+    ]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const hints = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.open-hint'),
+    ).map(el => el.textContent?.trim());
+    expect(hints).toContain('Ver eventos (Saludable) →');
+    expect(hints).toContain('Ver eventos (Con errores) →');
+    expect(hints).toContain('Ver eventos (Sin actividad) →');
   });
 
   it('cards_degradedSource_goesAfterTheLateOnesAndBeforeTheHealthyOnes', () => {
@@ -375,6 +407,27 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(opened).toEqual(['T03']);
   });
 
+  it('table_actionButtonClick_emitsSourceTeamWithStatus', () => {
+    // GIVEN
+    const opened: string[] = [];
+    fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
+    fixture.componentRef.setInput('stats', [
+      buildStats({ sourceTeam: 'T03', healthStatus: 'DEGRADED' }),
+    ]);
+    fixture.componentInstance.viewMode.set('list');
+    fixture.detectChanges();
+
+    // WHEN
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.table-action-button',
+    );
+    expect(button?.textContent?.trim()).toBe('Ver eventos (Con errores) →');
+    button?.click();
+
+    // THEN
+    expect(opened).toEqual(['T03']);
+  });
+
   it('tableRows_computesFormattedFieldsAndErrorRatio', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', [
@@ -402,5 +455,7 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(rows[0]['deadLettered']).toBe(2);
     expect(rows[0]['errorRatio']).toBe('10 %');
     expect(rows[0]['eventsLastHour']).toBe(7);
+    expect(rows[0]['statusLabel']).toBe('Saludable');
+    expect(fixture.componentInstance.tableColumns.map(c => c.key)).toContain('actions');
   });
 });

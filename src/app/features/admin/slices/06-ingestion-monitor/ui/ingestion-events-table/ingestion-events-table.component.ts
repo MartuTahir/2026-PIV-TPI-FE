@@ -5,11 +5,16 @@ import {
   computed,
   inject,
   input,
+  signal,
 } from '@angular/core';
 import { formatDate } from '@angular/common';
 
 import {
+  GenericBadge,
+  GenericButton,
   GenericEmptyState,
+  GenericFilterChips,
+  GenericFilterChipOption,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -18,7 +23,12 @@ import {
 
 import { TPipe } from '../../../../../../core/i18n';
 
-import { IngestedEvent } from '../../data-access/ingestion-event.model';
+import {
+  IngestedEvent,
+  eventStatusLabel,
+  eventStatusTone,
+  resolveEventStatus,
+} from '../../data-access/ingestion-event.model';
 import { eventLabel } from '../../data-access/ingestion-labels';
 
 /**
@@ -27,10 +37,17 @@ import { eventLabel } from '../../data-access/ingestion-labels';
  */
 export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 
-// The table shows the events of one source (the page opens it from that source's
-// card), so neither the source team nor the producer, its longer name, is a column.
+/** Available options for event status filtering (Taiga #11108). */
+export const STATUS_FILTER_OPTIONS: GenericFilterChipOption[] = [
+  { value: 'PROCESSED', label: 'Procesados' },
+  { value: 'DUPLICATE', label: 'Duplicados' },
+  { value: 'DEAD_LETTER', label: 'Con error' },
+];
+
+/** Columns for the ingested events table (S7, HU08, Taiga #11108). */
 const COLUMNS: GenericTableColumn[] = [
   { key: 'eventType', header: 'Evento', sortable: true },
+  { key: 'status', header: 'Estado', sortable: true },
   { key: 'receivedAt', header: 'Fecha de Registro', sortable: true },
 ];
 
@@ -39,11 +56,23 @@ export const EVENTS_PAGE_SIZE = 10;
 
 /**
  * Presentational, sortable/filterable table of the latest ingested events
- * (S7, HU08). Timestamps are shown in local time as `yyyy-MM-dd HH:mm:ss`.
+ * (S7, HU08, Taiga #11108).
+ *
+ * Includes filter chips by status (Procesado, Duplicado, Con error), status badges,
+ * and timestamps displayed in local time as `yyyy-MM-dd HH:mm:ss`.
  */
 @Component({
   selector: 'app-ingestion-events-table',
-  imports: [GenericEmptyState, GenericTable, GenericTableCell, TPipe],
+  standalone: true,
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericEmptyState,
+    GenericFilterChips,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
   template: `
     @if (events().length === 0) {
       <generic-empty-state
@@ -51,25 +80,62 @@ export const EVENTS_PAGE_SIZE = 10;
         description="Todavía no se registró ningún evento para esta selección."
       />
     } @else {
-      <generic-table
-        [columns]="columns"
-        [rows]="rows()"
-        [searchable]="false"
-        [pageSize]="pageSize"
-        [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
-      >
-        <ng-template genericTableCell="eventType" let-row>
-          <span class="cell-title">{{ row.eventType }}</span>
-        </ng-template>
-      </generic-table>
+      <div class="events-table-wrapper">
+        <div class="filter-toolbar">
+          <generic-filter-chips
+            label="Estado"
+            [multiple]="true"
+            [options]="statusOptions"
+            [value]="selectedStatuses()"
+            (valueChange)="onStatusChange($event)"
+          />
+          @if (hasFilters()) {
+            <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+              Limpiar filtros
+            </generic-button>
+          }
+        </div>
+
+        @if (filteredEvents().length === 0) {
+          <generic-empty-state
+            title="Sin resultados para los filtros seleccionados"
+            description="Probá cambiando o limpiando los filtros de estado aplicados."
+          />
+        } @else {
+          <generic-table
+            [columns]="columns"
+            [rows]="rows()"
+            [searchable]="false"
+            [pageSize]="pageSize"
+            [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
+          >
+            <ng-template genericTableCell="eventType" let-row>
+              <span class="cell-title">{{ row.eventType }}</span>
+            </ng-template>
+            <ng-template genericTableCell="status" let-row>
+              <generic-badge [tone]="row.statusTone" size="sm">
+                {{ row.statusLabel }}
+              </generic-badge>
+            </ng-template>
+          </generic-table>
+        }
+      </div>
     }
   `,
   styles: `
-    /* Same compact table as the audit screen: one-line rows of a fixed height, and the table
-       always holds a full page (header + 10 rows) so the pagination never moves between pages.
-       'table' in the td selector matches the kit's 'table.tpi-data td' so this padding wins. */
     :host {
+      display: block;
       --events-row-height: 2.75rem;
+    }
+    .events-table-wrapper {
+      display: grid;
+      gap: 1rem;
+    }
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
     }
     :host ::ng-deep table td {
       padding-block: 0.375rem;
@@ -95,17 +161,50 @@ export class IngestionEventsTableComponent {
   readonly columns = COLUMNS;
   readonly pageSize = EVENTS_PAGE_SIZE;
 
+  /** Active filter chips for event status (PROCESSED, DUPLICATE, DEAD_LETTER). */
+  readonly selectedStatuses = signal<string[]>([]);
+  readonly statusOptions = STATUS_FILTER_OPTIONS;
+  readonly hasFilters = computed(() => this.selectedStatuses().length > 0);
+
+  /** Updates the active status filter. */
+  onStatusChange(statuses: string[]): void {
+    this.selectedStatuses.set(statuses);
+  }
+
+  /** Clears all applied status filters. */
+  clearFilters(): void {
+    this.selectedStatuses.set([]);
+  }
+
+  /** Filtered subset of events matching the active status chips. */
+  readonly filteredEvents = computed(() => {
+    const list = this.events();
+    const statuses = this.selectedStatuses();
+    if (statuses.length === 0) {
+      return list;
+    }
+    return list.filter(event => statuses.includes(resolveEventStatus(event)));
+  });
+
   readonly rows = computed<GenericTableRow[]>(() =>
-    this.events().map(event => ({
-      receivedAt: formatDate(event.receivedAt, EVENT_TIMESTAMP_FORMAT, this.locale),
-      sourceTeam: event.sourceTeam,
-      topic: event.topic,
-      // The table sorts by this value, so the column sorts by what is shown.
-      eventType: eventLabel(event.eventType),
-      eventTypeCode: event.eventType,
-      producer: event.producer,
-      occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
-      eventId: event.eventId,
-    })),
+    this.filteredEvents().map(event => {
+      const status = resolveEventStatus(event);
+      return {
+        receivedAt: formatDate(event.receivedAt, EVENT_TIMESTAMP_FORMAT, this.locale),
+        sourceTeam: event.sourceTeam,
+        topic: event.topic,
+        // The table sorts by this value, so the column sorts by what is shown.
+        eventType: eventLabel(event.eventType),
+        eventTypeCode: event.eventType,
+        producer: event.producer,
+        occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
+        eventId: event.eventId,
+        status,
+        statusLabel: eventStatusLabel(status),
+        statusTone: eventStatusTone(status),
+        errorMessage: event.errorMessage ?? null,
+        entityId: event.entityId ?? null,
+      };
+    }),
   );
 }

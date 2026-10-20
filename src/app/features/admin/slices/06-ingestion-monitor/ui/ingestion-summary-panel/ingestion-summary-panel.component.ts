@@ -22,12 +22,26 @@ import {
 } from '../source-health-badge/source-health-badge.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 
+/** Human-readable event health status label for the "Ver eventos" action (Taiga #11108). */
+export function sourceStatusLabel(health: SourceHealthStatus): string {
+  switch (health) {
+    case 'HEALTHY':
+      return 'Saludable';
+    case 'DEGRADED':
+      return 'Con errores';
+    case 'STALE':
+      return 'Sin actividad';
+  }
+}
+
 /** Stats of a single source enriched with its health, age and rates. */
 export interface SourceSummaryCard {
   stats: SourceIngestionStats;
   /** Readable name of the source; its code stays the identifier. */
   name: string;
   health: SourceHealthStatus;
+  /** Human-readable status string reflecting the current state of events (Taiga #11108). */
+  statusLabel: string;
   /** How long ago the last event arrived, e.g. "hace 1 h 19 min"; "—" if it never published. */
   age: string;
   /** Events accepted in the last hour; `null` when the backend does not send it or it never published. */
@@ -70,6 +84,7 @@ export const SUMMARY_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'duplicates', header: 'Duplicados', sortable: true },
   { key: 'deadLettered', header: 'Errores', sortable: true },
   { key: 'errorRatio', header: 'Tasa de error', sortable: true },
+  { key: 'actions', header: 'Acciones' },
 ];
 
 /** Row actions for the sources summary table. */
@@ -78,9 +93,9 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
 ];
 
 /**
- * Overview of the ingestion monitor (S7, HU08/HU10/HU21, Taiga #11107): dual view (cards and table)
+ * Overview of the ingestion monitor (S7, HU08/HU10/HU21, Taiga #11107, #11108): dual view (cards and table)
  * of event producer sources, with their health light, age of last event, events per hour,
- * processed/duplicate/failed counters and explicit error ratio column.
+ * processed/duplicate/failed counters, explicit error ratio column, and event status in action buttons.
  */
 @Component({
   selector: 'app-ingestion-summary-panel',
@@ -130,7 +145,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                 <button
                   type="button"
                   class="source-open"
-                  [attr.aria-label]="'Ver eventos de ' + card.name"
+                  [attr.aria-label]="'Ver eventos de ' + card.name + ' (' + card.statusLabel + ')'"
                   (click)="sourceSelect.emit(card.stats.sourceTeam)"
                 >
                   <span class="source-name">{{ card.name }}</span>
@@ -182,7 +197,9 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                   con error
                 </span>
               </span>
-              <span class="open-hint" aria-hidden="true">Ver eventos →</span>
+              <span class="open-hint" aria-hidden="true">
+                Ver eventos ({{ card.statusLabel }}) →
+              </span>
             </li>
           }
         </ul>
@@ -216,6 +233,16 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
               {{ row.errorRatio }}
             </span>
           </ng-template>
+          <ng-template genericTableCell="actions" let-row>
+            <button
+              type="button"
+              class="table-action-button"
+              [attr.aria-label]="'Ver eventos de ' + row.name + ' (' + row.statusLabel + ')'"
+              (click)="onSourceClick(row)"
+            >
+              Ver eventos ({{ row.statusLabel }}) →
+            </button>
+          </ng-template>
         </generic-table>
       }
 
@@ -248,6 +275,25 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
       }
 
       .table-source-button:hover {
+        color: var(--tpi-primary-hover, var(--tpi-primary));
+      }
+
+      .table-action-button {
+        all: unset;
+        cursor: pointer;
+        color: var(--tpi-primary);
+        font-weight: 500;
+        font-size: 0.875rem;
+        white-space: nowrap;
+        padding: 0.25rem 0.5rem;
+        border-radius: var(--radius-sm, 0.25rem);
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
+      }
+
+      .table-action-button:hover {
+        background-color: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
         color: var(--tpi-primary-hover, var(--tpi-primary));
       }
 
@@ -415,6 +461,7 @@ export class IngestionSummaryPanelComponent {
       team: card.stats.sourceTeam,
       name: card.name,
       health: card.health,
+      statusLabel: card.statusLabel,
       age: card.age,
       eventsLastHour: card.eventsLastHour ?? '—',
       processed: card.stats.eventsProcessed,
@@ -448,20 +495,24 @@ export class IngestionSummaryPanelComponent {
   /** Sources that need attention first (late or never published, then with errors), then by name. */
   readonly cards = computed<SourceSummaryCard[]>(() =>
     this.stats()
-      .map(stats => ({
-        stats,
-        name: sourceLabel(stats.sourceTeam),
-        health: sourceHealth(stats),
-        age: describeAge(stats.minutesSinceLastEvent),
-        eventsLastHour:
-          published(stats) && typeof stats.eventsLastHour === 'number'
-            ? stats.eventsLastHour
-            : null,
-        errorRatio:
-          published(stats) && typeof stats.errorRatio === 'number'
-            ? formatErrorRatio(stats.errorRatio)
-            : null,
-      }))
+      .map(stats => {
+        const health = sourceHealth(stats);
+        return {
+          stats,
+          name: sourceLabel(stats.sourceTeam),
+          health,
+          statusLabel: sourceStatusLabel(health),
+          age: describeAge(stats.minutesSinceLastEvent),
+          eventsLastHour:
+            published(stats) && typeof stats.eventsLastHour === 'number'
+              ? stats.eventsLastHour
+              : null,
+          errorRatio:
+            published(stats) && typeof stats.errorRatio === 'number'
+              ? formatErrorRatio(stats.errorRatio)
+              : null,
+        };
+      })
       .sort(
         (a, b) => attentionRank(a.health) - attentionRank(b.health) || a.name.localeCompare(b.name),
       ),
