@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 
 import {
@@ -8,10 +16,12 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTableAction,
+  GenericButtonStyle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
 import {
@@ -84,7 +94,6 @@ export const SUMMARY_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'duplicates', header: 'Duplicados', sortable: true },
   { key: 'deadLettered', header: 'Errores', sortable: true },
   { key: 'errorRatio', header: 'Tasa de error', sortable: true },
-  { key: 'actions', header: 'Acciones' },
 ];
 
 /** Row actions for the sources summary table. */
@@ -102,17 +111,19 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
   standalone: true,
   imports: [
     DatePipe,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericTable,
     GenericTableCell,
     GenericViewToggle,
     SourceHealthBadgeComponent,
+    TPipe,
   ],
   template: `
     @if (cards().length === 0) {
       <generic-empty-state
-        [title]="'Sin fuentes de ingesta'"
-        description="El backend no informó ninguna fuente de eventos."
+        [title]="'admin.backoffice.ingestion.noSourcesTitle' | t"
+        [description]="'admin.backoffice.ingestion.noSourcesDescription' | t"
       />
     } @else {
       <div class="panel-header">
@@ -210,7 +221,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
           [actions]="tableActions"
           [pageSize]="10"
           [searchable]="false"
-          caption="Resumen de fuentes de ingesta"
+          [caption]="'admin.backoffice.ingestion.summaryCaption' | t"
           (actionClick)="onTableAction($event)"
         >
           <ng-template genericTableCell="health" let-row>
@@ -220,34 +231,30 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
           </ng-template>
           <ng-template genericTableCell="name" let-row>
             <button
+              genericButton
+              variant="secondary"
+              size="sm"
               type="button"
               class="table-source-button"
-              [attr.aria-label]="'Ver eventos de ' + row.name"
+              [attr.aria-label]="'admin.backoffice.ingestion.viewEventsOf' | t: { name: row.name }"
               (click)="onSourceClick(row)"
             >
               {{ row.name }}
             </button>
           </ng-template>
+          <ng-template genericTableCell="age" let-row>
+            <span>{{ row.ageDisplay }}</span>
+          </ng-template>
           <ng-template genericTableCell="errorRatio" let-row>
             <span [class.table-error-highlight]="row.isDegraded">
-              {{ row.errorRatio }}
+              {{ row.errorRatioDisplay }}
             </span>
-          </ng-template>
-          <ng-template genericTableCell="actions" let-row>
-            <button
-              type="button"
-              class="table-action-button"
-              [attr.aria-label]="'Ver eventos de ' + row.name + ' (' + row.statusLabel + ')'"
-              (click)="onSourceClick(row)"
-            >
-              Ver eventos ({{ row.statusLabel }}) →
-            </button>
           </ng-template>
         </generic-table>
       }
 
       <p class="threshold-note">
-        Atrasado: más de {{ thresholdMinutes() }} min sin recibir eventos.
+        {{ 'admin.backoffice.ingestion.thresholdNote' | t: { minutes: thresholdMinutes() } }}
       </p>
     }
   `,
@@ -267,34 +274,14 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
       }
 
       .table-source-button {
-        all: unset;
         cursor: pointer;
-        color: var(--tpi-primary);
         font-weight: 600;
         text-decoration: underline;
       }
 
-      .table-source-button:hover {
-        color: var(--tpi-primary-hover, var(--tpi-primary));
-      }
-
-      .table-action-button {
-        all: unset;
-        cursor: pointer;
-        color: var(--tpi-primary);
-        font-weight: 500;
-        font-size: 0.875rem;
-        white-space: nowrap;
-        padding: 0.25rem 0.5rem;
-        border-radius: var(--radius-sm, 0.25rem);
-        transition:
-          background-color 0.15s ease,
-          color 0.15s ease;
-      }
-
-      .table-action-button:hover {
-        background-color: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-        color: var(--tpi-primary-hover, var(--tpi-primary));
+      .table-source-button:focus-visible {
+        outline: 2px solid var(--tpi-primary, #6366f1);
+        outline-offset: 2px;
       }
 
       .table-error-highlight {
@@ -445,6 +432,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionSummaryPanelComponent {
+  private readonly i18n = inject(I18nPort);
   readonly stats = input.required<SourceIngestionStats[]>();
   /** Emits the source team whose events the admin wants to see. */
   readonly sourceSelect = output<string>();
@@ -452,8 +440,45 @@ export class IngestionSummaryPanelComponent {
   /** Current layout mode: cards grid or structured table. */
   readonly viewMode = signal<ViewMode>('cards');
 
-  readonly tableColumns = SUMMARY_TABLE_COLUMNS;
-  readonly tableActions = SUMMARY_TABLE_ACTIONS;
+  get tableColumns(): GenericTableColumn[] {
+    return [
+      { key: 'name', header: this.i18n.t('admin.backoffice.ingestion.colTopic'), sortable: true },
+      { key: 'health', header: this.i18n.t('admin.backoffice.ingestion.colStatus') },
+      {
+        key: 'age',
+        header: this.i18n.t('admin.backoffice.ingestion.colLastEvent'),
+        sortable: true,
+      },
+      {
+        key: 'eventsLastHour',
+        header: this.i18n.t('admin.backoffice.ingestion.colLastHour'),
+        sortable: true,
+      },
+      {
+        key: 'processed',
+        header: this.i18n.t('admin.backoffice.ingestion.colProcessed'),
+        sortable: true,
+      },
+      {
+        key: 'duplicates',
+        header: this.i18n.t('admin.backoffice.ingestion.colDuplicates'),
+        sortable: true,
+      },
+      {
+        key: 'deadLettered',
+        header: this.i18n.t('admin.backoffice.ingestion.colErrors'),
+        sortable: true,
+      },
+      {
+        key: 'errorRatio',
+        header: this.i18n.t('admin.backoffice.ingestion.colErrorRatio'),
+        sortable: true,
+      },
+    ];
+  }
+  get tableActions(): GenericTableAction[] {
+    return [{ id: 'view-events', label: this.i18n.t('admin.backoffice.ingestion.viewEvents') }];
+  }
 
   /** Rows for the summary table view, enriched with formatted numbers and health stats. */
   readonly tableRows = computed<GenericTableRow[]>(() =>
@@ -462,12 +487,14 @@ export class IngestionSummaryPanelComponent {
       name: card.name,
       health: card.health,
       statusLabel: card.statusLabel,
-      age: card.age,
+      age: card.stats.minutesSinceLastEvent ?? -1,
+      ageDisplay: card.age,
       eventsLastHour: card.eventsLastHour ?? '—',
       processed: card.stats.eventsProcessed,
       duplicates: card.stats.duplicatesDiscarded,
       deadLettered: card.stats.deadLettered,
-      errorRatio: card.errorRatio ?? '0 %',
+      errorRatio: typeof card.stats.errorRatio === 'number' ? card.stats.errorRatio : -1,
+      errorRatioDisplay: card.errorRatio ?? '—',
       isDegraded: card.health === 'DEGRADED',
     })),
   );

@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
@@ -45,6 +46,7 @@ describe('IngestionSummaryPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IngestionSummaryPanelComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionSummaryPanelComponent);
   });
@@ -419,9 +421,9 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // WHEN
     const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      '.table-action-button',
+      'generic-table button.action',
     );
-    expect(button?.textContent?.trim()).toBe('Ver eventos (Con errores) →');
+    expect(button?.textContent?.trim()).toBe('Ver eventos');
     button?.click();
 
     // THEN
@@ -453,9 +455,30 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(rows[0]['processed']).toBe(20);
     expect(rows[0]['duplicates']).toBe(5);
     expect(rows[0]['deadLettered']).toBe(2);
-    expect(rows[0]['errorRatio']).toBe('10 %');
+    expect(rows[0]['errorRatioDisplay']).toBe('10 %');
     expect(rows[0]['eventsLastHour']).toBe(7);
     expect(rows[0]['statusLabel']).toBe('Saludable');
-    expect(fixture.componentInstance.tableColumns.map(c => c.key)).toContain('actions');
+    expect(fixture.componentInstance.tableColumns.map(c => c.key)).toContain('errorRatio');
+    expect(fixture.componentInstance.tableColumns.map(c => c.key)).not.toContain('actions');
+  });
+
+  it('tableRows_withoutErrorRatio_fallsBackToEmDashInsteadOfZero', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [
+      buildStats({
+        sourceTeam: 'T08',
+        eventsProcessed: 0,
+        duplicatesDiscarded: 0,
+        deadLettered: 0,
+        errorRatio: undefined,
+      }),
+    ]);
+    fixture.detectChanges();
+
+    // WHEN
+    const rows = fixture.componentInstance.tableRows();
+
+    // THEN
+    expect(rows[0]['errorRatioDisplay']).toBe('—');
   });
 });

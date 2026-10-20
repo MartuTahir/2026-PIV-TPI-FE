@@ -21,7 +21,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import {
   IngestedEvent,
@@ -42,13 +42,6 @@ export const STATUS_FILTER_OPTIONS: GenericFilterChipOption[] = [
   { value: 'PROCESSED', label: 'Procesados' },
   { value: 'DUPLICATE', label: 'Duplicados' },
   { value: 'DEAD_LETTER', label: 'Con error' },
-];
-
-/** Columns for the ingested events table (S7, HU08, Taiga #11108). */
-const COLUMNS: GenericTableColumn[] = [
-  { key: 'eventType', header: 'Evento', sortable: true },
-  { key: 'status', header: 'Estado', sortable: true },
-  { key: 'receivedAt', header: 'Fecha de Registro', sortable: true },
 ];
 
 /** Rows per page: fixed at 10 rows. */
@@ -76,14 +69,15 @@ export const EVENTS_PAGE_SIZE = 10;
   template: `
     @if (events().length === 0) {
       <generic-empty-state
-        [title]="'Sin eventos de ingesta'"
-        description="Todavía no se registró ningún evento para esta selección."
+        [attr.title]="'admin.backoffice.ingestion.noEventsTitle' | t"
+        [title]="'admin.backoffice.ingestion.noEventsTitle' | t"
+        [description]="'admin.backoffice.ingestion.noEventsDescription' | t"
       />
     } @else {
       <div class="events-table-wrapper">
         <div class="filter-toolbar">
           <generic-filter-chips
-            label="Estado"
+            [label]="'admin.backoffice.ingestion.statusLabel' | t"
             [multiple]="true"
             [options]="statusOptions"
             [value]="selectedStatuses()"
@@ -91,15 +85,16 @@ export const EVENTS_PAGE_SIZE = 10;
           />
           @if (hasFilters()) {
             <generic-button variant="ghost" size="sm" (click)="clearFilters()">
-              Limpiar filtros
+              {{ 'admin.backoffice.ingestion.clearFilters' | t }}
             </generic-button>
           }
         </div>
 
         @if (filteredEvents().length === 0) {
           <generic-empty-state
-            title="Sin resultados para los filtros seleccionados"
-            description="Probá cambiando o limpiando los filtros de estado aplicados."
+            [attr.title]="'admin.backoffice.ingestion.noFilterResultsTitle' | t"
+            [title]="'admin.backoffice.ingestion.noFilterResultsTitle' | t"
+            [description]="'admin.backoffice.ingestion.noFilterResultsDescription' | t"
           />
         } @else {
           <generic-table
@@ -155,15 +150,40 @@ export const EVENTS_PAGE_SIZE = 10;
 })
 export class IngestionEventsTableComponent {
   private readonly locale = inject(LOCALE_ID);
+  private readonly i18n = inject(I18nPort);
 
   readonly events = input.required<IngestedEvent[]>();
   readonly sourceTeam = input<string>('');
-  readonly columns = COLUMNS;
+  get columns(): GenericTableColumn[] {
+    return [
+      {
+        key: 'eventType',
+        header: this.i18n.t('admin.backoffice.ingestion.colEvent'),
+        sortable: true,
+      },
+      {
+        key: 'status',
+        header: this.i18n.t('admin.backoffice.ingestion.colStatus'),
+        sortable: true,
+      },
+      {
+        key: 'receivedAt',
+        header: this.i18n.t('admin.backoffice.ingestion.colRegisteredDate'),
+        sortable: true,
+      },
+    ];
+  }
   readonly pageSize = EVENTS_PAGE_SIZE;
 
   /** Active filter chips for event status (PROCESSED, DUPLICATE, DEAD_LETTER). */
   readonly selectedStatuses = signal<string[]>([]);
-  readonly statusOptions = STATUS_FILTER_OPTIONS;
+  get statusOptions(): GenericFilterChipOption[] {
+    return [
+      { value: 'PROCESSED', label: this.i18n.t('admin.backoffice.ingestion.statusProcessed') },
+      { value: 'DUPLICATE', label: this.i18n.t('admin.backoffice.ingestion.statusDuplicate') },
+      { value: 'DEAD_LETTER', label: this.i18n.t('admin.backoffice.ingestion.statusError') },
+    ];
+  }
   readonly hasFilters = computed(() => this.selectedStatuses().length > 0);
 
   /** Updates the active status filter. */
