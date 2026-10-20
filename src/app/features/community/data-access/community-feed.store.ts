@@ -60,13 +60,18 @@ export class CommunityFeedStore {
     return { url: `/community/cohorts/${cohortId}/posts`, params };
   });
 
+  /** The last page answered. A resource in error throws on `value()`, so it is read only when it has one. */
+  private readonly lastPage = computed(() =>
+    this.feed.hasValue() ? this.feed.value() : undefined,
+  );
+
   readonly cards = computed(() => {
     const now = new Date();
     const locale = this.i18n.locale();
-    return (this.feed.value()?.items ?? []).map(post => toFeedCard(post, now, locale));
+    return (this.lastPage()?.items ?? []).map(post => toFeedCard(post, now, locale));
   });
 
-  readonly total = computed(() => this.feed.value()?.total ?? 0);
+  readonly total = computed(() => this.lastPage()?.total ?? 0);
 
   constructor() {
     toObservable(this.searchText)
@@ -96,6 +101,12 @@ export class CommunityFeedStore {
 
   clearTag(): void {
     this.update({ tag: '', page: 0 });
+  }
+
+  /** Drops the search and the tag; the tab stays, since it is a view, not a filter the person typed. */
+  clearFilters(): void {
+    this.searchText.set('');
+    this.update({ q: '', tag: '', page: 0 });
   }
 
   setViewMode(mode: ViewMode): void {

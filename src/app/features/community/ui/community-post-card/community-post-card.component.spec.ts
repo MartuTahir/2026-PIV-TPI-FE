@@ -1,0 +1,119 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { FeedCard } from '../../data-access/feed-view';
+import { CommunityPostCardComponent } from './community-post-card.component';
+
+const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
+  id: 'p1',
+  title: 'Excepción en el controlador',
+  status: 'unanswered',
+  isFeatured: false,
+  isHidden: false,
+  tags: [],
+  extraTagCount: 0,
+  authorName: 'Ana María López',
+  createdAt: '2026-10-17T12:00:00Z',
+  createdAgo: 'hace 2 horas',
+  score: 3,
+  answersCount: 1,
+  ...overrides,
+});
+
+describe('CommunityPostCardComponent', () => {
+  let fixture: ComponentFixture<CommunityPostCardComponent>;
+
+  function render(value: FeedCard): HTMLElement {
+    fixture.componentRef.setInput('card', value);
+    fixture.componentRef.setInput('cohortId', 'c1');
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (host: HTMLElement, selector: string): string =>
+    host.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [CommunityPostCardComponent],
+      providers: [provideRouter([]), provideFakeI18n()],
+    });
+    fixture = TestBed.createComponent(CommunityPostCardComponent);
+  });
+
+  it('is an article whose heading is the one link to the thread', () => {
+    const host = render(card());
+    const link = host.querySelector('article h3 a');
+
+    expect(link?.textContent?.trim()).toBe('Excepción en el controlador');
+    expect(link?.getAttribute('href')).toBe('/courses/c1/community/posts/p1');
+    expect(host.querySelector('article')?.getAttribute('aria-labelledby')).toBe(
+      host.querySelector('article h3')?.id,
+    );
+  });
+
+  it.each([
+    ['resolved', 'community.feed.status.resolved'],
+    ['answered', 'community.feed.status.answered'],
+    ['unanswered', 'community.feed.status.unanswered'],
+  ] as const)('shows one status badge: %s', (status, key) => {
+    const host = render(card({ status }));
+
+    expect(host.querySelectorAll('generic-badge')).toHaveLength(1);
+    expect(text(host, 'generic-badge')).toBe(key);
+  });
+
+  it('marks a featured post with a star that has accessible text', () => {
+    const featured = render(card({ isFeatured: true }));
+    expect(featured.querySelector('.featured [role="img"]')?.getAttribute('aria-label')).toBe(
+      'community.feed.card.featured',
+    );
+
+    const plain = render(card({ isFeatured: false }));
+    expect(plain.querySelector('.featured')).toBeNull();
+  });
+
+  it('marks a hidden post, in text', () => {
+    expect(text(render(card({ isHidden: true })), '.hidden-mark')).toBe(
+      'community.feed.card.hidden',
+    );
+    expect(render(card({ isHidden: false })).querySelector('.hidden-mark')).toBeNull();
+  });
+
+  it('shows the tags it is given as filters, plus the count of the rest', () => {
+    const host = render(card({ tags: ['java', 'spring'], extraTagCount: 2 }));
+    const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('.tags button'));
+
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['java', 'spring']);
+    expect(buttons[0]?.getAttribute('aria-label')).toBe('community.feed.card.filterByTag');
+    expect(text(host, '.extra-tags')).toContain('+2');
+  });
+
+  it('emits the tag the person touches', () => {
+    const host = render(card({ tags: ['java', 'spring'] }));
+    const selected: string[] = [];
+    fixture.componentInstance.tagSelected.subscribe(tag => selected.push(tag));
+
+    host.querySelectorAll<HTMLButtonElement>('.tags button')[1]?.click();
+
+    expect(selected).toEqual(['spring']);
+  });
+
+  it('has no tag list when the post has no tags', () => {
+    expect(render(card()).querySelector('.tags')).toBeNull();
+  });
+
+  it('builds the bottom row from separate parts: author, time, votes and answers', () => {
+    const host = render(card({ score: -2, answersCount: 5 }));
+
+    expect(text(host, '.author')).toBe('Ana María López');
+    expect(host.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-17T12:00:00Z');
+    expect(text(host, 'time')).toBe('hace 2 horas');
+    expect(text(host, '.votes .count-value')).toBe('-2');
+    expect(text(host, '.votes .visually-hidden')).toBe('community.feed.card.votes');
+    expect(text(host, '.answers .count-value')).toBe('5');
+    expect(text(host, '.answers .visually-hidden')).toBe('community.feed.card.answers');
+  });
+});

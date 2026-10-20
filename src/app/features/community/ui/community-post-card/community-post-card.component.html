@@ -1,0 +1,69 @@
+<article
+  class="post-card tpi-card tpi-studs"
+  [class.has-color]="!!accentColor()"
+  [style.--cohort-color]="accentColor() | visionColor"
+  [attr.aria-labelledby]="titleId()"
+>
+  <div class="marks">
+    <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
+    @if (card().isFeatured) {
+      <span class="featured">
+        <generic-icon name="star" [size]="16" [label]="'community.feed.card.featured' | t" />
+      </span>
+    }
+    @if (card().isHidden) {
+      <span class="hidden-mark">{{ 'community.feed.card.hidden' | t }}</span>
+    }
+  </div>
+
+  <h3 class="title" [id]="titleId()">
+    <a class="title-link" [routerLink]="threadLink()">{{ card().title }}</a>
+  </h3>
+
+  @if (card().tags.length > 0) {
+    <ul class="tags" [attr.aria-label]="'community.feed.card.tags' | t">
+      @for (tag of card().tags; track tag) {
+        <li>
+          <button
+            genericButton
+            variant="quiet"
+            size="sm"
+            type="button"
+            [attr.aria-label]="'community.feed.card.filterByTag' | t: { tag }"
+            (click)="tagSelected.emit(tag)"
+          >
+            {{ tag }}
+          </button>
+        </li>
+      }
+      @if (card().extraTagCount > 0) {
+        <li class="extra-tags">
+          <span aria-hidden="true">+{{ card().extraTagCount }}</span>
+          <span class="visually-hidden">
+            {{ 'community.feed.card.moreTags' | t: { count: card().extraTagCount } }}
+          </span>
+        </li>
+      }
+    </ul>
+  }
+
+  <div class="meta">
+    <p class="byline">
+      <span class="author">{{ card().authorName }}</span>
+      <span class="separator" aria-hidden="true">·</span>
+      <time [attr.datetime]="card().createdAt">{{ card().createdAgo }}</time>
+    </p>
+    <p class="counts">
+      <span class="count votes">
+        <generic-icon name="arrow-up" [size]="16" />
+        <span class="count-value">{{ card().score }}</span>
+        <span class="visually-hidden">{{ 'community.feed.card.votes' | t }}</span>
+      </span>
+      <span class="count answers">
+        <generic-icon name="chat" [size]="16" />
+        <span class="count-value">{{ card().answersCount }}</span>
+        <span class="visually-hidden">{{ 'community.feed.card.answers' | t }}</span>
+      </span>
+    </p>
+  </div>
+</article>

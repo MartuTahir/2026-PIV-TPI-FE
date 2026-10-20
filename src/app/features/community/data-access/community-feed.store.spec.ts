@@ -162,6 +162,23 @@ describe('CommunityFeedStore', () => {
     });
   });
 
+  describe('failure', () => {
+    it('a failed request leaves no cards and no total instead of breaking the page', async () => {
+      const store = await createStore();
+
+      feedRequest().flush(
+        { title: 'Service unavailable' },
+        { status: 503, statusText: 'Unavailable' },
+      );
+      await settle();
+
+      expect(store.feed.error()).toBeTruthy();
+      expect(() => store.cards()).not.toThrow();
+      expect(store.cards()).toEqual([]);
+      expect(store.total()).toBe(0);
+    });
+  });
+
   describe('filters in the URL', () => {
     it('a new tab goes back to the first page', async () => {
       const store = await createStore('/?page=3');
@@ -209,6 +226,20 @@ describe('CommunityFeedStore', () => {
       store.clearTag();
       await vi.waitFor(() => expect(urlParams().has('tag')).toBe(false));
       await nextRequest('tag', null);
+    });
+
+    it('clearing the filters drops search and tag, keeps the tab and goes to the first page', async () => {
+      const store = await createStore('/?tab=popular&q=jpa&tag=spring&page=3');
+      feedRequest().flush(page());
+
+      store.clearFilters();
+      await vi.waitFor(() => expect(urlParams().has('q')).toBe(false));
+
+      expect(urlParams().has('tag')).toBe(false);
+      expect(urlParams().has('page')).toBe(false);
+      expect(urlParams().get('tab')).toBe('popular');
+      expect(store.searchText()).toBe('');
+      await nextRequest('q', null);
     });
 
     it('the default tab leaves the URL clean', async () => {
