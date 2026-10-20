@@ -19,6 +19,7 @@ import {
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
+import { CourseAlertsService } from '../../../notifications/data-access/services/course-alerts.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
@@ -170,6 +171,17 @@ describe('CohortSettingsPageComponent', () => {
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
+        {
+          provide: CourseAlertsService,
+          useValue: {
+            createRulesResource: () => ({
+              value: () => [],
+              isLoading: () => false,
+              error: () => null,
+              reload: vi.fn(),
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

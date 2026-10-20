@@ -320,6 +320,69 @@ describe('ChallengeDetailPageComponent', () => {
       expect(serviceStub.lastUpdateStatusOpening).toBe('SCHEDULED');
       expect(component.opensAt()).toBe('2099-11-20T08:30');
     });
+
+    it('asks for confirmation before publishing and publishes only once confirmed', async () => {
+      reload();
+      const root = fixture.nativeElement as HTMLElement;
+      const publishButton = Array.from(
+        root.querySelectorAll<HTMLButtonElement>('section[data-form-view="publish"] button'),
+      ).find(button => button.textContent?.includes('Publicar desafío'))!;
+
+      publishButton.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(serviceStub.lastUpdateStatus).toBeUndefined();
+      const dialog = root.querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]')!;
+      expect(dialog.querySelector('h2')?.textContent).toContain('¿Publicar');
+      expect(dialog.textContent).toContain('Los alumnos van a poder verlo');
+      expect(dialog.textContent).toContain('no vuelve a borrador');
+
+      const confirm = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.includes('Publicar desafío'),
+      )!;
+      confirm.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
+      expect(root.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    });
+
+    it('keeps the draft when the publication confirmation is cancelled', () => {
+      reload();
+
+      component.requestPublish();
+      expect(component.isPublishConfirmOpen()).toBe(true);
+      component.dismissPublish();
+
+      expect(component.pendingPublish()).toBeNull();
+      expect(serviceStub.lastUpdateStatus).toBeUndefined();
+    });
+
+    it('confirms a kept opening naming its date, and sends the chosen mode', () => {
+      serviceStub.openingValue.set({ opensAt: '2099-11-20T08:30:00' });
+      reload();
+
+      component.requestPublish('SCHEDULED');
+
+      expect(component.publishConfirmMessage()).toContain(component.scheduledOpeningLabel());
+      expect(component.publishConfirmMessage()).toContain('desde el');
+      expect(serviceStub.lastUpdateStatus).toBeUndefined();
+
+      component.confirmPublish();
+
+      expect(serviceStub.lastUpdateStatusOpening).toBe('SCHEDULED');
+    });
+
+    it('does not open the publication confirmation when publishing is not allowed', () => {
+      reload();
+      component.publishing.set(true);
+
+      component.requestPublish();
+
+      expect(component.pendingPublish()).toBeNull();
+    });
   });
 
   it('seeds the engine due date of the loaded version', () => {
@@ -765,6 +828,13 @@ describe('ChallengeDetailPageComponent', () => {
       await fixture.whenStable();
       const root = fixture.nativeElement as HTMLElement;
       root.querySelector<HTMLButtonElement>('section[data-form-view="publish"] button')?.click();
+      await fixture.whenStable();
+      expect(serviceStub.updateStatusCalls).toBe(0);
+
+      // The publication asks first: confirm it in the dialog.
+      root
+        .querySelectorAll<HTMLButtonElement>('generic-confirm-modal [role="alertdialog"] button')[1]
+        ?.click();
       await fixture.whenStable();
 
       expect(serviceStub.updateStatusCalls).toBe(1);

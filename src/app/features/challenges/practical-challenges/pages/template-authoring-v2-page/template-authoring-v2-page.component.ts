@@ -458,6 +458,23 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
           </generic-confirm-modal>
         }
+        @if (discardTarget(); as target) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.discardConfirm.title' | t"
+            [message]="
+              'practicalAuthoringV2.discardConfirm.message.' + target
+                | t: { count: headerPending() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.discardConfirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.discardConfirm.cancel' | t"
+            (confirmed)="confirmDiscard()"
+            (cancelled)="cancelDiscard()"
+          >
+            <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
+          </generic-confirm-modal>
+        }
         @if (pendingLeave()) {
           <generic-confirm-modal
             destructive
@@ -533,6 +550,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
   /** What a held-back departure was heading to: another URL or another tab of this page. */
   readonly pendingLeave = signal<{ url: string } | { tab: string } | null>(null);
+  /** What the header Cancel is about to discard while its confirmation is open. */
+  readonly discardTarget = signal<'files' | 'rubric' | null>(null);
   /**
    * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
    * the leave guard lets that navigation through.
@@ -902,9 +921,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.shownTab.set(this.activeTab());
   }
 
+  /**
+   * The header Cancel drops every unsaved change of the files (and their local draft) or of the
+   * rubric, so it only asks for confirmation; nothing is discarded until it is accepted.
+   */
   cancelHeader(): void {
-    if (this.onRubric()) this.rubricTab()?.discardChanges();
-    else this.cancelChanges();
+    if (!this.headerDirty() || this.headerSaving()) return;
+    this.discardTarget.set(this.onRubric() ? 'rubric' : 'files');
+  }
+
+  /** Discards what the confirmation named: the rubric edits or the file changes. */
+  confirmDiscard(): void {
+    const target = this.discardTarget();
+    this.discardTarget.set(null);
+    if (target === 'rubric') this.rubricTab()?.discardChanges();
+    else if (target === 'files') this.cancelChanges();
+  }
+
+  /** Keeps every unsaved change; focus goes back to the Cancel button. */
+  cancelDiscard(): void {
+    this.discardTarget.set(null);
   }
 
   saveHeader(): void {

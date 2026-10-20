@@ -11,6 +11,7 @@ import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
 import { HttpInventoryAdapter } from './data-access/inventory/inventory-http.adapter';
 import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adapter';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
+import { RoadmapSelection } from './data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from './data-access/roadmap/roadmap.store';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
@@ -49,6 +50,8 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   // Bank (Topic 08): coins, XP and lives as the source of truth. Mock with a 30s cache and
   // degradation to unavailable if the "service" fails.
   { provide: BankDataPort, useClass: InMemoryBankAdapter },
+  // Non-primary roadmap picked for the teacher map (T-57.3), shared by the store and the adapter.
+  RoadmapSelection,
   RoadmapStore,
   ChallengePoolStore,
 ];

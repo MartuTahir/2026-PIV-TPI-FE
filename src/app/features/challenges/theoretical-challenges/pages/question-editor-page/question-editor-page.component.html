@@ -25,8 +25,14 @@
       </generic-badge>
     }
     @if (isEditMode()) {
-      <generic-button class="delete-action" variant="ghost" size="sm" (click)="openDeleteModal()">
-        🗑️ {{ 'theoryBankUi.editor.discard' | t }}
+      <generic-button
+        class="delete-action"
+        variant="danger"
+        size="sm"
+        [disabled]="isDeleting()"
+        (click)="openDeleteModal()"
+      >
+        {{ (isDeleting() ? 'theoryBankUi.editor.discarding' : 'theoryBankUi.editor.discard') | t }}
       </generic-button>
     }
   </header>
@@ -95,52 +101,32 @@
     </form>
   }
 
-  <!-- Logical Deletion Modal (HU59 #3023) -->
-  <generic-modal
-    [open]="isDeleteModalOpen()"
-    [title]="'theoryBankUi.editor.confirmTitle' | t"
-    [subtitle]="'theoryBankUi.editor.identifier' | t: { id: itemId() ?? '' }"
-    [size]="'md'"
-    [dismissable]="!isDeleting()"
-    (closed)="closeDeleteModal()"
+  <!-- Logical deletion (HU59 #3023): it closes before the request runs, the trigger shows it. -->
+  <generic-confirm-modal
+    destructive
+    [(open)]="isDeleteModalOpen"
+    [title]="'theoryBankUi.editor.discardConfirm.title' | t"
+    [message]="'theoryBankUi.editor.discardConfirm.message' | t"
+    [confirmLabel]="'theoryBankUi.editor.discardConfirm.confirm' | t"
+    [cancelLabel]="'theoryBankUi.editor.cancel' | t"
+    (confirmed)="confirmDelete()"
   >
-    <div class="modal-body-content">
-      <p class="modal-warning">
-        ⚠️
-        <strong>{{ 'theoryBankUi.editor.warningStrong' | t }}</strong>
-        {{ 'theoryBankUi.editor.warningBefore' | t }}
-        <strong>{{ 'theoryBankUi.editor.warningLogical' | t }}</strong>
-        {{ 'theoryBankUi.editor.warningAfter' | t }}
-      </p>
-      <p class="modal-detail">
-        {{ 'theoryBankUi.editor.detail' | t }}
-      </p>
-      @if (activeItem(); as item) {
-        <blockquote class="question-preview">«{{ item.statement }}»</blockquote>
-      }
-    </div>
+    @if (activeItem(); as item) {
+      <blockquote class="question-preview">{{ item.statement }}</blockquote>
+    }
+  </generic-confirm-modal>
 
-    <div footer class="modal-footer-actions">
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [disabled]="isDeleting()"
-        (click)="closeDeleteModal()"
-      >
-        {{ 'theoryBankUi.editor.cancel' | t }}
-      </generic-button>
-      <generic-button
-        variant="danger"
-        size="sm"
-        [disabled]="isDeleting()"
-        (click)="confirmDelete()"
-      >
-        @if (isDeleting()) {
-          {{ 'theoryBankUi.editor.discarding' | t }}
-        } @else {
-          {{ 'theoryBankUi.editor.confirm' | t }}
-        }
-      </generic-button>
-    </div>
-  </generic-modal>
+  <!-- Unsaved edits: any way out of the page asks first (canDeactivate). -->
+  @if (pendingNavigation() !== null) {
+    <generic-confirm-modal
+      destructive
+      [open]="true"
+      [title]="'challengeForm.unsavedLeave.title' | t"
+      [message]="'challengeForm.unsavedLeave.description' | t"
+      [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
+      [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
+      (confirmed)="confirmLeave()"
+      (cancelled)="cancelLeave()"
+    />
+  }
 </section>

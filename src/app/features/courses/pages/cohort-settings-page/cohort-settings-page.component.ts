@@ -50,6 +50,7 @@ import { CoursesService } from '../../data-access/courses.service';
 import { errorDetail, errorStatus, nameConflictOf } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-editor/cohort-parameters-editor.component';
@@ -156,6 +157,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
+    CourseAlertRulesComponent,
     CourseCohortFormModalComponent,
     ExternalGroupsPanelComponent,
     OverlayFocusDirective,
@@ -306,6 +308,11 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
             (saved)="save($event)"
           >
             <app-external-groups-panel
+              settingsIntegrations
+              [courseId]="current.id"
+              [canConfigure]="readOnlyReason() === ''"
+            />
+            <app-course-alert-rules
               settingsIntegrations
               [courseId]="current.id"
               [canConfigure]="readOnlyReason() === ''"

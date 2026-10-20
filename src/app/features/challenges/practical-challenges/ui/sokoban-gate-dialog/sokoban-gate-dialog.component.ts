@@ -7,7 +7,7 @@ import {
   linkedSignal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../core/i18n';
@@ -19,10 +19,11 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 export const SOKOBAN_SNIPPET_LANGUAGE = 'java';
 
 /**
- * Popup that asks for the snippet of a locked gate. It shows the statement, a
+ * Side panel that asks for the snippet of a locked gate. It shows the statement, a
  * Monaco editor, and, after a failed attempt, what the snippet is still
- * missing. A modal is justified here: the student cannot move until the gate
- * is solved or dismissed, and the board must stay visible behind it.
+ * missing. It is a right drawer, not a modal: the game pauses on its own while a
+ * gate is pending (the store locks every move), so nothing needs to block the
+ * whole screen, and the board stays in sight on the left while the student codes.
  *
  * Presentational: it never calls the server. The page sends the snippet and
  * feeds the answer back through `feedback` and `failure`.
@@ -32,7 +33,7 @@ export const SOKOBAN_SNIPPET_LANGUAGE = 'java';
   imports: [
     GenericButton,
     GenericCallout,
-    GenericModal,
+    GenericDrawer,
     MonacoEditorComponent,
     OverlayFocusDirective,
     TPipe,

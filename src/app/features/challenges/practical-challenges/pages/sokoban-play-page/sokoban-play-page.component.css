@@ -70,18 +70,6 @@
   margin: 0;
 }
 
-.confirm-body {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
 /* Narrow screens: the board on top, limited to part of the viewport height, and the panel below. */
 @media (width <= 820px) {
   .play {

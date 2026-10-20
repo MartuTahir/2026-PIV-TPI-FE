@@ -446,6 +446,12 @@
     "publishNow": "Publicar y abrir ahora",
     "publishKeepOpening": "Publicar y mantener la apertura el {{ date }}",
     "publishScheduledHint": "Este desafío tiene una apertura programada. Elegí si se abre ahora o recién en esa fecha.",
+    "publishConfirm": {
+      "title": "¿Publicar «{{ title }}»?",
+      "message": "Los alumnos van a poder verlo y resolverlo. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
+      "messageScheduled": "Los alumnos van a poder verlo y resolverlo desde el {{ date }}. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
+      "confirm": "Publicar desafío"
+    },
     "saveBlockedOpening": "No pudimos leer la fecha de apertura: recargá la página para poder guardar sin perderla.",
     "openingLoading": "Estamos consultando la fecha de apertura para que puedas guardar sin perderla.",
     "publishBlockedUnsaved": "Tenés cambios sin guardar: guardalos para poder publicar.",
@@ -514,7 +520,7 @@
       "invalidId": "Identificador de desafío no válido.",
       "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
       "update": "Ocurrió un error al intentar actualizar el desafío.",
-      "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
+      "delete": "Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.",
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
@@ -531,13 +537,10 @@
     },
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
-      "title": "Eliminar desafío",
-      "subtitle": "Confirmación de acción",
-      "question": "¿Deseás eliminar este desafío?",
-      "warning": "Esta acción no se puede deshacer.",
-      "confirm": "Eliminar desafío",
-      "deleting": "Eliminando...",
-      "error": "No se pudo eliminar el desafío"
+      "title": "¿Archivar «{{ title }}»?",
+      "message": "El desafío pasa a Archivados: vas a poder consultar su definición y su historial, pero ya no se podrá editar, publicar ni compartir. La plataforma no permite desarchivarlo.",
+      "confirm": "Archivar desafío",
+      "success": "«{{ title }}» se archivó. Lo encontrás en la pestaña Archivados."
     },
     "advancedSettings": {
       "optionalNote": "Todo es opcional: si no tocás nada, se usan los valores estándar.",
@@ -1517,9 +1520,14 @@
         "unconfirmed": "No se pudo compartir «{{ title }}» porque Teóricos todavía no confirmó el contenido. Probá de nuevo en unos minutos."
       },
       "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
-      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo."
+      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo.",
+      "confirmWithdraw": {
+        "title": "¿Dejar de compartir «{{ title }}»?",
+        "message": "Sale del catálogo compartido y otros profesores ya no lo van a encontrar ahí. Podés volver a compartirlo cuando quieras.",
+        "confirm": "Dejar de compartir"
+      }
     },
-    "removeNamed": "Eliminar {{ title }}",
+    "removeNamed": "Archivar {{ title }}",
     "columns": {
       "title": "Título",
       "difficulty": "Dificultad",
@@ -1583,7 +1591,7 @@
       "empty": "No tenés cursos disponibles",
       "emptyHint": "Necesitás ser profesor o gestor de un curso para ver sus intentos."
     },
-    "remove": "Eliminar",
+    "remove": "Archivar",
     "loadContent": "Cargar contenido",
     "create": "Crear desafío",
     "marketplace": "Catálogo compartido",
@@ -1662,12 +1670,13 @@
     "annul": "Anular intento",
     "annulFor": "Anular intento de {{ name }}",
     "close": "Cerrar",
-    "annulExplanation": "El intento se cerrará como anulado. El motivo quedará registrado en el Motor de desafíos.",
+    "annulConfirmTitle": "¿Anular el intento de {{ name }}?",
+    "annulExplanation": "El intento se cerrará como anulado y esta acción no se puede deshacer. El motivo quedará registrado en el Motor de desafíos.",
     "reason": "Motivo obligatorio",
     "reasonRequired": "Ingresá el motivo de la anulación.",
     "cancel": "Cancelar",
     "saving": "Anulando…",
-    "confirmAnnul": "Confirmar anulación",
+    "confirmAnnul": "Anular intento",
     "annulled": "Intento anulado correctamente.",
     "closedError": "El intento ya está cerrado. Cerrá este diálogo y actualizá la página para consultar su estado.",
     "annulError": "No se pudo anular el intento. El cambio no fue confirmado. Conservamos el motivo para que puedas reintentar.",
@@ -3026,6 +3035,12 @@
       },
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
+      "discardEdit": {
+        "title": "¿Descartar los cambios de la pregunta?",
+        "message": "Lo que escribiste en esta pregunta se pierde. El resto del cuestionario no cambia.",
+        "confirm": "Descartar cambios",
+        "stay": "Seguir editando"
+      },
       "addToQuiz": "Agregar al cuestionario",
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
@@ -3820,7 +3835,6 @@
       "readOnlyTitle": "Solo lectura",
       "readOnlyPublish": "Sos profesor de solo lectura de este curso: solo el titular puede publicar ofertas.",
       "cohortFailedTitle": "No pudimos cargar el curso",
-
       "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
       "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
       "loadingTemplates": "Cargando plantillas...",
@@ -4842,8 +4856,8 @@
         "backToRoadmap": "Volver al roadmap"
       },
       "modeChoice": {
-        "title": "¿Cómo desea ver el desafío?",
-        "hint": "Puede cambiar de vista mientras responde.",
+        "title": "¿Cómo querés ver el desafío?",
+        "hint": "Podés cambiar de vista mientras respondés.",
         "start": "Empezar"
       },
       "modeSwitch": {
@@ -4867,7 +4881,7 @@
         "unansweredOne": "Te quedó 1 pregunta sin responder.",
         "unansweredMany": "Te quedaron {{ count }} preguntas sin responder.",
         "keep": "Seguir respondiendo",
-        "confirm": "Sí, entregar",
+        "confirm": "Entregar",
         "noteLate": "Venció el plazo: se toman las respuestas que guardaste antes. No se puede revertir."
       },
       "sent": {
@@ -4914,9 +4928,6 @@
       },
       "result": {
         "title": "Resultado",
-        "gradeLabel": "Tu nota",
-        "outOf": "sobre {{ scale }}",
-        "correctCount": "{{ correct }} de {{ total }} correctas",
         "pendingTitle": "En corrección",
         "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección.",
         "noAnswersTitle": "Entregado sin respuestas",
@@ -4924,7 +4935,6 @@
         "expiredTitle": "Venció el plazo de corrección",
         "expiredText": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
-        "close": "Cerrar",
         "showDetail": "Ver detalle en esta pantalla",
         "closedTitle": "El intento se cerró",
         "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
@@ -5084,6 +5094,29 @@
       "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
       "importHint": "Se importan las {{ count }} preguntas aprobadas. Si una ya estaba importada, no se duplica.",
       "importButton": "Importar al banco",
+      "confirm": {
+        "cancel": "Cancelar",
+        "approvePending": {
+          "title": "¿Aprobar {{ count }} preguntas pendientes?",
+          "message": "Pasan a aprobadas todas las pendientes que se pueden aprobar. Después podés volver cada una a pendiente.",
+          "confirm": "Aprobar {{ count }}"
+        },
+        "approveSet": {
+          "title": "¿Aprobar la versión {{ version }}?",
+          "message": "Quedan {{ approved }} aprobadas y {{ discarded }} descartadas. La versión no se puede cambiar después: para corregirla vas a tener que abrir una nueva.",
+          "confirm": "Aprobar la versión"
+        },
+        "forceApprove": {
+          "title": "¿Aprobar con material retirado?",
+          "message": "Algunas preguntas salen de material que ya se retiró del curso. Se aprueba la versión igual, con {{ approved }} aprobadas, y no se puede cambiar después.",
+          "confirm": "Aprobar igual"
+        },
+        "import": {
+          "title": "¿Importar {{ count }} preguntas a tu banco?",
+          "message": "Las preguntas aprobadas se agregan a tu banco de preguntas. Las que ya estaban importadas no se duplican.",
+          "confirm": "Importar {{ count }}"
+        }
+      },
       "importProgress": "Importando {{ current }} de {{ total }}…",
       "createdCount": "{{ count }} creadas en tu banco.",
       "existingCount": "{{ count }} ya estaban importadas. Si querés cambiarlas, editalas en tu banco.",
@@ -5418,7 +5451,9 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Umbrales de alerta configurados" },
+    "alerts": {
+      "thresholdsCaption": "Umbrales de alerta configurados"
+    },
     "reportBuilder": {
       "rowsNoun": "filas",
       "resultsCaption": "Resultados del reporte"
@@ -5583,6 +5618,13 @@
         "title": "Importes estimados",
         "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
       },
+      "help": {
+        "estimatedAmounts": {
+          "title": "Importes estimados",
+          "step1": "Los importes se calculan con los tokens consumidos y una tabla de precios, no con la factura.",
+          "step2": "Por eso pueden diferir de lo que cobra el proveedor."
+        }
+      },
       "state": {
         "loading": "Cargando el consumo de IA…",
         "errorTitle": "No se pudo cargar el consumo",
@@ -5673,7 +5715,7 @@
         "refreshing": "Actualizando con los filtros nuevos…",
         "fixRange": "Corregí el rango de fechas para ver la evolución.",
         "empty": "No hay consumo en el rango",
-        "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
+        "emptyHint": "Probá con otro rango de fechas u otro dominio.",
         "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
         "view": {
           "label": "Ver como",
@@ -5763,11 +5805,10 @@
           "granularity": "Agrupar por",
           "domain": "Dominio",
           "from": "Desde",
-          "fromHint": "Fecha en UTC.",
           "to": "Hasta",
           "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
-          "includeNonAi": "Incluir cursos sin IA",
-          "includeNonAiHint": "Por defecto se excluyen. Marcalo para sumar también el consumo registrado en cursos que no tienen la IA habilitada."
+          "domainSearch": "Buscar dominio…",
+          "domainNoResults": "Ningún dominio coincide"
         },
         "range": {
           "missing": "Completá las dos fechas.",
@@ -5866,14 +5907,22 @@
         "courseUnnamed": "Curso sin nombre",
         "noApplicable": "No aplica",
         "pools": {
-          "title": "Bolsas de los cursos de esta página",
+          "title": "Bolsas de los cursos",
           "total": "Total",
           "allocated": "Asignado",
           "available": "Disponible",
           "course": "Curso {{ id }}",
-          "empty": "No hay bolsas de cursos en esta pagina.",
+          "courseColumn": "Curso",
+          "actions": "Acciones",
+          "noun": "cursos",
+          "empty": "No hay bolsas de cursos para mostrar.",
           "setBudget": "Fijar total",
-          "setBudgetLabel": "Fijar el total del curso {{ id }}"
+          "setBudgetLabel": "Fijar el total del curso {{ id }}",
+          "view": {
+            "label": "Ver las bolsas como",
+            "cards": "Tarjetas",
+            "list": "Tabla"
+          }
         },
         "pager": {
           "noun": "usuarios",
@@ -5911,7 +5960,6 @@
             "byCourse": "Por curso",
             "share": "{{ percent }} de su costo",
             "usage": "{{ calls }} llamadas · {{ tokens }} tokens",
-            "partial": "El servicio devolvió solo una parte de los cursos. Filtrá por curso para ver el resto.",
             "history": "Historial mensual",
             "historyPendingTitle": "Todavía no hay historial por mes",
             "historyPendingDescription": "El servicio de IA solo informa el total de cada profesor por curso. El desglose mes a mes va a aparecer acá cuando lo publique.",
@@ -5978,8 +6026,32 @@
         },
         "actions": {
           "setFunds": "Fijar saldo total",
-          "setFundsAria": "Fijar saldo total de {{ provider }}"
-        }
+          "setFundsAria": "Fijar saldo total de {{ provider }}",
+          "rowActionsAria": "Acciones de {{ provider }}"
+        },
+        "filters": {
+          "search": "Buscar proveedor",
+          "searchPlaceholder": "Buscar por nombre o clave...",
+          "status": "Estado del saldo",
+          "statusAll": "Todos los estados",
+          "sort": "Ordenar por",
+          "sortNameAsc": "Nombre (A-Z)",
+          "sortNameDesc": "Nombre (Z-A)",
+          "sortFundedDesc": "Mayor saldo aportado",
+          "sortConsumedDesc": "Mayor consumo",
+          "sortRemainingDesc": "Mayor saldo restante",
+          "sortRemainingAsc": "Menor saldo restante",
+          "sortLastUpdateDesc": "Última carga más reciente"
+        },
+        "pagination": {
+          "noun": "proveedores",
+          "nav": "Navegación de proveedores",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "showing": "Mostrando",
+          "of": "de"
+        },
+        "noFilteredResults": "No se encontraron proveedores que coincidan con los filtros aplicados."
       },
       "drawer": {
         "title": "Fijar saldo total — {{ provider }}",
@@ -6010,7 +6082,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Últimos eventos de ingesta del tema" },
+      "ingestion": {
+        "eventsCaption": "Últimos eventos de ingesta del tema"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Resumen",
@@ -8023,26 +8097,26 @@
   },
   "courses": {
     "parameters": {
-      "title": "Par\u00e1metros del curso",
+      "title": "Parámetros del curso",
       "subtitle": "Valores actuales del curso y ajustes personalizados.",
-      "revision": "Revisi\u00f3n {{ revision }}",
-      "loading": "Cargando par\u00e1metros...",
-      "errorTitle": "No pudimos cargar los par\u00e1metros",
+      "revision": "Revisión {{ revision }}",
+      "loading": "Cargando parámetros...",
+      "errorTitle": "No pudimos cargar los parámetros",
       "retry": "Reintentar",
-      "listLabel": "Par\u00e1metros configurables",
-      "tableLabel": "Tabla de par\u00e1metros del curso",
+      "listLabel": "Parámetros configurables",
+      "tableLabel": "Tabla de parámetros del curso",
       "tableKey": "Clave",
-      "tableParameter": "Par\u00e1metro",
+      "tableParameter": "Parámetro",
       "tableValue": "Valor vigente",
       "tableActions": "Acciones",
       "actionsFor": "Acciones de {{ key }}",
-      "searchPlaceholder": "Buscar por clave, nombre o descripci\u00f3n",
-      "empty": "Ning\u00fan par\u00e1metro coincide con la b\u00fasqueda.",
+      "searchPlaceholder": "Buscar por clave, nombre o descripción",
+      "empty": "Ningún parámetro coincide con la búsqueda.",
       "editAria": "Editar {{ name }}",
-      "editTitle": "Modificar par\u00e1metro",
+      "editTitle": "Modificar parámetro",
       "saveErrorTitle": "No se pudo guardar el cambio",
       "nonRetroactiveTitle": "Este cambio no es retroactivo",
-      "nonRetroactiveDescription": "La modificaci\u00f3n entra en vigencia al guardarse y no afecta registros hist\u00f3ricos.",
+      "nonRetroactiveDescription": "La modificación entra en vigencia al guardarse y no afecta registros históricos.",
       "currentValueVersion": "Valor vigente actual (v{{ version }})",
       "default": "Default global",
       "overridden": "Personalizado",
@@ -8052,25 +8126,25 @@
       "newValue": "Nuevo valor",
       "booleanLabel": "Valor habilitado",
       "jsonValue": "Nuevo valor estructurado",
-      "jsonHint": "Us\u00e1 JSON v\u00e1lido.",
-      "selectHint": "Eleg\u00ed un par\u00e1metro para editarlo.",
+      "jsonHint": "Usá JSON válido.",
+      "selectHint": "Elegí un parámetro para editarlo.",
       "save": "Guardar cambio",
       "saving": "Guardando...",
       "restore": "Restaurar default",
-      "invalidTitle": "Revis\u00e1 el valor",
-      "invalidJson": "El valor debe ser un JSON v\u00e1lido.",
+      "invalidTitle": "Revisá el valor",
+      "invalidJson": "El valor debe ser un JSON válido.",
       "errors": {
-        "generic": "No pudimos guardar los par\u00e1metros. Prob\u00e1 de nuevo.",
-        "invalid": "El backend rechaz\u00f3 uno de los valores.",
-        "forbidden": "No ten\u00e9s permisos para modificar estos par\u00e1metros.",
-        "conflict": "La configuraci\u00f3n cambi\u00f3. Revis\u00e1 los valores y guard\u00e1 de nuevo.",
-        "revisionRequired": "Recargamos la configuraci\u00f3n. Revis\u00e1 y reintent\u00e1.",
-        "unavailable": "Los defaults globales no est\u00e1n disponibles. Reintent\u00e1 m\u00e1s tarde."
+        "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
+        "invalid": "El backend rechazó uno de los valores.",
+        "forbidden": "No tenés permisos para modificar estos parámetros.",
+        "conflict": "La configuración cambió. Revisá los valores y guardá de nuevo.",
+        "revisionRequired": "Recargamos la configuración. Revisá y reintentá.",
+        "unavailable": "Los defaults globales no están disponibles. Reintentá más tarde."
       },
       "fields": {
-        "easy": "F\u00e1cil",
+        "easy": "Fácil",
         "medium": "Medio",
-        "hard": "Dif\u00edcil",
+        "hard": "Difícil",
         "low": "Baja",
         "high": "Alta",
         "mandatory": "Obligatorio",
@@ -8081,7 +8155,7 @@
         "level_4": "Nivel 4",
         "level_5": "Nivel 5",
         "initial_lives": "Vidas iniciales",
-        "max_lives": "Vidas m\u00e1ximas"
+        "max_lives": "Vidas máximas"
       },
       "items": {
         "PAR01": {
@@ -8090,36 +8164,42 @@
         },
         "PAR02": {
           "name": "XP por complejidad",
-          "description": "Experiencia seg\u00fan complejidad."
+          "description": "Experiencia según complejidad."
         },
         "PAR03": {
-          "name": "Monedas por desaf\u00edo",
-          "description": "Monedas por completar un desaf\u00edo."
+          "name": "Monedas por desafío",
+          "description": "Monedas por completar un desafío."
         },
         "PAR04": {
-          "name": "Variaci\u00f3n por calidad",
-          "description": "Margen de variaci\u00f3n por calidad."
+          "name": "Variación por calidad",
+          "description": "Margen de variación por calidad."
         },
         "PAR05": {
           "name": "Ajuste por IA",
-          "description": "Ajuste de la evaluaci\u00f3n asistida."
+          "description": "Ajuste de la evaluación asistida."
         },
-        "PAR08": { "name": "Valor de experiencia", "description": "Valor usado por el curso." },
-        "PAR09": { "name": "Curva de niveles", "description": "Experiencia necesaria por nivel." },
+        "PAR08": {
+          "name": "Valor de experiencia",
+          "description": "Valor usado por el curso."
+        },
+        "PAR09": {
+          "name": "Curva de niveles",
+          "description": "Experiencia necesaria por nivel."
+        },
         "PAR12": {
-          "name": "Vidas iniciales y m\u00e1ximo",
-          "description": "Cantidad inicial y l\u00edmite de vidas."
+          "name": "Vidas iniciales y máximo",
+          "description": "Cantidad inicial y límite de vidas."
         },
         "PAR13": {
-          "name": "Intentos m\u00e1ximos",
-          "description": "Cantidad m\u00e1xima de intentos."
+          "name": "Intentos máximos",
+          "description": "Cantidad máxima de intentos."
         },
         "PAR19": {
-          "name": "Porcentaje de aprobaci\u00f3n",
+          "name": "Porcentaje de aprobación",
           "description": "Porcentaje requerido para aprobar."
         },
         "PAR20": {
-          "name": "Tiempo de resoluci\u00f3n",
+          "name": "Tiempo de resolución",
           "description": "Tiempo permitido para resolver."
         }
       }
@@ -11864,13 +11944,11 @@
     "pending": {
       "reset": {
         "title": "¿Restablecer los archivos originales?",
-        "subtitle": "Vas a volver a los archivos iniciales del desafío.",
         "message": "El editor va a mostrar los archivos originales del desafío y se descartan los cambios locales sin guardar. La versión guardada no se modifica hasta que guardes.",
         "confirm": "Restablecer originales"
       },
       "discard": {
         "title": "¿Descartar los cambios sin guardar?",
-        "subtitle": "Vas a volver a la última versión guardada.",
         "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
         "confirm": "Descartar cambios"
       }
@@ -11942,6 +12020,7 @@
       "confirm": "Confirmar entrega",
       "statusReadOnly": "Intento entregado: el espacio está en solo lectura.",
       "statusUnsaved": "Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.",
+      "submitNotDone": "No se entregó: el espacio cambió mientras confirmabas. Guardá y volvé a entregar.",
       "statusSaved": "Todo guardado."
     },
     "evaluation": {
@@ -11959,7 +12038,13 @@
       "subtitle": "Encontramos un borrador local que difiere de la última versión guardada.",
       "lead": "Si continuás con el borrador, vas a seguir editando desde tus cambios locales. Si lo descartás, el editor vuelve a la última versión guardada. La versión guardada no se modifica hasta que guardes.",
       "discard": "Descartar borrador",
-      "keep": "Conservar borrador"
+      "keep": "Conservar borrador",
+      "discardConfirm": {
+        "title": "¿Descartar tu borrador local?",
+        "message": "Se pierden los cambios del borrador y el editor vuelve a la última versión guardada. No se puede deshacer.",
+        "confirm": "Descartar borrador",
+        "cancel": "Volver"
+      }
     },
     "diff": {
       "emptyTitle": "Sin diferencias",
@@ -12229,6 +12314,26 @@
     "emptyGroupDescription": "Agregá archivos con el formulario «Agregar archivo».",
     "loadingEditor": "Preparando el editor…",
     "removeFile": "Eliminar archivo",
+    "removeConfirm": {
+      "title": "¿Eliminar el archivo {{ name }}?",
+      "message": "Se quita {{ path }} del borrador. Si ya estaba guardado, se retira de la plantilla cuando guardes el contenido.",
+      "warning": "Si es un archivo nuevo, se pierde lo que escribiste en él.",
+      "confirm": "Eliminar archivo",
+      "cancel": "Conservar archivo"
+    },
+    "unsavedLeave": {
+      "title": "¿Salir sin guardar los cambios?",
+      "message": {
+        "statement": "La consigna tiene cambios sin guardar.",
+        "saving": "Hay un guardado en curso que todavía no terminó."
+      },
+      "warning": {
+        "statement": "La consigna no se guarda sola: si salís ahora, se pierden sus cambios. Los archivos conservan un borrador local en este navegador.",
+        "saving": "Si salís ahora, puede que el guardado no se complete."
+      },
+      "stay": "Seguir editando",
+      "confirm": "Salir sin guardar"
+    },
     "contentFailedTitle": "No se pudo guardar el contenido",
     "contentSaved": "Contenido guardado.",
     "saveContent": "Guardar contenido",
@@ -12311,8 +12416,8 @@
     "exitMissingOne": "Te falta 1 pregunta por responder.",
     "exitMissingMany": "Te faltan {{ count }} preguntas por responder.",
     "exitNote": "Después no vas a poder cambiar las respuestas.",
-    "yes": "Sí",
-    "no": "No",
+    "exitConfirm": "Entregar",
+    "exitCancel": "Seguir jugando",
     "speedTitle": "Cambiar la velocidad del personaje",
     "answered": "Respondidas {{ answered }}/{{ total }}",
     "talk": "Hablar",
@@ -12507,6 +12612,10 @@
     "secondsShort": "seg",
     "demo": "Demo (Informática)",
     "clearAll": "Limpiar todo",
+    "clearConfirm": {
+      "title": "¿Limpiar las {{ count }} letras?",
+      "message": "Se borran las pistas y las respuestas de todas las letras. No se puede deshacer."
+    },
     "wheelTitle": "Rueda de El Rosco",
     "wheelSubtitle": "Hacé clic en una letra para seleccionarla",
     "wheelAria": "Rueda circular de El Rosco",
@@ -12861,8 +12970,7 @@
     "noNodes": "Esta unidad todavía no tiene nodos.",
     "completed": "¡Unidad completada!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} cofres",
-    "backClassesCaps": "← MIS CURSOS",
-    "castleWaits": "El castillo aguarda…",
+    "finalWaits": "El final del camino te espera…",
     "castleHint": "Completa torres y cofres. Sigue el camino 👣",
     "materialFailed": "No pudimos abrir el material, intentá de nuevo",
     "finish": "Finalizar ✅",
@@ -12988,12 +13096,8 @@
     }
   },
   "nodeDetail": {
-    "title": "Título",
-    "type": "Tipo",
-    "status": "Estado",
     "read": "Leído",
     "pending": "Pendiente",
-    "mandatoryness": "Obligatoriedad",
     "mandatory": "Obligatorio",
     "optional": "Opcional",
     "lockedTitle": "Contenido bloqueado",
@@ -13184,13 +13288,21 @@
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
-      "columns": { "title": "Título", "type": "Tipo", "difficulty": "Dificultad" },
+      "columns": {
+        "title": "Título",
+        "type": "Tipo",
+        "difficulty": "Dificultad"
+      },
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
       "selected": "Desafío elegido: {{ title }}",
       "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
-      "types": { "ALL": "Todos", "THEORETICAL": "Teórico", "PRACTICAL": "Práctico" }
+      "types": {
+        "ALL": "Todos",
+        "THEORETICAL": "Teórico",
+        "PRACTICAL": "Práctico"
+      }
     },
     "createChallenge": "Crear un desafío nuevo",
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
@@ -13285,7 +13397,119 @@
     "understood": "Entendido",
     "editInCourse": "↗ Editar los nodos en la materia",
     "tabNodes": "Vista de nodos",
-    "tabGuide": "Personaje guía"
+    "tabGuide": "Personaje guía",
+    "tabRoadmaps": "Roadmaps",
+    "otherRoadmap": {
+      "title": "Estás editando un roadmap que no es el principal",
+      "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
+      "back": "Volver a los roadmaps"
+    }
+  },
+  "courseRoadmaps": {
+    "title": "Roadmaps del curso",
+    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "loading": "Cargando los roadmaps del curso…",
+    "caption": "Roadmaps del curso",
+    "primary": "Principal",
+    "readOnly": {
+      "title": "Curso archivado: solo lectura",
+      "body": "El curso está archivado en Materias, así que sus roadmaps no se pueden cambiar. Igual podés abrir el mapa de cada uno."
+    },
+    "multiple": {
+      "label": "Permitir varios roadmaps",
+      "hint": "Apagarlo no borra los que ya existen: solo impide crear otros.",
+      "errorTitle": "No se pudo leer el ajuste del curso",
+      "errorBody": "Probá de nuevo en un momento.",
+      "needed": "Para crear otro roadmap, activá «Permitir varios roadmaps»."
+    },
+    "actions": {
+      "create": "Nuevo roadmap",
+      "createFirst": "Crear el primer roadmap",
+      "openMap": "Abrir mapa",
+      "openMapOf": "Abrir mapa de {{ name }}",
+      "edit": "Editar",
+      "editOf": "Editar {{ name }}",
+      "makePrimary": "Hacer principal",
+      "makePrimaryOf": "Hacer principal {{ name }}",
+      "archive": "Archivar",
+      "archiveOf": "Archivar {{ name }}"
+    },
+    "view": {
+      "group": "Vista de los roadmaps",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver como lista"
+    },
+    "create": {
+      "title": "Nuevo roadmap",
+      "submit": "Crear roadmap",
+      "saving": "Creando…"
+    },
+    "fields": {
+      "name": "Nombre",
+      "nameHint": "Obligatorio, hasta {{ max }} caracteres. No puede repetirse en el curso.",
+      "scope": "Modo de XP",
+      "scopeNote": "El cambio rige desde ahora: el XP que los alumnos ya ganaron queda donde estaba."
+    },
+    "empty": {
+      "title": "Este curso todavía no tiene roadmaps",
+      "body": "Creá el primero: va a ser el principal del curso.",
+      "readOnly": "El curso está archivado, así que no se pueden crear roadmaps."
+    },
+    "loadError": {
+      "title": "No se pudieron cargar los roadmaps"
+    },
+    "edit": {
+      "title": "Editar roadmap"
+    },
+    "archive": {
+      "title": "¿Archivar «{{ name }}»?",
+      "body": "Deja de verse en el curso y en este listado, junto con sus unidades y nodos. El progreso y el XP de los alumnos se conservan.",
+      "noUndo": "No se puede deshacer.",
+      "confirm": "Archivar",
+      "saving": "Archivando…"
+    },
+    "columns": {
+      "name": "Nombre",
+      "primary": "Principal",
+      "xp": "Modo de XP",
+      "actions": "Acciones"
+    },
+    "scope": {
+      "COURSE": "Suma al curso",
+      "ROADMAP": "XP propio"
+    },
+    "scopeHint": {
+      "COURSE": "El XP que se gana en este roadmap suma al total del curso.",
+      "ROADMAP": "El XP se acumula aparte, solo para este roadmap."
+    },
+    "feedback": {
+      "multipleOn": "Ahora el curso admite varios roadmaps.",
+      "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
+      "created": "Se creó «{{ name }}».",
+      "saved": "Se guardó «{{ name }}».",
+      "primary": "«{{ name }}» es ahora el roadmap principal.",
+      "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+    },
+    "errors": {
+      "multipleNotAllowed": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
+      "nameTaken": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
+      "nameRequired": "Escribí un nombre para el roadmap.",
+      "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
+      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
+      "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
+      "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
+      "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
+      "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
+      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento."
+    }
   },
   "courseBuilder": {
     "unavailable": "No disponible",
@@ -13386,18 +13610,6 @@
     "day": "Día",
     "sunset": "Ocaso",
     "night": "Noche",
-    "biome": {
-      "desert": "Desierto",
-      "snow": "Nieve",
-      "lava": "Lava",
-      "space": "Luna",
-      "japan": "Japón",
-      "zombie": "Zombie",
-      "cyberpunk": "Cyberpunk",
-      "cemetery": "Cementerio",
-      "pirate": "Isla pirata",
-      "meadow": "Pradera"
-    },
     "unitLocked": {
       "one": "Para entrar completá la unidad: {{ name }}",
       "all": "Para entrar completá las unidades: {{ names }}",
@@ -13895,15 +14107,12 @@
       "saving": "Guardando...",
       "saveAs": "Guardar como v{{ number }}",
       "create": "Crear pregunta",
-      "confirmTitle": "Confirmar Baja de Pregunta",
-      "identifier": "Identificador #{{ id }}",
-      "warningStrong": "Atención:",
-      "warningBefore": "Esta acción dará de",
-      "warningLogical": "baja lógica",
-      "warningAfter": "la pregunta del banco pedagógico.",
-      "detail": "La pregunta ya no estará disponible para nuevos cuestionarios, pero se preservarán intactas todas las versiones anteriores y entregas de alumnos asociadas.",
+      "discardConfirm": {
+        "title": "¿Dar de baja esta pregunta?",
+        "message": "Deja de estar disponible para cuestionarios nuevos. Se conservan sus versiones anteriores y las entregas de los alumnos.",
+        "confirm": "Dar de baja"
+      },
       "discarding": "Dando de baja...",
-      "confirm": "Confirmar Baja",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
@@ -14255,6 +14464,16 @@
       "confirm": "Salir sin guardar"
     },
     "discarded": "Cambios descartados",
+    "discardConfirm": {
+      "title": "¿Descartar los cambios sin guardar?",
+      "message": {
+        "files": "Los archivos vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
+        "rubric": "La rúbrica vuelve a la última versión guardada. Cambios pendientes: {{ count }}."
+      },
+      "irreversible": "Esta acción no se puede deshacer.",
+      "confirm": "Descartar cambios",
+      "cancel": "Seguir editando"
+    },
     "saved": "Cambios guardados",
     "saveError": "No se pudieron guardar los cambios",
     "saveErrorTitle": "No se pudieron guardar los cambios",
@@ -14352,9 +14571,8 @@
     "resetConfirm": {
       "title": "¿Reiniciar el nivel?",
       "body": "Vos y la caja vuelven al inicio y los bloques resueltos se bloquean de nuevo. No se puede deshacer.",
-      "confirm": "Sí, reiniciar",
-      "cancel": "Seguir jugando",
-      "close": "Cerrar"
+      "confirm": "Reiniciar nivel",
+      "cancel": "Seguir jugando"
     },
     "victory": {
       "title": "¡Nivel completado!",
@@ -14664,11 +14882,16 @@
     "errors": {
       "load": "No se pudieron cargar las notificaciones."
     },
+    "executeAction": "Ejecutar acción",
+    "actionExecuted": "Acción ejecutada",
+    "actionSuccess": "Acción ejecutada con éxito.",
+    "actionError": "No se pudo ejecutar la acción.",
     "bell": {
       "trigger": "Centro de notificaciones",
       "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
       "panelLabel": "Notificaciones recientes",
-      "seeAll": "Ver todas"
+      "seeAll": "Ver todas",
+      "preferences": "Preferencias"
     },
     "page": {
       "lead": "Historial de avisos de tu cuenta.",
@@ -14695,6 +14918,186 @@
       "viewDetail": "Ver detalle",
       "desktopTitle": "Aviso de administración",
       "desktopBody": "Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de purga o conservación."
+    },
+    "personalPreferences": {
+      "title": "Canales de Notificación Personales (1:1)",
+      "subtitle": "Configurá tus canales privados de mensajería y seleccioná qué categorías de notificaciones querés recibir en cada uno.",
+      "channelsTitle": "Canales externos",
+      "channelsAriaLabel": "Canales externos de notificación",
+      "confirmUnlink": "Desvincular",
+      "matrixTitle": "Matriz de preferencias por categoría",
+      "matrixDescription": "Elegí qué tipos de eventos querés recibir por cada canal. Las notificaciones in-app en la web se reciben siempre.",
+      "telegram": {
+        "title": "Telegram Personal",
+        "description": "Recibí alertas y novedades directamente en tu chat privado con el bot institucional.",
+        "linked": "Vinculado (Chat ID: {{ chatId }})",
+        "unlinked": "No vinculado",
+        "bind": "Vincular Telegram",
+        "unlink": "Desvincular",
+        "unlinkConfirmTitle": "¿Desvincular cuenta de Telegram?",
+        "unlinkConfirmMessage": "Ya no recibirás alertas institucionales en tu chat privado de Telegram. Podés volver a vincularla en cualquier momento.",
+        "generating": "Generando enlace…",
+        "openBot": "Abrir en Telegram",
+        "codeHelp": "Hacé clic en el botón para abrir el bot institucional en Telegram y completar la vinculación nominal. Este enlace expira en unos minutos.",
+        "expires": "Expira: {{ time }}"
+      },
+      "discord": {
+        "title": "Discord Personal (Webhook)",
+        "description": "Enviá notificaciones directas a un canal privado de tu propio servidor de Discord.",
+        "configured": "Configurado",
+        "unconfigured": "No configurado",
+        "webhookLabel": "URL de Webhook de Discord",
+        "webhookPlaceholder": "https://discord.com/api/webhooks/...",
+        "webhookHint": "Pegá la URL del Webhook creado en tu servidor de Discord.",
+        "unlink": "Desvincular Webhook",
+        "unlinkConfirmTitle": "¿Desvincular Webhook de Discord?",
+        "unlinkConfirmMessage": "Se eliminará la configuración del webhook y dejarán de enviarse notificaciones a tu servidor de Discord."
+      },
+      "matrix": {
+        "categoryHeader": "Categoría",
+        "webHeader": "Campanita Web",
+        "telegramHeader": "Telegram Personal",
+        "discordHeader": "Discord Personal",
+        "webAlwaysActive": "Siempre activa",
+        "categoryLabels": {
+          "GRADES": "Calificaciones y Notas",
+          "CHALLENGES": "Desafíos y Misiones",
+          "ALERTS": "Alertas y Avisos Críticos",
+          "CHAT": "Mensajes y Comunidad",
+          "MARKET": "Mercado y Bazar",
+          "SYSTEM": "Sistema y Administrativo"
+        }
+      },
+      "save": "Guardar preferencias",
+      "saving": "Guardando preferencias…",
+      "savedSuccess": "Preferencias guardadas correctamente.",
+      "errorSaving": "No se pudieron guardar las preferencias.",
+      "telegramCodeGenerated": "Enlace de vinculación con Telegram generado.",
+      "errorGeneratingCode": "No se pudo generar el enlace de vinculación.",
+      "telegramUnlinked": "Cuenta de Telegram desvinculada.",
+      "errorUnlinkingTelegram": "No se pudo desvincular la cuenta de Telegram.",
+      "discordUnlinked": "Webhook de Discord desvinculado.",
+      "errorUnlinkingDiscord": "No se pudo desvincular el webhook de Discord."
+    },
+    "externalGroups": {
+      "title": "Grupos externos",
+      "telegramSection": "Telegram (Foro / Supergrupo)",
+      "telegramInvite": "Invitación de Telegram",
+      "telegramInvitePlaceholder": "https://t.me/...",
+      "telegramThreadId": "ID de Foro / Tema de Telegram (Topic ID)",
+      "telegramThreadIdPlaceholder": "Ej: 12345 (opcional)",
+      "discordSection": "Discord (Servidor / Hilo)",
+      "discordInvite": "Invitación de Discord",
+      "discordInvitePlaceholder": "https://discord.gg/...",
+      "discordWebhook": "Webhook de Discord",
+      "discordWebhookPlaceholder": "https://discord.com/api/webhooks/...",
+      "discordThreadId": "ID de Hilo / Canal Foro de Discord",
+      "discordThreadIdPlaceholder": "Ej: 123456789012345678 (opcional)",
+      "discordThreadName": "Nombre del Hilo de Discord",
+      "discordThreadNamePlaceholder": "Ej: general-notificaciones (opcional)",
+      "statusActive": "Campaña activa",
+      "statusClosed": "Campaña cerrada",
+      "campaignClosedNotice": "La campaña de notificaciones de este curso ha sido cerrada por el equipo docente. Los enlaces externos y configuraciones permanecen en modo de solo lectura.",
+      "closeCampaign": "Cerrar campaña",
+      "closeTitle": "¿Cerrar campaña de notificaciones?",
+      "closeWarning": "Al cerrar la campaña de notificaciones, se darán de baja los grupos externos y ya no se enviarán alertas automáticas a Telegram ni Discord para este curso. Esta acción no se puede deshacer.",
+      "confirmClose": "Confirmar cierre",
+      "closeSuccess": "Campaña de notificaciones cerrada con éxito.",
+      "closeError": "No se pudo cerrar la campaña de notificaciones.",
+      "save": "Guardar grupos",
+      "saving": "Guardando...",
+      "savedSuccess": "Grupos guardados correctamente.",
+      "saveError": "No se pudieron guardar los grupos.",
+      "generateBindCode": "Generar bind-code",
+      "generatingBindCode": "Generando bind-code...",
+      "bindCodeGenerated": "Bind-code generado con éxito.",
+      "bindCodeError": "No se pudo generar el bind-code.",
+      "linkTelegramBot": "Vincular bot de Telegram",
+      "expiresAt": "Vence: {{ date }}",
+      "loadError": "No se pudieron cargar los grupos del curso.",
+      "cancel": "Cancelar"
+    },
+    "courseAlerts": {
+      "title": "Alertas Tempranas de Inactividad",
+      "subtitle": "Configurá los umbrales para detectar alumnos en riesgo de abandono o inactividad prolongada.",
+      "statusActive": "Activa",
+      "statusDisabled": "Deshabilitada",
+      "switchLabel": "Evaluación automática habilitada",
+      "switchHint": "El sistema evaluará diariamente las entregas y accesos al curso.",
+      "thresholdDays": "Días de inactividad",
+      "thresholdDaysPlaceholder": "Ej: 7",
+      "thresholdPercent": "Porcentaje mínimo de alumnos",
+      "thresholdPercentPlaceholder": "Ej: 10",
+      "helpDaysTitle": "Días de inactividad",
+      "helpDaysStep1": "Define cuántos días continuos sin entregas ni ingresos al curso se consideran inactividad.",
+      "helpDaysStep2": "El escaneo nocturno evalúa a los alumnos matriculados y dispara alertas si superan este umbral.",
+      "helpPercentTitle": "Porcentaje de alumnos",
+      "helpPercentStep1": "Porcentaje del curso que debe estar inactivo para enviar la alerta colectiva al equipo docente.",
+      "saveRule": "Guardar regla",
+      "saving": "Guardando...",
+      "saveSuccess": "Regla de alerta guardada con éxito.",
+      "saveError": "No se pudo guardar la regla de alerta.",
+      "triggerAlert": "Probar alerta ahora",
+      "triggering": "Evaluando...",
+      "triggerSuccess": "Alerta generada en tu campanita de notificaciones.",
+      "triggerError": "No se pudo generar la alerta de prueba.",
+      "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
+    },
+    "guide": {
+      "openButton": "Guía interactiva",
+      "title": "Guía de Notificaciones y Canales",
+      "subtitle": "Instructivo paso a paso para configurar bots, webhooks, canales grupales y preferencias personales.",
+      "closeLabel": "Cerrar guía",
+      "tabs": {
+        "telegram": "Telegram Grupal (1:N)",
+        "discord": "Discord Grupal (1:N)",
+        "personal": "Canales Personales (1:1)",
+        "alerts": "Vigencia y Alertas"
+      },
+      "telegram": {
+        "step1Title": "1. Creación del bot institucional",
+        "step1Desc": "Iniciá chat con @BotFather en Telegram, ejecutá /newbot y seguí los pasos para obtener el token de API.",
+        "step2Title": "2. Permisos de Administrador",
+        "step2Desc": "Agregá el bot a tu supergrupo o foro de Telegram y otorgale permisos de administrador para enviar mensajes y gestionar enlaces.",
+        "step3Title": "3. Vinculación con bind-code",
+        "step3Desc": "Hacé clic en \"Generar bind-code\" en la plataforma, abrí el enlace generado en Telegram e iniciá el bot en el grupo.",
+        "step4Title": "4. Temas y Foros (Topic ID)",
+        "step4Desc": "Si tu grupo tiene temas activados, obtené el Topic ID desde el enlace de cualquier mensaje en el tema (ej: t.me/c/123/456 -> Topic ID: 456) para que las notificaciones no se mezclen en General."
+      },
+      "discord": {
+        "step1Title": "1. Creación del Webhook",
+        "step1Desc": "En tu servidor de Discord, abrí los Ajustes del canal > Integraciones > Webhooks > Crear Webhook.",
+        "step2Title": "2. Copiar Webhook URL",
+        "step2Desc": "Copiá la URL generada (empieza con https://discord.com/api/webhooks/...) y pegala en el formulario del curso.",
+        "step3Title": "3. Canales Foro e Hilos (Thread ID)",
+        "step3Desc": "Si el canal es de tipo Foro o un hilo existente, activá el Modo Desarrollador en Discord, hacé clic derecho en el hilo y seleccioná \"Copiar ID\". Pegalo en el campo Thread ID para publicar directamente en ese hilo."
+      },
+      "personal": {
+        "step1Title": "1. Diferencia 1:N vs 1:1",
+        "step1Desc": "Los grupos externos del curso (1:N) envían avisos generales a toda la cohorte. Tus canales personales (1:1) son privados y nominales solo para vos.",
+        "step2Title": "2. Bot privado de Telegram",
+        "step2Desc": "En tu Perfil > Seguridad, hacé clic en \"Vincular Telegram\" y abrí el enlace privado con el bot institucional.",
+        "step3Title": "3. Webhook personal de Discord",
+        "step3Desc": "Creá un canal privado en tu propio servidor de Discord y pegá su Webhook para recibir tus avisos nominales.",
+        "step4Title": "4. Matriz de preferencias",
+        "step4Desc": "Seleccioná con precisión cuáles de las 6 categorías (Calificaciones, Desafíos, Alertas, Chat, Mercado, Sistema) querés recibir en cada canal externo."
+      },
+      "alerts": {
+        "step1Title": "1. Alertas tempranas de inactividad",
+        "step1Desc": "Como docente podés calibrar cuántos días de inactividad continua y qué porcentaje de alumnos dispararán una alerta temprana automática.",
+        "step2Title": "2. Evaluación y disparo manual",
+        "step2Desc": "Podés probar en cualquier momento el algoritmo de inactividad con el botón \"Probar alerta ahora\", recibiendo la notificación accionable al instante en tu campanita.",
+        "step3Title": "3. Cierre de Campaña",
+        "step3Desc": "Al concluir el cuatrimestre, el cierre de campaña desactiva los grupos externos, revoca enlaces de invitación y pasa la configuración a modo solo lectura."
+      }
+    },
+    "help": {
+      "telegramTopicTitle": "Tema / Topic ID de Telegram",
+      "telegramTopicStep1": "En supergrupos con temas habilitados, el Topic ID identifica el foro específico de anuncios del curso.",
+      "telegramTopicStep2": "Podés obtenerlo desde el enlace de cualquier mensaje dentro del tema (es el número al final de la URL).",
+      "discordThreadTitle": "Hilos y Canales Foro de Discord",
+      "discordThreadStep1": "El Thread ID permite que el Webhook publique directamente dentro de un hilo o canal foro en lugar de en la raíz.",
+      "discordThreadStep2": "Copiá el ID del hilo haciendo clic derecho sobre el canal o hilo con el Modo Desarrollador activado en Discord."
     }
   },
   "challenges": {
