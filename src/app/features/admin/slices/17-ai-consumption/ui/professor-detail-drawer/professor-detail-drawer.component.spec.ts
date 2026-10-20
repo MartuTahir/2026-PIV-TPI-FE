@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { COURSE_UUID, PROFESSOR_UUID } from '../../data-access/ai-consumption-users.fixture';
+import { ConsumptionProblem } from '../../data-access/consumption-error';
 import { ProfessorDetail } from '../../data-access/professor-detail';
 import { ProfessorDetailDrawerComponent } from './professor-detail-drawer.component';
 
@@ -19,11 +20,24 @@ const DETAIL: ProfessorDetail = {
   ],
 };
 
+/** A request that got no answer: the shared state offers a retry right away. */
+const NO_ANSWER: ConsumptionProblem = {
+  status: 0,
+  code: null,
+  retryAfterSeconds: null,
+  minimumUsd: null,
+  availableUsd: null,
+  parameter: null,
+};
+
+const CUT_ANSWER_TEXT = 'El servicio devolvió solo una parte de los cursos';
+
 describe('ProfessorDetailDrawerComponent', () => {
   let fixture: ComponentFixture<ProfessorDetailDrawerComponent>;
   let component: ProfessorDetailDrawerComponent;
 
-  async function render(inputs: Record<string, unknown> = {}): Promise<void> {
+  /** Builds an open drawer over `DETAIL`, with the inputs the test overrides; it does not render. */
+  async function setUp(inputs: Record<string, unknown> = {}): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ProfessorDetailDrawerComponent],
       providers: [provideSpanishI18n()],
@@ -37,17 +51,94 @@ describe('ProfessorDetailDrawerComponent', () => {
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
-    fixture.detectChanges();
   }
 
   /** The kit renders the drawer panel outside the host, so the text is read from the document. */
   const text = (): string => (document.body.textContent ?? '').replace(/\s+/g, ' ').trim();
 
+  const button = (label: string): HTMLButtonElement | undefined =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+
   afterEach(() => fixture?.destroy());
 
-  it('titles the drawer with the professor and lists their totals', async () => {
-    // GIVEN / WHEN
-    await render();
+  describe('states of the request', () => {
+    it('render_rowsLoading_showsSpinnerAndNoDetail', async () => {
+      // GIVEN
+      await setUp({ loading: true, detail: null });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(document.querySelector('[role="status"] generic-spinner')).not.toBeNull();
+      expect(text()).not.toContain('Totales');
+      expect(text()).not.toContain('Sin consumo para mostrar');
+    });
+
+    it('retry_requestFailedAndAdminRetries_emitsRetry', async () => {
+      // GIVEN
+      await setUp({ problem: NO_ANSWER, detail: null });
+      fixture.detectChanges();
+      let retried = 0;
+      component.retry.subscribe(() => retried++);
+
+      // WHEN
+      button('Reintentar')!.click();
+
+      // THEN
+      expect(document.querySelector('[role="alert"]')).not.toBeNull();
+      expect(retried).toBe(1);
+      expect(text()).not.toContain('Totales');
+    });
+
+    it('render_noRowBelongsToProfessor_showsEmptyState', async () => {
+      // GIVEN
+      await setUp({ detail: null });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(text()).toContain('Sin consumo para mostrar');
+      expect(text()).not.toContain('Historial mensual');
+    });
+
+    it('render_cutAnswerWithoutDetail_keepsTheTruncationWarning', async () => {
+      // GIVEN: the answer was cut and the professor did not come in it
+      await setUp({ detail: null, partial: true });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(text()).toContain(CUT_ANSWER_TEXT);
+    });
+
+    it('render_cutAnswerWhileLoadingOrFailed_hidesTheTruncationWarning', async () => {
+      // GIVEN
+      await setUp({ partial: true, loading: true });
+      fixture.detectChanges();
+      const whileLoading = text();
+
+      // WHEN
+      fixture.componentRef.setInput('loading', false);
+      fixture.componentRef.setInput('problem', NO_ANSWER);
+      fixture.detectChanges();
+
+      // THEN
+      expect(whileLoading).not.toContain(CUT_ANSWER_TEXT);
+      expect(text()).not.toContain(CUT_ANSWER_TEXT);
+    });
+  });
+
+  it('totals_detailOfAProfessor_titlesTheDrawerAndListsTotals', async () => {
+    // GIVEN
+    await setUp();
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(text()).toContain('Luis Gómez');
@@ -59,9 +150,12 @@ describe('ProfessorDetailDrawerComponent', () => {
     ]);
   });
 
-  it('breaks the cost down per course with the share of each one', async () => {
-    // GIVEN / WHEN
-    await render();
+  it('courseLines_twoCourses_breaksTheCostDownWithEachShareAndNoId', async () => {
+    // GIVEN
+    await setUp();
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN: the course with a name shows it, the other one "Curso sin nombre", never its id
     const lines = component.courseLines();
@@ -72,9 +166,9 @@ describe('ProfessorDetailDrawerComponent', () => {
     expect(lines[1].usage).toBe('1 llamadas · 250 tokens');
   });
 
-  it('hides the share when the professor spent nothing', async () => {
-    // GIVEN / WHEN
-    await render({
+  it('courseLines_professorSpentNothing_hidesTheShare', async () => {
+    // GIVEN
+    await setUp({
       detail: {
         ...DETAIL,
         consumedUsd: '0.0000',
@@ -82,31 +176,41 @@ describe('ProfessorDetailDrawerComponent', () => {
       },
     });
 
+    // WHEN
+    fixture.detectChanges();
+
     // THEN
     expect(component.courseLines()[0].share).toBe('');
     expect(text()).not.toContain('de su costo');
   });
 
-  it('says plainly that the monthly history is not published yet', async () => {
-    // GIVEN / WHEN
-    await render();
+  it('render_anyDetail_saysTheMonthlyHistoryIsNotPublishedYet', async () => {
+    // GIVEN
+    await setUp();
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(text()).toContain('Historial mensual');
     expect(text()).toContain('Todavía no hay historial por mes');
   });
 
-  it('warns when the service returned only part of the courses', async () => {
-    // GIVEN / WHEN
-    await render({ partial: true });
+  it('render_cutAnswerWithDetail_warnsThatOnlyPartOfTheCoursesCame', async () => {
+    // GIVEN
+    await setUp({ partial: true });
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('El servicio devolvió solo una parte de los cursos');
+    expect(text()).toContain(CUT_ANSWER_TEXT);
   });
 
-  it('emits closed when the drawer is dismissed', async () => {
+  it('closed_escapePressed_emitsClosed', async () => {
     // GIVEN
-    await render();
+    await setUp();
+    fixture.detectChanges();
     let closed = 0;
     component.closed.subscribe(() => closed++);
 

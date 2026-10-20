@@ -15,7 +15,8 @@ describe('UsersTableComponent', () => {
   let fixture: ComponentFixture<UsersTableComponent>;
   let component: UsersTableComponent;
 
-  async function render(role: ConsumptionRole): Promise<void> {
+  /** Builds the table with one user of the role; the first render is left to the test. */
+  async function setUp(role: ConsumptionRole): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [UsersTableComponent],
       providers: [provideSpanishI18n()],
@@ -27,15 +28,17 @@ describe('UsersTableComponent', () => {
       role === 'PROFESSOR' ? [MOCK_PROFESSOR] : [MOCK_STUDENT],
     );
     fixture.componentRef.setInput('role', role);
-    fixture.detectChanges();
   }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('renders a student with real money and no id while the name is unknown', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('rows_studentWithoutResolvedName_showsRealMoneyAndNoId', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     const student = component.rows()[0];
@@ -48,9 +51,12 @@ describe('UsersTableComponent', () => {
     expect(student['tokens']).toBe('3000');
   });
 
-  it('shows "No aplica" for the allocated and remaining of a professor', async () => {
-    // GIVEN / WHEN
-    await render('PROFESSOR');
+  it('rows_professor_showsNoAplicaForAllocatedAndRemaining', async () => {
+    // GIVEN
+    await setUp('PROFESSOR');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     const professor = component.rows()[0];
@@ -60,17 +66,23 @@ describe('UsersTableComponent', () => {
     expect(text()).toContain('No aplica');
   });
 
-  it('prints money with the separators of the Spanish locale', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('rows_spanishLocale_printsMoneyWithItsSeparators', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN: the string stays exact: 16.7500 -> US$ 16,75
     expect(String(component.rows()[0]['consumed'])).toBe('US$ 16,75');
   });
 
-  it('translates every column header', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('columns_spanishLocale_translatesEveryHeader', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(component.columns().map(c => c.header)).toEqual([
@@ -84,9 +96,12 @@ describe('UsersTableComponent', () => {
     ]);
   });
 
-  it('aligns the money and count columns to the right', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('columns_moneyAndCounts_alignToTheRight', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     const aligned = component
@@ -96,26 +111,33 @@ describe('UsersTableComponent', () => {
     expect(aligned).toEqual(['allocated', 'consumed', 'remaining', 'calls', 'tokens']);
   });
 
-  it('never puts a user or course id in the rows nor in a title', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('rows_anyUser_neverCarryAnIdInTheRowsNorInATitle', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(Object.values(component.rows()[0])).not.toContain(STUDENT_UUID);
     expect(host().querySelector('[title]')).toBeNull();
   });
 
-  it('shows "Curso sin nombre" while the course name is unknown', async () => {
-    // GIVEN / WHEN
-    await render('STUDENT');
+  it('rows_courseNameUnknown_showsCursoSinNombre', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(component.rows()[0]['course']).toBe('Curso sin nombre');
   });
 
-  it('shows the resolved course name when courseNames has it', async () => {
+  it('rows_courseNamesHaveTheCourse_showResolvedCourseName', async () => {
     // GIVEN
-    await render('STUDENT');
+    await setUp('STUDENT');
+    fixture.detectChanges();
 
     // WHEN
     fixture.componentRef.setInput(
@@ -128,9 +150,10 @@ describe('UsersTableComponent', () => {
     expect(component.rows()[0]['course']).toBe('Programación IV');
   });
 
-  it('shows the resolved user name when userNames has it', async () => {
+  it('rows_userNamesHaveTheUser_showResolvedNameWithNoId', async () => {
     // GIVEN
-    await render('STUDENT');
+    await setUp('STUDENT');
+    fixture.detectChanges();
 
     // WHEN
     fixture.componentRef.setInput('userNames', new Map([[STUDENT_UUID, 'Ana María Pérez']]));
@@ -145,9 +168,10 @@ describe('UsersTableComponent', () => {
     expect(text()).not.toContain('09819779');
   });
 
-  it('keeps the fallback for a user whose name is not resolved', async () => {
+  it('rows_userNamesOnlyHaveAnotherUser_keepTheFallback', async () => {
     // GIVEN
-    await render('STUDENT');
+    await setUp('STUDENT');
+    fixture.detectChanges();
 
     // WHEN: the map only has another user
     fixture.componentRef.setInput('userNames', new Map([[PROFESSOR_UUID, 'Luis Gómez']]));

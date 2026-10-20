@@ -60,6 +60,14 @@ interface CourseLine {
       [closeLabel]="'admin.aiConsumption.users.professors.drawer.close' | t"
       (closed)="closed.emit()"
     >
+      <!-- Outside the detail on purpose: a professor past the rows one request brings may have no
+           detail at all, and the admin still has to learn that the answer was cut. -->
+      @if (partial() && !loading() && !problem()) {
+        <generic-callout class="partial" tone="info">
+          {{ 'admin.aiConsumption.users.professors.drawer.partial' | t }}
+        </generic-callout>
+      }
+
       <app-consumption-state
         [loading]="loading()"
         [problem]="problem()"
@@ -100,11 +108,6 @@ interface CourseLine {
                   </li>
                 }
               </ul>
-              @if (partial()) {
-                <generic-callout tone="info">
-                  {{ 'admin.aiConsumption.users.professors.drawer.partial' | t }}
-                </generic-callout>
-              }
             </section>
 
             <section class="block" aria-labelledby="professor-detail-history">
@@ -127,6 +130,10 @@ interface CourseLine {
     :host {
       display: contents;
     }
+    .partial {
+      display: block;
+      margin-block-end: 1rem;
+    }
     .detail {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -139,7 +146,7 @@ interface CourseLine {
     }
     .block-title {
       margin: 0;
-      font-size: 0.875rem;
+      font-size: var(--fs-ui);
       font-weight: 700;
       color: var(--tpi-text);
     }
@@ -178,7 +185,7 @@ interface CourseLine {
       gap: 0.375rem;
       margin: 0;
       color: var(--tpi-text-secondary);
-      font-size: 0.8125rem;
+      font-size: var(--fs-small);
       font-variant-numeric: tabular-nums;
     }
   `,

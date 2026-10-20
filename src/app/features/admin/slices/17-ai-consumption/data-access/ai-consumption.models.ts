@@ -268,7 +268,20 @@ export interface UsersPage {
   number: number;
   size: number;
   totalItems: number;
+  /** The usual Spring shape, read only as a fallback when an environment still sends it. */
+  totalElements?: number;
   totalPages: number;
+}
+
+/**
+ * Rows across every page. Prefers `totalItems` (the contract) and falls back to `totalElements`, so
+ * an environment that sends the other shape still gets a total instead of `NaN`.
+ *
+ * @param page pagination of the answer.
+ * @returns the total, or 0 when neither field came.
+ */
+export function totalItemsOf(page: UsersPage): number {
+  return page.totalItems ?? page.totalElements ?? 0;
 }
 
 /** `GET /api/llm/admin/consumption/users` [3.7.0, not merged yet]. */

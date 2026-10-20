@@ -31,6 +31,7 @@ import {
   USERS_MAX_PAGE_SIZE,
   UsersConsumption,
   UsersQuery,
+  totalItemsOf,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { userNamesOf } from '../../data-access/ai-consumption-users-format';
@@ -142,14 +143,14 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 
         <!-- Centered under the list (list-views skill). Squeezed in a space-between row the pager
              measured 0px wide and stacked its arrows; on its own row it takes the width it needs. -->
-        @if (data.page.totalItems > pageSize()) {
+        @if (data.page.totalPages > 1) {
           <div class="pagination">
             <generic-pagination
               [noun]="pagerNounKey() | t"
               [page]="page()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="[]"
-              [total]="data.page.totalItems"
+              [total]="pageTotal()"
               [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
               [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
               [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
@@ -293,6 +294,12 @@ export class AiConsumptionUsersPageComponent {
     this.usersResource.hasValue() ? this.usersResource.value() : undefined,
   );
 
+  /** Rows across every page, for the pager summary. */
+  readonly pageTotal = computed(() => {
+    const page = this.result()?.page;
+    return page ? totalItemsOf(page) : 0;
+  });
+
   /** Whether the current page is still loading. */
   readonly loading = computed(() => this.usersResource.isLoading());
 
@@ -420,7 +427,14 @@ export class AiConsumptionUsersPageComponent {
       return null;
     }
     const value = this.detailResource.value();
-    return value ? professorDetailOf(value.items, id) : null;
+    const fromBatch = value ? professorDetailOf(value.items, id) : null;
+    if (fromBatch || !this.detailPartial()) {
+      return fromBatch;
+    }
+    // The professor sits past the rows one request brings: keep the totals of the rows the table
+    // showed for them, instead of reporting that they consumed nothing. The drawer warns that the
+    // answer was cut.
+    return professorDetailOf(this.result()?.items ?? [], id);
   });
 
   /** Whether the rows of the detail are still loading. */

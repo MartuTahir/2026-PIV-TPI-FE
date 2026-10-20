@@ -18,7 +18,7 @@ const SECOND_COURSE_ROW: UserConsumption = {
 };
 
 describe('professorDetailOf', () => {
-  it('adds the courses of the professor exactly and tells the share of each one', () => {
+  it('professorDetailOf_twoCoursesAndAnotherUser_addsTotalsExactlyAndTellsEachShare', () => {
     // GIVEN: two courses of the professor and a row of somebody else
     const rows = [MOCK_PROFESSOR, MOCK_STUDENT, SECOND_COURSE_ROW];
 
@@ -50,12 +50,50 @@ describe('professorDetailOf', () => {
     });
   });
 
-  it('returns null when no row belongs to the professor', () => {
-    // GIVEN / WHEN / THEN
-    expect(professorDetailOf([MOCK_STUDENT], PROFESSOR_UUID)).toBeNull();
+  it('professorDetailOf_noRowBelongsToProfessor_returnsNull', () => {
+    // GIVEN
+    const rows = [MOCK_STUDENT];
+
+    // WHEN
+    const detail = professorDetailOf(rows, PROFESSOR_UUID);
+
+    // THEN
+    expect(detail).toBeNull();
   });
 
-  it('leaves the share unknown when the professor spent nothing', () => {
+  it('professorDetailOf_rowsOrUserMissing_returnsNullWithoutThrowing', () => {
+    // GIVEN: an answer that has not arrived, an empty one, and no professor picked
+    const noRows = undefined;
+    const emptyRows: UserConsumption[] = [];
+    const rows = [MOCK_PROFESSOR];
+
+    // WHEN
+    const results = [
+      professorDetailOf(noRows, PROFESSOR_UUID),
+      professorDetailOf(null, PROFESSOR_UUID),
+      professorDetailOf(emptyRows, PROFESSOR_UUID),
+      professorDetailOf(rows, undefined),
+      professorDetailOf(rows, null),
+      professorDetailOf(rows, ''),
+    ];
+
+    // THEN
+    expect(results.every(result => result === null)).toBe(true);
+  });
+
+  it('professorDetailOf_nullRowsAmongTheAnswer_skipsThem', () => {
+    // GIVEN: a payload with holes
+    const rows = [null, MOCK_PROFESSOR, undefined];
+
+    // WHEN
+    const detail = professorDetailOf(rows, PROFESSOR_UUID);
+
+    // THEN
+    expect(detail?.consumedUsd).toBe('8.0000');
+    expect(detail?.courses.length).toBe(1);
+  });
+
+  it('professorDetailOf_professorSpentNothing_leavesShareUnknown', () => {
     // GIVEN
     const idle = { ...MOCK_PROFESSOR, consumedUsd: '0.0000' };
 
@@ -67,7 +105,7 @@ describe('professorDetailOf', () => {
     expect(detail?.courses[0].sharePct).toBeNull();
   });
 
-  it('does not report a total it could not add', () => {
+  it('professorDetailOf_unreadableAmount_reportsNoTotal', () => {
     // GIVEN: an amount the service sent broken
     const broken = { ...SECOND_COURSE_ROW, consumedUsd: 'n/a' };
 

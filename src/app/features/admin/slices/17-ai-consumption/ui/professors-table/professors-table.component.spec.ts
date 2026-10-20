@@ -22,7 +22,11 @@ describe('ProfessorsTableComponent', () => {
   let fixture: ComponentFixture<ProfessorsTableComponent>;
   let component: ProfessorsTableComponent;
 
-  async function render(names: [string, string][] = []): Promise<void> {
+  /** Builds the table with two professors; the first render is left to the test. */
+  async function setUp(
+    names: [string, string][] = [],
+    courseNames: [string, string][] = [[COURSE_UUID, 'Programación IV']],
+  ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ProfessorsTableComponent],
       providers: [provideSpanishI18n()],
@@ -31,8 +35,7 @@ describe('ProfessorsTableComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('professors', [MOCK_PROFESSOR, CHEAP_PROFESSOR]);
     fixture.componentRef.setInput('userNames', new Map(names));
-    fixture.componentRef.setInput('courseNames', new Map([[COURSE_UUID, 'Programación IV']]));
-    fixture.detectChanges();
+    fixture.componentRef.setInput('courseNames', new Map(courseNames));
   }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -43,9 +46,12 @@ describe('ProfessorsTableComponent', () => {
       (td.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
 
-  it('shows cost, calls and tokens per professor and course, without the allocation columns', async () => {
-    // GIVEN / WHEN
-    await render([[PROFESSOR_UUID, 'Luis Gómez']]);
+  it('render_professorsOfAPage_showsCostCallsAndTokensWithoutAllocationColumns', async () => {
+    // GIVEN
+    await setUp([[PROFESSOR_UUID, 'Luis Gómez']]);
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(headers()).toEqual(['Profesor', 'Curso', 'Costo', 'Llamadas', 'Tokens', 'Detalle']);
@@ -56,10 +62,11 @@ describe('ProfessorsTableComponent', () => {
     expect(row['tokensLabel']).toBe('12.345');
   });
 
-  it('shows names, or "sin nombre" texts, and never an id', async () => {
-    // GIVEN / WHEN: the second professor and every course but one have no resolved name
-    await render([[PROFESSOR_UUID, 'Luis Gómez']]);
-    fixture.componentRef.setInput('courseNames', new Map());
+  it('render_namesNotResolved_showsSinNombreTextsAndNeverAnId', async () => {
+    // GIVEN: the second professor and every course have no resolved name
+    await setUp([[PROFESSOR_UUID, 'Luis Gómez']], []);
+
+    // WHEN
     fixture.detectChanges();
 
     // THEN
@@ -73,44 +80,43 @@ describe('ProfessorsTableComponent', () => {
     expect(host().querySelector('[title]')).toBeNull();
   });
 
-  it('sorts the page by the exact cost when the cost header is used', async () => {
+  it('columns_serverPagedTable_keepServiceOrderAndOfferNoSortableHeader', async () => {
     // GIVEN: the service order, highest cost first
-    await render([[PROFESSOR_UUID, 'Luis Gómez']]);
-    const sort = host().querySelector<HTMLButtonElement>('th button')!;
+    await setUp([[PROFESSOR_UUID, 'Luis Gómez']]);
 
-    // WHEN: ascending
-    sort.click();
+    // WHEN
     fixture.detectChanges();
 
     // THEN
-    expect(firstColumn()[0]).toContain('Profesor sin nombre');
-    expect(host().querySelector('th[aria-sort]')?.getAttribute('aria-sort')).toBe('ascending');
-
-    // AND WHEN: descending again
-    sort.click();
-    fixture.detectChanges();
     expect(firstColumn()[0]).toContain('Luis Gómez');
+    expect(firstColumn()[1]).toContain('Profesor sin nombre');
+    expect(component.columns().some(column => column.sortable)).toBe(false);
+    expect(host().querySelector('th button')).toBeNull();
   });
 
-  it('asks for the detail of the professor of the row, with a button named after them', async () => {
+  it('onDetailClick_detailButtonOfARow_emitsThatProfessorId', async () => {
     // GIVEN
-    await render([[PROFESSOR_UUID, 'Luis Gómez']]);
+    await setUp([[PROFESSOR_UUID, 'Luis Gómez']]);
+    fixture.detectChanges();
     const requested: string[] = [];
     component.detailRequested.subscribe(id => requested.push(id));
-
-    // WHEN
     const button = host().querySelector<HTMLButtonElement>(
       'button[aria-label="Ver detalle de Luis Gómez"]',
     );
+
+    // WHEN
     button!.click();
 
     // THEN
     expect(requested).toEqual([PROFESSOR_UUID]);
   });
 
-  it('names the table for assistive technology', async () => {
-    // GIVEN / WHEN
-    await render();
+  it('render_anyPage_namesTheTableForAssistiveTechnology', async () => {
+    // GIVEN
+    await setUp();
+
+    // WHEN
+    fixture.detectChanges();
 
     // THEN
     expect(host().querySelector('caption')?.textContent?.trim()).toBe(

@@ -20,8 +20,9 @@ const KEYS = 'admin.aiConsumption.users.professors';
  * Presentational table of the "Profesores" tab: one row per professor and course, as the service
  * pages them (highest cost first). It drops the allocated and remaining columns of the students
  * table on purpose: a professor never has an allocation, so those columns only repeated "No
- * aplica". The cost column sorts the rows of the page by the exact amount (the row carries it as a
- * number only for the comparison; the cell prints the exact string). Each row offers "Ver detalle",
+ * aplica". The order is the service's, highest cost first across every page; no header sorts on
+ * the client, because with 8 rows per page it would only reorder the page on screen and hide the
+ * cheapest professors, who live in the last pages. Each row offers "Ver detalle",
  * named after the professor for screen readers, which the page answers with the detail drawer.
  * Professors and courses show their names, or an "unnamed" text: a UUID is never shown.
  */
@@ -61,7 +62,7 @@ const KEYS = 'admin.aiConsumption.users.professors';
           [ariaLabel]="
             'admin.aiConsumption.users.professors.detailFor' | t: { name: row.professor }
           "
-          (click)="detailRequested.emit($any(row.userId))"
+          (click)="onDetailClick(row.userId)"
         >
           {{ 'admin.aiConsumption.users.professors.detail' | t }}
         </generic-button>
@@ -104,7 +105,19 @@ export class ProfessorsTableComponent {
   /** Emits the id of the professor whose detail the admin asked for. */
   readonly detailRequested = output<string>();
 
-  /** Rows the generic table renders: labels translated, cost kept as a number to sort by. */
+  /**
+   * Asks for the detail of the professor of a row. The table hands the cell value with the loose
+   * type of every cell, so it is checked here instead of silencing the template type check.
+   *
+   * @param userId id the row carries.
+   */
+  protected onDetailClick(userId: GenericTableRow[string]): void {
+    if (typeof userId === 'string' && userId !== '') {
+      this.detailRequested.emit(userId);
+    }
+  }
+
+  /** Rows the generic table renders, with the labels already translated. */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
@@ -119,7 +132,7 @@ export class ProfessorsTableComponent {
       professor: userNames.get(row.userId) ?? unnamedProfessor,
       unnamed: !userNames.has(row.userId),
       course: courseLabelOf(row.courseCohortId, courseNames, unnamedCourse),
-      cost: Number(row.consumedUsd),
+      cost: row.consumedUsd,
       costLabel: moneyOf(row.consumedUsd, locale),
       calls: row.calls,
       callsLabel: numbers.format(row.calls),
@@ -129,13 +142,13 @@ export class ProfessorsTableComponent {
     }));
   });
 
-  /** Columns with their translated headers; numbers align right and the cost sorts. */
+  /** Columns with their translated headers; numbers align right. */
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
       { key: 'professor', header: this.t('columns.professor') },
       { key: 'course', header: this.t('columns.course') },
-      { key: 'cost', header: this.t('columns.cost'), align: 'right', sortable: true },
+      { key: 'cost', header: this.t('columns.cost'), align: 'right' },
       { key: 'calls', header: this.t('columns.calls'), align: 'right' },
       { key: 'tokens', header: this.t('columns.tokens'), align: 'right' },
       { key: 'detail', header: this.t('columns.detail'), align: 'right' },

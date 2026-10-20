@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
-import { UsersConsumption, UsersQuery } from '../../data-access/ai-consumption.models';
+import { UsersConsumption, UsersPage, UsersQuery } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import {
   MOCK_COURSE_POOL,
@@ -70,11 +70,14 @@ describe('AiConsumptionUsersPageComponent', () => {
       realCourseLookup?: boolean;
       realUserLookup?: boolean;
       catalogNames?: [string, string][];
+      /** Answer of the professor detail; by default it shares the answer of the page. */
+      detailData?: UsersConsumption;
     },
   ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
+    const detailData = options?.detailData;
     usersResourceSpy = vi.fn((): FakeResource => ({
       value: () => valueSignal(),
       error: () => errorSignal(),
@@ -82,6 +85,24 @@ describe('AiConsumptionUsersPageComponent', () => {
       hasValue: () => true,
       reload: () => reloaded++,
     }));
+    if (detailData) {
+      // The page creates its own resource first and the detail one second.
+      usersResourceSpy
+        .mockImplementationOnce((): FakeResource => ({
+          value: () => valueSignal(),
+          error: () => errorSignal(),
+          isLoading: () => loadingSignal(),
+          hasValue: () => true,
+          reload: () => reloaded++,
+        }))
+        .mockImplementationOnce((): FakeResource => ({
+          value: () => detailData,
+          error: () => undefined,
+          isLoading: () => false,
+          hasValue: () => true,
+          reload: () => reloaded++,
+        }));
+    }
     const moduleDef = TestBed.configureTestingModule({
       imports: [AiConsumptionUsersPageComponent],
       providers: [
@@ -162,9 +183,12 @@ describe('AiConsumptionUsersPageComponent', () => {
   const detailQuery = (): UsersQuery | undefined =>
     (usersResourceSpy.mock.calls[1][0] as () => UsersQuery | undefined)();
 
-  it('reads the students tab first, eight rows per page', async () => {
-    // GIVEN / WHEN
-    await render(answer());
+  it('render_firstVisit_readsStudentsTabWithEightRowsPerPage', async () => {
+    // GIVEN
+    const data = answer();
+
+    // WHEN
+    await render(data);
 
     // THEN
     expect(component.role()).toBe('STUDENT');
@@ -266,24 +290,35 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   describe('professors tab', () => {
-    async function renderProfessors(overrides: Partial<UsersConsumption> = {}): Promise<void> {
+    /** Renders the page with a professors answer; the tab is not picked yet. */
+    async function renderWithProfessors(overrides: Partial<UsersConsumption> = {}): Promise<void> {
       await render(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR], ...overrides }));
+    }
+
+    /** Picks the professors tab and renders it. */
+    function showProfessors(): void {
       component.selectRole('PROFESSOR');
       fixture.detectChanges();
     }
 
-    it('pages eight rows at a time, like the students tab', async () => {
-      // GIVEN / WHEN
-      await renderProfessors();
+    it('selectRole_professors_pagesEightRowsLikeTheStudentsTab', async () => {
+      // GIVEN
+      await renderWithProfessors();
+
+      // WHEN
+      showProfessors();
 
       // THEN
       expect(component.pageSize()).toBe(USERS_PAGE_SIZE);
       expect(component.query().size).toBe(8);
     });
 
-    it('shows the professors table without the allocation columns a professor never has', async () => {
-      // GIVEN / WHEN
-      await renderProfessors();
+    it('selectRole_professors_showsProfessorsTableWithoutAllocationColumns', async () => {
+      // GIVEN
+      await renderWithProfessors();
+
+      // WHEN
+      showProfessors();
 
       // THEN
       expect(host().querySelector('app-professors-table')).not.toBeNull();
@@ -292,9 +327,10 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(text()).toContain('Ver detalle');
     });
 
-    it('opens the detail of the professor picked, asking for every professor row of the filter', async () => {
+    it('openDetail_professorPicked_asksForEveryProfessorRowOfTheFilter', async () => {
       // GIVEN
-      await renderProfessors();
+      await renderWithProfessors();
+      showProfessors();
       component.courseCohortId.set(COURSE_UUID);
 
       // WHEN
@@ -314,9 +350,52 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(document.body.textContent).toContain('Historial mensual');
     });
 
-    it('closes the detail when the admin switches to the students tab', async () => {
+    it('openDetail_professorPastTheRowsOfOneRequest_keepsTableTotalsAndWarnsOfTheCut', async () => {
+      // GIVEN: the detail answer was cut (more than 100 rows) and did not bring this professor
+      const other = { ...MOCK_PROFESSOR, userId: 'b2c3d4e5-0000-4000-8000-000000000002' };
+      await render(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }), {
+        detailData: answer({
+          role: 'PROFESSOR',
+          items: [other],
+          page: { number: 0, size: 100, totalItems: 230, totalPages: 3 },
+        }),
+      });
+      component.selectRole('PROFESSOR');
+
+      // WHEN
+      component.openDetail(PROFESSOR_UUID);
+      fixture.detectChanges();
+
+      // THEN: never "no consumption" for a professor the table shows with a cost, and the cut is told
+      expect(component.detailPartial()).toBe(true);
+      expect(component.detail()?.consumedUsd).toBe('8.0000');
+      expect(document.body.textContent).not.toContain('Sin consumo para mostrar');
+      expect(document.body.textContent).toContain(
+        'El servicio devolvió solo una parte de los cursos',
+      );
+    });
+
+    it('openDetail_completeAnswerWithoutTheProfessor_showsEmptyState', async () => {
+      // GIVEN: a complete answer without the professor
+      const other = { ...MOCK_PROFESSOR, userId: 'b2c3d4e5-0000-4000-8000-000000000002' };
+      await render(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }), {
+        detailData: answer({ role: 'PROFESSOR', items: [other] }),
+      });
+      component.selectRole('PROFESSOR');
+
+      // WHEN
+      component.openDetail(PROFESSOR_UUID);
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.detail()).toBeNull();
+      expect(document.body.textContent).toContain('Sin consumo para mostrar');
+    });
+
+    it('selectRole_studentsWhileDetailOpen_closesTheDetail', async () => {
       // GIVEN
-      await renderProfessors();
+      await renderWithProfessors();
+      showProfessors();
       component.openDetail(PROFESSOR_UUID);
 
       // WHEN
@@ -327,9 +406,10 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(detailQuery()).toBeUndefined();
     });
 
-    it('moves the focus to the start of the list after a page change', async () => {
+    it('setPage_anotherPage_movesFocusToTheStartOfTheList', async () => {
       // GIVEN
-      await renderProfessors({ page: { number: 0, size: 8, totalItems: 20, totalPages: 3 } });
+      await renderWithProfessors({ page: { number: 0, size: 8, totalItems: 20, totalPages: 3 } });
+      showProfessors();
 
       // WHEN
       component.setPage(1);
@@ -381,9 +461,12 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.loading()).toBe(true);
   });
 
-  it('renders the pager centered under the list with the translated labels of the kit', async () => {
-    // GIVEN / WHEN: more rows than one page
-    await render(answer({ page: { number: 0, size: 50, totalItems: 120, totalPages: 3 } }));
+  it('render_moreRowsThanOnePage_showsCenteredPagerWithTranslatedLabels', async () => {
+    // GIVEN: more rows than one page
+    const data = answer({ page: { number: 0, size: 50, totalItems: 120, totalPages: 3 } });
+
+    // WHEN
+    await render(data);
 
     // THEN: the kit draws its own summary in the user's language (no duplicate, no en/es mix)
     const pager = host().querySelector('.pagination generic-pagination');
@@ -393,9 +476,26 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(pager!.querySelector('nav')?.getAttribute('aria-label')).toBe('Paginación de usuarios');
   });
 
-  it('hides the pager when every row fits in one page', async () => {
-    // GIVEN / WHEN
-    await render(answer());
+  it('render_answerWithTotalElementsInsteadOfTotalItems_keepsPagerAndItsTotal', async () => {
+    // GIVEN: the usual Spring shape instead of the contract's total_items
+    const springPage = { number: 0, size: 8, totalElements: 30, totalPages: 4 };
+
+    // WHEN
+    await render(answer({ page: springPage as unknown as UsersPage }));
+
+    // THEN: the pager follows the page count, and the summary never reads NaN
+    expect(host().querySelector('.pagination generic-pagination')).not.toBeNull();
+    expect(component.pageTotal()).toBe(30);
+    expect(text()).toContain('30');
+    expect(text()).not.toContain('NaN');
+  });
+
+  it('render_everyRowFitsInOnePage_hidesThePager', async () => {
+    // GIVEN
+    const data = answer();
+
+    // WHEN
+    await render(data);
 
     // THEN
     expect(host().querySelector('generic-pagination')).toBeNull();

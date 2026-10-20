@@ -30,15 +30,19 @@ export interface ProfessorDetail {
  * Gathers the rows of one professor into their detail. The rows come from the professors query, one
  * per user and course; the ones of other users are ignored.
  *
- * @param rows rows of the professors query, as the service returned them.
- * @param userId professor to describe.
- * @returns the detail, or null when no row belongs to that professor.
+ * @param rows rows of the professors query, as the service returned them; null or undefined while
+ *   the answer has not arrived.
+ * @param userId professor to describe; null or undefined when none is picked.
+ * @returns the detail, or null when there are no rows, no professor, or no row of theirs.
  */
 export function professorDetailOf(
-  rows: readonly UserConsumption[],
-  userId: string,
+  rows: readonly (UserConsumption | null | undefined)[] | null | undefined,
+  userId: string | null | undefined,
 ): ProfessorDetail | null {
-  const own = rows.filter(row => row.userId === userId);
+  if (!rows?.length || !userId) {
+    return null;
+  }
+  const own = rows.filter((row): row is UserConsumption => row?.userId === userId);
   if (own.length === 0) {
     return null;
   }
