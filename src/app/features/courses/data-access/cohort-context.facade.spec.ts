@@ -158,7 +158,7 @@ describe('CohortContextFacade', () => {
     });
     expect(facade.canWrite()).toBe(false);
     expect(facade.isReadOnly()).toBe(true);
-    expect(es.t(facade.roleLabel())).toBe('Profesor Solo Lectura');
+    expect(es.t(facade.roleLabel())).toBe('Profesor de solo lectura');
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
