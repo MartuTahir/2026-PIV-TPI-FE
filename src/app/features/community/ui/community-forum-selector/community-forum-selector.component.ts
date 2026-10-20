@@ -6,7 +6,7 @@ import { TPipe } from '../../../../core/i18n';
 import { Forum } from '../../data-access/community.models';
 
 /**
- * Presentational component displaying official forum selector and management actions.
+ * Presentational component displaying official forum selector.
  */
 @Component({
   selector: 'app-community-forum-selector',
@@ -19,11 +19,8 @@ import { Forum } from '../../data-access/community.models';
 export class CommunityForumSelectorComponent {
   readonly forums = input.required<Forum[]>();
   readonly selectedForumId = input<string | null>(null);
-  readonly canCreateForums = input<boolean>(false);
-  readonly isReadOnly = input<boolean>(false);
 
   readonly forumSelected = output<string>();
-  readonly createForumClicked = output<void>();
 
   /** Converts forums into the GenericTabItem shape expected by GenericTabs. */
   readonly tabItems = computed<GenericTabItem[]>(() =>
@@ -34,12 +31,14 @@ export class CommunityForumSelectorComponent {
     })),
   );
 
-  /** Resolved active tab ID, defaulting to the first tab if none selected. */
+  /** Resolved active tab ID, defaulting to the first tab if none selected or selected is not in forums. */
   readonly resolvedActiveId = computed<string>(() => {
     const selected = this.selectedForumId();
-    if (selected) return selected;
-    const first = this.forums()[0];
-    return first ? first.id : '';
+    const list = this.forums();
+    if (selected && list.some(f => f.id === selected)) {
+      return selected;
+    }
+    return list[0]?.id ?? '';
   });
 
   onTabChange(tab: GenericTabItem): void {

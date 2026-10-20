@@ -1,6 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { CommunityService } from './community.service';
@@ -23,7 +30,7 @@ describe('CommunityService', () => {
   };
 
   const mockMe: CohortMe = {
-    userId: 'user-1',
+    userId: 'u-1',
     cohortId: mockCohortId,
     cohortRole: 'STUDENT',
     isCohortModerator: false,
@@ -48,14 +55,14 @@ describe('CommunityService', () => {
 
   const mockForums: Forum[] = [
     {
-      id: 'forum-1',
+      id: 'f-1',
       cohortId: mockCohortId,
       title: 'General',
-      description: 'Consultas generales',
+      description: null,
       displayOrder: 1,
       isOfficial: true,
       isArchived: false,
-      createdByUserId: 'teacher-1',
+      createdByUserId: 'u-1',
       createdAt: '2026-10-19T00:00:00Z',
     },
   ];
@@ -66,56 +73,63 @@ describe('CommunityService', () => {
     };
 
     TestBed.configureTestingModule({
-      providers: [CommunityService, { provide: HttpGenericService, useValue: httpMock }],
+      providers: [
+        CommunityService,
+        {
+          provide: HttpGenericService,
+          useValue: httpMock,
+        },
+      ],
     });
 
     service = TestBed.inject(CommunityService);
   });
 
-  it('calls GET /community/cohorts/{cohortId}', () => {
+  it('fetches community by cohortId', () => {
     httpMock.get.mockReturnValue(of(mockCommunity));
 
-    let result: CohortCommunity | undefined;
-    service.getCommunity(mockCohortId).subscribe(data => (result = data));
+    service.getCommunity(mockCohortId).subscribe(data => {
+      expect(data).toEqual(mockCommunity);
+    });
 
     expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}`);
-    expect(result).toEqual(mockCommunity);
   });
 
-  it('calls GET /community/cohorts/{cohortId}/me', () => {
+  it('fetches me contextual permissions by cohortId', () => {
     httpMock.get.mockReturnValue(of(mockMe));
 
-    let result: CohortMe | undefined;
-    service.getMe(mockCohortId).subscribe(data => (result = data));
+    service.getMe(mockCohortId).subscribe(data => {
+      expect(data).toEqual(mockMe);
+    });
 
     expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}/me`);
-    expect(result).toEqual(mockMe);
   });
 
-  it('calls GET /community/cohorts/{cohortId}/forums', () => {
+  it('fetches forums list by cohortId', () => {
     httpMock.get.mockReturnValue(of(mockForums));
 
-    let result: Forum[] | undefined;
-    service.getForums(mockCohortId).subscribe(data => (result = data));
+    service.getForums(mockCohortId).subscribe(data => {
+      expect(data).toEqual(mockForums);
+    });
 
     expect(httpMock.get).toHaveBeenCalledWith(`/community/cohorts/${mockCohortId}/forums`);
-    expect(result).toEqual(mockForums);
   });
 
-  it('loads full cohort context via loadCohortData', () => {
+  it('loads entire cohort data via forkJoin', () => {
     httpMock.get.mockImplementation((url: string) => {
       if (url.endsWith('/me')) return of(mockMe);
       if (url.endsWith('/forums')) return of(mockForums);
       return of(mockCommunity);
     });
 
-    let result: { me: CohortMe; community: CohortCommunity; forums: Forum[] } | undefined;
-    service.loadCohortData(mockCohortId).subscribe(data => (result = data));
-
-    expect(result).toEqual({
-      me: mockMe,
-      community: mockCommunity,
-      forums: mockForums,
+    service.loadCohortData(mockCohortId).subscribe(bundle => {
+      expect(bundle).toEqual({
+        community: mockCommunity,
+        me: mockMe,
+        forums: mockForums,
+      });
     });
+
+    expect(httpMock.get).toHaveBeenCalledTimes(3);
   });
 });

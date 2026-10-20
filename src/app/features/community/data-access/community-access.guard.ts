@@ -36,10 +36,7 @@ export const communityAccessGuard: CanActivateFn = (
     communityStore.reset();
   }
 
-  const initialForum = route.queryParamMap.get('foro');
-  if (initialForum) {
-    communityStore.setSelectedForumId(initialForum);
-  }
+  const requestedForumId = route.queryParamMap.get('foro');
 
   communityStore.setCohortId(cohortId);
   communityStore.setLoading(true);
@@ -50,6 +47,15 @@ export const communityAccessGuard: CanActivateFn = (
       communityStore.setMe(me);
       communityStore.setCommunity(community);
       communityStore.setForums(forums);
+
+      const activeForums = forums
+        .filter(f => !f.isArchived)
+        .sort((a, b) => a.displayOrder - b.displayOrder);
+
+      const matched = requestedForumId ? activeForums.find(f => f.id === requestedForumId) : null;
+      const targetForumId = matched ? matched.id : (activeForums[0]?.id ?? null);
+      communityStore.setSelectedForumId(targetForumId);
+
       communityStore.setLoading(false);
       return true;
     }),

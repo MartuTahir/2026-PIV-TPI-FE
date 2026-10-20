@@ -1,7 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
@@ -80,6 +87,17 @@ describe('CommunityPageComponent', () => {
       createdByUserId: 't-1',
       createdAt: '2026-10-19T00:00:00Z',
     },
+    {
+      id: 'f-archived',
+      cohortId: mockCohortId,
+      title: 'Foro Viejo',
+      description: null,
+      displayOrder: 0,
+      isOfficial: false,
+      isArchived: true,
+      createdByUserId: 't-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
   ];
 
   beforeEach(async () => {
@@ -114,6 +132,7 @@ describe('CommunityPageComponent', () => {
     store.setCommunity(mockCommunity);
     store.setMe(mockMe);
     store.setForums(mockForums);
+    store.setSelectedForumId('f-1');
 
     fixture = TestBed.createComponent(CommunityPageComponent);
     component = fixture.componentInstance;
@@ -141,10 +160,28 @@ describe('CommunityPageComponent', () => {
   it('updates selectedForumId and navigates with query param on forum selection', () => {
     const navigateSpy = vi.spyOn(router, 'navigate');
 
-    component.onForumSelected('f-1');
+    component.onForumSelected('f-2');
 
-    expect(store.selectedForumId()).toBe('f-1');
+    expect(store.selectedForumId()).toBe('f-2');
     expect(navigateSpy).toHaveBeenCalled();
+    const calls = navigateSpy.mock.calls;
+    expect(calls[0]?.[0]).toEqual([]);
+    expect(calls[0]?.[1]?.queryParams).toEqual({ foro: 'f-2' });
+  });
+
+  it('passes only active forums to the selector', () => {
+    expect(component.activeForums().length).toBe(2);
+    expect(component.activeForums().some(f => f.isArchived)).toBe(false);
+  });
+
+  it('sets aria-labelledby on the tabpanel referencing the forum title', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const tabpanel = root.querySelector('[role="tabpanel"]');
+    expect(tabpanel?.getAttribute('aria-labelledby')).toBe('selected-forum-title');
+
+    const titleHeading = root.querySelector('#selected-forum-title');
+    expect(titleHeading).toBeTruthy();
+    expect(titleHeading?.textContent).toBe('General');
   });
 
   it('renders empty state when there are no forums', () => {
@@ -173,39 +210,5 @@ describe('CommunityPageComponent', () => {
 
     expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
     expect(store.error()).toBeNull();
-  });
-
-  it('initializes selectedForumId from query param when present', () => {
-    TestBed.resetTestingModule();
-
-    TestBed.configureTestingModule({
-      imports: [CommunityPageComponent],
-      providers: [
-        CommunityStore,
-        { provide: CommunityService, useValue: communityService },
-        provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              queryParamMap: convertToParamMap({ foro: 'f-2' }),
-            },
-          },
-        },
-        provideFakeI18n(),
-      ],
-    });
-
-    const testStore = TestBed.inject(CommunityStore);
-    testStore.reset();
-    testStore.setCohortId(mockCohortId);
-    testStore.setCommunity(mockCommunity);
-    testStore.setMe(mockMe);
-    testStore.setForums(mockForums);
-
-    const testFixture = TestBed.createComponent(CommunityPageComponent);
-    testFixture.detectChanges();
-
-    expect(testStore.selectedForumId()).toBe('f-2');
   });
 });

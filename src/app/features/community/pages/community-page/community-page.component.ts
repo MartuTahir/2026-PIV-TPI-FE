@@ -60,21 +60,13 @@ export class CommunityPageComponent {
   );
   readonly community = this.store.community;
   readonly me = this.store.me;
-  readonly forums = this.store.forums;
+  readonly activeForums = this.store.activeForums;
   readonly selectedForumId = this.store.selectedForumId;
   readonly selectedForum = this.store.selectedForum;
   readonly isReadOnly = this.store.isReadOnly;
-  readonly canCreateForums = this.store.canCreateForums;
   readonly canCreatePosts = this.store.canCreatePosts;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
-
-  constructor() {
-    const initialForo = this.route.snapshot.queryParamMap.get('foro');
-    if (initialForo) {
-      this.store.setSelectedForumId(initialForo);
-    }
-  }
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
@@ -97,6 +89,14 @@ export class CommunityPageComponent {
         this.store.setMe(me);
         this.store.setCommunity(community);
         this.store.setForums(forums);
+
+        const active = forums
+          .filter(f => !f.isArchived)
+          .sort((a, b) => a.displayOrder - b.displayOrder);
+        const currentSelected = this.store.selectedForumId();
+        const matched = currentSelected ? active.find(f => f.id === currentSelected) : null;
+        this.store.setSelectedForumId(matched ? matched.id : (active[0]?.id ?? null));
+
         this.store.setLoading(false);
       },
       error: (err: unknown) => {

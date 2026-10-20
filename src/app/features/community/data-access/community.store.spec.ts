@@ -1,5 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { CommunityStore } from './community.store';
 import { CohortCommunity, CohortMe, Forum } from './community.models';
@@ -114,8 +121,19 @@ describe('CommunityStore', () => {
     store.setForums(forums);
 
     expect(store.activeForums().map(f => f.id)).toEqual(['f-1', 'f-2']);
-    expect(store.selectedForumId()).toBe('f-2'); // Selected first active in array
+    // Fallback to first active forum when selectedForumId is null
+    expect(store.selectedForum()?.title).toBe('Foro General');
+
+    // Select valid active forum
+    store.setSelectedForumId('f-2');
     expect(store.selectedForum()?.title).toBe('Foro Práctico');
+
+    // Select archived or invalid forum -> falls back to first active forum
+    store.setSelectedForumId('f-archived');
+    expect(store.selectedForum()?.title).toBe('Foro General');
+
+    store.setSelectedForumId('invalid-forum-id');
+    expect(store.selectedForum()?.title).toBe('Foro General');
   });
 
   it('resets state properly', () => {

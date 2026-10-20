@@ -1,8 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRouteSnapshot, Router, UrlTree } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { LoggerService } from '../../../core/logger/logger.service';
 import { communityAccessGuard } from './community-access.guard';
@@ -70,6 +77,28 @@ describe('communityAccessGuard', () => {
       createdByUserId: 'u-1',
       createdAt: '2026-10-19T00:00:00Z',
     },
+    {
+      id: 'f-2',
+      cohortId: mockCohortId,
+      title: 'Dudas',
+      description: null,
+      displayOrder: 2,
+      isOfficial: true,
+      isArchived: false,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+    {
+      id: 'f-archived',
+      cohortId: mockCohortId,
+      title: 'Archivado',
+      description: null,
+      displayOrder: 0,
+      isOfficial: true,
+      isArchived: true,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
   ];
 
   beforeEach(() => {
@@ -128,9 +157,10 @@ describe('communityAccessGuard', () => {
     expect(communityStore.community()).toEqual(mockCommunity);
     expect(communityStore.me()).toEqual(mockMe);
     expect(communityStore.forums()).toEqual(mockForums);
+    expect(communityStore.selectedForumId()).toBe('f-1');
   });
 
-  it('reads ?foro= query param on entry and selects that forum', () => {
+  it('reads ?foro= query param on entry and selects that forum if active', () => {
     communityServiceMock.loadCohortData.mockReturnValue(
       of({ me: mockMe, community: mockCommunity, forums: mockForums }),
     );
@@ -140,14 +170,46 @@ describe('communityAccessGuard', () => {
         get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
       },
       queryParamMap: {
-        get: (param: string) => (param === 'foro' ? 'f-special' : null),
+        get: (param: string) => (param === 'foro' ? 'f-2' : null),
       },
       parent: null,
     } as unknown as ActivatedRouteSnapshot;
 
     executeGuard(route).subscribe();
 
-    expect(communityStore.selectedForumId()).toBe('f-special');
+    expect(communityStore.selectedForumId()).toBe('f-2');
+  });
+
+  it('falls back to first active forum when ?foro= is invalid or archived', () => {
+    communityServiceMock.loadCohortData.mockReturnValue(
+      of({ me: mockMe, community: mockCommunity, forums: mockForums }),
+    );
+
+    const routeArchived = {
+      paramMap: {
+        get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: (param: string) => (param === 'foro' ? 'f-archived' : null),
+      },
+      parent: null,
+    } as unknown as ActivatedRouteSnapshot;
+
+    executeGuard(routeArchived).subscribe();
+    expect(communityStore.selectedForumId()).toBe('f-1');
+
+    const routeInvalid = {
+      paramMap: {
+        get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: (param: string) => (param === 'foro' ? 'unknown-id' : null),
+      },
+      parent: null,
+    } as unknown as ActivatedRouteSnapshot;
+
+    executeGuard(routeInvalid).subscribe();
+    expect(communityStore.selectedForumId()).toBe('f-1');
   });
 
   it('redirects to access-denied when backend returns 403 Forbidden', () => {

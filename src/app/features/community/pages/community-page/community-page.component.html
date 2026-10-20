@@ -16,7 +16,7 @@
   <!-- Header with title and contextual help button -->
   <header class="header-row">
     <div class="title-with-help">
-      <generic-title [level]="1">
+      <generic-title [level]="1" id="community-page-title">
         {{ community()?.name || ('community.title' | t) }}
       </generic-title>
       <app-help-hint [topic]="helpTopic" />
@@ -35,12 +35,10 @@
 
   <!-- Forums Selector -->
   @if (!error()) {
-    <section class="forums-section" [attr.aria-label]="'community.forumSelector.ariaLabel' | t">
+    <section class="forums-section">
       <app-community-forum-selector
-        [forums]="forums()"
+        [forums]="activeForums()"
         [selectedForumId]="selectedForumId()"
-        [canCreateForums]="canCreateForums()"
-        [isReadOnly]="isReadOnly()"
         (forumSelected)="onForumSelected($event)"
       />
     </section>
@@ -50,7 +48,7 @@
   <section
     class="content-area"
     role="tabpanel"
-    [attr.aria-label]="selectedForum()?.title || ('community.title' | t)"
+    [attr.aria-labelledby]="selectedForum() ? 'selected-forum-title' : 'community-page-title'"
   >
     @if (isLoading()) {
       <generic-card>
@@ -68,7 +66,7 @@
           </button>
         </generic-empty-state>
       </generic-card>
-    } @else if (forums().length === 0) {
+    } @else if (activeForums().length === 0) {
       <generic-card>
         <generic-empty-state
           [title]="'community.emptyForums.title' | t"
@@ -76,13 +74,15 @@
         />
       </generic-card>
     } @else {
-      <generic-card class="forum-welcome-card">
-        <h2 class="forum-title">{{ selectedForum()?.title }}</h2>
-        @if (selectedForum()?.description) {
-          <p class="forum-description">{{ selectedForum()?.description }}</p>
-        }
-        <p class="forum-feed-placeholder">{{ 'community.feedPlaceholder' | t }}</p>
-      </generic-card>
+      @if (selectedForum(); as forum) {
+        <generic-card class="forum-welcome-card">
+          <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
+          @if (forum.description) {
+            <p class="forum-description">{{ forum.description }}</p>
+          }
+          <p class="forum-feed-placeholder">{{ 'community.feedPlaceholder' | t }}</p>
+        </generic-card>
+      }
     }
   </section>
 </div>

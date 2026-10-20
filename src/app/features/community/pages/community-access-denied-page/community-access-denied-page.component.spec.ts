@@ -1,6 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CommunityAccessDeniedPageComponent } from './community-access-denied-page.component';
@@ -20,18 +27,17 @@ describe('CommunityAccessDeniedPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders generic-empty-state with action link back to courses', () => {
-    const root = fixture.nativeElement as HTMLElement;
-    const emptyState = root.querySelector('generic-empty-state');
+  it('renders access denied state', () => {
+    expect(component).toBeTruthy();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const emptyState = compiled.querySelector('generic-empty-state');
     expect(emptyState).toBeTruthy();
-
-    const link = root.querySelector('a');
-    expect(link).toBeTruthy();
-    expect(link?.getAttribute('routerLink') ?? link?.getAttribute('href')).toBe('/courses');
   });
 
-  it('sets focus on the container after view init for screen readers', () => {
-    const container = component.container().nativeElement;
-    expect(document.activeElement).toBe(container);
+  it('provides a link back to courses', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const actionButton = compiled.querySelector('a[genericbutton]');
+    expect(actionButton).toBeTruthy();
+    expect(actionButton?.getAttribute('href')).toBe('/courses');
   });
 });

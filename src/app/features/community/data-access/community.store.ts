@@ -39,11 +39,15 @@ export class CommunityStore {
       .sort((a, b) => a.displayOrder - b.displayOrder),
   );
 
-  /** Currently selected forum entity. */
+  /** Currently selected forum entity. Falls back to first active forum if selected is invalid or archived. */
   readonly selectedForum = computed(() => {
+    const active = this.activeForums();
     const selectedId = this.selectedForumId();
-    if (!selectedId) return this.activeForums()[0] ?? null;
-    return this.forums().find(f => f.id === selectedId) ?? null;
+    if (selectedId) {
+      const match = active.find(f => f.id === selectedId);
+      if (match) return match;
+    }
+    return active[0] ?? null;
   });
 
   setCohortId(cohortId: string): void {
@@ -60,12 +64,6 @@ export class CommunityStore {
 
   setForums(forums: Forum[]): void {
     this.forums.set(forums);
-    if (!this.selectedForumId() && forums.length > 0) {
-      const firstActive = forums.find(f => !f.isArchived);
-      if (firstActive) {
-        this.selectedForumId.set(firstActive.id);
-      }
-    }
   }
 
   setSelectedForumId(forumId: string | null): void {
