@@ -6622,6 +6622,69 @@
         "cancel": "Cancelar"
       }
     },
+    "rubricTemplates": {
+      "title": "Plantillas de rúbrica",
+      "subtitle": "Las rúbricas institucionales de las que parte cada curso. Un curso solo ve las plantillas publicadas.",
+      "link": "Plantillas de rúbrica",
+      "version": "Versión {{ version }}",
+      "nextVersion": "Nueva versión",
+      "noun": "plantillas",
+      "noDelete": "Las versiones publicadas se conservan para auditoría: para cambiar una, sacá una nueva versión.",
+      "loading": "Cargando las plantillas…",
+      "loadError": "No pudimos cargar las plantillas",
+      "loadErrorBody": "Revisá tu conexión y probá de nuevo.",
+      "retry": "Reintentar",
+      "empty": "Todavía no hay plantillas",
+      "emptyBody": "Creá la primera: los cursos van a poder partir de ella cuando la publiques.",
+      "actionsLabel": "Acciones de {{ name }}",
+      "states": {
+        "DRAFT": "Borrador",
+        "PUBLISHED": "Publicada",
+        "SUPERSEDED": "Reemplazada"
+      },
+      "view": {
+        "label": "Ver las plantillas como",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "create": {
+        "title": "Nueva plantilla",
+        "summary": "Empieza como borrador con las cinco dimensiones vacías.",
+        "name": "Nombre de la plantilla",
+        "hint": "Los docentes lo ven al crear la rúbrica del curso.",
+        "submit": "Crear borrador",
+        "creating": "Creando…",
+        "required": "Poné un nombre para la plantilla."
+      },
+      "errors": {
+        "generic": "No se pudo completar. Probá de nuevo en un rato.",
+        "forbidden": "Solo un administrador puede gestionar las plantillas.",
+        "nextConflict": "Solo una plantilla publicada puede sacar una nueva versión. Recargá la página."
+      },
+      "editor": {
+        "back": "Volver a las plantillas",
+        "title": "Plantilla de rúbrica",
+        "intro": "Escribí el criterio, el peso y las anclas de cada dimensión. Los pesos son enteros y tienen que sumar exactamente 100. Publicar no cambia las rúbricas que los cursos ya crearon.",
+        "loadError": "No pudimos cargar la plantilla",
+        "readOnlyTitle": "Esta versión no se edita",
+        "readOnly": "Ya está publicada o fue reemplazada. Para cambiarla, sacá una nueva versión.",
+        "staleTitle": "Alguien guardó antes que vos",
+        "staleBody": "El borrador cambió en otro dispositivo. Recargalo para no pisar esos cambios.",
+        "reload": "Recargar",
+        "notDraftTitle": "Ya no es un borrador",
+        "notDraft": "La plantilla se publicó en otro lado. Recargá para ver la versión actual.",
+        "publishErrorTitle": "No se pudo publicar",
+        "publishError": "El borrador quedó guardado, pero la publicación falló. Revisá los campos y probá de nuevo.",
+        "saveErrorTitle": "No se pudo guardar",
+        "save": "Guardar borrador",
+        "saving": "Guardando…",
+        "publish": "Publicar",
+        "publishing": "Publicando…",
+        "creatingNext": "Creando la nueva versión…",
+        "saved": "Borrador guardado.",
+        "published": "Plantilla publicada."
+      }
+    },
     "calibrationGovernance": {
       "searching": "Consultando…",
       "link": "Auditoría, borradores y verificación",
@@ -10566,7 +10629,7 @@
           "publishTitle": "No se pudo publicar",
           "score": "Poné una nota entera entre 0 y 100.",
           "title": "No se pudo guardar",
-          "weight": "El peso tiene que ser mayor que 0 y como máximo 100."
+          "weight": "Poné un peso entero entre 1 y 100."
         },
         "example": "Ejemplo (opcional)",
         "intro": "Definí qué mira el evaluador en cada dimensión, cuánto pesa y cómo se ve un desempeño bajo, medio y alto. Los pesos tienen que sumar exactamente 100 %.",
@@ -10759,7 +10822,14 @@
         "name": "Nombre de la rúbrica",
         "create": "Crear rúbrica",
         "required": "Elegí una plantilla y poné un nombre.",
-        "noTemplates": "No hay plantillas publicadas. Pedíselas a un administrador."
+        "noTemplates": "No hay plantillas publicadas. Pedíselas a un administrador.",
+        "preview": {
+          "open": "Ver la plantilla",
+          "subtitle": "Versión {{ version }} · así arranca la rúbrica del curso",
+          "close": "Cerrar la vista previa",
+          "weight": "{{ weight }} %",
+          "noAnchor": "Sin descripción"
+        }
       },
       "goldenSet": {
         "title": "Golden Sets del curso",

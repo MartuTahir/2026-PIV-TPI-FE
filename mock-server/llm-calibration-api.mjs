@@ -227,9 +227,126 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   // ---- Rubrics ---------------------------------------------------------------------------
   const rubricBody = rubric => structuredClone(rubric);
 
+  // ---- Institutional rubric templates (ADMIN, `/admin/rubric-templates`) -------------------
+  // Shared by every course. Like the real service: create and save need the name and the five
+  // dimensions (422), saving needs If-Match with the current revision (409), only a draft is
+  // saved or published (409) and only a published one starts the next version (409). No DELETE.
+  const templates = [TEMPLATE];
+  const findTemplate = id => templates.find(item => item.id === id);
+  const templateAdminRoute = handler => (req, res) => {
+    const user = requireSession(req, res);
+    if (!user) return;
+    if (user.role !== 'ADMIN') {
+      problem(res, 403, 'forbidden', 'Solo un administrador gestiona las plantillas.');
+      return;
+    }
+    handler(req, res);
+  };
+  const templateInputError = body => {
+    const keys = new Set((body?.dimensions ?? []).map(dimension => dimension.key));
+    return !body?.name?.trim() || keys.size !== DIMENSIONS.length
+      ? 'La plantilla debe incluir nombre y las cinco dimensiones'
+      : null;
+  };
+
+  app.get(
+    '/api/llm/admin/rubric-templates',
+    templateAdminRoute((req, res) => send(res, 200, { items: templates.map(rubricBody) })),
+  );
+  app.get(
+    '/api/llm/admin/rubric-templates/:id',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      return template
+        ? send(res, 200, rubricBody(template))
+        : problem(res, 404, 'not_found', 'La plantilla no existe.');
+    }),
+  );
+  app.post(
+    '/api/llm/admin/rubric-templates',
+    templateAdminRoute((req, res) => {
+      const invalid = templateInputError(req.body);
+      if (invalid) return problem(res, 422, 'validation_error', invalid);
+      const template = {
+        id: randomUUID(),
+        family_id: randomUUID(),
+        version: 1,
+        name: req.body.name.trim(),
+        state: 'DRAFT',
+        revision: 1,
+        dimensions: structuredClone(req.body.dimensions),
+      };
+      templates.push(template);
+      res.location(`/api/llm/admin/rubric-templates/${template.id}`);
+      return send(res, 201, rubricBody(template));
+    }),
+  );
+  app.patch(
+    '/api/llm/admin/rubric-templates/:id',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      if (!template) return problem(res, 404, 'not_found', 'La plantilla no existe.');
+      const ifMatch = req.get('If-Match');
+      if (!ifMatch) return problem(res, 400, 'validation_error', 'Falta If-Match.');
+      const invalid = templateInputError(req.body);
+      if (invalid) return problem(res, 422, 'validation_error', invalid);
+      if (template.state !== 'DRAFT' || Number(ifMatch) !== template.revision)
+        return problem(res, 409, 'conflict', 'El borrador cambió; recargá antes de guardar');
+      Object.assign(template, {
+        name: req.body.name.trim(),
+        dimensions: structuredClone(req.body.dimensions),
+        revision: template.revision + 1,
+      });
+      return send(res, 200, rubricBody(template));
+    }),
+  );
+  app.post(
+    '/api/llm/admin/rubric-templates/:id/publish',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      if (!template) return problem(res, 404, 'not_found', 'La plantilla no existe.');
+      if (template.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'Sólo se publica un borrador');
+      const weights = template.dimensions.map(dimension => Number(dimension.weight ?? 0));
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      if (weights.some(weight => weight <= 0 || weight > 100) || Math.abs(total - 100) > 1e-9)
+        return problem(res, 422, 'validation_error', 'Rubric weights must total 100');
+      templates
+        .filter(item => item.family_id === template.family_id && item.state === 'PUBLISHED')
+        .forEach(item => (item.state = 'SUPERSEDED'));
+      template.state = 'PUBLISHED';
+      return send(res, 200);
+    }),
+  );
+  app.post(
+    '/api/llm/admin/rubric-templates/:id/next-version',
+    templateAdminRoute((req, res) => {
+      const template = findTemplate(req.params.id);
+      if (template?.state !== 'PUBLISHED')
+        return problem(res, 409, 'conflict', 'Sólo una plantilla publicada puede versionarse');
+      const next = {
+        ...rubricBody(template),
+        id: randomUUID(),
+        version:
+          Math.max(
+            ...templates.filter(item => item.family_id === template.family_id).map(i => i.version),
+          ) + 1,
+        state: 'DRAFT',
+        revision: 1,
+      };
+      templates.push(next);
+      res.location(`/api/llm/admin/rubric-templates/${next.id}`);
+      return send(res, 201, rubricBody(next));
+    }),
+  );
+
   app.get(
     '/api/llm/rubric-templates',
-    route((req, res) => send(res, 200, { items: [rubricBody(TEMPLATE)] })),
+    route((req, res) =>
+      send(res, 200, {
+        items: templates.filter(item => item.state === 'PUBLISHED').map(rubricBody),
+      }),
+    ),
   );
   app.get(
     '/api/llm/courses/:courseId/rubrics',
@@ -248,7 +365,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/courses/:courseId/rubrics',
     route((req, res, state) => {
       const { template_version_id: templateId, name } = req.body ?? {};
-      if (templateId !== TEMPLATE.id || !name?.trim())
+      const template = published(templates, templateId);
+      if (!template || !name?.trim())
         return problem(res, 400, 'validation_error', 'Elegí una plantilla y un nombre.');
       const rubric = {
         id: randomUUID(),
@@ -257,8 +375,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         name: name.trim(),
         state: 'DRAFT',
         revision: 1,
-        template_origin_version_id: TEMPLATE.id,
-        dimensions: templateDimensions(),
+        template_origin_version_id: template.id,
+        dimensions: structuredClone(template.dimensions),
       };
       state.rubrics.push(rubric);
       res.location(`/api/llm/courses/${req.params.courseId}/rubrics/${rubric.id}`);
