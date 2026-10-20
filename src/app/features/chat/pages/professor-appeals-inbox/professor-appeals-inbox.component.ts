@@ -6,11 +6,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericInput,
   GenericSpinner,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 import type { GenericTabItem } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
@@ -39,8 +41,10 @@ type ModerationTab = typeof TAB_APPEALS | typeof TAB_REPORTS;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericInput,
     GenericSpinner,
     GenericTabs,
+    TPipe,
     AppealCardComponent,
     AppealResolutionModalComponent,
     ReportCardComponent,
@@ -49,35 +53,32 @@ type ModerationTab = typeof TAB_APPEALS | typeof TAB_REPORTS;
   template: `
     <section
       class="appeals-inbox"
-      [class.appeals-inbox--compact]="compact()"
+      [class.appeals-inbox-compact]="compact()"
       aria-labelledby="inbox-title"
     >
       <!-- Section Header -->
-      <header class="appeals-inbox__header">
+      <header class="appeals-inbox-header">
         <div>
-          <h2 id="inbox-title" class="appeals-inbox__title">Bandeja de Moderación Docente</h2>
+          <h2 id="inbox-title" class="appeals-inbox-title">
+            {{ 'chat.moderationQueue.title' | t }}
+          </h2>
           @if (!compact()) {
-            <p class="appeals-inbox__subtitle">
-              Revise las apelaciones a bloqueos de IA y los mensajes reportados por los alumnos en
-              las salas grupales para emitir un dictamen pedagógico.
+            <p class="appeals-inbox-subtitle">
+              {{ 'chat.moderationQueue.subtitle' | t }}
             </p>
           }
         </div>
 
         @if (showsCourseField()) {
           <!-- Course Selector / Filter bar -->
-          <div class="appeals-inbox__course-bar">
-            <label for="course-id-input" class="appeals-inbox__course-label">
-              ID del Curso / Comisión:
-            </label>
-            <div class="appeals-inbox__course-input-row">
-              <input
+          <div class="appeals-inbox-course-bar">
+            <div class="appeals-inbox-course-input-row">
+              <generic-input
                 id="course-id-input"
-                type="text"
-                class="appeals-inbox__native-input"
-                [value]="activeCourseId()"
-                (change)="onCourseIdChange($event)"
-                placeholder="UUID de la comisión (ej. 3fa85f64...)"
+                [label]="'chat.moderationQueue.courseLabel' | t"
+                [placeholder]="'chat.moderationQueue.coursePlaceholder' | t"
+                [value]="activeCourseId() ?? ''"
+                (valueChange)="onCourseIdChange($event)"
               />
               <generic-button
                 variant="secondary"
@@ -85,7 +86,7 @@ type ModerationTab = typeof TAB_APPEALS | typeof TAB_REPORTS;
                 type="button"
                 (click)="refreshCurrent()"
               >
-                Actualizar
+                {{ 'chat.moderationQueue.refresh' | t }}
               </generic-button>
             </div>
           </div>
@@ -94,20 +95,19 @@ type ModerationTab = typeof TAB_APPEALS | typeof TAB_REPORTS;
 
       <!-- RBAC Security Check (BR-01) -->
       @if (!isAuthorized()) {
-        <div class="appeals-inbox__state-container">
-          <generic-callout tone="danger" title="Acceso Denegado (BR-01)">
+        <div class="appeals-inbox-state-container">
+          <generic-callout tone="danger" [title]="'chat.moderationQueue.accessDeniedTitle' | t">
             <p>
-              Esta pantalla está restringida exclusivamente a usuarios con rol Docente asignado al
-              curso o Administradores de la plataforma.
+              {{ 'chat.moderationQueue.accessDeniedMessage' | t }}
             </p>
           </generic-callout>
         </div>
       } @else if (!activeCourseId()) {
         <!-- Prompt to enter a course ID if not present in route -->
-        <div class="appeals-inbox__state-container">
+        <div class="appeals-inbox-state-container">
           <generic-empty-state
-            title="Seleccione una comisión"
-            description="Ingrese el identificador del curso arriba para consultar su cola de apelaciones pendientes."
+            [title]="'chat.moderationQueue.selectCourseTitle' | t"
+            [description]="'chat.moderationQueue.selectCourseDescription' | t"
           />
         </div>
       } @else {
@@ -122,52 +122,52 @@ type ModerationTab = typeof TAB_APPEALS | typeof TAB_REPORTS;
         @if (activeTab() === 'appeals') {
           <!-- Tab 1: AI Block Appeals -->
           @if (appealsResource.isLoading()) {
-            <div class="appeals-inbox__state-container">
-              <generic-spinner label="Cargando apelaciones de moderación..." />
+            <div class="appeals-inbox-state-container">
+              <generic-spinner [label]="'chat.moderationQueue.loadingAppeals' | t" />
             </div>
           } @else if (appealsResource.error()) {
-            <div class="appeals-inbox__state-container">
-              <generic-callout tone="red" title="Error al cargar la cola de apelaciones">
+            <div class="appeals-inbox-state-container">
+              <generic-callout tone="red" [title]="'chat.moderationQueue.errorAppealsTitle' | t">
                 <p>
-                  No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que
-                  el servicio de chat esté disponible y que posea permisos de docente sobre la
-                  comisión.
+                  {{ 'chat.moderationQueue.errorAppealsDescription' | t }}
                 </p>
                 @if (appealErrorDetail(); as detail) {
                   <p>{{ detail }}</p>
                 }
-                <div class="appeals-inbox__retry-row">
+                <div class="appeals-inbox-retry-row">
                   <generic-button
                     variant="ghost"
                     size="sm"
                     type="button"
                     (click)="refreshAppeals()"
                   >
-                    Reintentar
+                    {{ 'chat.moderationQueue.retry' | t }}
                   </generic-button>
                 </div>
               </generic-callout>
             </div>
           } @else if (pendingAppeals().length === 0) {
-            <div class="appeals-inbox__state-container">
+            <div class="appeals-inbox-state-container">
               <generic-empty-state
-                title="Sin apelaciones pendientes"
-                description="¡Al día! No hay mensajes bloqueados que requieran dictamen pedagógico en esta comisión."
+                [title]="'chat.moderationQueue.emptyAppealsTitle' | t"
+                [description]="'chat.moderationQueue.emptyAppealsDescription' | t"
               />
             </div>
           } @else {
-            <div class="appeals-inbox__stats-bar">
-              <span class="appeals-inbox__badge-count">
+            <div class="appeals-inbox-stats-bar">
+              <span class="appeals-inbox-badge-count">
                 <strong>{{ pendingAppeals().length }}</strong>
                 {{
-                  pendingAppeals().length === 1 ? 'apelación pendiente' : 'apelaciones pendientes'
+                  pendingAppeals().length === 1
+                    ? ('chat.moderationQueue.pendingAppealSingular' | t)
+                    : ('chat.moderationQueue.pendingAppealPlural' | t)
                 }}
               </span>
             </div>
 
-            <ul class="appeals-inbox__list" role="list">
+            <ul class="appeals-inbox-list" role="list">
               @for (item of pendingAppeals(); track item.appealId) {
-                <li class="appeals-inbox__item">
+                <li class="appeals-inbox-item">
                   <app-appeal-card
                     [appeal]="item"
                     (accept)="onAcceptAppeal(item)"
@@ -180,50 +180,52 @@ type ModerationTab = typeof TAB_APPEALS | typeof TAB_REPORTS;
         } @else {
           <!-- Tab 2: User Reported Messages -->
           @if (reportsResource.isLoading()) {
-            <div class="appeals-inbox__state-container">
-              <generic-spinner label="Cargando reportes de la sala..." />
+            <div class="appeals-inbox-state-container">
+              <generic-spinner [label]="'chat.moderationQueue.loadingReports' | t" />
             </div>
           } @else if (reportsResource.error()) {
-            <div class="appeals-inbox__state-container">
-              <generic-callout tone="red" title="Error al cargar los reportes">
+            <div class="appeals-inbox-state-container">
+              <generic-callout tone="red" [title]="'chat.moderationQueue.errorReportsTitle' | t">
                 <p>
-                  No se pudo obtener la lista de reportes para el curso indicado. Verifique que el
-                  servicio de chat esté disponible y que posea permisos de docente sobre la
-                  comisión.
+                  {{ 'chat.moderationQueue.errorReportsDescription' | t }}
                 </p>
                 @if (reportErrorDetail(); as detail) {
                   <p>{{ detail }}</p>
                 }
-                <div class="appeals-inbox__retry-row">
+                <div class="appeals-inbox-retry-row">
                   <generic-button
                     variant="ghost"
                     size="sm"
                     type="button"
                     (click)="refreshReports()"
                   >
-                    Reintentar
+                    {{ 'chat.moderationQueue.retry' | t }}
                   </generic-button>
                 </div>
               </generic-callout>
             </div>
           } @else if (pendingReports().length === 0) {
-            <div class="appeals-inbox__state-container">
+            <div class="appeals-inbox-state-container">
               <generic-empty-state
-                title="No hay reportes pendientes"
-                description="No hay mensajes denunciados pendientes de revisión docente en esta comisión."
+                [title]="'chat.moderationQueue.emptyReportsTitle' | t"
+                [description]="'chat.moderationQueue.emptyReportsDescription' | t"
               />
             </div>
           } @else {
-            <div class="appeals-inbox__stats-bar">
-              <span class="appeals-inbox__badge-count">
+            <div class="appeals-inbox-stats-bar">
+              <span class="appeals-inbox-badge-count">
                 <strong>{{ pendingReports().length }}</strong>
-                {{ pendingReports().length === 1 ? 'reporte pendiente' : 'reportes pendientes' }}
+                {{
+                  pendingReports().length === 1
+                    ? ('chat.moderationQueue.pendingReportSingular' | t)
+                    : ('chat.moderationQueue.pendingReportPlural' | t)
+                }}
               </span>
             </div>
 
-            <ul class="appeals-inbox__list" role="list">
+            <ul class="appeals-inbox-list" role="list">
               @for (item of pendingReports(); track item.reportId) {
-                <li class="appeals-inbox__item">
+                <li class="appeals-inbox-item">
                   <app-report-card
                     [report]="item"
                     (accept)="onAcceptReport(item)"
@@ -259,142 +261,7 @@ type ModerationTab = typeof TAB_APPEALS | typeof TAB_REPORTS;
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: flex;
-      flex: 1 1 auto;
-      width: 100%;
-      min-height: 100%;
-    }
-
-    .appeals-inbox {
-      display: grid;
-      align-content: center;
-      justify-items: center;
-      gap: 1.25rem;
-      width: 100%;
-      min-height: 100%;
-      padding: 1.5rem;
-      text-align: center;
-    }
-
-    .appeals-inbox__header,
-    .appeals-inbox__list,
-    .appeals-inbox__state-container,
-    .appeals-inbox__stats-bar,
-    .appeals-inbox__course-bar,
-    generic-tabs {
-      width: 100%;
-    }
-
-    .appeals-inbox__header {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1rem;
-      padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border-subtle, var(--tpi-border));
-    }
-
-    .appeals-inbox__title {
-      margin: 0 0 0.5rem;
-      font-size: var(--fs-title, 1.5rem);
-      font-weight: 700;
-      color: var(--text-primary, var(--tpi-text));
-    }
-
-    .appeals-inbox__subtitle {
-      margin: 0;
-      font-size: var(--fs-body, 0.95rem);
-      line-height: 1.5;
-      color: var(--text-muted, var(--tpi-text-secondary));
-    }
-
-    .appeals-inbox__course-bar {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--border-subtle, var(--tpi-border));
-      border-radius: var(--radius-control);
-      background: var(--bg-surface-alt, var(--tpi-surface));
-    }
-
-    .appeals-inbox__course-label {
-      font-size: var(--fs-caption, 0.85rem);
-      font-weight: 600;
-      color: var(--text-muted, var(--tpi-text-secondary));
-    }
-
-    .appeals-inbox__course-input-row {
-      display: flex;
-      gap: 0.5rem;
-      align-items: center;
-    }
-
-    .appeals-inbox__native-input {
-      flex: 1;
-      padding: 0.45rem 0.75rem;
-      border: 1px solid var(--border-control, var(--tpi-border));
-      border-radius: var(--radius-control);
-      background: var(--bg-surface, var(--tpi-surface));
-      color: var(--text-primary, var(--tpi-text));
-      font-size: var(--fs-body, 0.9rem);
-      outline: none;
-    }
-
-    .appeals-inbox__native-input:focus {
-      border-color: var(--tpi-primary);
-    }
-
-    .appeals-inbox__state-container {
-      padding: 2rem 0;
-    }
-
-    .appeals-inbox__retry-row {
-      margin-top: 0.75rem;
-    }
-
-    .appeals-inbox__stats-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0.5rem 0;
-    }
-
-    .appeals-inbox__badge-count {
-      font-size: var(--fs-caption, 0.9rem);
-      color: var(--tpi-text-secondary);
-    }
-
-    .appeals-inbox__list {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.25rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .appeals-inbox__item {
-      min-width: 0;
-      margin: 0;
-      padding: 0;
-    }
-
-    .appeals-inbox--compact {
-      grid-template-columns: minmax(0, 1fr);
-      align-content: start;
-      justify-items: stretch;
-      min-height: 0;
-      padding: 0.75rem;
-    }
-
-    .appeals-inbox--compact .appeals-inbox__title {
-      font-size: var(--fs-body);
-    }
-  `,
+  styleUrl: './professor-appeals-inbox.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfessorAppealsInboxComponent {
@@ -402,6 +269,7 @@ export class ProfessorAppealsInboxComponent {
   private readonly reportsService = inject(ChatReportsService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly route = inject(ActivatedRoute);
+  private readonly i18n = inject(I18nPort);
 
   /** Optional input when embedding component with predefined course. */
   readonly courseIdInput = input<string | null>(null);
@@ -468,12 +336,12 @@ export class ProfessorAppealsInboxComponent {
     return [
       {
         id: TAB_APPEALS,
-        label: 'Apelaciones de Bloqueo',
+        label: this.i18n.t('chat.moderationQueue.tabAppeals'),
         count: appealsCount > 0 ? appealsCount : undefined,
       },
       {
         id: TAB_REPORTS,
-        label: 'Reportes de la Sala',
+        label: this.i18n.t('chat.moderationQueue.tabReports'),
         count: reportsCount > 0 ? reportsCount : undefined,
       },
     ];
@@ -528,9 +396,8 @@ export class ProfessorAppealsInboxComponent {
   }
 
   /** Updates the selected course id from user input. */
-  onCourseIdChange(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.selectedCourseId.set(target.value.trim() || null);
+  onCourseIdChange(value: string): void {
+    this.selectedCourseId.set(value.trim() || null);
   }
 
   /** Reloads both moderation resources. */

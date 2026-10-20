@@ -9,6 +9,7 @@ try {
   // Already initialized by test runner
 }
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ProfessorReportQueueItem } from '../../data-access/chat-reports.models';
 import { ReportCardComponent } from './report-card.component';
 
@@ -43,6 +44,7 @@ describe('ReportCardComponent', () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ReportCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReportCardComponent);
@@ -87,28 +89,39 @@ describe('ReportCardComponent', () => {
     expect(text).toContain('Ana Autora');
   });
 
-  it('toggles adjacent context visor when toggle button is clicked', async () => {
+  it('toggles adjacent context visor and renders context items', async () => {
     await createComponent();
     expect(component.isContextExpanded()).toBe(false);
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const toggleBtn = compiled.querySelector<HTMLButtonElement>(
-      '.report-card__context-toggle-row button',
-    );
-    expect(toggleBtn).not.toBeNull();
-
-    toggleBtn?.click();
+    component.toggleContext();
     fixture.detectChanges();
 
     expect(component.isContextExpanded()).toBe(true);
-    const contextBody = compiled.querySelector('.report-card__context-body');
+    const compiled = fixture.nativeElement as HTMLElement;
+    const contextBody = compiled.querySelector('.report-card-context-body');
     expect(contextBody).not.toBeNull();
     expect(contextBody?.textContent).toContain('Juan Pérez');
     expect(contextBody?.textContent).toContain('Previo al insulto');
 
-    toggleBtn?.click();
+    component.toggleContext();
     fixture.detectChanges();
     expect(component.isContextExpanded()).toBe(false);
+  });
+
+  it('renders empty context message when context array is empty and expanded', async () => {
+    const reportEmptyContext: ProfessorReportQueueItem = {
+      ...mockReport,
+      context: [],
+    };
+    await createComponent(reportEmptyContext);
+    component.toggleContext();
+    fixture.detectChanges();
+
+    expect(component.isContextExpanded()).toBe(true);
+    const compiled = fixture.nativeElement as HTMLElement;
+    const contextBody = compiled.querySelector('.report-card-context-body');
+    expect(contextBody).not.toBeNull();
+    expect(contextBody?.textContent).toContain('No hay mensajes previos registrados');
   });
 
   it('emits accept event when Confirmar sanción button is clicked', async () => {

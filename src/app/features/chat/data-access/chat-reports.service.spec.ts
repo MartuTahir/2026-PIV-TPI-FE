@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import type {
-  CreateChatReportPayload,
   ChatReportCreatedResponse,
+  CreateChatReportPayload,
   ProfessorReportQueueItem,
   ResolveReportPayload,
   ResolveReportResult,
@@ -97,7 +97,7 @@ describe('ChatReportsService', () => {
     service = injector.get(ChatReportsService);
   });
 
-  it('submits a new report via POST to /notifications/chat/messages/:messageId/report', () => {
+  it('submits a new report via POST to /chat/reports/messages/:messageId', () => {
     const payload: CreateChatReportPayload = {
       reason: 'HARASSMENT',
       comment: 'Lenguaje agresivo.',
@@ -108,22 +108,20 @@ describe('ChatReportsService', () => {
       result = res;
     });
 
-    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages/msg-1/report');
+    expect(httpStub.postEndpoint).toBe('/chat/reports/messages/msg-1');
     expect(httpStub.postBody).toEqual(payload);
     expect(result?.incidentId).toBe('inc-1');
     expect(result?.status).toBe('ABIERTO');
   });
 
-  it('declares reactive resource targeting GET /notifications/chat/professor/courses/:courseId/reports', () => {
+  it('declares reactive resource targeting GET /chat/reports/professor/courses/:courseId/reports', () => {
     const courseId = signal<string | null>('course-101');
     const status = signal<string>('PENDING');
 
     service.getReportsResource(courseId, status);
 
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe(
-      '/notifications/chat/professor/courses/course-101/reports?status=PENDING',
-    );
+    expect(request.url).toBe('/chat/reports/professor/courses/course-101/reports?status=PENDING');
   });
 
   it('returns undefined from resource requestFn when courseId is null', () => {
@@ -133,20 +131,6 @@ describe('ChatReportsService', () => {
 
     const request = httpStub.capturedRequestFns[0]();
     expect(request).toBeUndefined();
-  });
-
-  it('executes imperative getReports query with status param', () => {
-    let result: ProfessorReportQueueItem[] | undefined;
-
-    service.getReports('course-101', 'PENDING').subscribe(items => {
-      result = items;
-    });
-
-    expect(httpStub.getEndpoint).toBe('/notifications/chat/professor/courses/course-101/reports');
-    expect(httpStub.getOptions?.params).toEqual({ status: 'PENDING' });
-    expect(result).toHaveLength(1);
-    expect(result?.[0].reportId).toBe('rep-1');
-    expect(result?.[0].llmEvaluation?.decision).toBe('BLOCK');
   });
 
   it('executes resolveReport PATCH mutation with resolution payload', () => {
@@ -160,8 +144,9 @@ describe('ChatReportsService', () => {
       result = res;
     });
 
-    expect(httpStub.patchEndpoint).toBe('/notifications/chat/professor/reports/rep-1/resolve');
+    expect(httpStub.patchEndpoint).toBe('/chat/reports/professor/reports/rep-1/resolve');
     expect(httpStub.patchBody).toEqual(payload);
+    expect(result?.reportId).toBe('rep-1');
     expect(result?.status).toBe('ACCEPTED');
   });
 });

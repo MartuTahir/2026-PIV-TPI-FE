@@ -13,6 +13,7 @@ try {
   // Already initialized by test runner
 }
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
@@ -128,6 +129,7 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
     await TestBed.configureTestingModule({
       imports: [ProfessorAppealsInboxComponent],
       providers: [
+        provideSpanishI18n(),
         { provide: AppealsService, useValue: appealsService },
         { provide: ChatReportsService, useValue: reportsService },
         { provide: TokenStoreService, useValue: stubTokenStore(isAuthorized) },
@@ -147,6 +149,27 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  it('renders localized i18n texts for title, tabs and course input', async () => {
+    await createComponent(true);
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.textContent).toContain('Bandeja de Moderación Docente');
+    expect(compiled.textContent).toContain('Gestión de apelaciones y mensajes reportados');
+    expect(component.tabItems()[0].label).toBe('Apelaciones de Bloqueo');
+    expect(component.tabItems()[1].label).toBe('Reportes de la Sala');
+  });
+
+  it('ignores onTabChange with an unknown tab id', async () => {
+    await createComponent(true);
+    expect(component.activeTab()).toBe('appeals');
+
+    component.onTabChange('unknown-tab');
+    expect(component.activeTab()).toBe('appeals');
+
+    component.onTabChange({ id: 'invalid-tab', label: 'Invalid' });
+    expect(component.activeTab()).toBe('appeals');
+  });
 
   it('renders BR-01 access denied callout if user is STUDENT', async () => {
     await createComponent(false);

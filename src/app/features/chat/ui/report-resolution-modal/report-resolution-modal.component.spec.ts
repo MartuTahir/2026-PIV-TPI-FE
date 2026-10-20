@@ -10,6 +10,7 @@ try {
   // Already initialized by test runner
 }
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChatReportsService } from '../../data-access/chat-reports.service';
 import type {
   ProfessorReportQueueItem,
@@ -56,7 +57,10 @@ describe('ReportResolutionModalComponent', () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ReportResolutionModalComponent],
-      providers: [{ provide: ChatReportsService, useValue: reportsServiceMock }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ChatReportsService, useValue: reportsServiceMock },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReportResolutionModalComponent);
@@ -137,6 +141,27 @@ describe('ReportResolutionModalComponent', () => {
     expect(component.isCommentTooLong()).toBe(true);
     expect(component.isFormValid()).toBe(false);
 
+    component.onSubmit();
+    expect(reportsServiceMock.resolveReport).not.toHaveBeenCalled();
+  });
+
+  it('does not submit when action or report are null', async () => {
+    await createComponent('ACCEPTED');
+    Object.defineProperty(component, 'report', {
+      value: () => null,
+      configurable: true,
+    });
+    component.onSubmit();
+    expect(reportsServiceMock.resolveReport).not.toHaveBeenCalled();
+
+    Object.defineProperty(component, 'report', {
+      value: () => sampleReport,
+      configurable: true,
+    });
+    Object.defineProperty(component, 'action', {
+      value: () => null,
+      configurable: true,
+    });
     component.onSubmit();
     expect(reportsServiceMock.resolveReport).not.toHaveBeenCalled();
   });

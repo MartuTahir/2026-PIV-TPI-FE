@@ -4645,7 +4645,57 @@
       "actionBlock": "Confirm sanction",
       "actionDismiss": "Dismiss report",
       "resolveSuccess": "Verdict registered successfully.",
-      "resolveError": "Could not register report verdict."
+      "resolveError": "Could not register report verdict.",
+      "courseLabel": "Course / Section ID:",
+      "coursePlaceholder": "Course section UUID (e.g. 3fa85f64...)",
+      "refresh": "Refresh",
+      "retry": "Retry",
+      "accessDeniedTitle": "Access Denied (BR-01)",
+      "accessDeniedMessage": "This screen is restricted to users with the Teacher role assigned to the course or platform Administrators.",
+      "selectCourseTitle": "Select a course section",
+      "selectCourseDescription": "Enter the course identifier above to check its pending moderation queue.",
+      "loadingAppeals": "Loading moderation appeals...",
+      "errorAppealsTitle": "Error loading appeals queue",
+      "errorAppealsDescription": "Could not load the appeals list for this course. Verify that the chat service is available and that you have teacher permissions.",
+      "emptyAppealsTitle": "No pending appeals",
+      "emptyAppealsDescription": "All caught up! There are no blocked messages requiring teacher review in this course.",
+      "pendingAppealSingular": "pending appeal",
+      "pendingAppealPlural": "pending appeals",
+      "loadingReports": "Loading channel reports...",
+      "errorReportsTitle": "Error loading reports",
+      "errorReportsDescription": "Could not load the reports list for this course. Verify that the chat service is available and that you have teacher permissions.",
+      "pendingReportSingular": "pending report",
+      "pendingReportPlural": "pending reports",
+      "severityHigh": "High Severity",
+      "severityMedium": "Medium Severity",
+      "severityLow": "Low Severity",
+      "showContext": "▼ View prior context (-2 messages)",
+      "hideContext": "▲ Hide prior context",
+      "emptyContext": "No previous messages recorded in the immediate context.",
+      "cardAriaLabel": "Report on message by {{ author }}, reported by {{ reporter }}, reason {{ reason }}",
+      "closeModal": "Close report resolution dialog",
+      "modalSanctionTitle": "Confirm sanction on message",
+      "modalDismissTitle": "Dismiss report",
+      "modalSanctionSubtitle": "The reported message will remain blocked and the infraction will be confirmed.",
+      "modalDismissSubtitle": "The report will be dismissed and the message will remain visible in the channel.",
+      "resolveErrorTitle": "Error recording verdict",
+      "resolutionCommentLabel": "Teacher comment / Justification (optional)",
+      "resolutionCommentHint": "Enter an observation or pedagogical justification for the moderation log (maximum 500 characters).",
+      "resolutionCommentPlaceholder": "Write justification or feedback here...",
+      "resolutionCommentError": "Comment cannot exceed 500 characters.",
+      "submittingVerdict": "Submitting verdict...",
+      "studentLegajo": "File ID: {{ legajo }}",
+      "studentDescargo": "Student Justification",
+      "showAppealContext": "▼ View adjacent context",
+      "hideAppealContext": "▲ Hide adjacent context",
+      "prevMessage": "Previous message:",
+      "blockedMessageLabel": "Blocked message:",
+      "nextMessage": "Subsequent message:",
+      "startOfConversation": "(Beginning of conversation / No previous message)",
+      "endOfConversation": "(End of conversation / No subsequent message)",
+      "actionAllow": "Allow message",
+      "actionKeepBlocked": "Block message",
+      "appealCardAriaLabel": "Appeal from {{ student }}, file ID {{ legajo }}, category {{ category }}"
     },
     "courseChannel": {
       "title": "Group room",
@@ -5437,7 +5487,9 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "alerts": {
+      "thresholdsCaption": "Configured alert thresholds"
+    },
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results"
@@ -5970,7 +6022,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
+      "ingestion": {
+        "eventsCaption": "Latest ingestion events of the topic"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
@@ -7912,22 +7966,46 @@
           "name": "Base XP by difficulty",
           "description": "Experience for each difficulty."
         },
-        "PAR02": { "name": "XP by complexity", "description": "Experience by complexity." },
+        "PAR02": {
+          "name": "XP by complexity",
+          "description": "Experience by complexity."
+        },
         "PAR03": {
           "name": "Coins per challenge",
           "description": "Coins for completing a challenge."
         },
-        "PAR04": { "name": "Quality variation", "description": "Quality variation margin." },
-        "PAR05": { "name": "AI adjustment", "description": "Adjustment from assisted evaluation." },
-        "PAR08": { "name": "Experience value", "description": "Value used by Courses." },
-        "PAR09": { "name": "Level curve", "description": "Experience required per level." },
+        "PAR04": {
+          "name": "Quality variation",
+          "description": "Quality variation margin."
+        },
+        "PAR05": {
+          "name": "AI adjustment",
+          "description": "Adjustment from assisted evaluation."
+        },
+        "PAR08": {
+          "name": "Experience value",
+          "description": "Value used by Courses."
+        },
+        "PAR09": {
+          "name": "Level curve",
+          "description": "Experience required per level."
+        },
         "PAR12": {
           "name": "Initial and maximum lives",
           "description": "Initial amount and maximum lives."
         },
-        "PAR13": { "name": "Maximum attempts", "description": "Maximum number of attempts." },
-        "PAR19": { "name": "Passing percentage", "description": "Percentage required to pass." },
-        "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
+        "PAR13": {
+          "name": "Maximum attempts",
+          "description": "Maximum number of attempts."
+        },
+        "PAR19": {
+          "name": "Passing percentage",
+          "description": "Percentage required to pass."
+        },
+        "PAR20": {
+          "name": "Resolution time",
+          "description": "Time allowed to solve."
+        }
       }
     },
     "common": {
@@ -12827,13 +12905,21 @@
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
-      "columns": { "title": "Title", "type": "Type", "difficulty": "Difficulty" },
+      "columns": {
+        "title": "Title",
+        "type": "Type",
+        "difficulty": "Difficulty"
+      },
       "search": "Search by name",
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
-      "types": { "ALL": "All", "THEORETICAL": "Theoretical", "PRACTICAL": "Practical" }
+      "types": {
+        "ALL": "All",
+        "THEORETICAL": "Theoretical",
+        "PRACTICAL": "Practical"
+      }
     },
     "createChallenge": "Create a new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",

@@ -43,6 +43,25 @@ describe('ChatMessageReportModalComponent', () => {
     expect(component.canSubmit()).toBe(false);
   });
 
+  it('blocks submission and exposes commentError when comment length exceeds 500 characters', () => {
+    const submitted = vi.fn();
+    component.submitted.subscribe(submitted);
+
+    component.selectedReason.set('HARASSMENT');
+    component.comment.set('a'.repeat(501));
+
+    expect(component.canSubmit()).toBe(false);
+    expect(component.commentError()).toBe('El comentario no puede superar los 500 caracteres.');
+
+    component.submit({ preventDefault: vi.fn() } as unknown as SubmitEvent);
+    expect(submitted).not.toHaveBeenCalled();
+
+    const shortcutEvent = { preventDefault: vi.fn() } as unknown as Event;
+    component.submitFromShortcut(shortcutEvent);
+    expect(submitted).not.toHaveBeenCalled();
+    expect(shortcutEvent.preventDefault).toHaveBeenCalled();
+  });
+
   it('emits messageId and selected reason category when valid', () => {
     const submitted = vi.fn();
     component.submitted.subscribe(submitted);
@@ -87,6 +106,7 @@ describe('ChatMessageReportModalComponent', () => {
     component.submitFromShortcut(event);
 
     expect(submitted).toHaveBeenCalledOnce();
+    expect(event.preventDefault).toHaveBeenCalled();
   });
 
   it('emits cancelled output on modal close', () => {

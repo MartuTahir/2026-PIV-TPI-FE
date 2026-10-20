@@ -1,49 +1,49 @@
-import { Injectable, inject, Signal, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, Signal, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService } from '../../../core/http/http-generic.service';
 import type {
-  CreateChatReportPayload,
   ChatReportCreatedResponse,
+  CreateChatReportPayload,
   ProfessorReportQueueItem,
   ResolveReportPayload,
   ResolveReportResult,
 } from './chat-reports.models';
 
-const REPORTS_API = '/notifications/chat';
+const REPORTS_API = '/chat/reports';
 
 /**
- * Data-access service for chat message reporting and teacher review.
+ * Service orchestrating chat message report operations for students and professors (HU 5/3).
  */
 @Injectable({ providedIn: 'root' })
 export class ChatReportsService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Submits a report for an offensive or harmful message in a chat channel.
-   * Target endpoint: POST /api/notifications/chat/messages/{messageId}/report
+   * Reports a chat message as inappropriate or violating community guidelines.
    *
-   * @param messageId Unique identifier of the message to report.
-   * @param payload Closed catalog reason and optional justification comment.
-   * @returns Observable emitting the created report incident summary.
+   * @param messageId Identifier of the message being reported.
+   * @param payload Reason category and optional contextual comment.
+   * @returns Observable with report ID and status.
    */
   createReport(
     messageId: string,
     payload: CreateChatReportPayload,
   ): Observable<ChatReportCreatedResponse> {
     return this.http.post<ChatReportCreatedResponse, CreateChatReportPayload>(
-      `${REPORTS_API}/messages/${messageId}/report`,
+      `${REPORTS_API}/messages/${messageId}`,
       payload,
     );
   }
 
   /**
-   * Declarative Signal-based query for pending reports of a course using httpResource.
+   * Declarative reactive resource fetching reported messages for a course.
+   * Automatically re-fetches whenever `courseId` or `status` signal modifies.
    *
-   * @param courseId Signal emitting the unique course identifier.
-   * @param status Signal emitting the report status filter (defaults to PENDING).
-   * @returns HttpResourceRef containing the list of reports.
+   * @param courseId Reactive course UUID signal.
+   * @param status Reactive status filter signal (defaults to PENDING).
+   * @returns HttpResourceRef with the report list and reactive status.
    */
   getReportsResource(
     courseId: Signal<string | null>,
@@ -58,22 +58,6 @@ export class ChatReportsService {
         url: `${REPORTS_API}/professor/courses/${id}/reports?status=${status()}`,
       };
     });
-  }
-
-  /**
-   * Imperative GET query for reports of a course.
-   *
-   * @param courseId Course UUID.
-   * @param status Status filter (defaults to PENDING).
-   * @returns Observable with the report queue items.
-   */
-  getReports(courseId: string, status = 'PENDING'): Observable<ProfessorReportQueueItem[]> {
-    return this.http.get<ProfessorReportQueueItem[]>(
-      `${REPORTS_API}/professor/courses/${courseId}/reports`,
-      {
-        params: { status },
-      },
-    );
   }
 
   /**

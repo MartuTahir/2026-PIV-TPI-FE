@@ -1,20 +1,29 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { ArcadeTone, GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   ProfessorReportQueueItem,
   ReportReasonCategory,
 } from '../../data-access/chat-reports.models';
 
-const REASON_LABELS: Record<ReportReasonCategory, string> = {
-  HARASSMENT: 'Acoso o intimidación',
-  INAPPROPRIATE_CONTENT: 'Contenido inapropiado',
-  HATE_SPEECH: 'Discurso de odio',
-  SPAM: 'Spam o publicidad',
-  VIOLENCE: 'Violencia o amenazas',
-  OTHER: 'Otro motivo',
+const REASON_I18N_KEYS: Record<ReportReasonCategory, string> = {
+  HARASSMENT: 'chat.report.reasons.harassment',
+  INAPPROPRIATE_CONTENT: 'chat.report.reasons.inappropriateContent',
+  HATE_SPEECH: 'chat.report.reasons.hateSpeech',
+  SPAM: 'chat.report.reasons.spam',
+  VIOLENCE: 'chat.report.reasons.violence',
+  OTHER: 'chat.report.reasons.other',
 };
 
 /**
@@ -24,30 +33,32 @@ const REASON_LABELS: Record<ReportReasonCategory, string> = {
 @Component({
   selector: 'app-report-card',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton],
+  imports: [DatePipe, GenericBadge, GenericButton, TPipe],
   template: `
     <article class="report-card" role="article" [attr.aria-label]="cardAriaLabel()">
       <!-- Header: Author, reporter and incident metadata -->
-      <header class="report-card__header">
-        <div class="report-card__user-info">
-          <span class="report-card__avatar" aria-hidden="true">
+      <header class="report-card-header">
+        <div class="report-card-user-info">
+          <span class="report-card-avatar" aria-hidden="true">
             {{ authorInitials() }}
           </span>
           <div>
-            <span class="report-card__section-label">Autor del mensaje</span>
-            <h3 class="report-card__author-name">{{ report().authorName }}</h3>
-            <span class="report-card__reporter-note">
-              Denunciado por:
+            <span class="report-card-section-label">
+              {{ 'chat.moderationQueue.author' | t }}
+            </span>
+            <h3 class="report-card-author-name">{{ report().authorName }}</h3>
+            <span class="report-card-reporter-note">
+              {{ 'chat.moderationQueue.reportedBy' | t }}:
               <strong>{{ report().reporterName }}</strong>
             </span>
           </div>
         </div>
 
-        <div class="report-card__meta">
-          <time class="report-card__date" [attr.datetime]="report().reportedAt">
+        <div class="report-card-meta">
+          <time class="report-card-date" [attr.datetime]="report().reportedAt">
             {{ report().reportedAt | date: 'dd/MM/yyyy HH:mm' }}
           </time>
-          <div class="report-card__badges">
+          <div class="report-card-badges">
             <generic-badge tone="secondary" appearance="outline" size="sm">
               {{ reasonLabel() }}
             </generic-badge>
@@ -65,39 +76,42 @@ const REASON_LABELS: Record<ReportReasonCategory, string> = {
       </header>
 
       <!-- Main Content: Reported message & reporter motive -->
-      <div class="report-card__content">
+      <div class="report-card-content">
         <!-- Reported Message Body -->
-        <div class="report-card__reported-section">
-          <span class="report-card__section-label">
+        <div class="report-card-reported-section">
+          <span class="report-card-section-label">
             <span
-              class="report-card__status-indicator report-card__status-indicator--danger"
+              class="report-card-status-indicator report-card-indicator-danger"
               aria-hidden="true"
             ></span>
-            Mensaje denunciado
+            {{ 'chat.moderationQueue.reportedMessage' | t }}
           </span>
-          <blockquote class="report-card__reported-message">
+          <blockquote class="report-card-reported-message">
             "{{ report().reportedContent }}"
           </blockquote>
         </div>
 
         <!-- Reporter Reason / Comment -->
-        <div class="report-card__reason-section">
-          <span class="report-card__section-label">
+        <div class="report-card-reason-section">
+          <span class="report-card-section-label">
             <span
-              class="report-card__status-indicator report-card__status-indicator--warning"
+              class="report-card-status-indicator report-card-indicator-warning"
               aria-hidden="true"
             ></span>
-            Motivo del reporte
+            {{ 'chat.moderationQueue.reason' | t }}
           </span>
-          <p class="report-card__reason-text">
+          <p class="report-card-reason-text">
             {{ report().reasonComment || reasonLabel() }}
           </p>
         </div>
       </div>
 
       <!-- Adjacent Context Visor (-2, -1 messages) -->
-      <section class="report-card__context" aria-label="Contexto previo del canal">
-        <div class="report-card__context-toggle-row">
+      <section
+        class="report-card-context"
+        [attr.aria-label]="'chat.moderationQueue.adjacentContext' | t"
+      >
+        <div class="report-card-context-toggle-row">
           <generic-button
             variant="ghost"
             size="sm"
@@ -108,8 +122,8 @@ const REASON_LABELS: Record<ReportReasonCategory, string> = {
           >
             {{
               isContextExpanded()
-                ? '▲ Ocultar contexto previo'
-                : '▼ Ver contexto previo (-2 mensajes)'
+                ? ('chat.moderationQueue.hideContext' | t)
+                : ('chat.moderationQueue.showContext' | t)
             }}
           </generic-button>
         </div>
@@ -117,21 +131,21 @@ const REASON_LABELS: Record<ReportReasonCategory, string> = {
         @if (isContextExpanded()) {
           <div
             [id]="'context-visor-' + report().reportId"
-            class="report-card__context-body"
+            class="report-card-context-body"
             role="region"
-            aria-label="Mensajes previos en el canal"
+            [attr.aria-label]="'chat.moderationQueue.adjacentContext' | t"
           >
             @if (report().context.length === 0) {
-              <p class="report-card__context-empty">
-                No hay mensajes previos registrados en el contexto inmediato.
+              <p class="report-card-context-empty">
+                {{ 'chat.moderationQueue.emptyContext' | t }}
               </p>
             } @else {
               @for (ctx of report().context; track ctx.position) {
-                <div class="report-card__context-item">
-                  <span class="report-card__context-sender">
+                <div class="report-card-context-item">
+                  <span class="report-card-context-sender">
                     [{{ ctx.position }}] {{ ctx.senderName }}:
                   </span>
-                  <p class="report-card__context-text">{{ ctx.text }}</p>
+                  <p class="report-card-context-text">{{ ctx.text }}</p>
                 </div>
               }
             }
@@ -140,225 +154,22 @@ const REASON_LABELS: Record<ReportReasonCategory, string> = {
       </section>
 
       <!-- Action Buttons for Teacher Verdict -->
-      <footer class="report-card__actions">
+      <footer class="report-card-actions">
         <generic-button variant="danger" size="sm" type="button" (click)="onAccept()">
-          Confirmar sanción
+          {{ 'chat.moderationQueue.actionBlock' | t }}
         </generic-button>
         <generic-button variant="secondary" size="sm" type="button" (click)="onReject()">
-          Desestimar denuncia
+          {{ 'chat.moderationQueue.actionDismiss' | t }}
         </generic-button>
       </footer>
     </article>
   `,
-  styles: `
-    :host {
-      display: block;
-      width: 100%;
-    }
-
-    .report-card {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      padding: 1.25rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-      text-align: left;
-      transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-    }
-
-    .report-card:hover {
-      border-color: var(--tpi-primary);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    }
-
-    .report-card__header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding-bottom: 0.85rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-
-    .report-card__user-info {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .report-card__avatar {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2.5rem;
-      height: 2.5rem;
-      border-radius: 9999px;
-      background: var(--tpi-primary);
-      color: var(--tpi-surface);
-      font-weight: 600;
-      font-size: var(--fs-caption);
-    }
-
-    .report-card__author-name {
-      margin: 0;
-      font-size: var(--fs-body);
-      font-weight: 600;
-      color: var(--tpi-text);
-    }
-
-    .report-card__reporter-note {
-      font-size: var(--fs-caption);
-      color: var(--tpi-text-secondary);
-    }
-
-    .report-card__meta {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 0.35rem;
-    }
-
-    .report-card__date {
-      font-size: var(--fs-caption);
-      color: var(--tpi-text-secondary);
-    }
-
-    .report-card__badges {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .report-card__content {
-      display: grid;
-      gap: 1rem;
-    }
-
-    .report-card__section-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.35rem;
-      font-size: var(--fs-caption);
-      font-weight: 600;
-      color: var(--tpi-text-secondary);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .report-card__status-indicator {
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: 9999px;
-    }
-
-    .report-card__status-indicator--danger {
-      background: var(--tpi-danger);
-    }
-
-    .report-card__status-indicator--warning {
-      background: var(--tpi-warning);
-    }
-
-    .report-card__reported-section {
-      padding: 0.75rem 1rem;
-      border-left: 3px solid var(--tpi-danger);
-      border-radius: 0 var(--radius-control) var(--radius-control) 0;
-      background: var(--tpi-surface);
-    }
-
-    .report-card__reported-message {
-      margin: 0;
-      font-size: var(--fs-body);
-      line-height: 1.5;
-      color: var(--tpi-text);
-      font-style: italic;
-    }
-
-    .report-card__reason-section {
-      padding: 0.75rem 1rem;
-      border-left: 3px solid var(--tpi-warning);
-      border-radius: 0 var(--radius-control) var(--radius-control) 0;
-      background: var(--tpi-surface);
-    }
-
-    .report-card__reason-text {
-      margin: 0;
-      font-size: var(--fs-body);
-      line-height: 1.5;
-      color: var(--tpi-text);
-    }
-
-    .report-card__context {
-      margin-top: 0.5rem;
-    }
-
-    .report-card__context-toggle-row {
-      display: flex;
-      justify-content: flex-start;
-    }
-
-    .report-card__context-body {
-      display: grid;
-      gap: 0.5rem;
-      margin-top: 0.5rem;
-      padding: 0.75rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-    }
-
-    .report-card__context-empty {
-      margin: 0;
-      font-size: var(--fs-caption);
-      color: var(--tpi-text-secondary);
-      font-style: italic;
-    }
-
-    .report-card__context-item {
-      display: flex;
-      flex-direction: column;
-      gap: 0.2rem;
-      padding-bottom: 0.4rem;
-      border-bottom: 1px dashed var(--tpi-border);
-    }
-
-    .report-card__context-item:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    .report-card__context-sender {
-      font-size: var(--fs-caption);
-      font-weight: 600;
-      color: var(--tpi-text-secondary);
-    }
-
-    .report-card__context-text {
-      margin: 0;
-      font-size: var(--fs-body);
-      color: var(--tpi-text);
-    }
-
-    .report-card__actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      margin-top: 0.5rem;
-      padding-top: 0.85rem;
-      border-top: 1px solid var(--tpi-border);
-    }
-  `,
+  styleUrl: './report-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The report item to display. */
   readonly report = input.required<ProfessorReportQueueItem>();
 
@@ -373,84 +184,65 @@ export class ReportCardComponent {
 
   /** Initials computed from the author name for avatar badge. */
   readonly authorInitials = computed(() => {
-    try {
-      const name = this.report().authorName ?? '';
-      const parts = name.trim().split(/\s+/);
-      if (parts.length >= 2) {
-        return (parts[0][0] + parts[1][0]).toUpperCase();
-      }
-      return name.slice(0, 2).toUpperCase() || 'AU';
-    } catch {
-      return 'AU';
+    const name = this.report().authorName ?? '';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
     }
+    return name.slice(0, 2).toUpperCase() || 'AU';
   });
 
-  /** Human-readable label for report reason category. */
+  /** Human-readable localized label for report reason category. */
   readonly reasonLabel = computed(() => {
-    try {
-      const category = this.report().reasonCategory;
-      return REASON_LABELS[category] ?? category;
-    } catch {
-      return '';
-    }
+    const category = this.report().reasonCategory;
+    const key = REASON_I18N_KEYS[category];
+    return key ? this.i18n.t(key) : category;
   });
 
   /** Visual tone for severity badge. */
   readonly severityTone = computed<ArcadeTone>(() => {
-    try {
-      const sev = (this.report().llmEvaluation?.severity ?? '').toUpperCase();
-      if (sev === 'HIGH') {
-        return 'red';
-      }
-      if (sev === 'MEDIUM') {
-        return 'gold';
-      }
-      return 'cyan';
-    } catch {
-      return 'cyan';
+    const sev = (this.report().llmEvaluation?.severity ?? '').toUpperCase();
+    if (sev === 'HIGH') {
+      return 'red';
     }
+    if (sev === 'MEDIUM') {
+      return 'gold';
+    }
+    return 'cyan';
   });
 
   /** Localized label for severity badge. */
   readonly severityLabel = computed(() => {
-    try {
-      const sev = (this.report().llmEvaluation?.severity ?? '').toUpperCase();
-      if (sev === 'HIGH') {
-        return 'Severidad Alta';
-      }
-      if (sev === 'MEDIUM') {
-        return 'Severidad Media';
-      }
-      return 'Severidad Baja';
-    } catch {
-      return 'Severidad Baja';
+    const sev = (this.report().llmEvaluation?.severity ?? '').toUpperCase();
+    if (sev === 'HIGH') {
+      return this.i18n.t('chat.moderationQueue.severityHigh');
     }
+    if (sev === 'MEDIUM') {
+      return this.i18n.t('chat.moderationQueue.severityMedium');
+    }
+    return this.i18n.t('chat.moderationQueue.severityLow');
   });
 
   /** Visual tone for LLM decision badge. */
   readonly decisionTone = computed<ArcadeTone>(() => {
-    try {
-      const dec = (this.report().llmEvaluation?.decision ?? '').toUpperCase();
-      if (dec === 'BLOCK') {
-        return 'red';
-      }
-      if (dec === 'ALLOW') {
-        return 'green';
-      }
-      return 'gold';
-    } catch {
-      return 'gold';
+    const dec = (this.report().llmEvaluation?.decision ?? '').toUpperCase();
+    if (dec === 'BLOCK') {
+      return 'red';
     }
+    if (dec === 'ALLOW') {
+      return 'green';
+    }
+    return 'gold';
   });
 
   /** Accessible label for the card article. */
   readonly cardAriaLabel = computed(() => {
-    try {
-      const item = this.report();
-      return `Reporte sobre mensaje de ${item.authorName}, denunciado por ${item.reporterName}, motivo ${this.reasonLabel()}`;
-    } catch {
-      return '';
-    }
+    const item = this.report();
+    return this.i18n.t('chat.moderationQueue.cardAriaLabel', {
+      author: item.authorName,
+      reporter: item.reporterName,
+      reason: this.reasonLabel(),
+    });
   });
 
   /** Toggles the adjacent context visor visibility. */

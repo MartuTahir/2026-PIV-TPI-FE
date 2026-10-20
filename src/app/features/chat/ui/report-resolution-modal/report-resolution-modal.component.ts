@@ -18,6 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChatReportsService } from '../../data-access/chat-reports.service';
 import type {
   ProfessorReportQueueItem,
@@ -33,7 +34,14 @@ import type {
 @Component({
   selector: 'app-report-resolution-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericModal, GenericButton, GenericCallout, GenericTextarea],
+  imports: [
+    OverlayFocusDirective,
+    GenericModal,
+    GenericButton,
+    GenericCallout,
+    GenericTextarea,
+    TPipe,
+  ],
   template: `
     <generic-modal
       [open]="open()"
@@ -42,13 +50,13 @@ import type {
       [subtitle]="modalSubtitle()"
       [size]="'md'"
       [dismissable]="!isSubmitting()"
-      closeLabel="Cerrar diálogo de resolución de denuncia"
+      [closeLabel]="'chat.moderationQueue.closeModal' | t"
     >
-      <div class="resolution-modal__body">
+      <div class="resolution-modal-body">
         <!-- Error Alert if API call fails -->
         @if (errorMessage()) {
-          <div class="resolution-modal__alert">
-            <generic-callout tone="red" title="Error al registrar el dictamen">
+          <div class="resolution-modal-alert">
+            <generic-callout tone="red" [title]="'chat.moderationQueue.resolveErrorTitle' | t">
               <p>{{ errorMessage() }}</p>
             </generic-callout>
           </div>
@@ -57,35 +65,41 @@ import type {
         <!-- Report Summary Context -->
         @if (report(); as item) {
           <div
-            class="resolution-modal__summary"
+            class="resolution-modal-summary"
             role="region"
-            aria-label="Resumen del mensaje denunciado"
+            [attr.aria-label]="'chat.moderationQueue.reportedMessage' | t"
           >
-            <div class="resolution-modal__summary-row">
-              <span class="resolution-modal__summary-label">Autor del mensaje:</span>
-              <strong class="resolution-modal__summary-val">{{ item.authorName }}</strong>
+            <div class="resolution-modal-summary-row">
+              <span class="resolution-modal-summary-label">
+                {{ 'chat.moderationQueue.author' | t }}:
+              </span>
+              <strong class="resolution-modal-summary-val">{{ item.authorName }}</strong>
             </div>
-            <div class="resolution-modal__summary-row">
-              <span class="resolution-modal__summary-label">Denunciado por:</span>
-              <span class="resolution-modal__summary-val">{{ item.reporterName }}</span>
+            <div class="resolution-modal-summary-row">
+              <span class="resolution-modal-summary-label">
+                {{ 'chat.moderationQueue.reportedBy' | t }}:
+              </span>
+              <span class="resolution-modal-summary-val">{{ item.reporterName }}</span>
             </div>
-            <div class="resolution-modal__summary-row">
-              <span class="resolution-modal__summary-label">Mensaje:</span>
-              <span class="resolution-modal__summary-msg">"{{ item.reportedContent }}"</span>
+            <div class="resolution-modal-summary-row">
+              <span class="resolution-modal-summary-label">
+                {{ 'chat.moderationQueue.reportedMessage' | t }}:
+              </span>
+              <span class="resolution-modal-summary-msg">"{{ item.reportedContent }}"</span>
             </div>
           </div>
         }
 
         <!-- Pedagogical / Resolution Feedback (Optional, up to 500 chars) -->
-        <div class="resolution-modal__field">
+        <div class="resolution-modal-field">
           <generic-textarea
-            label="Comentario docente / Justificación (opcional)"
-            hint="Ingrese una observación o fundamentación pedagógica para el historial de moderación (máximo 500 caracteres)."
-            placeholder="Escriba aquí la justificación o devolución..."
+            [label]="'chat.moderationQueue.resolutionCommentLabel' | t"
+            [hint]="'chat.moderationQueue.resolutionCommentHint' | t"
+            [placeholder]="'chat.moderationQueue.resolutionCommentPlaceholder' | t"
             [rows]="4"
             [showCount]="true"
             [maxLength]="500"
-            [error]="isCommentTooLong() ? 'El comentario no puede superar los 500 caracteres.' : ''"
+            [error]="isCommentTooLong() ? ('chat.moderationQueue.resolutionCommentError' | t) : ''"
             [disabled]="isSubmitting()"
             [(value)]="comment"
           />
@@ -93,7 +107,7 @@ import type {
       </div>
 
       <!-- Modal Footer with Accessible Controls -->
-      <div footer class="resolution-modal__footer">
+      <div footer class="resolution-modal-footer">
         <generic-button
           variant="ghost"
           size="md"
@@ -101,7 +115,7 @@ import type {
           [disabled]="isSubmitting()"
           (click)="onCancel()"
         >
-          Cancelar
+          {{ 'chat.report.cancel' | t }}
         </generic-button>
 
         <generic-button
@@ -111,132 +125,20 @@ import type {
           [disabled]="!isFormValid() || isSubmitting()"
           (click)="onSubmit()"
         >
-          {{ isSubmitting() ? 'Enviando dictamen...' : confirmButtonLabel() }}
+          {{
+            isSubmitting() ? ('chat.moderationQueue.submittingVerdict' | t) : confirmButtonLabel()
+          }}
         </generic-button>
       </div>
     </generic-modal>
   `,
-  styles: `
-    .resolution-modal__body {
-      display: grid;
-      gap: 1.25rem;
-      padding: 0.5rem 0;
-    }
-
-    .resolution-modal__alert {
-      margin-bottom: 0.5rem;
-    }
-
-    .resolution-modal__summary {
-      display: grid;
-      gap: 0.5rem;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-      font-size: var(--fs-caption);
-    }
-
-    .resolution-modal__summary-row {
-      display: flex;
-      gap: 0.5rem;
-      align-items: baseline;
-    }
-
-    .resolution-modal__summary-label {
-      color: var(--tpi-text-secondary);
-      font-weight: 500;
-      white-space: nowrap;
-    }
-
-    .resolution-modal__summary-val {
-      color: var(--tpi-text);
-    }
-
-    .resolution-modal__summary-msg {
-      color: var(--tpi-text);
-      font-style: italic;
-    }
-
-    .resolution-modal__field {
-      display: grid;
-      gap: 0.5rem;
-    }
-
-    .resolution-modal__label {
-      font-size: var(--fs-caption);
-      font-weight: 600;
-      color: var(--tpi-text);
-    }
-
-    .resolution-modal__hint {
-      margin: 0;
-      font-size: var(--fs-caption);
-      color: var(--tpi-text-secondary);
-      line-height: 1.4;
-    }
-
-    .resolution-modal__textarea {
-      width: 100%;
-      padding: 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-      color: var(--tpi-text);
-      font-size: var(--fs-body);
-      font-family: inherit;
-      line-height: 1.5;
-      resize: vertical;
-      box-sizing: border-box;
-      outline: none;
-      transition: border-color 0.2s ease;
-    }
-
-    .resolution-modal__textarea:focus {
-      border-color: var(--tpi-primary);
-    }
-
-    .resolution-modal__textarea--error {
-      border-color: var(--tpi-danger);
-    }
-
-    .resolution-modal__counter-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      font-size: var(--fs-caption);
-    }
-
-    .resolution-modal__error-msg {
-      color: var(--tpi-danger);
-      font-weight: 500;
-    }
-
-    .resolution-modal__counter {
-      color: var(--tpi-text-secondary);
-      margin-left: auto;
-    }
-
-    .resolution-modal__counter--limit {
-      color: var(--tpi-danger);
-      font-weight: 600;
-    }
-
-    .resolution-modal__footer {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      width: 100%;
-    }
-  `,
+  styleUrl: './report-resolution-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportResolutionModalComponent {
   private readonly reportsService = inject(ChatReportsService);
+  private readonly i18n = inject(I18nPort);
 
-  /** Two-way bindable visibility of the modal dialog. */
   readonly open = model<boolean>(false);
 
   /** The reported item being evaluated. */
@@ -265,19 +167,23 @@ export class ReportResolutionModalComponent {
 
   /** Dynamic title based on verdict action. */
   readonly modalTitle = computed(() => {
-    return this.isSanction() ? 'Confirmar sanción sobre el mensaje' : 'Desestimar denuncia';
+    return this.isSanction()
+      ? this.i18n.t('chat.moderationQueue.modalSanctionTitle')
+      : this.i18n.t('chat.moderationQueue.modalDismissTitle');
   });
 
   /** Dynamic subtitle explaining consequences. */
   readonly modalSubtitle = computed(() => {
     return this.isSanction()
-      ? 'El mensaje denunciado permanecerá bloqueado y se confirmará la infracción.'
-      : 'La denuncia será desestimada y el mensaje permanecerá visible en la sala grupal.';
+      ? this.i18n.t('chat.moderationQueue.modalSanctionSubtitle')
+      : this.i18n.t('chat.moderationQueue.modalDismissSubtitle');
   });
 
   /** Dynamic label for the submission button. */
   readonly confirmButtonLabel = computed(() => {
-    return this.isSanction() ? 'Confirmar sanción' : 'Desestimar denuncia';
+    return this.isSanction()
+      ? this.i18n.t('chat.moderationQueue.actionBlock')
+      : this.i18n.t('chat.moderationQueue.actionDismiss');
   });
 
   /** Button variant according to verdict severity. */
@@ -292,7 +198,9 @@ export class ReportResolutionModalComponent {
   readonly isCommentTooLong = computed(() => this.trimmedLength() > 500);
 
   /** Form validity check. */
-  readonly isFormValid = computed(() => !this.isCommentTooLong());
+  readonly isFormValid = computed(
+    () => !this.isCommentTooLong() && this.report() !== null && this.action() !== null,
+  );
 
   /** Updates comment signal on user input. */
   onCommentInput(event: Event): void {
@@ -349,9 +257,7 @@ export class ReportResolutionModalComponent {
       error: (err: unknown) => {
         this.isSubmitting.set(false);
         const detail =
-          err instanceof Error
-            ? err.message
-            : 'Ocurrió un error al registrar el dictamen. Intente nuevamente.';
+          err instanceof Error ? err.message : this.i18n.t('chat.moderationQueue.resolveError');
         this.errorMessage.set(detail);
       },
     });

@@ -1,0 +1,211 @@
+:host {
+  display: block;
+  min-width: 0;
+  margin-bottom: 1.25rem;
+}
+
+.appeal-card {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card, var(--radius-control));
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  text-align: center;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.appeal-card:hover {
+  border-color: var(--tpi-primary);
+}
+
+.appeal-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.appeal-card-student-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.appeal-card-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--tpi-primary);
+  color: var(--tpi-surface);
+  font-weight: 600;
+  font-size: var(--fs-small);
+}
+
+.appeal-card-student-name {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.appeal-card-legajo {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.appeal-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.appeal-card-date {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.appeal-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.appeal-card-content {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.appeal-card-section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+.appeal-card-status-indicator {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.appeal-card-indicator-danger {
+  background: var(--tpi-danger);
+}
+
+.appeal-card-indicator-info {
+  background: var(--tpi-primary);
+}
+
+.appeal-card-blocked-message {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 4px solid var(--tpi-danger);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--tpi-surface);
+  color: var(--tpi-danger);
+  font-size: var(--fs-body);
+  font-style: italic;
+}
+
+.appeal-card-descargo-text {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 4px solid var(--tpi-primary);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+}
+
+.appeal-card-context {
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--tpi-border);
+}
+
+.appeal-card-context-toggle-row {
+  display: flex;
+  justify-content: center;
+}
+
+.appeal-card-context-body {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+}
+
+.appeal-card-timeline-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.appeal-card-timeline-item-active {
+  padding: 0.5rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--tpi-danger);
+  background: var(--tpi-surface);
+}
+
+.appeal-card-timeline-badge {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.appeal-card-timeline-badge-blocked {
+  color: var(--tpi-danger);
+}
+
+.appeal-card-adjacent-text {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
+}
+
+.appeal-card-adjacent-text-empty {
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+}
+
+.appeal-card-adjacent-text-blocked {
+  color: var(--tpi-danger);
+  font-weight: 500;
+}
+
+.appeal-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tpi-border);
+}

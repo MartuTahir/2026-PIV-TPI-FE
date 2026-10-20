@@ -444,28 +444,34 @@ export class ChatChannelStateService {
   /**
    * Updates state when a real-time moderation event arrives from /topic/channels/{channelId}.
    */
-  handleMessageModeratedEvent(event: ChatMessageModeratedEvent): boolean {
+  handleMessageModeratedEvent(event: ChatMessageModeratedEvent | null | undefined): boolean {
     if (!event?.messageId) {
       return false;
     }
 
-    let updated = false;
+    const currentList = this.messages();
+    const exists = currentList.some(
+      msg => msg.id === event.messageId || msg.clientMessageId === event.messageId,
+    );
+    if (!exists) {
+      return false;
+    }
+
     this.messages.update(list =>
       list.map(msg => {
         if (msg.id === event.messageId || msg.clientMessageId === event.messageId) {
-          updated = true;
           return {
             ...msg,
             status: 'BLOCKED',
             moderationStatus: 'BLOCKED',
-            displayMessage: event.displayMessage || 'Este mensaje fue eliminado por moderación.',
+            displayMessage: event.displayMessage,
             blockedAt: event.timestamp,
           };
         }
         return msg;
       }),
     );
-    return updated;
+    return true;
   }
 
   /**

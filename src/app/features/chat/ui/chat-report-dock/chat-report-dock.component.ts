@@ -1,5 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -10,17 +9,17 @@ import {
 } from '../chat-message-report-modal/chat-message-report-modal.component';
 
 /**
- * Dock component managing the chat message reporting lifecycle.
- * Coordinates modal state, HTTP submission with ChatReportsService, and user feedback.
+ * Dock container that manages the report modal workflow for chat channels (HU 5/3 - T03).
+ * Intercepts report events, collects reason/comment, and calls ChatReportsService.
  */
 @Component({
   selector: 'app-chat-report-dock',
   standalone: true,
   imports: [ChatMessageReportModalComponent],
   template: `
-    @if (targetMessageId(); as id) {
+    @if (targetMessageId(); as messageId) {
       <app-chat-message-report-modal
-        [messageId]="id"
+        [messageId]="messageId"
         [submitting]="submitting()"
         [requestError]="error()"
         (submitted)="submit($event)"
@@ -35,21 +34,28 @@ export class ChatReportDockComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
+  /** Current channel id context. */
+  readonly channelId = input<string | null>(null);
+
+  /** Active message id being reported, or null when closed. */
   readonly targetMessageId = signal<string | null>(null);
+
   readonly submitting = signal(false);
   readonly error = signal('');
-  private readonly reportedIds = signal<readonly string[]>([]);
+
+  /** Set of message IDs that have been reported in the current session. */
+  readonly reportedIds = signal<readonly string[]>([]);
 
   isReported(messageId: string): boolean {
     return this.reportedIds().includes(messageId);
   }
 
   open(messageId: string): void {
-    if (!messageId || this.isReported(messageId)) {
+    if (this.submitting() || !messageId || this.isReported(messageId)) {
       return;
     }
-    this.error.set('');
     this.targetMessageId.set(messageId);
+    this.error.set('');
   }
 
   close(): void {
@@ -61,6 +67,9 @@ export class ChatReportDockComponent {
   }
 
   submit(submitPayload: ChatMessageReportSubmitPayload): void {
+    if (this.submitting()) {
+      return;
+    }
     this.submitting.set(true);
     this.error.set('');
 
@@ -73,8 +82,9 @@ export class ChatReportDockComponent {
         this.targetMessageId.set(null);
         this.submitting.set(false);
       },
-      error: (error: unknown) => {
-        const isConflict = error instanceof HttpErrorResponse && error.status === 409;
+      error: (err: unknown) => {
+        const isConflict =
+          typeof err === 'object' && err !== null && 'status' in err && err.status === 409;
         if (isConflict) {
           this.reportedIds.update(ids =>
             ids.includes(submitPayload.messageId) ? ids : [...ids, submitPayload.messageId],

@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { AppealQueueItem } from '../../data-access/appeals.models';
 import { AppealCardComponent } from './appeal-card.component';
 
@@ -28,6 +29,7 @@ describe('AppealCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppealCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AppealCardComponent);

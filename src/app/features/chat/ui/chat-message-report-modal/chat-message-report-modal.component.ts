@@ -91,11 +91,11 @@ export interface ChatMessageReportSubmitPayload {
           (keydown.control.enter)="submitFromShortcut($event)"
         />
 
-        <p class="report-form__help" aria-live="polite">
+        <p class="report-form-help" aria-live="polite">
           {{ 'chat.report.help' | t }}
         </p>
 
-        <div class="report-form__actions" footer>
+        <div class="report-form-actions" footer>
           <generic-button
             type="button"
             variant="ghost"
@@ -111,35 +111,7 @@ export interface ChatMessageReportSubmitPayload {
       </form>
     </generic-modal>
   `,
-  styles: `
-    .report-form {
-      display: grid;
-      gap: 1rem;
-    }
-
-    .report-form p {
-      margin: 0;
-    }
-
-    .report-form__help {
-      color: var(--tpi-text-secondary, #4b5563);
-      font-size: 0.875rem;
-      line-height: 1.35;
-    }
-
-    .report-form__actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      padding-top: 0.25rem;
-    }
-
-    @media (max-width: 32rem) {
-      .report-form__actions {
-        flex-direction: column-reverse;
-      }
-    }
-  `,
+  styleUrl: './chat-message-report-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatMessageReportModalComponent {
