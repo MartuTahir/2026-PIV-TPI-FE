@@ -332,4 +332,73 @@ describe('GoalDetailManagePageComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-goal-contributors-table'),
     ).toBeNull();
   });
+
+  describe('time left (issue #11153)', () => {
+    /** Five days before `sampleGoal` closes. */
+    const FIVE_DAYS_BEFORE = new Date(Date.UTC(2026, 10, 15, 12, 0, 0));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(FIVE_DAYS_BEFORE);
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    function remainingText(): string | undefined {
+      const root = fixture.nativeElement as HTMLElement;
+      return root.querySelector('.remaining-time')?.textContent?.trim();
+    }
+
+    async function showGoal(goal: Partial<GoalProfessorView> = {}): Promise<void> {
+      await renderAs('PROFESSOR');
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, ...goal });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+    }
+
+    it('shows the time left in words, measured on the local clock like the goal card', async () => {
+      await showGoal({ remainingSeconds: 432000 });
+
+      expect(remainingText()).toBe('quedan 5 días');
+      expect(textOf(fixture)).not.toContain('432000');
+    });
+
+    it('updates the time left as the clock ticks', async () => {
+      await showGoal();
+
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 20, 11, 30, 0)));
+      vi.advanceTimersByTime(30_000);
+      fixture.detectChanges();
+
+      expect(remainingText()).toBe('queda menos de 1 hora');
+    });
+
+    it('shows no time left once the goal is not OPEN', async () => {
+      await showGoal({ status: 'FUNDED', remainingSeconds: 0 });
+
+      expect(remainingText()).toBeUndefined();
+    });
+
+    it('shows no time left nor raw seconds for an OPEN goal past its closing date', async () => {
+      await showGoal({ closesAt: '2026-11-10T12:00:00Z', remainingSeconds: 7200 });
+
+      expect(remainingText()).toBeUndefined();
+      expect(textOf(fixture)).not.toContain('7200');
+    });
+
+    it('shows no time left when the closing date cannot be read', async () => {
+      await showGoal({ closesAt: 'not-a-date' });
+
+      expect(remainingText()).toBeUndefined();
+    });
+
+    it('stops its clock when the page is destroyed', async () => {
+      await showGoal();
+      expect(vi.getTimerCount()).toBe(1);
+
+      fixture.destroy();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
 });

@@ -4119,9 +4119,6 @@
           "chargesCount": "{{ count }} cargas",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
-          "daysRemaining": "{{ count }} días restantes",
-          "hoursRemaining": "{{ count }} horas restantes",
-          "minutesRemaining": "{{ count }} minutos restantes",
           "closingAt": "Cierra el {{ date }}"
         },
         "table": {
@@ -4147,7 +4144,6 @@
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
-        "remainingSeconds": "{{ seconds }}s restantes",
         "deadline": {
           "closingSoon": "Cierra pronto",
           "closing": "Cierre en proceso",

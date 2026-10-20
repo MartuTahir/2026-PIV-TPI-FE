@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -22,12 +30,16 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+
+/** How often the time left is refreshed, the same as the goals list. */
+const CLOCK_TICK_MS = 30_000;
 
 /**
  * Container page for professor collective goal detail view (US-9480, Taiga #9545).
@@ -266,16 +278,8 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
               <span class="closes-at">
                 {{ 'marketplace.goals.manage.closesAt' | t: { date: formattedDeadline() } }}
               </span>
-              @if (
-                g.status === 'OPEN' &&
-                g.remainingSeconds !== undefined &&
-                g.remainingSeconds !== null
-              ) {
-                <span class="remaining-time">
-                  {{
-                    'marketplace.goals.manage.remainingSeconds' | t: { seconds: g.remainingSeconds }
-                  }}
-                </span>
+              @if (remainingLabel(); as remaining) {
+                <span class="remaining-time">{{ remaining }}</span>
               }
             </div>
           </generic-card>
@@ -462,9 +466,28 @@ export class GoalDetailManagePageComponent {
       : closesAt;
   });
 
+  /**
+   * Clock the time left is measured against, like the goal card in the list: the server's
+   * `remainingSeconds` is computed once and goes stale on screen.
+   */
+  readonly now = signal(new Date());
+
+  /** Time left of an OPEN goal, with the same wording as its card in the list. */
+  readonly remainingLabel = computed(() => {
+    this.i18n.lang();
+    const g = this.goal();
+    const remaining = g ? goalRemainingTimeText(g, this.now()) : null;
+    return remaining ? this.i18n.t(remaining.key, remaining.params) : null;
+  });
+
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+
+  constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+  }
 
   statusTone(status: string): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
     return GOAL_STATUS_TONE[status as keyof typeof GOAL_STATUS_TONE] ?? 'neutral';
