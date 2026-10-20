@@ -116,6 +116,45 @@ describe('GoalFormComponent', () => {
     expect(component.hasContributions()).toBe(false);
   });
 
+  it('is clean when created and dirty once a field changes', () => {
+    expect(component.isDirty()).toBe(false);
+
+    component.title.set('Meta nueva');
+    expect(component.isDirty()).toBe(true);
+
+    component.title.set('');
+    expect(component.isDirty()).toBe(false);
+  });
+
+  it('is clean with the loaded goal and dirty only when it differs from it', () => {
+    const goal: GoalProfessorView = {
+      goalId: 10,
+      title: 'Meta en edición',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    };
+    fixture.componentRef.setInput('initialGoal', goal);
+    fixture.detectChanges();
+    expect(component.isDirty()).toBe(false);
+
+    component.targetAmountStr.set('600');
+    expect(component.isDirty()).toBe(true);
+
+    component.targetAmountStr.set('500');
+    expect(component.isDirty()).toBe(false);
+  });
+
   it('recognizes edit mode and populates values', () => {
     const goal: GoalProfessorView = {
       goalId: 10,

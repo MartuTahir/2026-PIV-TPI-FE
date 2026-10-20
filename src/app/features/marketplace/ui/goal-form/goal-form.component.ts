@@ -697,6 +697,36 @@ export class GoalFormComponent {
 
   readonly touched = signal(false);
 
+  /** Every editable field, to tell whether the form differs from how it started. */
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.title(),
+      this.description(),
+      this.targetAmountStr(),
+      this.benefitType(),
+      this.rewardItemSource(),
+      this.selectedOfferIdStr(),
+      this.selectedTemplateId(),
+      this.rewardCustomName(),
+      this.rewardCustomDescription(),
+      this.rewardChargesStr(),
+      this.rewardMultiplierStr(),
+      this.rewardAttemptsStr(),
+      this.externalBenefitTitle(),
+      this.externalBenefitDescription(),
+      this.contributionMode(),
+      this.minContributionStr(),
+      this.maxPerStudentStr(),
+      this.fixedAmountStr(),
+      this.onFailure(),
+      this.closesAt(),
+    ]),
+  );
+  /** The snapshot the form started with: the defaults, or the loaded goal. */
+  private readonly pristine = signal(this.snapshot());
+  /** True while the form differs from its initial value (the loaded goal when editing). */
+  readonly isDirty = computed(() => this.snapshot() !== this.pristine());
+
   /**
    * Moves focus to the first control with an error, in document order. It waits for the
    * next render: the errors of the submit that just failed are not in the DOM yet.
@@ -779,6 +809,7 @@ export class GoalFormComponent {
           this.externalBenefitTitle.set(goal.externalBenefit.title);
           this.externalBenefitDescription.set(goal.externalBenefit.description ?? '');
         }
+        this.pristine.set(this.snapshot());
       });
     });
   }
