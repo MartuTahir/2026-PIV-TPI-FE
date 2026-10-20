@@ -190,6 +190,20 @@ describe('AdminAuditPageComponent', () => {
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
 
+    it('showChange_entryWithoutNameOrKey_titlesTheDrawerByItsEvent', async () => {
+      // GIVEN an entry that opens only for its trace: no current name and no key
+      const traced: AuditEntry = { ...entry, correlationId: 'req-9f2c' };
+      await createFixture({ value: { items: [traced], total: 1, nextOffset: null } });
+
+      // WHEN
+      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Cambio de parámetro');
+      expect(document.body.querySelector('.trace-id')?.textContent?.trim()).toBe('req-9f2c');
+    });
+
     it('closeChange_openDrawer_closesIt', async () => {
       // GIVEN
       await createFixture({ value: { items: [change], total: 1, nextOffset: null } });

@@ -136,11 +136,24 @@ export class AdminAuditPageComponent {
     () => this.entries().find(entry => entry.eventId === this.openChangeId()) ?? null,
   );
 
-  /** Drawer title: the current name of what changed, else its key. */
+  /**
+   * Drawer title: the current name of what changed, else its key. An entry without either (one
+   * that opens only for its trace) is titled by its event, so the drawer never opens untitled.
+   */
   readonly openChangeTitle = computed(() => {
+    this.i18n.lang();
     const entry = this.openChange();
-    const name = entry?.summaryLabel?.trim() ?? '';
-    return name !== '' ? name : (entry?.entityKey?.trim() ?? '');
+    if (!entry) {
+      return '';
+    }
+    const name = [entry.summaryLabel, entry.entityKey]
+      .map(value => value?.trim() ?? '')
+      .find(value => value !== '');
+    if (name !== undefined) {
+      return name;
+    }
+    const labelKey = eventLabelKey(entry.eventType);
+    return labelKey ? this.i18n.t(labelKey) : entry.eventType;
   });
 
   /** Drawer subtitle: the event by its name and the moment, in the SYS-03 format. */

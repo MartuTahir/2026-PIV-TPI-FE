@@ -6332,18 +6332,17 @@
           "caption": "Historial de auditoría administrativa",
           "columns": {
             "occurredAt": "Cuándo",
+            "user": "Usuario",
             "event": "Evento",
-            "resource": "Recurso y detalle",
-            "trace": "Traza"
+            "resource": "Recurso y detalle"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
-          "copyTrace": "Copiar traza",
-          "copyTraceOf": "Copiar traza {{ id }}",
-          "copied": "Copiado",
           "unnamedPerson": "Usuario sin nombre",
           "viewChange": "Ver cambio",
           "viewChangeOf": "Ver el cambio de {{ name }}",
+          "viewDetail": "Ver detalle",
+          "viewDetailOf": "Ver el detalle de {{ name }}",
           "changedFields": "Campos que cambiaron: {{ count }}",
           "createdValue": "Nuevo: {{ value }}",
           "removedValue": "Quitado: {{ value }}"
@@ -6359,6 +6358,10 @@
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
           "reason": "Motivo:",
+          "trace": "Traza",
+          "noTrace": "Sin traza registrada",
+          "copyTrace": "Copiar traza",
+          "traceCopied": "Traza copiada",
           "close": "Cerrar"
         },
         "filters": {

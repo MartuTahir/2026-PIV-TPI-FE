@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
@@ -41,12 +33,11 @@ export const MISSING_VALUE = '—';
 /** i18n prefix of the table texts. */
 const TABLE_KEYS = 'admin.backoffice.audit.table';
 
-/** Characters of the correlation id shown in the trace column; the full id goes in the tooltip. */
-const TRACE_PREVIEW_LENGTH = 8;
-
 /**
  * Presentational table of one page of the administrative audit history
- * (S2, HU03): actor, action, resource, date, and copyable trace.
+ * (S2, HU03): date, user, event and resource. Every row opens its detail, which holds the
+ * before/after comparison and the trace: support reads the trace, an ADMIN scanning changes does
+ * not need it in the grid.
  *
  * Backend codes are shown by their name in the active language; a code that has no name yet is
  * shown as it came, so two different values never look alike on a screen meant to trace them.
@@ -79,11 +70,14 @@ const TRACE_PREVIEW_LENGTH = 8;
         [pageSize]="entries().length"
         [caption]="'admin.backoffice.audit.table.caption' | t"
       >
-        <ng-template genericTableCell="action" let-row>
+        <ng-template genericTableCell="actor" let-row>
           <div class="cell-line">
-            <generic-badge [tone]="tone(row.actionCode)" size="sm">{{ row.action }}</generic-badge>
-            <span class="cell-sub">{{ row.actor }} · {{ row.role }}</span>
+            <span class="cell-title">{{ row.actor }}</span>
+            <span class="cell-sub">{{ row.role }}</span>
           </div>
+        </ng-template>
+        <ng-template genericTableCell="action" let-row>
+          <generic-badge [tone]="tone(row.actionCode)" size="sm">{{ row.action }}</generic-badge>
         </ng-template>
         <ng-template genericTableCell="resource" let-row>
           <div class="cell-line">
@@ -93,69 +87,28 @@ const TRACE_PREVIEW_LENGTH = 8;
             } @else {
               <span class="cell-sub">{{ row.source }}</span>
             }
-            @if (row.hasChange) {
-              <button
-                genericButton
-                type="button"
-                variant="link"
-                size="sm"
-                class="view-change"
-                [attr.aria-label]="
-                  'admin.backoffice.audit.table.viewChangeOf' | t: { name: row.resource }
-                "
-                (click)="openChange(row.eventId, $event)"
-              >
-                {{ 'admin.backoffice.audit.table.viewChange' | t }}
-              </button>
-            }
-          </div>
-        </ng-template>
-        <ng-template genericTableCell="trace" let-row>
-          <div class="trace-cell">
-            <span class="mono-id" [attr.title]="row.correlationId">{{ row.trace }}</span>
-            @if (row.correlationId) {
-              <button
-                type="button"
-                class="copy-btn"
-                [attr.aria-label]="
-                  'admin.backoffice.audit.table.copyTraceOf' | t: { id: row.correlationId }
-                "
-                [attr.title]="
-                  (copiedTrace() === row.correlationId
-                    ? 'admin.backoffice.audit.table.copied'
-                    : 'admin.backoffice.audit.table.copyTrace'
-                  ) | t
-                "
-                (click)="copyTrace(row.correlationId, $event)"
-              >
-                @if (copiedTrace() === row.correlationId) {
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="13"
-                    height="13"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.5"
-                    aria-hidden="true"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                } @else {
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="13"
-                    height="13"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </svg>
-                }
-              </button>
-            }
+            <!-- Every row opens its detail, where the trace lives; a row with a change says so. -->
+            <button
+              genericButton
+              type="button"
+              variant="link"
+              size="sm"
+              class="view-change"
+              [attr.aria-label]="
+                (row.hasChange
+                  ? 'admin.backoffice.audit.table.viewChangeOf'
+                  : 'admin.backoffice.audit.table.viewDetailOf'
+                ) | t: { name: row.resource }
+              "
+              (click)="openChange(row.eventId, $event)"
+            >
+              {{
+                (row.hasChange
+                  ? 'admin.backoffice.audit.table.viewChange'
+                  : 'admin.backoffice.audit.table.viewDetail'
+                ) | t
+              }}
+            </button>
           </div>
         </ng-template>
       </generic-table>
@@ -199,46 +152,6 @@ const TRACE_PREVIEW_LENGTH = 8;
       font-size: 0.8125rem;
       color: var(--tpi-text-secondary);
     }
-    .mono-id {
-      font-family: ui-monospace, monospace;
-      font-size: 0.8125rem;
-      color: var(--tpi-text-secondary);
-    }
-    .trace-cell {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-    }
-    /* At least 24x24 px, the WCAG 2.2 target size. */
-    .copy-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 1.5rem;
-      min-height: 1.5rem;
-      padding: 0.25rem;
-      border: none;
-      background: transparent;
-      color: var(--tpi-text-secondary);
-      border-radius: 0.25rem;
-      cursor: pointer;
-      transition:
-        color 0.15s,
-        background-color 0.15s;
-    }
-    .copy-btn:hover {
-      color: var(--tpi-text);
-      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-    .copy-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 1px;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .copy-btn {
-        transition: none;
-      }
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -252,9 +165,8 @@ export class AdminAuditTableComponent {
   readonly names = input<ReadonlyMap<string, string>>(new Map());
   /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
   readonly resolving = input(false);
-  readonly copiedTrace = signal<string | null>(null);
 
-  /** Emitted with the `eventId` of the entry whose before/after comparison the ADMIN opens. */
+  /** Emitted with the `eventId` of the entry whose detail the ADMIN opens. */
   readonly changeRequested = output<string>();
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -264,9 +176,9 @@ export class AdminAuditTableComponent {
       // Not sortable: the table holds one server page, so a client sort would only reorder
       // that page. TODO(ui-kit#K2): sort on the server once GenericTable has a server mode.
       { key: 'occurredAt', header: header('occurredAt') },
+      { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
       { key: 'resource', header: header('resource') },
-      { key: 'trace', header: header('trace') },
     ];
   });
 
@@ -298,8 +210,6 @@ export class AdminAuditTableComponent {
       source: this.named(auditSourceLabelKey(entry.source), entry.source),
       change: this.changeText(entry),
       hasChange: hasChange(entry),
-      correlationId: entry.correlationId ?? '',
-      trace: traceOf(entry),
     }));
   });
 
@@ -313,23 +223,10 @@ export class AdminAuditTableComponent {
     return name !== '' ? name : personLabel(resourceOf(entry), names, naming);
   }
 
-  /** Opens the comparison of an entry; the click must not also select the row. */
+  /** Opens the detail of an entry; the click must not also select the row. */
   openChange(eventId: string, event?: Event): void {
     event?.stopPropagation();
     this.changeRequested.emit(eventId);
-  }
-
-  copyTrace(trace: string, event?: Event): void {
-    event?.stopPropagation();
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard.writeText(trace);
-      this.copiedTrace.set(trace);
-      setTimeout(() => {
-        if (this.copiedTrace() === trace) {
-          this.copiedTrace.set(null);
-        }
-      }, 2000);
-    }
   }
 
   /** The name behind an i18n key; without one, the code as it came, or "—" when it is missing. */
@@ -369,11 +266,4 @@ export class AdminAuditTableComponent {
     }
     return `${summary.before} → ${summary.after}`;
   }
-}
-
-/** Short, scannable form of the entry's correlation id. */
-export function traceOf(entry: AuditEntry): string {
-  // A W3C traceparent (`00-<trace-id>-…`) is shown by its trace id, without the version prefix.
-  const id = entry.correlationId?.trim().replace(/^00-/, '');
-  return id ? `${id.slice(0, TRACE_PREVIEW_LENGTH)}…` : MISSING_VALUE;
 }

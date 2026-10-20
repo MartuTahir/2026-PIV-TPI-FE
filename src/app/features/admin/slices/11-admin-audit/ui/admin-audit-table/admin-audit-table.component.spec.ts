@@ -6,7 +6,7 @@ import { I18nPort } from '../../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import { MISSING_VALUE, resourceOf } from '../../data-access/audit-entry.view';
-import { AdminAuditTableComponent, traceOf } from './admin-audit-table.component';
+import { AdminAuditTableComponent } from './admin-audit-table.component';
 
 const entry: AuditEntry = {
   eventId: 'evt-1',
@@ -25,6 +25,14 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
   return Object.entries(node).reduce<Record<string, string>>(
     (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
     {},
+  );
+}
+
+/** Text of every `.cell-title` of the table (the user and the resource), whitespace collapsed. */
+function titles(fixture: ComponentFixture<AdminAuditTableComponent>): (string | undefined)[] {
+  const element = fixture.nativeElement as HTMLElement;
+  return Array.from(element.querySelectorAll('.cell-title'), title =>
+    title.textContent?.replace(/\s+/g, ' ').trim(),
   );
 }
 
@@ -70,8 +78,6 @@ describe('AdminAuditTableComponent', () => {
         source: 'Backoffice',
         change: '',
         hasChange: false,
-        correlationId: 'corr-1',
-        trace: 'corr-1…',
       },
     ]);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).not.toBeNull();
@@ -142,7 +148,6 @@ describe('AdminAuditTableComponent', () => {
     expect(row['role']).toBe(MISSING_VALUE);
     expect(row['resource']).toBe(MISSING_VALUE);
     expect(row['source']).toBe(MISSING_VALUE);
-    expect(row['trace']).toBe(MISSING_VALUE);
   });
 
   it('rows_blankRoleAndSource_showsPlaceholders', () => {
@@ -180,7 +185,8 @@ describe('AdminAuditTableComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Cambio de parámetro');
     expect(text).not.toContain('PARAMETER_CHANGED');
-    expect(subLines(fixture)).toEqual(['usr-admin-1 · Administrador', 'Backoffice']);
+    expect(titles(fixture)).toEqual(['usr-admin-1', 'PAR-13']);
+    expect(subLines(fixture)).toEqual(['Administrador', 'Backoffice']);
   });
 
   it('template_serviceRoleAndSystemActor_showsServiceAndSystem', () => {
@@ -191,7 +197,8 @@ describe('AdminAuditTableComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(subLines(fixture)[0]).toBe('Sistema · Servicio');
+    expect(titles(fixture)[0]).toBe('Sistema');
+    expect(subLines(fixture)[0]).toBe('Servicio');
   });
 
   it('template_unknownCodes_showsThemAsTheyCame', () => {
@@ -210,12 +217,7 @@ describe('AdminAuditTableComponent', () => {
       badge.textContent?.trim(),
     );
     expect(badges).toEqual(['PARAMETER_REVERTED', 'PARAMETER_ARCHIVED']);
-    expect(subLines(fixture)).toEqual([
-      'usr-admin-1 · AUDITOR',
-      'chat-service',
-      'usr-admin-1 · Administrador',
-      'quiz-service',
-    ]);
+    expect(subLines(fixture)).toEqual(['AUDITOR', 'chat-service', 'Administrador', 'quiz-service']);
   });
 
   it('columns_spanish_namesEveryHeader', () => {
@@ -225,9 +227,9 @@ describe('AdminAuditTableComponent', () => {
     // THEN
     expect(component.columns().map(column => column.header)).toEqual([
       'Cuándo',
+      'Usuario',
       'Evento',
       'Recurso y detalle',
-      'Traza',
     ]);
   });
 
@@ -239,17 +241,16 @@ describe('AdminAuditTableComponent', () => {
     expect(component.columns().some(column => column.sortable)).toBe(false);
   });
 
-  it('template_copyButton_isNamedWithTheTraceItCopies', () => {
+  it('template_anyEntry_leavesTheTraceOutOfTheGrid', () => {
     // GIVEN
     fixture.componentRef.setInput('entries', [entry]);
 
     // WHEN
     fixture.detectChanges();
 
-    // THEN
-    const button = (fixture.nativeElement as HTMLElement).querySelector('.copy-btn');
-    expect(button?.getAttribute('aria-label')).toBe('Copiar traza corr-1');
-    expect(button?.getAttribute('title')).toBe('Copiar traza');
+    // THEN: the trace is read in the row's detail, not in the grid
+    expect(component.columns().map(column => column.key)).not.toContain('trace');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('corr-1');
   });
 
   it('template_noEntries_showsEmptyState', () => {
@@ -359,14 +360,20 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(requested).toEqual(['evt-1']);
   });
 
-  it('entryWithoutValues_offersNoComparisonAndShowsTheSource', () => {
-    // GIVEN an entry of an older backend, without before/after
+  it('entryWithoutValues_offersItsDetailAndShowsTheSource', () => {
+    // GIVEN an entry of an older backend, without before/after: its trace is still in the detail
+    const requested: string[] = [];
+    fixture.componentInstance.changeRequested.subscribe(id => requested.push(id));
 
     // WHEN
     const element = render([entry]);
+    const button = element.querySelector<HTMLButtonElement>('button.view-change');
+    button?.click();
 
     // THEN
-    expect(element.querySelector('button.view-change')).toBeNull();
+    expect(button?.textContent?.trim()).toBe('Ver detalle');
+    expect(button?.getAttribute('aria-label')).toBe('Ver el detalle de PAR-13');
+    expect(requested).toEqual(['evt-1']);
     expect(element.querySelector('.cell-sub:not(.change)')).not.toBeNull();
   });
 });
@@ -391,9 +398,9 @@ describe('AdminAuditTableComponent in English', () => {
     const component = fixture.componentInstance;
     expect(component.columns().map(column => column.header)).toEqual([
       'When',
+      'User',
       'Event',
       'Resource and detail',
-      'Trace',
     ]);
     const [row] = component.rows();
     expect(row['action']).toBe('Parameter change');
@@ -426,8 +433,5 @@ describe('resourceOf', () => {
     // GIVEN / WHEN / THEN
     expect(resourceOf({ ...entry, payload: { resource: '  ', targetKey: 7 } })).toBe(MISSING_VALUE);
     expect(resourceOf({ ...entry, payload: null })).toBe(MISSING_VALUE);
-  });
-  it('traceOf_traceparent_dropsTheVersionPrefix', () => {
-    expect(traceOf({ ...entry, correlationId: '00-abcdef0123456789-01' })).toBe('abcdef01…');
   });
 });
