@@ -120,7 +120,7 @@ let nextDialogueId = 0;
           </div>
           @if (typed()) {
             <div class="npc-dialogue-options">
-              @for (option of frame().options; track option.id) {
+              @for (option of visibleOptions(); track option.id) {
                 <generic-button variant="secondary" size="sm" (click)="pick(option.id)">
                   {{ option.label }}
                 </generic-button>
@@ -283,6 +283,9 @@ export class NpcDialogueComponent {
   private readonly revealed = signal(0);
   protected readonly typed = computed(() => this.revealed() >= this.frame().text.length);
   protected readonly shownText = computed(() => this.frame().text.slice(0, this.revealed()));
+  protected readonly visibleOptions = computed(() =>
+    this.frame().options.filter(option => option.id !== 'bye'),
+  );
 
   constructor() {
     // Take the focus on open and give it back on close (keyboard and screen reader users).
