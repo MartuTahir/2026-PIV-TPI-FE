@@ -86,7 +86,8 @@
       "provider-already-linked": "You already have an account from that provider linked to this account.",
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
-      "provider-unavailable": "The provider is not responding. Try again later."
+      "provider-unavailable": "The provider is not responding. Try again later.",
+      "community-read-only": "This community is archived and is in read-only mode."
     }
   },
   "core": {
@@ -15430,6 +15431,44 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "community": {
+    "title": "Community",
+    "backToCohort": "Back to cohort",
+    "askQuestion": "Ask question",
+    "readOnlyTitle": "Archived community",
+    "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",
+    "feedPlaceholder": "Posts for this forum will be available soon.",
+    "emptyForums": {
+      "title": "No forums available",
+      "description": "No official forums have been created in this community yet."
+    },
+    "forumSelector": {
+      "ariaLabel": "Official community forums",
+      "newForum": "New forum"
+    },
+    "accessDenied": {
+      "title": "You do not have access to this community",
+      "description": "Only enrolled students and assigned teachers of this cohort can participate in the community.",
+      "backToCourses": "Back to Courses"
+    },
+    "errorState": {
+      "title": "Could not load community",
+      "description": "An error occurred while contacting the server. Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "forumsError": {
+      "title": "Error loading forums",
+      "description": "Could not retrieve the official forums.",
+      "retry": "Try again"
+    },
+    "help": {
+      "community": {
+        "title": "Community",
+        "step1": "The cohort community is a space for discussion and questions between students and teachers.",
+        "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+      }
+    }
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",
