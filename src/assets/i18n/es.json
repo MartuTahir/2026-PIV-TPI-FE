@@ -4327,6 +4327,13 @@
           "fromTemplate": "Desde plantilla base",
           "noEligibleOffers": "No hay ofertas de escudos o boosts por examen disponibles en la vitrina.",
           "selectOffer": "Seleccionar oferta de vitrina",
+          "offerStatus": {
+            "INACTIVE": "pausada",
+            "EXPIRED": "vencida",
+            "missing": "ya no está en la vitrina"
+          },
+          "offerStatusHint": "Esta oferta está {{ status }}. La meta igualmente copiará el ítem como recompensa, sin consumir stock.",
+          "offerMissingHint": "La oferta original ya no está en la vitrina. La meta conserva la copia del ítem guardada como recompensa.",
           "selectTemplate": "Seleccionar plantilla",
           "customName": "Nombre personalizado del ítem",
           "customDescription": "Descripción personalizada",

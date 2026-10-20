@@ -4327,6 +4327,13 @@
           "fromTemplate": "From base template",
           "noEligibleOffers": "No shield or per-exam boost offers available in the showcase.",
           "selectOffer": "Select showcase offer",
+          "offerStatus": {
+            "INACTIVE": "paused",
+            "EXPIRED": "expired",
+            "missing": "no longer in the showcase"
+          },
+          "offerStatusHint": "This offer is {{ status }}. The goal will still copy the item as the reward, without consuming stock.",
+          "offerMissingHint": "The original offer is no longer in the showcase. The goal keeps the stored copy of the item as the reward.",
           "selectTemplate": "Select template",
           "customName": "Custom item name",
           "customDescription": "Custom description",
