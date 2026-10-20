@@ -22,7 +22,14 @@
   align-items: center;
 }
 
+/* Long titles stop at three lines so one goal never stretches the whole grid row; the full
+   text stays in the tooltip, for screen readers and on the detail page. */
 .goal-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   margin: 0;
   font-family: var(--font-retro);
   font-size: var(--fs-h3);

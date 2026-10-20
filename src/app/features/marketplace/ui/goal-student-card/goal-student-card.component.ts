@@ -44,7 +44,7 @@ import { GOAL_STATUS_TONE } from '../goal-card/goal-card.component';
           </generic-badge>
         </div>
 
-        <h3 class="goal-title" [id]="titleId()">{{ goal().title }}</h3>
+        <h3 class="goal-title" [id]="titleId()" [title]="goal().title">{{ goal().title }}</h3>
 
         <div class="progress-block">
           <div class="progress-labels">
