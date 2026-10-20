@@ -77,13 +77,12 @@
       } @else {
         <ul class="bell-list">
           @for (item of service.notifications(); track item.id) {
-            <li>
+            <li class="bell-list-item" [class.bell-item-unread]="!item.isRead">
               <button
                 genericButton
                 variant="quiet"
                 type="button"
                 class="bell-item"
-                [class.bell-item-unread]="!item.isRead"
                 (click)="openItem(item)"
               >
                 @if (!item.isRead) {
@@ -101,6 +100,22 @@
                   </span>
                 </span>
               </button>
+              @if (item.isActionable) {
+                <div class="bell-item-actions">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    type="button"
+                    [disabled]="isActionDisabled(item)"
+                    (click)="onExecuteAction($event, item)"
+                  >
+                    @if (executingActionId() === item.id) {
+                      <generic-spinner size="sm" />
+                    }
+                    {{ getActionLabel(item) }}
+                  </generic-button>
+                </div>
+              }
             </li>
           }
         </ul>
@@ -120,6 +135,10 @@
       <footer class="bell-footer">
         <generic-button variant="link" size="sm" type="button" (click)="openHistory()">
           {{ 'notifications.bell.seeAll' | t }}
+        </generic-button>
+        <generic-button variant="link" size="sm" type="button" (click)="openPreferences()">
+          <generic-icon name="sliders" [size]="14" />
+          {{ 'notifications.bell.preferences' | t }}
         </generic-button>
       </footer>
     </section>

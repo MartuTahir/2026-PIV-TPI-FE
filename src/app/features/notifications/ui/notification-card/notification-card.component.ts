@@ -1,3 +1,5 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,16 +10,24 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 
-import { GenericBadge, GenericButton, GenericCallout, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericIcon,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
+import { isActionExecuted } from '../../data-access/models/notification.model';
 import {
   getAlertTone,
   isRetentionAlert,
   UserNotificationItem,
 } from '../../data-access/notifications.models';
+import { NotificationsService } from '../../data-access/services/notifications.service';
 
 /**
  * Accessible notification card component supporting urgent data retention alerts (FE-01, FE-02).
@@ -27,7 +37,15 @@ import {
 @Component({
   selector: 'app-notification-card',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, GenericIcon, TPipe],
+  imports: [
+    DatePipe,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericIcon,
+    GenericSpinner,
+    TPipe,
+  ],
   template: `
     <article
       class="notification-card"
@@ -93,16 +111,33 @@ import {
         </div>
       }
 
-      @if (item().targetUrl) {
+      @if (item().targetUrl || item().isActionable) {
         <footer class="card-footer">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="false"
-            (click)="onActionClick($event)"
-          >
-            {{ actionButtonLabel() }}
-          </generic-button>
+          @if (item().isActionable) {
+            <generic-button
+              variant="primary"
+              size="sm"
+              type="button"
+              [disabled]="isActionDisabled()"
+              (click)="onExecuteAction($event)"
+            >
+              @if (executingActionId() === item().id) {
+                <generic-spinner size="sm" />
+              }
+              {{ getActionLabel() }}
+            </generic-button>
+          }
+          @if (item().targetUrl) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="false"
+              (click)="onActionClick($event)"
+            >
+              {{ actionButtonLabel() }}
+            </generic-button>
+          }
         </footer>
       }
     </article>
@@ -224,7 +259,10 @@ import {
 
       .card-footer {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         justify-content: flex-end;
+        gap: 0.5rem;
         margin-top: 0.5rem;
       }
     `,
@@ -233,6 +271,8 @@ import {
 })
 export class NotificationCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly notificationsService = inject(NotificationsService);
+  private readonly toast = inject(ToastService);
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
@@ -241,6 +281,9 @@ export class NotificationCardComponent {
 
   /** Emits when the user navigates or activates the notification. */
   readonly actionSelected = output<UserNotificationItem>();
+
+  /** ID of the notification currently executing an action, or null if none. */
+  readonly executingActionId = signal<string | null>(null);
 
   /** Detects mobile screen size for WCAG responsive handling. */
   readonly isMobile = signal<boolean>(
@@ -323,5 +366,43 @@ export class NotificationCardComponent {
 
   private handleAction(): void {
     this.actionSelected.emit(this.item());
+  }
+
+  protected isActionDisabled(): boolean {
+    const current = this.item();
+    return this.executingActionId() === current.id || isActionExecuted(current);
+  }
+
+  protected getActionLabel(): string {
+    const current = this.item();
+    if (isActionExecuted(current)) {
+      return this.i18n.t('notifications.actionExecuted');
+    }
+    return current.actionLabel ?? this.i18n.t('notifications.executeAction');
+  }
+
+  onExecuteAction(event: MouseEvent): void {
+    event.stopPropagation();
+    const current = this.item();
+    if (this.isActionDisabled()) {
+      return;
+    }
+
+    this.executingActionId.set(current.id);
+    this.notificationsService.executeAction(current.id).subscribe({
+      next: response => {
+        this.executingActionId.set(null);
+        this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
+        this.notificationsService.markAsRead(current.id);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.executingActionId.set(null);
+        const detail =
+          typeof err.error === 'object' && err.error !== null && 'detail' in err.error
+            ? String((err.error as { detail?: unknown }).detail)
+            : undefined;
+        this.toast.error(detail ?? this.i18n.t('notifications.actionError'));
+      },
+    });
   }
 }

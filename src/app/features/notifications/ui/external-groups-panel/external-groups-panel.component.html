@@ -1,0 +1,103 @@
+@if (courseId()) {
+  <section class="panel" aria-label="Grupos externos">
+    <div class="panel-header">
+      <div class="panel-header-title">
+        <h3 class="panel-title">{{ 'notifications.externalGroups.title' | t }}</h3>
+        @if (isCampaignClosed()) {
+          <generic-badge tone="neutral" size="sm">
+            {{ 'notifications.externalGroups.statusClosed' | t }}
+          </generic-badge>
+        } @else {
+          <generic-badge tone="success" size="sm">
+            {{ 'notifications.externalGroups.statusActive' | t }}
+          </generic-badge>
+        }
+      </div>
+
+      <div class="panel-header-actions">
+        <generic-button variant="ghost" size="sm" type="button" (click)="guideOpen.set(true)">
+          <generic-icon name="book" [size]="16" />
+          {{ 'notifications.guide.openButton' | t }}
+        </generic-button>
+
+        @if (canConfigure() && !isCampaignClosed() && hasActiveChannels()) {
+          <generic-button
+            variant="danger"
+            size="sm"
+            type="button"
+            (click)="confirmCloseOpen.set(true)"
+          >
+            {{ 'notifications.externalGroups.closeCampaign' | t }}
+          </generic-button>
+        }
+      </div>
+    </div>
+
+    @if (isCampaignClosed()) {
+      <generic-callout tone="neutral" [title]="'notifications.externalGroups.statusClosed' | t">
+        <p>{{ 'notifications.externalGroups.campaignClosedNotice' | t }}</p>
+      </generic-callout>
+    }
+
+    @if (groupsResource.isLoading()) {
+      <generic-spinner [label]="'notifications.loading' | t" />
+    } @else if (groupsResource.error()) {
+      <generic-callout tone="red" title="Grupos externos">
+        <p>No se pudieron cargar los grupos del curso.</p>
+      </generic-callout>
+    } @else {
+      <app-external-group-links [telegramUrl]="telegramJoinUrl()" [discordUrl]="discordJoinUrl()" />
+
+      @if (canConfigure()) {
+        <app-external-groups-form
+          [saving]="saving()"
+          [disabled]="isCampaignClosed()"
+          [bind]="bindResult()"
+          [initialTelegramUrl]="groupsResource.value()?.telegram_join_url ?? ''"
+          [initialTelegramThreadId]="groupsResource.value()?.telegram_thread_id ?? null"
+          [initialDiscordUrl]="groupsResource.value()?.discord_join_url ?? ''"
+          [initialDiscordWebhookUrl]="''"
+          [initialDiscordThreadId]="groupsResource.value()?.discord_thread_id ?? null"
+          [initialDiscordThreadName]="groupsResource.value()?.discord_thread_name ?? null"
+          (saved)="save($event)"
+          (requestBindCode)="requestBindCode()"
+        />
+      }
+    }
+
+    @if (saveError(); as message) {
+      <p class="panel-alert" role="alert">{{ message }}</p>
+    }
+
+    <generic-modal
+      [open]="confirmCloseOpen()"
+      [title]="'notifications.externalGroups.closeTitle' | t"
+      size="md"
+      [dismissable]="!closingCampaign()"
+      (closed)="confirmCloseOpen.set(false)"
+    >
+      <p>{{ 'notifications.externalGroups.closeWarning' | t }}</p>
+      <div class="modal-actions" footer>
+        <generic-button
+          variant="ghost"
+          [disabled]="closingCampaign()"
+          (click)="confirmCloseOpen.set(false)"
+        >
+          {{ 'notifications.externalGroups.cancel' | t }}
+        </generic-button>
+        <generic-button
+          variant="danger"
+          [disabled]="closingCampaign()"
+          (click)="onConfirmCloseCampaign()"
+        >
+          @if (closingCampaign()) {
+            <generic-spinner size="sm" />
+          }
+          {{ 'notifications.externalGroups.confirmClose' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+
+    <app-notification-guide-drawer [(open)]="guideOpen" />
+  </section>
+}

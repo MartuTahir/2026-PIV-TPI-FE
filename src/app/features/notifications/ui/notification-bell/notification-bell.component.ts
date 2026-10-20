@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -20,10 +22,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
-import type { UserNotification } from '../../data-access/models/notification.model';
+import {
+  isActionExecuted,
+  type UserNotification,
+} from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
@@ -35,6 +41,7 @@ import { NotificationFiltersComponent } from '../notification-filters/notificati
 
 const PANEL_PAGE_SIZE = 20;
 const HISTORY_ROUTE = '/notifications';
+const PREFERENCES_ROUTE = '/profile';
 
 /**
  * Bell trigger and floating history panel, with the compact filters.
@@ -66,7 +73,11 @@ export class NotificationBellComponent {
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
+  private readonly toast = inject(ToastService);
   private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
+
+  /** ID of the notification currently executing a direct action, or null if none. */
+  protected readonly executingActionId = signal<string | null>(null);
 
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
@@ -169,6 +180,47 @@ export class NotificationBellComponent {
     if (item.targetUrl && !this.chatPanel.openFromUrl(item.targetUrl)) {
       void this.router.navigateByUrl(item.targetUrl);
     }
+  }
+
+  protected isActionDisabled(item: UserNotification): boolean {
+    return this.executingActionId() === item.id || isActionExecuted(item);
+  }
+
+  protected getActionLabel(item: UserNotification): string {
+    if (isActionExecuted(item)) {
+      return this.i18n.t('notifications.actionExecuted');
+    }
+    return item.actionLabel ?? this.i18n.t('notifications.executeAction');
+  }
+
+  protected onExecuteAction(event: MouseEvent, item: UserNotification): void {
+    event.stopPropagation();
+    if (this.isActionDisabled(item)) {
+      return;
+    }
+
+    this.executingActionId.set(item.id);
+    this.service.executeAction(item.id).subscribe({
+      next: response => {
+        this.executingActionId.set(null);
+        this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
+        this.service.markAsRead(item.id);
+        this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.executingActionId.set(null);
+        const detail =
+          typeof err.error === 'object' && err.error !== null && 'detail' in err.error
+            ? String((err.error as { detail?: unknown }).detail)
+            : undefined;
+        this.toast.error(detail ?? this.i18n.t('notifications.actionError'));
+      },
+    });
+  }
+
+  openPreferences(): void {
+    this.service.closePanel();
+    void this.router.navigateByUrl(PREFERENCES_ROUTE);
   }
 
   formatDate(value: string): string {

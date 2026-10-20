@@ -12,6 +12,7 @@ import { snakeToCamel, transformKeys } from '../../../../core/utils/case-convert
 import { chatNotificationTitle } from '../chat-bell-title';
 import {
   isNotificationStreamEvent,
+  type ExecuteActionResponse,
   type NotificationCategoriesResponse,
   type NotificationCategorySummary,
   type NotificationStreamEvent,
@@ -205,6 +206,17 @@ export class NotificationsService {
         this.categoriesState.set(snapshotCategories);
       },
     });
+  }
+
+  /**
+   * Executes a direct action on an actionable notification.
+   */
+  executeAction(notificationId: string): Observable<ExecuteActionResponse> {
+    return this.http.post<ExecuteActionResponse>(
+      `${NOTIFICATIONS_API}/${encodeURIComponent(notificationId)}/execute-action`,
+      {},
+      this.requestOptions(),
+    );
   }
 
   /**

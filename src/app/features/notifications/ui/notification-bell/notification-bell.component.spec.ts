@@ -11,6 +11,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import type {
+  ExecuteActionResponse,
   NotificationCategoriesResponse,
   UnreadCountResponse,
   UserNotification,
@@ -39,6 +40,7 @@ class HttpStub {
   categories: NotificationCategoriesResponse = { categories: [] };
   readonly gets: string[] = [];
   readonly params: RequestOptions['params'][] = [];
+  readonly posts: string[] = [];
 
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.gets.push(endpoint);
@@ -64,7 +66,15 @@ class HttpStub {
     return of(undefined as T);
   }
 
-  post<T>(): Observable<T> {
+  post<T>(endpoint: string): Observable<T> {
+    this.posts.push(endpoint);
+    if (endpoint.endsWith('/execute-action')) {
+      return of({
+        success: true,
+        message: 'Acción ejecutada correctamente',
+        executedAt: '2026-10-19T00:00:00Z',
+      } as T & ExecuteActionResponse);
+    }
     return of(undefined as T);
   }
 }
@@ -90,10 +100,23 @@ function marketNotification(id: string): UserNotification {
   };
 }
 
+function actionableNotification(id: string): UserNotification {
+  return {
+    ...notification(id),
+    isActionable: true,
+    actionLabel: 'Confirmar asistencia',
+  };
+}
+
 describe('NotificationBellComponent', () => {
   let fixture: ComponentFixture<NotificationBellComponent>;
   let http: HttpStub;
   const navigated: string[] = [];
+  let toastSpy: {
+    success: jasmine.Spy;
+    error: jasmine.Spy;
+    info: jasmine.Spy;
+  };
 
   async function create(): Promise<void> {
     fixture = TestBed.createComponent(NotificationBellComponent);
@@ -105,6 +128,11 @@ describe('NotificationBellComponent', () => {
   beforeEach(async () => {
     http = new HttpStub();
     navigated.length = 0;
+    toastSpy = {
+      success: jasmine.createSpy('success'),
+      error: jasmine.createSpy('error'),
+      info: jasmine.createSpy('info'),
+    };
     await TestBed.configureTestingModule({
       imports: [NotificationBellComponent],
       providers: [
@@ -123,7 +151,7 @@ describe('NotificationBellComponent', () => {
             },
           },
         },
-        { provide: ToastService, useValue: { info: (): string => '' } },
+        { provide: ToastService, useValue: toastSpy },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -363,6 +391,87 @@ describe('NotificationBellComponent', () => {
 
     expect(navigated).toEqual(['/notifications']);
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('navigates to /profile from the preferences button in the footer', async () => {
+    await create();
+    clickTrigger();
+
+    const preferencesBtn = [...host().querySelectorAll('generic-button')].find(element =>
+      element.textContent?.includes('Preferencias'),
+    );
+    expect(preferencesBtn).toBeTruthy();
+    (preferencesBtn as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(navigated).toEqual(['/profile']);
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  describe('Actionable notifications in bell', () => {
+    it('renders the action button when isActionable is true', async () => {
+      http.items = [actionableNotification('act-1')];
+      await create();
+      clickTrigger();
+
+      const actionBtn = host().querySelector<HTMLElement>('.bell-item-actions generic-button');
+      expect(actionBtn).toBeTruthy();
+      expect(actionBtn?.textContent).toContain('Confirmar asistencia');
+    });
+
+    it('executes action on click, calls executeAction, and stops event propagation', async () => {
+      http.items = [actionableNotification('act-1')];
+      await create();
+      clickTrigger();
+
+      const service = TestBed.inject(NotificationsService);
+      const executeSpy = spyOn(service, 'executeAction').and.callThrough();
+      const markSpy = spyOn(service, 'markAsRead').and.callThrough();
+
+      const actionBtn = host().querySelector<HTMLElement>('.bell-item-actions generic-button');
+      actionBtn?.click();
+      fixture.detectChanges();
+
+      expect(executeSpy).toHaveBeenCalledWith('act-1');
+      expect(toastSpy.success).toHaveBeenCalledWith('Acción ejecutada correctamente');
+      expect(markSpy).toHaveBeenCalledWith('act-1');
+      // Navigation to the notification's targetUrl should NOT have been triggered
+      expect(navigated).not.toContain('/challenges/1');
+    });
+
+    it('shows spinner when notification is in executing state', async () => {
+      http.items = [actionableNotification('act-1')];
+      await create();
+      clickTrigger();
+
+      const component = fixture.componentInstance;
+      (
+        component as unknown as { executingActionId: { set: (id: string) => void } }
+      ).executingActionId.set('act-1');
+      fixture.detectChanges();
+
+      const spinner = host().querySelector('.bell-item-actions generic-spinner');
+      expect(spinner).toBeTruthy();
+    });
+
+    it('disables action button and displays executed label when action was already executed', async () => {
+      http.items = [
+        {
+          ...actionableNotification('act-1'),
+          actionExecutedAt: '2026-10-18T10:00:00Z',
+        },
+      ];
+      await create();
+      clickTrigger();
+
+      const actionBtn = host().querySelector<HTMLButtonElement>(
+        '.bell-item-actions generic-button button',
+      );
+      expect(actionBtn?.disabled).toBe(true);
+      expect(host().querySelector('.bell-item-actions generic-button')?.textContent).toContain(
+        'Acción ejecutada',
+      );
+    });
   });
 
   function host(): HTMLElement {
