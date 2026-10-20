@@ -13352,7 +13352,119 @@
     "understood": "Entendido",
     "editInCourse": "↗ Editar los nodos en la materia",
     "tabNodes": "Vista de nodos",
-    "tabGuide": "Personaje guía"
+    "tabGuide": "Personaje guía",
+    "tabRoadmaps": "Roadmaps",
+    "otherRoadmap": {
+      "title": "Estás editando un roadmap que no es el principal",
+      "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
+      "back": "Volver a los roadmaps"
+    }
+  },
+  "courseRoadmaps": {
+    "title": "Roadmaps del curso",
+    "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "loading": "Cargando los roadmaps del curso…",
+    "caption": "Roadmaps del curso",
+    "primary": "Principal",
+    "readOnly": {
+      "title": "Curso archivado: solo lectura",
+      "body": "El curso está archivado en Materias, así que sus roadmaps no se pueden cambiar. Igual podés abrir el mapa de cada uno."
+    },
+    "multiple": {
+      "label": "Permitir varios roadmaps",
+      "hint": "Apagarlo no borra los que ya existen: solo impide crear otros.",
+      "errorTitle": "No se pudo leer el ajuste del curso",
+      "errorBody": "Probá de nuevo en un momento.",
+      "needed": "Para crear otro roadmap, activá «Permitir varios roadmaps»."
+    },
+    "actions": {
+      "create": "Nuevo roadmap",
+      "createFirst": "Crear el primer roadmap",
+      "openMap": "Abrir mapa",
+      "openMapOf": "Abrir mapa de {{ name }}",
+      "edit": "Editar",
+      "editOf": "Editar {{ name }}",
+      "makePrimary": "Hacer principal",
+      "makePrimaryOf": "Hacer principal {{ name }}",
+      "archive": "Archivar",
+      "archiveOf": "Archivar {{ name }}"
+    },
+    "view": {
+      "group": "Vista de los roadmaps",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver como lista"
+    },
+    "create": {
+      "title": "Nuevo roadmap",
+      "submit": "Crear roadmap",
+      "saving": "Creando…"
+    },
+    "fields": {
+      "name": "Nombre",
+      "nameHint": "Obligatorio, hasta {{ max }} caracteres. No puede repetirse en el curso.",
+      "scope": "Modo de XP",
+      "scopeNote": "El cambio rige desde ahora: el XP que los alumnos ya ganaron queda donde estaba."
+    },
+    "empty": {
+      "title": "Este curso todavía no tiene roadmaps",
+      "body": "Creá el primero: va a ser el principal del curso.",
+      "readOnly": "El curso está archivado, así que no se pueden crear roadmaps."
+    },
+    "loadError": {
+      "title": "No se pudieron cargar los roadmaps"
+    },
+    "edit": {
+      "title": "Editar roadmap"
+    },
+    "archive": {
+      "title": "¿Archivar «{{ name }}»?",
+      "body": "Deja de verse en el curso y en este listado, junto con sus unidades y nodos. El progreso y el XP de los alumnos se conservan.",
+      "noUndo": "No se puede deshacer.",
+      "confirm": "Archivar",
+      "saving": "Archivando…"
+    },
+    "columns": {
+      "name": "Nombre",
+      "primary": "Principal",
+      "xp": "Modo de XP",
+      "actions": "Acciones"
+    },
+    "scope": {
+      "COURSE": "Suma al curso",
+      "ROADMAP": "XP propio"
+    },
+    "scopeHint": {
+      "COURSE": "El XP que se gana en este roadmap suma al total del curso.",
+      "ROADMAP": "El XP se acumula aparte, solo para este roadmap."
+    },
+    "feedback": {
+      "multipleOn": "Ahora el curso admite varios roadmaps.",
+      "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
+      "created": "Se creó «{{ name }}».",
+      "saved": "Se guardó «{{ name }}».",
+      "primary": "«{{ name }}» es ahora el roadmap principal.",
+      "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+    },
+    "errors": {
+      "multipleNotAllowed": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
+      "nameTaken": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
+      "nameRequired": "Escribí un nombre para el roadmap.",
+      "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
+      "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
+      "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
+      "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
+      "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
+      "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
+      "unknown": "No se pudo completar el cambio. Probá de nuevo en un momento."
+    }
   },
   "courseBuilder": {
     "unavailable": "No disponible",
@@ -14725,11 +14837,16 @@
     "errors": {
       "load": "No se pudieron cargar las notificaciones."
     },
+    "executeAction": "Ejecutar acción",
+    "actionExecuted": "Acción ejecutada",
+    "actionSuccess": "Acción ejecutada con éxito.",
+    "actionError": "No se pudo ejecutar la acción.",
     "bell": {
       "trigger": "Centro de notificaciones",
       "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
       "panelLabel": "Notificaciones recientes",
-      "seeAll": "Ver todas"
+      "seeAll": "Ver todas",
+      "preferences": "Preferencias"
     },
     "page": {
       "lead": "Historial de avisos de tu cuenta.",
@@ -14756,6 +14873,186 @@
       "viewDetail": "Ver detalle",
       "desktopTitle": "Aviso de administración",
       "desktopBody": "Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de purga o conservación."
+    },
+    "personalPreferences": {
+      "title": "Canales de Notificación Personales (1:1)",
+      "subtitle": "Configurá tus canales privados de mensajería y seleccioná qué categorías de notificaciones querés recibir en cada uno.",
+      "channelsTitle": "Canales externos",
+      "channelsAriaLabel": "Canales externos de notificación",
+      "confirmUnlink": "Desvincular",
+      "matrixTitle": "Matriz de preferencias por categoría",
+      "matrixDescription": "Elegí qué tipos de eventos querés recibir por cada canal. Las notificaciones in-app en la web se reciben siempre.",
+      "telegram": {
+        "title": "Telegram Personal",
+        "description": "Recibí alertas y novedades directamente en tu chat privado con el bot institucional.",
+        "linked": "Vinculado (Chat ID: {{ chatId }})",
+        "unlinked": "No vinculado",
+        "bind": "Vincular Telegram",
+        "unlink": "Desvincular",
+        "unlinkConfirmTitle": "¿Desvincular cuenta de Telegram?",
+        "unlinkConfirmMessage": "Ya no recibirás alertas institucionales en tu chat privado de Telegram. Podés volver a vincularla en cualquier momento.",
+        "generating": "Generando enlace…",
+        "openBot": "Abrir en Telegram",
+        "codeHelp": "Hacé clic en el botón para abrir el bot institucional en Telegram y completar la vinculación nominal. Este enlace expira en unos minutos.",
+        "expires": "Expira: {{ time }}"
+      },
+      "discord": {
+        "title": "Discord Personal (Webhook)",
+        "description": "Enviá notificaciones directas a un canal privado de tu propio servidor de Discord.",
+        "configured": "Configurado",
+        "unconfigured": "No configurado",
+        "webhookLabel": "URL de Webhook de Discord",
+        "webhookPlaceholder": "https://discord.com/api/webhooks/...",
+        "webhookHint": "Pegá la URL del Webhook creado en tu servidor de Discord.",
+        "unlink": "Desvincular Webhook",
+        "unlinkConfirmTitle": "¿Desvincular Webhook de Discord?",
+        "unlinkConfirmMessage": "Se eliminará la configuración del webhook y dejarán de enviarse notificaciones a tu servidor de Discord."
+      },
+      "matrix": {
+        "categoryHeader": "Categoría",
+        "webHeader": "Campanita Web",
+        "telegramHeader": "Telegram Personal",
+        "discordHeader": "Discord Personal",
+        "webAlwaysActive": "Siempre activa",
+        "categoryLabels": {
+          "GRADES": "Calificaciones y Notas",
+          "CHALLENGES": "Desafíos y Misiones",
+          "ALERTS": "Alertas y Avisos Críticos",
+          "CHAT": "Mensajes y Comunidad",
+          "MARKET": "Mercado y Bazar",
+          "SYSTEM": "Sistema y Administrativo"
+        }
+      },
+      "save": "Guardar preferencias",
+      "saving": "Guardando preferencias…",
+      "savedSuccess": "Preferencias guardadas correctamente.",
+      "errorSaving": "No se pudieron guardar las preferencias.",
+      "telegramCodeGenerated": "Enlace de vinculación con Telegram generado.",
+      "errorGeneratingCode": "No se pudo generar el enlace de vinculación.",
+      "telegramUnlinked": "Cuenta de Telegram desvinculada.",
+      "errorUnlinkingTelegram": "No se pudo desvincular la cuenta de Telegram.",
+      "discordUnlinked": "Webhook de Discord desvinculado.",
+      "errorUnlinkingDiscord": "No se pudo desvincular el webhook de Discord."
+    },
+    "externalGroups": {
+      "title": "Grupos externos",
+      "telegramSection": "Telegram (Foro / Supergrupo)",
+      "telegramInvite": "Invitación de Telegram",
+      "telegramInvitePlaceholder": "https://t.me/...",
+      "telegramThreadId": "ID de Foro / Tema de Telegram (Topic ID)",
+      "telegramThreadIdPlaceholder": "Ej: 12345 (opcional)",
+      "discordSection": "Discord (Servidor / Hilo)",
+      "discordInvite": "Invitación de Discord",
+      "discordInvitePlaceholder": "https://discord.gg/...",
+      "discordWebhook": "Webhook de Discord",
+      "discordWebhookPlaceholder": "https://discord.com/api/webhooks/...",
+      "discordThreadId": "ID de Hilo / Canal Foro de Discord",
+      "discordThreadIdPlaceholder": "Ej: 123456789012345678 (opcional)",
+      "discordThreadName": "Nombre del Hilo de Discord",
+      "discordThreadNamePlaceholder": "Ej: general-notificaciones (opcional)",
+      "statusActive": "Campaña activa",
+      "statusClosed": "Campaña cerrada",
+      "campaignClosedNotice": "La campaña de notificaciones de este curso ha sido cerrada por el equipo docente. Los enlaces externos y configuraciones permanecen en modo de solo lectura.",
+      "closeCampaign": "Cerrar campaña",
+      "closeTitle": "¿Cerrar campaña de notificaciones?",
+      "closeWarning": "Al cerrar la campaña de notificaciones, se darán de baja los grupos externos y ya no se enviarán alertas automáticas a Telegram ni Discord para este curso. Esta acción no se puede deshacer.",
+      "confirmClose": "Confirmar cierre",
+      "closeSuccess": "Campaña de notificaciones cerrada con éxito.",
+      "closeError": "No se pudo cerrar la campaña de notificaciones.",
+      "save": "Guardar grupos",
+      "saving": "Guardando...",
+      "savedSuccess": "Grupos guardados correctamente.",
+      "saveError": "No se pudieron guardar los grupos.",
+      "generateBindCode": "Generar bind-code",
+      "generatingBindCode": "Generando bind-code...",
+      "bindCodeGenerated": "Bind-code generado con éxito.",
+      "bindCodeError": "No se pudo generar el bind-code.",
+      "linkTelegramBot": "Vincular bot de Telegram",
+      "expiresAt": "Vence: {{ date }}",
+      "loadError": "No se pudieron cargar los grupos del curso.",
+      "cancel": "Cancelar"
+    },
+    "courseAlerts": {
+      "title": "Alertas Tempranas de Inactividad",
+      "subtitle": "Configurá los umbrales para detectar alumnos en riesgo de abandono o inactividad prolongada.",
+      "statusActive": "Activa",
+      "statusDisabled": "Deshabilitada",
+      "switchLabel": "Evaluación automática habilitada",
+      "switchHint": "El sistema evaluará diariamente las entregas y accesos al curso.",
+      "thresholdDays": "Días de inactividad",
+      "thresholdDaysPlaceholder": "Ej: 7",
+      "thresholdPercent": "Porcentaje mínimo de alumnos",
+      "thresholdPercentPlaceholder": "Ej: 10",
+      "helpDaysTitle": "Días de inactividad",
+      "helpDaysStep1": "Define cuántos días continuos sin entregas ni ingresos al curso se consideran inactividad.",
+      "helpDaysStep2": "El escaneo nocturno evalúa a los alumnos matriculados y dispara alertas si superan este umbral.",
+      "helpPercentTitle": "Porcentaje de alumnos",
+      "helpPercentStep1": "Porcentaje del curso que debe estar inactivo para enviar la alerta colectiva al equipo docente.",
+      "saveRule": "Guardar regla",
+      "saving": "Guardando...",
+      "saveSuccess": "Regla de alerta guardada con éxito.",
+      "saveError": "No se pudo guardar la regla de alerta.",
+      "triggerAlert": "Probar alerta ahora",
+      "triggering": "Evaluando...",
+      "triggerSuccess": "Alerta generada en tu campanita de notificaciones.",
+      "triggerError": "No se pudo generar la alerta de prueba.",
+      "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
+    },
+    "guide": {
+      "openButton": "Guía interactiva",
+      "title": "Guía de Notificaciones y Canales",
+      "subtitle": "Instructivo paso a paso para configurar bots, webhooks, canales grupales y preferencias personales.",
+      "closeLabel": "Cerrar guía",
+      "tabs": {
+        "telegram": "Telegram Grupal (1:N)",
+        "discord": "Discord Grupal (1:N)",
+        "personal": "Canales Personales (1:1)",
+        "alerts": "Vigencia y Alertas"
+      },
+      "telegram": {
+        "step1Title": "1. Creación del bot institucional",
+        "step1Desc": "Iniciá chat con @BotFather en Telegram, ejecutá /newbot y seguí los pasos para obtener el token de API.",
+        "step2Title": "2. Permisos de Administrador",
+        "step2Desc": "Agregá el bot a tu supergrupo o foro de Telegram y otorgale permisos de administrador para enviar mensajes y gestionar enlaces.",
+        "step3Title": "3. Vinculación con bind-code",
+        "step3Desc": "Hacé clic en \"Generar bind-code\" en la plataforma, abrí el enlace generado en Telegram e iniciá el bot en el grupo.",
+        "step4Title": "4. Temas y Foros (Topic ID)",
+        "step4Desc": "Si tu grupo tiene temas activados, obtené el Topic ID desde el enlace de cualquier mensaje en el tema (ej: t.me/c/123/456 -> Topic ID: 456) para que las notificaciones no se mezclen en General."
+      },
+      "discord": {
+        "step1Title": "1. Creación del Webhook",
+        "step1Desc": "En tu servidor de Discord, abrí los Ajustes del canal > Integraciones > Webhooks > Crear Webhook.",
+        "step2Title": "2. Copiar Webhook URL",
+        "step2Desc": "Copiá la URL generada (empieza con https://discord.com/api/webhooks/...) y pegala en el formulario del curso.",
+        "step3Title": "3. Canales Foro e Hilos (Thread ID)",
+        "step3Desc": "Si el canal es de tipo Foro o un hilo existente, activá el Modo Desarrollador en Discord, hacé clic derecho en el hilo y seleccioná \"Copiar ID\". Pegalo en el campo Thread ID para publicar directamente en ese hilo."
+      },
+      "personal": {
+        "step1Title": "1. Diferencia 1:N vs 1:1",
+        "step1Desc": "Los grupos externos del curso (1:N) envían avisos generales a toda la cohorte. Tus canales personales (1:1) son privados y nominales solo para vos.",
+        "step2Title": "2. Bot privado de Telegram",
+        "step2Desc": "En tu Perfil > Seguridad, hacé clic en \"Vincular Telegram\" y abrí el enlace privado con el bot institucional.",
+        "step3Title": "3. Webhook personal de Discord",
+        "step3Desc": "Creá un canal privado en tu propio servidor de Discord y pegá su Webhook para recibir tus avisos nominales.",
+        "step4Title": "4. Matriz de preferencias",
+        "step4Desc": "Seleccioná con precisión cuáles de las 6 categorías (Calificaciones, Desafíos, Alertas, Chat, Mercado, Sistema) querés recibir en cada canal externo."
+      },
+      "alerts": {
+        "step1Title": "1. Alertas tempranas de inactividad",
+        "step1Desc": "Como docente podés calibrar cuántos días de inactividad continua y qué porcentaje de alumnos dispararán una alerta temprana automática.",
+        "step2Title": "2. Evaluación y disparo manual",
+        "step2Desc": "Podés probar en cualquier momento el algoritmo de inactividad con el botón \"Probar alerta ahora\", recibiendo la notificación accionable al instante en tu campanita.",
+        "step3Title": "3. Cierre de Campaña",
+        "step3Desc": "Al concluir el cuatrimestre, el cierre de campaña desactiva los grupos externos, revoca enlaces de invitación y pasa la configuración a modo solo lectura."
+      }
+    },
+    "help": {
+      "telegramTopicTitle": "Tema / Topic ID de Telegram",
+      "telegramTopicStep1": "En supergrupos con temas habilitados, el Topic ID identifica el foro específico de anuncios del curso.",
+      "telegramTopicStep2": "Podés obtenerlo desde el enlace de cualquier mensaje dentro del tema (es el número al final de la URL).",
+      "discordThreadTitle": "Hilos y Canales Foro de Discord",
+      "discordThreadStep1": "El Thread ID permite que el Webhook publique directamente dentro de un hilo o canal foro en lugar de en la raíz.",
+      "discordThreadStep2": "Copiá el ID del hilo haciendo clic derecho sobre el canal o hilo con el Modo Desarrollador activado en Discord."
     }
   },
   "challenges": {

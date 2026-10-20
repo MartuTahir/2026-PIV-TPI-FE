@@ -1,7 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
-import { GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import type {
   ExternalGroupView,
   TelegramBindCodeResponse,
@@ -10,68 +19,36 @@ import type {
 import { ExternalGroupsService } from '../../data-access/services/external-groups.service';
 import { ExternalGroupLinksComponent } from '../external-group-links/external-group-links.component';
 import { ExternalGroupsFormComponent } from '../external-groups-form/external-groups-form.component';
+import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/notification-guide-drawer.component';
 
 /**
  * Course external groups.
- * Students see join links. A docente who can configure also edits URLs and requests a bind code.
+ * Students see join links. A docente who can configure also edits URLs, threads, topics,
+ * requests a bind code, and closes campaigns.
  */
 @Component({
   selector: 'app-external-groups-panel',
   standalone: true,
   imports: [
+    GenericBadge,
+    GenericButton,
     GenericCallout,
+    GenericConfirmModal,
+    GenericIcon,
     GenericSpinner,
+    TPipe,
     ExternalGroupLinksComponent,
     ExternalGroupsFormComponent,
+    NotificationGuideDrawerComponent,
   ],
-  template: `
-    @if (courseId()) {
-      <section class="panel" aria-label="Grupos externos">
-        @if (groupsResource.isLoading()) {
-          <generic-spinner label="Cargando grupos" />
-        } @else if (groupsResource.error()) {
-          <generic-callout tone="red" title="Grupos externos">
-            <p>No se pudieron cargar los grupos del curso.</p>
-          </generic-callout>
-        } @else {
-          <app-external-group-links
-            [telegramUrl]="telegramJoinUrl()"
-            [discordUrl]="discordJoinUrl()"
-          />
-
-          @if (canConfigure()) {
-            <app-external-groups-form
-              [saving]="saving()"
-              [bind]="bindResult()"
-              [initialTelegramUrl]="groupsResource.value()?.telegram_join_url ?? ''"
-              [initialDiscordUrl]="groupsResource.value()?.discord_join_url ?? ''"
-              (saved)="save($event)"
-              (requestBindCode)="requestBindCode()"
-            />
-          }
-        }
-
-        @if (saveError(); as message) {
-          <p class="panel__alert" role="alert">{{ message }}</p>
-        }
-      </section>
-    }
-  `,
-  styles: `
-    .panel {
-      display: grid;
-      gap: 1rem;
-    }
-
-    .panel__alert {
-      margin: 0;
-      color: var(--tpi-danger, #b42318);
-    }
-  `,
+  templateUrl: './external-groups-panel.component.html',
+  styleUrl: './external-groups-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExternalGroupsPanelComponent {
   private readonly groupsApi = inject(ExternalGroupsService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   readonly courseId = input('');
   readonly canConfigure = input(false);
@@ -80,8 +57,35 @@ export class ExternalGroupsPanelComponent {
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
   readonly bindResult = signal<TelegramBindCodeResponse | null>(null);
+  readonly confirmCloseOpen = signal(false);
+  readonly closingCampaign = signal(false);
+  readonly guideOpen = signal(false);
+
+  readonly groupStatus = computed(() => this.groupsResource.value()?.status ?? 'ACTIVE');
+  readonly isCampaignClosed = computed(() => this.groupStatus() === 'CLOSED');
+  readonly closedAt = computed(() => this.groupsResource.value()?.closed_at ?? null);
+  readonly hasActiveChannels = computed(() => {
+    const g = this.groupsResource.value();
+    return (g?.telegram_ready ?? false) || (g?.discord_ready ?? false);
+  });
   readonly telegramJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'telegram'));
   readonly discordJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'discord'));
+
+  openCloseCampaignModal(): void {
+    this.confirmCloseOpen.set(true);
+  }
+
+  onCancelCloseCampaign(): void {
+    this.confirmCloseOpen.set(false);
+  }
+
+  openGuide(): void {
+    this.guideOpen.set(true);
+  }
+
+  onGuideClosed(): void {
+    this.guideOpen.set(false);
+  }
 
   save(update: UpdateExternalGroupRequest): void {
     const courseId = this.courseId();
@@ -94,10 +98,13 @@ export class ExternalGroupsPanelComponent {
       next: () => {
         this.saving.set(false);
         this.groupsResource.reload();
+        this.toast.show('success', this.i18n.t('notifications.externalGroups.savedSuccess'));
       },
       error: () => {
         this.saving.set(false);
-        this.saveError.set('No se pudieron guardar los grupos.');
+        const msg = this.i18n.t('notifications.externalGroups.saveError');
+        this.saveError.set(msg);
+        this.toast.show('error', msg);
       },
     });
   }
@@ -113,10 +120,35 @@ export class ExternalGroupsPanelComponent {
       next: result => {
         this.saving.set(false);
         this.bindResult.set(result);
+        this.toast.show('success', this.i18n.t('notifications.externalGroups.bindCodeGenerated'));
       },
       error: () => {
         this.saving.set(false);
-        this.saveError.set('No se pudo generar el bind-code.');
+        const msg = this.i18n.t('notifications.externalGroups.bindCodeError');
+        this.saveError.set(msg);
+        this.toast.show('error', msg);
+      },
+    });
+  }
+
+  onConfirmCloseCampaign(): void {
+    const courseId = this.courseId();
+    if (!courseId || this.closingCampaign()) {
+      return;
+    }
+    this.closingCampaign.set(true);
+    this.groupsApi.closeCampaign(courseId).subscribe({
+      next: () => {
+        this.closingCampaign.set(false);
+        this.confirmCloseOpen.set(false);
+        this.toast.show('success', this.i18n.t('notifications.externalGroups.closeSuccess'));
+        this.groupsResource.reload();
+      },
+      error: (err: unknown) => {
+        this.closingCampaign.set(false);
+        this.confirmCloseOpen.set(false);
+        const detail = (err as { error?: { detail?: string } })?.error?.detail;
+        this.toast.show('error', detail ?? this.i18n.t('notifications.externalGroups.closeError'));
       },
     });
   }

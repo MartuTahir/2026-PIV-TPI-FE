@@ -1,0 +1,107 @@
+:host {
+  display: block;
+}
+
+.roadmaps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.roadmaps-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.roadmaps-title {
+  margin: 0;
+  font-size: var(--fs-h2);
+  color: var(--tpi-text);
+}
+
+.roadmaps-title:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+}
+
+.roadmaps-lead,
+.toolbar-hint,
+.scope-note {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.read-only {
+  display: block;
+}
+
+.settings-skeleton {
+  display: block;
+  max-width: 24rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.view-toggle {
+  margin-left: auto;
+}
+
+.create-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.create-name {
+  flex: 1 1 18rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.archive-body {
+  margin: 0 0 var(--space-3);
+  color: var(--tpi-text);
+}
+
+.archive-warning {
+  font-weight: 600;
+}
+
+.list-skeleton {
+  display: block;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
