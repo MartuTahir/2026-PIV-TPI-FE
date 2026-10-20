@@ -213,6 +213,18 @@ describe('readGradingSuites', () => {
       withSuites('  - scoring: proportional\n    timeoutSec: 5\n    select:\n      classes: []\n'),
     ],
     ['a select that is not a mapping', withSuites('  - scoring: proportional\n    select: all\n')],
+    [
+      'the whole file is a flow mapping',
+      '{schemaVersion: 1, profile: java21-junit, suites: [{scoring: proportional, select: {classes: []}}]}\n',
+    ],
+    [
+      'the suites carry an anchor',
+      `${HEADER}suites: &s\n  - scoring: proportional\n    select:\n      classes: []\nbackup: *s\n`,
+    ],
+    [
+      'a suite carries an anchor',
+      withSuites('  - &base\n    scoring: proportional\n    select:\n      classes: []\n'),
+    ],
   ];
   for (const [label, text] of UNSUPPORTED_CASES) {
     it(`marksUnsupportedWhen ${label}`, () => {

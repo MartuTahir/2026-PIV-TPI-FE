@@ -1,4 +1,4 @@
-import { isMap, isScalar, isSeq, YAMLMap } from 'yaml';
+import { isMap, isScalar, isSeq, Node, visit, YAMLMap } from 'yaml';
 
 import { parseOrThrow } from '../grading-yaml.util';
 
@@ -73,6 +73,11 @@ export function readGradingSuites(text: string | null): GradingSuitesRead {
     if (!isSeq(suites)) {
       throw new UnsupportedSuiteError();
     }
+    // `patchGradingSuites` cuts the suites out of the text: inside a one-line flow mapping it would
+    // cut the closing brace, and an anchor in them would leave its aliases elsewhere undefined.
+    if (root.flow || hasAnchor(suites)) {
+      throw new UnsupportedSuiteError();
+    }
     return { cards: suites.items.map(suite => suiteToDraft(suite)), unsupported: false };
   } catch (error) {
     return error instanceof UnsupportedSuiteError ? UNSUPPORTED : NO_SUITES;
@@ -111,6 +116,24 @@ function suiteToDraft(suite: unknown): TestCardDraft {
     methods,
     collapsed: false,
   };
+}
+
+/**
+ * @param node the `suites` node
+ * @returns true when it or any node inside it declares an anchor (`&name`)
+ */
+function hasAnchor(node: Node): boolean {
+  let found = node.anchor !== undefined;
+  visit(node, {
+    Node(_key, inner) {
+      if (inner.anchor !== undefined) {
+        found = true;
+        return visit.BREAK;
+      }
+      return undefined;
+    },
+  });
+  return found;
 }
 
 /**
