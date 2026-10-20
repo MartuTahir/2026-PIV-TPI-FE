@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -18,7 +18,7 @@ export interface AttemptNavItem {
  */
 @Component({
   selector: 'app-attempt-question-nav',
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, TPipe],
   template: `
     <nav class="question-nav" [attr.aria-label]="'theoretical.attempt.nav.label' | t">
       <div class="nav-head">
@@ -49,6 +49,9 @@ export interface AttemptNavItem {
                 (click)="go.emit($index)"
               >
                 {{ $index + 1 }}
+                @if (item.answered) {
+                  <span class="answered-mark"><generic-icon name="check" [size]="10" /></span>
+                }
               </button>
             } @else {
               <span
@@ -61,6 +64,9 @@ export interface AttemptNavItem {
                 [attr.aria-label]="label($index, item) | t: { position: $index + 1 }"
               >
                 {{ $index + 1 }}
+                @if (item.answered) {
+                  <span class="answered-mark"><generic-icon name="check" [size]="10" /></span>
+                }
               </span>
             }
           </li>
@@ -72,7 +78,7 @@ export interface AttemptNavItem {
           {{ 'theoretical.attempt.nav.legendCurrent' | t }}
         </li>
         <li>
-          <span class="swatch is-answered"></span>
+          <span class="swatch is-answered"><generic-icon name="check" [size]="10" /></span>
           {{ 'theoretical.attempt.nav.legendAnswered' | t }}
         </li>
         <li>
@@ -154,6 +160,9 @@ export interface AttemptNavItem {
     }
 
     .swatch.is-answered {
+      display: grid;
+      place-items: center;
+      color: var(--tpi-success);
       border-color: var(--tpi-success);
       background: color-mix(in srgb, var(--tpi-success) 14%, var(--tpi-surface));
     }
@@ -179,6 +188,7 @@ export interface AttemptNavItem {
     }
 
     .cell {
+      position: relative;
       display: grid;
       place-items: center;
       width: 100%;
@@ -207,6 +217,15 @@ export interface AttemptNavItem {
     .cell.is-answered {
       border-color: var(--tpi-success);
       background: color-mix(in srgb, var(--tpi-success) 14%, var(--tpi-surface));
+    }
+
+    /* Second cue besides the color, so answered and pending differ without perceiving it. */
+    .answered-mark {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      display: flex;
+      color: var(--tpi-success);
     }
 
     .cell.is-fixed {

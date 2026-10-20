@@ -98,7 +98,7 @@ describe('QuizQuestionRowComponent', () => {
     const lockButton = (): HTMLButtonElement => lock().querySelector('button')!;
     expect(lock().getAttribute('aria-pressed')).toBe('false');
     expect(lockButton().getAttribute('aria-label')).toBe('Fijar el puntaje de la pregunta 2');
-    expect(lockButton().textContent?.trim()).toBe('');
+    expect(lockButton().textContent?.trim()).toBe('Fijar');
     expect(lock().querySelector('svg.lock-icon')).not.toBeNull();
 
     lockButton().click();
@@ -108,8 +108,9 @@ describe('QuizQuestionRowComponent', () => {
     fixture.detectChanges();
     expect(lock().getAttribute('aria-pressed')).toBe('true');
     expect(lock().classList).toContain('is-locked');
+    expect(lockButton().textContent?.trim()).toBe('Liberar');
     expect(lockButton().getAttribute('aria-label')).toBe(
-      'Devolver la pregunta 2 al reparto automático',
+      'Liberar el puntaje de la pregunta 2: vuelve al reparto automático',
     );
   });
 

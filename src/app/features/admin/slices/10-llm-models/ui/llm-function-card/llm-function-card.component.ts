@@ -13,6 +13,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -55,7 +56,15 @@ export interface EvaluatorState {
  */
 @Component({
   selector: 'app-llm-function-card',
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericSelect, GenericSpinner, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericSelect,
+    GenericSpinner,
+    TPipe,
+  ],
   templateUrl: './llm-function-card.component.html',
   styleUrl: './llm-function-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -197,14 +206,6 @@ export class LlmFunctionCardComponent {
     return this.isCourse() && choice.origin === 'course'
       ? `${this.i18n.t('admin.llm.functions.originCourse')} · ${base}`
       : base;
-  }
-
-  /**
-   * @param ref selector value
-   * @returns provider name under the selector
-   */
-  providerOf(ref: string | null): string {
-    return this.choices().find(choice => choice.ref === ref)?.providerName ?? '';
   }
 
   /**

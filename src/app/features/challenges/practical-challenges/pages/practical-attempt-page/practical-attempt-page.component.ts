@@ -10,7 +10,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+
+import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
@@ -37,14 +38,26 @@ import {
   addRange,
   linesOf,
   rangeLabel,
+  toInlineResult,
 } from '../../data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
-import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { writeHttpFailure } from '../../data-access/write-http-error';
+import {
+  AttemptDetail,
+  ChallengeType,
+  ResolutionMode,
+} from '../../data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
-import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
+import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 
 /** Delay between the last edit and its autosave, in milliseconds. */
 export const AUTOSAVE_DELAY_MS = 1500;
+
+/** Poll at most thirty seconds for the backend deadline job, then offer a manual retry. */
+export const RESULT_POLL_INTERVAL_MS = 2000;
+/** Maximum automatic retries after the initial result read. */
+export const MAX_RESULT_POLLS = 15;
 
 /** Where the autosave of the answer stands. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' | 'closed';
@@ -55,14 +68,8 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' 
  * @param error the rejection of a request
  * @returns the slug, or undefined when the error carries none
  */
-const problemSlug = (error: unknown): string | undefined => {
-  if (!(error instanceof HttpErrorResponse)) {
-    return undefined;
-  }
-  const body: unknown = error.error;
-  const type = typeof body === 'object' && body !== null && 'type' in body ? body.type : undefined;
-  return typeof type === 'string' ? type.split('/').pop() : undefined;
-};
+const problemSlug = (error: unknown): string | undefined =>
+  writeHttpFailure(error)?.details.type?.split('/').pop();
 
 /** A blank placeholder of the code the student reads, as the backend renders it. */
 const BLANK_PLACEHOLDER = /\[\[(\d+)\]\]/g;
@@ -82,15 +89,16 @@ interface CodeSegment {
 
 /**
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
- * An inline attempt (bug hunting or code completion) is solved right here, in
- * the browser: the answer autosaves, the student submits it and sees the grade.
- * Any other attempt is paired with the desktop app by the launch page, which
- * this page renders when the backend says the attempt is not inline.
+ * It first reads the attempt to learn how it is solved. An inline attempt (bug
+ * hunting or code completion) is solved right here, in the browser: the answer
+ * autosaves, the student submits it and sees the grade. A workspace attempt
+ * goes through the attempt entry: it pairs the attempt with the desktop app,
+ * except the Sokoban minigame, which it sends to its browser screen.
  */
 @Component({
   selector: 'app-practical-attempt-page',
   imports: [
-    AttemptLaunchPageComponent,
+    AttemptEntryComponent,
     CodeLinePickerComponent,
     GenericButton,
     GenericCallout,
@@ -106,14 +114,21 @@ interface CodeSegment {
   template: `
     <generic-page-loading
       [title]="'inlineAttempt.loading' | t"
-      [loading]="!notInline() && viewResource.isLoading() && !view()"
+      [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
-    @if (notInline()) {
-      <app-attempt-launch-page [attemptId]="attemptId()" />
+    @if (attemptResource.error()) {
+      <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
+        <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="reload()">
+          {{ 'inlineAttempt.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (notInline() || (attemptDetail() && !inlineMode())) {
+      <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (viewResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
-        <generic-button variant="ghost" size="sm" (click)="viewResource.reload()">
+        <generic-button variant="ghost" size="sm" (click)="reload()">
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
@@ -125,7 +140,7 @@ interface CodeSegment {
           @if (showCountdown()) {
             <div class="attempt-deadline">
               <span>{{ 'inlineAttempt.timeLeft' | t }}</span>
-              <generic-countdown-timer [durationSeconds]="secondsLeft()" (expired)="onTimeUp()" />
+              <generic-countdown-timer [endsAt]="view()?.deadline ?? null" (expired)="onTimeUp()" />
             </div>
           }
         </header>
@@ -218,8 +233,15 @@ interface CodeSegment {
         <generic-page-loading
           [title]="'inlineAttempt.result.loading' | t"
           [level]="2"
-          [loading]="frozen() && !result()"
+          [loading]="(frozen() || timeUp()) && !result() && !resultUnavailable()"
         />
+        @if (resultUnavailable()) {
+          <generic-callout tone="warning" [title]="'inlineAttempt.result.failed' | t" role="alert">
+            <generic-button variant="secondary" size="sm" (click)="retryResult()">
+              {{ 'inlineAttempt.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (result(); as graded) {
           <section class="card" aria-labelledby="result-title" aria-live="polite">
             <h2 id="result-title">{{ 'inlineAttempt.result.title' | t }}</h2>
@@ -275,7 +297,7 @@ interface CodeSegment {
                     {{ 'inlineAttempt.submit.cancel' | t }}
                   </generic-button>
                   <generic-button
-                    variant="gold"
+                    variant="primary"
                     size="md"
                     [disabled]="submitting()"
                     (click)="submit()"
@@ -290,7 +312,12 @@ interface CodeSegment {
                 </div>
               </div>
             } @else {
-              <generic-button variant="gold" size="lg" [disabled]="locked()" (click)="askSubmit()">
+              <generic-button
+                variant="primary"
+                size="md"
+                [disabled]="locked()"
+                (click)="askSubmit()"
+              >
                 {{ 'inlineAttempt.submit.action' | t }}
               </generic-button>
             }
@@ -306,10 +333,32 @@ export class PracticalAttemptPageComponent {
   readonly attemptId = input<string>();
 
   private readonly api = inject(InlineAttemptService);
+  private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
 
-  /** The inline attempt, as it travels. */
-  readonly viewResource = this.api.viewResource(() => this.attemptId());
+  /**
+   * Detail of the attempt, which says how it is solved. It replaces the old
+   * probe of the inline endpoint: asking it for a workspace attempt answered
+   * 409 not-inline-attempt, an expected conflict that still showed up as a
+   * failed request in the browser.
+   */
+  readonly attemptResource = this.challenges.attemptContextResource(() => this.attemptId());
+
+  /** Detail of the attempt, once the read matches the id on the screen. */
+  readonly attemptDetail = computed<AttemptDetail | undefined>(() => {
+    const value = this.attemptResource.hasValue() ? this.attemptResource.value() : undefined;
+    return value?.id === this.attemptId() ? value : undefined;
+  });
+
+  /** Whether the attempt is solved in the browser. */
+  readonly inlineMode = computed(
+    () => this.attemptDetail()?.resolutionMode === ResolutionMode.Inline,
+  );
+
+  /** The inline attempt, read only once the attempt says it is solved here. */
+  readonly viewResource = this.api.viewResource(() =>
+    this.inlineMode() ? this.attemptId() : undefined,
+  );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */
   readonly notInline = computed(() => {
@@ -320,7 +369,7 @@ export class PracticalAttemptPageComponent {
   /** The inline attempt. */
   readonly view = computed<InlineAttemptView | undefined>(() => {
     const wire = this.viewResource.hasValue() ? this.viewResource.value() : undefined;
-    return wire ? this.api.toView(wire) : undefined;
+    return wire && wire.attempt_id === this.attemptId() ? this.api.toView(wire) : undefined;
   });
 
   /** The answer being edited; reset when the attempt is read again. */
@@ -347,8 +396,41 @@ export class PracticalAttemptPageComponent {
   /** Whether the deadline passed while the page was open. */
   readonly timeUp = signal(false);
 
-  /** Grade of the attempt, once it is frozen. */
-  readonly result = signal<InlineResult | undefined>(undefined);
+  private readonly submittedResult = linkedSignal<InlineResult | undefined>(() => {
+    this.attemptId();
+    return undefined;
+  });
+  private readonly resultPolls = signal(0);
+
+  /** A result read follows the current attempt and is cancelled when its id changes. */
+  readonly resultResource = this.api.resultResource(() => {
+    const id = this.attemptId();
+    const attempt = this.view();
+    if (!id || attempt?.attemptId !== id || this.submittedResult() || this.submitting())
+      return undefined;
+    return attempt.status === 'SUBMITTED' || this.timeUp() || this.saveState() === 'closed'
+      ? id
+      : undefined;
+  });
+
+  /** Grade belonging to this attempt, from submission or the authoritative result resource. */
+  readonly result = computed(() => {
+    const submitted = this.submittedResult();
+    const wire = this.resultResource.hasValue() ? this.resultResource.value() : undefined;
+    return (
+      submitted ??
+      (wire && wire.attempt_id === this.attemptId() && wire.status === 'GRADED'
+        ? toInlineResult(wire)
+        : undefined)
+    );
+  });
+
+  readonly resultUnavailable = computed(
+    () =>
+      !this.result() &&
+      (!!this.resultResource.error() ||
+        (!this.resultResource.isLoading() && this.resultPolls() >= MAX_RESULT_POLLS)),
+  );
 
   readonly isBugHunting = computed(() => this.view()?.challengeType === ChallengeType.BugHunting);
 
@@ -400,12 +482,6 @@ export class PracticalAttemptPageComponent {
       this.saveState() === 'conflict',
   );
 
-  /** Seconds until the deadline, read when the attempt is loaded. */
-  readonly secondsLeft = computed(() => {
-    const deadline = this.view()?.deadline;
-    return deadline ? Math.max(0, Math.floor((Date.parse(deadline) - Date.now()) / 1000)) : 0;
-  });
-
   readonly showCountdown = computed(() => !!this.view()?.deadline && !this.frozen());
 
   /** Sentence of the autosave state, announced politely. */
@@ -419,13 +495,44 @@ export class PracticalAttemptPageComponent {
   private dirtyDuringSave = false;
   private afterSave: (() => void) | undefined;
 
+  private attemptRequests = new Subscription();
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.saveTimer));
-    effect(() => {
-      const attempt = this.view();
-      if (attempt?.status === 'SUBMITTED' && untracked(this.result) === undefined) {
-        untracked(() => this.loadResult(attempt.attemptId));
-      }
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.saveTimer);
+      this.attemptRequests.unsubscribe();
+    });
+    effect(onCleanup => {
+      this.attemptId();
+      // Undefined resource params leave the previous HTTP read running in Angular 22.
+      onCleanup(() => this.resultResource.set(undefined));
+      untracked(() => {
+        this.attemptRequests.unsubscribe();
+        this.attemptRequests = new Subscription();
+        clearTimeout(this.saveTimer);
+        this.saveTimer = undefined;
+        this.saveInFlight = false;
+        this.dirtyDuringSave = false;
+        this.afterSave = undefined;
+        this.pendingStart.set(null);
+        this.confirmingSubmit.set(false);
+        this.submitting.set(false);
+        this.submitError.set(undefined);
+        this.timeUp.set(false);
+        this.resultPolls.set(0);
+      });
+    });
+    effect(onCleanup => {
+      if (this.resultResource.isLoading() || this.resultUnavailable() || this.result()) return;
+      const wire = this.resultResource.hasValue() ? this.resultResource.value() : undefined;
+      const id = this.attemptId();
+      if (wire?.attempt_id !== id || wire?.status !== 'IN_PROGRESS') return;
+      const timer = setTimeout(() => {
+        if (this.attemptId() !== id) return;
+        this.resultPolls.update(count => count + 1);
+        this.resultResource.reload();
+      }, RESULT_POLL_INTERVAL_MS);
+      onCleanup(() => clearTimeout(timer));
     });
   }
 
@@ -452,6 +559,7 @@ export class PracticalAttemptPageComponent {
    * @param line the picked line
    */
   pickLine(line: number): void {
+    if (this.locked()) return;
     const start = this.pendingStart();
     if (start === null) {
       this.pendingStart.set(line);
@@ -537,24 +645,28 @@ export class PracticalAttemptPageComponent {
     this.submitting.set(true);
     this.submitError.set(undefined);
     const send = (): void => {
-      this.api.submit(id).subscribe({
-        next: graded => {
-          this.submitting.set(false);
-          this.confirmingSubmit.set(false);
-          this.result.set(graded);
-        },
-        error: (error: unknown) => {
-          this.submitting.set(false);
-          this.submitError.set(
-            this.i18n.t(
-              problemSlug(error) === 'attempt-conflict'
-                ? 'inlineAttempt.submit.alreadySubmitted'
-                : 'inlineAttempt.submit.failedBody',
-            ),
-          );
-          this.viewResource.reload();
-        },
-      });
+      this.attemptRequests.add(
+        this.api.submit(id).subscribe({
+          next: graded => {
+            if (id !== this.attemptId()) return;
+            this.submitting.set(false);
+            this.confirmingSubmit.set(false);
+            this.submittedResult.set(graded);
+          },
+          error: (error: unknown) => {
+            if (id !== this.attemptId()) return;
+            this.submitting.set(false);
+            this.submitError.set(
+              this.i18n.t(
+                problemSlug(error) === 'attempt-conflict'
+                  ? 'inlineAttempt.submit.alreadySubmitted'
+                  : 'inlineAttempt.submit.failedBody',
+              ),
+            );
+            this.viewResource.reload();
+          },
+        }),
+      );
     };
     if (this.saveTimer !== undefined || this.saveInFlight || this.saveState() === 'error') {
       this.afterSave = send;
@@ -565,8 +677,21 @@ export class PracticalAttemptPageComponent {
   }
 
   onTimeUp(): void {
+    // Let the server deadline decide whether the last debounced edits are accepted.
+    if (this.saveTimer !== undefined) this.flushSave();
     this.timeUp.set(true);
     this.pendingStart.set(null);
+  }
+
+  retryResult(): void {
+    this.resultPolls.set(0);
+    this.resultResource.reload();
+  }
+
+  /** Retries the attempt and inline reads after a failure. */
+  reload(): void {
+    this.attemptResource.reload();
+    this.viewResource.reload();
   }
 
   reloadView(): void {
@@ -601,7 +726,10 @@ export class PracticalAttemptPageComponent {
     this.answer.set(answer);
     this.saveState.set('pending');
     clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => this.flushSave(), AUTOSAVE_DELAY_MS);
+    const id = this.attemptId();
+    this.saveTimer = setTimeout(() => {
+      if (id === this.attemptId()) this.flushSave();
+    }, AUTOSAVE_DELAY_MS);
   }
 
   private flushSave(): void {
@@ -617,49 +745,46 @@ export class PracticalAttemptPageComponent {
     }
     this.saveInFlight = true;
     this.saveState.set('saving');
-    this.api.saveAnswer(id, this.revision(), this.answer()).subscribe({
-      next: saved => {
-        this.saveInFlight = false;
-        this.revision.set(saved.revision);
-        this.saveState.set('saved');
-        if (this.dirtyDuringSave) {
-          this.dirtyDuringSave = false;
-          this.flushSave();
-          return;
-        }
-        const next = this.afterSave;
-        this.afterSave = undefined;
-        next?.();
-      },
-      error: (error: unknown) => {
-        this.saveInFlight = false;
-        this.dirtyDuringSave = false;
-        const slug = problemSlug(error);
-        this.saveState.set(
-          slug === 'stale-answer'
-            ? 'conflict'
-            : slug === 'attempt-frozen' || slug === 'deadline-passed'
-              ? 'closed'
-              : 'error',
-        );
-        const next = this.afterSave;
-        this.afterSave = undefined;
-        if (next && this.saveState() === 'closed') {
-          next();
-        } else {
-          this.submitting.set(false);
-          if (next) {
-            this.submitError.set(this.i18n.t('inlineAttempt.submit.saveFailed'));
+    this.attemptRequests.add(
+      this.api.saveAnswer(id, this.revision(), this.answer()).subscribe({
+        next: saved => {
+          if (id !== this.attemptId()) return;
+          this.saveInFlight = false;
+          this.revision.set(saved.revision);
+          this.saveState.set('saved');
+          if (this.dirtyDuringSave) {
+            this.dirtyDuringSave = false;
+            this.flushSave();
+            return;
           }
-        }
-      },
-    });
-  }
-
-  private loadResult(attemptId: string): void {
-    this.api.result(attemptId).subscribe({
-      next: graded => this.result.set(graded),
-      error: () => this.submitError.set(this.i18n.t('inlineAttempt.result.failed')),
-    });
+          const next = this.afterSave;
+          this.afterSave = undefined;
+          next?.();
+        },
+        error: (error: unknown) => {
+          if (id !== this.attemptId()) return;
+          this.saveInFlight = false;
+          this.dirtyDuringSave = false;
+          const slug = problemSlug(error);
+          this.saveState.set(
+            slug === 'stale-answer'
+              ? 'conflict'
+              : slug === 'attempt-frozen' || slug === 'deadline-passed'
+                ? 'closed'
+                : 'error',
+          );
+          const next = this.afterSave;
+          this.afterSave = undefined;
+          if (next && this.saveState() === 'closed') {
+            next();
+          } else {
+            this.submitting.set(false);
+            if (next) {
+              this.submitError.set(this.i18n.t('inlineAttempt.submit.saveFailed'));
+            }
+          }
+        },
+      }),
+    );
   }
 }

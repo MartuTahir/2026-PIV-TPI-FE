@@ -14,12 +14,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDropdown,
   GenericEmptyState,
@@ -103,7 +104,9 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
+    RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDropdown,
     GenericEmptyState,
@@ -178,6 +181,13 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 [items]="workspaceItems()"
                 (itemSelect)="onWorkspaceAction($event)"
               />
+            </div>
+          } @else if (isStudent() && cohortId(); as id) {
+            <!-- The student's own badges of the course: earned (why and when) and pending -->
+            <div class="content-header-actions">
+              <a genericButton variant="secondary" size="sm" [routerLink]="['/roadmap/badges', id]">
+                {{ 'courses.general.myBadges' | t }}
+              </a>
             </div>
           }
         </header>
@@ -320,10 +330,8 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
     .general-page-container {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--page-gap);
       width: 100%;
-      max-width: 80rem;
-      margin-inline: auto;
     }
     .course-links-card {
       display: flex;

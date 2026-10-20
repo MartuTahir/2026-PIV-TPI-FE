@@ -1,0 +1,264 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+
+import { DatePipe } from '@angular/common';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericIcon,
+  GenericIconButton,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericSwitch,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { normalizeDomainString } from '../../../../../../core/config/system-settings';
+import { TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+
+import {
+  MAX_PERIOD_DAYS,
+  ReportLimitField,
+  SystemSettingsDraft,
+  SystemSettingsErrors,
+  parseDomainInputs,
+  validateNewDomainInput,
+} from '../../data-access/system-settings-form';
+import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
+
+/** A change to one of the select-backed or text-backed settings. */
+export interface SettingFieldChange {
+  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale' | 'institutionalDomain';
+  value: string;
+}
+
+/**
+ * How the drafted settings look, for the preview beside the form. A value that cannot be shown
+ * (an unknown pattern or locale, report limits still invalid) is null.
+ */
+export interface SettingsPreview {
+  language: string;
+  timeZone: string;
+  date: string | null;
+  number: string | null;
+  period: { days: string; min: string; max: string } | null;
+  institutionalDomains: string[] | null;
+  institutionalDomain: string | null;
+  /** Whether students must link a repository provider; null while it is not loaded. */
+  gitLinkRequired: boolean | null;
+}
+
+/**
+ * The repository linking switch. It lives in users-service, not in the system settings, so it
+ * loads and fails on its own; `error` is the translation key of the last failed save.
+ */
+export type GitLinkField =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | {
+      status: 'ready';
+      required: boolean;
+      updatedAt: string | null;
+      updatedByName: string | null;
+      error: string | null;
+    };
+
+/** A change to one of the report limits. */
+export interface ReportLimitChange {
+  field: ReportLimitField;
+  value: string;
+}
+
+/**
+ * Form of the system settings (HU19): language and region, formats, and the report limits.
+ * Presentational: the page owns the draft, the validation and the saving.
+ */
+@Component({
+  selector: 'app-system-settings-form',
+  standalone: true,
+  imports: [
+    DatePipe,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericIcon,
+    GenericIconButton,
+    GenericInput,
+    GenericSelect,
+    GenericSkeleton,
+    GenericSwitch,
+    GenericTitle,
+    HelpHintComponent,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './system-settings-form.component.html',
+  styleUrl: './system-settings-form.component.css',
+})
+export class SystemSettingsFormComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly status = viewChild<ElementRef<HTMLElement>>('status');
+  private readonly limitsError = viewChild<string, ElementRef<HTMLElement>>('limitsError', {
+    read: ElementRef,
+  });
+  private readonly gitLinkError = viewChild<string, ElementRef<HTMLElement>>('gitLinkError', {
+    read: ElementRef,
+  });
+
+  readonly draft = input.required<SystemSettingsDraft>();
+  readonly errors = input<SystemSettingsErrors>({});
+  readonly languageOptions = input.required<GenericSelectOption[]>();
+  readonly timeZoneOptions = input.required<GenericSelectOption[]>();
+  readonly dateTimeFormatOptions = input.required<GenericSelectOption[]>();
+  readonly numberLocaleOptions = input.required<GenericSelectOption[]>();
+  /** How the drafted settings look; shown beside the form, with the actions. */
+  readonly preview = input.required<SettingsPreview>();
+  readonly dirty = input(false);
+  readonly saving = input(false);
+  /** What is pending, named by setting; empty when nothing changed. */
+  readonly pendingSummary = input('');
+  /** When this session last saved; empty before the first save. */
+  readonly savedNote = input('');
+  readonly gitLink = input<GitLinkField>({ status: 'loading' });
+
+  /** Candidate domain typed into the add-domain input. */
+  readonly newDomain = signal('');
+  readonly newDomainError = signal<string | null>(null);
+
+  readonly fieldChange = output<SettingFieldChange>();
+  readonly gitLinkChange = output<boolean>();
+  readonly gitLinkRetry = output<void>();
+  readonly limitChange = output<ReportLimitChange>();
+  /** A limit lost focus: the page starts showing its problem from then on. */
+  readonly limitBlur = output<ReportLimitField>();
+  readonly domainsChange = output<string[]>();
+  readonly domainBlur = output<void>();
+  readonly save = output<void>();
+  readonly discard = output<void>();
+
+  protected readonly maxDays = MAX_PERIOD_DAYS;
+  /** Help of the concepts of this screen (language, time zone, report period). */
+  readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
+
+  protected onNewDomainInput(value: string): void {
+    this.newDomain.set(value);
+    if (this.newDomainError()) {
+      this.newDomainError.set(null);
+    }
+  }
+
+  protected addDomain(): void {
+    const raw = this.newDomain().trim();
+    if (!raw) return;
+
+    const parsed = parseDomainInputs(raw);
+    if (parsed.length === 0) return;
+
+    const current = [...this.draft().institutionalDomains];
+    for (const item of parsed) {
+      const err = validateNewDomainInput(item, current);
+      if (err) {
+        this.newDomainError.set(err);
+        return;
+      }
+      current.push(item);
+    }
+
+    this.domainsChange.emit(current);
+    this.newDomain.set('');
+    this.newDomainError.set(null);
+  }
+
+  protected removeDomain(domainToRemove: string): void {
+    const updated = this.draft().institutionalDomains.filter(
+      d => normalizeDomainString(d) !== normalizeDomainString(domainToRemove),
+    );
+    this.domainsChange.emit(updated);
+  }
+
+  /**
+   * If the user typed a valid domain in the add-input but didn't click "Agregar" before saving,
+   * commits it. If candidate was invalid or duplicate, leaves it without blocking saving valid domains.
+   */
+  commitPendingDomainInput(): void {
+    const raw = this.newDomain().trim();
+    if (!raw) return;
+
+    const parsed = parseDomainInputs(raw);
+    if (parsed.length === 0) return;
+
+    const current = [...this.draft().institutionalDomains];
+    let allValid = true;
+    for (const item of parsed) {
+      const err = validateNewDomainInput(item, current);
+      if (err) {
+        allValid = false;
+        break;
+      }
+      current.push(item);
+    }
+
+    if (allValid) {
+      this.domainsChange.emit(current);
+      this.newDomain.set('');
+      this.newDomainError.set(null);
+    }
+  }
+
+  protected onSubmit(event: Event): void {
+    event.preventDefault();
+    this.commitPendingDomainInput();
+    if (!this.saving()) {
+      this.save.emit();
+    }
+  }
+
+  /**
+   * Moves focus to the first control marked invalid, once the errors are on screen. A period or a
+   * switch the backend rejected marks no single field, so focus then goes to its message.
+   */
+  focusFirstInvalid(): void {
+    afterNextRender(
+      () => {
+        const invalid = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
+        (
+          invalid ??
+          this.limitsError()?.nativeElement ??
+          this.gitLinkError()?.nativeElement
+        )?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Moves focus back to the save button, e.g. when the admin steps back from a confirmation. */
+  focusSave(): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('button[type="submit"]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Moves focus to the status line, so the result of a save is read where the admin is. */
+  focusStatus(): void {
+    afterNextRender(() => this.status()?.nativeElement.focus(), { injector: this.injector });
+  }
+}

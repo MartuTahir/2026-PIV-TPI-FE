@@ -5,7 +5,6 @@ import { ActivatedRoute } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import {
-  type GenericAchievementBadge,
   GenericAvatar,
   GenericBadge,
   GenericBadgeShowcase,
@@ -17,7 +16,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
+import { RankingOrder, RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import {
   activeCutoffs,
   type CheckState,
@@ -27,11 +26,8 @@ import {
   promotionChecklist,
 } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
-import {
-  CRITERIA_WITH_VALUE,
-  StudentBadge,
-} from '../../../roadmap/data-access/badges/badges.models';
-import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
+import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
+import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
 import { xpLevelPct } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
@@ -70,8 +66,14 @@ export class RankingDetailComponent {
 
   readonly total = input<number>(0);
 
-  /** PAR-12: a student has at most 3 lives. */
-  protected readonly maxLives = 3;
+  /** Ranking order mode: 'XP' or 'SCORE' (T-45.11). */
+  readonly order = input<RankingOrder>('XP');
+
+  /**
+   * Most lives in the course (PAR-12), which Backoffice sets per course. Null while unknown: the
+   * lives are then shown alone, never against a made-up maximum.
+   */
+  readonly maxLives = input<number | null>(null);
 
   /** Distance to the position above, measured by the page over the whole list. */
   readonly gap = input<PositionGap | null>(null);
@@ -127,6 +129,11 @@ export class RankingDetailComponent {
   /** Badges show on the own row, and on any row the staff opens. */
   protected readonly canSeeBadges = computed(
     () => !!this.identified() && (this.isMe() || this.isStaff()),
+  );
+
+  /** The list of earned badges, with its total, is on screen: the plain count is not needed. */
+  protected readonly showsBadgeList = computed(
+    () => this.canSeeBadges() && !this.noCourse() && !this.hasBadgesError(),
   );
 
   private readonly badgesQuery = computed(() => {
@@ -186,38 +193,65 @@ export class RankingDetailComponent {
     this.reloadCount.update(c => c + 1);
   }
 
-  /** Earned badges for the UI kit's showcase, with the award date as their description. */
+  /** Earned badges for the UI kit's showcase: why each one was earned and when. */
   protected readonly earnedShowcase = computed(() => {
     this.i18n.lang(); // re-translate the descriptions when the language changes
-    return this.earnedBadges().map(badge => {
-      const date = this.formatDate(badge.grantedIn);
-      return this.toShowcase(
-        badge,
-        true,
-        date ? this.i18n.t('badges.mine.earnedOn', { date }) : undefined,
-      );
-    });
+    return this.earnedBadges().map(badge => badgeShowcaseItem(this.i18n, badge, true));
   });
   /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
   protected readonly pendingShowcase = computed(() => {
     this.i18n.lang();
     return this.studentBadgesState().data.pending.map(badge =>
-      this.toShowcase(badge, false, this.criterionText(badge)),
+      badgeShowcaseItem(this.i18n, badge, false),
     );
   });
 
   /** Share of the current level already earned (0..100), for the XP stat bar. */
   protected readonly xpPct = computed(() => xpLevelPct(this.row().xpTotal));
 
-  /** Next position in words: first place, tied, or the XP still missing. */
+  /** Formatted average score or "Sin nota" placeholder when null/unavailable (T-45.11). */
+  protected readonly scoreValue = computed<string | number>(() => {
+    this.i18n.lang();
+    const s = this.row().avgScore;
+    return s ?? this.i18n.t('ranking.detail.noScore');
+  });
+
+  /** Bar percentage for average score (0..100) or undefined if no score (T-45.11). */
+  protected readonly scoreBar = computed<number | undefined>(() => {
+    const s = this.row().avgScore;
+    return s ?? undefined;
+  });
+
+  /** Hint for score stat card (T-45.11). */
+  protected readonly scoreHint = computed<string>(() => {
+    this.i18n.lang();
+    const s = this.row().avgScore;
+    return s != null
+      ? this.i18n.t('ranking.detail.scoreHint')
+      : this.i18n.t('ranking.detail.noScoreHint');
+  });
+
+  /** Next position in words: first place, tied, or the XP/score still missing. */
   protected readonly gapText = computed(() => {
     const gap = this.gap();
     this.i18n.lang();
     if (!gap) return '—';
     if (gap.kind === 'top') return this.i18n.t('ranking.detail.gap.top');
-    if (gap.kind === 'tied')
-      return this.i18n.t('ranking.detail.gap.tied', { position: gap.position });
-    return this.i18n.t('ranking.detail.gap.behind', { xp: gap.xp, position: gap.position });
+    if (gap.kind === 'tied') {
+      return this.order() === 'SCORE'
+        ? this.i18n.t('ranking.detail.gap.tiedScore', { position: gap.position })
+        : this.i18n.t('ranking.detail.gap.tied', { position: gap.position });
+    }
+    if (this.order() === 'SCORE') {
+      return this.i18n.t('ranking.detail.gap.behindScore', {
+        score: gap.score ?? 0,
+        position: gap.position,
+      });
+    }
+    return this.i18n.t('ranking.detail.gap.behind', {
+      xp: gap.xp ?? 0,
+      position: gap.position,
+    });
   });
 
   /** Promotion conditions of an identified row (own or staff), one by one. */
@@ -255,39 +289,5 @@ export class RankingDetailComponent {
 
   protected pad(n: number): string {
     return String(n).padStart(2, '0');
-  }
-
-  /** Award date in the active language (dd/mm/yyyy in Spanish); empty when unknown. */
-  private formatDate(isoDate?: string): string {
-    const date = isoDate ? new Date(isoDate) : null;
-    if (!date || Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(date);
-  }
-
-  private toShowcase(
-    badge: StudentBadge,
-    earned: boolean,
-    description: string | undefined,
-  ): GenericAchievementBadge {
-    return {
-      id: badge.badgeId,
-      label: badge.name,
-      art: insigniaArtOf(badge.code),
-      earned,
-      description,
-    };
-  }
-
-  private criterionText(badge: StudentBadge): string {
-    const key = `badges.criteria.${badge.criterion}`;
-    if (!badge.criterion || !this.i18n.has(key)) return badge.description || '';
-    const label = this.i18n.t(key);
-    return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
-      ? `${label}: ${badge.valueCriterion}`
-      : label;
   }
 }

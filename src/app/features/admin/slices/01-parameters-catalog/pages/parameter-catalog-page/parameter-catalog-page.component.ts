@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -16,14 +17,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
   GenericMenuItem,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -32,9 +30,9 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
 
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
@@ -58,10 +56,12 @@ import {
   withHistoryAuthors,
 } from '../../../04-parameter-history/data-access/parameter-history.view';
 import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui/parameter-history-panel/parameter-history-panel.component';
+import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
+import { ParameterDefinitionRequest } from '../../data-access/parameter-definition-creation.models';
 
 /** Rows per page of the catalog table. */
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 const COLUMNS: GenericTableColumn[] = [
   { key: 'key', header: 'Clave', width: '6rem' },
@@ -70,37 +70,28 @@ const COLUMNS: GenericTableColumn[] = [
   { key: 'actions', header: 'Acciones', align: 'right', width: '1%' },
 ];
 
-const STATUS_LABELS: Record<string, string> = {
-  CONFIRMED: 'Confirmado',
-  CANDIDATE: 'Candidato',
-};
-
-/** Tab filter of the catalog. */
-export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
-
 /**
- * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
- * with the external parameters, searchable and filterable by status. An ADMIN
- * edits a parameter through the Slice 02 drawer; this page owns the PUT call.
+ * Global parameters catalog (Slice 01, HU01): every parameter of the Backoffice registry merged
+ * with the external ones, searchable by key, name and description. It does not split them by
+ * status: a candidate parameter is listed like any other. An ADMIN edits a parameter through the
+ * Slice 02 drawer; this page owns the PUT call.
  */
 @Component({
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
     GenericSearchField,
-    GenericSegmented,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    ParameterCreateDrawerComponent,
     ParameterEditModalComponent,
     ParameterHistoryPanelComponent,
     ParameterValueComponent,
-    RowActionsMenuComponent,
     TPipe,
   ],
   providers: [UserLookupService],
@@ -116,7 +107,9 @@ export class ParameterCatalogPageComponent {
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -134,6 +127,16 @@ export class ParameterCatalogPageComponent {
     { id: 'history', label: 'Historial' },
   ];
 
+  /**
+   * Row menu entries: a read-only session sees them disabled.
+   * TODO(ui-kit#K3): disable the whole row trigger once the kit supports it.
+   */
+  readonly rowMenuItems = computed<GenericMenuItem[]>(() =>
+    this.isReadOnly()
+      ? this.rowActions.map(item => ({ ...item, disabled: true }))
+      : this.rowActions,
+  );
+
   /** What a download contains: the registry the backend returned, without the static references. */
   readonly exportableRows = computed(() => toExportRows(this.parametersResource.value() ?? []));
 
@@ -143,14 +146,17 @@ export class ParameterCatalogPageComponent {
   readonly tableRef = viewChild(GenericTable);
 
   readonly searchQuery = signal('');
-  readonly selectedTab = signal<CatalogTab>('ALL');
 
-  /** Resets table pagination to page 1 whenever search query or tab filter changes. */
+  /** Resets table pagination to page 1 whenever the search query changes. */
   private readonly resetPageOnFilterChange = effect(() => {
     this.searchQuery();
-    this.selectedTab();
     this.tableRef()?.page.set(1);
   });
+
+  /** Controls visibility of the create parameter definition drawer (S3-07). */
+  readonly isCreateDrawerOpen = signal(false);
+  readonly isCreating = signal(false);
+  readonly createError = signal<string | null>(null);
 
   /** Parameter being edited; `null` keeps the edit drawer closed. */
   readonly selectedParamForEdit = signal<ParameterToEdit | null>(null);
@@ -229,66 +235,32 @@ export class ParameterCatalogPageComponent {
         combined.push(external);
       }
     }
-    // All parameters are enabled in the unified catalog; normalize legacy external/suspended.
-    return combined
-      .map(param => ({
-        ...param,
-        status:
-          param.status === 'SUSPENDED' || param.status === 'EXTERNAL' ? 'CONFIRMED' : param.status,
-      }))
-      .sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
+    // Every parameter is listed, whatever its status: the catalog does not tell them apart.
+    return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
     const query = this.searchQuery().toLowerCase().trim();
-    const tab = this.selectedTab();
-    return this.allParameters().filter(
-      param => matchesTab(param, tab) && matchesQuery(param, query),
-    );
+    return this.allParameters().filter(param => matchesQuery(param, query));
   });
 
-  readonly totalCount = computed(() => this.allParameters().length);
-  readonly confirmedCount = computed(
-    () => this.allParameters().filter(param => param.status === 'CONFIRMED').length,
-  );
-  readonly candidateCount = computed(
-    () => this.allParameters().filter(param => param.status === 'CANDIDATE').length,
-  );
   /** Rows of the table: the filtered parameters flattened for `generic-table`. */
   readonly rows = computed<GenericTableRow[]>(() =>
     this.filteredParameters().map(param => ({
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
-      status: param.status,
     })),
   );
-
-  readonly stateOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'ALL', label: 'Todos', count: this.totalCount() },
-    { value: 'CONFIRMED', label: 'Confirmados', count: this.confirmedCount() },
-    { value: 'CANDIDATE', label: 'Candidatos', count: this.candidateCount() },
-  ]);
-
-  selectTab(value: string): void {
-    if (value === 'ALL' || value === 'CONFIRMED' || value === 'CANDIDATE') {
-      this.selectedTab.set(value);
-      this.tableRef()?.page.set(1);
-    }
-  }
 
   /** Current value of a parameter, looked up by key: table rows only carry simple values. */
   valueOf(key: unknown): unknown {
     return this.allParameters().find(param => param.key === key)?.value;
   }
 
-  statusLabel(status: unknown): string {
-    return STATUS_LABELS[String(status)] ?? String(status);
-  }
-
   runRowAction(key: string, action: string): void {
     // Read before the action runs: opening a drawer moves the focus.
-    const opener = this.findRowActionOpener();
+    const opener = this.findRowActionOpener(key);
     let opened = false;
     if (action === 'edit') {
       opened = this.openEditByKey(key);
@@ -301,12 +273,10 @@ export class ParameterCatalogPageComponent {
     }
   }
 
-  /** The menu emits while its item is still the focused element; its button is next to it. */
-  private findRowActionOpener(): HTMLElement | null {
-    return (
-      this.document.activeElement
-        ?.closest('app-row-actions-menu')
-        ?.querySelector<HTMLElement>('button.kebab') ?? null
+  /** The kit menu renders in an overlay, so its trigger is found by the row key it carries. */
+  private findRowActionOpener(key: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(
+      `generic-dropdown[data-row-key="${CSS.escape(key)}"] button`,
     );
   }
 
@@ -341,6 +311,65 @@ export class ParameterCatalogPageComponent {
 
   loadCatalog(): void {
     this.parametersResource.reload();
+  }
+
+  /** Opens the create parameter definition drawer if the user is ADMIN. */
+  openCreateDrawer(): void {
+    if (this.isReadOnly()) {
+      return;
+    }
+    this.createError.set(null);
+    this.isCreateDrawerOpen.set(true);
+  }
+
+  /** Closes the create parameter drawer when not submitting. */
+  closeCreateDrawer(): void {
+    if (this.isCreating()) {
+      return;
+    }
+    this.isCreateDrawerOpen.set(false);
+  }
+
+  /** Submits a new parameter definition to the Backoffice registry (HU18). */
+  createParameter(payload: ParameterDefinitionRequest): void {
+    if (this.isReadOnly() || this.isCreating()) {
+      return;
+    }
+    this.isCreating.set(true);
+    this.createError.set(null);
+
+    this.parametersService
+      .createParameter(payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isCreating.set(false);
+          this.isCreateDrawerOpen.set(false);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.create.successToast', {
+              key: payload.param_key,
+            }),
+          );
+          this.loadCatalog();
+        },
+        error: (error: unknown) => {
+          this.isCreating.set(false);
+          let msg = this.i18n.t('admin.backoffice.parameters.create.errorFallback');
+          if (error instanceof HttpErrorResponse) {
+            if (error.status === 403) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
+            } else if (error.status === 409) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
+            } else {
+              const body = error.error as { message?: unknown } | null;
+              if (typeof body?.message === 'string' && body.message) {
+                msg = body.message;
+              }
+            }
+          }
+          this.createError.set(msg);
+        },
+      });
   }
 
   /**
@@ -439,13 +468,6 @@ export class ParameterCatalogPageComponent {
 /** Numeric part of a key such as "PAR-07"; keys without digits sort first. */
 function keyNumber(key: string): number {
   return parseInt(key.replace(/\D/g, ''), 10) || 0;
-}
-
-function matchesTab(param: GlobalParameter, tab: CatalogTab): boolean {
-  if (tab === 'ALL') {
-    return true;
-  }
-  return param.status === tab;
 }
 
 /** Searches key, name and description; the metadata may be missing on backend rows. */

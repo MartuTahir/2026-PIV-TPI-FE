@@ -1,6 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
+import { ResourceRef } from '@angular/core';
 
-import { GroupProgress } from './group-progress.models';
+import { GroupProgress, GroupProgressResult } from './group-progress.models';
 
 /**
  * Data gateway for the progress of a group (HU-45, T-45.3). Only the teacher who owns the cohort
@@ -16,4 +17,13 @@ export abstract class GroupProgressDataPort {
     courseCohortId: () => string | undefined,
     groupId: () => string | undefined,
   ): HttpResourceRef<GroupProgress | undefined>;
+
+  /**
+   * Progress of every requested group in parallel for the teacher comparison view (HU-45, T-45.10).
+   * Queries all specified groups and isolates failures per group so one failure does not break the rest.
+   */
+  abstract cohortGroupsProgress(
+    courseCohortId: () => string | undefined,
+    groupIds: () => readonly string[] | undefined,
+  ): ResourceRef<GroupProgressResult[] | undefined>;
 }

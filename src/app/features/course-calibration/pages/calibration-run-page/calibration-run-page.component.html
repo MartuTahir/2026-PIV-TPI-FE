@@ -81,6 +81,23 @@
         @if (canReview()) {
           <p class="hint">{{ 'courses.calibration.runDetail.reviewHint' | t }}</p>
         }
+        @if (newerVersion(); as newer) {
+          <generic-callout tone="info">
+            {{
+              (newer.state === 'DRAFT'
+                ? 'courses.calibration.runDetail.newerDraft'
+                : 'courses.calibration.runDetail.newerVersion'
+              ) | t: { version: newer.version }
+            }}
+            @if (pending().length > 0) {
+              <generic-button variant="ghost" size="sm" (click)="discardPending()">
+                {{
+                  'courses.calibration.runDetail.discardPending' | t: { count: pending().length }
+                }}
+              </generic-button>
+            }
+          </generic-callout>
+        }
         @if (metrics.isLoading() && !metrics.value()) {
           <generic-skeleton variant="text" [lines]="3" />
         } @else if (metrics.error() && !metrics.value()) {
@@ -144,7 +161,12 @@
           <generic-callout tone="danger" [live]="true">{{ problem }}</generic-callout>
         }
         <div class="actions">
-          <generic-button variant="primary" size="sm" [disabled]="publishing()" (click)="publish()">
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="publishing() || !!newerVersion()"
+            (click)="publish()"
+          >
             {{
               (publishing()
                 ? 'courses.calibration.runDetail.publishing'
@@ -155,6 +177,25 @@
         </div>
       </section>
     }
+  }
+
+  @if (leaveTarget()) {
+    <generic-modal
+      [open]="true"
+      [title]="'courses.calibration.runDetail.leave.title' | t"
+      [closeLabel]="'courses.calibration.runDetail.leave.stay' | t"
+      (closed)="stay()"
+    >
+      <p>{{ 'courses.calibration.runDetail.leave.body' | t: { count: pending().length } }}</p>
+      <div footer class="actions">
+        <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="stay()">
+          {{ 'courses.calibration.runDetail.leave.stay' | t }}
+        </generic-button>
+        <generic-button variant="danger" size="sm" (click)="leave()">
+          {{ 'courses.calibration.runDetail.leave.confirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
   }
 
   @if (reviewing(); as target) {

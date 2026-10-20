@@ -1,0 +1,23 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+generic-search-field {
+  flex: 1 1 16rem;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  margin-block: var(--space-4);
+}

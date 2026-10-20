@@ -1,0 +1,116 @@
+<section class="grades" aria-labelledby="grades-heading">
+  <header class="page-header">
+    <h2 class="page-title" id="grades-heading">{{ 'courses.grades.heading' | t }}</h2>
+    <p class="page-subtitle">{{ 'courses.grades.intro' | t }} {{ policy() }}</p>
+  </header>
+
+  <p class="visually-hidden" aria-live="polite">{{ liveStatus() }}</p>
+
+  @switch (view()) {
+    @case ('loading') {
+      <div class="skeletons" aria-busy="true">
+        <generic-skeleton variant="title" aria-hidden="true" />
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+      </div>
+    }
+    @case ('error') {
+      <div class="state">
+        <generic-empty-state
+          [title]="'courses.grades.states.errorTitle' | t"
+          [description]="'courses.grades.states.errorDescription' | t"
+        />
+        <generic-button variant="primary" (click)="retry()">
+          {{ 'courses.grades.states.retry' | t }}
+        </generic-button>
+      </div>
+    }
+    @case ('noChallenges') {
+      <generic-empty-state
+        [title]="'courses.grades.states.noChallengesTitle' | t"
+        [description]="'courses.grades.states.noChallengesDescription' | t"
+      />
+    }
+    @case ('noStudents') {
+      <generic-empty-state
+        [title]="'courses.grades.states.noStudentsTitle' | t"
+        [description]="'courses.grades.states.noStudentsDescription' | t"
+      />
+    }
+    @default {
+      <app-cohort-grades-toolbar
+        [groupOptions]="groupOptions()"
+        [statusOptions]="statusOptions()"
+        [(search)]="search"
+        [(groupId)]="groupId"
+        [(status)]="status"
+        [sectionOptions]="sectionOptions()"
+        [(sectionId)]="sectionId"
+        [(viewMode)]="viewMode"
+        [canExport]="visibleRows().length > 0"
+        [correctionsLink]="correctionsLink()"
+        [submissionItems]="submissionItems()"
+        (submissionsRequested)="openSubmissions($event)"
+        (exportRequested)="exportCsv()"
+      />
+
+      <div class="results" #results tabindex="-1">
+        @if (view() === 'filtered') {
+          <div class="state">
+            <generic-empty-state
+              [title]="'courses.grades.states.filteredTitle' | t"
+              [description]="'courses.grades.states.filteredDescription' | t"
+            />
+            <generic-button variant="secondary" (click)="clearFilters()">
+              {{ 'courses.grades.states.clearFilters' | t }}
+            </generic-button>
+          </div>
+        } @else if (viewMode() === 'cards') {
+          <app-cohort-grades-cards
+            [cohortId]="cohortId()"
+            [expandedChallengeId]="challengeId() ?? null"
+            [rows]="pageRows()"
+            [challengeCount]="columns().length"
+            [columns]="columns()"
+            [selectedStudentId]="selectedStudentId()"
+            [breakdownState]="breakdownState()"
+            [breakdown]="breakdownData()"
+            (selectionChange)="selectStudent($event)"
+            (retry)="retryBreakdown()"
+          />
+        } @else {
+          <app-cohort-grades-table
+            [cohortId]="cohortId()"
+            [expandedChallengeId]="challengeId() ?? null"
+            [columns]="shownColumns()"
+            [rows]="shownPageRows()"
+            [breakdownColumns]="columns()"
+            [selectedStudentId]="selectedStudentId()"
+            [breakdownState]="breakdownState()"
+            [breakdown]="breakdownData()"
+            (selectionChange)="selectStudent($event)"
+            (retry)="retryBreakdown()"
+          />
+        }
+      </div>
+
+      @if (visibleRows().length > pageSize) {
+        <div class="pagination">
+          <generic-pagination
+            [(page)]="page"
+            [pageSize]="pageSize"
+            (pageChange)="focusResults()"
+            [total]="visibleRows().length"
+            [noun]="'courses.grades.pagination.noun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'courses.grades.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
+        </div>
+      }
+    }
+  }
+</section>

@@ -1,6 +1,4 @@
 :host {
-  position: sticky;
-  top: var(--space-4);
   display: block;
   min-width: 0;
 }
@@ -9,10 +7,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card);
 }
 
 .muted {
@@ -68,79 +62,54 @@
   text-transform: none;
 }
 
-.equipped {
+/* The backpack rows, drawn like the inventory compartments: one per scope, three slots each. */
+.compartments {
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--bg-surface-alt) 70%, var(--bg-app));
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.compartment {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
   align-items: center;
+  padding: var(--space-3);
 }
 
-.equipped + .equipped {
-  margin-top: var(--space-2);
+.compartment + .compartment {
+  border-top: 2px dashed var(--border-subtle);
 }
 
-.equipped generic-badge {
-  justify-self: start;
+.comp-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
-.slots,
-.items {
+.comp-label small {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.bag-slots {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-2);
-}
-
-.items {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .reserved {
   margin-top: var(--space-2);
 }
 
-.scope-general {
-  --scope-color: var(--accent-gold-fill);
-}
-
-.scope-practice {
-  --scope-color: var(--accent-danger-fill);
-}
-
-.scope-theory {
-  --scope-color: var(--accent-primary-fill);
-}
-
-.scope-llm {
-  --scope-color: var(--accent-success-fill);
-}
-
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-height: 3.6rem;
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-primary);
-  font-size: var(--fs-small);
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-.detail .muted {
-  font-size: var(--fs-micro);
-}
-
+/* Mercado on the left, Ver inventario on the right. */
 .actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  justify-content: space-between;
   gap: var(--space-2);
-}
-
-@media (width < 1100px) {
-  :host {
-    position: static;
-  }
 }

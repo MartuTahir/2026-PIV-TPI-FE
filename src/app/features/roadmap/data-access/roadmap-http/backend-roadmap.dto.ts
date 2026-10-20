@@ -64,6 +64,8 @@ export interface BackendNodeResponse {
   iconKey?: BackendIconKey;
   /** Courses material linked to a content node (HU-04); null or absent means none. */
   contentId?: string | null;
+  /** The Motor archived the node's challenge (T-32.1); cleared when the teacher picks another. */
+  challengeUnavailable?: boolean;
   description?: string;
   difficulty?: BackendDifficulty;
   resourceUrl?: string;
@@ -84,6 +86,8 @@ export interface BackendSectionResponse {
   /** Unit rules (`prerequisite_mode` / `prerequisite_section_ids`); absent until the backend sends them. */
   prerequisiteMode?: PrerequisiteMode | null;
   prerequisiteSectionIds?: string[] | null;
+  /** The unit rule as a tree, with its `min_xp`; absent when the unit has no rules. */
+  rule?: BackendRuleNode | null;
   /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
   visible?: boolean;
   nodes: BackendNodeResponse[];
@@ -98,6 +102,11 @@ export interface BackendRoadmapResponse {
   id: string;
   courseId: string;
   archived: boolean;
+  /** `group_selection` (HU-44): only for a student with the group filter on. */
+  groupSelection?: {
+    availableGroups: { id: string; name: string }[];
+    selectedGroupId: string | null;
+  } | null;
   sections: BackendSectionResponse[];
 }
 
@@ -182,6 +191,8 @@ export interface BackendRuleLeaf {
 export interface BackendRuleGroup {
   op: PrerequisiteMode;
   operands: BackendRuleNode[];
+  /** Minimum XP of a unit rule (`min_xp` on the wire); absent means none. */
+  minXp?: number;
 }
 
 export type BackendRuleNode = BackendRuleLeaf | BackendRuleGroup;

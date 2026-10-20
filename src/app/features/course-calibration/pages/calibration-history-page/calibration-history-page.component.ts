@@ -16,6 +16,7 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -27,7 +28,6 @@ import {
   meetsPar14,
   RunState,
   runTone,
-  RunTone,
 } from '../../data-access/calibration.models';
 import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
 
@@ -91,6 +91,8 @@ export class CalibrationHistoryPageComponent {
   );
   readonly items = computed(() => this.history.value()?.items ?? []);
   readonly total = computed(() => this.history.value()?.total_elements ?? 0);
+  /** How many pages the whole history has: the state filter only sees the one on screen. */
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
   readonly filtered = computed(() => {
     const filter = this.filter();
     return filter === 'ALL' ? this.items() : this.items().filter(run => run.state === filter);
@@ -164,7 +166,7 @@ export class CalibrationHistoryPageComponent {
   }
 
   /** @param row a table row @returns the badge tone of its state */
-  stateTone(row: GenericTableRow): RunTone {
+  stateTone(row: GenericTableRow): Tone {
     return runTone(row['state'] as RunState);
   }
 

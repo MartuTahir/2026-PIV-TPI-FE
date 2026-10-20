@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import {
@@ -22,6 +23,8 @@ import { CourseTagsComponent } from '../course-tags/course-tags.component';
 import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-avatars.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 import { InvitationCodeChipComponent } from '../invitation-code-chip/invitation-code-chip.component';
+
+export type CohortCardView = ViewMode | 'summary';
 
 interface StatusConfig {
   /** i18n key of the status label. */
@@ -66,6 +69,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     CourseTeamChipsComponent,
     InvitationCodeChipComponent,
     TPipe,
+    VisionColorPipe,
   ],
   templateUrl: './cohort-card.component.html',
   styleUrl: './cohort-card.component.css',
@@ -76,7 +80,7 @@ export class CohortCardComponent {
 
   readonly cohort = input.required<CourseCohortItem>();
   readonly currentUser = input<CurrentUserIdentity | null>(null);
-  readonly view = input<ViewMode>('cards');
+  readonly view = input<CohortCardView>('cards');
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();

@@ -25,7 +25,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
-import { CourseChannelStatus } from '../../data-access/chat.models';
+import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
 import { PRESENCE_COUNT_UNAVAILABLE } from '../../data-access/presence.models';
 import {
@@ -40,6 +40,10 @@ import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import {
+  ChatReplyBarComponent,
+  ChatReplyBarTarget,
+} from '../chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import { MentionSuggestionsComponent } from '../mention-suggestions/mention-suggestions.component';
 import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
@@ -77,6 +81,7 @@ let nextMentionListId = 0;
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatReplyBarComponent,
     ChatMuteToggleComponent,
     MentionSuggestionsComponent,
     PresenceOnlineCountComponent,
@@ -103,7 +108,7 @@ let nextMentionListId = 0;
       @if (isLoading()) {
         <generic-spinner [label]="'chat.courseChannel.loading' | t" />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
             {{ 'chat.courseChannel.retry' | t }}
@@ -122,6 +127,7 @@ let nextMentionListId = 0;
                 [attr.data-message-id]="message.id"
                 [message]="message"
                 (appeal)="appeal.emit(message)"
+                (reply)="reply.emit(message)"
               />
             }
           }
@@ -134,15 +140,23 @@ let nextMentionListId = 0;
         }
 
         @if (readOnly()) {
-          <generic-callout tone="gold" [title]="'chat.courseChannel.readOnlyTitle' | t">
+          <generic-callout tone="warning" [title]="'chat.courseChannel.readOnlyTitle' | t">
             <p>{{ 'chat.courseChannel.readOnlyNotice' | t }}</p>
           </generic-callout>
         }
 
         @if (sendError(); as message) {
-          <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'chat.courseChannel.errorTitle' | t">
             <p>{{ message }}</p>
           </generic-callout>
+        }
+
+        @if (replyingTo(); as target) {
+          <app-chat-reply-bar
+            [authorName]="target.authorName"
+            [text]="target.text"
+            (dismiss)="replyCancel.emit()"
+          />
         }
 
         <form
@@ -172,6 +186,7 @@ let nextMentionListId = 0;
             [label]="'chat.courseChannel.inputLabel' | t"
             [placeholder]="'chat.courseChannel.placeholder' | t"
             [disabled]="readOnly() || sending()"
+            [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
@@ -188,6 +203,7 @@ let nextMentionListId = 0;
       flex: 1 1 auto;
       flex-direction: column;
       width: 100%;
+      min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
     }
@@ -230,7 +246,9 @@ let nextMentionListId = 0;
       flex: 1 1 auto;
       align-content: start;
       gap: 0.75rem;
+      min-width: 0;
       min-height: 16rem;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -280,6 +298,7 @@ let nextMentionListId = 0;
 
     :host(.conversation-compact) .channel__feed {
       flex: 1 1 0;
+      min-width: 0;
       min-height: 0;
       padding: var(--space-1);
       border: 0;
@@ -313,12 +332,18 @@ export class CourseChannelViewComponent {
   readonly muteBusy = input(false);
   /** Members the composer may mention; empty where mentions do not apply (HU3/16). */
   readonly mentionCandidates = input<readonly MentionCandidate[]>([]);
+  /** Who the next message answers (HU3/22); null when it answers nothing. */
+  readonly replyingTo = input<ChatReplyBarTarget | null>(null);
   /** True while the feed shows the lines around an older message instead of the newest ones. */
   readonly showingOlder = input(false);
 
   readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();
   readonly appeal = output<CourseChannelMessage>();
+  /** The person picked "Responder" in this message. */
+  readonly reply = output<CourseChannelMessage>();
+  /** The person gave the reply up. */
+  readonly replyCancel = output<void>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
   /** Asks the container for the newest messages again, leaving the older window. */
@@ -372,6 +397,17 @@ export class CourseChannelViewComponent {
   private hasAutoFocused = false;
 
   constructor() {
+    // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
+    effect(() => {
+      if (this.replyingTo() !== null) {
+        afterNextRender(
+          () =>
+            this.composer()?.nativeElement.querySelector<HTMLElement>('input, textarea')?.focus(),
+          { injector: this.injector },
+        );
+      }
+    });
+
     // The kit's field does not take combobox attributes, so they are set on its native control.
     // TODO(ui-kit#145): pass them through the kit's mention/autocomplete component instead.
     effect(() => {
@@ -461,9 +497,17 @@ export class CourseChannelViewComponent {
     }
   });
 
-  readonly canSend = computed(
-    () => Boolean(this.draft().trim()) && !this.readOnly() && !this.sending(),
-  );
+  readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
+
+  readonly canSend = computed(() => {
+    const trimmed = this.draft().trim();
+    return (
+      Boolean(trimmed) &&
+      trimmed.length <= CHAT_MESSAGE_MAX_LENGTH &&
+      !this.readOnly() &&
+      !this.sending()
+    );
+  });
 
   /** Moves focus into the text field; used on load and by the accessible shortcut. */
   focusComposer(): void {
@@ -472,7 +516,7 @@ export class CourseChannelViewComponent {
 
   submit(): void {
     const text = this.draft().trim();
-    if (!text || this.readOnly() || this.sending()) {
+    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }
     this.send.emit({ text, mentions: mentionedUserIds(text, this.picked()) });
@@ -497,6 +541,7 @@ export class CourseChannelViewComponent {
   onComposerKeydown(event: KeyboardEvent): void {
     const options = this.suggestions();
     if (options.length === 0) {
+      this.cancelReplyOnEscape(event);
       return;
     }
     switch (event.key) {
@@ -519,6 +564,15 @@ export class CourseChannelViewComponent {
         return;
     }
     event.preventDefault();
+  }
+
+  /** Escape in the text field gives the reply up, without closing what hosts the chat. */
+  private cancelReplyOnEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.replyingTo() !== null) {
+      event.stopPropagation();
+      event.preventDefault();
+      this.replyCancel.emit();
+    }
   }
 
   /** Writes `@Name ` over the typed query and remembers who it names. */

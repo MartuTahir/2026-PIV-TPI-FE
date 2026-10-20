@@ -1,8 +1,15 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
@@ -18,36 +25,103 @@ const PLATFORM_KPI: CsatKpi = {
   availableAfterCourseClose: false,
 };
 
+const COURSE_KPI: CsatKpi = {
+  courseId: 'C-101',
+  distribution: { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5 },
+  responses: 15,
+  abstentions: 1,
+  satisfiedPct: 60,
+  detractorPct: 20,
+  insufficientSample: false,
+  availableAfterCourseClose: false,
+};
+
 describe('KpiDashboardPageComponent', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
+  let component: KpiDashboardPageComponent;
+  let courseKpis: ReturnType<typeof signal<CsatKpi[]>>;
   let kpi: ReturnType<typeof signal<CsatKpi | null>>;
   let isLoading: ReturnType<typeof signal<boolean>>;
   let loadError: ReturnType<typeof signal<unknown>>;
   let reloadMock: ReturnType<typeof vi.fn>;
+  let downloadCourseKpisCsvMock: ReturnType<typeof vi.fn>;
+  let exportServiceMock: { saveBlob: ReturnType<typeof vi.fn> };
+  let toastServiceMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
+  const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
   beforeEach(async () => {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
+    courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
     isLoading = signal(false);
     loadError = signal<unknown>(undefined);
     reloadMock = vi.fn();
+    downloadCourseKpisCsvMock = vi.fn().mockReturnValue(of(validBlob));
+    exportServiceMock = { saveBlob: vi.fn() };
+    toastServiceMock = { success: vi.fn(), error: vi.fn() };
+
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
+        provideSpanishI18n(),
         {
           provide: KpiDashboardService,
           useValue: {
             kpi,
+            courseKpis,
             platformKpis: {
+              value: signal([PLATFORM_KPI, COURSE_KPI]),
               isLoading,
               error: loadError,
               reload: reloadMock,
             } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
+            downloadCourseKpisCsv: downloadCourseKpisCsvMock,
+          },
+        },
+        {
+          provide: ExportService,
+          useValue: exportServiceMock,
+        },
+        {
+          provide: ToastService,
+          useValue: toastServiceMock,
+        },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            names: signal(new Map([['C-101', 'Programación IV']])),
+            entries: signal([
+              {
+                id: 'C-101',
+                name: 'Programación IV',
+                status: 'ACTIVE',
+                startDate: '2026-03-02',
+                endDate: '2026-07-10',
+              },
+            ]),
+            ensureLoaded: vi.fn(),
           },
         },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(KpiDashboardPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: {
+                names: signal(new Map<string, string>()),
+                request: vi.fn(),
+                label: vi.fn((id: string) => id),
+              },
+            },
+          ],
+        },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(KpiDashboardPageComponent);
+    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
@@ -128,6 +202,247 @@ describe('KpiDashboardPageComponent', () => {
     fixture.detectChanges();
 
     expect(host().textContent).toContain('Sin KPIs');
+  });
+
+  it('renders the course CSV button when a course is available in the report', () => {
+    fixture.detectChanges();
+    const csvBtn = host().querySelector('app-course-csv-button');
+    expect(csvBtn).not.toBeNull();
+    expect(csvBtn?.textContent).toContain('Descargar CSV');
+  });
+
+  describe('course filter', () => {
+    const picker = (): HTMLInputElement | null =>
+      host().querySelector<HTMLInputElement>('app-course-picker input');
+
+    function pick(name: string): void {
+      picker()!.click();
+      fixture.detectChanges();
+      Array.from(host().querySelectorAll<HTMLElement>('[role="option"]'))
+        .find(option => option.textContent?.trim() === name)!
+        .click();
+      fixture.detectChanges();
+    }
+
+    it('starts with the whole platform and offers the courses that have KPIs', () => {
+      expect(picker()?.value).toBe('Toda la plataforma');
+      picker()!.click();
+      fixture.detectChanges();
+      expect(
+        Array.from(host().querySelectorAll('[role="option"]')).map(o => o.textContent?.trim()),
+      ).toEqual(['Toda la plataforma', 'Programación IV']);
+    });
+
+    it('shows the KPIs of the course picked instead of the consolidated ones', () => {
+      pick('Programación IV');
+
+      expect(host().textContent).toContain('60.0 %');
+      expect(host().textContent).not.toContain('76.7 %');
+    });
+
+    it('goes back to the consolidated KPIs when the whole platform is picked', () => {
+      pick('Programación IV');
+
+      pick('Toda la plataforma');
+
+      expect(host().textContent).toContain('76.7 %');
+    });
+
+    it('offers no course filter while no course has KPIs', () => {
+      courseKpis.set([]);
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-course-picker')).toBeNull();
+    });
+  });
+
+  describe('Export Toolbar & CSV Download (HU22 / S3-26)', () => {
+    it('defaults to a 30-day period ending today (SYS-05)', () => {
+      expect(component.periodDays()).toBe(30);
+      expect(component.isPeriodInvalid()).toBe(false);
+      expect(component.periodError()).toBeNull();
+    });
+
+    it('defaults to the last 30 days with both ends included (S3-24)', () => {
+      // GIVEN today is 20 Oct 2026
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 9, 20, 12, 0, 0));
+      try {
+        // WHEN a fresh page is created
+        const fresh = TestBed.createComponent(KpiDashboardPageComponent).componentInstance;
+
+        // THEN the period starts 29 days before today, as the backend resolves a missing start
+        expect(fresh.fromDate()).toBe('2026-09-21');
+        expect(fresh.toDate()).toBe('2026-10-20');
+        expect(fresh.periodDays()).toBe(30);
+        expect(fresh.isPeriodInvalid()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('accepts a period of exactly 7 days, both ends included (S3-24)', () => {
+      // GIVEN 12 to 18 Oct 2026, seven days with both ends included
+      component.fromDate.set('2026-10-12');
+      component.toDate.set('2026-10-18');
+
+      // WHEN / THEN
+      expect(component.periodDays()).toBe(7);
+      expect(component.isPeriodInvalid()).toBe(false);
+      expect(component.periodError()).toBeNull();
+    });
+
+    it('flags a period of 6 days as too short, with the message of the report builder', () => {
+      // GIVEN 13 to 18 Oct 2026, one day under the minimum
+      component.fromDate.set('2026-10-13');
+      component.toDate.set('2026-10-18');
+
+      // WHEN
+      const error = component.periodError();
+
+      // THEN the user reads how to fix it, not the name of a parameter
+      expect(component.periodDays()).toBe(6);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(error).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+      expect(error).not.toContain('SYS-05');
+    });
+
+    it('flags a single day as too short', () => {
+      // GIVEN the same day twice
+      component.fromDate.set('2026-10-18');
+      component.toDate.set('2026-10-18');
+
+      // WHEN / THEN
+      expect(component.periodDays()).toBe(1);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+    });
+
+    it('flags a period of 4 days as too short and blocks the download', () => {
+      // GIVEN 15 to 18 Oct 2026, four days with both ends included
+      component.fromDate.set('2026-10-15');
+      component.toDate.set('2026-10-18');
+
+      // WHEN the user tries to download
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      // THEN
+      expect(component.periodDays()).toBe(4);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+      expect(downloadCourseKpisCsvMock).not.toHaveBeenCalled();
+    });
+
+    it('shows the minimum under the end date when the period is too short', () => {
+      // GIVEN a period of 6 days
+      component.fromDate.set('2026-10-13');
+      component.toDate.set('2026-10-18');
+
+      // WHEN the page renders
+      fixture.detectChanges();
+
+      // THEN
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+    });
+
+    it('flags an inverted period, even by one day', () => {
+      // GIVEN an end before the start
+      component.fromDate.set('2026-10-18');
+      component.toDate.set('2026-10-12');
+
+      // WHEN
+      const farApart = component.periodError();
+      component.toDate.set('2026-10-17');
+      const byOneDay = component.periodError();
+
+      // THEN
+      expect(farApart).toBe('La fecha Desde no puede ser posterior a la fecha Hasta.');
+      expect(byOneDay).toBe('La fecha Desde no puede ser posterior a la fecha Hasta.');
+    });
+
+    it('asks for both dates when one of them is empty', () => {
+      // GIVEN no start date
+      component.fromDate.set('');
+
+      // WHEN / THEN
+      expect(component.periodError()).toBe('Debe ingresar las fechas Desde y Hasta.');
+      expect(component.isPeriodInvalid()).toBe(true);
+    });
+
+    it('downloads course KPI CSV and saves blob on success', () => {
+      component.downloadCourseCsv({
+        courseId: 'C-101',
+        from: '2026-09-18',
+        to: '2026-10-18',
+      });
+
+      expect(downloadCourseKpisCsvMock).toHaveBeenCalledWith('C-101', {
+        from: '2026-09-18',
+        to: '2026-10-18',
+      });
+      expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-101.csv');
+      expect(toastServiceMock.success).toHaveBeenCalledWith(
+        'Reporte descargado',
+        'Se descargó el CSV del curso C-101',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('handles empty blob without saving and shows error toast', () => {
+      const emptyBlob = new Blob([], { type: 'text/csv' });
+      downloadCourseKpisCsvMock.mockReturnValue(of(emptyBlob));
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al descargar',
+        'El reporte CSV está vacío.',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('handles JSON error response blob without saving and shows error toast', () => {
+      const jsonErrorBlob = new Blob(['{"error":"not found"}'], { type: 'application/json' });
+      downloadCourseKpisCsvMock.mockReturnValue(of(jsonErrorBlob));
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al descargar',
+        'No se pudo generar el reporte CSV.',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('catches saveBlob exceptions safely and displays error toast', () => {
+      exportServiceMock.saveBlob.mockImplementation(() => {
+        throw new Error('Save failed');
+      });
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al guardar',
+        'No se pudo guardar el archivo en el navegador.',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
+
+    it('handles HTTP error gracefully and displays error toast', () => {
+      downloadCourseKpisCsvMock.mockReturnValue(throwError(() => new Error('Server error')));
+
+      component.downloadCourseCsv({ courseId: 'C-101' });
+
+      expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
+      expect(toastServiceMock.error).toHaveBeenCalledWith(
+        'Error al descargar',
+        'No se pudo descargar el reporte CSV',
+      );
+      expect(component.isDownloading()).toBe(false);
+    });
   });
 
   function host(): HTMLElement {

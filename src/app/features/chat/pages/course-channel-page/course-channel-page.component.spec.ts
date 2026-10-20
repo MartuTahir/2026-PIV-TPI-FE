@@ -57,7 +57,10 @@ class MockChatService {
   readonly reload = vi.fn();
 
   readonly conversationRows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.conversationRows.asReadonly() };
+  readonly conversations = {
+    value: this.conversationRows.asReadonly(),
+    error: (): undefined => undefined,
+  };
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
   muteHandler: (channelId: string, muted: boolean) => Observable<ChannelMuteState> = (
     channelId,
@@ -69,11 +72,13 @@ class MockChatService {
     return this.muteHandler(channelId, muted);
   }
 
+  readonly channelError = signal<unknown>(null);
+
   courseChannel(): HttpResourceRef<CourseChannel | undefined> {
     return {
       value: this.channelValue,
       isLoading: signal(false),
-      error: signal(null),
+      error: this.channelError,
       reload: this.reload,
     } as unknown as HttpResourceRef<CourseChannel | undefined>;
   }
@@ -106,9 +111,12 @@ class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
   readonly pendingCount = signal(0);
 
+  readonly replyTarget = signal<LocalChatMessage | null>(null);
   initializeChannel = vi.fn();
   seedDelivered = vi.fn();
   sendMessage = vi.fn();
+  startReply = vi.fn();
+  cancelReply = vi.fn();
 }
 
 class MockToastService {
@@ -190,14 +198,78 @@ describe('CourseChannelPageComponent', () => {
     vi.restoreAllMocks();
   });
 
-  function muteSwitch(): HTMLInputElement | null {
-    return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'app-chat-mute-toggle input[role="switch"]',
+  function muteButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-chat-mute-toggle button.chat-mute',
     );
   }
 
   it('initializes the shared channel state with the resolved channel id', () => {
     expect(channelState.initializeChannel).toHaveBeenCalledWith('channel-1');
+  });
+
+  it('opens the sala grupal from the GROUP conversation when the channel request fails', () => {
+    chatService.channelError.set(new Error('missing'));
+    chatService.conversationRows.set([
+      {
+        id: 'group-room',
+        kind: 'GROUP',
+        courseId: 'course-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['student-1', 'teacher-1'],
+        muted: false,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(channelState.initializeChannel).toHaveBeenCalledWith('group-room');
+  });
+
+  it('keeps the professor role when the sala grupal is opened from member ids', () => {
+    chatService.channelError.set(new Error('missing'));
+    chatService.conversationRows.set([
+      {
+        id: 'group-room',
+        kind: 'GROUP',
+        courseId: 'course-1',
+        access: 'OPEN',
+        canWrite: true,
+        archive: {
+          archiveEffect: 'NONE',
+          aiInteractionsPreserved: false,
+          pendingModerationKept: false,
+        },
+        memberIds: ['student-1', 'teacher-1'],
+        members: [
+          { userId: 'teacher-1', role: 'PROFESSOR' },
+          { userId: 'student-1', role: 'STUDENT' },
+        ],
+        muted: false,
+      },
+    ]);
+    TestBed.inject(ChatPeopleDirectory).remember([
+      { userId: 'teacher-1', name: 'Brenda Gil', role: 'STUDENT' },
+      { userId: 'student-1', name: 'Ana Álvarez', role: 'STUDENT' },
+    ]);
+    channelState.messages.set([
+      delivered('m-teacher', 'hola curso'),
+      { ...delivered('m-student', 'presente'), authorId: 'student-1' },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.messages().map(message => message.authorRole)).toEqual([
+      'PROFESSOR',
+      'STUDENT',
+    ]);
+    expect(fixture.componentInstance.mentionCandidates()).toEqual([
+      { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
+    ]);
   });
 
   it('seeds the shared state with the REST history', () => {
@@ -343,15 +415,15 @@ describe('CourseChannelPageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('silences the group channel and shows it without reloading the channel', () => {
-    muteSwitch()?.click();
+    muteButton()?.click();
     fixture.detectChanges();
 
     expect(chatService.mutedCalls).toEqual([{ channelId: 'channel-1', muted: true }]);
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-chat-mute-toggle [role="status"]')
         ?.textContent,
@@ -362,9 +434,9 @@ describe('CourseChannelPageComponent', () => {
     const inFlight = new Subject<ChannelMuteState>();
     chatService.muteHandler = (): Observable<ChannelMuteState> => inFlight.asObservable();
 
-    muteSwitch()?.click();
+    muteButton()?.click();
     fixture.detectChanges();
-    expect(muteSwitch()?.checked).toBe(true);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('true');
 
     inFlight.error(new Error('nope'));
     fixture.detectChanges();
@@ -372,7 +444,7 @@ describe('CourseChannelPageComponent', () => {
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
-    expect(muteSwitch()?.checked).toBe(false);
+    expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('shows a send error for any other broker rejection', () => {
@@ -382,5 +454,98 @@ describe('CourseChannelPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'No se pudo enviar el mensaje.',
     );
+  });
+
+  describe('reply (HU3/22)', () => {
+    const SERVER_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const line = (overrides: Partial<LocalChatMessage> = {}): LocalChatMessage => ({
+      id: SERVER_ID,
+      clientMessageId: SERVER_ID,
+      channelId: 'channel-1',
+      authorId: 'teacher-1',
+      text: 'Buenas tardes',
+      status: 'DELIVERED',
+      from: 'them',
+      createdAt: '2026-10-19T12:00:00Z',
+      ...overrides,
+    });
+
+    it('draws the quote of a line that answers another, naming the viewer as Vos', () => {
+      channelState.messages.set([
+        line({
+          id: '4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31',
+          replyTo: {
+            messageId: SERVER_ID,
+            type: 'QUOTE',
+            authorId: 'student-1',
+            content: 'mi pregunta',
+            available: true,
+          },
+        }),
+      ]);
+      fixture.detectChanges();
+
+      const quote = element().querySelector('.message__quote');
+      expect(quote?.querySelector('.message__quote-name')?.textContent?.trim()).toBe('Vos');
+      expect(quote?.textContent).toContain('mi pregunta');
+    });
+
+    it('says the original is not available when the server could not show it', () => {
+      channelState.messages.set([
+        line({
+          replyTo: {
+            messageId: '4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31',
+            type: 'QUOTE',
+            authorId: null,
+            content: null,
+            available: false,
+          },
+        }),
+      ]);
+      fixture.detectChanges();
+
+      expect(element().querySelector('.message__quote')?.textContent).toContain(
+        'Mensaje no disponible',
+      );
+    });
+
+    it('starts the reply of the message the person picked in its menu', () => {
+      channelState.messages.set([line()]);
+      fixture.detectChanges();
+
+      element().querySelector<HTMLButtonElement>('.message__actions button')?.click();
+      fixture.detectChanges();
+      document.querySelector<HTMLButtonElement>('.message-menu__item')?.click();
+
+      expect(channelState.startReply).toHaveBeenCalledWith(SERVER_ID);
+    });
+
+    it('shows whom the next message answers above the text field', () => {
+      channelState.replyTarget.set(
+        line({ authorId: 'student-1', from: 'me', text: 'mi pregunta' }),
+      );
+      fixture.detectChanges();
+
+      const bar = element().querySelector('app-chat-reply-bar');
+      expect(bar?.textContent).toContain('Respondiendo a Vos');
+      expect(bar?.textContent).toContain('mi pregunta');
+    });
+
+    it('gives the reply up from the bar', () => {
+      channelState.replyTarget.set(line());
+      fixture.detectChanges();
+
+      element().querySelector<HTMLButtonElement>('app-chat-reply-bar button')?.click();
+
+      expect(channelState.cancelReply).toHaveBeenCalled();
+    });
+
+    it('tells the person the original is gone when the broker refuses the parent', () => {
+      stomp.errors.next('422 REPLY_PARENT_NOT_FOUND');
+      fixture.detectChanges();
+
+      expect(element().textContent).toContain('ya no está disponible');
+    });
   });
 });

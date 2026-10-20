@@ -17,6 +17,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
@@ -40,6 +41,7 @@ import {
   IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
+import { GoldenSetImportModalComponent } from '../../ui/golden-set-import-modal/golden-set-import-modal.component';
 
 /** How long a case excerpt is in the list. */
 const EXCERPT_LENGTH = 120;
@@ -60,8 +62,10 @@ const EXCERPT_LENGTH = 120;
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericModal,
     GenericSkeleton,
+    GoldenSetImportModalComponent,
     OverlayFocusDirective,
     PublishConfirmComponent,
     RouterLink,
@@ -95,6 +99,7 @@ export class GoldenSetEditorPageComponent {
   readonly removing = signal<GoldenSetCase | null>(null);
   readonly busy = signal(false);
   readonly confirmOpen = signal(false);
+  readonly importOpen = signal(false);
   /** Why the last action failed, already readable; null when nothing failed. */
   readonly problem = signal<string | null>(null);
   /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
@@ -146,6 +151,12 @@ export class GoldenSetEditorPageComponent {
 
   isComplete(item: GoldenSetCase): boolean {
     return scoresComplete(item.reference_scores);
+  }
+
+  /** @param count cases a batch import added to the draft */
+  onImported(count: number): void {
+    this.toast.success(this.i18n.t('courses.calibration.import.done', { count }));
+    this.detail.reload();
   }
 
   reload(): void {

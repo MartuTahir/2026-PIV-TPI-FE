@@ -14,7 +14,11 @@ import {
   ScoreCorrection,
 } from './calibration.models';
 import { CourseCalibrationRunsService, CourseGoldenSetsService } from './course-calibration-api';
-import { GoldenSetCorrectionService } from './golden-set-correction';
+import {
+  CorrectionDraftLeftError,
+  GoldenSetCorrectionService,
+  PublishUnconfirmedError,
+} from './golden-set-correction';
 
 const SCORES = { AUTONOMY: 80, CLARITY: 70, PROGRESSION: 60, COMPLIANCE: 90, EFFICIENCY: 75 };
 
@@ -147,7 +151,7 @@ describe('GoldenSetCorrectionService', () => {
     expect(error).toBe(failure);
   });
 
-  it('still reports the first failure when the draft cannot be removed', () => {
+  it('names the draft left behind when it cannot be removed, with the first failure', () => {
     goldenSets.updateCase.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
     goldenSets.remove.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
     let error: unknown;
@@ -160,8 +164,82 @@ describe('GoldenSetCorrectionService', () => {
         },
       });
 
-    expect((error as HttpErrorResponse).status).toBe(500);
+    expect(error).toBeInstanceOf(CorrectionDraftLeftError);
+    expect(((error as CorrectionDraftLeftError).failure as HttpErrorResponse).status).toBe(500);
+    expect((error as CorrectionDraftLeftError).draft.id).toBe('gs2');
     expect(goldenSets.publish).not.toHaveBeenCalled();
+  });
+
+  it('takes a lost publish answer as a success when the version did get published', () => {
+    goldenSets.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 504 })));
+    let reads = 0;
+    goldenSets.detail.mockImplementation((_course: string, id: string) => {
+      if (id === 'gs1') {
+        return of(BASE);
+      }
+      reads += 1;
+      return of(reads === 1 ? DRAFT : { ...DRAFT, state: 'PUBLISHED' });
+    });
+    let published: unknown;
+
+    TestBed.inject(GoldenSetCorrectionService)
+      .publishCorrections('c1', 'gs1', [CORRECTION])
+      .subscribe(value => (published = value));
+
+    expect(published).toEqual(expect.objectContaining({ id: 'gs2' }));
+    expect(goldenSets.remove).not.toHaveBeenCalled();
+  });
+
+  it('rolls back after a lost publish answer when the version is still a draft', () => {
+    const failure = new HttpErrorResponse({ status: 0 });
+    goldenSets.publish.mockReturnValue(throwError(() => failure));
+    let error: unknown;
+
+    TestBed.inject(GoldenSetCorrectionService)
+      .publishCorrections('c1', 'gs1', [CORRECTION])
+      .subscribe({
+        error: (value: unknown) => {
+          error = value;
+        },
+      });
+
+    expect(error).toBe(failure);
+    expect(goldenSets.remove).toHaveBeenCalledWith('c1', 'gs2');
+  });
+
+  it('does not roll back when it cannot tell whether the lost publish went through', () => {
+    goldenSets.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 504 })));
+    goldenSets.detail.mockImplementation((_course: string, id: string) =>
+      id === 'gs1'
+        ? of(BASE)
+        : goldenSets.detail.mock.calls.filter(call => call[1] === 'gs2').length === 1
+          ? of(DRAFT)
+          : throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
+    let error: unknown;
+
+    TestBed.inject(GoldenSetCorrectionService)
+      .publishCorrections('c1', 'gs1', [CORRECTION])
+      .subscribe({
+        error: (value: unknown) => {
+          error = value;
+        },
+      });
+
+    expect(error).toBeInstanceOf(PublishUnconfirmedError);
+    expect((error as PublishUnconfirmedError).draft.id).toBe('gs2');
+    expect(goldenSets.remove).not.toHaveBeenCalled();
+  });
+
+  it('does not read the version again after a publish the backend refused', () => {
+    goldenSets.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+
+    TestBed.inject(GoldenSetCorrectionService)
+      .publishCorrections('c1', 'gs1', [CORRECTION])
+      .subscribe({ error: () => undefined });
+
+    expect(goldenSets.detail).toHaveBeenCalledTimes(2);
+    expect(goldenSets.remove).toHaveBeenCalledWith('c1', 'gs2');
   });
 
   it('retries a lost next-version answer with the same key, so no draft is left behind', () => {

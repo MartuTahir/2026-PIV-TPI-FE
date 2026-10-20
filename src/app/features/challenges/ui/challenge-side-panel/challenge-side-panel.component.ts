@@ -16,12 +16,11 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
-  GenericCheckbox,
   GenericDisclosure,
   GenericEmptyState,
-  GenericIcon,
-  GenericIconButton,
+  GenericDateTimeField,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -47,6 +46,7 @@ import {
   dueDateToSend,
   formatChallengeDate,
   toDateTimeLocal,
+  baseXpFor,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
 
@@ -61,13 +61,12 @@ import {
     DatePipe,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     ChallengeSettingsFormComponent,
-    GenericCheckbox,
     GenericDisclosure,
     GenericEmptyState,
-    GenericIcon,
-    GenericIconButton,
+    GenericDateTimeField,
     GenericInput,
     GenericSelect,
     GenericTextarea,
@@ -124,13 +123,19 @@ export class ChallengeSidePanelComponent {
   readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly title = signal('');
   readonly description = signal('');
+  /** Backoffice experience by difficulty (PAR-01), so the settings can show experience in points. */
+  readonly xpByDifficulty = input<Readonly<Record<string, number>> | null>(null);
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal('');
   readonly approvalThreshold = signal('');
   readonly deadline = signal('');
   /** What the advanced settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold()),
+    settingsContext(
+      this.retries(),
+      this.approvalThreshold(),
+      baseXpFor(this.xpByDifficulty(), this.difficulty()),
+    ),
   );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
   readonly previewVersion = computed(() => {
@@ -148,6 +153,7 @@ export class ChallengeSidePanelComponent {
     return settingsContext(
       String(version?.retries ?? this.challenge().retries),
       String(version?.approvalThreshold ?? this.challenge().approvalThreshold),
+      baseXpFor(this.xpByDifficulty(), version?.difficulty ?? this.challenge().difficulty),
     );
   });
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);

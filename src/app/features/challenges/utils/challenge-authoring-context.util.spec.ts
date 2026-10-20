@@ -1,6 +1,9 @@
 import { convertToParamMap, DefaultUrlSerializer } from '@angular/router';
 
-import { readChallengeAuthoringContext } from './challenge-authoring-context.util';
+import {
+  nodeHandBackState,
+  readChallengeAuthoringContext,
+} from './challenge-authoring-context.util';
 
 const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
 const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
@@ -34,6 +37,13 @@ describe('readChallengeAuthoringContext', () => {
       sectionId: SECTION_ID,
       returnUrl: '/courses/12/sections/34',
     });
+  });
+
+  it('reads the roadmap unit that waits for the challenge, dropping unsafe values', () => {
+    expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: 'unit-7' }))).toEqual({
+      nodeUnitId: 'unit-7',
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: '../x?y' }))).toEqual({});
   });
 
   it('never returns the modality, which travels outside this context', () => {
@@ -149,5 +159,18 @@ describe('readChallengeAuthoringContext', () => {
         convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }),
       ),
     ).toEqual({ origin: 'course', courseCohortId: COHORT_ID });
+  });
+});
+
+describe('nodeHandBackState', () => {
+  it('hands the challenge back only when a node editor opened the flow with a way back', () => {
+    expect(nodeHandBackState({ nodeUnitId: 'u1', returnUrl: '/courses/1' }, 'c1')).toEqual({
+      createdChallengeForNode: { nodeUnitId: 'u1', challengeId: 'c1' },
+    });
+    expect(nodeHandBackState({ returnUrl: '/courses/1' }, 'c1')).toBeUndefined();
+    expect(nodeHandBackState({ nodeUnitId: 'u1' }, 'c1')).toBeUndefined();
+    expect(
+      nodeHandBackState({ nodeUnitId: 'u1', returnUrl: '/courses/1' }, undefined),
+    ).toBeUndefined();
   });
 });

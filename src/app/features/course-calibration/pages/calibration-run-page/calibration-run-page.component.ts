@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericModal,
   GenericProgress,
   GenericSkeleton,
   GenericStep,
@@ -26,8 +27,10 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  Tone,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -43,7 +46,6 @@ import {
   nextPollDelay,
   runFailureKey,
   runTone,
-  RunTone,
   ScoreCorrection,
 } from '../../data-access/calibration.models';
 import {
@@ -53,7 +55,12 @@ import {
   CourseRubricsService,
   mayRetry,
 } from '../../data-access/course-calibration-api';
-import { GoldenSetCorrectionService } from '../../data-access/golden-set-correction';
+import {
+  CorrectionDraftLeftError,
+  GoldenSetCorrectionService,
+  PublishUnconfirmedError,
+} from '../../data-access/golden-set-correction';
+import { CorrectionsLeaveConfirmable } from '../../data-access/pending-corrections.guard';
 import {
   ScoreReviewModalComponent,
   ScoreReviewTarget,
@@ -72,7 +79,9 @@ export interface PendingCorrection extends ScoreCorrection {
  * numbers and its results case by case. A teacher who can write may correct a human reference
  * score of the Golden Set the run used, with a reason: the corrections are published together as
  * the next version of that Golden Set, and the teacher goes back to start a new calibration with
- * it. There is no cancel button: a run cannot be cancelled.
+ * it. Leaving with corrections not yet published asks first. When the Golden Set already has a
+ * newer version, the page says so and does not offer corrections, which the backend would refuse.
+ * There is no cancel button: a run cannot be cancelled.
  */
 @Component({
   selector: 'app-calibration-run-page',
@@ -82,19 +91,22 @@ export interface PendingCorrection extends ScoreCorrection {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericModal,
     GenericProgress,
     GenericSkeleton,
     GenericStepper,
     GenericTable,
     GenericTableCell,
+    OverlayFocusDirective,
     ScoreReviewModalComponent,
     TPipe,
   ],
   templateUrl: './calibration-run-page.component.html',
   styleUrl: './calibration-run-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class CalibrationRunPageComponent {
+export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);
@@ -142,12 +154,34 @@ export class CalibrationRunPageComponent {
     return courseId && versionId && this.hasNumbers() ? { courseId, versionId } : undefined;
   });
 
+  /** The course's Golden Set versions, to tell whether the run's version is still the latest. */
+  readonly goldenSetVersions = this.goldenSetsApi.goldenSetsResource(() =>
+    this.facade.canWrite() && this.hasNumbers() ? this.courseId() : undefined,
+  );
+  /**
+   * A later version of the run's Golden Set (a draft or a published one), the newest first. The
+   * backend only creates a next version from the latest one, so corrections would end in a 409.
+   */
+  readonly newerVersion = computed(() => {
+    const base = this.goldenSet.value();
+    if (!base) {
+      return null;
+    }
+    const newer = (this.goldenSetVersions.value()?.items ?? [])
+      .filter(item => item.family_id === base.family_id && item.version > base.version)
+      .sort((a, b) => b.version - a.version);
+    return newer[0] ?? null;
+  });
+
   readonly canReview = computed(
     () =>
       this.facade.canWrite() &&
       this.hasNumbers() &&
       !!this.current()?.golden_set_version_id &&
-      !!this.goldenSet.value(),
+      !!this.goldenSet.value() &&
+      // A version list that could not be read does not block corrections: the backend still checks.
+      (!!this.goldenSetVersions.value() || !!this.goldenSetVersions.error()) &&
+      !this.newerVersion(),
   );
 
   readonly backHref = computed(
@@ -240,6 +274,16 @@ export class CalibrationRunPageComponent {
       : null;
   });
 
+  /** Where a navigation held back by pending corrections was heading, while the teacher decides. */
+  readonly leaveTarget = signal<string | null>(null);
+  /** Lets the resumed navigation through the guard once the teacher chose to leave. */
+  private leaveConfirmed = false;
+  /**
+   * Whether the held-back navigation came from the browser's Back or Forward button. The router
+   * already put the page's URL in that history entry, so leaving replaces it instead of adding one.
+   */
+  private leaveByHistory = false;
+
   /** When the page started following the run, to slow the polling down. */
   private pollingSince = 0;
 
@@ -277,7 +321,7 @@ export class CalibrationRunPageComponent {
       : this.i18n.t(`courses.calibration.run.state.${run.state}`);
   }
 
-  stateTone(): RunTone {
+  stateTone(): Tone {
     const run = this.current();
     return run ? runTone(run.state) : 'neutral';
   }
@@ -328,11 +372,15 @@ export class CalibrationRunPageComponent {
       dimension_label: String(row['dimension']),
       human_score: pending?.from ?? Number(row['human']),
       model_score: Number(row['model']),
+      pending: pending ? { to: pending.to, reason: pending.reason } : null,
     });
     this.reviewOpen.set(true);
   }
 
-  /** Adds a correction; a new one for the same case and dimension replaces the previous one. */
+  /**
+   * Adds a correction; a new one for the same case and dimension replaces the previous one, and one
+   * that sets the original score back drops it.
+   */
   addCorrection(correction: ScoreCorrection): void {
     const target = this.reviewing();
     if (!target) {
@@ -347,7 +395,7 @@ export class CalibrationRunPageComponent {
       ...current.filter(
         other => !(other.case_id === item.case_id && other.dimension === item.dimension),
       ),
-      item,
+      ...(item.to === item.from ? [] : [item]),
     ]);
     this.publishProblem.set(null);
     this.reviewing.set(null);
@@ -355,6 +403,12 @@ export class CalibrationRunPageComponent {
 
   removeCorrection(correction: PendingCorrection): void {
     this.pending.update(current => current.filter(other => other !== correction));
+  }
+
+  /** Drops every pending correction, for when the Golden Set already moved on. */
+  discardPending(): void {
+    this.pending.set([]);
+    this.publishProblem.set(null);
   }
 
   /** @param item a pending correction @returns a stable key for the list */
@@ -366,7 +420,13 @@ export class CalibrationRunPageComponent {
   publish(): void {
     const courseId = this.courseId();
     const versionId = this.current()?.golden_set_version_id;
-    if (!courseId || !versionId || this.pending().length === 0 || this.publishing()) {
+    if (
+      !courseId ||
+      !versionId ||
+      this.pending().length === 0 ||
+      this.publishing() ||
+      this.newerVersion()
+    ) {
       return;
     }
     this.publishing.set(true);
@@ -387,16 +447,78 @@ export class CalibrationRunPageComponent {
         },
         error: (failure: unknown) => {
           this.publishing.set(false);
-          // A 409: the Golden Set already has a draft or a newer version than the one the run used.
-          this.publishProblem.set(
-            this.i18n.t(
-              failureAnswer(failure)?.status === 409
-                ? 'courses.calibration.runDetail.publishConflict'
-                : 'courses.calibration.runDetail.publishFailed',
-            ),
-          );
+          this.publishProblem.set(this.publishFailureText(failure));
+          // The versions may have changed: a draft left, a version maybe published, or a 409
+          // because another tab created a draft. Reading them again shows it.
+          if (
+            failure instanceof CorrectionDraftLeftError ||
+            failure instanceof PublishUnconfirmedError ||
+            failureAnswer(failure)?.status === 409
+          ) {
+            this.goldenSetVersions.reload();
+          }
         },
       });
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page: with corrections not yet
+   * published it holds the navigation back and asks.
+   *
+   * @param targetUrl the URL the router was heading to
+   * @param byHistory whether the browser's Back or Forward button started the navigation
+   */
+  canLeave(targetUrl: string, byHistory = false): boolean {
+    if (this.leaveConfirmed || this.pending().length === 0) {
+      return true;
+    }
+    this.leaveTarget.set(targetUrl);
+    this.leaveByHistory = byHistory;
+    return false;
+  }
+
+  stay(): void {
+    this.leaveTarget.set(null);
+  }
+
+  /** Drops the pending corrections by resuming the navigation the guard held back. */
+  leave(): void {
+    const url = this.leaveTarget();
+    this.leaveTarget.set(null);
+    if (!url) {
+      return;
+    }
+    this.leaveConfirmed = true;
+    void this.router.navigateByUrl(url, { replaceUrl: this.leaveByHistory }).finally(() => {
+      this.leaveConfirmed = false;
+    });
+  }
+
+  /** Closing or reloading the tab with corrections not yet published asks the browser first. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.pending().length > 0) {
+      event.preventDefault();
+    }
+  }
+
+  /** @param failure why publishing failed @returns what the teacher can do about it */
+  private publishFailureText(failure: unknown): string {
+    if (failure instanceof CorrectionDraftLeftError) {
+      return this.i18n.t('courses.calibration.runDetail.publishDraftLeft', {
+        version: failure.draft.version,
+      });
+    }
+    if (failure instanceof PublishUnconfirmedError) {
+      return this.i18n.t('courses.calibration.runDetail.publishUnconfirmed', {
+        version: failure.draft.version,
+      });
+    }
+    // A 409: the Golden Set already has a draft or a newer version than the one the run used.
+    return this.i18n.t(
+      failureAnswer(failure)?.status === 409
+        ? 'courses.calibration.runDetail.publishConflict'
+        : 'courses.calibration.runDetail.publishFailed',
+    );
   }
 
   /** @param key a dimension key @returns its translated name, or the key itself */

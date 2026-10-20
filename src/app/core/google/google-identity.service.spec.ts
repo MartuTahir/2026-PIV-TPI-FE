@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
@@ -9,12 +10,18 @@ describe('GoogleIdentityService.render', () => {
   let resize: () => void = () => undefined;
   let renderButton: Mock<(parent: HTMLElement, options: Record<string, unknown>) => void>;
   let host: HTMLElement;
+  let service: GoogleIdentityService;
   let width = 300;
+  let browserWindow: Window;
+  let originalGoogle: Window['google'];
 
   beforeEach(() => {
+    width = 300;
+    browserWindow = TestBed.inject(DOCUMENT).defaultView ?? window;
+    originalGoogle = browserWindow.google;
     environment.googleClientId = 'test-client-id';
     renderButton = vi.fn<(parent: HTMLElement, options: Record<string, unknown>) => void>();
-    window.google = { accounts: { id: { initialize: vi.fn(), renderButton } } };
+    browserWindow.google = { accounts: { id: { initialize: vi.fn(), renderButton } } };
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -27,17 +34,19 @@ describe('GoogleIdentityService.render', () => {
     );
     host = document.createElement('div');
     Object.defineProperty(host, 'clientWidth', { get: () => width });
+    // The first inject of a file compiles Angular: do it in the hook, not under the 5 s of a test.
+    service = TestBed.inject(GoogleIdentityService);
   });
 
   afterEach(() => {
     environment.googleClientId = originalClientId;
-    window.google = undefined;
+    browserWindow.google = originalGoogle;
     vi.unstubAllGlobals();
     TestBed.resetTestingModule();
   });
 
   it("draws Google's button again when the button it covers changes width", async () => {
-    await TestBed.inject(GoogleIdentityService).render(host, 'continue_with', () => undefined);
+    await service.render(host, 'continue_with', () => undefined);
     expect(renderButton).toHaveBeenLastCalledWith(host, expect.objectContaining({ width: 300 }));
 
     width = 220;
@@ -48,7 +57,7 @@ describe('GoogleIdentityService.render', () => {
   });
 
   it('does not draw it again when the width is the same', async () => {
-    await TestBed.inject(GoogleIdentityService).render(host, 'continue_with', () => undefined);
+    await service.render(host, 'continue_with', () => undefined);
 
     resize();
 

@@ -7,7 +7,6 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
-import { CourseCohortPageResponse } from '../../../../courses/data-access/course-cohort.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 import {
   ManualNoticeResult,
@@ -16,12 +15,6 @@ import {
   TeacherPanel,
   teacherPanelEndpoint,
 } from './teacher-panel.models';
-
-/** Cohorts offered in the course picker: one page, more than a person teaches or runs at once. */
-export const MY_COURSES_PAGE_SIZE = 100;
-
-/** First page of the user's cohorts in every status, as `CoursesService.getMyCohorts` asks for it. */
-export const MY_COURSES_ENDPOINT = `/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`;
 
 /** One cohort of T02; the id is encoded, so one typed by hand cannot change the path. */
 export function courseCohortEndpoint(courseId: string): string {
@@ -39,31 +32,14 @@ export class TeacherPanelService {
   private readonly permissions = inject(PermissionsService);
 
   /**
-   * Cohorts of the signed-in user (T02 `GET /course/course-cohorts/me`), to pick the course of the
-   * panel from a list. It is only asked for by a role T02 serves it to (`pickTeacherPanelCourse`);
-   * to an ADMIN, T02 lists every non-deleted cohort instead of their own.
-   *
-   * The list is optional: when it cannot be read the form keeps the typed identifier, so the
-   * failure raises no global toast (`SKIP_ERROR_TOAST`).
-   */
-  myCoursesResource(): HttpResourceRef<CourseCohortPageResponse | undefined> {
-    return this.httpService.resource<CourseCohortPageResponse>(() =>
-      this.permissions.can('pickTeacherPanelCourse')
-        ? { url: MY_COURSES_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
-        : undefined,
-    );
-  }
-
-  /**
    * One cohort (T02 `GET /course/course-cohorts/{id}`), to show the course on screen by its name
-   * instead of its identifier, when `/me` does not list it (e.g. beyond its first page). It is only
-   * asked for by a role T02 serves it to (`readCohortById`): an ADMIN would get a 403 until
-   * tpi-course#139 adds the role, so they get the identifier without a request that is bound to
-   * fail. A blank or missing id keeps the resource idle: the page passes none when the user's list
-   * already names the course, so nothing more is asked for.
+   * when the course catalog does not list it. It is only asked for by a role T02 serves it to
+   * (`readCohortById`): an ADMIN would get a 403 until tpi-course#139 adds the role, so no request
+   * that is bound to fail is sent. A blank or missing id keeps the resource idle: the page passes
+   * none when the catalog already names the course, so nothing more is asked for.
    *
-   * The name is optional: when it cannot be read the page shows the identifier, so the failure
-   * raises no global toast (`SKIP_ERROR_TOAST`).
+   * The name is optional: when it cannot be read the page says the course has no name, so the
+   * failure raises no global toast (`SKIP_ERROR_TOAST`).
    *
    * @param courseId reactive source of the cohort id, the same course the panel is read for
    */

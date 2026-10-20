@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import {
   HttpGenericService,
@@ -36,6 +36,7 @@ class HttpStub {
   count = 3;
   items: UserNotification[] = [];
   hasNext = false;
+  failList = false;
   categories: NotificationCategoriesResponse = { categories: [] };
   readonly gets: string[] = [];
   readonly params: RequestOptions['params'][] = [];
@@ -49,6 +50,9 @@ class HttpStub {
       return of(this.categories as T);
     }
     this.params.push(options?.params);
+    if (this.failList) {
+      return throwError(() => new Error('network'));
+    }
     const body: UserNotificationsPage = {
       items: this.items,
       page: 0,
@@ -152,26 +156,29 @@ describe('NotificationBellComponent', () => {
 
   it('opens an empty panel', async () => {
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    expect(host().textContent).toContain('Sin notificaciones');
+    expect(panel().textContent).toContain('Sin notificaciones');
   });
 
   it('announces panel updates politely', async () => {
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    expect(host().querySelector('.bell-panel')?.getAttribute('aria-live')).toBe('polite');
+    expect(panel().getAttribute('aria-live')).toBe('polite');
+    expect(panel().closest('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+      'Notificaciones recientes',
+    );
   });
 
   it('lists a notification and asks for the next page', async () => {
     http.items = [notification('n1')];
     http.hasNext = true;
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    expect(host().textContent).toContain('Nuevo desafio');
-    const loadMore = [...host().querySelectorAll('button, generic-button')].find(element =>
+    expect(panel().textContent).toContain('Nuevo desafio');
+    const loadMore = [...panel().querySelectorAll('button, generic-button')].find(element =>
       element.textContent?.includes('Cargar más'),
     );
     expect(loadMore).toBeTruthy();
@@ -186,35 +193,33 @@ describe('NotificationBellComponent', () => {
   it('renders a market notification from title, body and target url', async () => {
     http.items = [marketNotification('market-1')];
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    expect(host().textContent).toContain('Canje de prueba');
-    expect(host().textContent).toContain('Costo: 120 puntos');
+    expect(panel().textContent).toContain('Canje de prueba');
+    expect(panel().textContent).toContain('Costo: 120 puntos');
   });
 
   it('closes the panel on Escape and returns focus to the bell', async () => {
     await create();
-    clickTrigger();
-    const trigger = host().querySelector('.bell-trigger');
-    if (!(trigger instanceof HTMLButtonElement)) {
-      throw new Error('Bell trigger was not rendered');
-    }
-    trigger.focus();
+    await clickTrigger();
+    const trigger = bellTrigger();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.service.isPanelOpen()).toBe(false);
-    expect(host().querySelector('.bell-panel')).toBeNull();
+    expect(document.querySelector('.bell-panel')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
   it('marks the item read and follows its target url', async () => {
     http.items = [notification('n1')];
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    const item = host().querySelector('.bell-item');
+    const item = panel().querySelector('.bell-item');
     if (!(item instanceof HTMLButtonElement)) {
       throw new Error('Notification item was not rendered');
     }
@@ -232,45 +237,46 @@ describe('NotificationBellComponent', () => {
     http.items = [{ ...notification('chat-1'), targetUrl: `/chat/direct/${conversationId}` }];
     await create();
     TestBed.inject(ChatPanelStateService).setAvailable(true);
-    clickTrigger();
+    await clickTrigger();
 
-    const item = host().querySelector('.bell-item');
+    const item = panel().querySelector('.bell-item');
     if (!(item instanceof HTMLButtonElement)) {
       throw new Error('Notification item was not rendered');
     }
     item.click();
     fixture.detectChanges();
 
-    const panel = TestBed.inject(ChatPanelStateService);
-    expect(panel.isOpen()).toBe(true);
-    expect(panel.pendingTarget()).toEqual({ kind: 'direct', conversationId });
+    const chatPanel = TestBed.inject(ChatPanelStateService);
+    expect(chatPanel.isOpen()).toBe(true);
+    expect(chatPanel.pendingTarget()).toEqual({ kind: 'direct', conversationId });
     expect(navigated).toEqual([]);
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
-  it('follows a chat notification to the full chat when the role has no chat panel', async () => {
-    const chatUrl = '/chat/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
-    http.items = [{ ...notification('chat-1'), targetUrl: chatUrl }];
+  it('hides a chat notification when the role has no chat panel', async () => {
+    http.items = [
+      {
+        ...notification('chat-1'),
+        title: 'Mencion en el chat',
+        targetUrl: '/chat/direct/3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+      },
+      notification('other'),
+    ];
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    const item = host().querySelector('.bell-item');
-    if (!(item instanceof HTMLButtonElement)) {
-      throw new Error('Notification item was not rendered');
-    }
-    item.click();
-    fixture.detectChanges();
-
+    expect(panel().textContent).not.toContain('Mencion en el chat');
+    expect(panel().textContent).toContain('Nuevo desafio');
     expect(TestBed.inject(ChatPanelStateService).isOpen()).toBe(false);
-    expect(navigated).toEqual([chatUrl]);
+    expect(navigated).toEqual([]);
   });
 
   it('follows the target url the backend stored for a market notification', async () => {
     http.items = [marketNotification('market-1')];
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    const item = host().querySelector('.bell-item');
+    const item = panel().querySelector('.bell-item');
     if (!(item instanceof HTMLButtonElement)) {
       throw new Error('Notification item was not rendered');
     }
@@ -286,14 +292,14 @@ describe('NotificationBellComponent', () => {
   it('marks unread items with a dot and a screen-reader label, and read ones without', async () => {
     http.items = [notification('n1'), { ...notification('n2'), isRead: true }];
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    const items = [...host().querySelectorAll('.bell-item')];
+    const items = [...panel().querySelectorAll('.bell-item')];
     expect(items[0]?.classList.contains('bell-item-unread')).toBe(true);
     expect(items[0]?.querySelector('.bell-dot')).not.toBeNull();
     expect(items[0]?.textContent).toContain('No leída');
     expect(items[1]?.querySelector('.bell-dot')).toBeNull();
-    expect(host().textContent).not.toContain('Leída');
+    expect(panel().textContent).not.toContain('Leída');
   });
 
   it('loads the categories when the panel opens and names each item by its category', async () => {
@@ -302,15 +308,15 @@ describe('NotificationBellComponent', () => {
     };
     http.items = [{ ...notification('n1'), category: 'CHAT' }];
     await create();
-    clickTrigger();
+    await clickTrigger();
 
     expect(http.gets).toContain('/api/notifications/categories');
-    expect(host().querySelector('.bell-item-category')?.textContent).toContain('Mensajes');
+    expect(panel().querySelector('.bell-item-category')?.textContent).toContain('Mensajes');
   });
 
   it('reloads the panel with the filters picked in it', async () => {
     await create();
-    clickTrigger();
+    await clickTrigger();
 
     fixture.componentInstance.applyFilters({
       categories: ['CHAT'],
@@ -331,7 +337,7 @@ describe('NotificationBellComponent', () => {
 
   it('says nothing matches the filters and offers to clear them', async () => {
     await create();
-    clickTrigger();
+    await clickTrigger();
     fixture.componentInstance.applyFilters({
       categories: [],
       unreadOnly: true,
@@ -341,9 +347,9 @@ describe('NotificationBellComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(host().textContent).toContain('Ninguna notificación coincide');
-    const clear = [...host().querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes('Limpiar filtros'),
+    expect(panel().textContent).toContain('Ninguna notificación coincide');
+    const clear = [...panel().querySelectorAll('generic-empty-state generic-button[action]')].find(
+      element => element.textContent?.includes('Limpiar filtros'),
     );
     (clear as HTMLElement).click();
     fixture.detectChanges();
@@ -351,11 +357,30 @@ describe('NotificationBellComponent', () => {
     expect(http.params.at(-1)).toEqual({ page: 0, size: 20 });
   });
 
+  it('shows a failed load as a danger callout with a retry', async () => {
+    http.failList = true;
+    await create();
+    await clickTrigger();
+
+    const callout = panel().querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudieron cargar las notificaciones.');
+    const listCalls = (): number =>
+      http.gets.filter(endpoint => endpoint === '/api/notifications').length;
+    const before = listCalls();
+
+    http.failList = false;
+    callout?.querySelector<HTMLButtonElement>('generic-button[action] button')?.click();
+    fixture.detectChanges();
+
+    expect(listCalls()).toBe(before + 1);
+    expect(panel().querySelector('generic-callout')).toBeNull();
+  });
+
   it('opens the full history from the panel', async () => {
     await create();
-    clickTrigger();
+    await clickTrigger();
 
-    const seeAll = [...host().querySelectorAll('generic-button')].find(element =>
+    const seeAll = [...panel().querySelectorAll('generic-button')].find(element =>
       element.textContent?.includes('Ver todas'),
     );
     (seeAll as HTMLElement).click();
@@ -369,12 +394,28 @@ describe('NotificationBellComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function clickTrigger(): void {
-    const trigger = host().querySelector('.bell-trigger');
+  /** The kit popover trigger, which carries the bell icon and the unread badge. */
+  function bellTrigger(): HTMLButtonElement {
+    const trigger = host().querySelector('generic-popover button.tpi-popover-trigger');
     if (!(trigger instanceof HTMLButtonElement)) {
       throw new Error('Bell trigger was not rendered');
     }
-    trigger.click();
+    return trigger;
+  }
+
+  /** The panel content, rendered by the popover in the CDK overlay outside the host. */
+  function panel(): HTMLElement {
+    const element = document.querySelector<HTMLElement>('.bell-panel');
+    if (!element) {
+      throw new Error('Bell panel is not open');
+    }
+    return element;
+  }
+
+  async function clickTrigger(): Promise<void> {
+    bellTrigger().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 });

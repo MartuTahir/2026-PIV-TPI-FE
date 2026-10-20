@@ -114,6 +114,9 @@ export interface Activity {
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
+  // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
+  challengeUnavailable?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -194,6 +197,8 @@ export interface RuleLeaf {
 export interface RuleGroup {
   op: PrerequisiteMode;
   operands: RuleNode[];
+  /** Experience the student also needs (HU-58), only in the root group of a unit rule. */
+  minXp?: number;
 }
 
 /** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
@@ -265,6 +270,9 @@ export interface Section {
   // before entering this one. Absent or empty means open; absent mode is 'AND'.
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteSectionIds?: string[];
+  // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
+  // Absent for no rule or a flat one, which is read from the two fields above.
+  rule?: RuleGroup;
 }
 
 export interface Roadmap {
@@ -276,6 +284,24 @@ export interface Roadmap {
   connections: Connection[];
   /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
   archived?: boolean;
+  /**
+   * Groups of the student and the one this roadmap was read with (HU-44, T-33.1). Only present
+   * when the backend filters the roadmap by group; absent for staff and with the filter off.
+   */
+  groupSelection?: GroupSelection;
+}
+
+/** A group (commission) of the student in the course. */
+export interface GroupOption {
+  id: string;
+  name: string;
+}
+
+/** Groups the student can see the roadmap with, and the one the response used. */
+export interface GroupSelection {
+  availableGroups: GroupOption[];
+  /** null when the student has no group. */
+  selectedGroupId: string | null;
 }
 
 export interface NewSection {
@@ -309,6 +335,8 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // The unit is not open for any group of the student (HU-44 CA3, T-33.2).
+  | 'group_restricted'
   | 'unknown';
 
 export interface NodeProgress {

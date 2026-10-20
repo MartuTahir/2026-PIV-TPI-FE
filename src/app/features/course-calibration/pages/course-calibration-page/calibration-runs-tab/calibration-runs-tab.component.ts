@@ -33,6 +33,7 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -53,7 +54,6 @@ import {
   nextPollDelay,
   RunMetrics,
   runFailureKey,
-  RunState,
   runTone,
   StabilityGroup,
   StabilityState,
@@ -67,9 +67,8 @@ import {
   IdempotencyKeys,
   mayRetry,
 } from '../../../data-access/course-calibration-api';
+import { CalibrationContextPanelComponent } from '../../../ui/calibration-context-panel/calibration-context-panel.component';
 import { CalibrationTab } from '../course-calibration-page.component';
-
-type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
 
 /** Where the metrics of one run are: loading, shown, or failed. */
 type MetricsStatus = 'loading' | 'ready' | 'error';
@@ -115,6 +114,7 @@ const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
 @Component({
   selector: 'app-calibration-runs-tab',
   imports: [
+    CalibrationContextPanelComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -365,10 +365,8 @@ export class CalibrationRunsTabComponent {
     return this.i18n.t(`courses.calibration.run.state.${run.state}`);
   }
 
-  /** @param state a run state @returns the badge tone that goes with the text */
-  runTone(state: RunState): BadgeTone {
-    return runTone(state);
-  }
+  /** The shared tone of a run state, for the badges next to its text. */
+  readonly runTone = runTone;
 
   /** @param state a group state @returns its text */
   groupStateText(state: StabilityState): string {
@@ -376,7 +374,7 @@ export class CalibrationRunsTabComponent {
   }
 
   /** @param state a group state @returns its badge tone */
-  groupTone(state: StabilityState): BadgeTone {
+  groupTone(state: StabilityState): Tone {
     return state === 'STABLE_PASSED' ? 'success' : state === 'FAILED' ? 'danger' : 'primary';
   }
 

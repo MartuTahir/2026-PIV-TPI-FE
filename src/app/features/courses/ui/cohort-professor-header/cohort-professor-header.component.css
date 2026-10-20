@@ -53,7 +53,7 @@
 
 .course-title {
   margin: 0;
-  font-size: var(--fs-h2);
+  font-size: var(--fs-h1);
   font-weight: 700;
   line-height: 1.15;
   color: var(--tpi-text);

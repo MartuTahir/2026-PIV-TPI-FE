@@ -1,10 +1,8 @@
 :host {
   min-width: 0;
-  max-width: 75rem;
-  margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5, 1.5rem);
+  gap: var(--page-gap);
 }
 
 .block {
@@ -40,4 +38,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2, 0.5rem);
+}
+
+.head-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

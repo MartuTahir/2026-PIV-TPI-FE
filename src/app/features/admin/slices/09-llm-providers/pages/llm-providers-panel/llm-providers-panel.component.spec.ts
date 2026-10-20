@@ -278,15 +278,29 @@ describe('LlmProvidersPanelComponent', () => {
   });
 
   it('removingTheLastCardOfAPageGoesBackToThePreviousPage', () => {
-    const many = Array.from({ length: 13 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
     panel.page.set(1);
     expect(panel.visible().length).toBe(1);
 
-    cards.value.set(many.slice(0, 12));
+    cards.value.set(many.slice(0, 6));
 
     expect(panel.page()).toBe(0);
-    expect(panel.visible().length).toBe(12);
+    expect(panel.visible().length).toBe(6);
+  });
+
+  it('switchingTheViewKeepsTheFirstVisibleProviderOnScreen', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
+    render(GLOBAL_SCOPE, many);
+    panel.page.set(1);
+    expect(panel.visible()[0].id).toBe('g6');
+
+    panel.setMode('list');
+
+    expect(panel.visible()[0].id).toBe('g0');
+    expect(panel.visible().map(card => card.id)).toContain('g6');
+    panel.setMode('cards');
+    expect(panel.visible()[0].id).toBe('g0');
   });
 
   it('testingAProviderShowsTheResultOnItsCard', () => {
@@ -326,5 +340,42 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.mode()).toBe('list');
     expect(host.querySelector('ul.list.cards')).toBeNull();
     expect(host.querySelectorAll('app-llm-provider-card').length).toBe(3);
+  });
+
+  // jsdom does not lay anything out, so these check the declarations that guarantee the layout in
+  // a real browser. Both regressions came from them: cards of different heights (the cell did not
+  // stretch the card) and a pager drawn as a vertical column (a flex wrapper collapses the kit's
+  // `container-type: inline-size` host to zero width).
+  describe('layout', () => {
+    const providers = (count: number): ProviderCard[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ...ANTHROPIC_CARD,
+        id: `provider-${index}`,
+        displayName: `Provider ${index}`,
+      }));
+
+    it('makesEveryCardTheSameSizeAndLetsItFillItsGridCell', () => {
+      const host = render();
+      panel.setMode('cards');
+      fixture.detectChanges();
+      const grid = host.querySelector<HTMLElement>('ul.list.cards')!;
+      const cells = Array.from(grid.querySelectorAll<HTMLElement>(':scope > li'));
+
+      expect(getComputedStyle(grid).gridAutoRows).toBe('1fr');
+      expect(cells.length).toBe(3);
+      for (const cell of cells) {
+        expect(getComputedStyle(cell).display).toBe('grid');
+      }
+    });
+
+    it('laysThePagerOutAsAFullWidthBlockSoItsControlsStayHorizontal', () => {
+      const host = render(GLOBAL_SCOPE, providers(9));
+      panel.setMode('cards');
+      fixture.detectChanges();
+      const wrapper = host.querySelector<HTMLElement>('.pagination');
+
+      expect(wrapper).not.toBeNull();
+      expect(getComputedStyle(wrapper!).display).toBe('block');
+    });
   });
 });

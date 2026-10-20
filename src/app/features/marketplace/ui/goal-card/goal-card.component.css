@@ -1,0 +1,134 @@
+:host {
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+/* generic-card draws the only frame. As a grid its inner card stretches to the full
+   height of the grid cell, so every card in a row ends at the same line. */
+generic-card {
+  display: grid;
+  height: 100%;
+  border-radius: var(--radius-card);
+  transition: box-shadow var(--duration-fast) ease;
+}
+
+/* Same highlight as the kit's listing card (GenericContentCard). */
+:host(:hover) generic-card,
+:host(:focus-within) generic-card {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  generic-card {
+    transition: none;
+  }
+}
+
+.goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.goal-title-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+.goal-title {
+  margin: 0;
+  font-family: var(--font-retro);
+  font-size: var(--fs-h3);
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--tpi-text);
+}
+
+.goal-title-link:hover .goal-title {
+  color: var(--tpi-primary);
+}
+
+:host-context([data-appearance='sober']) .goal-title {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.coins-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.percent {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--tpi-border);
+}
+
+/* Both may wrap inside the card, but their text never escapes it. */
+.contributors,
+.deadline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "(quedan N días)" moves to the next line as a whole instead of breaking inside. */
+.deadline-remaining {
+  white-space: nowrap;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+}

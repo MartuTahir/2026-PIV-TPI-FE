@@ -2,7 +2,7 @@
   class="section-card"
   [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
   [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
-  [style.--section-accent]="section().settings.presentation.accentColor"
+  [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
 >
   @if (studentView() && isLocked(section())) {
     <div
@@ -15,7 +15,7 @@
         </span>
         <div class="section-summary-copy">
           <span class="section-heading">
-            <span class="section-title">{{ section().title }}</span>
+            <h3 class="section-title">{{ section().title }}</h3>
             @if (section().accessState === 'LOCKED') {
               <generic-badge tone="neutral" size="sm">
                 <span class="badge-content">
@@ -51,6 +51,19 @@
             </section>
           }
         </div>
+        @if (statsList().length > 0) {
+          <span
+            class="section-stats"
+            [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
+          >
+            @for (stat of statsList(); track stat; let isLast = $last) {
+              <span class="stat">{{ stat }}</span>
+              @if (!isLast) {
+                <span class="stat-separator" aria-hidden="true">·</span>
+              }
+            }
+          </span>
+        }
         <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -118,8 +131,10 @@
         </span>
         <div class="section-summary-copy">
           <span class="section-heading">
-            <span class="section-title">{{ section().title }}</span>
-            <span class="section-chevron" aria-hidden="true">⌄</span>
+            <h3 class="section-title">{{ section().title }}</h3>
+            <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
             @if (!studentView()) {
               <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                 {{ visibilityConfig(section()).label | t }}
@@ -158,20 +173,16 @@
           }
         </div>
 
-        @if (activityCount(section()) > 0 || subsections().length > 0) {
+        @if (statsList().length > 0) {
           <span
             class="section-stats"
             [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
           >
-            @if (activityCount(section()) > 0) {
-              <span class="stat">
-                {{ 'courses.sectionCard.activities' | t: { count: activityCount(section()) } }}
-              </span>
-            }
-            @if (subsections().length > 0) {
-              <span class="stat">
-                {{ 'courses.sectionCard.subsectionsCount' | t: { count: subsections().length } }}
-              </span>
+            @for (stat of statsList(); track stat; let isLast = $last) {
+              <span class="stat">{{ stat }}</span>
+              @if (!isLast) {
+                <span class="stat-separator" aria-hidden="true">·</span>
+              }
             }
           </span>
         }
@@ -186,7 +197,7 @@
         >
           <div class="section-body">
             @if (section().settings.content.html) {
-              @if (section().settings.content.format === 'HTML') {
+              @if (section().settings.content.format.toUpperCase() === 'HTML') {
                 <div
                   class="section-content rich-content"
                   [innerHTML]="section().settings.content.html"
