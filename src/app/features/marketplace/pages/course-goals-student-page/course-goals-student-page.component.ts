@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Signal,
+  WritableSignal,
   computed,
   effect,
   inject,
@@ -16,11 +18,16 @@ import { Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericCard,
+  GenericCheckbox,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericPagination,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericSearchField,
   GenericSkeleton,
-  GenericTabItem,
-  GenericTabs,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
@@ -32,6 +39,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import {
+  GoalBenefitType,
+  GoalContributionMode,
+} from '../../data-access/course-goals-manage.models';
+import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { GoalSummary } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -41,31 +54,62 @@ import {
   studentGoalTab,
 } from '../../data-access/goal-student-display';
 import { marketErrorMessage } from '../../data-access/market-api-error';
+import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 3;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.studentGoals';
-const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
+const FILTERS = 'marketplace.goals.student.filters';
+/** Value of the benefit filter that keeps every goal. */
+const ALL_BENEFITS = 'ALL';
+const BENEFIT_VALUES: readonly (GoalBenefitType | typeof ALL_BENEFITS)[] = [
+  ALL_BENEFITS,
+  'ITEM',
+  'EXTERNAL',
+];
+/** Value of the status filter that keeps open and finished goals together. */
+const ALL_STATUSES = 'all';
+const STATUS_VALUES: readonly (StudentGoalTab | typeof ALL_STATUSES)[] = [
+  'inProgress',
+  'finished',
+  ALL_STATUSES,
+];
+const MODE_VALUES: readonly GoalContributionMode[] = ['FREE', 'FIXED'];
+const SORT_VALUES = ['closesAt', 'progress', 'name'] as const;
+type GoalSort = (typeof SORT_VALUES)[number];
+
+/** UI state scoped to one course, as in the shop: it goes back to `initial` on another course. */
+function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal<T> {
+  return linkedSignal({ source: courseId, computation: () => initial });
+}
 
 /**
  * Collective goals of a course for an enrolled student (US-9481, Taiga #9567): open goals
- * (including the ones settling or forfeiting) and finished ones, as cards or as a table.
+ * (including the ones settling or forfeiting) and finished ones, as cards or as a table. Like the
+ * shop, a side column filters them (status, benefit, contribution mode) and a toolbar searches,
+ * sorts and switches the view.
  */
 @Component({
   selector: 'app-course-goals-student-page',
+  host: { 'data-market-viewport': '' },
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCard,
+    GenericCheckbox,
+    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
+    GenericRadioGroup,
+    GenericSearchField,
     GenericSkeleton,
-    GenericTabs,
     GenericTable,
     GenericTableCell,
     GenericTooltip,
     GenericViewToggle,
     GoalStudentCardComponent,
+    FitToWindowDirective,
     MarketHeaderComponent,
     TPipe,
   ],
@@ -76,7 +120,7 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
       [showInventory]="showInventory()"
     />
 
-    <section class="goals-page">
+    <section class="goals-page" [appFitToWindow]="fitContent()" fitFill>
       <div class="head-block">
         <header class="page-head">
           <div class="head-text">
@@ -86,95 +130,169 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
         </header>
       </div>
 
-      <div class="toolbar-row">
-        <generic-tabs
-          [tabs]="tabs()"
-          [activeId]="selectedTab()"
-          (activeIdChange)="onTabChange($event)"
-        />
-        <generic-view-toggle
-          [mode]="viewMode()"
-          [groupLabel]="'marketplace.goals.manage.viewToggle.group' | t"
-          [cardsLabel]="'marketplace.goals.manage.viewToggle.cards' | t"
-          [listLabel]="'marketplace.goals.manage.viewToggle.list' | t"
-          [cardsTitle]="'marketplace.goals.manage.viewToggle.cardsTitle' | t"
-          [listTitle]="'marketplace.goals.manage.viewToggle.listTitle' | t"
-          (modeChange)="onViewModeChange($event)"
-        />
-      </div>
-
-      <!-- Focus target after a page change: it stays mounted while the tab changes. -->
-      <div #results class="results" tabindex="-1">
-        @if (loadingFirstTime()) {
-          <div aria-busy="true">
-            <div class="loading-grid" aria-hidden="true">
-              @for (item of loadingPlaceholders; track item) {
-                <generic-skeleton variant="card" />
-              }
-            </div>
-          </div>
-          <p class="tpi-sr-only" role="status">{{ 'marketplace.goals.student.loading' | t }}</p>
-        } @else if (errorMessage(); as message) {
-          <generic-callout tone="danger" [title]="'marketplace.goals.student.loadFailedTitle' | t">
-            <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="goalsResource.reload()">
-              {{ 'marketplace.goals.student.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else if (tabGoals().length === 0) {
-          <generic-empty-state
-            [title]="'marketplace.goals.student.empty.' + selectedTab() + 'Title' | t"
-            [description]="'marketplace.goals.student.empty.' + selectedTab() + 'Description' | t"
+      <!-- The shop's layout: filters on the side, the results with their toolbar beside them. -->
+      <div class="store-body">
+        <aside class="filters" [attr.aria-label]="'marketplace.goals.student.filters.label' | t">
+          <generic-radio-group
+            name="goal-status"
+            [label]="'marketplace.goals.student.filters.statusLabel' | t"
+            [options]="statusOptions()"
+            [value]="statusFilter()"
+            (valueChange)="setStatus($event)"
           />
-        } @else {
-          @if (viewMode() === 'cards') {
-            <ul class="goals-grid" [attr.aria-label]="'marketplace.goals.student.title' | t">
-              @for (goal of pagedGoals(); track goal.goalId) {
-                <li class="goal-item">
-                  <app-goal-student-card [courseId]="courseId()" [goal]="goal" />
-                </li>
-              }
-            </ul>
-          } @else {
-            <generic-table
-              [caption]="'marketplace.goals.student.title' | t"
-              [columns]="tableColumns()"
-              [rows]="tableRows()"
-              [pageSize]="pageSize"
-              [searchable]="false"
-              [actions]="tableActions()"
-              actionsMode="buttons"
-              [actionsHeader]="'marketplace.goals.student.table.actions' | t"
-              (actionClick)="goToDetail(rowGoalId($event.row))"
-            >
-              <ng-template genericTableCell="title" let-row>
-                <generic-tooltip class="title-tip" [text]="rowTitle(row)" position="top">
-                  <span class="table-title">{{ rowTitle(row) }}</span>
-                </generic-tooltip>
-              </ng-template>
-            </generic-table>
-          }
+          <generic-radio-group
+            name="goal-benefit"
+            [label]="'marketplace.goals.student.filters.benefitLabel' | t"
+            [options]="benefitOptions()"
+            [value]="benefitFilter()"
+            (valueChange)="benefitFilter.set($event ?? allBenefits)"
+          />
+          <fieldset class="checks">
+            <legend>{{ 'marketplace.goals.student.filters.modeLabel' | t }}</legend>
+            @for (mode of modeValues; track mode) {
+              <generic-checkbox
+                [label]="'marketplace.goals.student.mode.' + mode | t"
+                [checked]="modeFilter().includes(mode)"
+                (checkedChange)="toggleMode(mode, $event)"
+              />
+            }
+          </fieldset>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="!hasFilters()"
+            (click)="clearFilters()"
+          >
+            {{ 'marketplace.goals.student.filters.clear' | t }}
+          </generic-button>
+        </aside>
 
-          @if (tabGoals().length > pageSize) {
-            <div class="pagination-wrapper">
-              <generic-pagination
-                [noun]="'marketplace.goals.manage.pager.noun' | t"
-                [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
-                [ofLabel]="'marketplace.goals.manage.pager.of' | t"
-                [navLabel]="'marketplace.goals.manage.pager.nav' | t"
-                [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
-                [nextLabel]="'marketplace.goals.manage.pager.next' | t"
-                [pageLabel]="'marketplace.goals.manage.pager.page' | t"
-                [pageSizeOptions]="noPageSizeChoices"
-                [total]="tabGoals().length"
-                [pageSize]="pageSize"
-                [page]="page()"
-                (pageChange)="onPageChange($event)"
+        <section class="results-col">
+          <generic-card class="toolbar-card" padding="sm">
+            <div class="toolbar">
+              <generic-search-field
+                class="search"
+                size="lg"
+                [label]="'marketplace.goals.student.filters.searchLabel' | t"
+                [placeholder]="'marketplace.goals.student.filters.searchPlaceholder' | t"
+                [clearLabel]="'marketplace.goals.student.filters.clearSearch' | t"
+                [(value)]="searchQuery"
+              />
+              <p class="count" role="status">
+                @if (!loadingFirstTime() && !errorMessage()) {
+                  {{ resultsLabel() }}
+                }
+              </p>
+              <generic-dropdown
+                [label]="sortTrigger()"
+                [items]="sortOptions()"
+                align="right"
+                (itemSelect)="setSort($event.id)"
+              />
+              <generic-view-toggle
+                class="view-switch"
+                [mode]="viewMode()"
+                [groupLabel]="'marketplace.goals.manage.viewToggle.group' | t"
+                [cardsLabel]="'marketplace.goals.manage.viewToggle.cards' | t"
+                [listLabel]="'marketplace.goals.manage.viewToggle.list' | t"
+                [cardsTitle]="'marketplace.goals.manage.viewToggle.cardsTitle' | t"
+                [listTitle]="'marketplace.goals.manage.viewToggle.listTitle' | t"
+                (modeChange)="onViewModeChange($event)"
               />
             </div>
-          }
-          <p class="tpi-sr-only" aria-live="polite" role="status">{{ pageAnnouncement() }}</p>
-        }
+          </generic-card>
+
+          <!-- Focus target after a page change: it stays mounted while the tab changes. -->
+          <div #results class="results" tabindex="-1">
+            @if (loadingFirstTime()) {
+              <div aria-busy="true">
+                <div class="loading-grid" aria-hidden="true">
+                  @for (item of loadingPlaceholders; track item) {
+                    <generic-skeleton variant="card" />
+                  }
+                </div>
+              </div>
+              <p class="tpi-sr-only" role="status">{{ 'marketplace.goals.student.loading' | t }}</p>
+            } @else if (errorMessage(); as message) {
+              <generic-callout
+                tone="danger"
+                [title]="'marketplace.goals.student.loadFailedTitle' | t"
+              >
+                <p>{{ message }}</p>
+                <generic-button variant="ghost" size="sm" (click)="goalsResource.reload()">
+                  {{ 'marketplace.goals.student.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else if (statusGoals().length === 0) {
+              <generic-empty-state
+                [title]="'marketplace.goals.student.empty.' + statusFilter() + 'Title' | t"
+                [description]="
+                  'marketplace.goals.student.empty.' + statusFilter() + 'Description' | t
+                "
+              />
+            } @else if (shownGoals().length === 0) {
+              <generic-empty-state
+                [title]="'marketplace.goals.student.filters.noResultsTitle' | t"
+                [description]="'marketplace.goals.student.filters.noResultsDescription' | t"
+              >
+                <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                  {{ 'marketplace.goals.student.filters.clear' | t }}
+                </generic-button>
+              </generic-empty-state>
+            } @else {
+              @if (viewMode() === 'cards') {
+                <ul class="goals-grid" [attr.aria-label]="'marketplace.goals.student.title' | t">
+                  @for (goal of pagedGoals(); track goal.goalId) {
+                    <li class="goal-item">
+                      <app-goal-student-card [courseId]="courseId()" [goal]="goal" />
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <generic-table
+                  [caption]="'marketplace.goals.student.title' | t"
+                  [columns]="tableColumns()"
+                  [rows]="tableRows()"
+                  [pageSize]="pageSize"
+                  [searchable]="false"
+                  [actions]="tableActions()"
+                  actionsMode="buttons"
+                  [actionsHeader]="'marketplace.goals.student.table.actions' | t"
+                  (actionClick)="goToDetail(rowGoalId($event.row))"
+                >
+                  <ng-template genericTableCell="title" let-row>
+                    <generic-tooltip class="title-tip" [text]="rowTitle(row)" position="top">
+                      <span class="table-title">{{ rowTitle(row) }}</span>
+                    </generic-tooltip>
+                  </ng-template>
+                </generic-table>
+              }
+
+              @if (shownGoals().length > pageSize) {
+                <div class="pagination-wrapper">
+                  <generic-pagination
+                    [noun]="'marketplace.goals.manage.pager.noun' | t"
+                    [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
+                    [ofLabel]="'marketplace.goals.manage.pager.of' | t"
+                    [navLabel]="'marketplace.goals.manage.pager.nav' | t"
+                    [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
+                    [nextLabel]="'marketplace.goals.manage.pager.next' | t"
+                    [pageLabel]="'marketplace.goals.manage.pager.page' | t"
+                    [pageSizeOptions]="noPageSizeChoices"
+                    [total]="shownGoals().length"
+                    [pageSize]="pageSize"
+                    [page]="page()"
+                    (pageChange)="onPageChange($event)"
+                  />
+                </div>
+              } @else {
+                <!-- Keeps the pager's room, as the shop does: the page keeps its height on one page. -->
+                <div class="pager-slot" aria-hidden="true"></div>
+              }
+              <p class="tpi-sr-only" aria-live="polite" role="status">{{ pageAnnouncement() }}</p>
+            }
+          </div>
+        </section>
       </div>
     </section>
   `,
@@ -191,18 +309,41 @@ export class CourseGoalsStudentPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
 
-  readonly selectedTab = signal<StudentGoalTab>('inProgress');
-  /** A reused page instance for another course starts again from its first page. */
+  /** Which goals the list shows: open (settling/forfeiting too), finished, or all of them. */
+  readonly statusFilter = perCourseState<StudentGoalTab | typeof ALL_STATUSES>(
+    this.courseId,
+    'inProgress',
+  );
+
+  readonly allBenefits = ALL_BENEFITS;
+  readonly modeValues = MODE_VALUES;
+  /** `ALL` or a benefit type; a plain string because the radio group binds one. */
+  readonly benefitFilter = perCourseState<string>(this.courseId, ALL_BENEFITS);
+  /** Contribution modes to keep; none checked keeps every goal. */
+  readonly modeFilter = perCourseState<readonly GoalContributionMode[]>(this.courseId, []);
+  readonly searchQuery = perCourseState(this.courseId, '');
+  readonly sort = perCourseState<GoalSort>(this.courseId, 'closesAt');
+
+  /** The first page again whenever the course, the status, a filter, the search or the order change. */
   readonly page = linkedSignal<string, number>({
-    source: () => this.courseId(),
+    source: () =>
+      [
+        this.courseId(),
+        this.statusFilter(),
+        this.benefitFilter(),
+        this.modeFilter().join(','),
+        this.searchQuery(),
+        this.sort(),
+      ].join('|'),
     computation: () => 0,
   });
   readonly pageSize = PAGE_SIZE;
-  /** Tabs are split on the client from one fetch: the pager offers no size choice. */
+  /** The list is split on the client from one fetch: the pager offers no size choice. */
   readonly noPageSizeChoices: number[] = [];
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
-  readonly loadingPlaceholders = Array.from({ length: 6 }, (_, i) => i);
+  /** One skeleton per goal of a page, so the page keeps its height when the goals arrive. */
+  readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, i) => i);
   readonly viewMode = signal<ViewMode>(this.readInitialView());
 
   readonly goalsResource = this.goalsService.list(() => this.courseId());
@@ -218,24 +359,107 @@ export class CourseGoalsStudentPageComponent {
     return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.student.loadFailed'));
   });
 
-  readonly tabGoals = computed<GoalSummary[]>(() => {
+  /**
+   * What changes the height of the page, for its fit to the screen: the status, the page, the
+   * view, the goals on it, loading or failing, the language.
+   */
+  readonly fitContent = computed(() =>
+    [
+      this.statusFilter(),
+      this.page(),
+      this.viewMode(),
+      this.pagedGoals().length,
+      this.shownGoals().length,
+      this.goalsResource.isLoading(),
+      !!this.goalsResource.error(),
+      this.i18n.lang(),
+    ]
+      .map(String)
+      .join('|'),
+  );
+
+  readonly statusGoals = computed<GoalSummary[]>(() => {
     if (this.goalsResource.error()) return [];
-    const tab = this.selectedTab();
-    return (this.goalsResource.value()?.content ?? []).filter(
-      g => studentGoalTab(g.status) === tab,
+    const status = this.statusFilter();
+    const content = this.goalsResource.value()?.content ?? [];
+    if (status === ALL_STATUSES) return content;
+    return content.filter(g => studentGoalTab(g.status) === status);
+  });
+
+  /** The status's goals left by the filters and the search (title), in the chosen order. */
+  readonly shownGoals = computed<GoalSummary[]>(() => {
+    const benefit = this.benefitFilter();
+    const modes = this.modeFilter();
+    const query = normalizeCatalogSearch(this.searchQuery());
+    const shown = this.statusGoals().filter(
+      g =>
+        (benefit === ALL_BENEFITS || g.benefitType === benefit) &&
+        (modes.length === 0 || modes.includes(g.contributionMode)) &&
+        (!query || normalizeCatalogSearch(g.title).includes(query)),
     );
+    switch (this.sort()) {
+      case 'progress':
+        return shown.sort((a, b) => b.progressPercent - a.progressPercent);
+      case 'name':
+        return shown.sort((a, b) => a.title.localeCompare(b.title, this.i18n.locale()));
+      default:
+        return shown.sort((a, b) => Date.parse(a.closesAt) - Date.parse(b.closesAt));
+    }
   });
 
   readonly pagedGoals = computed<GoalSummary[]>(() => {
     const start = this.page() * this.pageSize;
-    return this.tabGoals().slice(start, start + this.pageSize);
+    return this.shownGoals().slice(start, start + this.pageSize);
   });
 
-  readonly tabs = computed<GenericTabItem[]>(() => {
+  /** Each benefit with how many goals of the status have it, whatever the other filters say. */
+  readonly benefitOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
-    return TABS.map(tab => ({
-      id: tab,
-      label: this.i18n.t(`marketplace.goals.student.tabs.${tab}`),
+    const goals = this.statusGoals();
+    return BENEFIT_VALUES.map(value => {
+      const count =
+        value === ALL_BENEFITS ? goals.length : goals.filter(g => g.benefitType === value).length;
+      const label =
+        value === ALL_BENEFITS
+          ? this.i18n.t(`${FILTERS}.all`)
+          : this.i18n.t(`marketplace.goals.student.benefitType.${value}`);
+      return { value, label: `${label} (${count})` };
+    });
+  });
+
+  readonly sortOptions = computed((): GenericMenuItem[] => {
+    this.i18n.lang();
+    return SORT_VALUES.map(id => ({ id, label: this.i18n.t(`${FILTERS}.sort.${id}`) }));
+  });
+  /** The trigger names the order in use, so the menu needs no label above it. */
+  readonly sortTrigger = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`${FILTERS}.sortTrigger`, {
+      sort: this.i18n.t(`${FILTERS}.sort.${this.sort()}`),
+    });
+  });
+
+  /** "4 metas", or "1 meta": the translations have no plural forms. */
+  readonly resultsLabel = computed(() => {
+    this.i18n.lang();
+    const n = this.shownGoals().length;
+    return this.i18n.t(`${FILTERS}.${n === 1 ? 'resultsOne' : 'results'}`, { n });
+  });
+
+  /** Any filter or search is on: "Limpiar filtros" has something to clear. */
+  readonly hasFilters = computed(
+    () =>
+      this.statusFilter() !== 'inProgress' ||
+      this.searchQuery() !== '' ||
+      this.benefitFilter() !== ALL_BENEFITS ||
+      this.modeFilter().length > 0,
+  );
+
+  readonly statusOptions = computed((): GenericRadioOption[] => {
+    this.i18n.lang();
+    return STATUS_VALUES.map(value => ({
+      value,
+      label: this.i18n.t(`${FILTERS}.status.${value}`),
     }));
   });
 
@@ -264,8 +488,8 @@ export class CourseGoalsStudentPageComponent {
       title: g.title,
       status: this.i18n.t(`marketplace.goals.student.status.${g.status}`),
       progress: this.i18n.t('marketplace.goals.student.progressValue', {
-        confirmed: g.confirmedAmount,
-        target: g.targetAmount,
+        confirmed: formatCoinAmount(this.i18n, g.confirmedAmount),
+        target: formatCoinAmount(this.i18n, g.targetAmount),
         percent: g.progressPercent,
       }),
       contributors: String(g.contributorsCount),
@@ -276,7 +500,7 @@ export class CourseGoalsStudentPageComponent {
   /** Announces the shown range, e.g. "Mostrando 13–24 de 30 metas". */
   readonly pageAnnouncement = computed(() => {
     this.i18n.lang();
-    const total = this.tabGoals().length;
+    const total = this.shownGoals().length;
     const shown = this.pagedGoals().length;
     if (total === 0 || shown === 0) return '';
     const from = this.page() * this.pageSize + 1;
@@ -288,18 +512,34 @@ export class CourseGoalsStudentPageComponent {
   });
 
   constructor() {
-    // A reload can shrink the tab (e.g. a goal got funded and moved to "Terminadas"):
+    // A reload can shrink the list (e.g. a goal got funded and moved to "Terminadas"):
     // go back to the last page that still exists.
     effect(() => {
-      const lastPage = Math.max(0, Math.ceil(this.tabGoals().length / this.pageSize) - 1);
+      const lastPage = Math.max(0, Math.ceil(this.shownGoals().length / this.pageSize) - 1);
       if (untracked(() => this.page()) > lastPage) this.page.set(lastPage);
     });
   }
 
-  onTabChange(tab: string): void {
-    if (tab !== 'inProgress' && tab !== 'finished') return;
-    this.selectedTab.set(tab);
-    this.page.set(0);
+  setStatus(value: string | undefined): void {
+    if (value !== 'inProgress' && value !== 'finished' && value !== ALL_STATUSES) return;
+    this.statusFilter.set(value);
+  }
+
+  toggleMode(mode: GoalContributionMode, checked: boolean): void {
+    this.modeFilter.update(modes =>
+      checked ? [...modes.filter(m => m !== mode), mode] : modes.filter(m => m !== mode),
+    );
+  }
+
+  setSort(id: string): void {
+    if ((SORT_VALUES as readonly string[]).includes(id)) this.sort.set(id as GoalSort);
+  }
+
+  clearFilters(): void {
+    this.statusFilter.set('inProgress');
+    this.benefitFilter.set(ALL_BENEFITS);
+    this.modeFilter.set([]);
+    this.searchQuery.set('');
   }
 
   onPageChange(page: number): void {

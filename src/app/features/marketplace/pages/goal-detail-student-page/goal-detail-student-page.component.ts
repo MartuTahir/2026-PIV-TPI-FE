@@ -1,12 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -24,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -42,6 +47,7 @@ import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributionConfirmComponent } from '../../ui/goal-contribution-confirm/goal-contribution-confirm.component';
 import { GoalContributionFormComponent } from '../../ui/goal-contribution-form/goal-contribution-form.component';
 import { GoalContributionStatusComponent } from '../../ui/goal-contribution-status/goal-contribution-status.component';
+import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 const STUDENT = 'marketplace.goals.student';
@@ -55,6 +61,7 @@ const LONG_TITLE_LENGTH = 60;
  */
 @Component({
   selector: 'app-goal-detail-student-page',
+  host: { 'data-market-viewport': '' },
   providers: [GoalContributionSubmissionService],
   imports: [
     GenericBadge,
@@ -70,6 +77,7 @@ const LONG_TITLE_LENGTH = 60;
     GoalContributionConfirmComponent,
     GoalContributionFormComponent,
     GoalContributionStatusComponent,
+    FitToWindowDirective,
     MarketHeaderComponent,
     TPipe,
   ],
@@ -80,16 +88,11 @@ const LONG_TITLE_LENGTH = 60;
       [showInventory]="showInventory()"
     />
 
-    <section class="detail-page">
+    <section class="detail-page" [appFitToWindow]="fitContent()">
       <div class="head-block">
-        <header class="page-head">
-          <h2 class="page-title" [class.is-long]="longTitle()">
-            {{ goal()?.title ?? ('marketplace.goals.student.title' | t) }}
-          </h2>
-          @if (courseName(); as name) {
-            <p class="subtitle">{{ name }}</p>
-          }
-        </header>
+        @if (!goal()) {
+          <h2 class="page-title">{{ 'marketplace.goals.student.title' | t }}</h2>
+        }
       </div>
 
       @if (goalResource.isLoading() && !goalResource.hasValue()) {
@@ -124,163 +127,175 @@ const LONG_TITLE_LENGTH = 60;
           </generic-callout>
         }
 
-        <generic-card class="summary-card" padding="md">
-          <div class="badges">
-            <generic-badge [tone]="statusTone()">
-              {{ 'marketplace.goals.student.status.' + g.status | t }}
-            </generic-badge>
-            <generic-badge appearance="outline" tone="neutral">
-              {{ 'marketplace.goals.student.benefitType.' + g.benefitType | t }}
-            </generic-badge>
-            <generic-badge appearance="outline" tone="neutral">
-              {{ 'marketplace.goals.student.mode.' + g.contributionMode | t }}
-            </generic-badge>
-          </div>
+        <div class="detail-columns">
+          <generic-card class="summary-card" padding="md">
+            <div class="badges">
+              <generic-badge [tone]="statusTone()">
+                {{ 'marketplace.goals.student.status.' + g.status | t }}
+              </generic-badge>
+              <generic-badge appearance="outline" tone="neutral">
+                {{ 'marketplace.goals.student.benefitType.' + g.benefitType | t }}
+              </generic-badge>
+              <generic-badge appearance="outline" tone="neutral">
+                {{ 'marketplace.goals.student.mode.' + g.contributionMode | t }}
+              </generic-badge>
+            </div>
 
-          @if (g.description) {
-            <p class="description">{{ g.description }}</p>
-          }
+            <h2 class="page-title card-title" [class.is-long]="longTitle()">{{ g.title }}</h2>
 
-          <section class="block" aria-labelledby="goal-benefit-title">
-            <h3 id="goal-benefit-title" class="section-title">
-              {{ 'marketplace.goals.student.detail.benefitTitle' | t }}
-            </h3>
-            @if (g.benefitType === 'ITEM' && g.rewardItem; as item) {
-              <div class="reward-item">
-                <generic-item-icon [kind]="rewardItemKind()" [size]="28" />
-                <div class="reward-info">
-                  <span class="reward-name">{{ item.customName }}</span>
-                  @if (item.configuration?.charges; as charges) {
-                    <span class="reward-meta">
-                      {{ 'marketplace.goals.manage.units.chargesCount' | t: { count: charges } }}
-                    </span>
-                  } @else if (item.configuration?.multiplier; as multiplier) {
-                    <span class="reward-meta">
-                      {{ 'marketplace.goals.manage.units.multiplier' | t: { multiplier } }}
-                    </span>
-                  }
-                  @if (item.customDescription) {
-                    <p class="reward-description">{{ item.customDescription }}</p>
-                  }
+            @if (g.description) {
+              <p class="description">{{ g.description }}</p>
+            }
+
+            <section class="block" aria-labelledby="goal-benefit-title">
+              <h3 id="goal-benefit-title" class="section-title">
+                {{ 'marketplace.goals.student.detail.benefitTitle' | t }}
+              </h3>
+              @if (g.benefitType === 'ITEM' && g.rewardItem; as item) {
+                <div class="reward-item">
+                  <generic-item-icon [kind]="rewardItemKind()" [size]="28" />
+                  <div class="reward-info">
+                    <span class="reward-name">{{ item.customName }}</span>
+                    @if (item.configuration?.charges; as charges) {
+                      <span class="reward-meta">
+                        {{ 'marketplace.goals.manage.units.chargesCount' | t: { count: charges } }}
+                      </span>
+                    } @else if (item.configuration?.multiplier; as multiplier) {
+                      <span class="reward-meta">
+                        {{ 'marketplace.goals.manage.units.multiplier' | t: { multiplier } }}
+                      </span>
+                    }
+                    @if (item.customDescription) {
+                      <p class="reward-description">{{ item.customDescription }}</p>
+                    }
+                  </div>
                 </div>
+                <p class="note">{{ 'marketplace.goals.student.detail.benefitItemNote' | t }}</p>
+              } @else if (g.externalBenefit; as benefit) {
+                <p class="benefit-title">{{ benefit.title }}</p>
+                @if (benefit.description) {
+                  <p class="reward-description">{{ benefit.description }}</p>
+                }
+                <p class="note">{{ 'marketplace.goals.student.detail.benefitExternalNote' | t }}</p>
+              }
+            </section>
+
+            <section class="block" aria-labelledby="goal-rules-title">
+              <h3 id="goal-rules-title" class="section-title">
+                {{ 'marketplace.goals.student.detail.rulesTitle' | t }}
+              </h3>
+              <ul class="rules">
+                @for (rule of rules(); track rule) {
+                  <li>{{ rule }}</li>
+                }
+              </ul>
+            </section>
+          </generic-card>
+
+          <generic-card class="side-card" padding="md">
+            <section class="block" aria-labelledby="goal-progress-title">
+              <h3 id="goal-progress-title" class="section-title">
+                {{ 'marketplace.goals.student.detail.progressTitle' | t }}
+              </h3>
+              <div class="progress-head">
+                <span class="amounts">
+                  <generic-icon name="coin" [size]="16" />
+                  {{
+                    'marketplace.goals.student.progress'
+                      | t: { confirmed: coins(g.confirmedAmount), target: coins(g.targetAmount) }
+                  }}
+                </span>
+                <span class="percent">{{ g.progressPercent }}%</span>
               </div>
-              <p class="note">{{ 'marketplace.goals.student.detail.benefitItemNote' | t }}</p>
-            } @else if (g.externalBenefit; as benefit) {
-              <p class="benefit-title">{{ benefit.title }}</p>
-              @if (benefit.description) {
-                <p class="reward-description">{{ benefit.description }}</p>
-              }
-              <p class="note">{{ 'marketplace.goals.student.detail.benefitExternalNote' | t }}</p>
-            }
-          </section>
-
-          <section class="block" aria-labelledby="goal-progress-title">
-            <h3 id="goal-progress-title" class="section-title">
-              {{ 'marketplace.goals.student.detail.progressTitle' | t }}
-            </h3>
-            <div class="progress-head">
-              <span class="amounts">
-                <generic-icon name="coin" [size]="16" />
-                {{
-                  'marketplace.goals.student.progress'
-                    | t: { confirmed: g.confirmedAmount, target: g.targetAmount }
-                }}
-              </span>
-              <span class="percent">{{ g.progressPercent }}%</span>
-            </div>
-            <generic-progress
-              [value]="g.progressPercent"
-              [max]="100"
-              [label]="'marketplace.goals.student.progressLabel' | t"
-              [valueText]="progressValueText()"
-            />
-            <div class="progress-meta">
-              <span class="meta">
-                <generic-icon name="users" [size]="14" />
-                {{ 'marketplace.goals.student.contributors' | t: { count: g.contributorsCount } }}
-              </span>
-              <span class="meta">
-                <generic-icon name="clock" [size]="14" />
-                {{ deadlineLabel() }}
-              </span>
-            </div>
-          </section>
-
-          <section class="block" aria-labelledby="goal-rules-title">
-            <h3 id="goal-rules-title" class="section-title">
-              {{ 'marketplace.goals.student.detail.rulesTitle' | t }}
-            </h3>
-            <ul class="rules">
-              @for (rule of rules(); track rule) {
-                <li>{{ rule }}</li>
-              }
-            </ul>
-          </section>
-
-          <section class="block" aria-labelledby="goal-mine-title">
-            <h3 id="goal-mine-title" class="section-title">
-              {{ 'marketplace.goals.student.detail.mineTitle' | t }}
-            </h3>
-            <div class="mine-stats">
-              <generic-stat
-                icon="coin"
-                [label]="'marketplace.goals.student.detail.mine.confirmed' | t"
-                [value]="
-                  'marketplace.goals.student.detail.mine.coins'
-                    | t: { amount: g.myContribution.confirmedAmount }
-                "
+              <generic-progress
+                [value]="g.progressPercent"
+                [max]="100"
+                [label]="'marketplace.goals.student.progressLabel' | t"
+                [valueText]="progressValueText()"
               />
-              @if (g.myContribution.pendingAmount > 0) {
-                <generic-stat
-                  icon="clock"
-                  tone="gold"
-                  [label]="'marketplace.goals.student.detail.mine.pending' | t"
-                  [value]="
-                    'marketplace.goals.student.detail.mine.coins'
-                      | t: { amount: g.myContribution.pendingAmount }
-                  "
+              <div class="progress-meta">
+                <span class="meta">
+                  <generic-icon name="users" [size]="14" />
+                  {{ 'marketplace.goals.student.contributors' | t: { count: g.contributorsCount } }}
+                </span>
+                <span class="meta">
+                  <generic-icon name="clock" [size]="14" />
+                  {{ deadlineLabel() }}
+                </span>
+              </div>
+            </section>
+
+            <section class="block" aria-labelledby="goal-mine-title">
+              <h3 id="goal-mine-title" class="section-title">
+                {{ 'marketplace.goals.student.detail.mineTitle' | t }}
+              </h3>
+              <div class="mine-stats">
+                <!-- Coins in flight take the confirmed ones' place: the card never grows a row. -->
+                @if (g.myContribution.pendingAmount > 0) {
+                  <generic-stat
+                    icon="clock"
+                    tone="gold"
+                    [label]="'marketplace.goals.student.detail.mine.pending' | t"
+                    [value]="
+                      'marketplace.goals.student.detail.mine.coins'
+                        | t: { amount: coins(g.myContribution.pendingAmount) }
+                    "
+                  />
+                } @else {
+                  <generic-stat
+                    icon="coin"
+                    [label]="'marketplace.goals.student.detail.mine.confirmed' | t"
+                    [value]="
+                      'marketplace.goals.student.detail.mine.coins'
+                        | t: { amount: coins(g.myContribution.confirmedAmount) }
+                    "
+                  />
+                }
+                @if (g.status === 'OPEN' && g.myContribution.remainingAllowance > 0) {
+                  <generic-stat
+                    icon="coin"
+                    tone="primary"
+                    [label]="'marketplace.goals.student.detail.mine.allowance' | t"
+                    [value]="
+                      'marketplace.goals.student.detail.mine.coins'
+                        | t: { amount: coins(g.myContribution.remainingAllowance) }
+                    "
+                  />
+                }
+              </div>
+              <!-- Keep the form mounted while hidden so a dismissed error restores its draft. -->
+              @if (contributionState(); as state) {
+                <app-goal-contribution-status
+                  [state]="state"
+                  (retry)="retryContribution()"
+                  (refresh)="goalResource.reload()"
+                  (dismiss)="dismissContribution()"
                 />
               }
-              @if (g.status === 'OPEN' && g.myContribution.remainingAllowance > 0) {
-                <generic-stat
-                  icon="coin"
-                  tone="primary"
-                  [label]="'marketplace.goals.student.detail.mine.allowance' | t"
-                  [value]="
-                    'marketplace.goals.student.detail.mine.coins'
-                      | t: { amount: g.myContribution.remainingAllowance }
-                  "
+              @if (g.status === 'OPEN') {
+                <app-goal-contribution-form
+                  [goal]="g"
+                  [busy]="submission.busy()"
+                  [hidden]="!!contributionState()"
+                  (contributeRequested)="askConfirmation($event)"
                 />
               }
-            </div>
-            @if (contributionState(); as state) {
-              <app-goal-contribution-status
-                [state]="state"
-                (retry)="retryContribution()"
-                (refresh)="goalResource.reload()"
-                (dismiss)="submission.reset()"
-              />
-            }
-            @if (g.status === 'OPEN') {
-              <app-goal-contribution-form
-                [goal]="g"
-                [busy]="submission.busy()"
-                (contributeRequested)="askConfirmation($event)"
-              />
-            }
-          </section>
-        </generic-card>
-
-        @if (pendingAmount(); as amount) {
-          <app-goal-contribution-confirm
-            [(open)]="confirmOpen"
-            [goal]="g"
-            [amount]="amount"
-            (confirmed)="onContributionConfirmed($event)"
-          />
-        }
+            </section>
+          </generic-card>
+        </div>
       }
     </section>
+
+    @if (goal(); as g) {
+      @if (pendingAmount(); as amount) {
+        <app-goal-contribution-confirm
+          [(open)]="confirmOpen"
+          [goal]="g"
+          [amount]="amount"
+          (confirmed)="onContributionConfirmed($event)"
+        />
+      }
+    }
   `,
   styleUrl: './goal-detail-student-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -290,6 +305,7 @@ export class GoalDetailStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly i18n = inject(I18nPort);
   readonly submission = inject(GoalContributionSubmissionService);
+  private readonly injector = inject(Injector);
 
   readonly courseId = input.required<string>();
   readonly goalId = input.required<string>();
@@ -342,6 +358,22 @@ export class GoalDetailStudentPageComponent {
     return state && state.goalId === this.goal()?.goalId ? state : null;
   });
 
+  private readonly contributionForm = viewChild(GoalContributionFormComponent);
+  private readonly contributionStatus = viewChild(GoalContributionStatusComponent, {
+    read: ElementRef,
+  });
+
+  /**
+   * What changes the height of the page, for its fit to the window: another goal or status, the
+   * status of the contribution, the language. A goal reloaded with the same data changes nothing.
+   */
+  readonly fitContent = computed(() => {
+    const g = this.goal();
+    return [g?.goalId, g?.status, this.contributionState()?.phase, this.i18n.lang()]
+      .map(String)
+      .join('|');
+  });
+
   private readonly contributionTarget: ContributionTarget = {
     reload: () => this.goalResource.reload(),
   };
@@ -368,6 +400,19 @@ export class GoalDetailStudentPageComponent {
     const goal = this.goal();
     if (!goal) return;
     this.submission.submit(this.courseId(), goal, amount, this.contributionTarget);
+    // The form that had the focus is gone: the status that replaced it takes it.
+    afterNextRender(
+      () => (this.contributionStatus()?.nativeElement as HTMLElement | undefined)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Closes the status: the form comes back in its place and its amount field takes the focus. */
+  dismissContribution(): void {
+    const phase = this.submission.state()?.phase;
+    this.submission.reset();
+    if (phase !== 'failed' && phase !== 'rejected') this.contributionForm()?.clearAmount();
+    afterNextRender(() => this.contributionForm()?.focusAmount(), { injector: this.injector });
   }
 
   /** Sends the failed attempt again with its idempotency key: it is never charged twice. */
@@ -384,13 +429,18 @@ export class GoalDetailStudentPageComponent {
     return 'trophy';
   });
 
+  /** A coin amount grouped by thousands in the active language ("10.000"). */
+  coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
+
   readonly progressValueText = computed(() => {
     this.i18n.lang();
     const g = this.goal();
     if (!g) return '';
     return this.i18n.t(`${STUDENT}.progressValue`, {
-      confirmed: g.confirmedAmount,
-      target: g.targetAmount,
+      confirmed: this.coins(g.confirmedAmount),
+      target: this.coins(g.targetAmount),
       percent: g.progressPercent,
     });
   });
@@ -414,15 +464,20 @@ export class GoalDetailStudentPageComponent {
     const key = `${STUDENT}.detail.rules`;
     const rules: string[] = [];
     if (g.contributionMode === 'FIXED') {
-      rules.push(this.i18n.t(`${key}.modeFixed`, { amount: g.fixedAmount ?? 0 }));
+      rules.push(this.i18n.t(`${key}.modeFixed`, { amount: this.coins(g.fixedAmount ?? 0) }));
     } else {
       rules.push(this.i18n.t(`${key}.modeFree`));
+      // The minimum and the cap share one line: both say how much a student can put in.
+      const limits: string[] = [];
       if (g.minContribution) {
-        rules.push(this.i18n.t(`${key}.minContribution`, { amount: g.minContribution }));
+        limits.push(
+          this.i18n.t(`${key}.minContribution`, { amount: this.coins(g.minContribution) }),
+        );
       }
       if (g.maxPerStudent) {
-        rules.push(this.i18n.t(`${key}.maxPerStudent`, { amount: g.maxPerStudent }));
+        limits.push(this.i18n.t(`${key}.maxPerStudent`, { amount: this.coins(g.maxPerStudent) }));
       }
+      if (limits.length) rules.push(limits.join(' '));
     }
     rules.push(this.i18n.t(`${key}.lastPaysRemainder`));
     rules.push(this.i18n.t(`${key}.noWithdraw`));
