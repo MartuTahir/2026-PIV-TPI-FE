@@ -67,6 +67,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'questions/new',
     canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedCompositionGuard],
     title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
@@ -76,6 +77,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'questions/:itemId/edit',
     canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedCompositionGuard],
     title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(

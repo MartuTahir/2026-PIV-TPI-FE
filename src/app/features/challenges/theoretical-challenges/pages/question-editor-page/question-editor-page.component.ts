@@ -14,7 +14,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
   GenericPageLoading,
@@ -32,7 +32,7 @@ import {
   EDITABLE_THEORY_ITEM_TYPES,
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../data-access/unsaved-composition.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
@@ -44,11 +44,10 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
   selector: 'app-question-editor-page',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     RouterLink,
     GenericButton,
     GenericSelect,
-    GenericModal,
+    GenericConfirmModal,
     GenericBadge,
     GenericCallout,
     GenericPageLoading,
@@ -59,7 +58,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class QuestionEditorPageComponent implements OnInit {
+export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly bankService = inject(TheoryBankService);
@@ -85,8 +84,17 @@ export class QuestionEditorPageComponent implements OnInit {
   // Question type; the fields of each type live in the shared form
   readonly selectedType = signal<TheoryItemType>('MULTIPLE_CHOICE');
 
-  /** The statement and type-specific fields (HU59 #3021, HU70 #3472). */
-  private readonly form = viewChild.required(TheoryItemFormComponent);
+  /** The statement and type-specific fields (HU59 #3021, HU70 #3472); absent while loading. */
+  private readonly form = viewChild(TheoryItemFormComponent);
+
+  /** Whether the form holds edits that were not saved yet; merely opening a question is none. */
+  readonly hasUnsavedChanges = computed(() => !this.isLoading() && !!this.form()?.dirty());
+
+  /** The URL a navigation was heading to when the guard held it back for unsaved edits. */
+  readonly pendingNavigation = signal<string | null>(null);
+
+  /** Set while a navigation the professor already confirmed (or a finished save) leaves the page. */
+  private leaveConfirmed = false;
 
   // Error feedback state (HU59 #3022)
   readonly fieldErrors = signal<FieldErrors>({});
@@ -140,13 +148,15 @@ export class QuestionEditorPageComponent implements OnInit {
     this.generalError.set(null);
     this.successMessage.set(null);
 
-    const validationError = this.form().validationError();
+    const form = this.form();
+    if (!form) return;
+    const validationError = form.validationError();
     if (validationError) {
       this.generalError.set(validationError);
       return;
     }
 
-    const dto = this.form().buildRequest();
+    const dto = form.buildRequest();
     this.isSaving.set(true);
 
     const activeId = this.itemId();
@@ -167,9 +177,12 @@ export class QuestionEditorPageComponent implements OnInit {
       this.bankService.createItem(dto).subscribe({
         next: response => {
           this.isSaving.set(false);
-          void this.router.navigate(['/challenges/theoretical/bank'], {
-            queryParams: { created: response.itemId },
-          });
+          // Saved: the professor leaves with nothing to lose, so the guard does not ask.
+          this.leaveWith(
+            this.router.navigate(['/challenges/theoretical/bank'], {
+              queryParams: { created: response.itemId },
+            }),
+          );
         },
         error: err => this.showSaveError(err),
       });
@@ -198,26 +211,25 @@ export class QuestionEditorPageComponent implements OnInit {
     }
   }
 
-  // --- Deletion Modal (HU59 #3023) ---
+  // --- Logical deletion (HU59 #3023) ---
+
+  /** Asks before the logical deletion; never while one is already running. */
   openDeleteModal(): void {
+    if (this.isDeleting()) return;
     this.isDeleteModalOpen.set(true);
   }
 
-  closeDeleteModal(): void {
-    if (this.isDeleting()) return;
-    this.isDeleteModalOpen.set(false);
-  }
-
+  /** The professor confirmed: the question is retired and the page goes back to the bank. */
   confirmDelete(): void {
     const id = this.itemId();
-    if (!id) return;
+    if (!id || this.isDeleting()) return;
 
     this.isDeleting.set(true);
     this.bankService.deleteItem(Number(id)).subscribe({
       next: () => {
         this.isDeleting.set(false);
-        this.isDeleteModalOpen.set(false);
-        void this.router.navigate(['/challenges/theoretical/bank']);
+        // The question is gone: pending edits have nothing left to be saved into.
+        this.leaveWith(this.router.navigate(['/challenges/theoretical/bank']));
       },
 
       error: err => {
@@ -226,8 +238,45 @@ export class QuestionEditorPageComponent implements OnInit {
         this.generalError.set(
           parsed.generalError ?? this.i18n.t('theoryBankUi.editor.discardFailed'),
         );
-        this.isDeleteModalOpen.set(false);
       },
     });
+  }
+
+  // --- Unsaved changes ---
+
+  /**
+   * Asked by the route guard before any navigation leaves the page (the sidebar, the back link,
+   * the browser's Back button). With unsaved edits it holds the navigation and asks first.
+   * @param targetUrl the URL the router was heading to
+   * @returns whether the page can be left right away
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) {
+      return true;
+    }
+    if (this.pendingNavigation() === null) {
+      this.pendingNavigation.set(targetUrl);
+    }
+    return false;
+  }
+
+  /** Leaves through the held navigation; the edits are dropped with the page. */
+  confirmLeave(): void {
+    const url = this.pendingNavigation();
+    this.pendingNavigation.set(null);
+    if (url !== null) {
+      this.leaveWith(this.router.navigateByUrl(url));
+    }
+  }
+
+  /** Stays on the page with the edits untouched. */
+  cancelLeave(): void {
+    this.pendingNavigation.set(null);
+  }
+
+  /** Lets one navigation through the leave guard, whatever its outcome. */
+  private leaveWith(navigation: Promise<boolean>): void {
+    this.leaveConfirmed = true;
+    void navigation.finally(() => (this.leaveConfirmed = false));
   }
 }
