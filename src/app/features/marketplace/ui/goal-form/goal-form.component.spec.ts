@@ -820,4 +820,138 @@ describe('GoalFormComponent', () => {
     expect(patch['benefitType']).toBeUndefined(); // Immutable field omitted
     expect(patch['rewardItem']).toBeUndefined(); // Immutable field omitted
   });
+
+  describe('offer publication state in the reward select (Issue-11167)', () => {
+    const shield = (
+      id: number,
+      name: string,
+      extra: Partial<CourseCatalogManageOffer> = {},
+    ): CourseCatalogManageOffer => ({
+      id,
+      courseId: 'C1',
+      templateId: 'tpl-shield',
+      itemType: 'SHIELD',
+      customName: name,
+      coinPrice: 10,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      ...extra,
+    });
+
+    const offers = [
+      shield(10, 'Pausada', { active: false }),
+      shield(11, 'Vencida', { publicationExpiresAt: '2026-10-01T10:00:00Z' }),
+      shield(12, 'Vigente A'),
+      shield(13, 'Ambas', { active: false, publicationExpiresAt: '2026-10-01T10:00:00Z' }),
+      shield(14, 'Futura', { publicationExpiresAt: '2026-12-01T10:00:00Z' }),
+    ];
+
+    const draftGoal = (sourceOfferId: number): GoalProfessorView => ({
+      goalId: 70,
+      title: 'Borrador',
+      status: 'DRAFT',
+      benefitType: 'ITEM',
+      rewardItem: { sourceOfferId, itemType: 'SHIELD', customName: 'Copia guardada' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 300,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:00',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    });
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('courseOffers', offers);
+      fixture.detectChanges();
+    });
+
+    it('labels paused and expired offers and lists active ones first', () => {
+      const labels = component.offerSelectOptions().map(o => o.label);
+      expect(labels).toEqual([
+        'Vigente A (10 monedas)',
+        'Futura (10 monedas)',
+        'Pausada (10 monedas) (pausada)',
+        'Vencida (10 monedas) (vencida)',
+        'Ambas (10 monedas) (vencida)',
+      ]);
+    });
+
+    it('explains that a paused or expired selection is still copied', () => {
+      component.selectedOfferIdStr.set('12');
+      expect(component.offerStatusNotice()).toBe('');
+      component.selectedOfferIdStr.set('10');
+      expect(component.offerStatusNotice()).toContain('pausada');
+      expect(component.offerStatusNotice()).toContain('copiará');
+      component.selectedOfferIdStr.set('13');
+      expect(component.offerStatusNotice()).toContain('vencida');
+    });
+
+    it('shows the offer status as a danger notice under the select, not as its hint', () => {
+      component.selectedOfferIdStr.set('10');
+      fixture.detectChanges();
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout[tone="danger"]',
+      );
+      expect(callout?.textContent).toContain('pausada');
+      expect(component.offerSelectHint()).toBe('');
+
+      component.selectedOfferIdStr.set('12');
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="danger"]'),
+      ).toBeNull();
+    });
+
+    it('keeps a draft goal offer that became paused selected and labelled', () => {
+      fixture.componentRef.setInput('initialGoal', draftGoal(10));
+      fixture.detectChanges();
+      expect(component.selectedOfferIdStr()).toBe('10');
+      expect(component.offerSelectOptions().find(o => o.value === '10')?.label).toContain(
+        '(pausada)',
+      );
+      expect(component.offerStatusNotice()).toContain('pausada');
+    });
+
+    it('falls back to the stored copy name when the offer left the catalog', () => {
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      expect(component.selectedOfferIdStr()).toBe('99');
+      const missing = component.offerSelectOptions().find(o => o.value === '99');
+      expect(missing?.label).toBe('Copia guardada (ya no está en la vitrina)');
+      expect(component.offerStatusNotice()).toContain('ya no está en la vitrina');
+    });
+
+    it('renders the stored offer instead of the empty warning when the catalog is empty', () => {
+      fixture.componentRef.setInput('courseOffers', []);
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).not.toContain('No hay ofertas de escudos');
+      expect(text).toContain('Copia guardada');
+    });
+
+    it('keeps the stored offer pickable after choosing another one', () => {
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      component.selectedOfferIdStr.set('12');
+      expect(component.offerSelectOptions().some(o => o.value === '99')).toBe(true);
+      expect(component.offerStatusNotice()).toBe('');
+    });
+
+    it('relabels an offer whose deadline passes while the form is open', () => {
+      expect(component.offerSelectOptions().find(o => o.value === '14')?.label).not.toContain(
+        'vencida',
+      );
+      vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+      component.now.set(new Date());
+      expect(component.offerSelectOptions().find(o => o.value === '14')?.label).toContain(
+        '(vencida)',
+      );
+    });
+  });
 });
