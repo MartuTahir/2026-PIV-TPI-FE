@@ -368,9 +368,9 @@ describe('GoalDetailStudentPageComponent', () => {
       type('500');
       submit();
       confirm();
-      expect(
-        native().querySelector('app-goal-contribution-form')?.hasAttribute('hidden'),
-      ).toBe(true);
+      expect(native().querySelector('app-goal-contribution-form')?.hasAttribute('hidden')).toBe(
+        true,
+      );
       expect(native().querySelector('app-goal-contribution-status')).not.toBeNull();
 
       contributions[0].next({
