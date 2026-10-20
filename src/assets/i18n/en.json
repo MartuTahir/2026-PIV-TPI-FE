@@ -9042,6 +9042,8 @@
       "studentStatsAria": "Your stats in this subject",
       "inventoryTitle": "Course backpack and inventory",
       "inventoryLink": "View the course inventory and equipment",
+      "myBadges": "My badges",
+      "myBadgesTitle": "View earned badges",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
@@ -9497,8 +9499,7 @@
       "manageMarketplace": "Manage storefront",
       "courseLinksAria": "Course links and channels",
       "courseLinksTitle": "Links & Channels",
-      "dragHint": "Drag a unit to change its order in the course.",
-      "myBadges": "🏅 My badges"
+      "dragHint": "Drag a unit to change its order in the course."
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",

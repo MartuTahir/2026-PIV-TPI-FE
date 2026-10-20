@@ -9042,6 +9042,8 @@
       "studentStatsAria": "Tus estadísticas en esta asignatura",
       "inventoryTitle": "Mochila e inventario del curso",
       "inventoryLink": "Ver inventario y equipamiento del curso",
+      "myBadges": "Mis insignias",
+      "myBadgesTitle": "Ver insignias obtenidas",
       "invitationAria": "Código de invitación del curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de invitación {{ code }}",
@@ -9497,8 +9499,7 @@
       "manageMarketplace": "Gestionar vitrina",
       "courseLinksAria": "Enlaces y canales del curso",
       "courseLinksTitle": "Enlaces y canales",
-      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
-      "myBadges": "🏅 Mis insignias"
+      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso."
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",

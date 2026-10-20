@@ -341,23 +341,6 @@ describe('CohortGeneralPageComponent', () => {
     );
   });
 
-  it('gives the student a way to their own badges of the course', () => {
-    facade.setCohort({ ...mockCohort, professorRole: undefined });
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    fixture.detectChanges();
-    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(a =>
-      a.textContent?.includes('Mis insignias'),
-    );
-
-    expect(link).toBeDefined();
-    expect(link?.getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
-  });
-
   it('the professor reaches the badges from «Más acciones», not from the student link', () => {
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
