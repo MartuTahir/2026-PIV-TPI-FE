@@ -44,13 +44,15 @@ describe('InvitationCodeChipComponent', () => {
   it('copies the code to the clipboard', async () => {
     render('FRONT-2026');
     let copiedText = '';
-    Object.assign(navigator, {
-      clipboard: {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
         writeText: (text: string) => {
           copiedText = text;
           return Promise.resolve();
         },
       },
+      configurable: true,
+      writable: true,
     });
 
     await component.copy();
@@ -61,8 +63,10 @@ describe('InvitationCodeChipComponent', () => {
 
   it('handles a clipboard failure gracefully', async () => {
     render('FRONT-2026');
-    Object.assign(navigator, {
-      clipboard: { writeText: () => Promise.reject(new Error('Permission denied')) },
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('Permission denied')) },
+      configurable: true,
+      writable: true,
     });
 
     await component.copy();
