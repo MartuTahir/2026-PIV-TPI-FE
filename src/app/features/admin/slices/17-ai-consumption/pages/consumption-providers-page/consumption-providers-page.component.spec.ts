@@ -140,8 +140,9 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(rows.length).toBe(2);
     const openAiRow = rows.find(r => r['provider'] === 'OpenAI');
     expect(openAiRow).toBeDefined();
-    expect(openAiRow!['funded']).toContain('500');
-    expect(openAiRow!['consumedPct']).toContain('%');
+    expect(openAiRow!['fundedLabel']).toContain('500');
+    expect(openAiRow!['consumedPctLabel']).toContain('%');
+    expect(openAiRow!['funded']).toBe(500);
   });
 
   it('cards_rendered_showTheSameFormattedValuesAsTheTable', async () => {
@@ -155,8 +156,8 @@ describe('ConsumptionProvidersPageComponent', () => {
     const secondCard = cardsElements[1];
 
     // THEN: one formatting for both views, including the date and time of the last update
-    expect(component.rows()[0]['funded']).toBe(anthropic.funded);
-    expect(component.rows()[1]['funded']).toBe(openai.funded);
+    expect(component.rows()[0]['fundedLabel']).toBe(anthropic.funded);
+    expect(component.rows()[1]['fundedLabel']).toBe(openai.funded);
     expect(openai.lastUpdate).toBe(formatDateTime('2026-10-01T10:00:00Z', 'es-AR'));
     expect(anthropic.lastUpdate).toBeNull();
     expect(firstCard?.textContent).toContain(anthropic.funded);
@@ -234,6 +235,69 @@ describe('ConsumptionProvidersPageComponent', () => {
     component.onSortChange('remaining-asc');
     await harness.fixture.whenStable();
     expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+  });
+
+  it('sortHeader_renderedForEveryDataColumn_exceptActions', async () => {
+    await createComponent();
+
+    const sortable = host().querySelectorAll('th.tpi-sortable-th');
+    const headers = host().querySelectorAll('th');
+
+    expect(sortable.length).toBe(7);
+    expect(headers.length).toBe(8);
+  });
+
+  it('sortHeader_clicked_ordersEveryProviderAndKeepsTheSortInTheUrl', async () => {
+    // GIVEN
+    await createComponent();
+    const router = TestBed.inject(Router);
+    const fundedHeader = host().querySelectorAll<HTMLElement>('th.tpi-sortable-th')[1];
+
+    // WHEN: first click is ascending (Anthropic 300 < OpenAI 500)
+    fundedHeader.querySelector('button')!.click();
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(router.url).toContain('sort=funded-asc');
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+    expect(host().querySelectorAll('th.tpi-sortable-th')[1].getAttribute('aria-sort')).toBe(
+      'ascending',
+    );
+
+    // WHEN: second click flips it
+    host().querySelectorAll<HTMLElement>('th.tpi-sortable-th')[1].querySelector('button')!.click();
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(router.url).toContain('sort=funded-desc');
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+    expect(host().querySelectorAll('th.tpi-sortable-th')[1].getAttribute('aria-sort')).toBe(
+      'descending',
+    );
+  });
+
+  it('sortSelect_changed_movesTheSortedHeader', async () => {
+    // GIVEN
+    await createComponent();
+
+    // WHEN
+    component.onSortChange('remaining-desc');
+    await harness.fixture.whenStable();
+
+    // THEN: the arrow follows the URL, not only the header clicks
+    const headers = host().querySelectorAll('th.tpi-sortable-th');
+    expect(headers[3].getAttribute('aria-sort')).toBe('descending');
+    expect(headers[0].getAttribute('aria-sort')).toBeNull();
+  });
+
+  it('onTableSortChange_columnWithoutSortField_isIgnored', async () => {
+    await createComponent();
+    const router = TestBed.inject(Router);
+
+    component.onTableSortChange({ key: 'actions', direction: 'asc' });
+    await harness.fixture.whenStable();
+
+    expect(router.url).not.toContain('sort=');
   });
 
   it('paginates providers and resets page when search or status filter changes', async () => {

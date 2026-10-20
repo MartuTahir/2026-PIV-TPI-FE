@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   signal,
   viewChild,
@@ -46,6 +47,50 @@ export interface ProviderView {
   liveStatus: ProviderConsumption['liveStatus'];
   /** Date and time of the last funds update, or null when it was never set. */
   lastUpdate: string | null;
+}
+
+type SortDirection = 'asc' | 'desc';
+
+/** Table column key to the field the `sort` query param names (`<field>-<direction>`). */
+const SORT_FIELD_BY_COLUMN: Readonly<Record<string, string>> = {
+  provider: 'name',
+  funded: 'funded',
+  consumed: 'consumed',
+  remaining: 'remaining',
+  consumedPct: 'consumedPct',
+  status: 'status',
+  lastUpdate: 'lastUpdate',
+};
+
+const DEFAULT_SORT = 'name-asc';
+
+/** Splits `funded-desc` into its field and direction; anything but `desc` is ascending. */
+function parseSort(sort: string): { field: string; direction: SortDirection } {
+  const cut = sort.lastIndexOf('-');
+  const field = cut > 0 ? sort.slice(0, cut) : sort;
+  return { field, direction: sort.slice(cut + 1) === 'desc' ? 'desc' : 'asc' };
+}
+
+/** The value a provider is ordered by under a sort field: text for names, numbers otherwise. */
+function sortValue(item: ProviderConsumption, field: string): string | number {
+  switch (field) {
+    case 'name':
+      return item.displayName;
+    case 'funded':
+      return Number(item.fundedUsd) || 0;
+    case 'consumed':
+      return Number(item.consumedUsd) || 0;
+    case 'remaining':
+      return Number(item.remainingUsd) || 0;
+    case 'consumedPct':
+      return percentOf(item.consumedUsd, item.fundedUsd) ?? 0;
+    case 'status':
+      return item.liveStatus;
+    case 'lastUpdate':
+      return item.lastFundsUpdate ? new Date(item.lastFundsUpdate.at).getTime() || 0 : 0;
+    default:
+      return 0;
+  }
 }
 
 /**
@@ -158,6 +203,7 @@ export interface ProviderView {
               [searchable]="false"
               [pageSize]="100"
               [caption]="'admin.aiConsumption.providers.tableCaption' | t"
+              (sortChange)="onTableSortChange($event)"
             >
               <ng-template genericTableCell="provider" let-row>
                 <div class="provider-cell">
@@ -169,19 +215,19 @@ export interface ProviderView {
               </ng-template>
 
               <ng-template genericTableCell="funded" let-row>
-                <span class="amount-cell">{{ row['funded'] }}</span>
+                <span class="amount-cell">{{ row['fundedLabel'] }}</span>
               </ng-template>
 
               <ng-template genericTableCell="consumed" let-row>
-                <span class="amount-cell">{{ row['consumed'] }}</span>
+                <span class="amount-cell">{{ row['consumedLabel'] }}</span>
               </ng-template>
 
               <ng-template genericTableCell="remaining" let-row>
-                <span class="amount-cell remaining">{{ row['remaining'] }}</span>
+                <span class="amount-cell remaining">{{ row['remainingLabel'] }}</span>
               </ng-template>
 
               <ng-template genericTableCell="consumedPct" let-row>
-                <span class="amount-cell">{{ row['consumedPct'] }}</span>
+                <span class="amount-cell">{{ row['consumedPctLabel'] }}</span>
               </ng-template>
 
               <ng-template genericTableCell="status" let-row>
@@ -197,10 +243,10 @@ export interface ProviderView {
               </ng-template>
 
               <ng-template genericTableCell="lastUpdate" let-row>
-                @if (row['lastUpdate']; as update) {
+                @if (row['lastUpdateLabel']; as update) {
                   <span class="update-date">{{ update }}</span>
                 } @else {
-                  <span class="muted">—</span>
+                  <span class="muted">â€”</span>
                 }
               </ng-template>
 
@@ -276,7 +322,7 @@ export interface ProviderView {
                       <span class="update-label">
                         {{ 'admin.aiConsumption.providers.cards.lastUpdate' | t }}:
                       </span>
-                      <span class="update-value">{{ item.lastUpdate ?? '—' }}</span>
+                      <span class="update-value">{{ item.lastUpdate ?? 'â€”' }}</span>
                     </div>
                     <generic-button
                       variant="secondary"
@@ -592,7 +638,26 @@ export class ConsumptionProvidersPageComponent {
   readonly statusFilter = computed(() => this.queryParamMap().get('status') ?? 'all');
 
   /** Sort order */
-  readonly sortBy = computed(() => this.queryParamMap().get('sort') ?? 'name-asc');
+  readonly sortBy = computed(() => this.queryParamMap().get('sort') ?? DEFAULT_SORT);
+
+  private readonly table = viewChild(GenericTable);
+
+  constructor() {
+    // The kit marks the sorted column from its own state; the URL (also set by the sort select)
+    // is the source of truth, so the header arrow follows it.
+    effect(() => {
+      const table = this.table();
+      if (!table) {
+        return;
+      }
+      const { field, direction } = parseSort(this.sortBy());
+      const column = Object.keys(SORT_FIELD_BY_COLUMN).find(
+        key => SORT_FIELD_BY_COLUMN[key] === field,
+      );
+      table.sortKey.set(column ?? '');
+      table.sortDir.set(direction);
+    });
+  }
 
   /** Current zero-based page */
   readonly page = computed(() => {
@@ -631,29 +696,15 @@ export class ConsumptionProvidersPageComponent {
       list = list.filter(p => p.liveStatus === status);
     }
 
-    const sort = this.sortBy();
+    const { field, direction } = parseSort(this.sortBy());
+    const factor = direction === 'asc' ? 1 : -1;
     return [...list].sort((a, b) => {
-      switch (sort) {
-        case 'name-asc':
-          return a.displayName.localeCompare(b.displayName);
-        case 'name-desc':
-          return b.displayName.localeCompare(a.displayName);
-        case 'funded-desc':
-          return (Number(b.fundedUsd) || 0) - (Number(a.fundedUsd) || 0);
-        case 'consumed-desc':
-          return (Number(b.consumedUsd) || 0) - (Number(a.consumedUsd) || 0);
-        case 'remaining-desc':
-          return (Number(b.remainingUsd) || 0) - (Number(a.remainingUsd) || 0);
-        case 'remaining-asc':
-          return (Number(a.remainingUsd) || 0) - (Number(b.remainingUsd) || 0);
-        case 'lastUpdate-desc': {
-          const timeA = a.lastFundsUpdate ? new Date(a.lastFundsUpdate.at).getTime() : 0;
-          const timeB = b.lastFundsUpdate ? new Date(b.lastFundsUpdate.at).getTime() : 0;
-          return timeB - timeA;
-        }
-        default:
-          return 0;
+      const left = sortValue(a, field);
+      const right = sortValue(b, field);
+      if (typeof left === 'number' && typeof right === 'number') {
+        return (left - right) * factor;
       }
+      return String(left).localeCompare(String(right)) * factor;
     });
   });
 
@@ -728,40 +779,47 @@ export class ConsumptionProvidersPageComponent {
     return [
       {
         key: 'provider',
+        sortable: true,
         header: this.i18n.t('admin.aiConsumption.providers.columns.provider'),
         width: '24%',
       },
       {
         key: 'funded',
+        sortable: true,
         header: this.i18n.t('admin.aiConsumption.providers.columns.funded'),
         align: 'right',
         width: '12%',
       },
       {
         key: 'consumed',
+        sortable: true,
         header: this.i18n.t('admin.aiConsumption.providers.columns.consumed'),
         align: 'right',
         width: '12%',
       },
       {
         key: 'remaining',
+        sortable: true,
         header: this.i18n.t('admin.aiConsumption.providers.columns.remaining'),
         align: 'right',
         width: '12%',
       },
       {
         key: 'consumedPct',
+        sortable: true,
         header: this.i18n.t('admin.aiConsumption.providers.columns.consumedPct'),
         align: 'right',
         width: '10%',
       },
       {
         key: 'status',
+        sortable: true,
         header: this.i18n.t('admin.aiConsumption.providers.columns.status'),
         width: '13%',
       },
       {
         key: 'lastUpdate',
+        sortable: true,
         header: this.i18n.t('admin.aiConsumption.providers.columns.lastUpdate'),
         width: '13%',
       },
@@ -789,9 +847,31 @@ export class ConsumptionProvidersPageComponent {
     }));
   });
 
-  readonly rows = computed<GenericTableRow[]>(() =>
-    this.cards().map(card => ({ ...card, id: card.providerKey, provider: card.displayName })),
-  );
+  /**
+   * One row per card. The column keys hold the raw value the kit sorts the page by (numbers sort
+   * as numbers); what the cells show is the formatted `*Label` beside it.
+   */
+  readonly rows = computed<GenericTableRow[]>(() => {
+    const items = this.paginatedItems();
+    return this.cards().map((card, index) => ({
+      id: card.providerKey,
+      providerKey: card.providerKey,
+      displayName: card.displayName,
+      liveStatus: card.liveStatus,
+      provider: card.displayName,
+      funded: sortValue(items[index], 'funded'),
+      consumed: sortValue(items[index], 'consumed'),
+      remaining: sortValue(items[index], 'remaining'),
+      consumedPct: sortValue(items[index], 'consumedPct'),
+      status: card.liveStatus,
+      lastUpdate: sortValue(items[index], 'lastUpdate'),
+      fundedLabel: card.funded,
+      consumedLabel: card.consumed,
+      remainingLabel: card.remaining,
+      consumedPctLabel: card.consumedPct,
+      lastUpdateLabel: card.lastUpdate,
+    }));
+  });
 
   onViewModeChange(mode: ViewMode): void {
     this.navigate({ view: mode === 'cards' ? 'cards' : null });
@@ -806,7 +886,15 @@ export class ConsumptionProvidersPageComponent {
   }
 
   onSortChange(sort: string): void {
-    this.navigate({ sort: sort !== 'name-asc' ? sort : null, page: null });
+    this.navigate({ sort: sort !== DEFAULT_SORT ? sort : null, page: null });
+  }
+
+  /** A click on a column header: the page orders every provider, not only the visible page. */
+  onTableSortChange(event: { key: string; direction: SortDirection }): void {
+    const field = SORT_FIELD_BY_COLUMN[event.key];
+    if (field) {
+      this.onSortChange(`${field}-${event.direction}`);
+    }
   }
 
   onPageChange(page: number): void {
