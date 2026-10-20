@@ -397,6 +397,8 @@ describe('HttpRankingAdapter', () => {
     const request = http.expectOne(`/api/roadmap/roadmaps/${roadmapId}`);
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ ranking_order: 'SCORE' });
+    // The selector shows its own inline error, so the global toast must stay quiet.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(envelope({ id: roadmapId, ranking_order: 'SCORE' }));
 
     await pending;

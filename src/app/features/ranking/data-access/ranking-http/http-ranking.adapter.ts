@@ -275,9 +275,11 @@ export class HttpRankingAdapter extends RankingDataPort {
    */
   override updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void> {
     return this.http
-      .patch<ApiResponse<unknown>>(`${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`, {
-        rankingOrder: order,
-      })
+      .patch<ApiResponse<unknown>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`,
+        { rankingOrder: order },
+        quiet(),
+      )
       .pipe(map((): void => undefined));
   }
 
