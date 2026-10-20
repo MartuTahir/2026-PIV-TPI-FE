@@ -236,12 +236,20 @@ describe('SectionRestrictionEditorComponent', () => {
       return field?.querySelector('select')?.value;
     }
 
+    function radioDomValue(label: string): string | undefined {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const group = Array.from(compiled.querySelectorAll<HTMLElement>('generic-radio-group')).find(
+        candidate => candidate.textContent?.includes(label),
+      );
+      return group?.querySelector<HTMLInputElement>('input:checked')?.value;
+    }
+
     it('displays the persisted values once the selects are rendered', () => {
       fixture.componentRef.setInput('configuration', savedConfiguration);
       TestBed.tick();
 
-      expect(selectDomValue('Cómo combinar las condiciones')).toBe('ANY');
-      expect(selectDomValue('Si el estudiante no cumple')).toBe('HIDDEN');
+      expect(radioDomValue('Cómo combinar las condiciones')).toBe('ANY');
+      expect(radioDomValue('Si el estudiante no cumple')).toBe('HIDDEN');
       expect(selectDomValue('Sección que debe completar primero')).toBe(
         '7aa28d82-c436-48e1-8181-c530ec214f89',
       );

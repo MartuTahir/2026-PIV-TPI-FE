@@ -400,7 +400,7 @@ describe('SectionSettingsPageComponent', () => {
     const editor = editorDebugElement.componentInstance as SectionRestrictionEditorComponent;
     expect(editor.conditions()[0].requiredSectionId).toBe('7aa28d82-c436-48e1-8181-c530ec214f89');
     const selects = editorDebugElement.queryAll(By.directive(GenericSelect));
-    expect((selects[2].componentInstance as GenericSelect).value()).toBe(
+    expect((selects[0].componentInstance as GenericSelect).value()).toBe(
       '7aa28d82-c436-48e1-8181-c530ec214f89',
     );
     const compiled = fixture.nativeElement as HTMLElement;

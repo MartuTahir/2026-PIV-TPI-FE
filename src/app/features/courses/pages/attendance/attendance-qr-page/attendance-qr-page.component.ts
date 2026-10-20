@@ -18,9 +18,9 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
   GenericStat,
   GenericTabItem,
@@ -79,8 +79,8 @@ interface PollKey {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericRadioGroup,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     GenericStat,
     GenericTabs,
@@ -147,17 +147,19 @@ interface PollKey {
                 [tone]="alerts().length > 0 ? 'danger' : 'success'"
               />
               <div class="filters">
-                <generic-select
+                <generic-radio-group
+                  name="alert-level-filter"
                   [label]="'courses.attendance.qr.alerts.levelFilter' | t"
-                  [placeholder]="'courses.attendance.qr.alerts.all' | t"
                   [options]="levelOptions()"
-                  [(value)]="levelFilter"
+                  [value]="levelFilter()"
+                  (valueChange)="levelFilter.set($event ?? '')"
                 />
-                <generic-select
+                <generic-radio-group
+                  name="alert-network-filter"
                   [label]="'courses.attendance.qr.alerts.networkFilter' | t"
-                  [placeholder]="'courses.attendance.qr.alerts.all' | t"
                   [options]="networkOptions()"
-                  [(value)]="networkFilter"
+                  [value]="networkFilter()"
+                  (valueChange)="networkFilter.set($event ?? '')"
                 />
                 <generic-button
                   class="alerts-toggle"
@@ -522,19 +524,21 @@ export class AttendanceQrPageComponent {
     { id: 'projector', label: this.i18n.t('courses.attendance.qr.tabProjector') },
   ]);
 
-  protected readonly levelOptions = computed<GenericSelectOption[]>(() =>
-    (['HIGH', 'MEDIUM', 'LOW'] as const).map(level => ({
+  protected readonly levelOptions = computed<GenericRadioOption[]>(() => [
+    { value: '', label: this.i18n.t('courses.attendance.qr.alerts.all') },
+    ...(['HIGH', 'MEDIUM', 'LOW'] as const).map(level => ({
       value: level,
       label: this.i18n.t(`courses.attendance.qr.alerts.levels.${level}`),
     })),
-  );
+  ]);
 
-  protected readonly networkOptions = computed<GenericSelectOption[]>(() =>
-    (['CAMPUS', 'EXTERNAL', 'UNKNOWN'] as const).map(zone => ({
+  protected readonly networkOptions = computed<GenericRadioOption[]>(() => [
+    { value: '', label: this.i18n.t('courses.attendance.qr.alerts.all') },
+    ...(['CAMPUS', 'EXTERNAL', 'UNKNOWN'] as const).map(zone => ({
       value: zone,
       label: this.i18n.t(`courses.attendance.qr.alerts.zones.${zone}`),
     })),
-  );
+  ]);
 
   protected readonly nextStudentKey = computed(
     () => this.store.settings()?.nextStudentKey ?? DEFAULT_NEXT_STUDENT_KEY,

@@ -16,6 +16,8 @@ import {
   GenericConfirmModal,
   GenericDisclosure,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -86,6 +88,7 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
     GenericConfirmModal,
     GenericDisclosure,
     GenericInput,
+    GenericRadioGroup,
     GenericSelect,
     GenericSwitch,
     AttendanceStatusesEditorComponent,
@@ -211,10 +214,10 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
           <section class="part">
             <p class="help">{{ 'courses.attendance.settings.threshold.help' | t }}</p>
             <div class="threshold">
-              <generic-select
+              <generic-radio-group
+                name="absence-threshold-type"
                 [label]="'courses.attendance.settings.threshold.type' | t"
                 [options]="thresholdTypeOptions()"
-                [disabled]="!canWrite()"
                 [value]="draft().absenceThresholdType"
                 (valueChange)="onThresholdType($event)"
               />
@@ -479,9 +482,17 @@ export class AttendanceSettingsPageComponent {
     () => this.store.statuses().length < MAX_ATTENDANCE_STATUSES,
   );
 
-  protected readonly thresholdTypeOptions = computed<GenericSelectOption[]>(() => [
-    { value: 'COUNT', label: this.i18n.t('courses.attendance.settings.threshold.typeCount') },
-    { value: 'PERCENT', label: this.i18n.t('courses.attendance.settings.threshold.typePercent') },
+  protected readonly thresholdTypeOptions = computed<GenericRadioOption[]>(() => [
+    {
+      value: 'COUNT',
+      label: this.i18n.t('courses.attendance.settings.threshold.typeCount'),
+      disabled: !this.canWrite(),
+    },
+    {
+      value: 'PERCENT',
+      label: this.i18n.t('courses.attendance.settings.threshold.typePercent'),
+      disabled: !this.canWrite(),
+    },
   ]);
 
   protected readonly levelOptions = computed<GenericSelectOption[]>(() =>
@@ -658,7 +669,7 @@ export class AttendanceSettingsPageComponent {
 
   // ------------------------------------------------------------------ threshold
 
-  protected onThresholdType(type: string): void {
+  protected onThresholdType(type: string | undefined): void {
     if (type === 'COUNT' || type === 'PERCENT') {
       this.thresholdError.set('');
       this.persist({ absenceThresholdType: type });
